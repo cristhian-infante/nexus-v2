@@ -1,0 +1,118 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de tipos de activo' : 'Tipos de activo' }}</h1>
+      <p class="text-muted-foreground">Clasificación de los equipos; la abreviatura forma su etiqueta.</p>
+    </div>
+    <div class="flex gap-2">
+      @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
+        <button hlmBtn variant="outline" (click)="alternarPapelera()">
+          {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
+        </button>
+      }
+      @if (puede('crear') && !verPapelera()) {
+        <button hlmBtn (click)="abrir(null)">Nuevo tipo de activo</button>
+      }
+    </div>
+  </div>
+
+  <input
+    hlmInput
+    class="max-w-sm"
+    placeholder="Buscar por nombre o abreviatura..."
+    [value]="(verPapelera() ? papelera : listado).busqueda()"
+    (input)="(verPapelera() ? papelera : listado).buscar($any($event.target).value)"
+  />
+
+  @if (verPapelera()) {
+    <nx-papelera-catalogo
+      [listado]="papelera"
+      [puedeRestaurar]="puede('restaurar')"
+      [puedeEliminar]="puede('eliminar-definitivo')"
+      (restaurar)="restaurar($event)"
+      (eliminar)="eliminarDefinitivo($event)"
+    />
+  } @else {
+    <div hlmTableContainer class="rounded-lg border">
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Abreviatura</th>
+            <th hlmTh>Nombre</th>
+            <th hlmTh>Descripción</th>
+            <th hlmTh>Estado</th>
+            <th hlmTh>Actualizado</th>
+            <th hlmTh class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (tipo of listado.filas(); track tipo.id) {
+            <tr hlmTr>
+              <td hlmTd class="font-mono font-semibold">{{ tipo.abreviatura }}</td>
+              <td hlmTd class="font-medium">{{ tipo.nombre }}</td>
+              <td hlmTd class="max-w-xs truncate text-muted-foreground">{{ tipo.descripcion ?? '—' }}</td>
+              <td hlmTd>
+                <span hlmBadge [variant]="tipo.estado ? 'default' : 'secondary'">{{ tipo.estado ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td hlmTd class="text-muted-foreground">{{ tipo.actualizadoEn | date: 'dd/MM/yyyy' }}</td>
+              <td hlmTd class="space-x-1 text-right whitespace-nowrap">
+                @if (puede('editar')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="abrir(tipo)">Editar</button>
+                }
+                @if (puede('cambiar-estado')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(tipo)">{{ tipo.estado ? 'Desactivar' : 'Activar' }}</button>
+                }
+                @if (puede('eliminar')) {
+                  <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(tipo)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr hlmTr>
+              <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">
+                {{ listado.cargando() ? 'Cargando...' : 'No se encontraron tipos de activo.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+  }
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="nombre">Nombre</label>
+        <input hlmInput id="nombre" name="nombre" class="w-full" [(ngModel)]="nombre" placeholder="Laptop" />
+        @if (error('nombre')) {
+          <p class="text-sm text-destructive">{{ error('nombre') }}</p>
+        }
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="abreviatura">Abreviatura</label>
+        <input hlmInput id="abreviatura" name="abreviatura" class="w-full font-mono uppercase" maxlength="10" [(ngModel)]="abreviatura" placeholder="LAP" />
+        @if (error('abreviatura')) {
+          <p class="text-sm text-destructive">{{ error('abreviatura') }}</p>
+        }
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="descripcion">Descripción</label>
+        <textarea hlmTextarea id="descripcion" name="descripcion" class="w-full" rows="3" [(ngModel)]="descripcion"></textarea>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

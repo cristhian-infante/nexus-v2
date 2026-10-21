@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,7 +14,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import pe.osf.nexus.seguridad.dominio.Usuario;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -30,6 +34,37 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @Import(PruebaIntegracion.TokensDePrueba.class)
 public abstract class PruebaIntegracion {
+
+    @Autowired
+    protected MockMvc mvc;
+
+    @Autowired
+    protected JdbcTemplate bd;
+
+    private int usuariosCreados = 0;
+
+    /**
+     * Crea un usuario con estos permisos (asignados directamente, como model_has_permissions de
+     * v1) y devuelve el encabezado Authorization para hacer pedidos como él.
+     */
+    protected String usuarioCon(String... permisos) {
+        usuariosCreados++;
+        String objectId = "oid-prueba-" + usuariosCreados;
+        String correo = "prueba" + usuariosCreados + "@osf.pe";
+        long usuarioId = bd.queryForObject("""
+                INSERT INTO users (name, email, estado, must_change_password, entra_object_id, created_at, updated_at)
+                VALUES (?, ?, true, false, ?, now(), now()) RETURNING id
+                """, Long.class, "Usuario de prueba " + usuariosCreados, correo, objectId);
+
+        for (String permiso : permisos) {
+            Long permisoId = bd.query("SELECT id FROM permissions WHERE name = ? AND guard_name = 'web'",
+                    (fila, n) -> fila.getLong(1), permiso).stream().findFirst()
+                    .orElseGet(() -> bd.queryForObject("INSERT INTO permissions (name, guard_name) VALUES (?, 'web') RETURNING id", Long.class, permiso));
+            bd.update("INSERT INTO model_has_permissions (permission_id, model_type, model_id) VALUES (?, ?, ?)", permisoId, Usuario.MODELO_V1, usuarioId);
+        }
+
+        return token(objectId, correo);
+    }
 
     public static String token(String objectId, String correo) {
         String correoCodificado = Base64.getUrlEncoder().withoutPadding().encodeToString(correo.getBytes(StandardCharsets.UTF_8));

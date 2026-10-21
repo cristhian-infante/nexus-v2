@@ -1,0 +1,135 @@
+package pe.osf.nexus.inventario.catalogos;
+
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.Papelera;
+import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.catalogos.ModeloDtos.Datos;
+import pe.osf.nexus.inventario.catalogos.ModeloDtos.Fila;
+import pe.osf.nexus.inventario.catalogos.ModeloDtos.FilaPapelera;
+
+@Service
+@RequiredArgsConstructor
+public class ModeloService {
+
+    public static final int POR_PAGINA = 10;
+
+    private static final String TABLA = "modelos";
+
+    private final ModeloRepository modelos;
+    private final TipoActivoRepository tipos;
+    private final FabricanteRepository fabricantes;
+    private final Papelera papelera;
+
+    @Transactional(readOnly = true)
+    public Pagina<Fila> listar(String busqueda, int pagina) {
+        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Sort.by("nombre", "id"));
+
+        return Pagina.de(modelos.buscar(limpiar(busqueda), pedido), Fila::de);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Fila> activos() {
+        return modelos.findByEstadoTrueOrderByNombre().stream().map(Fila::de).toList();
+    }
+
+    @Transactional
+    public Fila crear(Datos datos) {
+        var modelo = new Modelo();
+        aplicar(modelo, datos, null);
+
+        return Fila.de(modelos.save(modelo));
+    }
+
+    @Transactional
+    public Fila actualizar(long id, Datos datos) {
+        var modelo = buscar(id);
+        aplicar(modelo, datos, id);
+
+        return Fila.de(modelo);
+    }
+
+    @Transactional
+    public Fila cambiarEstado(long id) {
+        var modelo = buscar(id);
+        modelo.setEstado(!modelo.isEstado());
+
+        return Fila.de(modelo);
+    }
+
+    @Transactional
+    public void enviarAPapelera(long id) {
+        buscar(id).enviarAPapelera(UsuarioActual.id());
+    }
+
+    @Transactional(readOnly = true)
+    public Pagina<FilaPapelera> papelera(String busqueda, int pagina) {
+        return Pagina.de(modelos.papelera(limpiar(busqueda), PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA)), FilaPapelera::de);
+    }
+
+    @Transactional(readOnly = true)
+    public long enPapelera() {
+        return papelera.contar(TABLA);
+    }
+
+    @Transactional
+    public void restaurar(long id) {
+        papelera.restaurar(TABLA, id, "El modelo");
+    }
+
+    /** Borra para siempre; los equipos de ese modelo quedan sin modelo. */
+    @Transactional
+    public void eliminarDefinitivo(long id) {
+        papelera.eliminarDefinitivo(TABLA, id, "El modelo");
+    }
+
+    private void aplicar(Modelo modelo, Datos datos, Long exceptoId) {
+        // v1 solo validaba el nombre único al crear: aquí también al editar (sin contar al propio modelo)
+        if (modelos.nombreEnUso(datos.nombre().trim(), exceptoId)) {
+            throw new ErrorDeValidacion("nombre", "El valor del campo nombre ya está en uso.");
+        }
+
+        var tipo = tipos.findById(datos.tipoActivoId())
+                .orElseThrow(() -> new ErrorDeValidacion("tipoActivoId", "El tipo de activo seleccionado no existe."));
+        var fabricante = fabricantes.findById(datos.fabricanteId())
+                .orElseThrow(() -> new ErrorDeValidacion("fabricanteId", "El fabricante seleccionado no existe."));
+
+        // v1 solo lo filtraba en la pantalla: el servidor también lo exige
+        if (!modelos.fabricanteTieneTipo(fabricante.getId(), tipo.getId())) {
+            throw new ErrorDeValidacion("tipoActivoId", "El fabricante " + fabricante.getNombre() + " no tiene el tipo " + tipo.getNombre() + ".");
+        }
+
+        modelo.setTipoActivo(tipo);
+        modelo.setFabricante(fabricante);
+        modelo.setNombre(datos.nombre().trim());
+        modelo.setCpu(datos.cpu().trim());
+        modelo.setRamGb(datos.ramGb());
+        modelo.setDiscoDuroGb(datos.discoDuroGb());
+        modelo.setTipoDiscoDuro(vacioANulo(datos.tipoDiscoDuro()));
+        modelo.setSsdGb(datos.ssdGb());
+        modelo.setGpu(vacioANulo(datos.gpu()));
+        modelo.setMotherboard(vacioANulo(datos.motherboard()));
+        if (datos.estado() != null) {
+            modelo.setEstado(datos.estado());
+        }
+    }
+
+    private Modelo buscar(long id) {
+        return modelos.findById(id).orElseThrow(() -> new NoEncontrado("El modelo no existe."));
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    private static String limpiar(String busqueda) {
+        return busqueda == null ? "" : busqueda.trim();
+    }
+}

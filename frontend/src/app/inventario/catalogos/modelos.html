@@ -1,0 +1,203 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de modelos' : 'Modelos' }}</h1>
+      <p class="text-muted-foreground">Modelos de cada fabricante con sus especificaciones técnicas.</p>
+    </div>
+    <div class="flex gap-2">
+      @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
+        <button hlmBtn variant="outline" (click)="alternarPapelera()">
+          {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
+        </button>
+      }
+      @if (puede('crear') && !verPapelera()) {
+        <button hlmBtn (click)="abrir(null)">Nuevo modelo</button>
+      }
+    </div>
+  </div>
+
+  <input
+    hlmInput
+    class="max-w-sm"
+    placeholder="Buscar por modelo, fabricante o tipo..."
+    [value]="(verPapelera() ? papelera : listado).busqueda()"
+    (input)="(verPapelera() ? papelera : listado).buscar($any($event.target).value)"
+  />
+
+  @if (verPapelera()) {
+    <nx-papelera-catalogo
+      [listado]="papelera"
+      [puedeRestaurar]="puede('restaurar')"
+      [puedeEliminar]="puede('eliminar-definitivo')"
+      (restaurar)="restaurar($event)"
+      (eliminar)="eliminarDefinitivo($event)"
+    />
+  } @else {
+    <div hlmTableContainer class="rounded-lg border">
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Tipo</th>
+            <th hlmTh>Fabricante</th>
+            <th hlmTh>Nombre</th>
+            <th hlmTh>Estado</th>
+            <th hlmTh class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (modelo of listado.filas(); track modelo.id) {
+            <tr hlmTr class="cursor-pointer" (click)="alternarDetalle(modelo.id)">
+              <td hlmTd>{{ modelo.tipoActivo.nombre }}</td>
+              <td hlmTd>{{ modelo.fabricante.nombre }}</td>
+              <td hlmTd class="font-medium">{{ modelo.nombre }}</td>
+              <td hlmTd>
+                <span hlmBadge [variant]="modelo.estado ? 'default' : 'secondary'">{{ modelo.estado ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td hlmTd class="space-x-1 text-right whitespace-nowrap" (click)="$event.stopPropagation()">
+                @if (puede('editar')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="abrir(modelo)">Editar</button>
+                }
+                @if (puede('cambiar-estado')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(modelo)">{{ modelo.estado ? 'Desactivar' : 'Activar' }}</button>
+                }
+                @if (puede('eliminar')) {
+                  <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(modelo)">Eliminar</button>
+                }
+              </td>
+            </tr>
+            @if (expandido() === modelo.id) {
+              <tr hlmTr class="bg-muted/40">
+                <td hlmTd colspan="5">
+                  <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
+                    <div><dt class="text-xs text-muted-foreground">CPU</dt><dd>{{ modelo.cpu ?? '—' }}</dd></div>
+                    <div><dt class="text-xs text-muted-foreground">RAM</dt><dd>{{ modelo.ramGb ? modelo.ramGb + ' GB' : '—' }}</dd></div>
+                    <div><dt class="text-xs text-muted-foreground">Disco duro</dt><dd>{{ modelo.discoDuroGb ? modelo.discoDuroGb + ' GB' : '—' }} {{ modelo.tipoDiscoDuro ?? '' }}</dd></div>
+                    <div><dt class="text-xs text-muted-foreground">SSD</dt><dd>{{ modelo.ssdGb ? modelo.ssdGb + ' GB' : '—' }}</dd></div>
+                    <div><dt class="text-xs text-muted-foreground">GPU</dt><dd>{{ modelo.gpu ?? '—' }}</dd></div>
+                    <div><dt class="text-xs text-muted-foreground">Motherboard</dt><dd>{{ modelo.motherboard ?? '—' }}</dd></div>
+                  </dl>
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr hlmTr>
+              <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground">
+                {{ listado.cargando() ? 'Cargando...' : 'No se encontraron modelos.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+  }
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-2xl">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="fabricante">Fabricante</label>
+          <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
+            <option value="">Seleccionar fabricante...</option>
+            @for (fabricante of fabricantes(); track fabricante.id) {
+              <option [value]="fabricante.id">{{ fabricante.nombre }}</option>
+            }
+          </select>
+          @if (error('fabricanteId')) {
+            <p class="text-sm text-destructive">{{ error('fabricanteId') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="tipo">Tipo de activo</label>
+          <select
+            id="tipo"
+            class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50"
+            [disabled]="!fabricanteId()"
+            [value]="tipoActivoId() ?? ''"
+            (change)="tipoActivoId.set($any($event.target).value ? +$any($event.target).value : null)"
+          >
+            <option value="">{{ fabricanteId() ? 'Seleccionar tipo...' : 'Primero elige el fabricante' }}</option>
+            @for (tipo of tiposDelFabricante(); track tipo.id) {
+              <option [value]="tipo.id">{{ tipo.nombre }}</option>
+            }
+          </select>
+          @if (error('tipoActivoId')) {
+            <p class="text-sm text-destructive">{{ error('tipoActivoId') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombre">Nombre</label>
+          <input hlmInput id="nombre" name="nombre" class="w-full" [(ngModel)]="nombre" placeholder="ThinkPad E14" />
+          @if (error('nombre')) {
+            <p class="text-sm text-destructive">{{ error('nombre') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="cpu">CPU</label>
+          <input hlmInput id="cpu" name="cpu" class="w-full" [(ngModel)]="cpu" placeholder="Intel Core i5-1235U" />
+          @if (error('cpu')) {
+            <p class="text-sm text-destructive">{{ error('cpu') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="ram">RAM (GB)</label>
+          <input hlmInput id="ram" name="ram" type="number" min="0" max="255" class="w-full" [(ngModel)]="ramGb" />
+          @if (error('ramGb')) {
+            <p class="text-sm text-destructive">{{ error('ramGb') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="ssd">SSD (GB)</label>
+          <input hlmInput id="ssd" name="ssd" type="number" min="0" class="w-full" [(ngModel)]="ssdGb" />
+          @if (error('ssdGb')) {
+            <p class="text-sm text-destructive">{{ error('ssdGb') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="disco">Disco duro (GB)</label>
+          <input hlmInput id="disco" name="disco" type="number" min="0" class="w-full" [(ngModel)]="discoDuroGb" />
+          @if (error('discoDuroGb')) {
+            <p class="text-sm text-destructive">{{ error('discoDuroGb') }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="tipoDisco">Tipo de disco</label>
+          <select id="tipoDisco" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="tipoDiscoDuro()" (change)="tipoDiscoDuro.set($any($event.target).value)">
+            <option value="">Sin especificar</option>
+            @for (tipo of tiposDeDisco; track tipo) {
+              <option [value]="tipo">{{ tipo }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="gpu">GPU</label>
+          <input hlmInput id="gpu" name="gpu" class="w-full" [(ngModel)]="gpu" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motherboard">Motherboard</label>
+          <input hlmInput id="motherboard" name="motherboard" class="w-full" [(ngModel)]="motherboard" />
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

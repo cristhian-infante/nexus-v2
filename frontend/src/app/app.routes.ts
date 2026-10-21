@@ -6,6 +6,33 @@ import { conPermiso, conUsuario } from './nucleo/guardias';
 import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Inicio } from './paginas/inicio/inicio';
 
+/** Pantallas ya migradas: reemplazan la ruta provisional del menú con el mismo path. */
+const migradas: Routes = [
+  {
+    path: 'inventario/tipo-activos',
+    loadComponent: () => import('./inventario/catalogos/tipo-activos').then((m) => m.TipoActivos),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.tipo-activos.ver' },
+    title: 'Tipos de activo · Nexus',
+  },
+  {
+    path: 'inventario/fabricantes',
+    loadComponent: () => import('./inventario/catalogos/fabricantes').then((m) => m.Fabricantes),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.fabricantes.ver' },
+    title: 'Fabricantes · Nexus',
+  },
+  {
+    path: 'inventario/modelos',
+    loadComponent: () => import('./inventario/catalogos/modelos').then((m) => m.Modelos),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.modelos.ver' },
+    title: 'Modelos · Nexus',
+  },
+];
+
+const pathsMigrados = new Set(migradas.map((ruta) => ruta.path));
+
 export const routes: Routes = [
   {
     path: '',
@@ -13,14 +40,17 @@ export const routes: Routes = [
     canActivate: [MsalGuard, conUsuario],
     children: [
       { path: '', component: Inicio, title: 'Dashboard · Nexus' },
-      // Cada módulo reemplaza su ruta provisional a medida que se migra
-      ...rutasDelMenu().map(({ ruta, titulo, permiso }) => ({
-        path: ruta,
-        component: EnConstruccion,
-        canActivate: [conPermiso],
-        data: { permiso, titulo },
-        title: `${titulo} · Nexus`,
-      })),
+      ...migradas,
+      // Lo que falta migrar muestra "en migración", con el mismo permiso que en v1
+      ...rutasDelMenu()
+        .filter(({ ruta }) => !pathsMigrados.has(ruta))
+        .map(({ ruta, titulo, permiso }) => ({
+          path: ruta,
+          component: EnConstruccion,
+          canActivate: [conPermiso],
+          data: { permiso, titulo },
+          title: `${titulo} · Nexus`,
+        })),
     ],
   },
   { path: '**', redirectTo: '' },

@@ -1,0 +1,61 @@
+import { DatePipe } from '@angular/common';
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { Paginacion } from '../../compartido/paginacion';
+import { PantallaCatalogo } from './pantalla-catalogo';
+import { PapeleraCatalogo } from './papelera-catalogo';
+
+export interface TipoActivo {
+  id: number;
+  nombre: string;
+  abreviatura: string;
+  descripcion: string | null;
+  estado: boolean;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+/** Tipos de activo (Laptop, Monitor…): la abreviatura forma la etiqueta de los equipos. */
+@Component({
+  selector: 'nx-tipo-activos',
+  imports: [
+    FormsModule,
+    DatePipe,
+    HlmTableImports,
+    HlmButtonImports,
+    HlmBadgeImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+    Paginacion,
+    PapeleraCatalogo,
+  ],
+  templateUrl: './tipo-activos.html',
+})
+export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; abreviatura: string; descripcion: string | null }> {
+  protected readonly api = '/api/inventario/tipo-activos';
+  protected readonly permisos = 'inventario.tipo-activos';
+  protected readonly singular = 'tipo de activo';
+
+  readonly nombre = signal('');
+  readonly abreviatura = signal('');
+  readonly descripcion = signal('');
+
+  protected llenarFormulario(fila: TipoActivo | null): void {
+    this.nombre.set(fila?.nombre ?? '');
+    this.abreviatura.set(fila?.abreviatura ?? '');
+    this.descripcion.set(fila?.descripcion ?? '');
+  }
+
+  protected datosDelFormulario() {
+    return { nombre: this.nombre(), abreviatura: this.abreviatura(), descripcion: this.descripcion() || null };
+  }
+}

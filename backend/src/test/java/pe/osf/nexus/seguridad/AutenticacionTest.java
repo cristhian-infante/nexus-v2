@@ -6,19 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
 import pe.osf.nexus.seguridad.dominio.Usuario;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 class AutenticacionTest extends PruebaIntegracion {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    JdbcTemplate bd;
 
     long anaId;
 
