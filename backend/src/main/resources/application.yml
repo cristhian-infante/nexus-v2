@@ -1,0 +1,59 @@
+# Nexus v2 · configuración base. Los valores sensibles llegan por variables de entorno (.env en desarrollo).
+spring:
+  application:
+    name: nexus
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/nexus}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Hibernate nunca cambia la base: solo verifica que las entidades coincidan con el esquema.
+      # Los cambios de estructura van siempre como migraciones de Flyway.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    # La base de Nexus v1 ya existe: se marca como versión 1 sin ejecutar V1__esquema_nexus_v1.sql.
+    # En una base vacía (desarrollo, pruebas) V1 crea todo el esquema.
+    baseline-on-migrate: true
+    baseline-version: 1
+    baseline-description: Esquema de Nexus v1 (Laravel)
+    table: flyway_schema_history
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens de Microsoft Entra ID emitidos para la API de Nexus
+          issuer-uri: https://login.microsoftonline.com/${ENTRA_TENANT_ID:common}/v2.0
+          audiences: ${ENTRA_API_AUDIENCE:api://nexus}
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    context-path: /
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /api/docs
+  swagger-ui:
+    path: /api/docs/ui
+
+nexus:
+  # Origen del frontend Angular (CORS en desarrollo)
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}

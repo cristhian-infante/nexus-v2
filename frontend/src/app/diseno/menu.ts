@@ -1,0 +1,91 @@
+/**
+ * Menú lateral: los mismos grupos, títulos y permisos que el de Nexus v1
+ * (resources/js/components/app-sidebar.tsx). Sin permiso, lo ve cualquiera con sesión.
+ */
+export interface ItemMenu {
+  titulo: string;
+  ruta?: string;
+  icono?: string;
+  permiso?: string;
+  hijos?: ItemMenu[];
+}
+
+export interface GrupoMenu {
+  titulo: string;
+  items: ItemMenu[];
+}
+
+export const MENU: GrupoMenu[] = [
+  {
+    titulo: 'Dashboard',
+    items: [{ titulo: 'Dashboard', ruta: '/', icono: 'lucideLayoutGrid' }],
+  },
+  {
+    titulo: 'Mesa de ayuda',
+    items: [
+      { titulo: 'Tickets', ruta: '/soporte/tickets', icono: 'lucideHeadset', permiso: 'soporte.tickets.crear' },
+      { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
+      { titulo: 'Reportes', ruta: '/soporte/reportes', icono: 'lucideChartColumn', permiso: 'soporte.reportes.ver' },
+      { titulo: 'Catálogos de soporte', ruta: '/soporte/catalogos', icono: 'lucideSettings2', permiso: 'soporte.catalogos.gestionar' },
+    ],
+  },
+  {
+    titulo: 'Inventario',
+    items: [
+      { titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
+      { titulo: 'Calidad de datos', ruta: '/inventario/calidad-datos', icono: 'lucideClipboardCheck', permiso: 'inventario.equipos.editar' },
+      {
+        titulo: 'Software',
+        icono: 'lucidePackage',
+        hijos: [
+          { titulo: 'Sistemas Operativos', ruta: '/software/sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
+          { titulo: 'Aplicaciones', ruta: '/software/aplicaciones', permiso: 'inventario.aplicaciones.ver' },
+          { titulo: 'Licencias', ruta: '/software/licencias', permiso: 'inventario.licencias.ver' },
+        ],
+      },
+      {
+        titulo: 'Actas',
+        icono: 'lucideFileCheck',
+        hijos: [
+          { titulo: 'Mis Actas', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
+          { titulo: 'Todas las Actas', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
+        ],
+      },
+      {
+        titulo: 'Registro Maestro',
+        icono: 'lucideDatabase',
+        hijos: [
+          { titulo: 'Fabricantes', ruta: '/inventario/fabricantes', permiso: 'inventario.fabricantes.ver' },
+          { titulo: 'Tipo Activo', ruta: '/inventario/tipo-activos', permiso: 'inventario.tipo-activos.ver' },
+          { titulo: 'Modelos', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
+          { titulo: 'Firmas de usuarios', ruta: '/inventario/firmas-usuarios', permiso: 'inventario.firmas-usuarios.ver' },
+        ],
+      },
+    ],
+  },
+  {
+    titulo: 'Operaciones',
+    items: [
+      { titulo: 'Asignaciones', ruta: '/inventario/asignaciones', icono: 'lucideCircleCheck', permiso: 'inventario.asignaciones.ver' },
+      { titulo: 'Vacaciones', ruta: '/operaciones/vacaciones', icono: 'lucideCircleCheck', permiso: 'operaciones.vacaciones.ver' },
+      { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays' },
+      { titulo: 'Compra / Alquiler', ruta: '/operaciones/compras', icono: 'lucideShoppingCart', permiso: 'operaciones.compras.ver' },
+    ],
+  },
+  {
+    titulo: 'Seguridad',
+    items: [
+      { titulo: 'Usuarios', ruta: '/seguridad/usuarios', icono: 'lucideUser', permiso: 'seguridad.usuarios.ver' },
+      { titulo: 'Roles y Permisos', ruta: '/seguridad/roles', icono: 'lucideShieldCheck', permiso: 'seguridad.roles.ver' },
+    ],
+  },
+];
+
+/** Todas las rutas del menú con su permiso: se registran en el router mientras cada módulo no exista. */
+export function rutasDelMenu(): { ruta: string; titulo: string; permiso?: string }[] {
+  const aplanar = (items: ItemMenu[]): ItemMenu[] => items.flatMap((item) => (item.hijos ? aplanar(item.hijos) : [item]));
+
+  return MENU.flatMap((grupo) => aplanar(grupo.items))
+    .filter((item) => item.ruta && item.ruta !== '/')
+    .map((item) => ({ ruta: item.ruta!.slice(1), titulo: item.titulo, permiso: item.permiso }));
+}

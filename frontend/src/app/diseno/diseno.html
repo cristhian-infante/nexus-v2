@@ -1,0 +1,70 @@
+<div hlmSidebarWrapper>
+  <hlm-sidebar>
+    <div hlmSidebarHeader class="px-4 py-3">
+      <span class="text-lg font-bold">Nexus</span>
+    </div>
+
+    <div hlmSidebarContent>
+      @for (grupo of menu(); track grupo.titulo) {
+        <div hlmSidebarGroup>
+          <div hlmSidebarGroupLabel>{{ grupo.titulo }}</div>
+          <div hlmSidebarGroupContent>
+            <ul hlmSidebarMenu>
+              @for (item of grupo.items; track item.titulo) {
+                <li hlmSidebarMenuItem>
+                  @if (item.hijos) {
+                    <span hlmSidebarMenuButton class="pointer-events-none">
+                      @if (item.icono) {
+                        <ng-icon [name]="item.icono" />
+                      }
+                      <span>{{ item.titulo }}</span>
+                    </span>
+                    <ul hlmSidebarMenuSub>
+                      @for (hijo of item.hijos; track hijo.titulo) {
+                        <li hlmSidebarMenuSubItem>
+                          <a hlmSidebarMenuSubButton [routerLink]="hijo.ruta" routerLinkActive="font-semibold">
+                            {{ hijo.titulo }}
+                          </a>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <a
+                      hlmSidebarMenuButton
+                      [routerLink]="item.ruta"
+                      routerLinkActive
+                      #activo="routerLinkActive"
+                      [routerLinkActiveOptions]="{ exact: item.ruta === '/' }"
+                      [isActive]="activo.isActive"
+                    >
+                      @if (item.icono) {
+                        <ng-icon [name]="item.icono" />
+                      }
+                      <span>{{ item.titulo }}</span>
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div hlmSidebarFooter class="border-t p-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-medium">{{ sesion.usuario()?.nombre }}</p>
+          <p class="truncate text-xs text-muted-foreground">{{ sesion.usuario()?.correo }}</p>
+        </div>
+        <button type="button" class="rounded-md p-2 hover:bg-muted" title="Cerrar sesión" (click)="salir()">
+          <ng-icon name="lucideLogOut" />
+        </button>
+      </div>
+    </div>
+  </hlm-sidebar>
+
+  <main hlmSidebarInset class="p-4 md:p-6">
+    <router-outlet />
+  </main>
+</div>

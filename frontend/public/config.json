@@ -1,0 +1,8 @@
+{
+  "apiUrl": "http://localhost:8080",
+  "entra": {
+    "clientId": "",
+    "tenantId": "",
+    "apiScope": "api://nexus/acceso"
+  }
+}

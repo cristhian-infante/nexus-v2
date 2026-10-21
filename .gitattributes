@@ -1,0 +1,4 @@
+# Fines de línea LF en todo el repo (evita los diffs ruidosos de v1); los scripts .cmd de Windows en CRLF
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

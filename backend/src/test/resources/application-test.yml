@@ -1,0 +1,6 @@
+# Pruebas: base vacía nexus_v2_test, que Flyway crea completa desde V1 (así también se prueba la línea base).
+spring:
+  datasource:
+    url: ${DB_TEST_URL:jdbc:postgresql://127.0.0.1:5432/nexus_v2_test}
+  flyway:
+    clean-disabled: false
