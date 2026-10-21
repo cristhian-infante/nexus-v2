@@ -1,0 +1,170 @@
+@if (noEncontrado()) {
+  <div class="rounded-lg border p-10 text-center">
+    <p class="font-semibold">El equipo {{ etiqueta() }} no existe.</p>
+    <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/equipos">Volver a equipos</a>
+  </div>
+} @else if (equipo(); as e) {
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div>
+        <a routerLink="/inventario/equipos" class="text-sm text-muted-foreground hover:text-foreground">← Equipos</a>
+        <div class="mt-1 flex flex-wrap items-center gap-3">
+          <h1 class="font-mono text-2xl font-bold">{{ e.etiqueta }}</h1>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[e.estado].clase">{{ estados[e.estado].nombre }}</span>
+        </div>
+        <p class="text-muted-foreground">{{ e.fabricante?.nombre }} {{ e.modelo?.nombre }} · {{ e.tipoActivo?.nombre }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (puede('cambiar-estado') && e.estadosSiguientes.length > 0) {
+          <button hlmBtn variant="outline" (click)="abrirCambioDeEstado()">Cambiar estado</button>
+        }
+        @if (puede('editar')) {
+          <a hlmBtn variant="outline" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">Editar</a>
+        }
+        @if (puede('eliminar')) {
+          <button hlmBtn variant="ghost" class="text-destructive" (click)="eliminar()">Eliminar</button>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+      <section class="rounded-lg border p-4 lg:col-span-2">
+        <h2 class="mb-3 font-semibold">Información general</h2>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-3">
+          <div><dt class="text-xs text-muted-foreground">N° de serie</dt><dd class="font-mono">{{ e.numeroSerie ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Color</dt><dd>{{ e.color ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Empresa</dt><dd>{{ e.empresa?.nombre ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Sede</dt><dd>{{ e.sede?.nombre ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">IP</dt><dd class="font-mono">{{ e.ip ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">MAC WiFi</dt><dd class="font-mono">{{ e.macWifi ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">MAC Ethernet</dt><dd class="font-mono">{{ e.macEthernet ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Nombre del PC</dt><dd>{{ e.nombrePc ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Usuario del PC</dt><dd>{{ e.nombreUsuarioPc ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Dominio</dt><dd>{{ e.dominio ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">VPN</dt><dd>{{ e.vpn ?? '—' }}</dd></div>
+          <div><dt class="text-xs text-muted-foreground">Último mantenimiento</dt><dd>{{ (e.ultimoMantenimiento | date: 'dd/MM/yyyy') ?? '—' }}</dd></div>
+        </dl>
+        @if (e.notasCondicion) {
+          <p class="mt-3 rounded-md bg-muted p-3 text-sm">{{ e.notasCondicion }}</p>
+        }
+      </section>
+
+      <section class="rounded-lg border p-4">
+        <h2 class="mb-3 font-semibold">Asignación actual</h2>
+        @if (e.asignacionActual; as a) {
+          <p class="font-medium">{{ a.persona ?? '—' }}</p>
+          <p class="text-sm text-muted-foreground">DNI {{ a.dni ?? '—' }} · desde {{ a.desde | date: 'dd/MM/yyyy' }}</p>
+        } @else {
+          <p class="text-sm text-muted-foreground">Sin asignar.</p>
+        }
+
+        <h2 class="mt-5 mb-2 font-semibold">Acceso remoto</h2>
+        @for (acceso of e.accesosRemotos; track acceso.herramienta) {
+          <p class="text-sm"><span class="font-medium">{{ herramienta(acceso.herramienta) }}:</span> <span class="font-mono">{{ acceso.codigo }}</span></p>
+        } @empty {
+          <p class="text-sm text-muted-foreground">Sin herramientas registradas.</p>
+        }
+      </section>
+
+      <section class="rounded-lg border p-4">
+        <h2 class="mb-3 font-semibold">Especificaciones técnicas</h2>
+        @if (e.especificaciones; as s) {
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <div><dt class="text-xs text-muted-foreground">CPU</dt><dd>{{ s.cpu ?? '—' }}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">RAM</dt><dd>{{ s.ramGb ? s.ramGb + ' GB' : '—' }}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">SSD</dt><dd>{{ s.ssdGb ? s.ssdGb + ' GB' : '—' }}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">Disco duro</dt><dd>{{ s.discoDuroGb ? s.discoDuroGb + ' GB ' + (s.tipoDiscoDuro ?? '') : '—' }}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">GPU</dt><dd>{{ s.gpu ?? '—' }}</dd></div>
+            <div><dt class="text-xs text-muted-foreground">Motherboard</dt><dd>{{ s.motherboard ?? '—' }}</dd></div>
+          </dl>
+        } @else {
+          <p class="text-sm text-muted-foreground">Sin modelo asignado.</p>
+        }
+      </section>
+
+      <section class="rounded-lg border p-4 lg:col-span-2">
+        <h2 class="mb-3 font-semibold">Software</h2>
+        <p class="text-sm">
+          <span class="text-muted-foreground">Sistema operativo:</span> {{ e.sistemaOperativo?.nombre ?? '—' }}
+          · {{ e.osLicenciado ? 'Licenciado' : 'Sin licencia' }}
+        </p>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          @for (aplicacion of e.aplicaciones; track aplicacion.id) {
+            <span class="rounded-md border px-2 py-0.5 text-xs">{{ aplicacion.nombre }}{{ aplicacion.esAntivirus ? ' · antivirus' : '' }}</span>
+          } @empty {
+            <span class="text-sm text-muted-foreground">Sin aplicaciones registradas.</span>
+          }
+        </div>
+      </section>
+
+      <section class="rounded-lg border p-4 lg:col-span-3">
+        <h2 class="mb-3 font-semibold">Historial de estados</h2>
+        @for (cambio of e.historialDeEstados; track $index) {
+          <div class="flex flex-wrap gap-x-3 border-b py-2 text-sm last:border-0">
+            <span class="text-muted-foreground">{{ cambio.fecha | date: 'dd/MM/yyyy HH:mm' }}</span>
+            <span>{{ cambio.estadoAnterior ?? '—' }} → <strong>{{ cambio.estadoNuevo }}</strong></span>
+            @if (cambio.motivo) {
+              <span class="text-muted-foreground">"{{ cambio.motivo }}"</span>
+            }
+            <span class="ml-auto text-muted-foreground">{{ cambio.usuario ?? '' }}</span>
+          </div>
+        } @empty {
+          <p class="text-sm text-muted-foreground">Sin cambios de estado.</p>
+        }
+      </section>
+
+      <section class="rounded-lg border p-4 lg:col-span-3">
+        <h2 class="mb-3 font-semibold">Historial de asignaciones</h2>
+        @for (a of e.historialDeAsignaciones; track a.id) {
+          <div class="flex flex-wrap gap-x-3 border-b py-2 text-sm last:border-0">
+            <span class="font-medium">{{ a.persona ?? '—' }}</span>
+            <span class="text-muted-foreground">{{ a.desde | date: 'dd/MM/yyyy' }} – {{ a.hasta ? (a.hasta | date: 'dd/MM/yyyy') : 'vigente' }}</span>
+            @if (a.tipo) {
+              <span class="text-muted-foreground">{{ a.tipo }}</span>
+            }
+          </div>
+        } @empty {
+          <p class="text-sm text-muted-foreground">Nunca fue asignado.</p>
+        }
+      </section>
+    </div>
+  </div>
+
+  <hlm-dialog [state]="cambiandoEstado() ? 'open' : 'closed'" (closed)="cambiandoEstado.set(false)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="cambiarEstado()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Cambiar estado de {{ e.etiqueta }}</h3>
+          <p hlmDialogDescription>Ahora está {{ estados[e.estado].nombre.toLowerCase() }}.</p>
+        </hlm-dialog-header>
+
+        <div class="grid gap-2">
+          @for (estado of e.estadosSiguientes; track estado) {
+            <label class="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm hover:bg-muted" [class.border-primary]="destino() === estado">
+              <input type="radio" name="destino" class="accent-primary" [checked]="destino() === estado" (change)="destino.set(estado)" />
+              {{ estados[estado].nombre }}
+            </label>
+          }
+          @if (errores()['estado']) {
+            <p class="text-sm text-destructive">{{ errores()['estado'] }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo">Motivo {{ pideMotivo(destino()) ? '' : '(opcional)' }}</label>
+          <textarea hlmTextarea id="motivo" name="motivo" rows="3" class="w-full" maxlength="500" [(ngModel)]="motivo"></textarea>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" (click)="cambiandoEstado.set(false)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="!destino() || guardando()">{{ guardando() ? 'Guardando...' : 'Cambiar estado' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+} @else {
+  <p class="text-muted-foreground">Cargando...</p>
+}

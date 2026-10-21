@@ -1,0 +1,109 @@
+/** Tipos de la API de equipos (EquipoDtos y EquipoConsultas del backend). */
+
+export type EstadoEquipo = 'DISPONIBLE' | 'ASIGNADO' | 'RESERVADO' | 'INOPERATIVO' | 'EN_MANTENIMIENTO' | 'EN_REPARACION' | 'INACTIVO';
+
+export interface Referencia {
+  id: number;
+  nombre: string;
+}
+
+export interface FilaEquipo {
+  id: number;
+  etiqueta: string;
+  numeroSerie: string | null;
+  estado: EstadoEquipo;
+  tipoActivo: string | null;
+  fabricante: string | null;
+  modelo: string | null;
+  empresa: string | null;
+  sede: string | null;
+  asignadoA: string | null;
+  asignadoDni: string | null;
+  asignadoDesde: string | null;
+}
+
+export interface AccesoRemoto {
+  herramienta: string;
+  codigo: string;
+}
+
+export interface SoftwareInstalado {
+  id: number;
+  nombre: string;
+  esAntivirus: boolean;
+}
+
+export interface DetalleEquipo {
+  id: number;
+  etiqueta: string;
+  estado: EstadoEquipo;
+  estadosSiguientes: EstadoEquipo[];
+  tipoActivo: Referencia | null;
+  fabricante: Referencia | null;
+  modelo: Referencia | null;
+  empresa: Referencia | null;
+  sede: Referencia | null;
+  numeroSerie: string | null;
+  color: string | null;
+  ip: string | null;
+  macWifi: string | null;
+  macEthernet: string | null;
+  nombrePc: string | null;
+  nombreUsuarioPc: string | null;
+  dominio: string | null;
+  osLicenciado: boolean;
+  vpn: string | null;
+  ultimoMantenimiento: string | null;
+  notasCondicion: string | null;
+  accesosRemotos: AccesoRemoto[];
+  sistemaOperativo: SoftwareInstalado | null;
+  aplicaciones: SoftwareInstalado[];
+  especificaciones: {
+    cpu: string | null;
+    ramGb: number | null;
+    discoDuroGb: number | null;
+    tipoDiscoDuro: string | null;
+    ssdGb: number | null;
+    gpu: string | null;
+    motherboard: string | null;
+  } | null;
+  asignacionActual: { id: number; persona: string | null; dni: string | null; desde: string } | null;
+  historialDeEstados: { estadoAnterior: string | null; estadoNuevo: string; motivo: string | null; fecha: string; usuario: string | null }[];
+  historialDeAsignaciones: { id: number; persona: string | null; dni: string | null; desde: string; hasta: string | null; tipo: string | null; motivoDevolucion: string | null }[];
+  creadoEn: string | null;
+  actualizadoEn: string | null;
+}
+
+export interface OpcionesEquipo {
+  tiposActivo: Referencia[];
+  fabricantes: { id: number; nombre: string; tipoActivoIds: number[] }[];
+  modelos: { id: number; nombre: string; fabricanteId: number; tipoActivoId: number }[];
+  empresas: Referencia[];
+  sedes: Referencia[];
+  sistemasOperativos: Referencia[];
+  aplicaciones: { id: number; nombre: string; esAntivirus: boolean }[];
+  estados: EstadoEquipo[];
+  herramientasRemotas: Record<string, string>;
+}
+
+/** Nombre y colores de cada estado (los mismos de v1) */
+export const ESTADOS: Record<EstadoEquipo, { nombre: string; clase: string }> = {
+  DISPONIBLE: { nombre: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+  ASIGNADO: { nombre: 'Asignado', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
+  RESERVADO: { nombre: 'Reservado', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
+  INOPERATIVO: { nombre: 'Inoperativo', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+  EN_MANTENIMIENTO: { nombre: 'En mantenimiento', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+  EN_REPARACION: { nombre: 'En reparación', clase: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300' },
+  INACTIVO: { nombre: 'Inactivo', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+};
+
+/** Al escribir: solo hexadecimales, en mayúsculas y de dos en dos (como formatearMac de v1) */
+export function formatearMac(valor: string): string {
+  return (
+    valor
+      .replace(/[^0-9a-f]/gi, '')
+      .toUpperCase()
+      .slice(0, 12)
+      .match(/.{1,2}/g) ?? []
+  ).join(':');
+}

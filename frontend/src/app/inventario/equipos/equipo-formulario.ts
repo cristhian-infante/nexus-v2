@@ -1,0 +1,218 @@
+import { KeyValuePipe } from '@angular/common';
+import { Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { DetalleEquipo, OpcionesEquipo, formatearMac } from './equipos.modelo';
+
+const API = '/api/inventario/equipos';
+
+/**
+ * Alta y edición de equipos (mismas secciones que v1). La etiqueta no se escribe: al crear se
+ * muestra la que se generará; el estado no se edita aquí (se cambia desde la ficha).
+ */
+@Component({
+  selector: 'nx-equipo-formulario',
+  imports: [FormsModule, RouterLink, KeyValuePipe, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  templateUrl: './equipo-formulario.html',
+})
+export class EquipoFormulario implements OnInit {
+  /** Solo al editar: de la ruta /inventario/equipos/:etiqueta/editar */
+  readonly etiqueta = input<string>();
+
+  private readonly http = inject(ApiService);
+  private readonly router = inject(Router);
+
+  readonly opciones = signal<OpcionesEquipo | null>(null);
+  readonly equipo = signal<DetalleEquipo | null>(null);
+  readonly siguienteEtiqueta = signal<{ etiqueta: string | null; ultima: string | null } | null>(null);
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+
+  // Campos
+  readonly empresaId = signal<number | null>(null);
+  readonly sedeId = signal<number | null>(null);
+  readonly fabricanteId = signal<number | null>(null);
+  readonly tipoActivoId = signal<number | null>(null);
+  readonly modeloId = signal<number | null>(null);
+  readonly numeroSerie = signal('');
+  readonly color = signal('');
+  readonly notasCondicion = signal('');
+  readonly ip = signal('');
+  readonly macWifi = signal('');
+  readonly macEthernet = signal('');
+  readonly nombrePc = signal('');
+  readonly nombreUsuarioPc = signal('');
+  readonly dominio = signal('');
+  readonly sistemaOperativoId = signal<number | null>(null);
+  readonly osLicenciado = signal(false);
+  readonly aplicaciones = signal<Set<number>>(new Set());
+  readonly vpn = signal('');
+  readonly accesos = signal<Record<string, string>>({});
+  readonly ultimoMantenimiento = signal('');
+
+  readonly editando = computed(() => !!this.etiqueta());
+  readonly herramientas = computed(() => Object.entries(this.opciones()?.herramientasRemotas ?? {}));
+
+  /** Cascada de v1: fabricante → tipos que fabrica → modelos de ese fabricante y tipo */
+  readonly tiposDelFabricante = computed(() => {
+    const opciones = this.opciones();
+    const fabricante = opciones?.fabricantes.find((f) => f.id === this.fabricanteId());
+
+    return fabricante ? (opciones?.tiposActivo ?? []).filter((t) => fabricante.tipoActivoIds.includes(t.id)) : [];
+  });
+  readonly modelosDisponibles = computed(() =>
+    (this.opciones()?.modelos ?? []).filter((m) => m.fabricanteId === this.fabricanteId() && m.tipoActivoId === this.tipoActivoId()),
+  );
+
+  /** v1 deshabilitaba nombre y usuario del PC con el equipo DISPONIBLE (sin persona asignada) */
+  readonly sinUsuario = computed(() => (this.equipo()?.estado ?? 'DISPONIBLE') === 'DISPONIBLE');
+
+  constructor() {
+    // Al crear: vista previa de la etiqueta cuando hay empresa y tipo
+    effect(() => {
+      const empresaId = this.empresaId();
+      const tipoActivoId = this.tipoActivoId();
+
+      if (!this.editando() && empresaId && tipoActivoId) {
+        untracked(() =>
+          this.http.get<{ etiqueta: string | null; ultima: string | null }>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId }).then((s) => this.siguienteEtiqueta.set(s)),
+        );
+      } else {
+        untracked(() => this.siguienteEtiqueta.set(null));
+      }
+    });
+  }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.opciones.set(await this.http.get<OpcionesEquipo>(`${API}/opciones`));
+
+      if (this.etiqueta()) {
+        const equipo = await this.http.get<DetalleEquipo>(`${API}/${encodeURIComponent(this.etiqueta()!)}`);
+        this.equipo.set(equipo);
+        this.llenar(equipo);
+      }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  elegirFabricante(valor: string): void {
+    this.fabricanteId.set(valor ? Number(valor) : null);
+    this.tipoActivoId.set(null);
+    this.modeloId.set(null);
+  }
+
+  elegirTipo(valor: string): void {
+    this.tipoActivoId.set(valor ? Number(valor) : null);
+    this.modeloId.set(null);
+  }
+
+  alternarAplicacion(id: number): void {
+    this.aplicaciones.update((actuales) => {
+      const nuevas = new Set(actuales);
+      nuevas.has(id) ? nuevas.delete(id) : nuevas.add(id);
+
+      return nuevas;
+    });
+  }
+
+  alternarHerramienta(herramienta: string): void {
+    this.accesos.update((actuales) => {
+      const nuevos = { ...actuales };
+      herramienta in nuevos ? delete nuevos[herramienta] : (nuevos[herramienta] = '');
+
+      return nuevos;
+    });
+  }
+
+  escribirCodigo(herramienta: string, codigo: string): void {
+    this.accesos.update((actuales) => ({ ...actuales, [herramienta]: codigo }));
+  }
+
+  mac(campo: 'macWifi' | 'macEthernet', valor: string, entrada: HTMLInputElement): void {
+    const formateada = formatearMac(valor);
+    this[campo].set(formateada);
+    entrada.value = formateada;
+  }
+
+  error(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  async guardar(): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+
+    const datos = {
+      empresaId: this.empresaId(),
+      sedeId: this.sedeId(),
+      fabricanteId: this.fabricanteId(),
+      tipoActivoId: this.tipoActivoId(),
+      modeloId: this.modeloId(),
+      numeroSerie: this.numeroSerie(),
+      color: this.color(),
+      notasCondicion: this.notasCondicion(),
+      ip: this.ip(),
+      macWifi: this.macWifi(),
+      macEthernet: this.macEthernet(),
+      nombrePc: this.nombrePc(),
+      nombreUsuarioPc: this.nombreUsuarioPc(),
+      dominio: this.dominio(),
+      sistemaOperativoId: this.sistemaOperativoId(),
+      osLicenciado: this.osLicenciado(),
+      aplicaciones: [...this.aplicaciones()],
+      vpn: this.vpn() || null,
+      accesosRemotos: Object.entries(this.accesos()).map(([herramienta, codigo]) => ({ herramienta, codigo })),
+      ultimoMantenimiento: this.ultimoMantenimiento() || null,
+    };
+
+    try {
+      const guardado = this.editando()
+        ? await this.http.put<DetalleEquipo>(`${API}/${encodeURIComponent(this.etiqueta()!)}`, datos)
+        : await this.http.post<DetalleEquipo>(API, datos);
+
+      avisos.exito(this.editando() ? 'Equipo actualizado exitosamente.' : `Equipo ${guardado.etiqueta} creado exitosamente.`);
+      this.router.navigate(['/inventario/equipos', guardado.etiqueta]);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      if (errorApi.estado === 422) {
+        this.errores.set(errorApi.errores);
+        avisos.error(errorApi);
+      } else {
+        avisos.error(errorApi);
+      }
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private llenar(e: DetalleEquipo): void {
+    this.empresaId.set(e.empresa?.id ?? null);
+    this.sedeId.set(e.sede?.id ?? null);
+    this.fabricanteId.set(e.fabricante?.id ?? null);
+    this.tipoActivoId.set(e.tipoActivo?.id ?? null);
+    this.modeloId.set(e.modelo?.id ?? null);
+    this.numeroSerie.set(e.numeroSerie ?? '');
+    this.color.set(e.color ?? '');
+    this.notasCondicion.set(e.notasCondicion ?? '');
+    this.ip.set(e.ip ?? '');
+    this.macWifi.set(e.macWifi ?? '');
+    this.macEthernet.set(e.macEthernet ?? '');
+    this.nombrePc.set(e.nombrePc ?? '');
+    this.nombreUsuarioPc.set(e.nombreUsuarioPc ?? '');
+    this.dominio.set(e.dominio ?? '');
+    this.sistemaOperativoId.set(e.sistemaOperativo?.id ?? null);
+    this.osLicenciado.set(e.osLicenciado);
+    this.aplicaciones.set(new Set(e.aplicaciones.map((a) => a.id)));
+    this.vpn.set(e.vpn ?? '');
+    this.accesos.set(Object.fromEntries(e.accesosRemotos.map((a) => [a.herramienta, a.codigo])));
+    this.ultimoMantenimiento.set(e.ultimoMantenimiento ?? '');
+  }
+}

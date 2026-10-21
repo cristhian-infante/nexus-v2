@@ -451,24 +451,24 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
 | [ ] | GET | `/inventario/calidad-datos` | `inventario.calidad-datos` | `Inventario\CalidadDatosController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | GET | `/inventario/equipos` | `inventario.equipos.index` | `Inventario\EquipoController@index` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
-| [ ] | POST | `/inventario/equipos` | `inventario.equipos.store` | `Inventario\EquipoController@store` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
-| [ ] | GET | `/inventario/equipos/create` | `inventario.equipos.create` | `Inventario\EquipoController@create` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
+| [x] | GET | `/inventario/equipos` | `inventario.equipos.index` | `Inventario\EquipoController@index` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
+| [x] | POST | `/inventario/equipos` | `inventario.equipos.store` | `Inventario\EquipoController@store` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
+| [x] | GET | `/inventario/equipos/create` | `inventario.equipos.create` | `Inventario\EquipoController@create` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [ ] | GET | `/inventario/equipos/etiquetas` | `inventario.equipos.etiquetas` | `Inventario\EquipoController@etiquetas` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
 | [ ] | GET | `/inventario/equipos/exportar` | `inventario.equipos.exportar` | `Inventario\EquipoController@exportar` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
-| [ ] | GET | `/inventario/equipos/papelera` | `inventario.equipos.trashed` | `Inventario\EquipoController@trashed` | auth+verified+password.changed; `permission:inventario.equipos.ver-papelera` |
+| [x] | GET | `/inventario/equipos/papelera` | `inventario.equipos.trashed` | `Inventario\EquipoController@trashed` | auth+verified+password.changed; `permission:inventario.equipos.ver-papelera` |
 | [ ] | GET | `/inventario/equipos/revision-mac` | `inventario.equipos.revision-mac` | `Inventario\RevisionMacController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | GET | `/inventario/equipos/ultima-etiqueta` | `inventario.equipos.ultima-etiqueta` | `Inventario\EquipoController@ultimaEtiqueta` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/equipos/{equipo}` | `inventario.equipos.show` | `Inventario\EquipoController@show` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
-| [ ] | PUT/PATCH | `/inventario/equipos/{equipo}` | `inventario.equipos.update` | `Inventario\EquipoController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | DELETE | `/inventario/equipos/{equipo}` | `inventario.equipos.destroy` | `Inventario\EquipoController@destroy` | auth+verified+password.changed; `permission:inventario.equipos.eliminar` |
-| [ ] | PATCH | `/inventario/equipos/{equipo}/cambiar-estado` | `inventario.equipos.cambiar-estado` | `Inventario\EquipoController@toggleStatus` | auth+verified+password.changed; `permission:inventario.equipos.cambiar-estado` |
+| [x] | GET | `/inventario/equipos/ultima-etiqueta` | `inventario.equipos.ultima-etiqueta` | `Inventario\EquipoController@ultimaEtiqueta` | auth+verified+password.changed |
+| [x] | GET | `/inventario/equipos/{equipo}` | `inventario.equipos.show` | `Inventario\EquipoController@show` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
+| [x] | PUT/PATCH | `/inventario/equipos/{equipo}` | `inventario.equipos.update` | `Inventario\EquipoController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | DELETE | `/inventario/equipos/{equipo}` | `inventario.equipos.destroy` | `Inventario\EquipoController@destroy` | auth+verified+password.changed; `permission:inventario.equipos.eliminar` |
+| [x] | PATCH | `/inventario/equipos/{equipo}/cambiar-estado` | `inventario.equipos.cambiar-estado` | `Inventario\EquipoController@toggleStatus` | auth+verified+password.changed; `permission:inventario.equipos.cambiar-estado` |
 | [ ] | POST | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.store` | `Inventario\EquipoController@StoreChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [ ] | PUT | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.update` | `Inventario\EquipoController@updateChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | GET | `/inventario/equipos/{equipo}/edit` | `inventario.equipos.edit` | `Inventario\EquipoController@edit` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | DELETE | `/inventario/equipos/{equipo}/eliminar-definitivo` | `inventario.equipos.eliminar-definitivo` | `Inventario\EquipoController@forceDelete` | auth+verified+password.changed; `permission:inventario.equipos.eliminar-definitivo` |
+| [x] | GET | `/inventario/equipos/{equipo}/edit` | `inventario.equipos.edit` | `Inventario\EquipoController@edit` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | DELETE | `/inventario/equipos/{equipo}/eliminar-definitivo` | `inventario.equipos.eliminar-definitivo` | `Inventario\EquipoController@forceDelete` | auth+verified+password.changed; `permission:inventario.equipos.eliminar-definitivo` |
 | [ ] | PATCH | `/inventario/equipos/{equipo}/mac` | `inventario.equipos.mac.update` | `Inventario\RevisionMacController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | PATCH | `/inventario/equipos/{equipo}/restaurar` | `inventario.equipos.restaurar` | `Inventario\EquipoController@restore` | auth+verified+password.changed; `permission:inventario.equipos.restaurar` |
+| [x] | PATCH | `/inventario/equipos/{equipo}/restaurar` | `inventario.equipos.restaurar` | `Inventario\EquipoController@restore` | auth+verified+password.changed; `permission:inventario.equipos.restaurar` |
 | [ ] | POST | `/inventario/evidencias` | `inventario.evidencias.store` | `Inventario\EvidenciaController@store` | auth+verified+password.changed |
 | [ ] | GET | `/inventario/evidencias/equipo/{equipoId}` | `inventario.evidencias.by-equipo` | `Inventario\EvidenciaController@getByEquipo` | auth+verified+password.changed |
 | [ ] | DELETE | `/inventario/evidencias/{id}` | `inventario.evidencias.destroy` | `Inventario\EvidenciaController@destroy` | auth+verified+password.changed |

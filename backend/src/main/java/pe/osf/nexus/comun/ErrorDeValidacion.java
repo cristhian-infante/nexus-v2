@@ -18,4 +18,12 @@ public class ErrorDeValidacion extends RuntimeException {
         super(mensaje);
         this.errores = Map.of(campo, List.of(mensaje));
     }
+
+    /** Varios campos a la vez: campo → mensaje (en el orden en que se validaron). */
+    public ErrorDeValidacion(Map<String, String> errores) {
+        super(errores.values().stream().findFirst().orElse("Los datos no son válidos."));
+        var porCampo = new java.util.LinkedHashMap<String, List<String>>();
+        errores.forEach((campo, mensaje) -> porCampo.put(campo, List.of(mensaje)));
+        this.errores = porCampo;
+    }
 }

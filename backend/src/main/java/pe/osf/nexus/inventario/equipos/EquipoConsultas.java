@@ -1,0 +1,168 @@
+package pe.osf.nexus.inventario.equipos;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Pagina;
+
+/**
+ * Listado de equipos con la búsqueda y los filtros de v1 (EquipoService::buildIndexQuery). Se
+ * arma en SQL porque busca en siete tablas, incluida la asignación vigente y la compra.
+ * La exportación a Excel usa la misma consulta, sin paginar.
+ */
+@Component
+@RequiredArgsConstructor
+public class EquipoConsultas {
+
+    public static final int POR_PAGINA = 10;
+
+    /** Modalidad de adquisición: sale de la compra del equipo (compra_items → compras.tipo_compra) */
+    public static final Set<String> MODALIDADES = Set.of("COMPRA", "ALQUILER", "SIN_REGISTRO");
+
+    private final NamedParameterJdbcTemplate bd;
+
+    /** Filtros del listado (todos de selección múltiple; vacíos = sin filtrar). */
+    public record Filtros(String busqueda, List<Long> tipoActivoIds, List<Long> fabricanteIds, List<Long> modeloIds,
+                          List<Long> empresaIds, List<Long> sedeIds, List<String> estados, List<String> modalidades) {
+
+        public static Filtros vacios() {
+            return new Filtros(null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        }
+    }
+
+    /** Una fila del listado de equipos. */
+    public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
+                             String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
+                             LocalDateTime asignadoDesde) {
+    }
+
+    private static final String DESDE = """
+              FROM equipos e
+              LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+              LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+              LEFT JOIN modelos m ON m.id = e.modelo_id
+              LEFT JOIN empresas em ON em.id = e.empresa_id
+              LEFT JOIN sedes s ON s.id = e.sede_id
+              LEFT JOIN LATERAL (
+                    SELECT a.fecha_asignacion, p.nombres, p.apellidos, p.numero_documento
+                      FROM asignaciones a JOIN personas p ON p.id = a.persona_id
+                     WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                     ORDER BY a.fecha_asignacion DESC, a.id DESC
+                     LIMIT 1) actual ON true
+            """;
+
+    public Pagina<FilaEquipo> listar(Filtros filtros, int pagina) {
+        var parametros = new MapSqlParameterSource();
+        String donde = donde(filtros, parametros);
+
+        long total = bd.queryForObject("SELECT COUNT(*) " + DESDE + donde, parametros, Long.class);
+        int ultima = (int) Math.max(1, Math.ceil(total / (double) POR_PAGINA));
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+
+        parametros.addValue("limite", POR_PAGINA).addValue("desplazamiento", (actual - 1) * POR_PAGINA);
+        List<FilaEquipo> filas = bd.query(seleccion() + DESDE + donde + " ORDER BY e.etiqueta, e.id LIMIT :limite OFFSET :desplazamiento",
+                parametros, (r, n) -> fila(r));
+
+        return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
+    }
+
+    /** Todas las filas (sin paginar), en el mismo orden: para la exportación. */
+    public List<FilaEquipo> todos(Filtros filtros) {
+        var parametros = new MapSqlParameterSource();
+
+        return bd.query(seleccion() + DESDE + donde(filtros, parametros) + " ORDER BY e.etiqueta, e.id", parametros, (r, n) -> fila(r));
+    }
+
+    private static String seleccion() {
+        return """
+                SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
+                       em.razon_social AS empresa, s.nombre AS sede,
+                       NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
+                       actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde
+                """;
+    }
+
+    private static FilaEquipo fila(java.sql.ResultSet r) throws java.sql.SQLException {
+        var desde = r.getTimestamp("asignado_desde");
+
+        return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
+                r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
+                r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime());
+    }
+
+    private static String donde(Filtros filtros, MapSqlParameterSource parametros) {
+        List<String> condiciones = new ArrayList<>(List.of("e.deleted_at IS NULL"));
+
+        if (filtros.busqueda() != null && !filtros.busqueda().isBlank()) {
+            parametros.addValue("busqueda", "%" + filtros.busqueda().trim() + "%");
+            condiciones.add("""
+                    (e.etiqueta ILIKE :busqueda OR e.numero_serie ILIKE :busqueda OR f.nombre ILIKE :busqueda
+                     OR t.nombre ILIKE :busqueda OR m.nombre ILIKE :busqueda OR em.razon_social ILIKE :busqueda
+                     OR s.nombre ILIKE :busqueda OR actual.nombres ILIKE :busqueda OR actual.apellidos ILIKE :busqueda
+                     OR actual.numero_documento ILIKE :busqueda)""");
+        }
+
+        enLista(condiciones, parametros, "e.tipo_activo_id", "tipos", filtros.tipoActivoIds());
+        enLista(condiciones, parametros, "e.fabricante_id", "fabricantes", filtros.fabricanteIds());
+        enLista(condiciones, parametros, "e.modelo_id", "modelos", filtros.modeloIds());
+        enLista(condiciones, parametros, "e.empresa_id", "empresas", filtros.empresaIds());
+        enLista(condiciones, parametros, "e.sede_id", "sedes", filtros.sedeIds());
+
+        // Elegir todos los estados equivale a no filtrar (como v1)
+        if (!filtros.estados().isEmpty() && filtros.estados().size() < EstadoEquipo.values().length) {
+            enLista(condiciones, parametros, "e.estado", "estados", filtros.estados());
+        }
+
+        List<String> modalidades = new ArrayList<>();
+        for (String modalidad : filtros.modalidades()) {
+            switch (modalidad) {
+                case "COMPRA", "ALQUILER" -> modalidades.add("""
+                        EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
+                                 WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND c.tipo_compra = '%s')""".formatted(modalidad));
+                case "SIN_REGISTRO" -> modalidades.add("NOT EXISTS (SELECT 1 FROM compra_items ci WHERE ci.equipo_id = e.id)");
+                default -> { }
+            }
+        }
+        if (!modalidades.isEmpty()) {
+            condiciones.add("(" + String.join(" OR ", modalidades) + ")");
+        }
+
+        return " WHERE " + String.join(" AND ", condiciones);
+    }
+
+    private static void enLista(List<String> condiciones, MapSqlParameterSource parametros, String columna, String nombre, List<?> valores) {
+        if (valores != null && !valores.isEmpty()) {
+            parametros.addValue(nombre, valores);
+            condiciones.add(columna + " IN (:" + nombre + ")");
+        }
+    }
+
+    /** Historial de cambios de estado de un equipo, del más reciente al más antiguo. */
+    public List<Map<String, Object>> historialDeEstados(long equipoId) {
+        return bd.queryForList("""
+                SELECT h.estado_anterior AS "estadoAnterior", h.estado_nuevo AS "estadoNuevo", h.motivo,
+                       h.fecha_cambio AS "fecha", u.name AS "usuario"
+                  FROM equipo_estado_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                 WHERE h.equipo_id = :equipo
+                 ORDER BY h.fecha_cambio DESC, h.id DESC
+                """, Map.of("equipo", equipoId));
+    }
+
+    /** Asignaciones del equipo (vigente y pasadas), de la más reciente a la más antigua. */
+    public List<Map<String, Object>> historialDeAsignaciones(long equipoId) {
+        return bd.queryForList("""
+                SELECT a.id, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS "persona", p.numero_documento AS "dni",
+                       a.fecha_asignacion AS "desde", a.fecha_devolucion AS "hasta", a.tipo_asignacion AS "tipo",
+                       a.motivo_devolucion AS "motivoDevolucion"
+                  FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id
+                 WHERE a.equipo_id = :equipo AND a.deleted_at IS NULL
+                 ORDER BY a.fecha_asignacion DESC, a.id DESC
+                """, Map.of("equipo", equipoId));
+    }
+}

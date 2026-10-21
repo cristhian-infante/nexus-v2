@@ -1,0 +1,508 @@
+package pe.osf.nexus.inventario.equipos;
+
+import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.Papelera;
+import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.catalogos.Fabricante;
+import pe.osf.nexus.inventario.catalogos.FabricanteRepository;
+import pe.osf.nexus.inventario.catalogos.Modelo;
+import pe.osf.nexus.inventario.catalogos.ModeloRepository;
+import pe.osf.nexus.inventario.catalogos.TipoActivo;
+import pe.osf.nexus.inventario.catalogos.TipoActivoRepository;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.AsignacionActual;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.CambioDeEstado;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Datos;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Detalle;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Especificaciones;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.FilaPapelera;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Referencia;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.SiguienteEtiqueta;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.SoftwareInstalado;
+import pe.osf.nexus.organizacion.Empresa;
+import pe.osf.nexus.organizacion.EmpresaRepository;
+import pe.osf.nexus.organizacion.Sede;
+import pe.osf.nexus.organizacion.SedeRepository;
+import pe.osf.nexus.software.Software;
+import pe.osf.nexus.software.SoftwareRepository;
+
+/**
+ * Alta, edición, estados y papelera de equipos, con las reglas de v1 (StoreEquipoRequest,
+ * UpdateEquipoRequest, EquipoService) y estas correcciones:
+ * - la etiqueta la genera el servidor, con bloqueo por prefijo (v1 la calculaba el navegador);
+ * - el estado solo cambia con "cambiar estado", que valida la transición y deja historial;
+ * - la serie no se repite tampoco al editar; modelo, tipo y fabricante deben ser coherentes;
+ * - no se manda a la papelera un equipo con una asignación vigente.
+ */
+@Service
+@RequiredArgsConstructor
+public class EquipoService {
+
+    /** Máximo de herramientas remotas por equipo (una de cada) */
+    private static final int MAX_ACCESOS_REMOTOS = AccesoRemoto.HERRAMIENTAS.size();
+
+    private static final String TABLA = "equipos";
+
+    private final EquipoRepository equipos;
+    private final EquipoConsultas consultas;
+    private final TipoActivoRepository tipos;
+    private final FabricanteRepository fabricantes;
+    private final ModeloRepository modelos;
+    private final EmpresaRepository empresas;
+    private final SedeRepository sedes;
+    private final SoftwareRepository software;
+    private final Papelera papelera;
+    private final JdbcTemplate bd;
+
+    // ── Lectura ────────────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Detalle detalle(String etiqueta) {
+        return detalle(buscar(etiqueta));
+    }
+
+    /** La etiqueta que tendría el próximo equipo de esa empresa y tipo (vista previa del alta). */
+    @Transactional(readOnly = true)
+    public SiguienteEtiqueta siguienteEtiqueta(Long empresaId, Long tipoActivoId) {
+        if (empresaId == null || tipoActivoId == null) {
+            return new SiguienteEtiqueta(null, null);
+        }
+
+        String prefijo = prefijo(empresas.findById(empresaId).orElse(null), tipos.findById(tipoActivoId).orElse(null));
+        if (prefijo == null) {
+            return new SiguienteEtiqueta(null, null);
+        }
+
+        int mayor = equipos.mayorNumeroDeEtiqueta(prefijo);
+
+        return new SiguienteEtiqueta(formatoEtiqueta(prefijo, mayor + 1), mayor == 0 ? null : formatoEtiqueta(prefijo, mayor));
+    }
+
+    // ── Alta y edición ─────────────────────────────────────────────────────────
+
+    @Transactional
+    public Detalle crear(Datos datos) {
+        var errores = new LinkedHashMap<String, String>();
+        var referencias = validar(datos, null, true, errores);
+        lanzarSiHay(errores);
+
+        String prefijo = prefijo(referencias.empresa(), referencias.tipo());
+        if (prefijo == null) {
+            throw new ErrorDeValidacion("empresaId", "La empresa y el tipo de activo necesitan abreviatura para generar la etiqueta.");
+        }
+
+        // Dos altas a la vez del mismo prefijo esperan su turno: no se repite la etiqueta
+        equipos.bloquearPrefijo(prefijo);
+
+        var equipo = new Equipo();
+        equipo.setEtiqueta(formatoEtiqueta(prefijo, equipos.mayorNumeroDeEtiqueta(prefijo) + 1));
+        equipo.setEstado(EstadoEquipo.DISPONIBLE);
+        aplicar(equipo, datos, referencias);
+        equipos.save(equipo);
+        sincronizarSoftware(equipo.getId(), datos);
+
+        return detalle(equipo);
+    }
+
+    @Transactional
+    public Detalle actualizar(String etiqueta, Datos datos) {
+        var equipo = buscar(etiqueta);
+        var errores = new LinkedHashMap<String, String>();
+        var referencias = validar(datos, equipo.getId(), false, errores);
+        lanzarSiHay(errores);
+
+        aplicar(equipo, datos, referencias);
+        sincronizarSoftware(equipo.getId(), datos);
+
+        return detalle(equipo);
+    }
+
+    // ── Estados ────────────────────────────────────────────────────────────────
+
+    /** Cambio de estado manual: solo a los destinos permitidos, con motivo cuando se pide, y con historial. */
+    @Transactional
+    public Detalle cambiarEstado(String etiqueta, CambioDeEstado cambio) {
+        var equipo = buscar(etiqueta);
+
+        EstadoEquipo destino;
+        try {
+            destino = EstadoEquipo.valueOf(String.valueOf(cambio.estado()));
+        } catch (IllegalArgumentException e) {
+            throw new ErrorDeValidacion("estado", "El estado seleccionado no es válido.");
+        }
+
+        if (destino == equipo.getEstado()) {
+            throw new ErrorDeValidacion("estado", "El equipo ya está en ese estado.");
+        }
+
+        if (!equipo.getEstado().puedePasarA(destino)) {
+            throw new ErrorDeValidacion("estado", "Un equipo " + nombreDeEstado(equipo.getEstado()) + " no puede pasar a " + nombreDeEstado(destino) + ".");
+        }
+
+        String motivo = cambio.motivo() == null ? null : cambio.motivo().trim();
+        if (EstadoEquipo.PIDEN_MOTIVO.contains(destino) && (motivo == null || motivo.isEmpty())) {
+            throw new ErrorDeValidacion("motivo", "El motivo es obligatorio para este estado.");
+        }
+        if (motivo != null && motivo.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El campo motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        EstadoEquipo anterior = equipo.getEstado();
+        equipo.setEstado(destino);
+        equipos.flush();
+        equipos.registrarCambioDeEstado(equipo.getId(), anterior.name(), destino.name(), motivo == null || motivo.isEmpty() ? null : motivo, UsuarioActual.id());
+
+        return detalle(equipo);
+    }
+
+    // ── Papelera ───────────────────────────────────────────────────────────────
+
+    @Transactional
+    public void enviarAPapelera(String etiqueta) {
+        var equipo = buscar(etiqueta);
+
+        if (equipos.tieneAsignacionVigente(equipo.getId())) {
+            throw new ErrorDeValidacion("equipo", "El equipo está asignado: devuélvelo antes de eliminarlo.");
+        }
+
+        equipo.enviarAPapelera(UsuarioActual.id());
+    }
+
+    @Transactional(readOnly = true)
+    public Pagina<FilaPapelera> papelera(String busqueda, int pagina) {
+        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, EquipoConsultas.POR_PAGINA);
+
+        return Pagina.de(equipos.papelera(busqueda == null ? "" : busqueda.trim(), pedido), FilaPapelera::de);
+    }
+
+    @Transactional(readOnly = true)
+    public long enPapelera() {
+        return papelera.contar(TABLA);
+    }
+
+    @Transactional
+    public void restaurar(long id) {
+        papelera.restaurar(TABLA, id, "El equipo");
+    }
+
+    /**
+     * Borra para siempre. Por las llaves foráneas de v1 se borran sus evidencias, checklist,
+     * mantenimientos, historial y software; sus asignaciones y tickets quedan sin equipo.
+     */
+    @Transactional
+    public void eliminarDefinitivo(long id) {
+        papelera.eliminarDefinitivo(TABLA, id, "El equipo");
+    }
+
+    // ── Reglas ─────────────────────────────────────────────────────────────────
+
+    private record Referencias(TipoActivo tipo, Fabricante fabricante, Modelo modelo, Empresa empresa, Sede sede, Software sistemaOperativo,
+                               List<Software> aplicaciones) {
+    }
+
+    /**
+     * Mismas reglas que v1. Al crear son obligatorios tipo, fabricante, modelo, empresa, sede, serie,
+     * color, MAC WiFi, dominio y sistema operativo; al editar pueden quedar vacíos (equipos antiguos
+     * cargados sin esos datos), pero lo que se escriba se valida igual.
+     */
+    private Referencias validar(Datos datos, Long equipoId, boolean alCrear, Map<String, String> errores) {
+        var tipo = referencia(datos.tipoActivoId(), tipos::findById, "tipoActivoId", "tipo de activo", alCrear, errores);
+        var fabricante = referencia(datos.fabricanteId(), fabricantes::findById, "fabricanteId", "fabricante", alCrear, errores);
+        var modelo = referencia(datos.modeloId(), modelos::findById, "modeloId", "modelo", alCrear, errores);
+        var empresa = referencia(datos.empresaId(), empresas::findById, "empresaId", "empresa", alCrear, errores);
+        var sede = referencia(datos.sedeId(), sedes::findById, "sedeId", "sede", alCrear, errores);
+
+        // Coherencia que v1 solo pedía en la pantalla
+        if (modelo != null && fabricante != null && !modelo.getFabricante().getId().equals(fabricante.getId())) {
+            errores.putIfAbsent("modeloId", "El modelo elegido no es del fabricante " + fabricante.getNombre() + ".");
+        }
+        if (modelo != null && tipo != null && !modelo.getTipoActivo().getId().equals(tipo.getId())) {
+            errores.putIfAbsent("modeloId", "El modelo elegido no es del tipo " + tipo.getNombre() + ".");
+        }
+
+        String serie = texto(datos.numeroSerie());
+        if (serie == null && alCrear) {
+            errores.put("numeroSerie", "El campo número de serie es obligatorio.");
+        } else if (serie != null && equipos.serieEnUso(serie, equipoId)) {
+            errores.put("numeroSerie", "El valor del campo número de serie ya está en uso.");
+        }
+
+        obligatorio(datos.color(), "color", "color", alCrear, errores);
+        obligatorio(datos.dominio(), "dominio", "dominio", alCrear, errores);
+
+        String ip = texto(datos.ip());
+        if (ip != null && !esIp(ip)) {
+            errores.put("ip", "El campo ip debe ser una dirección IP válida.");
+        }
+
+        if (texto(datos.vpn()) != null && !List.of("Wireguard", "Otro").contains(datos.vpn().trim())) {
+            errores.put("vpn", "El campo vpn seleccionado no es válido.");
+        }
+
+        validarMac(datos.macWifi(), "macWifi", equipoId, alCrear, errores);
+        validarMac(datos.macEthernet(), "macEthernet", equipoId, false, errores);
+        if (texto(datos.macEthernet()) != null && Mac.normalizar(datos.macEthernet()).equals(Mac.normalizar(datos.macWifi()))) {
+            errores.putIfAbsent("macEthernet", "La MAC Ethernet no puede ser igual a la MAC WiFi.");
+        }
+
+        Software sistemaOperativo = null;
+        if (datos.sistemaOperativoId() == null) {
+            if (alCrear) {
+                errores.put("sistemaOperativoId", "Selecciona el sistema operativo del equipo.");
+            }
+        } else {
+            sistemaOperativo = software.findById(datos.sistemaOperativoId())
+                    .filter(s -> Software.SISTEMA_OPERATIVO.equals(s.getTipo())).orElse(null);
+            if (sistemaOperativo == null) {
+                errores.put("sistemaOperativoId", "Selecciona el sistema operativo del equipo.");
+            }
+        }
+
+        List<Long> idsAplicaciones = datos.aplicaciones() == null ? List.of() : datos.aplicaciones();
+        if (new HashSet<>(idsAplicaciones).size() != idsAplicaciones.size()) {
+            errores.put("aplicaciones", "Hay aplicaciones repetidas.");
+        }
+        List<Software> aplicaciones = software.findAllById(idsAplicaciones).stream()
+                .filter(s -> Software.APLICACION.equals(s.getTipo())).toList();
+        if (aplicaciones.size() != new HashSet<>(idsAplicaciones).size()) {
+            errores.putIfAbsent("aplicaciones", "Alguna de las aplicaciones elegidas no existe.");
+        }
+
+        validarAccesosRemotos(datos.accesosRemotos(), errores);
+
+        return new Referencias(tipo, fabricante, modelo, empresa, sede, sistemaOperativo, aplicaciones);
+    }
+
+    private void validarMac(String mac, String campo, Long equipoId, boolean obligatoria, Map<String, String> errores) {
+        if (texto(mac) == null) {
+            if (obligatoria) {
+                errores.put(campo, "El campo " + (campo.equals("macWifi") ? "MAC WiFi" : "MAC Ethernet") + " es obligatorio.");
+            }
+            return;
+        }
+
+        if (!Mac.esValida(mac)) {
+            errores.put(campo, "La MAC debe tener 12 caracteres hexadecimales (AA:BB:CC:DD:EE:FF).");
+            return;
+        }
+
+        List<String> otros = equipos.conMac(Mac.normalizar(mac), equipoId);
+        if (!otros.isEmpty()) {
+            errores.put(campo, "Esta MAC ya está registrada en " + String.join(", ", otros) + ".");
+        }
+    }
+
+    private static void validarAccesosRemotos(List<AccesoRemoto> accesos, Map<String, String> errores) {
+        if (accesos == null || accesos.isEmpty()) {
+            return;
+        }
+
+        if (accesos.size() > MAX_ACCESOS_REMOTOS) {
+            errores.put("accesosRemotos", "El campo accesos remotos no debe tener más de " + MAX_ACCESOS_REMOTOS + " elementos.");
+            return;
+        }
+
+        var vistas = new HashSet<String>();
+        for (int i = 0; i < accesos.size(); i++) {
+            var acceso = accesos.get(i);
+            String herramienta = acceso == null ? null : acceso.herramienta();
+
+            if (herramienta == null || !AccesoRemoto.HERRAMIENTAS.containsKey(herramienta)) {
+                errores.put("accesosRemotos." + i + ".herramienta", "Elige una herramienta remota de la lista.");
+            } else if (!vistas.add(herramienta)) {
+                errores.put("accesosRemotos." + i + ".herramienta", "Elegiste la misma herramienta remota dos veces.");
+            }
+
+            String codigo = acceso == null ? null : texto(acceso.codigo());
+            if (codigo == null) {
+                errores.put("accesosRemotos." + i + ".codigo", "Escribe el código de cada herramienta remota que elegiste.");
+            } else if (codigo.length() > 255) {
+                errores.put("accesosRemotos." + i + ".codigo", "El código no debe ser mayor que 255 caracteres.");
+            }
+        }
+    }
+
+    private void aplicar(Equipo equipo, Datos datos, Referencias referencias) {
+        equipo.setTipoActivo(referencias.tipo());
+        equipo.setFabricante(referencias.fabricante());
+        equipo.setModelo(referencias.modelo());
+        equipo.setEmpresa(referencias.empresa());
+        equipo.setSede(referencias.sede());
+        equipo.setNumeroSerie(texto(datos.numeroSerie()));
+        equipo.setColor(texto(datos.color()));
+        equipo.setIp(texto(datos.ip()));
+        equipo.setMacWifi(Mac.formatear(datos.macWifi()));
+        equipo.setMacEthernet(Mac.formatear(datos.macEthernet()));
+        equipo.setNombrePc(texto(datos.nombrePc()));
+        equipo.setNombreUsuarioPc(texto(datos.nombreUsuarioPc()));
+        equipo.setDominio(texto(datos.dominio()));
+        equipo.setOsLicenciado(Boolean.TRUE.equals(datos.osLicenciado()));
+        equipo.setVpn(texto(datos.vpn()));
+        equipo.setUltimoMantenimiento(datos.ultimoMantenimiento());
+        equipo.setNotasCondicion(texto(datos.notasCondicion()));
+        equipo.setAccesosRemotos(accesosLimpios(datos.accesosRemotos()));
+    }
+
+    /**
+     * Deja en equipo_software exactamente el sistema operativo y las aplicaciones elegidas. Las filas
+     * que siguen conservan su licencia y fecha de instalación (como el sync de v1).
+     */
+    private void sincronizarSoftware(long equipoId, Datos datos) {
+        var elegidos = new HashSet<Long>();
+        if (datos.sistemaOperativoId() != null) {
+            elegidos.add(datos.sistemaOperativoId());
+        }
+        if (datos.aplicaciones() != null) {
+            elegidos.addAll(datos.aplicaciones());
+        }
+
+        // Las filas en la papelera chocarían con el unique (equipo_id, software_id)
+        bd.update("DELETE FROM equipo_software WHERE equipo_id = ? AND deleted_at IS NOT NULL", equipoId);
+
+        List<Long> actuales = equipos.softwareInstalado(equipoId);
+        for (Long id : actuales) {
+            if (!elegidos.contains(id)) {
+                bd.update("DELETE FROM equipo_software WHERE equipo_id = ? AND software_id = ?", equipoId, id);
+            }
+        }
+        for (Long id : elegidos) {
+            if (!actuales.contains(id)) {
+                bd.update("INSERT INTO equipo_software (equipo_id, software_id, created_at, updated_at) VALUES (?, ?, now(), now())", equipoId, id);
+            }
+        }
+    }
+
+    // ── Armado de la ficha ─────────────────────────────────────────────────────
+
+    private Detalle detalle(Equipo e) {
+        var instalado = software.findAllById(equipos.softwareInstalado(e.getId()));
+        var sistemaOperativo = instalado.stream().filter(s -> Software.SISTEMA_OPERATIVO.equals(s.getTipo())).findFirst()
+                .map(EquipoService::softwareInstalado).orElse(null);
+        var aplicaciones = instalado.stream().filter(s -> Software.APLICACION.equals(s.getTipo()))
+                .sorted(Comparator.comparing(Software::getNombreCompleto)).map(EquipoService::softwareInstalado).toList();
+
+        var asignaciones = consultas.historialDeAsignaciones(e.getId());
+        var vigente = asignaciones.stream().filter(a -> a.get("hasta") == null).findFirst()
+                .map(a -> new AsignacionActual(((Number) a.get("id")).longValue(), (String) a.get("persona"), (String) a.get("dni"),
+                        ((java.sql.Timestamp) a.get("desde")).toLocalDateTime()))
+                .orElse(null);
+
+        Modelo m = e.getModelo();
+        var especificaciones = m == null ? null
+                : new Especificaciones(m.getCpu(), m.getRamGb(), m.getDiscoDuroGb(), m.getTipoDiscoDuro(), m.getSsdGb(), m.getGpu(), m.getMotherboard());
+
+        return new Detalle(e.getId(), e.getEtiqueta(), e.getEstado(), e.getEstado().destinosPosibles(),
+                e.getTipoActivo() == null ? null : new Referencia(e.getTipoActivo().getId(), e.getTipoActivo().getNombre()),
+                e.getFabricante() == null ? null : new Referencia(e.getFabricante().getId(), e.getFabricante().getNombre()),
+                m == null ? null : new Referencia(m.getId(), m.getNombre()),
+                e.getEmpresa() == null ? null : new Referencia(e.getEmpresa().getId(), e.getEmpresa().getRazonSocial()),
+                e.getSede() == null ? null : new Referencia(e.getSede().getId(), e.getSede().getNombre()),
+                e.getNumeroSerie(), e.getColor(), e.getIp(), e.getMacWifi(), e.getMacEthernet(), e.getNombrePc(), e.getNombreUsuarioPc(),
+                e.getDominio(), e.isOsLicenciado(), e.getVpn(), e.getUltimoMantenimiento(), e.getNotasCondicion(),
+                e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
+                consultas.historialDeEstados(e.getId()), asignaciones, e.getCreadoEn(), e.getActualizadoEn());
+    }
+
+    private static SoftwareInstalado softwareInstalado(Software s) {
+        return new SoftwareInstalado(s.getId(), s.getNombreCompleto(), s.isEsAntivirus());
+    }
+
+    // ── Utilidades ─────────────────────────────────────────────────────────────
+
+    private Equipo buscar(String etiqueta) {
+        return equipos.findByEtiqueta(etiqueta).orElseThrow(() -> new NoEncontrado("El equipo " + etiqueta + " no existe."));
+    }
+
+    /** OSF + LAP → "OSFLAP"; null si falta la empresa, el tipo o su abreviatura. */
+    private static String prefijo(Empresa empresa, TipoActivo tipo) {
+        if (empresa == null || tipo == null || texto(empresa.getAbreviatura()) == null || texto(tipo.getAbreviatura()) == null) {
+            return null;
+        }
+
+        return (empresa.getAbreviatura().trim() + tipo.getAbreviatura().trim()).toUpperCase();
+    }
+
+    /** OSFLAP + 7 → OSFLAP0007; desde 10000 sigue con 5 dígitos (v1 se rompía pasando 9999). */
+    static String formatoEtiqueta(String prefijo, int numero) {
+        return prefijo + String.format("%04d", numero);
+    }
+
+    private static <T> T referencia(Long id, java.util.function.Function<Long, java.util.Optional<T>> buscar, String campo, String nombre,
+                                    boolean obligatorio, Map<String, String> errores) {
+        if (id == null) {
+            if (obligatorio) {
+                errores.put(campo, "El campo " + nombre + " es obligatorio.");
+            }
+            return null;
+        }
+
+        var encontrado = buscar.apply(id);
+        if (encontrado.isEmpty()) {
+            errores.put(campo, "El " + nombre + " seleccionado no existe.");
+        }
+
+        return encontrado.orElse(null);
+    }
+
+    private static void obligatorio(String valor, String campo, String nombre, boolean alCrear, Map<String, String> errores) {
+        if (alCrear && texto(valor) == null) {
+            errores.put(campo, "El campo " + nombre + " es obligatorio.");
+        }
+    }
+
+    private static boolean esIp(String ip) {
+        if (!ip.matches("[0-9a-fA-F:.]+")) {
+            return false;
+        }
+
+        try {
+            InetAddress.ofLiteral(ip);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** Sin filas incompletas ni espacios; null si no queda ninguna (como v1). */
+    private static List<AccesoRemoto> accesosLimpios(List<AccesoRemoto> accesos) {
+        if (accesos == null) {
+            return null;
+        }
+
+        List<AccesoRemoto> limpios = new ArrayList<>();
+        for (var acceso : accesos) {
+            if (acceso != null && texto(acceso.herramienta()) != null && texto(acceso.codigo()) != null) {
+                limpios.add(new AccesoRemoto(acceso.herramienta().trim(), acceso.codigo().trim()));
+            }
+        }
+
+        return limpios.isEmpty() ? null : limpios;
+    }
+
+    private static String nombreDeEstado(EstadoEquipo estado) {
+        return estado.name().toLowerCase().replace('_', ' ');
+    }
+
+    private static void lanzarSiHay(Map<String, String> errores) {
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+}

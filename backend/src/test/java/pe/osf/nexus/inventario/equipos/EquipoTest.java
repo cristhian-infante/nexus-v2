@@ -1,0 +1,203 @@
+package pe.osf.nexus.inventario.equipos;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+class EquipoTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/equipos";
+
+    long empresa;
+    long sede;
+    long laptop;
+    long lenovo;
+    long e14;
+    long windows;
+    long sophos;
+    String ti;
+
+    @BeforeEach
+    void datos() {
+        empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Oficina Surco') RETURNING id", Long.class);
+        laptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        lenovo = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        bd.update("INSERT INTO fabricante_tipo_activo (fabricante_id, tipo_activo_id) VALUES (?, ?)", lenovo, laptop);
+        e14 = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre, cpu, ram_gb) VALUES (?, ?, 'ThinkPad E14', 'Core i5', 16) RETURNING id",
+                Long.class, laptop, lenovo);
+        windows = bd.queryForObject("INSERT INTO software (tipo, nombre, version) VALUES ('sistema_operativo', 'Windows', '11 Pro') RETURNING id", Long.class);
+        sophos = bd.queryForObject("INSERT INTO software (tipo, nombre, version, es_antivirus) VALUES ('aplicacion', 'Sophos', '', true) RETURNING id", Long.class);
+        ti = usuarioCon("inventario.equipos.ver", "inventario.equipos.ver-detalle", "inventario.equipos.crear", "inventario.equipos.editar",
+                "inventario.equipos.cambiar-estado", "inventario.equipos.eliminar", "inventario.equipos.ver-papelera",
+                "inventario.equipos.restaurar", "inventario.equipos.eliminar-definitivo");
+    }
+
+    private String datosEquipo(String serie, String macWifi, String extra) {
+        return """
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"%s","color":"Negro",
+                 "macWifi":"%s","dominio":"osf.local","sistemaOperativoId":%d,"aplicaciones":[%d]%s}
+                """.formatted(laptop, lenovo, e14, empresa, sede, serie, macWifi, windows, sophos, extra);
+    }
+
+    private ResultActions crear(String json) throws Exception {
+        return mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void alCrearGeneraLaEtiquetaFormateaLaMacYGuardaElSoftware() throws Exception {
+        crear(datosEquipo("PF3ABC12", "aa-bb-cc-dd-ee-01", ",\"accesosRemotos\":[{\"herramienta\":\"Anydesk\",\"codigo\":\" 123 456 \"}]"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.estado").value("DISPONIBLE"))
+                .andExpect(jsonPath("$.macWifi").value("AA:BB:CC:DD:EE:01"))
+                .andExpect(jsonPath("$.sistemaOperativo.nombre").value("Windows 11 Pro"))
+                .andExpect(jsonPath("$.aplicaciones[0].esAntivirus").value(true))
+                .andExpect(jsonPath("$.especificaciones.ramGb").value(16))
+                .andExpect(jsonPath("$.accesosRemotos[0].codigo").value("123 456"));
+
+        crear(datosEquipo("PF3ABC13", "AABBCCDDEE02", "")).andExpect(jsonPath("$.etiqueta").value("OSFLAP0002"));
+
+        mvc.perform(get(API + "/siguiente-etiqueta").param("empresaId", "" + empresa).param("tipoActivoId", "" + laptop).header("Authorization", ti))
+                .andExpect(jsonPath("$.etiqueta").value("OSFLAP0003"))
+                .andExpect(jsonPath("$.ultima").value("OSFLAP0002"));
+    }
+
+    @Test
+    void laNumeracionCuentaLaPapeleraParaNoRepetirEtiquetas() throws Exception {
+        bd.update("INSERT INTO equipos (etiqueta, deleted_at) VALUES ('OSFLAP0009', now())");
+
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE01", "")).andExpect(jsonPath("$.etiqueta").value("OSFLAP0010"));
+    }
+
+    @Test
+    void validaTodoAlCrearDeUnaVez() throws Exception {
+        crear("{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.tipoActivoId[0]").value("El campo tipo de activo es obligatorio."))
+                .andExpect(jsonPath("$.errors.numeroSerie[0]").value("El campo número de serie es obligatorio."))
+                .andExpect(jsonPath("$.errors.macWifi[0]").value("El campo MAC WiFi es obligatorio."))
+                .andExpect(jsonPath("$.errors.sistemaOperativoId[0]").value("Selecciona el sistema operativo del equipo."));
+    }
+
+    @Test
+    void lasMacYLaSerieNoSeRepitenNiAlEditar() throws Exception {
+        crear(datosEquipo("PF3ABC12", "AA:BB:CC:DD:EE:01", "")).andExpect(status().isCreated());
+
+        crear(datosEquipo("OTRA", "aabbccddee01", ""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.macWifi[0]").value("Esta MAC ya está registrada en OSFLAP0001."));
+
+        crear(datosEquipo("pf3abc12", "AABBCCDDEE09", ""))
+                .andExpect(jsonPath("$.errors.numeroSerie[0]").value("El valor del campo número de serie ya está en uso."));
+
+        crear(datosEquipo("OTRA", "AABBCC", ",\"macEthernet\":\"AABBCC\""))
+                .andExpect(jsonPath("$.errors.macWifi[0]").value("La MAC debe tener 12 caracteres hexadecimales (AA:BB:CC:DD:EE:FF)."));
+
+        crear(datosEquipo("OTRA", "AABBCCDDEE09", ",\"macEthernet\":\"aa:bb:cc:dd:ee:09\""))
+                .andExpect(jsonPath("$.errors.macEthernet[0]").value("La MAC Ethernet no puede ser igual a la MAC WiFi."));
+
+        // Al editar, su propia MAC y serie no cuentan como repetidas; las de otro equipo sí
+        crear(datosEquipo("SEGUNDA", "AABBCCDDEE02", "")).andExpect(status().isCreated());
+        mvc.perform(put(API + "/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(datosEquipo("PF3ABC12", "AABBCCDDEE01", ""))).andExpect(status().isOk());
+        mvc.perform(put(API + "/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content(datosEquipo("SEGUNDA", "AABBCCDDEE01", "")))
+                .andExpect(jsonPath("$.errors.numeroSerie[0]").value("El valor del campo número de serie ya está en uso."));
+    }
+
+    @Test
+    void elListadoBuscaPorLaPersonaAsignadaYFiltraPorEstado() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        crear(datosEquipo("S2", "AABBCCDDEE02", "")).andExpect(status().isCreated());
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Paz Rojas', '44556677') RETURNING id", Long.class);
+        bd.update("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion)
+                SELECT id, ?, now() FROM equipos WHERE etiqueta = 'OSFLAP0002'
+                """, persona);
+        bd.update("UPDATE equipos SET estado = 'ASIGNADO' WHERE etiqueta = 'OSFLAP0002'");
+
+        mvc.perform(get(API).param("busqueda", "44556677").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0002"))
+                .andExpect(jsonPath("$.datos[0].asignadoA").value("Ana Paz Rojas"));
+
+        mvc.perform(get(API).param("estado", "DISPONIBLE").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
+
+        mvc.perform(get(API).header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.datos[0].modelo").value("ThinkPad E14"));
+    }
+
+    @Test
+    void elCambioDeEstadoValidaLaTransicionPideMotivoYDejaHistorial() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        String url = API + "/OSFLAP0001/estado";
+
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"EN_REPARACION\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo[0]").value("El motivo es obligatorio para este estado."));
+
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"EN_REPARACION\",\"motivo\":\"Pantalla rota\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_REPARACION"))
+                .andExpect(jsonPath("$.historialDeEstados[0].estadoAnterior").value("DISPONIBLE"))
+                .andExpect(jsonPath("$.historialDeEstados[0].motivo").value("Pantalla rota"));
+
+        // v1 aceptaba cualquier salto; ahora solo los de la pantalla
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"RESERVADO\",\"motivo\":\"x\"}"))
+                .andExpect(jsonPath("$.errors.estado[0]").value("Un equipo en reparacion no puede pasar a reservado."));
+
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"BAJA\"}"))
+                .andExpect(jsonPath("$.errors.estado[0]").value("El estado seleccionado no es válido."));
+    }
+
+    @Test
+    void laPapeleraFuncionaYNoSeEliminaUnEquipoAsignado() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        long persona = bd.queryForObject("INSERT INTO personas (nombres) VALUES ('Ana') RETURNING id", Long.class);
+        long asignacion = bd.queryForObject("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now()) RETURNING id", Long.class, id, persona);
+
+        mvc.perform(delete(API + "/OSFLAP0001").header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value("El equipo está asignado: devuélvelo antes de eliminarlo."));
+
+        bd.update("UPDATE asignaciones SET fecha_devolucion = now() WHERE id = ?", asignacion);
+        mvc.perform(delete(API + "/OSFLAP0001").header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(get(API + "/papelera").header("Authorization", ti)).andExpect(jsonPath("$.datos[0].nombre").value("OSFLAP0001"));
+
+        // En v1 restaurar y eliminar definitivo daban 404
+        mvc.perform(patch(API + "/papelera/" + id + "/restaurar").header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get(API + "/OSFLAP0001").header("Authorization", ti)).andExpect(status().isOk());
+
+        mvc.perform(delete(API + "/OSFLAP0001").header("Authorization", ti));
+        mvc.perform(delete(API + "/papelera/" + id).header("Authorization", ti)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipos WHERE id = ?", Long.class, id)).isZero();
+        assertThat(bd.queryForObject("SELECT equipo_id FROM asignaciones WHERE id = ?", Long.class, asignacion)).isNull();
+    }
+
+    @Test
+    void validaLasHerramientasRemotas() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01",
+                ",\"accesosRemotos\":[{\"herramienta\":\"Anydesk\",\"codigo\":\"1\"},{\"herramienta\":\"Anydesk\",\"codigo\":\"\"},{\"herramienta\":\"Chrome\",\"codigo\":\"3\"}]"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['accesosRemotos.1.herramienta'][0]").value("Elegiste la misma herramienta remota dos veces."))
+                .andExpect(jsonPath("$.errors['accesosRemotos.1.codigo'][0]").value("Escribe el código de cada herramienta remota que elegiste."))
+                .andExpect(jsonPath("$.errors['accesosRemotos.2.herramienta'][0]").value("Elige una herramienta remota de la lista."));
+    }
+}

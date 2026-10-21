@@ -1,0 +1,78 @@
+package pe.osf.nexus.inventario.equipos;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Lo que entra y sale de la API de equipos. */
+public final class EquipoDtos {
+
+    private EquipoDtos() {
+    }
+
+    /**
+     * Crear o editar. La etiqueta no viene: la genera el servidor al crear y no se edita. El estado
+     * tampoco: nace DISPONIBLE y cambia con "cambiar estado" (que deja historial).
+     */
+    public record Datos(Long tipoActivoId, Long fabricanteId, Long modeloId, Long empresaId, Long sedeId, String numeroSerie,
+                        String color, String ip, String macWifi, String macEthernet, String nombrePc, String nombreUsuarioPc,
+                        String dominio, Boolean osLicenciado, String vpn, LocalDate ultimoMantenimiento, String notasCondicion,
+                        Long sistemaOperativoId, List<Long> aplicaciones, List<AccesoRemoto> accesosRemotos) {
+    }
+
+    public record CambioDeEstado(String estado, String motivo) {
+    }
+
+    public record Referencia(Long id, String nombre) {
+    }
+
+    public record SoftwareInstalado(Long id, String nombre, boolean esAntivirus) {
+    }
+
+    public record AsignacionActual(Long id, String persona, String dni, LocalDateTime desde) {
+    }
+
+    /** Especificaciones que el equipo hereda de su modelo */
+    public record Especificaciones(String cpu, Integer ramGb, Integer discoDuroGb, String tipoDiscoDuro, Integer ssdGb, String gpu,
+                                   String motherboard) {
+    }
+
+    /** Ficha completa del equipo (pantalla de detalle y formulario de edición). */
+    public record Detalle(Long id, String etiqueta, EstadoEquipo estado, Set<EstadoEquipo> estadosSiguientes,
+                          Referencia tipoActivo, Referencia fabricante, Referencia modelo, Referencia empresa, Referencia sede,
+                          String numeroSerie, String color, String ip, String macWifi, String macEthernet, String nombrePc,
+                          String nombreUsuarioPc, String dominio, boolean osLicenciado, String vpn, LocalDate ultimoMantenimiento,
+                          String notasCondicion, List<AccesoRemoto> accesosRemotos, SoftwareInstalado sistemaOperativo,
+                          List<SoftwareInstalado> aplicaciones, Especificaciones especificaciones, AsignacionActual asignacionActual,
+                          List<Map<String, Object>> historialDeEstados, List<Map<String, Object>> historialDeAsignaciones,
+                          LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+    }
+
+    /** Siguiente etiqueta para un prefijo (vista previa en el formulario de alta). */
+    public record SiguienteEtiqueta(String etiqueta, String ultima) {
+    }
+
+    /** Opciones de los formularios y filtros. */
+    public record Opciones(List<Referencia> tiposActivo, List<FabricanteConTipos> fabricantes, List<ModeloOpcion> modelos,
+                           List<Referencia> empresas, List<Referencia> sedes, List<Referencia> sistemasOperativos,
+                           List<AplicacionOpcion> aplicaciones, List<String> estados, Map<String, String> herramientasRemotas) {
+    }
+
+    public record FabricanteConTipos(Long id, String nombre, List<Long> tipoActivoIds) {
+    }
+
+    public record ModeloOpcion(Long id, String nombre, Long fabricanteId, Long tipoActivoId) {
+    }
+
+    public record AplicacionOpcion(Long id, String nombre, boolean esAntivirus) {
+    }
+
+    public record FilaPapelera(Long id, String nombre, String tipo, String serie, LocalDateTime eliminadoEn, String eliminadoPor) {
+
+        static FilaPapelera de(EquipoRepository.EnPapelera fila) {
+            return new FilaPapelera(fila.getId(), fila.getNombre(), fila.getTipo(), fila.getSerie(), fila.getEliminadoEn(), fila.getEliminadoPor());
+        }
+    }
+}

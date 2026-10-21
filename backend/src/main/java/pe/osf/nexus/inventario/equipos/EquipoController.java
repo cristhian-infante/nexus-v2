@@ -1,0 +1,171 @@
+package pe.osf.nexus.inventario.equipos;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.catalogos.FabricanteRepository;
+import pe.osf.nexus.inventario.catalogos.ModeloRepository;
+import pe.osf.nexus.inventario.catalogos.TipoActivoRepository;
+import pe.osf.nexus.inventario.equipos.EquipoConsultas.FilaEquipo;
+import pe.osf.nexus.inventario.equipos.EquipoConsultas.Filtros;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.AplicacionOpcion;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.CambioDeEstado;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Datos;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Detalle;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.FabricanteConTipos;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.FilaPapelera;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.ModeloOpcion;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Opciones;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.Referencia;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.SiguienteEtiqueta;
+import pe.osf.nexus.organizacion.EmpresaRepository;
+import pe.osf.nexus.organizacion.SedeRepository;
+import pe.osf.nexus.software.Software;
+import pe.osf.nexus.software.SoftwareRepository;
+
+/** Equipos: mismos permisos que v1 (inventario.equipos.*). La clave en las rutas es la etiqueta. */
+@RestController
+@RequestMapping("/api/inventario/equipos")
+@RequiredArgsConstructor
+public class EquipoController {
+
+    private final EquipoService servicio;
+    private final EquipoConsultas consultas;
+    private final TipoActivoRepository tipos;
+    private final FabricanteRepository fabricantes;
+    private final ModeloRepository modelos;
+    private final EmpresaRepository empresas;
+    private final SedeRepository sedes;
+    private final SoftwareRepository software;
+
+    /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
+    @GetMapping
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    public Pagina<FilaEquipo> listar(@RequestParam(required = false) String busqueda,
+                                     @RequestParam(defaultValue = "1") int pagina,
+                                     @RequestParam(required = false) List<Long> tipoActivoId,
+                                     @RequestParam(required = false) List<Long> fabricanteId,
+                                     @RequestParam(required = false) List<Long> modeloId,
+                                     @RequestParam(required = false) List<Long> empresaId,
+                                     @RequestParam(required = false) List<Long> sedeId,
+                                     @RequestParam(required = false) List<String> estado,
+                                     @RequestParam(required = false) List<String> modalidad) {
+        return consultas.listar(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
+                nn(estado), nn(modalidad)), pagina);
+    }
+
+    /**
+     * Opciones de los formularios (solo activos) o de los filtros del listado (todos, como v1:
+     * los filtros incluyen catálogos inactivos).
+     */
+    @GetMapping("/opciones")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    @Transactional(readOnly = true)
+    public Opciones opciones(@RequestParam(defaultValue = "false") boolean incluirInactivos) {
+        var listaTipos = incluirInactivos ? tipos.findAll(org.springframework.data.domain.Sort.by("nombre")) : tipos.findByEstadoTrueOrderByNombre();
+        var listaFabricantes = incluirInactivos ? fabricantes.findAll(org.springframework.data.domain.Sort.by("nombre")) : fabricantes.findByEstadoTrueOrderByNombre();
+        var listaModelos = incluirInactivos ? modelos.findAll(org.springframework.data.domain.Sort.by("nombre")) : modelos.findByEstadoTrueOrderByNombre();
+        var listaEmpresas = incluirInactivos ? empresas.findAllByOrderByRazonSocial() : empresas.findByEstadoTrueOrderByRazonSocial();
+        var listaSedes = incluirInactivos ? sedes.findAllByOrderByNombre() : sedes.findByEstadoTrueOrderByNombre();
+
+        var tiposPorFabricante = listaFabricantes.isEmpty() ? java.util.Map.<Long, List<Long>>of()
+                : fabricantes.tiposDe(listaFabricantes.stream().map(f -> f.getId()).toList()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(FabricanteRepository.TipoDeFabricante::getFabricanteId,
+                        java.util.stream.Collectors.mapping(FabricanteRepository.TipoDeFabricante::getTipoActivoId, java.util.stream.Collectors.toList())));
+
+        return new Opciones(
+                listaTipos.stream().map(t -> new Referencia(t.getId(), t.getNombre())).toList(),
+                listaFabricantes.stream().map(f -> new FabricanteConTipos(f.getId(), f.getNombre(), tiposPorFabricante.getOrDefault(f.getId(), List.of()))).toList(),
+                listaModelos.stream().map(m -> new ModeloOpcion(m.getId(), m.getNombre(), m.getFabricante().getId(), m.getTipoActivo().getId())).toList(),
+                listaEmpresas.stream().map(e -> new Referencia(e.getId(), e.getRazonSocial())).toList(),
+                listaSedes.stream().map(s -> new Referencia(s.getId(), s.getNombre())).toList(),
+                software.findByTipoAndEstadoTrueOrderByNombre(Software.SISTEMA_OPERATIVO).stream().map(s -> new Referencia(s.getId(), s.getNombreCompleto())).toList(),
+                software.findByTipoAndEstadoTrueOrderByNombre(Software.APLICACION).stream().map(s -> new AplicacionOpcion(s.getId(), s.getNombreCompleto(), s.isEsAntivirus())).toList(),
+                Arrays.stream(EstadoEquipo.values()).map(Enum::name).toList(),
+                AccesoRemoto.HERRAMIENTAS);
+    }
+
+    @GetMapping("/siguiente-etiqueta")
+    @PreAuthorize("hasAuthority('inventario.equipos.crear')")
+    public SiguienteEtiqueta siguienteEtiqueta(@RequestParam(required = false) Long empresaId, @RequestParam(required = false) Long tipoActivoId) {
+        return servicio.siguienteEtiqueta(empresaId, tipoActivoId);
+    }
+
+    @GetMapping("/papelera")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-papelera')")
+    public Pagina<FilaPapelera> papelera(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
+        return servicio.papelera(busqueda, pagina);
+    }
+
+    @GetMapping("/papelera/total")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    public Map<String, Long> totalEnPapelera() {
+        return Map.of("total", servicio.enPapelera());
+    }
+
+    @GetMapping("/{etiqueta}")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public Detalle detalle(@PathVariable String etiqueta) {
+        return servicio.detalle(etiqueta);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventario.equipos.crear')")
+    public Detalle crear(@RequestBody Datos datos) {
+        return servicio.crear(datos);
+    }
+
+    @PutMapping("/{etiqueta}")
+    @PreAuthorize("hasAuthority('inventario.equipos.editar')")
+    public Detalle actualizar(@PathVariable String etiqueta, @RequestBody Datos datos) {
+        return servicio.actualizar(etiqueta, datos);
+    }
+
+    @PatchMapping("/{etiqueta}/estado")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Detalle cambiarEstado(@PathVariable String etiqueta, @RequestBody CambioDeEstado cambio) {
+        return servicio.cambiarEstado(etiqueta, cambio);
+    }
+
+    @DeleteMapping("/{etiqueta}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.equipos.eliminar')")
+    public void eliminar(@PathVariable String etiqueta) {
+        servicio.enviarAPapelera(etiqueta);
+    }
+
+    /** Restaurar y eliminar definitivo van por id: en la papelera la etiqueta no se resuelve (era el 404 de v1). */
+    @PatchMapping("/papelera/{id}/restaurar")
+    @PreAuthorize("hasAuthority('inventario.equipos.restaurar')")
+    public void restaurar(@PathVariable long id) {
+        servicio.restaurar(id);
+    }
+
+    @DeleteMapping("/papelera/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.equipos.eliminar-definitivo')")
+    public void eliminarDefinitivo(@PathVariable long id) {
+        servicio.eliminarDefinitivo(id);
+    }
+
+    private static <T> List<T> nn(List<T> lista) {
+        return lista == null ? List.of() : lista;
+    }
+}

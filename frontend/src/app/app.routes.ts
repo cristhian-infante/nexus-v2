@@ -9,6 +9,34 @@ import { Inicio } from './paginas/inicio/inicio';
 /** Pantallas ya migradas: reemplazan la ruta provisional del menú con el mismo path. */
 const migradas: Routes = [
   {
+    path: 'inventario/equipos',
+    loadComponent: () => import('./inventario/equipos/equipos').then((m) => m.Equipos),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.ver' },
+    title: 'Equipos · Nexus',
+  },
+  {
+    path: 'inventario/equipos/nuevo',
+    loadComponent: () => import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.crear' },
+    title: 'Nuevo equipo · Nexus',
+  },
+  {
+    path: 'inventario/equipos/:etiqueta',
+    loadComponent: () => import('./inventario/equipos/equipo-detalle').then((m) => m.EquipoDetalle),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.ver-detalle' },
+    title: 'Equipo · Nexus',
+  },
+  {
+    path: 'inventario/equipos/:etiqueta/editar',
+    loadComponent: () => import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.editar' },
+    title: 'Editar equipo · Nexus',
+  },
+  {
     path: 'inventario/tipo-activos',
     loadComponent: () => import('./inventario/catalogos/tipo-activos').then((m) => m.TipoActivos),
     canActivate: [conPermiso],
