@@ -23,11 +23,13 @@ funcionalidades y **la misma base de datos PostgreSQL**.
 
 ```bash
 cd backend
-cp .env.example .env   # y completa DB_* y ENTRA_*
+cp .env.example .env   # y completa DB_* y MICROSOFT_*
 ./mvnw spring-boot:run
 ```
 
 Documentación de la API: http://localhost:8080/api/docs/ui
+
+Abre http://localhost:4200: te lleva al login de Microsoft y vuelve a Nexus.
 
 **Frontend** (puerto 4200):
 
@@ -37,15 +39,22 @@ npm install
 npm start
 ```
 
-Completa `frontend/public/config.json` con el `clientId`, el `tenantId` y el scope de la API.
 
 ## Registro en Microsoft Entra
 
-La v2 necesita dos registros de aplicación (o uno con ambas partes):
+La v2 tiene su propia app en Entra ("Nexus v2", plataforma **Web**, un solo inquilino). El login
+lo hace el backend (Spring Security) y la sesión queda en una cookie, como en v1.
 
-1. **API** (`ENTRA_API_AUDIENCE`, por ejemplo `api://nexus`) que expone el scope `acceso`.
-2. **SPA** para Angular, con redirect `http://localhost:4200` (y el dominio de producción) y
-   permiso delegado al scope `api://nexus/acceso`.
+| Dato en Entra | Variable en `backend/.env` |
+|---|---|
+| Información general → Id. de aplicación (cliente) | `MICROSOFT_CLIENT_ID` |
+| Información general → Id. de directorio (inquilino) | `MICROSOFT_TENANT_ID` |
+| Certificados y secretos → valor del secreto | `MICROSOFT_CLIENT_SECRET` |
+| Autenticación → Web → URI de redirección | `MICROSOFT_REDIRECT_URI` (`http://localhost:8080/auth/microsoft/callback`) |
+
+En desarrollo, v1 usa el puerto 8000 y v2 el 8080: pueden correr a la vez.
+`frontend/public/config.json` queda con `"apiUrl": ""` (el proxy de `ng serve` lleva `/api`,
+`/oauth2` y `/auth` al backend).
 
 ## Pruebas
 

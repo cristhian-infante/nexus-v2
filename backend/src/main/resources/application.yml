@@ -31,14 +31,14 @@ spring:
 
   security:
     oauth2:
-      # Login con Microsoft: la misma app de Entra que Nexus v1 (MICROSOFT_* del .env de v1).
+      # Login con Microsoft: la app "Nexus v2" registrada en Entra (MICROSOFT_* del .env).
       # Las direcciones van escritas para no consultar a Microsoft al arrancar.
       client:
         registration:
           microsoft:
             client-id: ${MICROSOFT_CLIENT_ID:sin-configurar}
             client-secret: ${MICROSOFT_CLIENT_SECRET:sin-configurar}
-            redirect-uri: ${MICROSOFT_REDIRECT_URI:http://localhost:8000/auth/microsoft/callback}
+            redirect-uri: ${MICROSOFT_REDIRECT_URI:http://localhost:8080/auth/microsoft/callback}
             authorization-grant-type: authorization_code
             scope: openid,profile,email
         provider:
@@ -54,8 +54,8 @@ spring:
           audiences: ${MICROSOFT_CLIENT_ID:sin-configurar}
 
 server:
-  # El mismo puerto que v1 (localhost:8000): es la URL de retorno registrada en Entra
-  port: ${PORT:8000}
+  # 8080 para convivir con v1 (que usa el 8000); debe coincidir con la URL de retorno registrada en Entra
+  port: ${PORT:8080}
   servlet:
     context-path: /
 

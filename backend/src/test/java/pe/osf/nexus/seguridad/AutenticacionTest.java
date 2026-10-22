@@ -65,7 +65,7 @@ class AutenticacionTest extends PruebaIntegracion {
     }
 
     @Test
-    void elLoginLlevaAMicrosoftConLaMismaAppYUrlDeRetornoQueV1() throws Exception {
+    void elLoginLlevaAMicrosoftConLaAppYLaUrlDeRetornoConfiguradas() throws Exception {
         String destino = mvc.perform(get("/oauth2/authorization/microsoft"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
@@ -74,7 +74,7 @@ class AutenticacionTest extends PruebaIntegracion {
                 .startsWith("https://login.microsoftonline.com/")
                 .contains("/oauth2/v2.0/authorize")
                 .contains("response_type=code")
-                .contains("redirect_uri=http://localhost:8000/auth/microsoft/callback")
+                .contains("redirect_uri=http://localhost:8080/auth/microsoft/callback")
                 .contains("scope=openid%20profile%20email");
     }
 

@@ -4,3 +4,12 @@ spring:
     url: ${DB_TEST_URL:jdbc:postgresql://127.0.0.1:5432/nexus_v2_test}
   flyway:
     clean-disabled: false
+  # App de Microsoft de prueba: los tests no dependen del .env local
+  security:
+    oauth2:
+      client:
+        registration:
+          microsoft:
+            client-id: app-de-prueba
+            client-secret: secreto-de-prueba
+            redirect-uri: http://localhost:8080/auth/microsoft/callback
