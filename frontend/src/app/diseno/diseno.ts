@@ -1,6 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MsalService } from '@azure/msal-angular';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBox,
@@ -22,6 +21,7 @@ import {
   lucideUser,
 } from '@ng-icons/lucide';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { ApiService } from '../nucleo/api.service';
 import { SesionService } from '../nucleo/sesion.service';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
 
@@ -54,7 +54,7 @@ import { GrupoMenu, ItemMenu, MENU } from './menu';
 })
 export class Diseno {
   protected readonly sesion = inject(SesionService);
-  private readonly msal = inject(MsalService);
+  private readonly api = inject(ApiService);
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */
   protected readonly menu = computed<GrupoMenu[]>(() => {
@@ -67,7 +67,10 @@ export class Diseno {
     return MENU.map((grupo) => ({ ...grupo, items: visibles(grupo.items) })).filter((grupo) => grupo.items.length > 0);
   });
 
-  protected salir(): void {
-    this.msal.logoutRedirect();
+  /** Cierra la sesión de Nexus y la de Microsoft (si no, al volver entraría solo con la misma cuenta). */
+  protected async salir(): Promise<void> {
+    await this.api.post('/api/salir').catch(() => undefined);
+    const volver = encodeURIComponent(window.location.origin);
+    window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${volver}`;
   }
 }

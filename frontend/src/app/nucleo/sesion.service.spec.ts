@@ -14,7 +14,7 @@ describe('SesionService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CONFIGURACION, useValue: { apiUrl: 'http://api.test', entra: { clientId: '', tenantId: '', apiScope: '' } } },
+        { provide: CONFIGURACION, useValue: { apiUrl: 'http://api.test' } },
       ],
     });
     sesion = TestBed.inject(SesionService);

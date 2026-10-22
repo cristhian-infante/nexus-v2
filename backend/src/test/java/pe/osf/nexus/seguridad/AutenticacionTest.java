@@ -63,4 +63,23 @@ class AutenticacionTest extends PruebaIntegracion {
     void elEstadoDeSaludEsPublico() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
+
+    @Test
+    void elLoginLlevaAMicrosoftConLaMismaAppYUrlDeRetornoQueV1() throws Exception {
+        String destino = mvc.perform(get("/oauth2/authorization/microsoft"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+
+        org.assertj.core.api.Assertions.assertThat(destino)
+                .startsWith("https://login.microsoftonline.com/")
+                .contains("/oauth2/v2.0/authorize")
+                .contains("response_type=code")
+                .contains("redirect_uri=http://localhost:8000/auth/microsoft/callback")
+                .contains("scope=openid%20profile%20email");
+    }
+
+    @Test
+    void sinSesionLaApiResponde401YNoRedirigeAUnaPaginaDeLogin() throws Exception {
+        mvc.perform(get("/api/inventario/equipos")).andExpect(status().isUnauthorized());
+    }
 }

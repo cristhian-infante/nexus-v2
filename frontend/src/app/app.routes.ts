@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { MsalGuard } from '@azure/msal-angular';
 import { Diseno } from './diseno/diseno';
 import { rutasDelMenu } from './diseno/menu';
 import { conPermiso, conUsuario } from './nucleo/guardias';
@@ -65,7 +64,7 @@ export const routes: Routes = [
   {
     path: '',
     component: Diseno,
-    canActivate: [MsalGuard, conUsuario],
+    canActivate: [conUsuario],
     children: [
       { path: '', component: Inicio, title: 'Dashboard · Nexus' },
       ...migradas,
@@ -80,6 +79,11 @@ export const routes: Routes = [
           title: `${titulo} · Nexus`,
         })),
     ],
+  },
+  {
+    path: 'sin-acceso',
+    loadComponent: () => import('./paginas/sin-acceso/sin-acceso').then((m) => m.SinAcceso),
+    title: 'Sin acceso · Nexus',
   },
   { path: '**', redirectTo: '' },
 ];

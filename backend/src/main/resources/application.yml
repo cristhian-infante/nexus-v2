@@ -31,14 +31,31 @@ spring:
 
   security:
     oauth2:
+      # Login con Microsoft: la misma app de Entra que Nexus v1 (MICROSOFT_* del .env de v1).
+      # Las direcciones van escritas para no consultar a Microsoft al arrancar.
+      client:
+        registration:
+          microsoft:
+            client-id: ${MICROSOFT_CLIENT_ID:sin-configurar}
+            client-secret: ${MICROSOFT_CLIENT_SECRET:sin-configurar}
+            redirect-uri: ${MICROSOFT_REDIRECT_URI:http://localhost:8000/auth/microsoft/callback}
+            authorization-grant-type: authorization_code
+            scope: openid,profile,email
+        provider:
+          microsoft:
+            authorization-uri: https://login.microsoftonline.com/${MICROSOFT_TENANT_ID:common}/oauth2/v2.0/authorize
+            token-uri: https://login.microsoftonline.com/${MICROSOFT_TENANT_ID:common}/oauth2/v2.0/token
+            jwk-set-uri: https://login.microsoftonline.com/${MICROSOFT_TENANT_ID:common}/discovery/v2.0/keys
+            user-name-attribute: preferred_username
+      # Pedidos con token de Microsoft (Authorization: Bearer) emitidos para esta misma app
       resourceserver:
         jwt:
-          # Tokens de Microsoft Entra ID emitidos para la API de Nexus
-          issuer-uri: https://login.microsoftonline.com/${ENTRA_TENANT_ID:common}/v2.0
-          audiences: ${ENTRA_API_AUDIENCE:api://nexus}
+          jwk-set-uri: https://login.microsoftonline.com/${MICROSOFT_TENANT_ID:common}/discovery/v2.0/keys
+          audiences: ${MICROSOFT_CLIENT_ID:sin-configurar}
 
 server:
-  port: ${PORT:8080}
+  # El mismo puerto que v1 (localhost:8000): es la URL de retorno registrada en Entra
+  port: ${PORT:8000}
   servlet:
     context-path: /
 
@@ -55,5 +72,5 @@ springdoc:
     path: /api/docs/ui
 
 nexus:
-  # Origen del frontend Angular (CORS en desarrollo)
+  # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}
