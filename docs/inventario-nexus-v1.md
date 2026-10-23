@@ -454,7 +454,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | [x] | GET | `/inventario/equipos` | `inventario.equipos.index` | `Inventario\EquipoController@index` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
 | [x] | POST | `/inventario/equipos` | `inventario.equipos.store` | `Inventario\EquipoController@store` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [x] | GET | `/inventario/equipos/create` | `inventario.equipos.create` | `Inventario\EquipoController@create` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
-| [ ] | GET | `/inventario/equipos/etiquetas` | `inventario.equipos.etiquetas` | `Inventario\EquipoController@etiquetas` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
+| [x] | GET | `/inventario/equipos/etiquetas` | `inventario.equipos.etiquetas` | `Inventario\EquipoController@etiquetas` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
 | [ ] | GET | `/inventario/equipos/exportar` | `inventario.equipos.exportar` | `Inventario\EquipoController@exportar` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
 | [x] | GET | `/inventario/equipos/papelera` | `inventario.equipos.trashed` | `Inventario\EquipoController@trashed` | auth+verified+password.changed; `permission:inventario.equipos.ver-papelera` |
 | [x] | GET | `/inventario/equipos/revision-mac` | `inventario.equipos.revision-mac` | `Inventario\RevisionMacController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
@@ -704,7 +704,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Respuesta `{etiqueta, ultima}`. Si falta el tipo o la empresa, viene vacía.
   - Sin bloqueo de concurrencia: lo único que protege es el unique (verificar).
 - [ ] La UI muestra "Última: X / Siguiente: Y" solo al crear.
-- [ ] **Datos para imprimir** (`GET etiquetas`, permiso `ver-detalle`):
+- [x] **Datos para imprimir** (`GET etiquetas`, permiso `ver-detalle`):
   - Con `filtrados=1` usa la misma consulta del listado. Si no, recibe `equipos=a,b,…`.
   - Máximo **500** (`{equipos, total, recortado, maximo}`).
   - Cada ítem: `{etiqueta, numero_serie, tipo, modelo:"Fabricante Modelo", empresa{razon_social, logo_url}}`.

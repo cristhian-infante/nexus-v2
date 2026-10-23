@@ -72,6 +72,25 @@ public class EquipoController {
     }
 
     /**
+     * Datos para imprimir etiquetas (máximo 500): las etiquetas pedidas en "equipos" o, sin ellas,
+     * los equipos del listado con los mismos filtros.
+     */
+    @GetMapping("/etiquetas")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public EquipoConsultas.DatosEtiquetas etiquetas(@RequestParam(required = false) List<String> equipos,
+                                                    @RequestParam(required = false) String busqueda,
+                                                    @RequestParam(required = false) List<Long> tipoActivoId,
+                                                    @RequestParam(required = false) List<Long> fabricanteId,
+                                                    @RequestParam(required = false) List<Long> modeloId,
+                                                    @RequestParam(required = false) List<Long> empresaId,
+                                                    @RequestParam(required = false) List<Long> sedeId,
+                                                    @RequestParam(required = false) List<String> estado,
+                                                    @RequestParam(required = false) List<String> modalidad) {
+        return consultas.paraEtiquetas(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
+                nn(estado), nn(modalidad)), nn(equipos).stream().map(String::trim).filter(e -> !e.isEmpty()).toList());
+    }
+
+    /**
      * Opciones de los formularios (solo activos) o de los filtros del listado (todos, como v1:
      * los filtros incluyen catálogos inactivos).
      */

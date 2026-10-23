@@ -200,4 +200,26 @@ class EquipoTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors['accesosRemotos.1.codigo'][0]").value("Escribe el código de cada herramienta remota que elegiste."))
                 .andExpect(jsonPath("$.errors['accesosRemotos.2.herramienta'][0]").value("Elige una herramienta remota de la lista."));
     }
+
+    @Test
+    void entregaLosDatosDeLasEtiquetasElegidasOFiltradas() throws Exception {
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE01", ""));
+        crear(datosEquipo("PF3ABC13", "AABBCCDDEE02", ""));
+
+        mvc.perform(get(API + "/etiquetas").param("equipos", "OSFLAP0002").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.recortado").value(false))
+                .andExpect(jsonPath("$.maximo").value(500))
+                .andExpect(jsonPath("$.equipos[0].etiqueta").value("OSFLAP0002"))
+                .andExpect(jsonPath("$.equipos[0].numeroSerie").value("PF3ABC13"))
+                .andExpect(jsonPath("$.equipos[0].tipo").value("Laptop"))
+                .andExpect(jsonPath("$.equipos[0].modelo").value("Lenovo ThinkPad E14"))
+                .andExpect(jsonPath("$.equipos[0].empresa.razonSocial").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$.equipos[0].empresa.logoUrl").value("/images/logos/osf.svg"));
+
+        mvc.perform(get(API + "/etiquetas").param("busqueda", "PF3ABC").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.equipos[1].etiqueta").value("OSFLAP0002"));
+    }
 }

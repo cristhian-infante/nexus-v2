@@ -79,6 +79,57 @@ public class EquipoConsultas {
         return bd.query(seleccion() + DESDE + donde(filtros, parametros) + " ORDER BY e.etiqueta, e.id", parametros, (r, n) -> fila(r));
     }
 
+    /** Etiquetas que se imprimen como máximo de una vez (como v1) */
+    public static final int MAXIMO_ETIQUETAS = 500;
+
+    /**
+     * Logo de la etiqueta por abreviatura de la empresa (Empresa::LOGOS de v1); los archivos están
+     * en public/images/logos del frontend. Sin logo se imprime la razón social.
+     */
+    private static final Map<String, String> LOGOS = Map.of(
+            "OSF", "osf.svg", "PLX", "plx.png", "PLX2", "plx.png", "OFS", "oceanofishing.png", "ICCC", "colinas_del_chipe.png",
+            "PAL", "pesquera_altair.png", "BFPA", "BLUEFISH-logo.png", "BFPE", "BLUEFISH-logo.png", "OCORP", "oceanocorp.png");
+
+    public record EmpresaDeEtiqueta(String razonSocial, String logoUrl) {
+    }
+
+    public record EtiquetaParaImprimir(String etiqueta, String numeroSerie, String tipo, String modelo, EmpresaDeEtiqueta empresa) {
+    }
+
+    public record DatosEtiquetas(List<EtiquetaParaImprimir> equipos, long total, boolean recortado, int maximo) {
+    }
+
+    /**
+     * Datos para imprimir etiquetas: los equipos elegidos por etiqueta o, si no se elige ninguno,
+     * los del listado con sus filtros. Como mucho MAXIMO_ETIQUETAS.
+     */
+    public DatosEtiquetas paraEtiquetas(Filtros filtros, List<String> etiquetas) {
+        var parametros = new MapSqlParameterSource();
+        String donde;
+        if (etiquetas.isEmpty()) {
+            donde = donde(filtros, parametros);
+        } else {
+            parametros.addValue("etiquetas", etiquetas);
+            donde = " WHERE e.deleted_at IS NULL AND e.etiqueta IN (:etiquetas)";
+        }
+
+        long total = bd.queryForObject("SELECT COUNT(*) " + DESDE + donde, parametros, Long.class);
+        parametros.addValue("maximo", MAXIMO_ETIQUETAS);
+        List<EtiquetaParaImprimir> equipos = bd.query("""
+                SELECT e.etiqueta, e.numero_serie, t.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo,
+                       em.razon_social, em.abreviatura
+                """ + DESDE + donde + " ORDER BY e.etiqueta, e.id LIMIT :maximo", parametros, (r, n) -> {
+            String razonSocial = r.getString("razon_social");
+            String logo = LOGOS.get(r.getString("abreviatura"));
+            EmpresaDeEtiqueta empresa = razonSocial == null ? null
+                    : new EmpresaDeEtiqueta(razonSocial, logo == null ? null : "/images/logos/" + logo);
+
+            return new EtiquetaParaImprimir(r.getString("etiqueta"), r.getString("numero_serie"), r.getString("tipo"), r.getString("modelo"), empresa);
+        });
+
+        return new DatosEtiquetas(equipos, total, total > MAXIMO_ETIQUETAS, MAXIMO_ETIQUETAS);
+    }
+
     private static String seleccion() {
         return """
                 SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
