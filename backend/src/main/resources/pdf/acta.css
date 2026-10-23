@@ -1,0 +1,138 @@
+/* Estilos del PDF de las actas: los mismos de la vista pdf/acta.blade.php de v1 */
+@page {
+    size: A4 portrait;
+    margin: 12mm 15mm 12mm 15mm;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 9pt;
+    color: #000;
+    line-height: 1.3;
+    /* Con border-collapse el borde exterior de una tabla al 100% sobresale medio trazo y el
+       renderizador lo recorta en el margen de la página: este relleno lo deja a la vista */
+    padding: 0 1px;
+}
+table { border-collapse: collapse; }
+
+/* ========== ENCABEZADO ========== */
+.encabezado { width: 100%; border: 1px solid #000; margin-bottom: 12px; }
+.encabezado td { border: 1px solid #000; padding: 3px 6px; font-size: 8.5pt; vertical-align: middle; }
+.encabezado td.logo { width: 20%; text-align: center; padding: 6px; }
+.encabezado td.logo img { max-width: 100%; max-height: 38px; }
+.encabezado td.titulo { width: 44%; text-align: center; font-weight: bold; font-size: 10pt; }
+.encabezado td.meta { width: 36%; }
+
+/* ========== PÁGINA 1 ========== */
+.fecha { text-align: right; font-size: 10.5pt; margin-bottom: 4px; }
+.intro { font-size: 10.5pt; text-align: justify; margin-bottom: 10px; line-height: 1.35; }
+
+/* Ancho fijo: si no, el renderizador ensancha la tabla por el texto de las tablas internas y se sale de la página */
+.columnas { width: 100%; margin-bottom: 12px; table-layout: fixed; }
+.col-izq, .col-der { width: 49%; vertical-align: top; }
+.col-sep { width: 2%; }
+
+.tabla { width: 100%; border: 1px solid #000; }
+.tabla th {
+    background: #e8e8e8;
+    font-size: 9.5pt;
+    text-align: center;
+    padding: 4px 6px;
+    border: 1px solid #000;
+}
+.tabla td { border: 1px solid #000; padding: 3px 6px; font-size: 9pt; vertical-align: middle; }
+.tabla td.label { width: 40%; font-weight: bold; }
+
+.checklist td.txt { font-weight: bold; }
+.checklist td.x { width: 11%; text-align: center; }
+
+.observaciones { width: 100%; border: 1px solid #000; margin-bottom: 10px; }
+.observaciones td { padding: 5px 8px; height: 16mm; vertical-align: top; font-size: 10pt; }
+
+.nota-legal { font-size: 7.5pt; font-weight: bold; text-align: justify; line-height: 1.3; margin-bottom: 14px; }
+
+/* ========== FIRMAS PÁGINA 1 (ALINEADAS) ========== */
+.firmas {
+    width: 100%;
+    margin-top: 18mm;
+    table-layout: fixed;
+}
+.firmas > tbody > tr > td.firma-col {
+    width: 46%;
+    vertical-align: top;
+}
+.firmas > tbody > tr > td.firma-sep {
+    width: 8%;
+}
+
+.bloque-firma {
+    width: 100%;
+    table-layout: fixed;
+}
+.bloque-firma td.firma-imagen {
+    height: 20mm;
+    vertical-align: bottom;
+    text-align: center;
+    padding-bottom: 2mm;
+}
+.bloque-firma td.firma-imagen img {
+    max-height: 20mm;
+    max-width: 100%;
+}
+.bloque-firma td.firma-pie {
+    border-top: 1px solid #000;
+    text-align: center;
+    padding-top: 3px;
+    font-size: 10pt;
+}
+.bloque-firma td.firma-pie strong {
+    display: block;
+}
+
+/* ========== PÁGINA 2 ========== */
+.pagina-2 { page-break-before: always; }
+
+.titulo-constancia {
+    text-align: center;
+    font-size: 11pt;
+    font-weight: bold;
+    margin: 18px 0 20px 0;
+}
+
+.parrafo {
+    font-size: 11pt;
+    text-align: justify;
+    line-height: 1.45;
+    margin-bottom: 12px;
+}
+.lista {
+    margin: 4px 0 14px 22px;
+    font-size: 11pt;
+    line-height: 1.6;
+}
+
+.fh { width: 100%; margin-top: 26px; }
+.fh td.fh-izq { width: 56%; vertical-align: top; }
+.fh td.fh-der { vertical-align: top; padding-top: 4px; }
+.fh .etiqueta { font-size: 11pt; margin-bottom: 26mm; }
+.fh .firma-img { height: 22mm; }
+.fh .firma-img img { max-height: 22mm; max-width: 60mm; }
+.fh .linea-firma {
+    border-top: 1px dotted #000;
+    width: 62mm;
+    padding-top: 3px;
+    font-size: 10pt;
+}
+.fh .linea-firma strong { display: block; }
+
+.huella-caja {
+    width: 32mm;
+    height: 40mm;
+    border: 1px solid #000;
+    text-align: center;
+    padding: 2mm;
+}
+.huella-caja img { max-width: 26mm; max-height: 35mm; }
+
+.ciudad-fecha { text-align: right; font-size: 10.5pt; margin-top: 14mm; }

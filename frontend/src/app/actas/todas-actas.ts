@@ -1,0 +1,158 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ListadoServidor } from '../compartido/listado';
+import { Paginacion } from '../compartido/paginacion';
+import { ApiService, Pagina } from '../nucleo/api.service';
+import { avisos } from '../nucleo/avisos';
+import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA, TipoActa } from './actas.modelo';
+
+const API = '/api/inventario/actas/todas';
+
+/** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
+@Component({
+  selector: 'nx-todas-actas',
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
+  template: `
+    <div class="flex flex-col gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">Todas las actas</h1>
+        <p class="text-muted-foreground">Supervisa todas las actas de entrega, devolución y venta del sistema</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        @for (tarjeta of tarjetas; track tarjeta.clave) {
+          <div class="rounded-lg border bg-card p-4">
+            <p class="text-2xl font-bold tabular-nums" [class]="tarjeta.clase">{{ conteos()?.[tarjeta.clave] ?? '—' }}</p>
+            <p class="text-xs text-muted-foreground">{{ tarjeta.nombre }}</p>
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          hlmInput
+          class="w-full max-w-sm"
+          placeholder="Buscar por código, equipo o persona..."
+          [value]="listado.busqueda()"
+          (input)="listado.buscar($any($event.target).value)"
+        />
+        <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Tipo" [value]="tipo()" (change)="filtrarTipo($any($event.target).value)">
+          <option value="">Todos los tipos</option>
+          @for (t of listaTipos; track t[0]) {
+            <option [value]="t[0]">{{ t[1].nombre }}</option>
+          }
+        </select>
+        <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Estado" [value]="estado()" (change)="filtrarEstado($any($event.target).value)">
+          <option value="">Todos los estados</option>
+          @for (e of listaEstados; track e[0]) {
+            <option [value]="e[0]">{{ e[1].nombre }}</option>
+          }
+        </select>
+        @if (tipo() || estado() || listado.busqueda()) {
+          <button hlmBtn variant="ghost" size="sm" (click)="limpiar()">Limpiar filtros</button>
+        }
+      </div>
+
+      <div hlmTableContainer class="rounded-lg border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Código</th>
+              <th hlmTh>Tipo</th>
+              <th hlmTh>Equipo</th>
+              <th hlmTh>Beneficiario</th>
+              <th hlmTh>Estado</th>
+              <th hlmTh>Fecha</th>
+              <th hlmTh class="text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (acta of listado.filas(); track acta.id) {
+              <tr hlmTr>
+                <td hlmTd>
+                  <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/actas', acta.id]">{{ acta.codigo }}</a>
+                  @if (acta.version > 1) {
+                    <span class="ml-1 rounded bg-muted px-1 font-mono text-xs text-muted-foreground">v{{ acta.version }}</span>
+                  }
+                </td>
+                <td hlmTd>
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="tipos[acta.tipo].clase">{{ tipos[acta.tipo].nombre }}</span>
+                </td>
+                <td hlmTd>
+                  <div class="font-mono">{{ acta.etiqueta ?? '—' }}</div>
+                  <div class="text-xs text-muted-foreground">{{ acta.equipo ?? '' }}</div>
+                </td>
+                <td hlmTd>{{ acta.persona ?? '—' }}</td>
+                <td hlmTd>
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>
+                  @if (acta.estado === 'APROBADO' && acta.aprobadaEn) {
+                    <div class="mt-1 text-xs text-muted-foreground">{{ acta.aprobadaEn | date: 'dd/MM/yyyy' }}</div>
+                  }
+                </td>
+                <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
+                <td hlmTd class="text-right">
+                  <a hlmBtn size="sm" variant="ghost" [routerLink]="['/inventario/actas', acta.id]">Ver</a>
+                </td>
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay actas para mostrar.' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+    </div>
+  `,
+})
+export class TodasActas implements OnInit {
+  private readonly http = inject(ApiService);
+
+  protected readonly tipos = TIPOS_ACTA;
+  protected readonly estados = ESTADOS_ACTA;
+  protected readonly listaTipos = Object.entries(TIPOS_ACTA);
+  protected readonly listaEstados = Object.entries(ESTADOS_ACTA);
+  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; clase: string }[] = [
+    { clave: 'pendientes', nombre: 'Pendientes', clase: 'text-amber-600 dark:text-amber-400' },
+    { clave: 'aprobadas', nombre: 'Aprobadas', clase: 'text-emerald-600 dark:text-emerald-400' },
+    { clave: 'rechazadas', nombre: 'Rechazadas', clase: 'text-red-600 dark:text-red-400' },
+    { clave: 'total', nombre: 'Total', clase: '' },
+  ];
+
+  readonly tipo = signal<TipoActa | ''>('');
+  readonly estado = signal<EstadoActa | ''>('');
+  readonly conteos = signal<ConteosActas | null>(null);
+  readonly listado = new ListadoServidor<FilaActa>((buscar, pagina) =>
+    this.http.get<Pagina<FilaActa>>(API, { tipo: this.tipo(), estado: this.estado(), buscar, pagina }),
+  );
+
+  ngOnInit(): void {
+    this.listado.cargar(1).catch(avisos.error);
+    this.http
+      .get<ConteosActas>(`${API}/conteos`)
+      .then((conteos) => this.conteos.set(conteos))
+      .catch(avisos.error);
+  }
+
+  filtrarTipo(tipo: TipoActa | ''): void {
+    this.tipo.set(tipo);
+    this.listado.cargar(1).catch(avisos.error);
+  }
+
+  filtrarEstado(estado: EstadoActa | ''): void {
+    this.estado.set(estado);
+    this.listado.cargar(1).catch(avisos.error);
+  }
+
+  limpiar(): void {
+    this.tipo.set('');
+    this.estado.set('');
+    this.listado.busqueda.set('');
+    this.listado.cargar(1).catch(avisos.error);
+  }
+}

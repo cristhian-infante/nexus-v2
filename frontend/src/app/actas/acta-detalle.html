@@ -1,0 +1,583 @@
+@if (error(); as mensaje) {
+  <div class="rounded-lg border p-10 text-center">
+    <p class="font-semibold">{{ mensaje }}</p>
+    <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/actas">Volver a mis actas</a>
+  </div>
+} @else if (acta(); as a) {
+  <div class="flex flex-col gap-4">
+    <!-- Encabezado -->
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div class="min-w-0">
+        <a [routerLink]="puedeVerTodas() && !a.esBeneficiario ? '/inventario/actas/todas' : '/inventario/actas'" class="text-sm text-muted-foreground hover:text-foreground">
+          ← {{ puedeVerTodas() && !a.esBeneficiario ? 'Todas las actas' : 'Mis actas' }}
+        </a>
+        <div class="mt-1 flex flex-wrap items-center gap-2">
+          <h1 class="font-mono text-2xl font-bold">{{ a.codigo }}</h1>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="tipos[a.tipo].clase">{{ tipos[a.tipo].nombre }}</span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[a.estado].clase">{{ estados[a.estado].nombre }}</span>
+          <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">v{{ a.version }}</span>
+        </div>
+        <p class="mt-0.5 text-sm text-muted-foreground">Creada el {{ fechaLarga(a.creadaEn) }}{{ a.creadaPor ? ' por ' + a.creadaPor : '' }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (puedePdf()) {
+          <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener">Imprimir / PDF</a>
+        }
+        @if (puedeFirmar()) {
+          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
+            Rechazar
+          </button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')">Aprobar y firmar</button>
+        }
+        @if (puedeAnularVenta()) {
+          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('anular')">
+            Anular venta
+          </button>
+        }
+        @if (puedeRegenerar()) {
+          <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')">Regenerar acta</button>
+        }
+      </div>
+    </div>
+
+    <!-- Versiones -->
+    @if (a.anterior; as anterior) {
+      <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        Esta acta reemplaza a la versión anterior:
+        <a class="font-mono font-semibold underline" [routerLink]="['/inventario/actas', anterior.id]">{{ anterior.codigo }}</a> (v{{ anterior.version }})
+      </div>
+    }
+    @if (a.posteriores.length > 0) {
+      <div class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+        Esta acta fue reemplazada por:
+        @for (posterior of a.posteriores; track posterior.id) {
+          <a class="font-mono font-semibold underline" [routerLink]="['/inventario/actas', posterior.id]">{{ posterior.codigo }}</a> (v{{ posterior.version }}){{ $last ? '' : ', ' }}
+        }
+      </div>
+    }
+
+    <!-- Datos clave -->
+    <div class="grid grid-cols-2 overflow-hidden rounded-lg border md:grid-cols-4">
+      @for (hecho of hechos(); track hecho.etiqueta) {
+        <div class="min-w-0 border-b bg-card p-4 md:border-r md:border-b-0 md:last:border-r-0">
+          <p class="mb-1 truncate text-xs text-muted-foreground">{{ hecho.etiqueta }}</p>
+          <p class="truncate font-semibold" [class.font-mono]="hecho.mono" [class]="hecho.aviso ? 'text-amber-700 dark:text-amber-400' : ''">{{ hecho.valor }}</p>
+          @if (hecho.detalle) {
+            <p class="mt-0.5 truncate text-xs text-muted-foreground" [title]="hecho.detalle">{{ hecho.detalle }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+      <!-- Columna principal -->
+      <div class="min-w-0 space-y-4">
+        <section class="rounded-lg border">
+          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Detalle del equipo</h2>
+          <dl class="grid gap-x-6 px-4 md:grid-cols-2">
+            @for (dato of equipo(); track dato.etiqueta) {
+              <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
+                <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
+                <dd class="truncate text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="rounded-lg border">
+          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Beneficiario</h2>
+          <dl class="grid gap-x-6 px-4 md:grid-cols-2">
+            @for (dato of persona(); track dato.etiqueta) {
+              <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
+                <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
+                <dd class="truncate text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <!-- Checklist (entregas) -->
+        @if (a.tipo === 'ENTREGA' && a.checklist; as checklist) {
+          <section class="rounded-lg border">
+            <div class="flex items-center border-b px-4 py-2.5">
+              <h2 class="text-sm font-semibold">Checklist de configuración</h2>
+              <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }}/{{ clavesChecklist.length }} completado</span>
+            </div>
+            <div class="space-y-3 p-4">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div class="h-full rounded-full bg-emerald-500 transition-all" [style.width.%]="(checklistCompletos() / clavesChecklist.length) * 100"></div>
+              </div>
+              <div class="grid gap-x-6 md:grid-cols-2">
+                @for (clave of clavesChecklist; track clave) {
+                  <div class="flex items-center gap-2.5 border-b py-2 text-sm" [class.text-muted-foreground]="!checklist[clave]">
+                    <span
+                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px]"
+                      [class]="checklist[clave] ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'border border-muted-foreground/30'"
+                    >
+                      {{ checklist[clave] ? '✓' : '' }}
+                    </span>
+                    {{ etiquetasChecklist[clave] }}
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+        }
+
+        <!-- Devolución -->
+        @if (a.tipo === 'DEVOLUCION') {
+          <section class="rounded-lg border">
+            <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Datos de la devolución</h2>
+            <dl class="grid gap-x-6 px-4 md:grid-cols-2">
+              <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
+                <dt class="text-muted-foreground">Motivo</dt>
+                <dd class="text-right font-medium">{{ motivoDevolucionTexto(a.motivoDevolucion) ?? '—' }}</dd>
+              </div>
+              @if (a.motivoDevolucion === 'AVERIA') {
+                <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
+                  <dt class="text-muted-foreground">Causa de la avería</dt>
+                  <dd class="text-right font-medium">{{ a.causaAveria ? (causas[a.causaAveria] ?? a.causaAveria) : '—' }}</dd>
+                </div>
+              }
+              @if (cobraReparacion()) {
+                <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
+                  <dt class="text-muted-foreground">Precio de reparación</dt>
+                  <dd class="text-right font-medium text-amber-700 tabular-nums dark:text-amber-400">{{ moneda(a.costoReparacion, a.monedaReparacion ?? 'PEN') }}</dd>
+                </div>
+              }
+              <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
+                <dt class="text-muted-foreground">Estado físico</dt>
+                <dd class="text-right font-medium">{{ a.estadoFisico ? (estadosFisicos[a.estadoFisico] ?? a.estadoFisico) : '—' }}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
+                <dt class="text-muted-foreground">Accesorios devueltos</dt>
+                <dd class="text-right font-medium">{{ accesoriosTexto(a.accesorios) }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
+
+        <!-- Venta -->
+        @if (a.tipo === 'VENTA') {
+          <section class="rounded-lg border">
+            <div class="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+              <h2 class="text-sm font-semibold">Venta del equipo</h2>
+              <span class="text-sm font-semibold tabular-nums">{{ moneda(a.precioVenta, a.monedaVenta ?? 'PEN') }}</span>
+            </div>
+            <div class="space-y-2 px-4 py-3">
+              @if (a.precioEnLetras) {
+                <p class="text-xs text-muted-foreground">Son: <span class="font-medium text-foreground">{{ a.precioEnLetras }}</span></p>
+              }
+              <p class="text-xs text-muted-foreground">
+                Descuento en planilla en {{ a.cronograma?.length ?? 0 }} {{ a.cronograma?.length === 1 ? 'cuota' : 'cuotas' }}, según la autorización que firma
+                el comprador.
+              </p>
+              <div class="overflow-hidden rounded-lg border">
+                <table class="w-full text-sm">
+                  <thead class="bg-muted text-xs text-muted-foreground">
+                    <tr>
+                      <th class="px-3 py-2 text-left font-medium">Ítem</th>
+                      <th class="px-3 py-2 text-left font-medium">Periodo</th>
+                      <th class="px-3 py-2 text-right font-medium">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y">
+                    @for (cuota of a.cronograma ?? []; track cuota.item) {
+                      <tr>
+                        <td class="px-3 py-1.5 tabular-nums">{{ cuota.item }}</td>
+                        <td class="px-3 py-1.5">{{ periodo(cuota.periodo) }}</td>
+                        <td class="px-3 py-1.5 text-right tabular-nums">{{ moneda(cuota.monto, a.monedaVenta ?? 'PEN') }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot class="border-t bg-muted/50 font-semibold">
+                    <tr>
+                      <td colspan="2" class="px-3 py-2 text-right">Total</td>
+                      <td class="px-3 py-2 text-right tabular-nums">{{ moneda(totalCronograma(), a.monedaVenta ?? 'PEN') }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+        }
+
+        @if (a.observacionesAdmin || a.observacionesUsuario) {
+          <section class="rounded-lg border">
+            <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Observaciones</h2>
+            <div class="grid gap-3 p-4 md:grid-cols-2">
+              @if (a.observacionesAdmin) {
+                <div>
+                  <p class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Administrador</p>
+                  <p class="text-sm whitespace-pre-line">{{ a.observacionesAdmin }}</p>
+                </div>
+              }
+              @if (a.observacionesUsuario) {
+                <div>
+                  <p class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Usuario</p>
+                  <p class="text-sm whitespace-pre-line">{{ a.observacionesUsuario }}</p>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <!-- Columna lateral -->
+      <div class="space-y-4">
+        <section class="rounded-lg border">
+          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Estado del acta</h2>
+          <div class="p-4">
+            @for (paso of pasos(); track paso.etiqueta) {
+              <div class="flex gap-3">
+                <div class="flex flex-col items-center">
+                  <span
+                    class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                    [class]="
+                      paso.estado === 'hecho'
+                        ? 'bg-emerald-600'
+                        : paso.estado === 'actual'
+                          ? 'bg-amber-500 ring-4 ring-amber-100 dark:ring-amber-950'
+                          : paso.estado === 'rechazado'
+                            ? 'bg-red-600'
+                            : 'bg-muted-foreground/25'
+                    "
+                  ></span>
+                  @if (!$last) {
+                    <span class="mt-1 w-px flex-1 bg-border"></span>
+                  }
+                </div>
+                <div [class]="$last ? 'pb-0.5' : 'pb-5'">
+                  <p class="text-sm" [class]="paso.estado === 'pendiente' ? 'text-muted-foreground' : 'font-medium'">{{ paso.etiqueta }}</p>
+                  @if (paso.fecha) {
+                    <p class="mt-0.5 text-xs text-muted-foreground">{{ paso.fecha | date: 'dd/MM/yyyy HH:mm' }}{{ paso.quien ? ' · ' + paso.quien : '' }}</p>
+                  }
+                  @if (paso.texto) {
+                    <p class="mt-0.5 text-xs text-muted-foreground">{{ paso.texto }}</p>
+                  }
+                  @if (paso.hash) {
+                    <p class="mt-1 font-mono text-[11px] text-muted-foreground" [title]="paso.hash">Hash: {{ paso.hash.substring(0, 16) }}…</p>
+                  }
+                  @if (paso.motivo) {
+                    <p class="mt-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                      {{ paso.motivo }}
+                    </p>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="rounded-lg border">
+          <div class="flex items-center border-b px-4 py-2.5">
+            <h2 class="text-sm font-semibold">Evidencias fotográficas</h2>
+            <span class="ml-auto text-xs text-muted-foreground">{{ a.evidencias.length }}</span>
+          </div>
+          <div class="p-4">
+            @if (a.evidencias.length === 0) {
+              <p class="py-2 text-center text-xs text-muted-foreground">Sin evidencias</p>
+            } @else {
+              <div class="grid grid-cols-2 gap-2">
+                @for (ev of a.evidencias; track ev.id) {
+                  <button type="button" class="relative aspect-square overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary" (click)="ampliada.set(ev)">
+                    <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
+                    <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-left text-[10px] font-medium text-white">
+                      {{ categorias[ev.categoria] ?? ev.categoria }}
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="rounded-lg border">
+          <div class="flex items-center border-b px-4 py-2.5">
+            <h2 class="text-sm font-semibold">Firmas</h2>
+            <span class="ml-auto text-xs text-muted-foreground">{{ a.firmas.length }}</span>
+          </div>
+          <div class="space-y-2 p-4">
+            @for (firma of a.firmas; track firma.id) {
+              <div class="rounded-md border p-2">
+                <!-- Fondo blanco siempre: la firma es tinta negra -->
+                <div class="flex items-center justify-center rounded bg-white p-2">
+                  <img [src]="urlFirma(firma.id)" alt="Firma" class="h-20 w-full object-contain" />
+                </div>
+                <div class="mt-2 border-t pt-2">
+                  <p class="truncate text-xs font-semibold">{{ firma.firmante ?? '—' }}</p>
+                  <p class="text-[11px] text-muted-foreground">{{ firma.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                </div>
+              </div>
+            } @empty {
+              <p class="py-2 text-center text-xs text-muted-foreground">Aún no hay firmas registradas</p>
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidencia ampliada -->
+  <hlm-dialog [state]="ampliada() ? 'open' : 'closed'" (closed)="ampliada.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-3xl">
+      @if (ampliada(); as ev) {
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>{{ categorias[ev.categoria] ?? ev.categoria }}</h3>
+        </hlm-dialog-header>
+        <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" class="max-h-[70vh] w-full rounded-md object-contain" />
+        @if (ev.notas) {
+          <p class="text-sm">{{ ev.notas }}</p>
+        }
+      }
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Aprobar y firmar -->
+  <hlm-dialog [state]="dialogo() === 'aprobar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <form class="space-y-4" (ngSubmit)="aprobar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Aprobar acta</h3>
+          <p hlmDialogDescription>
+            Firma el acta <strong>{{ a.codigo }}</strong> para confirmar que recibiste el equipo en las condiciones descritas.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="observaciones">Observaciones (opcional)</label>
+          <textarea
+            hlmTextarea
+            id="observaciones"
+            name="observaciones"
+            rows="3"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: Recibido conforme, todo funciona correctamente..."
+            [disabled]="guardando()"
+            [(ngModel)]="observaciones"
+          ></textarea>
+          @if (errores()['observaciones']) {
+            <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p>
+          }
+        </div>
+
+        <div class="space-y-1.5">
+          <span hlmLabel>Tu firma</span>
+          <nx-firma-canvas [deshabilitado]="guardando()" (cambio)="firma.set($event)" />
+          @if (!firma()) {
+            <p class="text-xs text-muted-foreground">Necesitas firmar para poder aprobar el acta.</p>
+          }
+          @if (errores()['firma']) {
+            <p class="text-sm text-destructive">{{ errores()['firma'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando() || !firma()">
+            {{ guardando() ? 'Aprobando...' : 'Aprobar y firmar' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Rechazar -->
+  <hlm-dialog [state]="dialogo() === 'rechazar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+      <form class="space-y-4" (ngSubmit)="rechazar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle class="text-red-600">Rechazar acta</h3>
+          <p hlmDialogDescription>
+            Indica el motivo por el cual rechazas el acta <strong>{{ a.codigo }}</strong>. El administrador lo verá para corregirla y reenviarla.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-rechazo">Motivo del rechazo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-rechazo"
+            name="motivo"
+            rows="5"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: El mouse no funciona correctamente, falta el cargador..."
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          <p class="text-xs text-muted-foreground">Mínimo 10 caracteres ({{ motivo.trim().length }}/1000).</p>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
+            {{ guardando() ? 'Rechazando...' : 'Rechazar acta' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Anular venta -->
+  <hlm-dialog [state]="dialogo() === 'anular' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="anularVenta()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Anular la venta {{ a.codigo }}</h3>
+          <p hlmDialogDescription>El acta queda rechazada y el equipo vuelve a estar disponible.</p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-anulacion">Motivo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-anulacion"
+            name="motivo"
+            rows="3"
+            maxlength="500"
+            class="w-full"
+            placeholder="El colaborador desistió de la compra…"
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || !motivo.trim()">
+            {{ guardando() ? 'Anulando...' : 'Anular venta' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Regenerar -->
+  <hlm-dialog [state]="dialogo() === 'regenerar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <form class="space-y-4" (ngSubmit)="regenerar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Regenerar acta</h3>
+          <p hlmDialogDescription>
+            Corrige los datos del acta <strong>{{ a.codigo }}</strong> y genera una nueva versión para que el beneficiario la vuelva a aprobar.
+          </p>
+        </hlm-dialog-header>
+
+        @if (a.motivoRechazo) {
+          <div class="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
+            <p class="text-xs font-semibold text-red-700 dark:text-red-300">Motivo del rechazo anterior</p>
+            <p class="mt-1 text-sm text-red-800 dark:text-red-200">{{ a.motivoRechazo }}</p>
+          </div>
+        }
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="observaciones-admin">Observaciones del administrador</label>
+          <textarea
+            hlmTextarea
+            id="observaciones-admin"
+            name="observacionesAdmin"
+            rows="3"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: Se corrigió: mouse nuevo, cargador incluido..."
+            [disabled]="guardando()"
+            [(ngModel)]="observacionesAdmin"
+          ></textarea>
+          @if (errores()['observacionesAdmin']) {
+            <p class="text-sm text-destructive">{{ errores()['observacionesAdmin'] }}</p>
+          }
+        </div>
+
+        @if (a.tipo === 'ENTREGA') {
+          <div class="space-y-1.5">
+            <span hlmLabel>Checklist de configuración</span>
+            <div class="grid grid-cols-2 gap-2 rounded-lg border p-3">
+              @for (clave of clavesChecklist; track clave) {
+                <label class="flex cursor-pointer items-center gap-2 text-sm">
+                  <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
+                  {{ etiquetasChecklist[clave] }}
+                </label>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label hlmLabel for="motivo-devolucion">Motivo de devolución</label>
+              <select id="motivo-devolucion" name="motivoDevolucion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="motivoDevolucion">
+                @if (motivoDevolucion && !motivoDevolucionTexto(motivoDevolucion)) {
+                  <option [value]="motivoDevolucion">{{ motivoDevolucion }}</option>
+                }
+                @for (m of listaMotivos; track m[0]) {
+                  <option [value]="m[0]">{{ m[1] }}</option>
+                }
+              </select>
+              @if (errores()['motivoDevolucion']) {
+                <p class="text-sm text-destructive">{{ errores()['motivoDevolucion'] }}</p>
+              }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="estado-fisico">Estado físico del equipo</label>
+              <select id="estado-fisico" name="estadoFisico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="estadoFisico">
+                @for (e of listaEstadosFisicos; track e[0]) {
+                  <option [value]="e[0]">{{ e[1] }}</option>
+                }
+              </select>
+              @if (errores()['estadoFisico']) {
+                <p class="text-sm text-destructive">{{ errores()['estadoFisico'] }}</p>
+              }
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="accesorios">Accesorios devueltos</label>
+            <input
+              id="accesorios"
+              name="accesorios"
+              class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              placeholder="Cargador, mouse... (separados por coma)"
+              [disabled]="guardando()"
+              [(ngModel)]="accesorios"
+            />
+            @if (errores()['accesorios']) {
+              <p class="text-sm text-destructive">{{ errores()['accesorios'] }}</p>
+            }
+          </div>
+        }
+
+        @if (errores()['general']) {
+          <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+        }
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" class="bg-amber-600 text-white hover:bg-amber-700" [disabled]="guardando()">
+            {{ guardando() ? 'Regenerando...' : 'Regenerar y enviar' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+} @else {
+  <div class="space-y-4">
+    <div class="h-16 animate-pulse rounded-lg bg-muted"></div>
+    <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
+    <div class="h-64 animate-pulse rounded-lg bg-muted"></div>
+  </div>
+}

@@ -51,7 +51,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
 
         ti = usuarioCon("inventario.asignaciones.ver", "inventario.asignaciones.asignar", "inventario.asignaciones.devolver",
                 "inventario.asignaciones.eliminar", "inventario.asignaciones.ver-papelera", "inventario.asignaciones.restaurar",
-                "inventario.asignaciones.eliminar-definitivo", "inventario.actas.ver-todas", "inventario.actas.regenerar", "inventario.equipos.vender");
+                "inventario.asignaciones.eliminar-definitivo", "inventario.actas.ver-todas", "inventario.actas.regenerar", "inventario.actas.descargar-pdf", "inventario.equipos.vender");
         tokenAna = usuarioCon();
         bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", ana);
     }
@@ -107,6 +107,12 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firma\":\"" + FIRMA + "\"}"))
                 .andExpect(jsonPath("$.message").value("Esta acta ya fue procesada."));
+
+        // PDF: TI con descargar-pdf; Ana (sin ese permiso) no
+        mvc.perform(get("/api/inventario/actas/" + acta + "/pdf").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_PDF));
+        mvc.perform(get("/api/inventario/actas/" + acta + "/pdf").header("Authorization", tokenAna)).andExpect(status().isForbidden());
     }
 
     @Test

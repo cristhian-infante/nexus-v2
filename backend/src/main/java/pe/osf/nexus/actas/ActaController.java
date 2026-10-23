@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ import pe.osf.nexus.actas.ActaConsultas.Detalle;
 import pe.osf.nexus.actas.ActaConsultas.FilaActa;
 import pe.osf.nexus.actas.ActaConsultas.Lector;
 import pe.osf.nexus.actas.Actas.Correccion;
+import pe.osf.nexus.actas.pdf.ActaPdf;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
@@ -41,6 +43,7 @@ public class ActaController {
     private final Actas actas;
     private final ActaConsultas consultas;
     private final JdbcTemplate bd;
+    private final ActaPdf pdf;
 
     public record Aprobacion(String firma, String observaciones) {
     }
@@ -89,6 +92,18 @@ public class ActaController {
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(new FileSystemResource(archivo));
+    }
+
+    /** PDF del acta, generado en cada pedido (como v1): pide descargar-pdf y poder ver el acta. */
+    @GetMapping("/{id}/pdf")
+    @PreAuthorize("hasAuthority('inventario.actas.descargar-pdf')")
+    public ResponseEntity<byte[]> pdf(@PathVariable long id, Authentication autenticacion) {
+        var acta = consultas.detalle(id, lector(autenticacion));
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", ContentDisposition.inline().filename("acta-" + acta.codigo() + ".pdf").build().toString())
+                .body(pdf.generar(id));
     }
 
     @PostMapping("/{id}/aprobar")

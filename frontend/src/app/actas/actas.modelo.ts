@@ -1,0 +1,196 @@
+/** Tipos de la API de actas (ActaConsultas del backend) y formatos que usan sus pantallas. */
+
+export type TipoActa = 'ENTREGA' | 'DEVOLUCION' | 'VENTA';
+export type EstadoActa = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+
+export interface FilaActa {
+  id: number;
+  codigo: string;
+  tipo: TipoActa;
+  estado: EstadoActa;
+  version: number;
+  etiqueta: string | null;
+  equipo: string | null;
+  persona: string | null;
+  creadaEn: string;
+  aprobadaEn: string | null;
+  aprobadaPor: string | null;
+  rechazadaPor: string | null;
+}
+
+export interface ConteosActas {
+  pendientes: number;
+  aprobadas: number;
+  rechazadas: number;
+  total: number;
+}
+
+export type ClaveChecklist = 'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus';
+export type Checklist = Record<ClaveChecklist, boolean>;
+
+export interface Cuota {
+  item: number;
+  periodo: string;
+  monto: number | string;
+}
+
+export interface VersionActa {
+  id: number;
+  codigo: string;
+  version: number;
+}
+
+/**
+ * Datos del acta tal como estaban al crearla (snapshot_datos de v1, en snake_case). Algunos campos
+ * pueden venir como objeto ({nombre}) en actas antiguas.
+ */
+export interface SnapshotActa {
+  equipo?: Record<string, unknown> | null;
+  persona?: Record<string, unknown> | null;
+  empresa?: { razon_social?: string | null; ruc?: string | null } | null;
+  sede?: { nombre?: string | null } | null;
+  asignacion?: Record<string, unknown> | null;
+  valor_penalidad?: number | string | null;
+  moneda_penalidad?: string | null;
+}
+
+export interface DetalleActa {
+  id: number;
+  codigo: string;
+  tipo: TipoActa;
+  estado: EstadoActa;
+  version: number;
+  asignacionId: number;
+  snapshot: SnapshotActa | null;
+  checklist: Partial<Checklist> | null;
+  observacionesAdmin: string | null;
+  observacionesUsuario: string | null;
+  motivoRechazo: string | null;
+  fechaRechazo: string | null;
+  rechazadoPor: string | null;
+  fechaAprobacion: string | null;
+  aprobadoPor: string | null;
+  motivoDevolucion: string | null;
+  estadoFisico: string | null;
+  accesorios: string[] | null;
+  causaAveria: string | null;
+  costoReparacion: number | null;
+  monedaReparacion: string | null;
+  precioVenta: number | null;
+  monedaVenta: string | null;
+  cronograma: Cuota[] | null;
+  precioEnLetras: string | null;
+  hash: string | null;
+  creadaEn: string;
+  creadaPor: string | null;
+  entregadoPor: string | null;
+  recibidoPor: string | null;
+  firmas: { id: number; tipo: string; firmante: string | null; firmadoEn: string }[];
+  evidencias: { id: number; categoria: string; tipoEvento: string; notas: string | null }[];
+  anterior: VersionActa | null;
+  posteriores: VersionActa[];
+  esBeneficiario: boolean;
+}
+
+export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {
+  ENTREGA: { nombre: 'Entrega', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
+  DEVOLUCION: { nombre: 'Devolución', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
+  VENTA: { nombre: 'Venta', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+};
+
+export const ESTADOS_ACTA: Record<EstadoActa, { nombre: string; clase: string }> = {
+  PENDIENTE: { nombre: 'Pendiente', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+  APROBADO: { nombre: 'Aprobado', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+  RECHAZADO: { nombre: 'Rechazado', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+};
+
+export const ETIQUETAS_CHECKLIST: Record<ClaveChecklist, string> = {
+  usuario_admin: 'Usuario administrador',
+  vpn: 'VPN',
+  office: 'Office',
+  siga: 'ERP SIGA',
+  antivirus: 'Antivirus',
+};
+
+export const MOTIVOS_DEVOLUCION: Record<string, string> = {
+  AVERIA: 'Avería',
+  CESE: 'Finalización de contrato',
+  ACTUALIZACION: 'Actualización / Reemplazo',
+  PRESTAMO: 'Fin de préstamo',
+  OTRO: 'Otro',
+};
+
+export const CAUSAS_AVERIA: Record<string, string> = {
+  FALLA_EQUIPO: 'Falla del equipo',
+  ERROR_USUARIO: 'Error del usuario',
+};
+
+export const ESTADOS_FISICOS: Record<string, string> = {
+  BUENO: 'Bueno',
+  REGULAR: 'Regular',
+  DAÑADO: 'Dañado',
+};
+
+export const CATEGORIAS_EVIDENCIA: Record<string, string> = {
+  FRONTAL: 'Frontal',
+  TRASERA: 'Trasera',
+  LATERAL: 'Lateral',
+  TECLADO: 'Teclado',
+  PANTALLA: 'Pantalla',
+  NUMERO_SERIE: 'N° de serie',
+  DEFECTO: 'Defecto',
+  OTRO: 'Otro',
+};
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** 1250.5 → "S/ 1,250.50" (como Intl es-PE, pero igual en cualquier navegador). USD → "$ 1,250.50". */
+export function formatoMoneda(monto: number | string | null | undefined, moneda: string | null = 'PEN'): string {
+  const numero = Number(monto ?? 0);
+  const simbolo = moneda === 'USD' ? '$' : 'S/';
+  const [entero, decimales] = Math.abs(numero).toFixed(2).split('.');
+  const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  return `${numero < 0 ? '-' : ''}${simbolo} ${conMiles}.${decimales}`;
+}
+
+/** "2026-11" → "Noviembre 2026" */
+export function periodoTexto(periodo: string): string {
+  const [anio, mes] = periodo.split('-').map(Number);
+  const nombre = MESES[mes - 1];
+
+  return nombre ? `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)} ${anio}` : periodo;
+}
+
+/** "2026-10-23T10:15:00" → "23 de octubre de 2026" */
+export function fechaLarga(fecha: string | null | undefined): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha ?? '');
+  if (!partes) {
+    return '—';
+  }
+
+  return `${Number(partes[3])} de ${MESES[Number(partes[2]) - 1]} de ${partes[1]}`;
+}
+
+/** Texto de un campo del snapshot que puede venir plano o como objeto ({nombre} / {nombre_mostrar}). */
+export function textoSnapshot(valor: unknown): string | null {
+  if (valor === null || valor === undefined || valor === '') {
+    return null;
+  }
+  if (typeof valor === 'object') {
+    const objeto = valor as Record<string, unknown>;
+    const texto = objeto['nombre_mostrar'] ?? objeto['nombre'];
+
+    return typeof texto === 'string' && texto !== '' ? texto : null;
+  }
+
+  return String(valor);
+}
+
+/** Une los textos que no están vacíos ("Lenovo" + null + "T14" → "Lenovo T14"). */
+export function unir(partes: unknown[], separador = ' '): string {
+  return partes
+    .map(textoSnapshot)
+    .filter((parte): parte is string => parte !== null)
+    .join(separador);
+}

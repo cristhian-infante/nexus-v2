@@ -780,21 +780,21 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/inventario/asignaciones` | `inventario.asignaciones.index` | `Inventario\AsignacionController@index` | auth+verified+password.changed; `permission:inventario.asignaciones.ver` |
-| [ ] | POST | `/inventario/asignaciones` | `inventario.asignaciones.store` | `Inventario\AsignacionController@store` | auth+verified+password.changed |
-| [ ] | POST | `/inventario/asignaciones/asignar-equipo` | `inventario.asignaciones.asignar-equipo` | `Inventario\AsignacionController@asignarEquipo` | auth+verified+password.changed; `permission:inventario.asignaciones.asignar` |
-| [ ] | GET | `/inventario/asignaciones/create` | `inventario.asignaciones.create` | `Inventario\AsignacionController@create` | auth+verified+password.changed; `permission:inventario.asignaciones.asignar` |
-| [ ] | GET | `/inventario/asignaciones/papelera` | `inventario.asignaciones.trashed` | `Inventario\AsignacionController@trashed` | auth+verified+password.changed; `permission:inventario.asignaciones.ver-papelera` |
-| [ ] | GET | `/inventario/asignaciones/verificar-activa/{personaId}` | `inventario.asignaciones.verificar-activa` | `Inventario\AsignacionController@verificarAsignacionActiva` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.show` | `Inventario\AsignacionController@show` | auth+verified+password.changed; `permission:inventario.asignaciones.ver` |
-| [ ] | PUT/PATCH | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.update` | `Inventario\AsignacionController@update` | auth+verified+password.changed |
-| [ ] | DELETE | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.destroy` | `Inventario\AsignacionController@destroy` | auth+verified+password.changed |
-| [ ] | PATCH | `/inventario/asignaciones/{asignacion}/cambiar-estado` | `inventario.asignaciones.cambiar-estado` | `Inventario\AsignacionController@toggleStatus` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/asignaciones/{asignacion}/devolver` | `inventario.asignaciones.devolver.form` | `Inventario\AsignacionController@formularioDevolucion` | auth+verified+password.changed; `permission:inventario.asignaciones.devolver` |
-| [ ] | POST | `/inventario/asignaciones/{asignacion}/devolver` | `inventario.asignaciones.devolver.store` | `Inventario\AsignacionController@devolver` | auth+verified+password.changed; `permission:inventario.asignaciones.devolver` |
-| [ ] | GET | `/inventario/asignaciones/{asignacion}/edit` | `inventario.asignaciones.edit` | `Inventario\AsignacionController@edit` | auth+verified+password.changed |
-| [ ] | DELETE | `/inventario/asignaciones/{asignacion}/eliminar-definitivo` | `inventario.asignaciones.eliminar-definitivo` | `Inventario\AsignacionController@forceDelete` | auth+verified+password.changed; `permission:inventario.asignaciones.eliminar-definitivo` |
-| [ ] | PATCH | `/inventario/asignaciones/{asignacion}/restaurar` | `inventario.asignaciones.restaurar` | `Inventario\AsignacionController@restore` | auth+verified+password.changed; `permission:inventario.asignaciones.restaurar` |
+| [x] | GET | `/inventario/asignaciones` | `inventario.asignaciones.index` | `Inventario\AsignacionController@index` | auth+verified+password.changed; `permission:inventario.asignaciones.ver` |
+| [x] | POST | `/inventario/asignaciones` | `inventario.asignaciones.store` | `Inventario\AsignacionController@store` | auth+verified+password.changed |
+| [x] | POST | `/inventario/asignaciones/asignar-equipo` | `inventario.asignaciones.asignar-equipo` | `Inventario\AsignacionController@asignarEquipo` | auth+verified+password.changed; `permission:inventario.asignaciones.asignar` |
+| [x] | GET | `/inventario/asignaciones/create` | `inventario.asignaciones.create` | `Inventario\AsignacionController@create` | auth+verified+password.changed; `permission:inventario.asignaciones.asignar` |
+| [x] | GET | `/inventario/asignaciones/papelera` | `inventario.asignaciones.trashed` | `Inventario\AsignacionController@trashed` | auth+verified+password.changed; `permission:inventario.asignaciones.ver-papelera` |
+| [x] | GET | `/inventario/asignaciones/verificar-activa/{personaId}` | `inventario.asignaciones.verificar-activa` | `Inventario\AsignacionController@verificarAsignacionActiva` | auth+verified+password.changed |
+| [x] | GET | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.show` | `Inventario\AsignacionController@show` | auth+verified+password.changed; `permission:inventario.asignaciones.ver` |
+| [x] | PUT/PATCH | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.update` | `Inventario\AsignacionController@update` | auth+verified+password.changed |
+| [x] | DELETE | `/inventario/asignaciones/{asignacion}` | `inventario.asignaciones.destroy` | `Inventario\AsignacionController@destroy` | auth+verified+password.changed |
+| [x] | PATCH | `/inventario/asignaciones/{asignacion}/cambiar-estado` | `inventario.asignaciones.cambiar-estado` | `Inventario\AsignacionController@toggleStatus` | auth+verified+password.changed |
+| [x] | GET | `/inventario/asignaciones/{asignacion}/devolver` | `inventario.asignaciones.devolver.form` | `Inventario\AsignacionController@formularioDevolucion` | auth+verified+password.changed; `permission:inventario.asignaciones.devolver` |
+| [x] | POST | `/inventario/asignaciones/{asignacion}/devolver` | `inventario.asignaciones.devolver.store` | `Inventario\AsignacionController@devolver` | auth+verified+password.changed; `permission:inventario.asignaciones.devolver` |
+| [x] | GET | `/inventario/asignaciones/{asignacion}/edit` | `inventario.asignaciones.edit` | `Inventario\AsignacionController@edit` | auth+verified+password.changed |
+| [x] | DELETE | `/inventario/asignaciones/{asignacion}/eliminar-definitivo` | `inventario.asignaciones.eliminar-definitivo` | `Inventario\AsignacionController@forceDelete` | auth+verified+password.changed; `permission:inventario.asignaciones.eliminar-definitivo` |
+| [x] | PATCH | `/inventario/asignaciones/{asignacion}/restaurar` | `inventario.asignaciones.restaurar` | `Inventario\AsignacionController@restore` | auth+verified+password.changed; `permission:inventario.asignaciones.restaurar` |
 
 #### Pantallas
 - **Index**: paginación de 10, ordenada por `fecha_asignacion` descendente.
@@ -818,7 +818,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - **Papelera**: 10 por página; restaurar y eliminar definitivo.
 
 #### Reglas de negocio
-- [ ] Validación de `AsignarEquipoRequest`:
+- [x] Validación de `AsignarEquipoRequest`:
   - equipo_id, persona_id y fecha_asignacion: required.
   - fecha_devolucion_estimada ≥ fecha_asignacion.
   - tipo_asignacion: `CAMBIO_EQUIPO`, `PRESTAMO_TEMPORAL` o `ASIGNACION_DIRECTA`.
@@ -827,30 +827,30 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - evidencias: **máx. 16** imágenes jpeg/png/jpg de **8 MB** cada una.
   - `evidencias_categorias.*`: dentro del enum. `evidencias_notas.*`: máx. 500.
   - `checklist.{usuario_admin, vpn, office, siga, antivirus}`: booleanos.
-- [ ] Equipo asignable:
+- [x] Equipo asignable:
   - Debe estar en DISPONIBLE o RESERVADO. Si no: "El equipo no se puede asignar: está {estado}. Solo se asignan equipos disponibles o reservados."
   - No puede estar reservado por una venta. Si lo está: "reservado por una venta pendiente de firma…".
-- [ ] La persona debe existir y estar activa.
-- [ ] Lock de caché `asignar-equipo:persona:{id}` de 10 s. Si está tomado: "Ya hay una asignación en proceso para esta persona…"
-- [ ] **Una asignación activa por tipo de activo** (`Asignacion::activaDelMismoTipo`):
+- [x] La persona debe existir y estar activa.
+- [x] Lock de caché `asignar-equipo:persona:{id}` de 10 s. Si está tomado: "Ya hay una asignación en proceso para esta persona…"
+- [x] **Una asignación activa por tipo de activo** (`Asignacion::activaDelMismoTipo`):
   - Se busca una asignación vigente (`fecha_devolucion` null) cuyo equipo, aunque esté eliminado, tenga el mismo `tipo_activo_id`. Si el tipo es null, cuenta cualquier asignación vigente.
   - Si existe y no llega `confirmar_doble_asignacion=1`, se lanza un error de validación con `tiene_asignacion_activa` y `asignacion_activa`. Este último es un JSON en texto: `{id, etiqueta, nombre:"Fabricante Modelo (Tipo)", tipo, fabricante, modelo, fecha d/m/Y}`.
   - La UI muestra una confirmación y reenvía. Es decir, **es un aviso que se puede saltar**.
-- [ ] `GET verificar-activa/{personaId}?equipo_id=` devuelve `{tiene_asignacion, asignacion{id, equipo_etiqueta, equipo_nombre, tipo_activo, fecha_asignacion}}`. 404 si la persona no existe. Sin permiso propio (verificar).
-- [ ] **Restricción en la BD**: índice único parcial `asignaciones_equipo_activo_unique ON (equipo_id) WHERE fecha_devolucion IS NULL AND deleted_at IS NULL`. Solo puede haber una asignación vigente por equipo.
-- [ ] Al asignar (en transacción):
+- [x] `GET verificar-activa/{personaId}?equipo_id=` devuelve `{tiene_asignacion, asignacion{id, equipo_etiqueta, equipo_nombre, tipo_activo, fecha_asignacion}}`. 404 si la persona no existe. Sin permiso propio (verificar).
+- [x] **Restricción en la BD**: índice único parcial `asignaciones_equipo_activo_unique ON (equipo_id) WHERE fecha_devolucion IS NULL AND deleted_at IS NULL`. Solo puede haber una asignación vigente por equipo.
+- [x] Al asignar (en transacción):
   - Se crea la asignación con `motivo_asignacion = tipo_asignacion` (default `ASIGNACION_DIRECTA`) y `entregado_por = creado_por = usuario`. Moneda por defecto `PEN`.
   - El equipo pasa a ASIGNADO, con `nombre_pc` y `nombre_usuario_pc`, y la `sede_id` de la persona si la tiene. **Sin historial de estado.**
   - **Vínculo automático con una solicitud**: si la persona tiene exactamente **una** solicitud con bloque de equipos en estado `aprobada` o `en_atencion` (propia o de ingreso nuevo con su DNI), se fija `solicitud_id` y se registra `asignacion_vinculada` en el historial de la solicitud. El toast lo menciona.
   - Se crea automáticamente el **acta de ENTREGA**.
   - Las evidencias se guardan con `tipo_evento=ENTREGA` y el `acta_id`.
   - Si hay un error inesperado: "Ocurrió un error al guardar la asignación. Contacta al administrador."
-- [ ] Valores iniciales del checklist en la UI:
+- [x] Valores iniciales del checklist en la UI:
   - `usuario_admin`: true.
   - `vpn`: según `equipo.vpn`.
   - `office` y `siga`: si el software del equipo los contiene.
   - `antivirus`: si el equipo tiene antivirus.
-- [ ] Validación de `DevolverAsignacionRequest`:
+- [x] Validación de `DevolverAsignacionRequest`:
   - motivo_devolucion: opcional en el backend.
   - causa_averia: required_if motivo=AVERIA.
   - costo_reparacion: required_if causa=ERROR_USUARIO, entre 0 y 99999999.99.
@@ -858,8 +858,8 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - estado_fisico: `BUENO`, `REGULAR` o `DAÑADO`.
   - accesorios: array.
   - evidencias: máx. 16 de **10 MB**.
-- [ ] Una asignación ya devuelta no se puede devolver: "Esta asignación ya fue devuelta."
-- [ ] Al devolver:
+- [x] Una asignación ya devuelta no se puede devolver: "Esta asignación ya fue devuelta."
+- [x] Al devolver:
   - `fecha_devolucion` = la enviada o now.
   - `motivo_devolucion` = el enviado o "Devolución de equipo".
   - `observaciones` = las notas, o se conservan.
@@ -867,16 +867,16 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Los datos de avería solo se guardan si el motivo es AVERIA. El costo y la moneda, solo si la causa es ERROR_USUARIO.
   - Se crea el **acta de DEVOLUCIÓN** con motivo, estado físico, accesorios, causa, costo, moneda y `observaciones_admin` = notas.
   - El equipo pasa a **INOPERATIVO** si el motivo es AVERIA, si no a **DISPONIBLE**. Sin historial de estado.
-- [ ] Papelera:
+- [x] Papelera:
   - Una asignación **vigente** no se puede eliminar.
   - Eliminar fija `eliminado_por` y hace soft delete. Restaurar lo limpia.
   - forceDelete borra los archivos y filas de evidencias y luego la asignación. Las actas se borran en cascada por la FK.
-- [ ] Permisos por acción:
+- [x] Permisos por acción:
   - `ver`: index, show.
   - `asignar`: create, asignar-equipo.
   - `devolver`: form, store.
   - `ver-papelera`, `restaurar`, `eliminar-definitivo`.
-- [ ] Rutas y código que no funcionan como se esperaría (verificar):
+- [x] Rutas y código que no funcionan como se esperaría (verificar):
   - `destroy`, `store`, `edit` y `update` no tienen permiso.
   - `cambiar-estado` apunta a `toggleStatus`, que **no existe** (ruta muerta).
   - `StoreAsignacionRequest` no se usa.
@@ -895,13 +895,13 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/inventario/actas` | `inventario.actas.index` | `Actas\ActaController@index` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/actas/admin` | `inventario.actas.admin.index` | `Actas\ActaController@adminIndex` | auth+verified+password.changed; `permission:inventario.actas.ver-todas` |
-| [ ] | GET | `/inventario/actas/{acta}` | `inventario.actas.show` | `Actas\ActaController@show` | auth+verified+password.changed |
-| [ ] | POST | `/inventario/actas/{acta}/aprobar` | `inventario.actas.aprobar` | `Actas\ActaController@aprobar` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/actas/{acta}/pdf` | `inventario.actas.pdf` | `Actas\ActaController@descargarPdf` | auth+verified+password.changed; `permission:inventario.actas.descargar-pdf` |
-| [ ] | POST | `/inventario/actas/{acta}/rechazar` | `inventario.actas.rechazar` | `Actas\ActaController@rechazar` | auth+verified+password.changed |
-| [ ] | POST | `/inventario/actas/{acta}/regenerar` | `inventario.actas.regenerar` | `Actas\ActaController@regenerar` | auth+verified+password.changed; `permission:inventario.actas.regenerar` |
+| [x] | GET | `/inventario/actas` | `inventario.actas.index` | `Actas\ActaController@index` | auth+verified+password.changed |
+| [x] | GET | `/inventario/actas/admin` | `inventario.actas.admin.index` | `Actas\ActaController@adminIndex` | auth+verified+password.changed; `permission:inventario.actas.ver-todas` |
+| [x] | GET | `/inventario/actas/{acta}` | `inventario.actas.show` | `Actas\ActaController@show` | auth+verified+password.changed |
+| [x] | POST | `/inventario/actas/{acta}/aprobar` | `inventario.actas.aprobar` | `Actas\ActaController@aprobar` | auth+verified+password.changed |
+| [x] | GET | `/inventario/actas/{acta}/pdf` | `inventario.actas.pdf` | `Actas\ActaController@descargarPdf` | auth+verified+password.changed; `permission:inventario.actas.descargar-pdf` |
+| [x] | POST | `/inventario/actas/{acta}/rechazar` | `inventario.actas.rechazar` | `Actas\ActaController@rechazar` | auth+verified+password.changed |
+| [x] | POST | `/inventario/actas/{acta}/regenerar` | `inventario.actas.regenerar` | `Actas\ActaController@regenerar` | auth+verified+password.changed; `permission:inventario.actas.regenerar` |
 
 #### Pantallas
 - **Mis actas** (`index`, sin permiso):
@@ -924,13 +924,13 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - RegenerarDialog: precarga checklist, motivo, estado físico (BUENO por defecto), accesorios y observaciones.
 
 #### Reglas de negocio
-- [ ] Tipos: `ENTREGA`, `DEVOLUCION` y `VENTA`. Estados: `PENDIENTE` → `APROBADO` o `RECHAZADO`. No hay más transiciones.
-- [ ] Creación:
+- [x] Tipos: `ENTREGA`, `DEVOLUCION` y `VENTA`. Estados: `PENDIENTE` → `APROBADO` o `RECHAZADO`. No hay más transiciones.
+- [x] Creación:
   - La ENTREGA se crea al asignar; la DEVOLUCIÓN al devolver; la VENTA al vender.
   - Para ENTREGA y DEVOLUCIÓN no puede haber otra acta del mismo tipo PENDIENTE o APROBADA para la asignación (lanza una excepción).
   - Se crean con `version=1`, `creado_por`, snapshot y código.
   - El checklist combina los valores por defecto (`usuario_admin`, `vpn`, `office`, `siga`, `antivirus`, todos false) con lo enviado, convertido con `FILTER_VALIDATE_BOOLEAN`.
-- [ ] **Código del acta** (`CodigoService`):
+- [x] **Código del acta** (`CodigoService`):
   - Formato `{ABREV_EMPRESA}{TIPO}{NNNN}`:
     - ABREV_EMPRESA = `empresas.abreviatura` de la empresa de la persona, en mayúsculas, o `GEN` si no tiene empresa.
     - TIPO: `CMP` para entrega, `DEV` para devolución, `VEN` para venta.
@@ -939,7 +939,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Ejemplos: `OSFCMP0366`, `OSFDEV0001`, `OSFVEN0001`.
   - Sin bloqueo: lo único que protege es el UNIQUE. Pasado 9999 el orden de texto falla (verificar).
   - La regeneración saca un código nuevo.
-- [ ] **Snapshot** (`snapshot_datos` JSON, tomado al crear el acta):
+- [x] **Snapshot** (`snapshot_datos` JSON, tomado al crear el acta):
   - `equipo{id, etiqueta, tipo, fabricante, modelo, numero_serie, color, cpu, ram_gb, disco_duro_gb, tipo_disco_duro, ssd_gb, gpu, sistema_operativo, antivirus, nombre_pc, nombre_usuario_pc, ip, mac_wifi, mac_ethernet, dominio, vpn, accesos_remotos, notas_condicion}`.
   - `persona{id, tipo_documento, numero_documento, nombres, apellidos, correo, cargo, departamento, ciudad, pais}`.
   - `empresa{id, ruc, razon_social, abreviatura}`.
@@ -947,21 +947,21 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - `valor_penalidad` y `moneda_penalidad`.
   - `asignacion{id, fecha_asignacion, fecha_devolucion, fecha_devolucion_estimada, tipo_asignacion, motivo_asignacion, observaciones, precio_reposicion, moneda_reposicion}`.
   - `meta{generado_en, generado_por}`.
-- [ ] **Aprobar y rechazar** (`ActaPolicy`):
+- [x] **Aprobar y rechazar** (`ActaPolicy`):
   - Solo el **beneficiario**: `user.persona_id` no nulo e igual a `asignacion.persona_id`.
   - El acta debe estar en PENDIENTE. Si no: "Esta acta ya fue procesada."
   - **Ni un administrador puede firmar por otro.**
-- [ ] `firma_base64`:
+- [x] `firma_base64`:
   - required, regex `^data:image/(png|jpeg|jpg);base64,`.
   - Se decodifica en modo estricto y se valida como imagen. Si falla, 422 "La firma no es una imagen válida."
   - Se guarda en `uploads` como `firmas/{codigo}_{YmdHis}.png`.
   - La validación está en el controlador; los FormRequest de actas no se usan.
-- [ ] Aprobar (en una transacción):
+- [x] Aprobar (en una transacción):
   1. APROBADO, con `observaciones_usuario`, `aprobado_por` y `fecha_aprobacion`.
   2. Fila en `firmas{firmante_persona_id, tipo_firma = tipo del acta, ruta_imagen_firma, ip_origen, user_agent, firmado_en}`. UNIQUE `(acta_id, tipo_firma)`.
   3. Se calcula `hash_documento`.
   4. Si es VENTA, `VentaService::completar`.
-- [ ] **Hash** (`HashService`): SHA-256 de `json_encode(payload, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)`. Claves del payload, **en este orden**:
+- [x] **Hash** (`HashService`): SHA-256 de `json_encode(payload, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)`. Claves del payload, **en este orden**:
   - codigo_documento, tipo_documento, version, asignacion_id, snapshot_datos;
   - checklist_config, observaciones_admin, observaciones_user, estado_fisico, accesorios;
   - aprobado_por, fecha_aprobacion (Y-m-d H:i:s);
@@ -969,18 +969,18 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - evidencias[{id, categoria, hash_sha256, ruta_archivo}].
   - `verificar()` existe pero no se usa.
   - **Para que el hash sea idéntico, la v2 debe replicar la serialización JSON exacta de PHP** (verificar).
-- [ ] Rechazar:
+- [x] Rechazar:
   - Motivo de 10 a 1000 caracteres.
   - Guarda `motivo_rechazo`, `rechazado_por` y `fecha_rechazo`.
   - El equipo **no se libera**, salvo en una VENTA (`VentaService::revertir`).
-- [ ] Regenerar (`inventario.actas.regenerar`, acta RECHAZADA y no VENTA):
+- [x] Regenerar (`inventario.actas.regenerar`, acta RECHAZADA y no VENTA):
   - Si es VENTA: "Una venta rechazada no se regenera: registra una venta nueva desde Equipos."
   - Crea un acta nueva con `acta_anterior_id`, `version+1`, snapshot nuevo y código nuevo.
   - Campos editables: checklist, observaciones_admin, motivo_devolucion, estado_fisico y accesorios.
   - **No copia** causa, costo ni moneda de la avería (verificar).
   - Redirige al acta nueva.
-- [ ] Quién ve un acta: quien tenga `ver-todas`, el beneficiario, `entregado_por` o `recibido_por`. El PDF además exige `descargar-pdf`.
-- [ ] **PDF** (DomPDF, `pdf.acta`, A4 vertical, `stream("acta-{codigo}.pdf")`):
+- [x] Quién ve un acta: quien tenga `ver-todas`, el beneficiario, `entregado_por` o `recibido_por`. El PDF además exige `descargar-pdf`.
+- [x] **PDF** (DomPDF, `pdf.acta`, A4 vertical, `stream("acta-{codigo}.pdf")`):
   - Se genera en cada petición. `url_pdf` no se usa.
   - Las imágenes (logo, firmas) van incrustadas en base64.
   - **ENTREGA y DEVOLUCIÓN**, página 1, formato `OSFC-TI-FT-04` v06 (17.05.2022):
@@ -1014,8 +1014,8 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | POST | `/inventario/actas/{acta}/anular-venta` | `inventario.actas.anular-venta` | `Inventario\VentaController@anular` | auth+verified+password.changed; `permission:inventario.equipos.vender` |
-| [ ] | POST | `/inventario/equipos/{equipo}/vender` | `inventario.equipos.vender` | `Inventario\VentaController@store` | auth+verified+password.changed; `permission:inventario.equipos.vender` |
+| [x] | POST | `/inventario/actas/{acta}/anular-venta` | `inventario.actas.anular-venta` | `Inventario\VentaController@anular` | auth+verified+password.changed; `permission:inventario.equipos.vender` |
+| [x] | POST | `/inventario/equipos/{equipo}/vender` | `inventario.equipos.vender` | `Inventario\VentaController@store` | auth+verified+password.changed; `permission:inventario.equipos.vender` |
 
 #### Pantallas
 - **VenderEquipoDialog** (menú de Equipos; equipo DISPONIBLE y `inventario.equipos.vender`):
@@ -1024,34 +1024,34 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - Al guardar se redirige al acta de VENTA. El bloque `ActaVenta` muestra precio y cronograma, y tiene "Anular venta" (motivo obligatorio, ≤ 500).
 
 #### Reglas de negocio
-- [ ] Validación:
+- [x] Validación:
   - persona_id: debe existir.
   - precio: 1 a 999999.99.
   - cuotas: 1 a 36 (`MAX_CUOTAS`).
   - mes_inicio: `Y-m`.
   - observaciones: ≤ 2000.
   - Todo el controlador exige `inventario.equipos.vender`.
-- [ ] Solo se vende un equipo DISPONIBLE y sin asignación vigente. Si no: "Solo se venden equipos disponibles. Este está {estado}."
-- [ ] Al vender (en transacción):
+- [x] Solo se vende un equipo DISPONIBLE y sin asignación vigente. Si no: "Solo se venden equipos disponibles. Este está {estado}."
+- [x] Al vender (en transacción):
   - Se crea una asignación con `tipo_asignacion = motivo_asignacion = 'VENTA'`, `precio_reposicion` = precio y moneda PEN.
   - El equipo pasa a RESERVADO, **con historial**: "Reservado por venta a {Nombre} (pendiente de firma)".
   - Se crea el acta VENTA (`{ABREV}VEN{NNNN}`) con `precio_venta`, `moneda_venta='PEN'`, `cronograma_venta` y `observaciones_admin`.
-- [ ] **Cronograma de cuotas**:
+- [x] **Cronograma de cuotas**:
   - `n = max(1, min(36, cuotas))`, `centavos = round(precio*100)`, `base = intdiv(centavos, n)`.
   - Cuotas 1 a n−1 = base/100. **La última** = `(centavos − base*(n−1))/100`.
   - El periodo de la cuota i es `mes_inicio + (i−1)` meses, en formato `YYYY-MM`.
   - Se guarda como `[{item, periodo, monto}]`.
   - Ejemplo: 1000 en 3 cuotas desde 2026-11 da 333.33, 333.33 y 333.34.
-- [ ] **Monto en letras**: `"{ENTERO} CON {cc}/100"` en mayúsculas.
+- [x] **Monto en letras**: `"{ENTERO} CON {cc}/100"` en mayúsculas.
   - Formas especiales: CERO, CIEN/CIENTO, VEINTIUNO a VEINTINUEVE en una palabra, "TREINTA Y UNO", "MIL" (no "UN MIL"), VEINTIÚN MIL, UN MILLÓN / N MILLONES.
   - Ejemplos: 1250.5 → "MIL DOSCIENTOS CINCUENTA CON 50/100"; 21000 → "VEINTIÚN MIL CON 00/100".
-- [ ] Cuando el comprador firma: la asignación se cierra (`motivo_devolucion='VENTA'`) y el equipo pasa a **INACTIVO** ("Vendido · acta {codigo} firmada").
-- [ ] Cuando rechaza o TI anula:
+- [x] Cuando el comprador firma: la asignación se cierra (`motivo_devolucion='VENTA'`) y el equipo pasa a **INACTIVO** ("Vendido · acta {codigo} firmada").
+- [x] Cuando rechaza o TI anula:
   - La asignación se cierra con `VENTA_ANULADA`.
   - Si el equipo sigue RESERVADO, vuelve a DISPONIBLE ("Venta no concretada ({codigo}): {motivo}").
-- [ ] Anular: solo una VENTA en PENDIENTE ("Solo se anulan ventas pendientes de firma."). Rechaza el acta con el motivo "Venta anulada por TI: {motivo}". No se puede regenerar.
-- [ ] Un equipo reservado por venta no se puede asignar.
-- [ ] **PDF de venta** (`OSFC-TI-FT-06` v03, 12.05.2026):
+- [x] Anular: solo una VENTA en PENDIENTE ("Solo se anulan ventas pendientes de firma."). Rechaza el acta con el motivo "Venta anulada por TI: {motivo}". No se puede regenerar.
+- [x] Un equipo reservado por venta no se puede asignar.
+- [x] **PDF de venta** (`OSFC-TI-FT-06` v03, 12.05.2026):
   - Página 1, "FORMATO DE VENTA DE EQUIPO TECNOLÓGICO": colaborador, DNI, empresa, precio en número y en letras ("S/ 1,250.50 (… SOLES)"), "TABLA 1: DATOS DEL EQUIPO", observaciones, firmas del comprador y "V°B° TI".
   - Página 2, "AUTORIZACIÓN DE DESCUENTO": tabla Item / Periodo ("Noviembre 2026") / Monto con fila de total, cláusulas, ciudad (`sede.localidad`, `sede.nombre` o 'Paita') y fecha.
 

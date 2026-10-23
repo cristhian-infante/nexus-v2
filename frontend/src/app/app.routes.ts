@@ -71,6 +71,23 @@ const migradas: Routes = [
     title: 'Devolver equipo · Nexus',
   },
   {
+    path: 'inventario/actas',
+    loadComponent: () => import('./actas/mis-actas').then((m) => m.MisActas),
+    title: 'Mis actas · Nexus',
+  },
+  {
+    path: 'inventario/actas/todas',
+    loadComponent: () => import('./actas/todas-actas').then((m) => m.TodasActas),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.actas.ver-todas' },
+    title: 'Todas las actas · Nexus',
+  },
+  {
+    path: 'inventario/actas/:id',
+    loadComponent: () => import('./actas/acta-detalle').then((m) => m.ActaDetalle),
+    title: 'Acta · Nexus',
+  },
+  {
     path: 'inventario/calidad-datos',
     loadComponent: () => import('./inventario/calidad/calidad-datos').then((m) => m.CalidadDatos),
     canActivate: [conPermiso],

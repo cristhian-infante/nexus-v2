@@ -1,0 +1,136 @@
+package pe.osf.nexus.actas.pdf;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.stream.StreamSupport;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+class ActaPdfTest extends PruebaIntegracion {
+
+    @Autowired
+    ActaPdf pdf;
+
+    @Autowired
+    Archivos archivos;
+
+    long asignacion;
+    long persona;
+    long tecnico;
+
+    @BeforeEach
+    void datos() {
+        persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Paz Rojas', '44556677') RETURNING id", Long.class);
+        long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0001') RETURNING id", Long.class);
+        asignacion = bd.queryForObject("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now()) RETURNING id",
+                Long.class, equipo, persona);
+        long personaTi = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Luis', 'Soto') RETURNING id", Long.class);
+        tecnico = bd.queryForObject("INSERT INTO users (name, email, persona_id) VALUES ('lsoto', 'lsoto@osf.pe', ?) RETURNING id", Long.class, personaTi);
+    }
+
+    private String snapshot(String sede) {
+        return """
+                {"equipo": {"tipo": "Laptop", "fabricante": "Lenovo", "modelo": "ThinkPad T14", "numero_serie": "PF-123", "cpu": "Intel i5",
+                            "ram_gb": 16, "ssd_gb": 512, "disco_duro_gb": null, "sistema_operativo": "Windows 11 Pro"},
+                 "persona": {"id": %d, "tipo_documento": "DNI", "numero_documento": "44556677", "nombres": "Ana", "apellidos": "Paz Rojas",
+                             "cargo": "Analista"},
+                 "empresa": {"ruc": "20123456789", "razon_social": "Oceano Seafood S.A."},
+                 "sede": %s,
+                 "asignacion": {"motivo_asignacion": "ASIGNACION_DIRECTA", "precio_reposicion": "1200.00", "moneda_reposicion": "USD"},
+                 "valor_penalidad": "1200.00"}
+                """.formatted(persona, sede);
+    }
+
+    private long acta(String tipo, String codigo, String snapshot) {
+        return bd.queryForObject("""
+                INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, snapshot_datos, creado_por, created_at)
+                VALUES (?, ?, ?, CAST(? AS json), ?, '2026-11-05 10:00:00') RETURNING id
+                """, Long.class, asignacion, tipo, codigo, snapshot, tecnico);
+    }
+
+    private static String texto(PDDocument documento) throws IOException {
+        // Sin saltos de línea: un texto largo puede partirse en dos renglones
+        return new PDFTextStripper().getText(documento).replaceAll("\\s+", " ");
+    }
+
+    private static int imagenes(PDPage pagina) {
+        return (int) StreamSupport.stream(pagina.getResources().getXObjectNames().spliterator(), false).count();
+    }
+
+    @Test
+    void laEntregaTieneElFormatoYLaConstanciaEnDosPaginas() throws IOException {
+        var firma = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "png", firma);
+        archivos.guardar("firmas/prueba-acta-pdf.png", firma.toByteArray());
+        long id = acta("ENTREGA", "ACT-2026-0001", snapshot("{\"nombre\": null}"));
+        bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", "{\"vpn\": true, \"office\": false}", id);
+        bd.update("INSERT INTO firmas (acta_id, firmante_persona_id, tipo_firma, ruta_imagen_firma, firmado_en) VALUES (?, ?, 'ENTREGA', ?, now())",
+                id, persona, "firmas/prueba-acta-pdf.png");
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            String texto = texto(documento);
+
+            assertThat(documento.getNumberOfPages()).isEqualTo(2);
+            assertThat(texto).contains("FORMATO DE ESPECIFICACIONES DE ENTREGA DE EQUIPO INFORMÁTICO", "OSFC-TI-FT-04", "Fecha: 05 / 11 / 2026",
+                    "ANA PAZ ROJAS", "LUIS SOTO", "16GB RAM y 512GB SSD", "USD 1,200.00", "Asignación directa", "Sin observaciones.",
+                    "CONSTANCIA DE ENTREGA", "OSFC-TI-FT-05", "DNI N.º 44556677", "LAPTOP LENOVO ThinkPad T14", "Paita, 05 Noviembre del 2026");
+            // Logo y firma del colaborador en la página 1 (TI no tiene firma registrada)
+            assertThat(imagenes(documento.getPage(0))).isEqualTo(2);
+        } finally {
+            archivos.borrar("firmas/prueba-acta-pdf.png");
+        }
+    }
+
+    @Test
+    void laDevolucionLlevaElPrecioDeReparacionYUnaSolaPagina() throws IOException {
+        long id = acta("DEVOLUCION", "ACT-2026-0002", snapshot("{\"nombre\": \"Lima\"}"));
+        bd.update("UPDATE actas SET motivo_devolucion = 'AVERIA', causa_averia = 'ERROR_USUARIO', costo_reparacion = 350, moneda_reparacion = 'PEN' WHERE id = ?", id);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            String texto = texto(documento);
+
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(texto).contains("DEVOLUCIÓN DE EQUIPO INFORMÁTICO", "Precio de reparación del equipo:", "PEN 350.00", "Avería – error del usuario")
+                    .doesNotContain("CONSTANCIA DE ENTREGA");
+        }
+    }
+
+    @Test
+    void laVentaLlevaElPrecioEnLetrasYLaAutorizacionDeDescuento() throws IOException {
+        long id = acta("VENTA", "VEN-2026-0001", snapshot("{\"nombre\": \"Sede Central\", \"localidad\": \"Callao\"}"));
+        bd.update("UPDATE actas SET precio_venta = ?, cronograma_venta = CAST(? AS json) WHERE id = ?", new BigDecimal("1250.50"),
+                "[{\"item\": 1, \"periodo\": \"2026-11\", \"monto\": 625.25}, {\"item\": 2, \"periodo\": \"2026-12\", \"monto\": \"625.25\"}]", id);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            String texto = texto(documento);
+
+            assertThat(documento.getNumberOfPages()).isEqualTo(2);
+            assertThat(texto).contains("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", "OSFC-TI-FT-06", "S/ 1,250.50 (MIL DOSCIENTOS CINCUENTA CON 50/100 SOLES)",
+                    "AUTORIZACIÓN DE DESCUENTO", "Noviembre 2026", "Diciembre 2026", "S/ 625.25", "Oceano Seafood S.A.", "20123456789",
+                    "Analista", "Callao", "05 de noviembre de 2026", "V°B° TI");
+        }
+    }
+
+    @Test
+    void losCaracteresEspecialesNoRompenElPdf() throws IOException {
+        String snapshot = snapshot("{\"nombre\": \"Paita <Norte> & Sur\"}").replace("ThinkPad T14", "T14 <Gen 2> & \\\"Pro\\\"");
+        long id = acta("ENTREGA", "ACT-2026-0003", snapshot);
+        bd.update("UPDATE actas SET observaciones_admin = ?, observaciones_usuario = ? WHERE id = ?", "Rayón < 2cm & golpe", "Todo <b>ok</b>", id);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(texto(documento)).contains("T14 <Gen 2> & \"Pro\"", "Rayón < 2cm & golpe", "Todo <b>ok</b>", "Paita <Norte> & Sur, 05 Noviembre del 2026");
+        }
+    }
+}

@@ -1,0 +1,138 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ListadoServidor } from '../compartido/listado';
+import { Paginacion } from '../compartido/paginacion';
+import { ApiService, Pagina } from '../nucleo/api.service';
+import { avisos } from '../nucleo/avisos';
+import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA } from './actas.modelo';
+
+const API = '/api/inventario/actas';
+
+/** Mensaje cuando una pestaña no tiene actas (ActaEmptyState de v1) */
+const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
+  PENDIENTE: { titulo: 'No tienes actas pendientes', descripcion: 'Cuando te asignen un equipo, aparecerá aquí para que firmes.' },
+  APROBADO: { titulo: 'No hay actas aprobadas', descripcion: 'Las actas que apruebes aparecerán en esta sección.' },
+  RECHAZADO: { titulo: 'No hay actas rechazadas', descripcion: 'Las actas que rechaces aparecerán aquí con su motivo.' },
+};
+
+/** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */
+@Component({
+  selector: 'nx-mis-actas',
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion],
+  template: `
+    <div class="flex flex-col gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">Mis actas</h1>
+        <p class="text-muted-foreground">Revisa y aprueba las actas de tus equipos asignados</p>
+      </div>
+
+      <div class="inline-flex w-full max-w-md rounded-lg bg-muted p-1" role="tablist">
+        @for (pestana of pestanas; track pestana.estado) {
+          <button
+            type="button"
+            role="tab"
+            class="flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+            [class]="estado() === pestana.estado ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+            [attr.aria-selected]="estado() === pestana.estado"
+            (click)="elegir(pestana.estado)"
+          >
+            {{ pestana.nombre }}
+            @if (conteos()?.[pestana.conteo]; as cantidad) {
+              <span class="rounded-full bg-secondary px-2 text-xs tabular-nums text-secondary-foreground">{{ cantidad }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (!listado.cargando() && listado.filas().length === 0) {
+        <div class="flex flex-col items-center justify-center rounded-lg border px-4 py-12 text-center">
+          <h3 class="mb-1 text-lg font-semibold">{{ vacio[estado()].titulo }}</h3>
+          <p class="max-w-sm text-sm text-muted-foreground">{{ vacio[estado()].descripcion }}</p>
+        </div>
+      } @else {
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Código</th>
+                <th hlmTh>Tipo</th>
+                <th hlmTh>Equipo</th>
+                <th hlmTh>Estado</th>
+                <th hlmTh>Fecha</th>
+                <th hlmTh class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (acta of listado.filas(); track acta.id) {
+                <tr hlmTr>
+                  <td hlmTd>
+                    <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/actas', acta.id]">{{ acta.codigo }}</a>
+                    @if (acta.version > 1) {
+                      <span class="ml-1 rounded bg-muted px-1 font-mono text-xs text-muted-foreground">v{{ acta.version }}</span>
+                    }
+                  </td>
+                  <td hlmTd>
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="tipos[acta.tipo].clase">{{ tipos[acta.tipo].nombre }}</span>
+                  </td>
+                  <td hlmTd>
+                    <div class="font-mono">{{ acta.etiqueta ?? '—' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ acta.equipo ?? '' }}</div>
+                  </td>
+                  <td hlmTd>
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>
+                  </td>
+                  <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
+                  <td hlmTd class="text-right">
+                    <a hlmBtn size="sm" [variant]="acta.estado === 'PENDIENTE' ? 'default' : 'ghost'" [routerLink]="['/inventario/actas', acta.id]">
+                      {{ acta.estado === 'PENDIENTE' ? 'Revisar y firmar' : 'Ver' }}
+                    </a>
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">Cargando...</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+      }
+    </div>
+  `,
+})
+export class MisActas implements OnInit {
+  private readonly http = inject(ApiService);
+
+  protected readonly tipos = TIPOS_ACTA;
+  protected readonly estados = ESTADOS_ACTA;
+  protected readonly vacio = VACIO;
+  protected readonly pestanas: { estado: EstadoActa; nombre: string; conteo: keyof ConteosActas }[] = [
+    { estado: 'PENDIENTE', nombre: 'Pendientes', conteo: 'pendientes' },
+    { estado: 'APROBADO', nombre: 'Aprobadas', conteo: 'aprobadas' },
+    { estado: 'RECHAZADO', nombre: 'Rechazadas', conteo: 'rechazadas' },
+  ];
+
+  readonly estado = signal<EstadoActa>('PENDIENTE');
+  readonly conteos = signal<ConteosActas | null>(null);
+  readonly listado = new ListadoServidor<FilaActa>((_busqueda, pagina) => this.http.get<Pagina<FilaActa>>(API, { estado: this.estado(), pagina }));
+
+  ngOnInit(): void {
+    this.listado.cargar(1).catch(avisos.error);
+    this.http
+      .get<ConteosActas>(`${API}/conteos`)
+      .then((conteos) => this.conteos.set(conteos))
+      .catch(avisos.error);
+  }
+
+  elegir(estado: EstadoActa): void {
+    if (estado !== this.estado()) {
+      this.estado.set(estado);
+      this.listado.filas.set([]);
+      this.listado.cargar(1).catch(avisos.error);
+    }
+  }
+}
