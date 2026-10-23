@@ -14,7 +14,7 @@ import pe.osf.nexus.comun.Pagina;
 /**
  * Listado de equipos con la búsqueda y los filtros de v1 (EquipoService::buildIndexQuery). Se
  * arma en SQL porque busca en siete tablas, incluida la asignación vigente y la compra.
- * La exportación a Excel usa la misma consulta, sin paginar.
+ * La exportación a Excel y las etiquetas usan los mismos filtros, sin paginar.
  */
 @Component
 @RequiredArgsConstructor
@@ -72,11 +72,58 @@ public class EquipoConsultas {
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
     }
 
-    /** Todas las filas (sin paginar), en el mismo orden: para la exportación. */
-    public List<FilaEquipo> todos(Filtros filtros) {
-        var parametros = new MapSqlParameterSource();
+    /** Columnas de la exportación a Excel, en el orden de v1 (EquiposExcel) */
+    public static final List<String> COLUMNAS_EXCEL = List.of(
+            "Etiqueta", "Estado", "Tipo de activo", "Fabricante", "Modelo", "N° de serie", "Color",
+            "Empresa", "Sede", "Asignado a", "DNI", "Desde",
+            "IP", "MAC WiFi", "MAC Ethernet", "Nombre del PC", "Usuario del PC", "Dominio",
+            "Sistema operativo", "SO licenciado", "Antivirus", "Aplicaciones", "VPN",
+            "Último mantenimiento", "Notas", "Registrado");
 
-        return bd.query(seleccion() + DESDE + donde(filtros, parametros) + " ORDER BY e.etiqueta, e.id", parametros, (r, n) -> fila(r));
+    /** "Windows 11 Pro": nombre_mostrar o nombre + versión (Software::nombre_completo de v1) */
+    private static final String NOMBRE_SOFTWARE = """
+            COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), TRIM(REGEXP_REPLACE(CONCAT(s.nombre, ' ', s.version), '\\s+', ' ', 'g')))""";
+
+    /**
+     * Todas las filas del listado con sus filtros, con las columnas de COLUMNAS_EXCEL. "Registrado"
+     * va en hora de Lima (created_at se guarda en UTC).
+     */
+    public List<List<Object>> paraExportar(Filtros filtros) {
+        var parametros = new MapSqlParameterSource();
+        String software = """
+                LEFT JOIN LATERAL (
+                      SELECT MAX(%1$s) FILTER (WHERE s.tipo = 'sistema_operativo') AS so,
+                             (ARRAY_AGG(%1$s ORDER BY es.id) FILTER (WHERE s.tipo = 'aplicacion' AND s.es_antivirus))[1] AS antivirus,
+                             STRING_AGG(%1$s, ', ' ORDER BY es.id) FILTER (WHERE s.tipo = 'aplicacion') AS aplicaciones
+                        FROM equipo_software es JOIN software s ON s.id = es.software_id
+                       WHERE es.equipo_id = e.id AND es.deleted_at IS NULL) sw ON true
+                """.formatted(NOMBRE_SOFTWARE);
+
+        return bd.query("""
+                SELECT e.etiqueta, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie, e.color,
+                       em.razon_social AS empresa, s.nombre AS sede,
+                       NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a, actual.numero_documento AS dni,
+                       actual.fecha_asignacion::date AS desde,
+                       e.ip, e.mac_wifi, e.mac_ethernet, e.nombre_pc, e.nombre_usuario_pc, e.dominio,
+                       sw.so, e.os_licenciado, sw.antivirus, sw.aplicaciones, e.vpn, e.ultimo_mantenimiento, e.notas_condicion,
+                       (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date AS registrado
+                """ + DESDE + software
+                + donde(filtros, parametros) + " ORDER BY e.etiqueta, e.id",
+                parametros, (r, n) -> {
+                    var desde = r.getDate("desde");
+                    var mantenimiento = r.getDate("ultimo_mantenimiento");
+                    var registrado = r.getDate("registrado");
+
+                    return java.util.Arrays.asList(
+                            r.getString("etiqueta"), r.getString("estado"), r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"),
+                            r.getString("numero_serie"), r.getString("color"), r.getString("empresa"), r.getString("sede"),
+                            r.getString("asignado_a"), r.getString("dni"), desde == null ? null : desde.toLocalDate(),
+                            r.getString("ip"), r.getString("mac_wifi"), r.getString("mac_ethernet"), r.getString("nombre_pc"),
+                            r.getString("nombre_usuario_pc"), r.getString("dominio"), r.getString("so"),
+                            r.getBoolean("os_licenciado") ? "Sí" : "No", r.getString("antivirus"), r.getString("aplicaciones"),
+                            r.getString("vpn"), mantenimiento == null ? null : mantenimiento.toLocalDate(), r.getString("notas_condicion"),
+                            registrado == null ? null : registrado.toLocalDate());
+                });
     }
 
     /** Etiquetas que se imprimen como máximo de una vez (como v1) */

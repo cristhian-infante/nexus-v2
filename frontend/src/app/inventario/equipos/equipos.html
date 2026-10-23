@@ -10,6 +10,12 @@
           {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
         </button>
       }
+      @if (!verPapelera()) {
+        @if (puede('ver-detalle')) {
+          <button hlmBtn variant="outline" (click)="imprimiendoEtiquetas.set(true)">Imprimir etiquetas ({{ listado.total() }})</button>
+        }
+        <a hlmBtn variant="outline" [href]="urlExcel()" download>Exportar Excel</a>
+      }
       @if (puede('crear') && !verPapelera()) {
         <a hlmBtn routerLink="/inventario/equipos/nuevo">Nuevo equipo</a>
       }
@@ -142,3 +148,5 @@
     <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
   }
 </div>
+
+<nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="filtros()" />

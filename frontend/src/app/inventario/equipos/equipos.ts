@@ -10,8 +10,10 @@ import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ESTADOS, EstadoEquipo, FilaEquipo, OpcionesEquipo } from './equipos.modelo';
+import { ImprimirEtiquetas } from './imprimir-etiquetas';
 
 interface FilaPapeleraEquipo {
   id: number;
@@ -27,13 +29,14 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple],
+  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas],
   templateUrl: './equipos.html',
 })
 export class Equipos implements OnInit {
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   protected readonly estados = ESTADOS;
   readonly opciones = signal<OpcionesEquipo | null>(null);
@@ -53,19 +56,30 @@ export class Equipos implements OnInit {
     ),
   );
 
-  readonly listado = new ListadoServidor<FilaEquipo>((busqueda, pagina) =>
-    this.http.get<Pagina<FilaEquipo>>(API, {
-      busqueda,
-      pagina,
-      tipoActivoId: this.tipos().join(','),
-      fabricanteId: this.fabricantesElegidos().join(','),
-      modeloId: this.modelosElegidos().join(','),
-      empresaId: this.empresas().join(','),
-      sedeId: this.sedes().join(','),
-      estado: this.estadosElegidos().join(','),
-      modalidad: this.modalidades().join(','),
-    }),
+  /** Búsqueda y filtros actuales, como los recibe la API (listado, Excel y etiquetas) */
+  readonly filtros = computed<Record<string, string>>(() => ({
+    busqueda: this.listado.busqueda(),
+    tipoActivoId: this.tipos().join(','),
+    fabricanteId: this.fabricantesElegidos().join(','),
+    modeloId: this.modelosElegidos().join(','),
+    empresaId: this.empresas().join(','),
+    sedeId: this.sedes().join(','),
+    estado: this.estadosElegidos().join(','),
+    modalidad: this.modalidades().join(','),
+  }));
+
+  readonly listado: ListadoServidor<FilaEquipo> = new ListadoServidor<FilaEquipo>((busqueda, pagina) =>
+    this.http.get<Pagina<FilaEquipo>>(API, { ...this.filtros(), busqueda, pagina }),
   );
+
+  /** Descarga directa (GET con la sesión): el navegador guarda el archivo */
+  readonly urlExcel = computed(() => {
+    const parametros = new URLSearchParams(Object.entries(this.filtros()).filter(([, valor]) => valor !== ''));
+    const consulta = parametros.toString();
+
+    return `${this.apiUrl}${API}/exportar${consulta ? '?' + consulta : ''}`;
+  });
+  readonly imprimiendoEtiquetas = signal(false);
   readonly papelera = new ListadoServidor<FilaPapeleraEquipo>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraEquipo>>(`${API}/papelera`, { busqueda, pagina }),
   );

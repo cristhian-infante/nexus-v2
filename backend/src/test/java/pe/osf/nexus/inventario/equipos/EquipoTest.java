@@ -1,14 +1,18 @@
 package pe.osf.nexus.inventario.equipos;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayInputStream;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -221,5 +225,29 @@ class EquipoTest extends PruebaIntegracion {
         mvc.perform(get(API + "/etiquetas").param("busqueda", "PF3ABC").header("Authorization", ti))
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.equipos[1].etiqueta").value("OSFLAP0002"));
+    }
+
+    @Test
+    void exportaAExcelConLasColumnasDeV1YLosFiltros() throws Exception {
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE01", ""));
+        crear(datosEquipo("PF3ABC13", "AABBCCDDEE02", ""));
+
+        byte[] excel = mvc.perform(get(API + "/exportar").param("busqueda", "PF3ABC13").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", matchesPattern("attachment; filename=\"equipos_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}[.]xlsx\"")))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
+            var hoja = libro.getSheet("Equipos");
+            assertThat(hoja.getLastRowNum()).isEqualTo(1);
+            assertThat(hoja.getRow(0).getCell(25).getStringCellValue()).isEqualTo("Registrado");
+            var fila = hoja.getRow(1);
+            assertThat(fila.getCell(0).getStringCellValue()).isEqualTo("OSFLAP0002");
+            assertThat(fila.getCell(13).getStringCellValue()).isEqualTo("AA:BB:CC:DD:EE:02");
+            assertThat(fila.getCell(18).getStringCellValue()).isEqualTo("Windows 11 Pro");
+            assertThat(fila.getCell(19).getStringCellValue()).isEqualTo("No");
+            assertThat(fila.getCell(20).getStringCellValue()).isEqualTo("Sophos");
+            assertThat(fila.getCell(21).getStringCellValue()).isEqualTo("Sophos");
+        }
     }
 }

@@ -455,7 +455,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | [x] | POST | `/inventario/equipos` | `inventario.equipos.store` | `Inventario\EquipoController@store` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [x] | GET | `/inventario/equipos/create` | `inventario.equipos.create` | `Inventario\EquipoController@create` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [x] | GET | `/inventario/equipos/etiquetas` | `inventario.equipos.etiquetas` | `Inventario\EquipoController@etiquetas` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
-| [ ] | GET | `/inventario/equipos/exportar` | `inventario.equipos.exportar` | `Inventario\EquipoController@exportar` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
+| [x] | GET | `/inventario/equipos/exportar` | `inventario.equipos.exportar` | `Inventario\EquipoController@exportar` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
 | [x] | GET | `/inventario/equipos/papelera` | `inventario.equipos.trashed` | `Inventario\EquipoController@trashed` | auth+verified+password.changed; `permission:inventario.equipos.ver-papelera` |
 | [x] | GET | `/inventario/equipos/revision-mac` | `inventario.equipos.revision-mac` | `Inventario\RevisionMacController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | GET | `/inventario/equipos/ultima-etiqueta` | `inventario.equipos.ultima-etiqueta` | `Inventario\EquipoController@ultimaEtiqueta` | auth+verified+password.changed |
@@ -697,18 +697,18 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - [x] `GET /inventario/evidencias/equipo/{id}` devuelve JSON ordenado por `created_at` descendente.
 
 #### 2.3.6 Etiquetas e impresión
-- [ ] **Siguiente etiqueta** (`GET ultima-etiqueta?empresa_id&tipo_activo_id`):
+- [x] **Siguiente etiqueta** (`GET ultima-etiqueta?empresa_id&tipo_activo_id`):
   - `prefijo = empresa.abreviatura + tipoActivo.abreviatura` (ejemplo `OSFLAP`).
   - Último equipo **no eliminado** con `etiqueta LIKE prefijo%`, ordenado por **id descendente**.
   - `siguiente = (int) sufijo + 1`, o 1 si no hay ninguno. Formato `prefijo + str_pad(n, 4, '0')`, por ejemplo `OSFLAP0001`.
   - Respuesta `{etiqueta, ultima}`. Si falta el tipo o la empresa, viene vacía.
   - Sin bloqueo de concurrencia: lo único que protege es el unique (verificar).
-- [ ] La UI muestra "Última: X / Siguiente: Y" solo al crear.
+- [x] La UI muestra "Última: X / Siguiente: Y" solo al crear.
 - [x] **Datos para imprimir** (`GET etiquetas`, permiso `ver-detalle`):
   - Con `filtrados=1` usa la misma consulta del listado. Si no, recibe `equipos=a,b,…`.
   - Máximo **500** (`{equipos, total, recortado, maximo}`).
   - Cada ítem: `{etiqueta, numero_serie, tipo, modelo:"Fabricante Modelo", empresa{razon_social, logo_url}}`.
-- [ ] **Etiqueta física**:
+- [x] **Etiqueta física**:
   - Tamaños: 62×29 mm (por defecto, Brother DK-11209), 60×30 y 50×25. El elegido se guarda en `localStorage nexus.etiquetas.tamano.v2`.
   - Contenido:
     - logo (o razón social en mayúsculas);
@@ -718,9 +718,9 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
     - QR a la derecha;
     - banda "NO REMOVER".
   - Escala `min(ancho/60, alto/30)`.
-- [ ] **QR**: solo el texto de la etiqueta, en SVG, corrección **M**, margen 1.
-- [ ] Impresión: iframe oculto con `@page {size: W mm H mm; margin:0}`, una etiqueta por página.
-- [ ] Vista previa de 24 etiquetas; si es una sola, zoom 1.8.
+- [x] **QR**: solo el texto de la etiqueta, en SVG, corrección **M**, margen 1.
+- [x] Impresión: iframe oculto con `@page {size: W mm H mm; margin:0}`, una etiqueta por página.
+- [x] Vista previa de 24 etiquetas; si es una sola, zoom 1.8.
 
 #### 2.3.7 Revisión MAC
 - **Pantalla**: una tarjeta por equipo con problemas, en orden de etiqueta.
@@ -755,10 +755,10 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - [x] **Software duplicado**: grupos por `tipo | normalizar(nombre) | normalizar(version)` (ASCII, minúsculas, espacios colapsados) con más de un registro.
 
 #### 2.3.9 Exportar Excel
-- [ ] Permiso `inventario.equipos.ver`. Usa la misma consulta del listado (búsqueda, filtros y orden) con **todas** las filas, procesadas en bloques de 500.
-- [ ] Archivo `equipos_{Y-m-d_Hi}.xlsx` (hora de Lima), hoja "Equipos".
+- [x] Permiso `inventario.equipos.ver`. Usa la misma consulta del listado (búsqueda, filtros y orden) con **todas** las filas, procesadas en bloques de 500.
+- [x] Archivo `equipos_{Y-m-d_Hi}.xlsx` (hora de Lima), hoja "Equipos".
   - Encabezado en negrita, blanco sobre `#0B3A5B`, con autofiltro, fila 1 inmovilizada y ancho automático.
-- [ ] Columnas, en orden: Etiqueta, Estado, Tipo de activo, Fabricante, Modelo, N° de serie, Color, Empresa, Sede, Asignado a, DNI, Desde, IP, MAC WiFi, MAC Ethernet, Nombre del PC, Usuario del PC, Dominio, Sistema operativo, SO licenciado (Sí/No), Antivirus, Aplicaciones (separadas por ", "), VPN, Último mantenimiento, Notas, Registrado.
+- [x] Columnas, en orden: Etiqueta, Estado, Tipo de activo, Fabricante, Modelo, N° de serie, Color, Empresa, Sede, Asignado a, DNI, Desde, IP, MAC WiFi, MAC Ethernet, Nombre del PC, Usuario del PC, Dominio, Sistema operativo, SO licenciado (Sí/No), Antivirus, Aplicaciones (separadas por ", "), VPN, Último mantenimiento, Notas, Registrado.
 
 #### 2.3.10 Checklist de seguridad / Configuraciones
 - [x] 6 booleanos: `bloqueo_usb`, `controles_basc`, `onedrive`, `siga`, `disco_x`, `bartender`. Un checklist por equipo (`equipo_id` unique).

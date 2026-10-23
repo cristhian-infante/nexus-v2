@@ -1,10 +1,17 @@
 package pe.osf.nexus.inventario.equipos;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.TablaExcel;
 import pe.osf.nexus.inventario.catalogos.FabricanteRepository;
 import pe.osf.nexus.inventario.catalogos.ModeloRepository;
 import pe.osf.nexus.inventario.catalogos.TipoActivoRepository;
@@ -69,6 +77,29 @@ public class EquipoController {
                                      @RequestParam(required = false) List<String> modalidad) {
         return consultas.listar(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
                 nn(estado), nn(modalidad)), pagina);
+    }
+
+    /** Excel con todas las filas del listado y sus filtros (como v1: equipos_{fecha}_{hora}.xlsx, hora de Lima). */
+    @GetMapping("/exportar")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String busqueda,
+                                                                     @RequestParam(required = false) List<Long> tipoActivoId,
+                                                                     @RequestParam(required = false) List<Long> fabricanteId,
+                                                                     @RequestParam(required = false) List<Long> modeloId,
+                                                                     @RequestParam(required = false) List<Long> empresaId,
+                                                                     @RequestParam(required = false) List<Long> sedeId,
+                                                                     @RequestParam(required = false) List<String> estado,
+                                                                     @RequestParam(required = false) List<String> modalidad) {
+        var filas = consultas.paraExportar(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
+                nn(estado), nn(modalidad)));
+        String nombre = "equipos_" + LocalDateTime.now(ZoneId.of("America/Lima"))
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".xlsx";
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(TablaExcel.TIPO))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(nombre).build().toString())
+                .body(TablaExcel.generar("Equipos", EquipoConsultas.COLUMNAS_EXCEL, filas));
     }
 
     /**
