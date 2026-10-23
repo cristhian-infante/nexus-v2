@@ -27,6 +27,7 @@ export const MENU: GrupoMenu[] = [
       { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
       { titulo: 'Reportes', ruta: '/soporte/reportes', icono: 'lucideChartColumn', permiso: 'soporte.reportes.ver' },
       { titulo: 'Catálogos de soporte', ruta: '/soporte/catalogos', icono: 'lucideSettings2', permiso: 'soporte.catalogos.gestionar' },
+      { titulo: 'Áreas de solicitudes', ruta: '/soporte/solicitudes/areas', icono: 'lucideSettings2', permiso: 'soporte.solicitudes.configurar' },
     ],
   },
   {

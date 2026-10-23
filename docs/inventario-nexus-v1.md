@@ -1274,39 +1274,39 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/soporte/catalogos` | `soporte.catalogos.index` | `Tickets\CatalogoController@index` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | POST | `/soporte/catalogos/aplicaciones` | `soporte.catalogos.aplicaciones.store` | `Tickets\CatalogoController@storeAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/aplicaciones/{aplicacion}` | `soporte.catalogos.aplicaciones.update` | `Tickets\CatalogoController@updateAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | DELETE | `/soporte/catalogos/aplicaciones/{aplicacion}` | `soporte.catalogos.aplicaciones.destroy` | `Tickets\CatalogoController@destroyAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PATCH | `/soporte/catalogos/aplicaciones/{aplicacion}/cambiar-estado` | `soporte.catalogos.aplicaciones.cambiar-estado` | `Tickets\CatalogoController@toggleAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | POST | `/soporte/catalogos/categorias` | `soporte.catalogos.categorias.store` | `Tickets\CatalogoController@storeCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/categorias/{categoria}` | `soporte.catalogos.categorias.update` | `Tickets\CatalogoController@updateCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | DELETE | `/soporte/catalogos/categorias/{categoria}` | `soporte.catalogos.categorias.destroy` | `Tickets\CatalogoController@destroyCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PATCH | `/soporte/catalogos/categorias/{categoria}/cambiar-estado` | `soporte.catalogos.categorias.cambiar-estado` | `Tickets\CatalogoController@toggleCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | POST | `/soporte/catalogos/modulos-siga` | `soporte.catalogos.modulos.store` | `Tickets\CatalogoController@storeModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/modulos-siga/{modulo}` | `soporte.catalogos.modulos.update` | `Tickets\CatalogoController@updateModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | DELETE | `/soporte/catalogos/modulos-siga/{modulo}` | `soporte.catalogos.modulos.destroy` | `Tickets\CatalogoController@destroyModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PATCH | `/soporte/catalogos/modulos-siga/{modulo}/cambiar-estado` | `soporte.catalogos.modulos.cambiar-estado` | `Tickets\CatalogoController@toggleModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PATCH | `/soporte/catalogos/sedes/{sede}/zona` | `soporte.catalogos.sedes.zona` | `Tickets\CatalogoController@zonaSede` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/tecnicos/{tecnico}` | `soporte.catalogos.tecnicos.cobertura` | `Tickets\CatalogoController@coberturaTecnico` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/tiempos` | `soporte.catalogos.slas.update` | `Tickets\CatalogoController@updateSlas` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | POST | `/soporte/catalogos/zonas` | `soporte.catalogos.zonas.store` | `Tickets\CatalogoController@storeZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | PUT | `/soporte/catalogos/zonas/{zona}` | `soporte.catalogos.zonas.update` | `Tickets\CatalogoController@updateZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | DELETE | `/soporte/catalogos/zonas/{zona}` | `soporte.catalogos.zonas.destroy` | `Tickets\CatalogoController@destroyZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
-| [ ] | GET | `/soporte/reportes` | `soporte.reportes.index` | `Tickets\ReporteController@index` | auth+verified+password.changed; `permission:soporte.reportes.ver` |
-| [ ] | GET | `/soporte/reportes/excel` | `soporte.reportes.excel` | `Tickets\ReporteController@exportar` | auth+verified+password.changed; `permission:soporte.reportes.ver` |
-| [ ] | GET | `/soporte/tickets` | `soporte.tickets.index` | `Tickets\TicketController@index` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets` | `soporte.tickets.store` | `Tickets\TicketController@store` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/tickets/equipos` | `soporte.tickets.equipos` | `Tickets\TicketController@buscarEquipos` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/tickets/nuevo` | `soporte.tickets.create` | `Tickets\TicketController@create` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/tickets/{ticket}` | `soporte.tickets.show` | `Tickets\TicketController@show` | auth+verified+password.changed |
-| [ ] | PATCH | `/soporte/tickets/{ticket}` | `soporte.tickets.update` | `Tickets\TicketController@update` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/tickets/{ticket}/adjuntos/{adjunto}` | `soporte.tickets.adjuntos.show` | `Tickets\TicketController@descargarAdjunto` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets/{ticket}/asignar` | `soporte.tickets.asignar` | `Tickets\TicketController@asignar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets/{ticket}/comentarios` | `soporte.tickets.comentar` | `Tickets\TicketController@comentar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets/{ticket}/confirmar` | `soporte.tickets.confirmar` | `Tickets\TicketController@confirmar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets/{ticket}/reabrir` | `soporte.tickets.reabrir` | `Tickets\TicketController@reabrir` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/tickets/{ticket}/tomar` | `soporte.tickets.tomar` | `Tickets\TicketController@tomar` | auth+verified+password.changed |
+| [x] | GET | `/soporte/catalogos` | `soporte.catalogos.index` | `Tickets\CatalogoController@index` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | POST | `/soporte/catalogos/aplicaciones` | `soporte.catalogos.aplicaciones.store` | `Tickets\CatalogoController@storeAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/aplicaciones/{aplicacion}` | `soporte.catalogos.aplicaciones.update` | `Tickets\CatalogoController@updateAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | DELETE | `/soporte/catalogos/aplicaciones/{aplicacion}` | `soporte.catalogos.aplicaciones.destroy` | `Tickets\CatalogoController@destroyAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PATCH | `/soporte/catalogos/aplicaciones/{aplicacion}/cambiar-estado` | `soporte.catalogos.aplicaciones.cambiar-estado` | `Tickets\CatalogoController@toggleAplicacion` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | POST | `/soporte/catalogos/categorias` | `soporte.catalogos.categorias.store` | `Tickets\CatalogoController@storeCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/categorias/{categoria}` | `soporte.catalogos.categorias.update` | `Tickets\CatalogoController@updateCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | DELETE | `/soporte/catalogos/categorias/{categoria}` | `soporte.catalogos.categorias.destroy` | `Tickets\CatalogoController@destroyCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PATCH | `/soporte/catalogos/categorias/{categoria}/cambiar-estado` | `soporte.catalogos.categorias.cambiar-estado` | `Tickets\CatalogoController@toggleCategoria` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | POST | `/soporte/catalogos/modulos-siga` | `soporte.catalogos.modulos.store` | `Tickets\CatalogoController@storeModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/modulos-siga/{modulo}` | `soporte.catalogos.modulos.update` | `Tickets\CatalogoController@updateModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | DELETE | `/soporte/catalogos/modulos-siga/{modulo}` | `soporte.catalogos.modulos.destroy` | `Tickets\CatalogoController@destroyModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PATCH | `/soporte/catalogos/modulos-siga/{modulo}/cambiar-estado` | `soporte.catalogos.modulos.cambiar-estado` | `Tickets\CatalogoController@toggleModulo` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PATCH | `/soporte/catalogos/sedes/{sede}/zona` | `soporte.catalogos.sedes.zona` | `Tickets\CatalogoController@zonaSede` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/tecnicos/{tecnico}` | `soporte.catalogos.tecnicos.cobertura` | `Tickets\CatalogoController@coberturaTecnico` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/tiempos` | `soporte.catalogos.slas.update` | `Tickets\CatalogoController@updateSlas` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | POST | `/soporte/catalogos/zonas` | `soporte.catalogos.zonas.store` | `Tickets\CatalogoController@storeZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | PUT | `/soporte/catalogos/zonas/{zona}` | `soporte.catalogos.zonas.update` | `Tickets\CatalogoController@updateZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | DELETE | `/soporte/catalogos/zonas/{zona}` | `soporte.catalogos.zonas.destroy` | `Tickets\CatalogoController@destroyZona` | auth+verified+password.changed; `permission:soporte.catalogos.gestionar` |
+| [x] | GET | `/soporte/reportes` | `soporte.reportes.index` | `Tickets\ReporteController@index` | auth+verified+password.changed; `permission:soporte.reportes.ver` |
+| [x] | GET | `/soporte/reportes/excel` | `soporte.reportes.excel` | `Tickets\ReporteController@exportar` | auth+verified+password.changed; `permission:soporte.reportes.ver` |
+| [x] | GET | `/soporte/tickets` | `soporte.tickets.index` | `Tickets\TicketController@index` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets` | `soporte.tickets.store` | `Tickets\TicketController@store` | auth+verified+password.changed |
+| [x] | GET | `/soporte/tickets/equipos` | `soporte.tickets.equipos` | `Tickets\TicketController@buscarEquipos` | auth+verified+password.changed |
+| [x] | GET | `/soporte/tickets/nuevo` | `soporte.tickets.create` | `Tickets\TicketController@create` | auth+verified+password.changed |
+| [x] | GET | `/soporte/tickets/{ticket}` | `soporte.tickets.show` | `Tickets\TicketController@show` | auth+verified+password.changed |
+| [x] | PATCH | `/soporte/tickets/{ticket}` | `soporte.tickets.update` | `Tickets\TicketController@update` | auth+verified+password.changed |
+| [x] | GET | `/soporte/tickets/{ticket}/adjuntos/{adjunto}` | `soporte.tickets.adjuntos.show` | `Tickets\TicketController@descargarAdjunto` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets/{ticket}/asignar` | `soporte.tickets.asignar` | `Tickets\TicketController@asignar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets/{ticket}/comentarios` | `soporte.tickets.comentar` | `Tickets\TicketController@comentar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets/{ticket}/confirmar` | `soporte.tickets.confirmar` | `Tickets\TicketController@confirmar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets/{ticket}/reabrir` | `soporte.tickets.reabrir` | `Tickets\TicketController@reabrir` | auth+verified+password.changed |
+| [x] | POST | `/soporte/tickets/{ticket}/tomar` | `soporte.tickets.tomar` | `Tickets\TicketController@tomar` | auth+verified+password.changed |
 
 #### Pantallas
 - **Bandeja**:
@@ -1339,11 +1339,11 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - **Reportes**: ver 2.9.5.
 
 #### 2.9.1 Reglas de negocio: tickets
-- [ ] **Código**: `sprintf('%s-%05d', prefijo, numero)`.
+- [x] **Código**: `sprintf('%s-%05d', prefijo, numero)`.
   - `TK` para el grupo `soporte`; `SA` para el grupo `apps`.
   - Correlativo por grupo: MAX+1 con `FOR UPDATE`, UNIQUE `(grupo, numero)` y 5 reintentos.
   - El grupo sale de la categoría al crear y no cambia después.
-- [ ] **Estados**: `nuevo`, `en_progreso`, `esperando_usuario`, `resuelto`, `cerrado`. Activos: los tres primeros.
+- [x] **Estados**: `nuevo`, `en_progreso`, `esperando_usuario`, `resuelto`, `cerrado`. Activos: los tres primeros.
 
   | Transición | Quién |
   |---|---|
@@ -1357,12 +1357,12 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   | `resuelto`/`cerrado` → `en_progreso` (Reabrir) | el reportante, con motivo de 5 a 2000. Crea el comentario público "[Ticket reabierto] motivo". |
   | `resuelto` → `cerrado` por silencio | el sistema |
 
-- [ ] Efectos de `cambiarEstado`:
+- [x] Efectos de `cambiarEstado`:
   - A Resuelto: `resuelto_at=now`, `cerrado_at=null`.
   - A Cerrado: `resuelto_at ??= now`, `cerrado_at=now`.
   - A cualquier otro: limpia resuelto_at, cerrado_at y recordatorio_cierre_at, y pone `cerrado_por_silencio=false`.
   - Siempre: historial y pausa del SLA.
-- [ ] **TicketPolicy**:
+- [x] **TicketPolicy**:
   - viewAny: `crear` o `ver-todos`.
   - view: creador o `ver-todos`.
   - gestionar: `repartir`, o `atender` y ser el asignado.
@@ -1374,7 +1374,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - confirmar: creador y resuelto.
   - reabrir: creador y resuelto o cerrado.
   - Solo el gestor escribe notas internas.
-- [ ] Alta:
+- [x] Alta:
   - Validación:
     - categoría: activa.
     - título: 5 a 200.
@@ -1385,16 +1385,16 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - `equipo_id`: el reportante solo puede elegir un equipo que tenga asignado; TI, cualquiera.
   - Los campos de una pregunta que la categoría no tiene **no se guardan**.
   - Prioridad inicial: `prioridad_defecto` de la categoría. Sede: la indicada o la de la persona.
-- [ ] Gestión:
+- [x] Gestión:
   - Cambiar la prioridad (solo el gestor) recalcula el SLA.
   - La solución se guarda si no está vacía y cambió; el historial dice "Registrada" o "Actualizada".
   - El responsable debe ser un usuario activo con `atender` (regla `TecnicoActivo`). `null` lo desasigna.
   - Vincular o desvincular el equipo queda en el historial.
-- [ ] Historial `ticket_historial`: inmutable. `usuario_id null` = Sistema. Valores truncados a 200. Campos: creado, asignado, estado, prioridad, solucion, equipo, recordatorio.
-- [ ] Comentarios:
+- [x] Historial `ticket_historial`: inmutable. `usuario_id null` = Sistema. Valores truncados a 200. Campos: creado, asignado, estado, prioridad, solucion, equipo, recordatorio.
+- [x] Comentarios:
   - El cuerpo puede ser null si hay adjuntos (≤ 10000).
   - El **primer comentario público de alguien que no es el creador** fija `primera_respuesta_at`.
-- [ ] Adjuntos:
+- [x] Adjuntos:
   - Disco `uploads_privados`, ruta `tickets/{id}/`.
   - Extensiones: jpg, jpeg, png, gif, webp, pdf, doc, docx, xls, xlsx, csv, txt.
   - Máx. 10 MB por archivo y 5 por envío.
@@ -1404,40 +1404,40 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
     - el usuario debe poder ver el ticket; si el adjunto es de una nota interna, además verNotasInternas;
     - imágenes y PDF van inline, salvo `?descargar=1`;
     - cabecera `nosniff`.
-- [ ] Buscador de equipos (`ver-todos`): mínimo 2 caracteres, por etiqueta, serie o modelo, 15 resultados.
-- [ ] Técnicos = usuarios activos con `soporte.tickets.atender`.
+- [x] Buscador de equipos (`ver-todos`): mínimo 2 caracteres, por etiqueta, serie o modelo, 15 resultados.
+- [x] Técnicos = usuarios activos con `soporte.tickets.atender`.
 
 #### 2.9.2 SLA
-- [ ] Plazos **por prioridad** (`ticket_slas`): respuesta de 1 a 720 h; resolución de 1 a 2160 h y ≥ respuesta. **Horas corridas**, no hábiles. No hay SLA por categoría.
-- [ ] Al crear o cambiar la prioridad:
+- [x] Plazos **por prioridad** (`ticket_slas`): respuesta de 1 a 720 h; resolución de 1 a 2160 h y ≥ respuesta. **Horas corridas**, no hábiles. No hay SLA por categoría.
+- [x] Al crear o cambiar la prioridad:
   - `inicio = created_at + segundos_en_pausa`.
   - `vence_respuesta_at = inicio + h_resp`. `vence_resolucion_at = inicio + h_resol`.
   - `aviso_vencimiento_at = null`.
   - Sin SLA configurado: null (`sin_plazo`).
-- [ ] El reloj corre en `nuevo` y `en_progreso`; se pausa en los demás estados (`pausado_desde`).
+- [x] El reloj corre en `nuevo` y `en_progreso`; se pausa en los demás estados (`pausado_desde`).
   - Al reanudar: se suma la pausa a `segundos_en_pausa`, se corre `vence_resolucion_at` y se limpia el aviso.
   - `vence_respuesta_at` solo se corre si todavía no hubo respuesta.
-- [ ] Pasar a Resuelto cuenta como primera respuesta si aún no la había.
-- [ ] Estado de la respuesta: `sin_plazo`, `cumplida`, `incumplida`, `vencida`, `pendiente`.
-- [ ] Estado de la resolución: `sin_plazo`, `cumplida`, `incumplida`, `pausada`, `vencida`, `por_vencer` (queda < **25 %** del plazo), `a_tiempo`. Más `restante_segundos` y `pausado_desde`.
-- [ ] Ticket "vencido": activo, no pausado, con `vence_resolucion_at` pasado.
+- [x] Pasar a Resuelto cuenta como primera respuesta si aún no la había.
+- [x] Estado de la respuesta: `sin_plazo`, `cumplida`, `incumplida`, `vencida`, `pendiente`.
+- [x] Estado de la resolución: `sin_plazo`, `cumplida`, `incumplida`, `pausada`, `vencida`, `por_vencer` (queda < **25 %** del plazo), `a_tiempo`. Más `restante_segundos` y `pausado_desde`.
+- [x] Ticket "vencido": activo, no pausado, con `vence_resolucion_at` pasado.
 
 #### 2.9.3 Asignación automática y reparto
-- [ ] Paso 1: si la categoría pregunta por aplicación y la **aplicación tiene responsable**, se le asigna a él.
-- [ ] Paso 2: si no, `AsignacionAutomatica::elegirTecnico` busca candidatos (`PerfilTecnico`) que cumplan todo:
+- [x] Paso 1: si la categoría pregunta por aplicación y la **aplicación tiene responsable**, se le asigna a él.
+- [x] Paso 2: si no, `AsignacionAutomatica::elegirTecnico` busca candidatos (`PerfilTecnico`) que cumplan todo:
   - `disponible=true`, usuario activo y distinto del creador.
   - Que atiendan la categoría. **Un perfil sin categorías no recibe tickets.**
   - Que cubran la zona de la sede (`sedes.zona_id`). **Un perfil sin zonas cubre todas.** Si la sede no tiene zona, solo entran los perfiles sin zonas.
   - Que tengan el permiso `atender`.
-- [ ] **Balanceo**: el candidato con menos tickets activos asignados; si empatan, el de menor id.
-- [ ] Sin candidatos: el ticket queda sin asignar y se avisa a quienes tienen `repartir` y a Teams.
-- [ ] Cobertura de un técnico:
+- [x] **Balanceo**: el candidato con menos tickets activos asignados; si empatan, el de menor id.
+- [x] Sin candidatos: el ticket queda sin asignar y se avisa a quienes tienen `repartir` y a Teams.
+- [x] Cobertura de un técnico:
   - Exige que tenga `atender`.
   - Upsert del perfil (`disponible`) y sync de zonas y categorías.
   - Un técnico sin perfil se muestra como `configurado=false`, pero el reparto no lo considera.
 
 #### 2.9.4 Catálogos
-- [ ] **Categorías**:
+- [x] **Categorías**:
   - nombre: unique, ≤ 100. descripción: ≤ 255.
   - grupo: `soporte` o `apps`.
   - pregunta: `modulo_siga`, `aplicacion` o ninguna.
@@ -1445,35 +1445,35 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - ícono, uno de 15 de lucide: laptop, monitor, printer, smartphone, phone, wifi, globe, mail, app-window, database, hard-drive, key-round, shield, tag, ellipsis.
   - orden: 0 a 999. estado.
   - Se muestra el conteo de tickets.
-- [ ] **Módulos SIGA**: nombre unique ≤ 100, estado.
-- [ ] **Aplicaciones internas**:
+- [x] **Módulos SIGA**: nombre unique ≤ 100, estado.
+- [x] **Aplicaciones internas**:
   - nombre: unique ≤ 100. descripción: ≤ 200.
   - plataforma: web, movil o ambas.
   - responsable: técnico activo con `atender`.
   - orden, estado.
-- [ ] Categorías, módulos y aplicaciones con tickets no se eliminan: "No se puede eliminar: tiene N tickets. Desactívalo…".
-- [ ] **Zonas**:
+- [x] Categorías, módulos y aplicaciones con tickets no se eliminan: "No se puede eliminar: tiene N tickets. Desactívalo…".
+- [x] **Zonas**:
   - nombre: unique ≤ 50.
   - Al eliminarla, sus sedes quedan sin zona.
   - `PATCH sedes/{sede}/zona` acepta `zona_id` nullable.
-- [ ] **Técnicos**: disponible, zonas, categorías y carga (tickets activos).
-- [ ] **Tiempos**: upsert por prioridad. No recalcula los tickets existentes; solo aplica a los nuevos y a los que cambien de prioridad.
-- [ ] Datos iniciales (`TicketsSeeder`):
+- [x] **Técnicos**: disponible, zonas, categorías y carga (tickets activos).
+- [x] **Tiempos**: upsert por prioridad. No recalcula los tickets existentes; solo aplica a los nuevos y a los que cambien de prioridad.
+- [x] Datos iniciales (`TicketsSeeder`):
   - Categorías: Hardware, Red, Software y Otros (grupo soporte); SIGA (modulo_siga) y "Aplicaciones Web y Móviles" (aplicacion).
   - 11 módulos SIGA.
   - SLA: critica 1/4, alta 4/8, media 8/24, baja 24/72.
   - Zonas Norte, Centro y Sur.
 
 #### 2.9.5 Reportes
-- [ ] Permiso `soporte.reportes.ver`.
-- [ ] Filtros desde/hasta (por defecto los últimos 30 días; máximo 366, recortando `desde`; `hasta ≥ desde`) y grupo.
-- [ ] Tarjetas: Creados, Resueltos, Resueltos a tiempo, Primera respuesta, Resolución promedio, En atención hoy, Vencidos hoy, Reabiertos.
-- [ ] Gráficos:
+- [x] Permiso `soporte.reportes.ver`.
+- [x] Filtros desde/hasta (por defecto los últimos 30 días; máximo 366, recortando `desde`; `hasta ≥ desde`) y grupo.
+- [x] Tarjetas: Creados, Resueltos, Resueltos a tiempo, Primera respuesta, Resolución promedio, En atención hoy, Vencidos hoy, Reabiertos.
+- [x] Gráficos:
   - Creados vs. resueltos: por día, o por semana si el período supera 62 días.
   - Barras por categoría, por zona y por prioridad.
-- [ ] Tabla por técnico.
-- [ ] Bloque de solicitudes: creadas, completadas, rechazadas, esperan aprobación hoy, aprobación promedio, atención TI promedio y desglose por bloque.
-- [ ] Cálculos:
+- [x] Tabla por técnico.
+- [x] Bloque de solicitudes: creadas, completadas, rechazadas, esperan aprobación hoy, aprobación promedio, atención TI promedio y desglose por bloque.
+- [x] Cálculos:
   - Creados por `created_at`; resueltos por `resuelto_at`. Período de 00:00 a 23:59:59.
   - abiertos, vencidos y sin_asignar son una foto de hoy.
   - `cumplimiento_resolucion` = % de resueltos con plazo y `resuelto_at ≤ vence_resolucion_at`. Un decimal; null si no hay datos.
@@ -1483,7 +1483,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Reabiertos: tickets con historial de `estado` cuyo valor anterior es "Resuelto" o "Cerrado" (**por etiqueta**).
   - `cerrados_silencio`.
   - Por técnico: activos con `atender` más cualquier usuario asignado en el período. Columnas asignados, resueltos, abiertos hoy, % y promedio. Orden por resueltos y luego abiertos, descendente.
-- [ ] **Excel** `mesa-de-ayuda_{desde}_{hasta}.xlsx`:
+- [x] **Excel** `mesa-de-ayuda_{desde}_{hasta}.xlsx`:
   - Mismo estilo que el Excel de equipos. Fechas en hora de Lima, `Y-m-d H:i`.
   - Hojas:
     - **Resumen**: Período, Tipo de ticket, Tickets creados, Tickets resueltos, En atención (hoy), Vencidos (hoy), Resueltos a tiempo (%), Primera respuesta a tiempo (%), Promedio primera respuesta (h), Promedio de resolución (h), Reabiertos, Cerrados sin confirmar, Solicitudes creadas, Solicitudes completadas, Solicitudes rechazadas, Promedio de aprobación (h), Promedio de atención de TI (h).
@@ -1492,8 +1492,8 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
     - **Solicitudes**: Código, Persona, Área, Estado, Pidió, Pedido, Creada, Aprobada, Completada, Atendió.
 
 #### 2.9.6 Tareas automáticas
-- [ ] `tickets:avisar-vencidos` (cada 15 min): toma los vencidos con `aviso_vencimiento_at` null, pone now y notifica `vencido`. Se avisa **una vez por vencimiento**.
-- [ ] `tickets:cerrar-resueltos` (02:00, `--simular`):
+- [x] `tickets:avisar-vencidos` (cada 15 min): toma los vencidos con `aviso_vencimiento_at` null, pone now y notifica `vencido`. Se avisa **una vez por vencimiento**.
+- [x] `tickets:cerrar-resueltos` (02:00, `--simular`):
   - **Recordatorio**: tickets resueltos sin recordatorio con `resuelto_at ≤ now − 3d`. Se fija `recordatorio_cierre_at`, se escribe el historial "Se pidió confirmar la solución" y se notifica `recordatorio`.
   - **Cierre**: `resuelto_at ≤ now − 7d` y `recordatorio_cierre_at ≤ now − 3d`. Pasa a Cerrado por el Sistema con `cerrado_por_silencio=true`, se notifica `cerrado_silencio` y se hace broadcast de `confirmado`.
   - Fecha de cierre automático que se muestra: `max(resuelto_at + 7d, recordatorio + 3d)`.
@@ -1531,22 +1531,22 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/soporte/solicitudes` | `soporte.solicitudes.index` | `Solicitudes\SolicitudController@index` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes` | `soporte.solicitudes.store` | `Solicitudes\SolicitudController@store` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/solicitudes/areas` | `soporte.solicitudes.areas.index` | `Solicitudes\AreaController@index` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
-| [ ] | POST | `/soporte/solicitudes/areas` | `soporte.solicitudes.areas.store` | `Solicitudes\AreaController@store` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
-| [ ] | POST | `/soporte/solicitudes/areas/sincronizar-ad` | `soporte.solicitudes.areas.sincronizar-ad` | `Solicitudes\AreaController@sincronizarAd` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
-| [ ] | PUT | `/soporte/solicitudes/areas/{area}` | `soporte.solicitudes.areas.update` | `Solicitudes\AreaController@update` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
-| [ ] | DELETE | `/soporte/solicitudes/areas/{area}` | `soporte.solicitudes.areas.destroy` | `Solicitudes\AreaController@destroy` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
-| [ ] | GET | `/soporte/solicitudes/nueva` | `soporte.solicitudes.create` | `Solicitudes\SolicitudController@create` | auth+verified+password.changed |
-| [ ] | GET | `/soporte/solicitudes/{solicitud}` | `soporte.solicitudes.show` | `Solicitudes\SolicitudController@show` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/aprobar` | `soporte.solicitudes.aprobar` | `Solicitudes\SolicitudController@aprobar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/asignaciones/{asignacion}` | `soporte.solicitudes.asignaciones.vincular` | `Solicitudes\SolicitudController@vincularAsignacion` | auth+verified+password.changed |
-| [ ] | DELETE | `/soporte/solicitudes/{solicitud}/asignaciones/{asignacion}` | `soporte.solicitudes.asignaciones.desvincular` | `Solicitudes\SolicitudController@desvincularAsignacion` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/cancelar` | `soporte.solicitudes.cancelar` | `Solicitudes\SolicitudController@cancelar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/completar` | `soporte.solicitudes.completar` | `Solicitudes\SolicitudController@completar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/rechazar` | `soporte.solicitudes.rechazar` | `Solicitudes\SolicitudController@rechazar` | auth+verified+password.changed |
-| [ ] | POST | `/soporte/solicitudes/{solicitud}/tomar` | `soporte.solicitudes.tomar` | `Solicitudes\SolicitudController@tomar` | auth+verified+password.changed |
+| [x] | GET | `/soporte/solicitudes` | `soporte.solicitudes.index` | `Solicitudes\SolicitudController@index` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes` | `soporte.solicitudes.store` | `Solicitudes\SolicitudController@store` | auth+verified+password.changed |
+| [x] | GET | `/soporte/solicitudes/areas` | `soporte.solicitudes.areas.index` | `Solicitudes\AreaController@index` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
+| [x] | POST | `/soporte/solicitudes/areas` | `soporte.solicitudes.areas.store` | `Solicitudes\AreaController@store` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
+| [x] | POST | `/soporte/solicitudes/areas/sincronizar-ad` | `soporte.solicitudes.areas.sincronizar-ad` | `Solicitudes\AreaController@sincronizarAd` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
+| [x] | PUT | `/soporte/solicitudes/areas/{area}` | `soporte.solicitudes.areas.update` | `Solicitudes\AreaController@update` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
+| [x] | DELETE | `/soporte/solicitudes/areas/{area}` | `soporte.solicitudes.areas.destroy` | `Solicitudes\AreaController@destroy` | auth+verified+password.changed; `permission:soporte.solicitudes.configurar` |
+| [x] | GET | `/soporte/solicitudes/nueva` | `soporte.solicitudes.create` | `Solicitudes\SolicitudController@create` | auth+verified+password.changed |
+| [x] | GET | `/soporte/solicitudes/{solicitud}` | `soporte.solicitudes.show` | `Solicitudes\SolicitudController@show` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/aprobar` | `soporte.solicitudes.aprobar` | `Solicitudes\SolicitudController@aprobar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/asignaciones/{asignacion}` | `soporte.solicitudes.asignaciones.vincular` | `Solicitudes\SolicitudController@vincularAsignacion` | auth+verified+password.changed |
+| [x] | DELETE | `/soporte/solicitudes/{solicitud}/asignaciones/{asignacion}` | `soporte.solicitudes.asignaciones.desvincular` | `Solicitudes\SolicitudController@desvincularAsignacion` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/cancelar` | `soporte.solicitudes.cancelar` | `Solicitudes\SolicitudController@cancelar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/completar` | `soporte.solicitudes.completar` | `Solicitudes\SolicitudController@completar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/rechazar` | `soporte.solicitudes.rechazar` | `Solicitudes\SolicitudController@rechazar` | auth+verified+password.changed |
+| [x] | POST | `/soporte/solicitudes/{solicitud}/tomar` | `soporte.solicitudes.tomar` | `Solicitudes\SolicitudController@tomar` | auth+verified+password.changed |
 
 #### Pantallas
 - **Bandeja**, con 4 vistas:
@@ -1579,9 +1579,9 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
   - Botón "Sincronizar con AD".
 
 #### Reglas de negocio
-- [ ] **Código**: `RQ-%05d` sobre la columna `numero`, que es distinta del id y única (conserva la numeración del helpdesk).
+- [x] **Código**: `RQ-%05d` sobre la columna `numero`, que es distinta del id y única (conserva la numeración del helpdesk).
   - `numero = MAX+1` con `lockForUpdate`, con hasta 5 reintentos.
-- [ ] `para_quien`:
+- [x] `para_quien`:
   - Valores: `para_mi` o `ingreso_nuevo`.
   - **`para_mi`**: los datos se sobrescriben desde la ficha del usuario:
     - `persona_nombre` = user.name
@@ -1596,16 +1596,16 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
     - `supervisor` (≤ 150)
     - `contacto` (≤ 150)
   - `canal_notificacion` (`teams` o `correo`) es obligatorio, pero **no cambia** cómo se envía la notificación (verificar).
-- [ ] **Área**:
+- [x] **Área**:
   - Con `para_mi`, se busca el área activa cuyo nombre coincide con `users.area_ad` (sin mayúsculas, tildes ni signos). Si no hay coincidencia, se usa el `area_id` elegido.
   - Mensajes de error: "Tu departamento en el AD (X) no coincide…" / "No encontramos tu área en el AD".
-- [ ] Si el área no tiene `gerente_id`, no se puede crear: "El área X no tiene gerente aprobador. Pide a TI que la configure."
-- [ ] Los aprobadores se **copian** del área a la solicitud al crearla. Los cambios posteriores en el área no afectan a las solicitudes ya creadas.
-- [ ] Aprobadores y datos del AD:
+- [x] Si el área no tiene `gerente_id`, no se puede crear: "El área X no tiene gerente aprobador. Pide a TI que la configure."
+- [x] Los aprobadores se **copian** del área a la solicitud al crearla. Los cambios posteriores en el área no afectan a las solicitudes ya creadas.
+- [x] Aprobadores y datos del AD:
   - Los aprobadores salen **solo de `areas`**.
   - `jefe_ad_*` de Graph se usa únicamente para llenar `supervisor`.
-- [ ] Hay que pedir al menos un bloque: "Elige al menos una cosa para pedir."
-- [ ] Bloques:
+- [x] Hay que pedir al menos un bloque: "Elige al menos una cosa para pedir."
+- [x] Bloques:
   - **Correo**:
     - `tipo`: `personal` o `generica`.
     - `licencias[]` sin repetir, de entre `power_bi`, `project`, `visio` (JSON).
@@ -1626,12 +1626,12 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
     - `telefonia`: `ninguna` (por defecto), `solo_linea` o `linea_y_equipo`.
     - Al menos un equipo o alguna telefonía.
     - "Pide equipos físicos" = algún booleano marcado o `linea_y_equipo`.
-- [ ] **Estado inicial**:
+- [x] **Estado inicial**:
   - Si quien pide es el **gerente** del área: nace `aprobada`, con `autoaprobada=true` y `aprobada_gerente_at=now` ("La pidió el gerente del área: queda aprobada.").
   - Si el área no tiene jefe, el jefe es el mismo gerente o quien pide es el jefe: nace `pend_gerencia` con `jefe_id=null`.
   - En cualquier otro caso: nace `pend_jefe`.
-- [ ] **Estados** (`EstadoSolicitud`): `pend_jefe`, `pend_gerencia`, `aprobada`, `en_atencion`, `completada`, `rechazada`, `cancelada`.
-- [ ] **Transiciones**:
+- [x] **Estados** (`EstadoSolicitud`): `pend_jefe`, `pend_gerencia`, `aprobada`, `en_atencion`, `completada`, `rechazada`, `cancelada`.
+- [x] **Transiciones**:
   - Aprobar en `pend_jefe` (solo `jefe_id`):
     - Fija `aprobada_jefe_at` y pasa a `pend_gerencia`.
     - Si el jefe también es el gerente, pasa directo a `aprobada`.
@@ -1648,17 +1648,17 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
     - Si pide equipos físicos y no tiene asignaciones vinculadas: "Registra qué equipos se entregaron antes de completar…".
     - Pasa a `completada` con `completada_at` y `notas_atencion` (≤ 5000).
   - Ver: el solicitante, el jefe, el gerente o quien tenga `ver-todas`.
-- [ ] **Vincular y desvincular asignaciones** (policy `atender`):
+- [x] **Vincular y desvincular asignaciones** (policy `atender`):
   - Si la asignación ya pertenece a otra solicitud, 422. Si se desvincula una que no es de la solicitud, 404.
   - Asignaciones ofrecidas: vigentes, de la persona beneficiaria (`para_mi`: `solicitante.persona_id`; ingreso: la persona por `documento`) y sin `solicitud_id`.
   - Historial `asignacion_vinculada` / `asignacion_desvinculada` ("Equipo {etiqueta}").
   - La vinculación automática ocurre desde Inventario (ver 2.4).
-- [ ] **Historial** (inmutable, `usuario_id null` = sistema). Acciones:
+- [x] **Historial** (inmutable, `usuario_id null` = sistema). Acciones:
   - `creada`, `aprobada_jefe`, `aprobada_gerente`, `rechazada`, `cancelada`
   - `en_atencion`, `completada`
   - `asignacion_vinculada`, `asignacion_desvinculada`
   - `renumerada` (importación)
-- [ ] **Áreas**:
+- [x] **Áreas**:
   - `nombre`: unique, ≤ 150.
   - `padre_id`: distinto de la propia área ("Un área no puede ser su propia área padre.").
   - Jefe y gerente: usuarios activos.
@@ -1856,9 +1856,9 @@ Solo lectura: `equipos`, `tipo_activos`, `asignaciones`, `personas`, `tickets`, 
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/notificaciones` | `notificaciones.index` | `NotificacionController@index` | auth+verified+password.changed |
-| [ ] | POST | `/notificaciones/leer-todas` | `notificaciones.leer-todas` | `NotificacionController@marcarTodas` | auth+verified+password.changed |
-| [ ] | POST | `/notificaciones/{notificacion}/leer` | `notificaciones.leer` | `NotificacionController@marcarLeida` | auth+verified+password.changed |
+| [x] | GET | `/notificaciones` | `notificaciones.index` | `NotificacionController@index` | auth+verified+password.changed |
+| [x] | POST | `/notificaciones/leer-todas` | `notificaciones.leer-todas` | `NotificacionController@marcarTodas` | auth+verified+password.changed |
+| [x] | POST | `/notificaciones/{notificacion}/leer` | `notificaciones.leer` | `NotificacionController@marcarLeida` | auth+verified+password.changed |
 
 #### Pantallas
 - **Campana** en el header (`notificaciones-campana.tsx`):
