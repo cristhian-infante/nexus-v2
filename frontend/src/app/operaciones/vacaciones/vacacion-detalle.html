@@ -1,0 +1,124 @@
+<a [routerLink]="sesion.puede('operaciones.vacaciones.ver') ? '/operaciones/vacaciones' : '/operaciones/vacaciones/mias'" class="text-sm text-muted-foreground hover:text-foreground">← Vacaciones</a>
+
+@if (error(); as e) {
+  <p class="mt-4 rounded-lg border p-6 text-center">{{ e }}</p>
+} @else if (detalle(); as d) {
+  <div class="mt-1 flex flex-col gap-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-2xl font-bold">Vacaciones <span class="font-mono">{{ d.vacacion.codigo }}</span></h1>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="clases[d.vacacion.estado]">{{ d.vacacion.estadoEtiqueta }}</span>
+        </div>
+        <p class="text-muted-foreground">{{ d.descripcionEstado }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (puedeSubir()) {
+          <label hlmBtn class="cursor-pointer">
+            {{ d.vacacion.tieneFormato ? 'Volver a subir formato' : 'Subir mi formato' }}
+            <input type="file" class="hidden" accept=".xlsx,.xls" (change)="subirFormato($any($event.target))" />
+          </label>
+        }
+        @if (puedeEditar() && estado() === 'por_revisar') {
+          <button hlmBtn (click)="abrir('aprobar')">Aprobar</button>
+          <button hlmBtn variant="outline" (click)="abrir('observar')">Observar</button>
+        }
+        @if (anulable()) {
+          <button hlmBtn variant="outline" (click)="abrir('fechas')">Cambiar fechas</button>
+          <button hlmBtn variant="ghost" class="text-destructive" (click)="abrir('anular')">Anular</button>
+        }
+        @if (puedeEditar() && estado() === 'gozado') {
+          <button hlmBtn variant="outline" (click)="liquidar()">Liquidar</button>
+        }
+        @if (puedeEditar() && estado() === 'pendiente') {
+          <button hlmBtn variant="outline" (click)="negras()">Negras</button>
+        }
+      </div>
+    </div>
+
+    @if (d.motivo && (estado() === 'creado' || estado() === 'anulado')) {
+      <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        {{ estado() === 'anulado' ? 'Motivo de la anulación' : 'Observación' }}: {{ d.motivo }}
+      </p>
+    }
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <section class="rounded-lg border p-4 text-sm">
+        <h2 class="mb-2 font-semibold">Colaborador</h2>
+        <p class="font-medium">{{ d.vacacion.colaborador }}</p>
+        <p class="text-muted-foreground">{{ d.cargo ?? 'Sin cargo' }} · {{ d.empresa ?? 'Sin empresa' }}</p>
+        <p class="mt-2">Del <strong>{{ d.vacacion.fechaInicio | date: 'dd/MM/yyyy' }}</strong> al <strong>{{ d.vacacion.fechaFin | date: 'dd/MM/yyyy' }}</strong> · {{ d.vacacion.dias }} días</p>
+        @if (d.vacacion.observaciones) {
+          <p class="mt-2 text-muted-foreground">{{ d.vacacion.observaciones }}</p>
+        }
+        <p class="mt-2 text-xs text-muted-foreground">Registrado por {{ d.vacacion.registradoPor ?? '—' }}</p>
+      </section>
+      <section class="rounded-lg border p-4 text-sm">
+        <h2 class="mb-2 font-semibold">Formato</h2>
+        @if (d.vacacion.tieneFormato) {
+          <p>{{ d.formatoNombre ?? 'Formato' }} · subido el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          @if (d.vacacion.firmado) {
+            <p class="text-emerald-700 dark:text-emerald-400">Firmado por {{ d.firmadoPor ?? '—' }} el {{ d.firmadoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          }
+          <div class="mt-2 flex flex-wrap gap-2">
+            <a hlmBtn size="sm" variant="outline" [href]="url()">{{ d.vacacion.firmado ? 'Descargar firmado' : 'Descargar formato' }}</a>
+            @if (d.vacacion.firmado) {
+              <a hlmBtn size="sm" variant="ghost" [href]="url(true)">Descargar original</a>
+            }
+          </div>
+        } @else {
+          <p class="text-muted-foreground">El colaborador aún no sube su formato.</p>
+        }
+      </section>
+    </div>
+  </div>
+
+  <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      @switch (dialogo()) {
+        @case ('aprobar') {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>Aprobar vacaciones</h3>
+            <p hlmDialogDescription>Sube el formato firmado o déjalo vacío para pegar tu firma registrada en el formato del colaborador.</p>
+          </hlm-dialog-header>
+          <input type="file" accept=".xlsx" class="block w-full text-sm" (change)="firmado = $any($event.target).files?.[0] ?? null" />
+          @if (errores()['firma']) { <p class="text-sm text-destructive">{{ errores()['firma'] }}</p> }
+          @if (errores()['firmado']) { <p class="text-sm text-destructive">{{ errores()['firmado'] }}</p> }
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
+            <button hlmBtn [disabled]="ocupado()" (click)="aprobar()">{{ ocupado() ? 'Aprobando...' : 'Aprobar' }}</button>
+          </hlm-dialog-footer>
+        }
+        @case ('fechas') {
+          <hlm-dialog-header><h3 hlmDialogTitle>Cambiar fechas</h3></hlm-dialog-header>
+          <div class="grid grid-cols-2 gap-3">
+            <input hlmInput type="date" [(ngModel)]="fechaInicio" />
+            <input hlmInput type="date" [(ngModel)]="fechaFin" />
+          </div>
+          @if (errores()['fechaInicio'] || errores()['fechaFin']) { <p class="text-sm text-destructive">{{ errores()['fechaInicio'] ?? errores()['fechaFin'] }}</p> }
+          <textarea hlmTextarea rows="2" maxlength="500" placeholder="Observaciones" [(ngModel)]="observaciones"></textarea>
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
+            <button hlmBtn [disabled]="ocupado()" (click)="cambiarFechas()">Guardar</button>
+          </hlm-dialog-footer>
+        }
+        @default {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>{{ dialogo() === 'observar' ? 'Observar formato' : 'Anular vacaciones' }}</h3>
+            <p hlmDialogDescription>{{ dialogo() === 'observar' ? 'El colaborador verá la observación y volverá a subir su formato.' : 'El colaborador recibirá el aviso.' }}</p>
+          </hlm-dialog-header>
+          <textarea hlmTextarea rows="3" maxlength="1000" placeholder="Motivo" [(ngModel)]="motivo"></textarea>
+          @if (errores()['motivo']) { <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p> }
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
+            <button hlmBtn [variant]="dialogo() === 'anular' ? 'destructive' : 'default'" [disabled]="ocupado()" (click)="dialogo() === 'observar' ? observar() : anular()">
+              {{ dialogo() === 'observar' ? 'Devolver con observación' : 'Anular' }}
+            </button>
+          </hlm-dialog-footer>
+        }
+      }
+    </hlm-dialog-content>
+  </hlm-dialog>
+} @else {
+  <p class="mt-4 text-muted-foreground">Cargando...</p>
+}

@@ -1702,19 +1702,19 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/operaciones/vacaciones` | `operaciones.vacaciones.index` | `Operaciones\VacacionesController@index` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones` | `operaciones.vacaciones.store` | `Operaciones\VacacionesController@store` | auth+verified+password.changed |
-| [ ] | GET | `/operaciones/vacaciones/mias` | `operaciones.vacaciones.mias` | `Operaciones\VacacionesController@mias` | auth+verified+password.changed |
-| [ ] | GET | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.show` | `Operaciones\VacacionesController@show` | auth+verified+password.changed |
-| [ ] | PUT | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.update` | `Operaciones\VacacionesController@update` | auth+verified+password.changed |
-| [ ] | DELETE | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.destroy` | `Operaciones\VacacionesController@destroy` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/anular` | `operaciones.vacaciones.anular` | `Operaciones\VacacionesController@anular` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/aprobar` | `operaciones.vacaciones.aprobar` | `Operaciones\VacacionesController@aprobar` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/formato` | `operaciones.vacaciones.formato.subir` | `Operaciones\VacacionesController@subirFormato` | auth+verified+password.changed |
-| [ ] | GET | `/operaciones/vacaciones/{vacacion}/formato` | `operaciones.vacaciones.formato.descargar` | `Operaciones\VacacionesController@descargarFormato` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/liquidar` | `operaciones.vacaciones.liquidar` | `Operaciones\VacacionesController@liquidar` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/negras` | `operaciones.vacaciones.negras` | `Operaciones\VacacionesController@negras` | auth+verified+password.changed |
-| [ ] | POST | `/operaciones/vacaciones/{vacacion}/observar` | `operaciones.vacaciones.observar` | `Operaciones\VacacionesController@observar` | auth+verified+password.changed |
+| [x] | GET | `/operaciones/vacaciones` | `operaciones.vacaciones.index` | `Operaciones\VacacionesController@index` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones` | `operaciones.vacaciones.store` | `Operaciones\VacacionesController@store` | auth+verified+password.changed |
+| [x] | GET | `/operaciones/vacaciones/mias` | `operaciones.vacaciones.mias` | `Operaciones\VacacionesController@mias` | auth+verified+password.changed |
+| [x] | GET | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.show` | `Operaciones\VacacionesController@show` | auth+verified+password.changed |
+| [x] | PUT | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.update` | `Operaciones\VacacionesController@update` | auth+verified+password.changed |
+| [x] | DELETE | `/operaciones/vacaciones/{vacacion}` | `operaciones.vacaciones.destroy` | `Operaciones\VacacionesController@destroy` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/anular` | `operaciones.vacaciones.anular` | `Operaciones\VacacionesController@anular` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/aprobar` | `operaciones.vacaciones.aprobar` | `Operaciones\VacacionesController@aprobar` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/formato` | `operaciones.vacaciones.formato.subir` | `Operaciones\VacacionesController@subirFormato` | auth+verified+password.changed |
+| [x] | GET | `/operaciones/vacaciones/{vacacion}/formato` | `operaciones.vacaciones.formato.descargar` | `Operaciones\VacacionesController@descargarFormato` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/liquidar` | `operaciones.vacaciones.liquidar` | `Operaciones\VacacionesController@liquidar` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/negras` | `operaciones.vacaciones.negras` | `Operaciones\VacacionesController@negras` | auth+verified+password.changed |
+| [x] | POST | `/operaciones/vacaciones/{vacacion}/observar` | `operaciones.vacaciones.observar` | `Operaciones\VacacionesController@observar` | auth+verified+password.changed |
 
 #### Pantallas
 - **Listado** (`operaciones.vacaciones.ver`; quien no lo tiene es redirigido a "Mis vacaciones"):
@@ -1731,20 +1731,20 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
   - Descarga del formato vigente, o del original con `?original=1`.
 
 #### Reglas de negocio
-- [ ] **Código** = `fecha_inicio->format('o-W')`, es decir año ISO y semana ISO con 2 dígitos.
+- [x] **Código** = `fecha_inicio->format('o-W')`, es decir año ISO y semana ISO con 2 dígitos.
   - Ejemplos: 2025-05-19 → `2025-21`; 2027-01-01 → `2026-53`.
   - **No es único.** Se recalcula al cambiar las fechas.
-- [ ] **Días** = días calendario, contando ambos extremos (`diffInDays + 1`). Del 2 al 8 de marzo son 7.
-- [ ] **Solo personal de TI**: el colaborador debe estar activo, no eliminado y tener `operaciones.vacaciones.colaborador`. Si no: "Solo se registran vacaciones del personal de TI."
+- [x] **Días** = días calendario, contando ambos extremos (`diffInDays + 1`). Del 2 al 8 de marzo son 7.
+- [x] **Solo personal de TI**: el colaborador debe estar activo, no eliminado y tener `operaciones.vacaciones.colaborador`. Si no: "Solo se registran vacaciones del personal de TI."
   - La migración `2026_10_16_160214` da ese permiso a 9 roles de TI.
-- [ ] Validación de fechas:
+- [x] Validación de fechas:
   - Ambas son obligatorias.
   - `fin ≥ inicio`.
   - `fin ≤ inicio + 59 días` (máximo 60 días seguidos).
   - Observaciones ≤ 500.
-- [ ] **Sin cruces**: un colaborador no puede tener otra vacación (en cualquier estado salvo `anulado`) que se solape. Error: "Se cruza con las vacaciones {código} del dd/mm/yyyy al dd/mm/yyyy."
-- [ ] **Estados** (`EstadoVacacion`): `creado`, `por_revisar`, `pendiente`, `gozando`, `gozado`, `liquidado`, `anulado`, `negras`.
-- [ ] **Transiciones**:
+- [x] **Sin cruces**: un colaborador no puede tener otra vacación (en cualquier estado salvo `anulado`) que se solape. Error: "Se cruza con las vacaciones {código} del dd/mm/yyyy al dd/mm/yyyy."
+- [x] **Estados** (`EstadoVacacion`): `creado`, `por_revisar`, `pendiente`, `gozando`, `gozado`, `liquidado`, `anulado`, `negras`.
+- [x] **Transiciones**:
   - **Registrar** (`crear`): estado `creado`, con `creado_por`.
   - **Subir formato** (el propio colaborador o quien tenga `editar`; en `creado` o `por_revisar`, así que se puede volver a subir):
     - Archivo xlsx/xls de hasta 10 MB.
@@ -1768,8 +1768,8 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
   - **Automático diario** (00:05), en este orden:
     1. `pendiente`/`gozando` con `fecha_fin < hoy` → `gozado`.
     2. `pendiente` con `fecha_inicio ≤ hoy` → `gozando`.
-- [ ] **Eliminar** (`eliminar`): soft delete. Existen permisos de papelera, restaurar y eliminar definitivo, pero **no hay rutas** para ellos (verificar).
-- [ ] **Ver y descargar**: el dueño o quien tenga `ver`.
+- [x] **Eliminar** (`eliminar`): soft delete. Existen permisos de papelera, restaurar y eliminar definitivo, pero **no hay rutas** para ellos (verificar).
+- [x] **Ver y descargar**: el dueño o quien tenga `ver`.
   - Se descarga el firmado si existe; el original con `?original=1`.
   - Nombre del archivo: `Vacaciones {codigo}[ (firmado)].ext`.
   - 404 si el archivo no existe.
@@ -1925,15 +1925,17 @@ Solo lectura: `equipos`, `tipo_activos`, `asignaciones`, `personas`, `tickets`, 
 
 ### 2.14 Settings / perfil
 
+> **v2:** se entra solo con Microsoft. El perfil es de solo lectura (datos de Entra y RR.HH.) con la apariencia; cambiar contraseña, 2FA y eliminar la cuenta no aplican.
+
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET/POST/PUT/PATCH/DELETE/OPTIONS/QUERY | `/settings` | — | `Illuminate\Routing\RedirectController` | auth |
-| [ ] | PUT | `/settings/password` | `user-password.update` | `Settings\SecurityController@update` | auth+verified; `throttle:6,1`, `permission:settings.password.editar` |
-| [ ] | GET | `/settings/profile` | `profile.edit` | `Settings\ProfileController@edit` | auth |
-| [ ] | PATCH | `/settings/profile` | `profile.update` | `Settings\ProfileController@update` | auth; `permission:settings.profile.editar` |
-| [ ] | DELETE | `/settings/profile` | `profile.destroy` | `Settings\ProfileController@destroy` | auth+verified; `permission:settings.cuenta.eliminar` |
-| [ ] | GET | `/settings/security` | `security.edit` | `Settings\SecurityController@edit` | auth+verified; `RequirePassword` |
+| [x] | GET/POST/PUT/PATCH/DELETE/OPTIONS/QUERY | `/settings` | — | `Illuminate\Routing\RedirectController` | auth |
+| [x] | PUT | `/settings/password` | `user-password.update` | `Settings\SecurityController@update` | auth+verified; `throttle:6,1`, `permission:settings.password.editar` |
+| [x] | GET | `/settings/profile` | `profile.edit` | `Settings\ProfileController@edit` | auth |
+| [x] | PATCH | `/settings/profile` | `profile.update` | `Settings\ProfileController@update` | auth; `permission:settings.profile.editar` |
+| [x] | DELETE | `/settings/profile` | `profile.destroy` | `Settings\ProfileController@destroy` | auth+verified; `permission:settings.cuenta.eliminar` |
+| [x] | GET | `/settings/security` | `security.edit` | `Settings\SecurityController@edit` | auth+verified; `RequirePassword` |
 
 #### Pantallas
 - **Perfil**:
@@ -1950,21 +1952,21 @@ Solo lectura: `equipos`, `tipo_activos`, `asignaciones`, `personas`, `tickets`, 
 - **Apariencia**: light, dark o system. Se guarda en la cookie `appearance`; no tiene backend.
 
 #### Reglas de negocio
-- [ ] **Actualizar perfil** (`settings.profile.editar`):
+- [x] **Actualizar perfil** (`settings.profile.editar`):
   - `name`: required, ≤ 255.
   - `email`: required, email, unique (ignorando el propio usuario).
   - Si cambia el email, se pone `email_verified_at` en null.
   - Toast "Profile updated."
-- [ ] **Cambiar contraseña** (`settings.password.editar`, throttle 6/min):
+- [x] **Cambiar contraseña** (`settings.password.editar`, throttle 6/min):
   - Validación: `current_password` + `password` (passwordRules + confirmed).
   - No actualiza `password_changed_at`.
   - Toast "Password updated."
-- [ ] Los endpoints de 2FA de Fortify **no validan** `settings.twofactor.gestionar` (verificar).
-- [ ] **Eliminar cuenta** (`settings.cuenta.eliminar`):
+- [x] Los endpoints de 2FA de Fortify **no validan** `settings.twofactor.gestionar` (verificar).
+- [x] **Eliminar cuenta** (`settings.cuenta.eliminar`):
   - Valida la contraseña actual (`current_password`).
   - Cierra la sesión, hace **soft delete** del usuario, invalida la sesión y redirige a `/`.
-- [ ] `settings.apariencia.editar` no se usa en el backend.
-- [ ] Empleado y Asistente Infraestructura **no tienen** `settings.profile.editar`, así que su edición de perfil responde 403.
+- [x] `settings.apariencia.editar` no se usa en el backend.
+- [x] Empleado y Asistente Infraestructura **no tienen** `settings.profile.editar`, así que su edición de perfil responde 403.
 
 #### Tablas
 `users`, `sessions`, `password_reset_tokens`.

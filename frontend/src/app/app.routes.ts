@@ -154,6 +154,21 @@ const migradas: Routes = [
     title: 'Reportes de soporte · Nexus',
   },
   {
+    path: 'operaciones/vacaciones',
+    loadComponent: () => import('./operaciones/vacaciones/vacaciones').then((m) => m.Vacaciones),
+    title: 'Vacaciones · Nexus',
+  },
+  {
+    path: 'operaciones/vacaciones/mias',
+    loadComponent: () => import('./operaciones/vacaciones/mis-vacaciones').then((m) => m.MisVacaciones),
+    title: 'Mis vacaciones · Nexus',
+  },
+  {
+    path: 'operaciones/vacaciones/:id',
+    loadComponent: () => import('./operaciones/vacaciones/vacacion-detalle').then((m) => m.VacacionDetalle),
+    title: 'Vacaciones · Nexus',
+  },
+  {
     path: 'settings/profile',
     loadComponent: () => import('./paginas/perfil/perfil').then((m) => m.PerfilUsuario),
     title: 'Mi perfil · Nexus',
