@@ -22,6 +22,12 @@ spring:
           # Como v1 (APP_TIMEZONE): las fechas se guardan en hora de Lima (ver NexusApplication)
           time_zone: America/Lima
 
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:25}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+
   servlet:
     multipart:
       # Fotos de evidencia: hasta 10 MB cada una (como v1)
@@ -86,6 +92,22 @@ nexus:
   # (UPLOADS_PATH, o {ARCHIVOS_PATH}/publico), para que ambas versiones vean los mismos archivos.
   archivos:
     uploads: ${UPLOADS_PATH:${ARCHIVOS_PATH:archivos}/publico}
+    # Adjuntos de tickets: el disco "uploads_privados" de v1; solo se entregan validando permisos
+    privados: ${UPLOADS_PRIVADOS_PATH:${ARCHIVOS_PATH:archivos}/privado}
+
+  # Correos de las notificaciones (MAIL_* como en v1). Sin MAIL_FROM_ADDRESS no se envían.
+  correo:
+    remitente: ${MAIL_FROM_ADDRESS:}
+    nombre: ${MAIL_FROM_NAME:Nexus}
+
+  # Webhook del canal de Teams de TI (Workflows): avisos de tickets nuevos, sin asignar y vencidos
+  teams:
+    webhook: ${TEAMS_WEBHOOK_URL:}
+
+  # Tareas programadas (avisar vencidos, cerrar resueltos…). Apagadas mientras v1 siga en uso,
+  # para que no se ejecuten dos veces; se encienden al pasar a la v2.
+  tareas:
+    activas: ${NEXUS_TAREAS_ACTIVAS:false}
 
   # API de Planillas (RR.HH.): Guía de consumo "Consulta de Trabajador Activo".
   # Sin estos datos Nexus no consulta a RR.HH.

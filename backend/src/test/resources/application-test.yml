@@ -18,3 +18,4 @@ spring:
 nexus:
   archivos:
     uploads: target/archivos-de-prueba
+    privados: target/archivos-privados-de-prueba

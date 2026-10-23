@@ -37,3 +37,4 @@ build/
 
 # Archivos subidos por defecto en desarrollo
 /archivos/
+target-*/

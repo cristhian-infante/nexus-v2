@@ -30,6 +30,8 @@
 		<java.version>25</java.version>
 		<!-- Argumentos extra de la JVM al correr la app y las pruebas (ver el perfil windows) -->
 		<jvm.extra></jvm.extra>
+		<!-- Carpeta de compilación: -Dcarpeta.build=target-x permite compilar en paralelo sin pisarse -->
+		<carpeta.build>${project.basedir}/target</carpeta.build>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -59,6 +61,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<!-- Correos de las notificaciones (tickets, solicitudes, vacaciones), como el mail de Laravel -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -149,6 +156,7 @@
 	</dependencies>
 
 	<build>
+		<directory>${carpeta.build}</directory>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

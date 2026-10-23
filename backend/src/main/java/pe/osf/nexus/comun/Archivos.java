@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * evidencias/equipos/2026/OSFLAP0001/ENTREGA/...). Ninguna ruta puede salir de la carpeta.
  */
 @Component
+@Primary
 public class Archivos {
 
     private final Path raiz;
