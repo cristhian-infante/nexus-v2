@@ -71,6 +71,11 @@ const migradas: Routes = [
     title: 'Devolver equipo · Nexus',
   },
   {
+    path: 'dashboard/equipos/:etiqueta',
+    loadComponent: () => import('./paginas/inicio/mi-equipo').then((m) => m.MiEquipo),
+    title: 'Mi equipo · Nexus',
+  },
+  {
     path: 'inventario/actas',
     loadComponent: () => import('./actas/mis-actas').then((m) => m.MisActas),
     title: 'Mis actas · Nexus',

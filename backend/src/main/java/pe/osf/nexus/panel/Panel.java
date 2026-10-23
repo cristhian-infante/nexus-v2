@@ -1,0 +1,249 @@
+package pe.osf.nexus.panel;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Pagina;
+
+/**
+ * Datos del dashboard (DashboardController + DashboardService + PanelResumen de v1): estadísticas de
+ * equipos (con dashboard.ver-inventario-global), mis equipos, mis tickets y solicitudes, la mesa de
+ * ayuda para quien atiende y las licencias por vencer. Solo lectura.
+ */
+@Component
+@RequiredArgsConstructor
+public class Panel {
+
+    /** Elementos de cada lista corta */
+    private static final int RECIENTES = 5;
+
+    /** Una licencia está por vencer si vence en estos días o menos (Licencia::DIAS_POR_VENCER) */
+    private static final int DIAS_POR_VENCER = 30;
+
+    public static final Set<String> ESTADOS = Set.of("ASIGNADO", "DISPONIBLE", "RESERVADO", "EN_MANTENIMIENTO", "EN_REPARACION", "INOPERATIVO", "INACTIVO");
+
+    private static final Map<String, String> ESTADOS_TICKET = Map.of("nuevo", "Nuevo", "en_progreso", "En progreso",
+            "esperando_usuario", "Esperando usuario", "resuelto", "Resuelto", "cerrado", "Cerrado");
+    private static final Map<String, String> PRIORIDADES = Map.of("baja", "Baja", "media", "Media", "alta", "Alta", "critica", "Crítica");
+    private static final Map<String, String> ESTADOS_SOLICITUD = Map.of("pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
+            "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "completada", "Completada", "rechazada", "Rechazada", "cancelada", "Cancelada");
+
+    private final NamedParameterJdbcTemplate bd;
+
+    /** Quién mira y qué puede ver. */
+    public record Lector(long usuarioId, Long personaId, Set<String> permisos) {
+
+        boolean puede(String permiso) {
+            return permisos.contains(permiso);
+        }
+    }
+
+    public record TicketResumido(long id, String codigo, String titulo, String estado, String estadoEtiqueta, String prioridad,
+                                 String prioridadEtiqueta, String categoria, String icono, LocalDateTime venceResolucionAt,
+                                 LocalDateTime actualizadoAt) {
+    }
+
+    public record SolicitudResumida(long id, String codigo, String persona, String estado, String estadoEtiqueta, LocalDateTime creadaAt) {
+    }
+
+    public record MiEquipo(long asignacionId, String etiqueta, String tipo, Long tipoActivoId, String fabricante, String modelo,
+                           String numeroSerie, LocalDateTime desde) {
+    }
+
+    public record EquipoDeEstado(long id, String etiqueta, String tipo, String fabricante, String modelo, String numeroSerie, String nombrePc,
+                                 String sede, String usuario, LocalDateTime asignadoDesde) {
+    }
+
+    public Map<String, Object> resumen(Lector lector) {
+        var resumen = new LinkedHashMap<String, Object>();
+        boolean global = lector.puede("dashboard.ver-inventario-global");
+        resumen.put("global", global);
+        resumen.put("estadisticas", global ? estadisticas() : null);
+        resumen.put("misEquipos", misEquipos(lector));
+        resumen.put("acciones", Map.of("crearTicket", lector.puede("soporte.tickets.crear"), "crearSolicitud", lector.puede("soporte.solicitudes.crear")));
+        resumen.put("mios", mios(lector));
+        resumen.put("soporte", lector.puede("soporte.tickets.atender") ? soporte(lector) : null);
+        resumen.put("solicitudesTi", lector.puede("soporte.solicitudes.atender") ? solicitudesTi() : null);
+        resumen.put("licencias", lector.puede("inventario.licencias.ver") ? licencias() : null);
+
+        return resumen;
+    }
+
+    /** Conteo por estado (con %) y por tipo de cada estado, sobre equipos vigentes. */
+    private Map<String, Object> estadisticas() {
+        var porEstado = new LinkedHashMap<String, Long>();
+        ESTADOS.stream().sorted().forEach(estado -> porEstado.put(estado, 0L));
+        bd.query("SELECT estado, COUNT(*) FROM equipos WHERE deleted_at IS NULL GROUP BY estado", r -> {
+            porEstado.put(r.getString(1), r.getLong(2));
+        });
+        long total = porEstado.values().stream().mapToLong(Long::longValue).sum();
+
+        var porTipo = new LinkedHashMap<String, List<Map<String, Object>>>();
+        bd.query("""
+                SELECT e.estado, t.nombre, COUNT(*) FROM equipos e JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE e.deleted_at IS NULL GROUP BY e.estado, t.nombre ORDER BY COUNT(*) DESC, t.nombre
+                """, r -> {
+            porTipo.computeIfAbsent(r.getString(1), e -> new java.util.ArrayList<>()).add(Map.of("tipo", r.getString(2), "total", r.getLong(3)));
+        });
+
+        var estados = new java.util.ArrayList<Map<String, Object>>();
+        porEstado.forEach((estado, cantidad) -> estados.add(Map.of("estado", estado, "total", cantidad,
+                "porcentaje", total == 0 ? 0.0 : Math.round(cantidad * 1000.0 / total) / 10.0,
+                "porTipo", porTipo.getOrDefault(estado, List.of()))));
+
+        long activos = porEstado.get("DISPONIBLE") + porEstado.get("ASIGNADO") + porEstado.get("RESERVADO");
+
+        return Map.of("total", total, "activos", activos, "estados", estados);
+    }
+
+    /** Las asignaciones vigentes de la persona del usuario, las más recientes primero. */
+    private List<MiEquipo> misEquipos(Lector lector) {
+        if (lector.personaId() == null) {
+            return List.of();
+        }
+
+        return bd.query("""
+                SELECT a.id, e.etiqueta, t.nombre AS tipo, e.tipo_activo_id, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie,
+                       a.fecha_asignacion
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                 WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL AND e.deleted_at IS NULL
+                 ORDER BY a.fecha_asignacion DESC
+                """, new MapSqlParameterSource("persona", lector.personaId()), (r, n) -> new MiEquipo(r.getLong(1), r.getString(2), r.getString(3),
+                r.getObject(4, Long.class), r.getString(5), r.getString(6), r.getString(7), fecha(r.getTimestamp(8))));
+    }
+
+    private Map<String, Object> mios(Lector lector) {
+        var p = new MapSqlParameterSource("usuario", lector.usuarioId());
+        var mios = new LinkedHashMap<String, Object>();
+        mios.put("ticketsActivos", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado IN ('nuevo', 'en_progreso', 'esperando_usuario')", p));
+        mios.put("ticketsEsperandoRespuesta", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'esperando_usuario'", p));
+        mios.put("ticketsPorConfirmar", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'resuelto'", p));
+        mios.put("solicitudesEnCurso", contar("""
+                SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado IN ('pend_jefe', 'pend_gerencia', 'aprobada', 'en_atencion')
+                """, p));
+        mios.put("solicitudesPorAprobar", contar("""
+                SELECT COUNT(*) FROM solicitudes WHERE (estado = 'pend_jefe' AND jefe_id = :usuario) OR (estado = 'pend_gerencia' AND gerente_id = :usuario)
+                """, p));
+        mios.put("tickets", tickets("t.creador_id = :usuario AND t.estado IN ('nuevo', 'en_progreso', 'esperando_usuario')", "t.updated_at DESC", p));
+        mios.put("solicitudes", bd.query("""
+                SELECT id, numero, persona_nombre, estado, created_at FROM solicitudes WHERE solicitante_id = :usuario
+                 ORDER BY created_at DESC, id DESC LIMIT :limite
+                """, p.addValue("limite", RECIENTES), (r, n) -> new SolicitudResumida(r.getLong(1), "RQ-%05d".formatted(r.getInt(2)), r.getString(3),
+                r.getString(4), ESTADOS_SOLICITUD.getOrDefault(r.getString(4), r.getString(4)), fecha(r.getTimestamp(5)))));
+
+        return mios;
+    }
+
+    /** La mesa de ayuda para quien atiende: conteos y su cola por el plazo que vence antes. */
+    private Map<String, Object> soporte(Lector lector) {
+        var p = new MapSqlParameterSource("usuario", lector.usuarioId()).addValue("hoy", LocalDate.now().atStartOfDay())
+                .addValue("semana", LocalDateTime.now().minusDays(7));
+        String activos = "estado IN ('nuevo', 'en_progreso', 'esperando_usuario')";
+        var soporte = new LinkedHashMap<String, Object>();
+        soporte.put("abiertos", contar("SELECT COUNT(*) FROM tickets WHERE " + activos, p));
+        soporte.put("sinAsignar", contar("SELECT COUNT(*) FROM tickets WHERE " + activos + " AND asignado_id IS NULL", p));
+        soporte.put("vencidos", contar("SELECT COUNT(*) FROM tickets WHERE " + activos
+                + " AND pausado_desde IS NULL AND vence_resolucion_at IS NOT NULL AND vence_resolucion_at < now()", p));
+        soporte.put("misAsignados", contar("SELECT COUNT(*) FROM tickets WHERE " + activos + " AND asignado_id = :usuario", p));
+        soporte.put("creadosHoy", contar("SELECT COUNT(*) FROM tickets WHERE created_at >= :hoy", p));
+        soporte.put("resueltosSemana", contar("SELECT COUNT(*) FROM tickets WHERE resuelto_at >= :semana", p));
+        soporte.put("cola", tickets("t." + activos + " AND t.asignado_id = :usuario", "t.vence_resolucion_at IS NULL, t.vence_resolucion_at", p));
+
+        return soporte;
+    }
+
+    private Map<String, Long> solicitudesTi() {
+        var p = new MapSqlParameterSource();
+
+        return Map.of("porAtender", contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", p),
+                "enAtencion", contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", p));
+    }
+
+    private Map<String, Object> licencias() {
+        var p = new MapSqlParameterSource("hoy", LocalDate.now()).addValue("limite", LocalDate.now().plusDays(DIAS_POR_VENCER));
+        String activas = "FROM licencias l WHERE l.deleted_at IS NULL AND l.estado";
+        var licencias = new LinkedHashMap<String, Object>();
+        licencias.put("porVencer", contar("SELECT COUNT(*) " + activas + " AND l.fecha_vencimiento BETWEEN :hoy AND :limite", p));
+        licencias.put("vencidas", contar("SELECT COUNT(*) " + activas + " AND l.fecha_vencimiento < :hoy", p));
+        licencias.put("instalacionesSinLicencia", contar("""
+                SELECT COUNT(*) FROM equipo_software es
+                 WHERE es.licencia_id IS NULL AND es.deleted_at IS NULL
+                   AND es.software_id IN (SELECT software_id FROM licencias WHERE deleted_at IS NULL)
+                """, p));
+        licencias.put("proximas", bd.query("""
+                SELECT l.id, COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), TRIM(CONCAT(s.nombre, ' ', s.version)), 'Software eliminado') AS software,
+                       l.fecha_vencimiento
+                """ + activas.replace("FROM licencias l", "FROM licencias l LEFT JOIN software s ON s.id = l.software_id AND s.deleted_at IS NULL") + """
+                   AND l.fecha_vencimiento IS NOT NULL AND l.fecha_vencimiento <= :limite
+                 ORDER BY l.fecha_vencimiento LIMIT 5
+                """, p, (r, n) -> {
+            LocalDate vence = r.getDate(3).toLocalDate();
+            long dias = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), vence);
+
+            return Map.of("id", r.getLong(1), "software", r.getString(2), "fechaVencimiento", vence, "diasParaVencer", dias,
+                    "vigencia", dias < 0 ? "vencida" : "por_vencer");
+        }));
+
+        return licencias;
+    }
+
+    private List<TicketResumido> tickets(String donde, String orden, MapSqlParameterSource p) {
+        return bd.query("""
+                SELECT t.id, t.grupo, t.numero, t.titulo, t.estado, t.prioridad, c.nombre, c.icono, t.vence_resolucion_at, t.updated_at
+                  FROM tickets t LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
+                 WHERE %s ORDER BY %s LIMIT %d
+                """.formatted(donde, orden, RECIENTES), p, (r, n) -> new TicketResumido(r.getLong(1),
+                "%s-%05d".formatted("apps".equals(r.getString(2)) ? "SA" : "TK", r.getInt(3)), r.getString(4), r.getString(5),
+                ESTADOS_TICKET.getOrDefault(r.getString(5), r.getString(5)), r.getString(6), PRIORIDADES.getOrDefault(r.getString(6), r.getString(6)),
+                r.getString(7), r.getString(8), fecha(r.getTimestamp(9)), fecha(r.getTimestamp(10))));
+    }
+
+    /** Equipos de un estado, con búsqueda (10 por página, por etiqueta); solo con el permiso global. */
+    public Pagina<EquipoDeEstado> equiposPorEstado(String estado, String buscar, int pagina) {
+        String texto = buscar == null ? "" : buscar.trim();
+        var p = new MapSqlParameterSource("estado", estado).addValue("buscar", texto).addValue("patron", "%" + texto + "%");
+        String desde = """
+                  FROM equipos e
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN sedes s ON s.id = e.sede_id
+                  LEFT JOIN LATERAL (SELECT a.fecha_asignacion, p.nombres, p.apellidos FROM asignaciones a JOIN personas p ON p.id = a.persona_id
+                                      WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                                      ORDER BY a.fecha_asignacion DESC LIMIT 1) actual ON true
+                 WHERE e.deleted_at IS NULL AND e.estado = :estado
+                   AND (:buscar = '' OR e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR e.nombre_pc ILIKE :patron
+                        OR m.nombre ILIKE :patron OR actual.nombres ILIKE :patron OR actual.apellidos ILIKE :patron)
+                """;
+        long total = bd.queryForObject("SELECT COUNT(*) " + desde, p, Long.class);
+        int ultima = (int) Math.max(1, (total + 9) / 10);
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        p.addValue("desplazamiento", (actual - 1) * 10);
+
+        List<EquipoDeEstado> filas = bd.query("""
+                SELECT e.id, e.etiqueta, t.nombre, f.nombre, m.nombre, e.numero_serie, e.nombre_pc, s.nombre,
+                       NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), ''), actual.fecha_asignacion
+                """ + desde + " ORDER BY e.etiqueta LIMIT 10 OFFSET :desplazamiento", p, (r, n) -> new EquipoDeEstado(r.getLong(1), r.getString(2),
+                r.getString(3), r.getString(4), r.getString(5), r.getString(6), r.getString(7), r.getString(8), r.getString(9), fecha(r.getTimestamp(10))));
+
+        return new Pagina<>(filas, actual, 10, total, ultima);
+    }
+
+    private long contar(String sql, MapSqlParameterSource parametros) {
+        return bd.queryForObject(sql, parametros, Long.class);
+    }
+
+    private static LocalDateTime fecha(java.sql.Timestamp valor) {
+        return valor == null ? null : valor.toLocalDateTime();
+    }
+}

@@ -1,21 +1,140 @@
-import { Component, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { ListadoServidor } from '../../compartido/listado';
+import { Paginacion } from '../../compartido/paginacion';
+import { ESTADOS, EstadoEquipo } from '../../inventario/equipos/equipos.modelo';
+import { ApiService, Pagina } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 
-/** Dashboard (Fase 0: saludo y roles; los indicadores llegan con cada módulo). */
+interface TicketResumido {
+  id: number;
+  codigo: string;
+  titulo: string;
+  estadoEtiqueta: string;
+  prioridadEtiqueta: string;
+  categoria: string | null;
+  venceResolucionAt: string | null;
+}
+
+interface SolicitudResumida {
+  id: number;
+  codigo: string;
+  persona: string;
+  estadoEtiqueta: string;
+  creadaAt: string;
+}
+
+interface Resumen {
+  global: boolean;
+  estadisticas: {
+    total: number;
+    activos: number;
+    estados: { estado: EstadoEquipo; total: number; porcentaje: number; porTipo: { tipo: string; total: number }[] }[];
+  } | null;
+  misEquipos: { asignacionId: number; etiqueta: string; tipo: string | null; fabricante: string | null; modelo: string | null; numeroSerie: string | null; desde: string }[];
+  acciones: { crearTicket: boolean; crearSolicitud: boolean };
+  mios: {
+    ticketsActivos: number;
+    ticketsEsperandoRespuesta: number;
+    ticketsPorConfirmar: number;
+    solicitudesEnCurso: number;
+    solicitudesPorAprobar: number;
+    tickets: TicketResumido[];
+    solicitudes: SolicitudResumida[];
+  };
+  soporte: { abiertos: number; sinAsignar: number; vencidos: number; misAsignados: number; creadosHoy: number; resueltosSemana: number; cola: TicketResumido[] } | null;
+  solicitudesTi: { porAtender: number; enAtencion: number } | null;
+  licencias: {
+    porVencer: number;
+    vencidas: number;
+    instalacionesSinLicencia: number;
+    proximas: { id: number; software: string; fechaVencimiento: string; diasParaVencer: number; vigencia: string }[];
+  } | null;
+}
+
+interface EquipoDeEstado {
+  id: number;
+  etiqueta: string;
+  tipo: string | null;
+  fabricante: string | null;
+  modelo: string | null;
+  numeroSerie: string | null;
+  sede: string | null;
+  usuario: string | null;
+}
+
+/** Tarjeta de "Pendientes": solo se muestra si hay algo (como v1) */
+interface Pendiente {
+  texto: string;
+  total: number;
+  ruta: string;
+  parametros?: Record<string, string>;
+}
+
+/**
+ * Dashboard (DashboardController + PanelResumen de v1): pendientes, mis equipos, mis tickets y
+ * solicitudes, la mesa de ayuda para quien atiende, licencias por vencer y, con el permiso global,
+ * los equipos por estado.
+ */
 @Component({
   selector: 'nx-inicio',
-  template: `
-    @if (sinPermiso) {
-      <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        No tienes permiso para entrar a esa pantalla.
-      </p>
-    }
-    <h1 class="text-2xl font-bold">Hola, {{ sesion.usuario()?.nombre }}</h1>
-    <p class="text-muted-foreground">Nexus v2 · {{ sesion.usuario()?.roles?.join(', ') || 'sin rol' }}</p>
-  `,
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, Paginacion],
+  templateUrl: './inicio.html',
 })
-export class Inicio {
+export class Inicio implements OnInit {
+  private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
   protected readonly sinPermiso = inject(ActivatedRoute).snapshot.queryParamMap.has('sinPermiso');
+  protected readonly estados = ESTADOS;
+
+  readonly resumen = signal<Resumen | null>(null);
+  readonly filtroTipo = signal('');
+  readonly estadoElegido = signal<EstadoEquipo | null>(null);
+  readonly equiposDelEstado = new ListadoServidor<EquipoDeEstado>((buscar, pagina) =>
+    this.http.get<Pagina<EquipoDeEstado>>('/api/panel/equipos-por-estado', { estado: this.estadoElegido(), buscar, pagina }),
+  );
+
+  readonly tiposDeMisEquipos = computed(() => [...new Set((this.resumen()?.misEquipos ?? []).map((e) => e.tipo ?? 'Sin tipo'))]);
+  readonly misEquiposFiltrados = computed(() =>
+    (this.resumen()?.misEquipos ?? []).filter((e) => !this.filtroTipo() || (e.tipo ?? 'Sin tipo') === this.filtroTipo()),
+  );
+
+  readonly pendientes = computed<Pendiente[]>(() => {
+    const r = this.resumen();
+    if (!r) {
+      return [];
+    }
+    const lista: Pendiente[] = [
+      { texto: 'Solicitudes por aprobar', total: r.mios.solicitudesPorAprobar, ruta: '/soporte/solicitudes', parametros: { vista: 'por_aprobar' } },
+      { texto: 'Tickets esperando tu respuesta', total: r.mios.ticketsEsperandoRespuesta, ruta: '/soporte/tickets', parametros: { estado: 'esperando_usuario' } },
+      { texto: 'Tickets resueltos por confirmar', total: r.mios.ticketsPorConfirmar, ruta: '/soporte/tickets', parametros: { estado: 'resuelto' } },
+      { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' } },
+      { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' } },
+      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { estado: 'aprobada' } },
+      { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' } },
+      { texto: 'Licencias por vencer', total: r.licencias?.porVencer ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'por_vencer' } },
+    ];
+
+    return lista.filter((p) => p.total > 0);
+  });
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.resumen.set(await this.http.get<Resumen>('/api/panel'));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  verEstado(estado: EstadoEquipo): void {
+    this.estadoElegido.set(this.estadoElegido() === estado ? null : estado);
+    if (this.estadoElegido()) {
+      this.equiposDelEstado.busqueda.set('');
+      this.equiposDelEstado.cargar(1);
+    }
+  }
 }

@@ -1,0 +1,196 @@
+@if (sinPermiso) {
+  <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+    No tienes permiso para entrar a esa pantalla.
+  </p>
+}
+
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-3 rounded-lg border bg-card p-4 md:flex-row md:items-center md:justify-between">
+    <div>
+      <p class="text-sm text-muted-foreground">{{ resumen()?.global ? 'Panel de control · TI' : 'Mi panel' }}</p>
+      <h1 class="text-2xl font-bold">Hola, {{ sesion.usuario()?.nombre }}</h1>
+      <p class="text-sm text-muted-foreground">{{ sesion.usuario()?.correo }}</p>
+    </div>
+    @if (resumen(); as r) {
+      <div class="flex flex-wrap gap-2">
+        @if (r.acciones.crearTicket) {
+          <a hlmBtn routerLink="/soporte/tickets/nuevo">Reportar un problema</a>
+        }
+        @if (r.acciones.crearSolicitud) {
+          <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/nueva">Nueva solicitud</a>
+        }
+      </div>
+    }
+  </div>
+
+  @if (resumen(); as r) {
+    <!-- Pendientes -->
+    @if (pendientes().length > 0) {
+      <section>
+        <h2 class="mb-2 font-semibold">Pendientes</h2>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+          @for (p of pendientes(); track p.texto) {
+            <a class="rounded-lg border bg-card p-3 transition-colors hover:bg-muted/50" [routerLink]="p.ruta" [queryParams]="p.parametros">
+              <p class="text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400">{{ p.total }}</p>
+              <p class="text-sm text-muted-foreground">{{ p.texto }}</p>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Inventario global -->
+    @if (r.estadisticas; as e) {
+      <section class="space-y-3">
+        <h2 class="font-semibold">Equipos <span class="text-sm font-normal text-muted-foreground">· {{ e.total }} en total, {{ e.activos }} en uso o disponibles</span></h2>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          @for (s of e.estados; track s.estado) {
+            <button type="button" class="rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50" [class.ring-2]="estadoElegido() === s.estado" [class.ring-primary]="estadoElegido() === s.estado" (click)="verEstado(s.estado)">
+              <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[s.estado].clase">{{ estados[s.estado].nombre }}</span>
+              <p class="mt-2 text-2xl font-bold tabular-nums">{{ s.total }}</p>
+              <p class="text-xs text-muted-foreground">{{ s.porcentaje }} %</p>
+            </button>
+          }
+        </div>
+
+        @if (estadoElegido(); as estado) {
+          <div class="space-y-3 rounded-lg border p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold">Equipos {{ estados[estado].nombre.toLowerCase() }}</h3>
+              <input hlmInput class="w-full max-w-xs" placeholder="Buscar etiqueta, serie, modelo o persona..." [value]="equiposDelEstado.busqueda()" (input)="equiposDelEstado.buscar($any($event.target).value)" />
+            </div>
+            @for (t of e.estados; track t.estado) {
+              @if (t.estado === estado && t.porTipo.length > 0) {
+                <div class="flex flex-wrap gap-2 text-xs">
+                  @for (pt of t.porTipo; track pt.tipo) {
+                    <span class="rounded-full border px-2 py-0.5">{{ pt.tipo }}: <strong>{{ pt.total }}</strong></span>
+                  }
+                </div>
+              }
+            }
+            <ul class="divide-y text-sm">
+              @for (eq of equiposDelEstado.filas(); track eq.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', eq.etiqueta]">{{ eq.etiqueta }}</a>
+                  <span class="text-muted-foreground">{{ eq.fabricante }} {{ eq.modelo }} · {{ eq.tipo ?? '' }}</span>
+                  <span class="text-muted-foreground">{{ eq.usuario ?? eq.sede ?? '' }}</span>
+                </li>
+              } @empty {
+                <li class="py-4 text-center text-muted-foreground">No hay equipos.</li>
+              }
+            </ul>
+            <nx-paginacion [pagina]="equiposDelEstado.pagina()" [ultimaPagina]="equiposDelEstado.ultimaPagina()" [total]="equiposDelEstado.total()" (cambiar)="equiposDelEstado.irA($event)" />
+          </div>
+        }
+      </section>
+    }
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      <!-- Mis equipos -->
+      <section class="rounded-lg border p-4">
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <h2 class="font-semibold">Mis equipos</h2>
+          @if (tiposDeMisEquipos().length > 1) {
+            <select class="h-8 rounded-md border bg-background px-2 text-sm" [value]="filtroTipo()" (change)="filtroTipo.set($any($event.target).value)">
+              <option value="">Todos</option>
+              @for (t of tiposDeMisEquipos(); track t) {
+                <option [value]="t">{{ t }}</option>
+              }
+            </select>
+          }
+        </div>
+        <ul class="divide-y text-sm">
+          @for (e of misEquiposFiltrados(); track e.asignacionId) {
+            <li class="flex items-center justify-between gap-2 py-2">
+              <div>
+                <a class="font-mono font-semibold hover:underline" [routerLink]="['/dashboard/equipos', e.etiqueta]">{{ e.etiqueta }}</a>
+                <p class="text-xs text-muted-foreground">{{ e.fabricante }} {{ e.modelo }} · {{ e.tipo ?? 'Sin tipo' }}</p>
+              </div>
+              <span class="text-xs text-muted-foreground">desde {{ e.desde | date: 'dd/MM/yyyy' }}</span>
+            </li>
+          } @empty {
+            <li class="py-4 text-center text-muted-foreground">No tienes equipos asignados.</li>
+          }
+        </ul>
+      </section>
+
+      <!-- Mis tickets y solicitudes -->
+      <section class="rounded-lg border p-4">
+        <h2 class="mb-3 font-semibold">Mis tickets <span class="text-sm font-normal text-muted-foreground">· {{ r.mios.ticketsActivos }} activos</span></h2>
+        <ul class="divide-y text-sm">
+          @for (t of r.mios.tickets; track t.id) {
+            <li class="flex items-center justify-between gap-2 py-2">
+              <a class="min-w-0 truncate hover:underline" [routerLink]="['/soporte/tickets', t.id]"><span class="font-mono font-semibold">{{ t.codigo }}</span> {{ t.titulo }}</a>
+              <span class="shrink-0 text-xs text-muted-foreground">{{ t.estadoEtiqueta }}</span>
+            </li>
+          } @empty {
+            <li class="py-3 text-center text-muted-foreground">Sin tickets activos.</li>
+          }
+        </ul>
+        <h2 class="mt-4 mb-3 font-semibold">Mis solicitudes <span class="text-sm font-normal text-muted-foreground">· {{ r.mios.solicitudesEnCurso }} en curso</span></h2>
+        <ul class="divide-y text-sm">
+          @for (s of r.mios.solicitudes; track s.id) {
+            <li class="flex items-center justify-between gap-2 py-2">
+              <a class="min-w-0 truncate hover:underline" [routerLink]="['/soporte/solicitudes', s.id]"><span class="font-mono font-semibold">{{ s.codigo }}</span> {{ s.persona }}</a>
+              <span class="shrink-0 text-xs text-muted-foreground">{{ s.estadoEtiqueta }}</span>
+            </li>
+          } @empty {
+            <li class="py-3 text-center text-muted-foreground">Sin solicitudes.</li>
+          }
+        </ul>
+      </section>
+
+      <!-- Mesa de ayuda -->
+      @if (r.soporte; as s) {
+        <section class="rounded-lg border p-4">
+          <h2 class="mb-3 font-semibold">Mesa de ayuda</h2>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums">{{ s.abiertos }}</p><p class="text-xs text-muted-foreground">Abiertos</p></div>
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums">{{ s.misAsignados }}</p><p class="text-xs text-muted-foreground">Míos</p></div>
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums" [class.text-destructive]="s.vencidos > 0">{{ s.vencidos }}</p><p class="text-xs text-muted-foreground">Vencidos</p></div>
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums">{{ s.sinAsignar }}</p><p class="text-xs text-muted-foreground">Sin asignar</p></div>
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums">{{ s.creadosHoy }}</p><p class="text-xs text-muted-foreground">Creados hoy</p></div>
+            <div class="rounded-md border p-2"><p class="text-xl font-bold tabular-nums">{{ s.resueltosSemana }}</p><p class="text-xs text-muted-foreground">Resueltos (7 días)</p></div>
+          </div>
+          <h3 class="mt-4 mb-2 text-sm font-semibold">Mi cola</h3>
+          <ul class="divide-y text-sm">
+            @for (t of s.cola; track t.id) {
+              <li class="flex items-center justify-between gap-2 py-2">
+                <a class="min-w-0 truncate hover:underline" [routerLink]="['/soporte/tickets', t.id]"><span class="font-mono font-semibold">{{ t.codigo }}</span> {{ t.titulo }}</a>
+                <span class="shrink-0 text-xs text-muted-foreground">{{ t.prioridadEtiqueta }} · {{ t.venceResolucionAt ? (t.venceResolucionAt | date: 'dd/MM HH:mm') : 'sin plazo' }}</span>
+              </li>
+            } @empty {
+              <li class="py-3 text-center text-muted-foreground">No tienes tickets asignados.</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Licencias -->
+      @if (r.licencias; as l) {
+        <section class="rounded-lg border p-4">
+          <h2 class="mb-3 font-semibold">Licencias</h2>
+          <p class="mb-2 text-sm text-muted-foreground">{{ l.porVencer }} por vencer · {{ l.vencidas }} vencidas · {{ l.instalacionesSinLicencia }} instalaciones sin licencia</p>
+          <ul class="divide-y text-sm">
+            @for (p of l.proximas; track p.id) {
+              <li class="flex items-center justify-between gap-2 py-2">
+                <span class="min-w-0 truncate">{{ p.software }}</span>
+                <span class="shrink-0 text-xs" [class]="p.vigencia === 'vencida' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'">
+                  {{ p.diasParaVencer < 0 ? 'venció hace ' + -p.diasParaVencer + ' d' : 'vence en ' + p.diasParaVencer + ' d' }}
+                </span>
+              </li>
+            } @empty {
+              <li class="py-3 text-center text-muted-foreground">Ninguna vence en los próximos 30 días.</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  } @else {
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
+      }
+    </div>
+  }
+</div>
