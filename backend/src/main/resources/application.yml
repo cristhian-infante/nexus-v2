@@ -30,9 +30,9 @@ spring:
 
   servlet:
     multipart:
-      # Fotos de evidencia: hasta 10 MB cada una (como v1)
+      # Hasta 10 MB por archivo (como v1); un envío puede llevar 5 adjuntos de un ticket
       max-file-size: 10MB
-      max-request-size: 12MB
+      max-request-size: 55MB
 
   flyway:
     # La base de Nexus v1 ya existe: se marca como versión 1 sin ejecutar V1__esquema_nexus_v1.sql.

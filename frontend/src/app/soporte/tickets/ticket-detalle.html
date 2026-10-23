@@ -1,0 +1,426 @@
+@if (error()) {
+  <div class="flex flex-col items-start gap-3">
+    <a routerLink="/soporte/tickets" class="text-sm text-muted-foreground hover:text-foreground">← Tickets</a>
+    <p class="text-destructive">{{ error() }}</p>
+  </div>
+} @else if (ticket(); as t) {
+  <div class="flex flex-col gap-5">
+    <!-- Encabezado -->
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div class="flex flex-col gap-4 p-5 md:flex-row md:items-start">
+        <a hlmBtn variant="outline" size="icon" routerLink="/soporte/tickets" class="hidden shrink-0 md:inline-flex" aria-label="Volver a tickets">
+          <ng-icon name="lucideArrowLeft" size="16" />
+        </a>
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold">{{ t.codigo }}</span>
+            <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
+            <nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" />
+            <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <nx-icono-categoria [icono]="t.categoriaIcono" tamano="14" />
+              {{ t.grupoEtiqueta }} · {{ t.categoria }}
+            </span>
+          </div>
+          <h1 class="text-xl leading-tight font-bold tracking-tight break-words md:text-2xl">{{ t.titulo }}</h1>
+          <p class="text-sm text-muted-foreground">
+            Reportado por <span class="font-medium text-foreground">{{ t.creador }}</span> ·
+            <span [title]="fecha(t.creadoEn)">{{ hace(t.creadoEn) }}</span>
+            @if (t.sede) {
+              · {{ t.sede }}
+            }
+          </p>
+        </div>
+        @if (puede()?.asignar) {
+          <div class="shrink-0">
+            <label hlmLabel for="responsable" class="mb-1 block text-xs">Responsable</label>
+            <select id="responsable" class="h-9 w-full min-w-52 rounded-md border bg-background px-2 text-sm" [value]="t.asignadoId ?? ''" [disabled]="ocupado()" (change)="asignar($any($event.target).value)">
+              <option value="">Sin asignar</option>
+              @for (tecnico of detalle()!.tecnicos; track tecnico.id) {
+                <option [value]="tecnico.id">{{ tecnico.name }}</option>
+              }
+            </select>
+          </div>
+        } @else if (puede()?.tomar) {
+          <button hlmBtn class="w-full shrink-0 shadow-sm md:w-auto" [disabled]="ocupado()" (click)="tomar()">
+            <ng-icon name="lucideHand" size="16" class="mr-1.5" /> Tomar ticket
+          </button>
+        }
+      </div>
+      <!-- Progreso -->
+      <div class="border-t bg-muted/20 px-5 py-4">
+        <ol class="flex w-full items-center">
+          @for (paso of pasos; track paso.estado; let i = $index; let ultimo = $last) {
+            @let hecho = i < indicePaso() || t.estado === 'cerrado';
+            @let enCurso = i === indicePaso() && t.estado !== 'cerrado';
+            <li class="flex items-center" [class.flex-1]="!ultimo">
+              <div class="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-2">
+                <span
+                  class="flex size-6 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-semibold"
+                  [class]="hecho ? 'border-primary bg-primary text-primary-foreground' : enCurso ? 'border-primary bg-background text-primary ring-4 ring-primary/15' : 'border-muted-foreground/25 text-muted-foreground'"
+                >
+                  @if (hecho) {
+                    <ng-icon name="lucideCheck" size="14" />
+                  } @else {
+                    {{ i + 1 }}
+                  }
+                </span>
+                <span class="text-center text-[11px] font-medium whitespace-nowrap sm:text-xs" [class]="enCurso ? 'text-foreground' : 'text-muted-foreground'">
+                  {{ enCurso && t.estado === 'esperando_usuario' ? 'Esperando tu respuesta' : paso.etiqueta }}
+                </span>
+              </div>
+              @if (!ultimo) {
+                <span class="mx-2 h-0.5 flex-1 rounded-full" [class]="i < indicePaso() || t.estado === 'cerrado' ? 'bg-primary' : 'bg-muted'"></span>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- ¿Se solucionó? (solo a quien reportó) -->
+    @if (puede()?.confirmar || puede()?.reabrir) {
+      <div class="flex flex-col gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900 dark:bg-emerald-950/30">
+        <div class="flex items-start gap-3">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600"><ng-icon name="lucideSparkles" size="20" /></span>
+          <div>
+            <p class="font-semibold">{{ puede()?.confirmar ? '¿Se solucionó tu problema?' : 'Este ticket está cerrado' }}</p>
+            <p class="text-sm text-muted-foreground">
+              @if (puede()?.confirmar) {
+                TI lo marcó como resuelto. Confírmalo para cerrarlo, o cuéntanos qué sigue fallando.
+              } @else if (t.cerradoPorSilencio) {
+                Se cerró automáticamente porque no se confirmó a tiempo. Si el problema sigue, reábrelo y seguimos en este mismo hilo.
+              } @else {
+                Si el problema volvió, reábrelo y seguimos en este mismo hilo.
+              }
+            </p>
+            @if (puede()?.confirmar && t.cierreAutomaticoEn) {
+              <p class="mt-1 text-xs text-muted-foreground">Si no respondes, se cerrará automáticamente el {{ fecha(t.cierreAutomaticoEn) }}.</p>
+            }
+          </div>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          @if (puede()?.reabrir) {
+            <button hlmBtn variant="outline" class="bg-background" (click)="abrirReabrir()">
+              <ng-icon name="lucideRotateCcw" size="16" class="mr-1.5" /> {{ puede()?.confirmar ? 'No, sigue fallando' : 'Reabrir' }}
+            </button>
+          }
+          @if (puede()?.confirmar) {
+            <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="ocupado()" (click)="confirmar()">
+              <ng-icon name="lucideCircleCheckBig" size="16" class="mr-1.5" /> Sí, quedó solucionado
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <!-- Columna principal -->
+      <div class="flex min-w-0 flex-col gap-5">
+        @if (t.solucion) {
+          <div class="rounded-xl border border-emerald-300 bg-card shadow-xs dark:border-emerald-900">
+            <div class="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400">
+              <ng-icon name="lucideCircleCheckBig" size="16" /> Solución aplicada
+              @if (t.asignado) {
+                <span class="font-normal text-muted-foreground">· por {{ t.asignado }}</span>
+              }
+            </div>
+            <p class="px-4 py-3 text-sm leading-relaxed whitespace-pre-line">{{ t.solucion }}</p>
+          </div>
+        }
+
+        <!-- Reporte original -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div class="flex items-center gap-3 border-b bg-muted/30 px-4 py-2.5">
+            <nx-avatar-ticket [nombre]="t.creador" />
+            <p class="min-w-0 text-xs text-muted-foreground">
+              <span class="text-sm font-semibold text-foreground">{{ t.creador }}</span> describió el problema ·
+              <span [title]="fecha(t.creadoEn)">{{ hace(t.creadoEn) }}</span>
+            </p>
+          </div>
+          <div class="space-y-3 px-4 py-3">
+            <p class="text-sm leading-relaxed whitespace-pre-line break-words">{{ t.descripcion }}</p>
+            <nx-lista-adjuntos [ticketId]="t.id" [adjuntos]="t.adjuntos" />
+          </div>
+        </section>
+
+        <!-- Conversación -->
+        <section class="rounded-xl border bg-card p-4 shadow-xs">
+          <h2 class="mb-2 text-sm font-semibold">Conversación</h2>
+          @for (elemento of conversacion(); track elemento.tipo + (elemento.tipo === 'mensaje' ? elemento.mensaje.id : elemento.evento.id)) {
+            @if (elemento.tipo === 'evento') {
+              <div class="flex justify-center py-1">
+                <span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-[11px] text-muted-foreground" [title]="fecha(elemento.evento.creadoEn)">
+                  <ng-icon [name]="iconosEvento[elemento.evento.campo] ?? 'lucideCircleDot'" size="12" class="shrink-0" />
+                  <span class="truncate"><span class="font-medium text-foreground/80">{{ elemento.evento.usuario }}</span> {{ textoEvento(elemento.evento) }}</span>
+                  <span class="shrink-0 opacity-70">· {{ hace(elemento.evento.creadoEn) }}</span>
+                </span>
+              </div>
+            } @else {
+              @let m = elemento.mensaje;
+              <div class="flex items-end gap-2" [class.flex-row-reverse]="m.esMio" [class]="elemento.continua ? 'mt-1' : 'mt-4'">
+                @if (elemento.continua) {
+                  <span class="w-8 shrink-0"></span>
+                } @else {
+                  <nx-avatar-ticket [nombre]="m.autor" [tono]="m.esInterno ? 'interno' : !m.esDeQuienReporto ? 'ti' : 'neutro'" />
+                }
+                <div class="flex max-w-[min(34rem,80%)] min-w-0 flex-col gap-1" [class]="m.esMio ? 'items-end' : 'items-start'">
+                  @if (!elemento.continua) {
+                    <div class="flex items-center gap-1.5 px-1 text-xs" [class.flex-row-reverse]="m.esMio">
+                      <span class="font-semibold">{{ m.esMio ? 'Tú' : m.autor }}</span>
+                      @if (!m.esDeQuienReporto && !m.esMio) {
+                        <span class="rounded bg-primary/10 px-1 py-px text-[9px] font-bold tracking-wide text-primary uppercase">TI</span>
+                      }
+                      @if (m.esInterno) {
+                        <span class="inline-flex items-center gap-0.5 font-medium text-amber-700 dark:text-amber-400"><ng-icon name="lucideLock" size="12" /> Nota interna</span>
+                      }
+                      <span class="text-muted-foreground" [title]="fecha(m.creadoEn)">{{ hace(m.creadoEn) }}</span>
+                    </div>
+                  }
+                  @if (m.cuerpo) {
+                    <div
+                      class="rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-line shadow-xs"
+                      [class]="m.esInterno ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100' : m.esMio ? 'bg-primary text-primary-foreground' : 'border bg-card'"
+                    >{{ m.cuerpo }}</div>
+                  }
+                  <nx-lista-adjuntos [ticketId]="t.id" [adjuntos]="m.adjuntos" />
+                </div>
+              </div>
+            }
+          } @empty {
+            <p class="py-6 text-center text-sm text-muted-foreground">Aún no hay mensajes en este ticket.</p>
+          }
+
+          <!-- Responder -->
+          @if (puede()?.comentar) {
+            <form class="mt-5 space-y-2 border-t pt-4" (ngSubmit)="comentar()">
+              @if (puede()?.notaInterna) {
+                <div class="inline-flex rounded-md border p-0.5 text-xs">
+                  <button type="button" class="rounded px-2 py-1" [class]="!esInterno() ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'" (click)="esInterno.set(false)">
+                    Respuesta pública
+                  </button>
+                  <button type="button" class="rounded px-2 py-1" [class]="esInterno() ? 'bg-amber-500 text-white' : 'text-muted-foreground'" (click)="esInterno.set(true)">
+                    Nota interna
+                  </button>
+                </div>
+              }
+              <textarea
+                hlmTextarea
+                name="cuerpo"
+                rows="3"
+                maxlength="10000"
+                class="w-full"
+                [class.border-amber-300]="esInterno()"
+                [placeholder]="esInterno() ? 'Solo la ve el equipo de TI…' : 'Escribe tu mensaje…'"
+                [(ngModel)]="cuerpo"
+              ></textarea>
+              @if (errorComentario('cuerpo')) {
+                <p class="text-sm text-destructive">{{ errorComentario('cuerpo') }}</p>
+              }
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <nx-selector-adjuntos [(archivos)]="adjuntos" [limites]="detalle()!.limitesAdjuntos" [error]="errorComentario('adjuntos')" />
+                <button hlmBtn type="submit" class="shrink-0" [disabled]="ocupado()">
+                  <ng-icon name="lucideSend" size="16" class="mr-1.5" /> {{ esInterno() ? 'Agregar nota' : 'Enviar' }}
+                </button>
+              </div>
+            </form>
+          } @else if (t.estado === 'cerrado') {
+            <p class="mt-5 border-t pt-4 text-center text-sm text-muted-foreground">El ticket está cerrado: ya no recibe mensajes.</p>
+          }
+        </section>
+      </div>
+
+      <!-- Panel lateral -->
+      <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+        @if (puede()?.gestionar) {
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold"><ng-icon name="lucidePencilLine" size="16" class="text-primary" /> Gestión</h2>
+            <form class="space-y-3 px-4 py-3" (ngSubmit)="guardarGestion()">
+              <div class="grid gap-1.5">
+                <label hlmLabel for="estado" class="text-xs">Estado</label>
+                <select id="estado" name="estado" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="estadoElegido()" (ngModelChange)="estadoElegido.set($event)">
+                  @for (e of opcionesEstado(); track e.valor) {
+                    <option [value]="e.valor">{{ e.etiqueta }}</option>
+                  }
+                </select>
+                @if (erroresGestion()['estado']) {
+                  <p class="text-sm text-destructive">{{ erroresGestion()['estado'] }}</p>
+                }
+              </div>
+              <div class="grid gap-1.5">
+                <label hlmLabel for="prioridad" class="text-xs">Prioridad</label>
+                <select id="prioridad" name="prioridad" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="prioridadElegida">
+                  @for (p of prioridades; track p.valor) {
+                    <option [value]="p.valor">{{ p.etiqueta }}</option>
+                  }
+                </select>
+              </div>
+              <div class="grid gap-1.5">
+                <span hlmLabel class="text-xs">Equipo relacionado</span>
+                @if (equipo(); as e) {
+                  <div class="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1.5">
+                    <div class="min-w-0">
+                      <p class="font-mono text-xs font-semibold">{{ e.etiqueta }}</p>
+                      <p class="truncate text-xs text-muted-foreground">{{ e.descripcion }}</p>
+                    </div>
+                    <button type="button" class="text-xs text-muted-foreground hover:text-destructive" (click)="elegirEquipo(null)">Quitar</button>
+                  </div>
+                } @else {
+                  <input hlmInput class="w-full" placeholder="Etiqueta, serie o modelo…" [value]="busquedaEquipo()" (input)="buscarEquipos($any($event.target).value)" />
+                  @if (equiposEncontrados().length > 0) {
+                    <ul class="max-h-48 divide-y overflow-auto rounded-md border">
+                      @for (e of equiposEncontrados(); track e.id) {
+                        <li>
+                          <button type="button" class="w-full px-2 py-1.5 text-left text-xs hover:bg-muted" (click)="elegirEquipo(e)">
+                            <span class="font-mono font-semibold">{{ e.etiqueta }}</span>
+                            <span class="block truncate text-muted-foreground">{{ e.descripcion }}</span>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+                @if (erroresGestion()['equipoId']) {
+                  <p class="text-sm text-destructive">{{ erroresGestion()['equipoId'] }}</p>
+                }
+              </div>
+              @if (pideSolucion()) {
+                <div class="grid gap-1.5">
+                  <label hlmLabel for="solucion" class="text-xs">Solución aplicada</label>
+                  <textarea hlmTextarea id="solucion" name="solucion" rows="4" maxlength="10000" class="w-full text-sm" placeholder="Qué se hizo para resolverlo. Lo verá quien reportó." [(ngModel)]="solucion"></textarea>
+                  @if (erroresGestion()['solucion']) {
+                    <p class="text-sm text-destructive">{{ erroresGestion()['solucion'] }}</p>
+                  }
+                </div>
+              }
+              <button hlmBtn type="submit" class="w-full" [disabled]="ocupado()">Guardar cambios</button>
+            </form>
+          </section>
+        }
+
+        <!-- Plazos -->
+        @if (t.sla.resolucion.estado !== 'sin_plazo') {
+          <section class="rounded-xl border bg-card shadow-xs">
+            <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold"><ng-icon name="lucideTimer" size="16" class="text-primary" /> Plazos</h2>
+            <div class="px-4 py-1">
+              <div class="flex items-start justify-between gap-3 border-b py-2">
+                <div>
+                  <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Primera respuesta</p>
+                  <p class="text-[11px] text-muted-foreground">
+                    {{ tardoEnResponder() ? 'Respondió en ' + tardoEnResponder() : t.sla.respuesta.venceEn ? 'Límite: ' + fecha(t.sla.respuesta.venceEn) : '' }}
+                  </p>
+                </div>
+                <span class="text-right text-xs" [class]="respuesta[t.sla.respuesta.estado].clase">{{ respuesta[t.sla.respuesta.estado].texto }}</span>
+              </div>
+              <div class="flex items-start justify-between gap-3 py-2">
+                <div>
+                  <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Resolución</p>
+                  <p class="text-[11px] text-muted-foreground">
+                    @if (t.sla.resolucion.estado === 'pausada' && t.sla.resolucion.restanteSegundos !== null) {
+                      Esperando al usuario · quedan {{ duracionDe(t.sla.resolucion.restanteSegundos) }}
+                    } @else if (t.sla.resolucion.venceEn) {
+                      Límite: {{ fecha(t.sla.resolucion.venceEn) }}
+                    }
+                  </p>
+                </div>
+                <nx-plazo-ticket [sla]="t.sla.resolucion" />
+              </div>
+            </div>
+          </section>
+        }
+
+        <!-- Personas -->
+        <section class="rounded-xl border bg-card shadow-xs">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Personas</h2>
+          <div class="space-y-3 px-4 py-3">
+            <div class="flex items-center gap-3">
+              <nx-avatar-ticket [nombre]="t.creador" />
+              <div class="min-w-0">
+                <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Solicitante</p>
+                <p class="truncate text-sm font-medium">{{ t.creador }}</p>
+                @if (t.creadorCorreo) {
+                  <p class="truncate text-xs text-muted-foreground">{{ t.creadorCorreo }}</p>
+                }
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              @if (t.asignado) {
+                <nx-avatar-ticket [nombre]="t.asignado" tono="ti" />
+              } @else {
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground"><ng-icon name="lucideUserPlus" size="16" /></span>
+              }
+              <div class="min-w-0">
+                <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Responsable</p>
+                <p class="truncate text-sm font-medium" [class.text-muted-foreground]="!t.asignado">{{ t.asignado ?? 'Sin asignar' }}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Detalles -->
+        <section class="rounded-xl border bg-card shadow-xs">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Detalles</h2>
+          <dl class="px-4 py-1 text-xs">
+            <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Código</dt><dd class="font-mono font-medium">{{ t.codigo }}</dd></div>
+            <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Tipo</dt><dd class="font-medium">{{ t.grupoEtiqueta }}</dd></div>
+            <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Categoría</dt><dd class="font-medium">{{ t.categoria }}</dd></div>
+            @if (t.moduloSiga) {
+              <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Módulo SIGA</dt><dd class="font-medium">{{ t.moduloSiga }}</dd></div>
+            }
+            @if (t.actualizacionSiga) {
+              <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Pedido</dt><dd class="font-medium">{{ t.actualizacionSiga }}</dd></div>
+            }
+            @if (t.aplicacion) {
+              <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Aplicación</dt><dd class="font-medium">{{ t.aplicacion }}</dd></div>
+            }
+            @if (t.sede) {
+              <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Sede</dt><dd class="font-medium">{{ t.sede }}</dd></div>
+            }
+            @if (t.equipo; as e) {
+              <div class="flex gap-3 border-b py-2">
+                <dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Equipo</dt>
+                <dd class="font-medium">
+                  @if (puedeVerEquipos()) {
+                    <a class="font-mono text-primary hover:underline" [routerLink]="['/inventario/equipos', e.etiqueta]">{{ e.etiqueta }}</a>
+                  } @else {
+                    <span class="font-mono">{{ e.etiqueta }}</span>
+                  }
+                  <span class="block font-normal text-muted-foreground">{{ descripcionEquipo(e.tipo, e.modelo) }}</span>
+                </dd>
+              </div>
+            }
+            <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Creado</dt><dd class="font-medium">{{ fecha(t.creadoEn) }}</dd></div>
+            @if (t.resueltoEn) {
+              <div class="flex gap-3 border-b py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Resuelto</dt><dd class="font-medium">{{ fecha(t.resueltoEn) }}</dd></div>
+            }
+            @if (t.cerradoEn) {
+              <div class="flex gap-3 py-2"><dt class="w-24 shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">Cerrado</dt><dd class="font-medium">{{ fecha(t.cerradoEn) }}</dd></div>
+            }
+          </dl>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Reabrir -->
+  <hlm-dialog [state]="reabriendo() ? 'open' : 'closed'" (closed)="reabriendo.set(false)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Reabrir {{ t.codigo }}</h3>
+        <p hlmDialogDescription>Cuéntanos qué sigue fallando para que el técnico sepa qué revisar.</p>
+      </hlm-dialog-header>
+      <div class="grid gap-1.5">
+        <label hlmLabel for="motivo">¿Qué sigue fallando?</label>
+        <textarea hlmTextarea id="motivo" rows="4" maxlength="2000" class="w-full" [(ngModel)]="motivo"></textarea>
+        @if (errorMotivo()) {
+          <p class="text-sm text-destructive">{{ errorMotivo() }}</p>
+        }
+      </div>
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="reabriendo.set(false)">Cancelar</button>
+        <button hlmBtn type="button" [disabled]="ocupado()" (click)="reabrir()">Reabrir ticket</button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+} @else {
+  <p class="text-muted-foreground">Cargando ticket…</p>
+}

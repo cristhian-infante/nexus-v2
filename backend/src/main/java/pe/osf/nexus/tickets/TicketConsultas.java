@@ -1,0 +1,388 @@
+package pe.osf.nexus.tickets;
+
+import java.nio.file.Path;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.tickets.AdjuntosTickets.Limites;
+import pe.osf.nexus.tickets.FichasTicket.Tecnico;
+
+/** Bandeja, detalle, formulario de alta y buscador de equipos (lectura de TicketService de v1). */
+@Component
+@RequiredArgsConstructor
+public class TicketConsultas {
+
+    public static final int POR_PAGINA = 15;
+    public static final List<String> VISTAS = List.of("asignados", "sin_asignar", "reportados", "vencidos");
+
+    /** "TK-00012", "SA-3" o "12" buscan por número (con grupo si se indica el prefijo). */
+    private static final Pattern NUMERO = Pattern.compile("^(?:(tk|sa)-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
+    private static final String ACTIVOS = "('nuevo', 'en_progreso', 'esperando_usuario')";
+
+    private final NamedParameterJdbcTemplate bd;
+    private final FichasTicket fichas;
+    private final ConfiguracionTickets configuracion;
+    private final AdjuntosTickets adjuntos;
+
+    // ── Respuestas ─────────────────────────────────────────────────────────────
+
+    public record Resumen(long id, String codigo, String titulo, String grupo, String estado, String estadoEtiqueta, String prioridad,
+                          String prioridadEtiqueta, String categoria, String categoriaIcono, String creador, String asignado, Long asignadoId,
+                          String sede, LocalDateTime creadoEn, LocalDateTime actualizadoEn, long respuestas, Sla.Resolucion sla) {
+    }
+
+    public record Filtros(String busqueda, List<String> estado, List<String> prioridad, List<String> grupo, String vista) {
+    }
+
+    public record Contadores(long activos, long resueltosPorConfirmar, Long asignados, Long sinAsignar, Long vencidos) {
+    }
+
+    public record Bandeja(Pagina<Resumen> tickets, Filtros filtros, boolean esTi, boolean puedeRepartir, boolean puedeCrear,
+                          List<Tecnico> tecnicos, Contadores resumen) {
+    }
+
+    public record Adjunto(long id, String nombre, String mime, long tamano, boolean esImagen) {
+    }
+
+    public record Equipo(long id, String etiqueta, String tipo, String modelo) {
+    }
+
+    public record Ticket(long id, String codigo, String titulo, String grupo, String grupoEtiqueta, String estado, String estadoEtiqueta,
+                         String prioridad, String prioridadEtiqueta, String categoria, String categoriaIcono, String creador, String creadorCorreo,
+                         String asignado, Long asignadoId, String sede, LocalDateTime creadoEn, LocalDateTime actualizadoEn, String descripcion,
+                         String solucion, String moduloSiga, String actualizacionSiga, String aplicacion, Equipo equipo, LocalDateTime resueltoEn,
+                         LocalDateTime cerradoEn, boolean cerradoPorSilencio, LocalDateTime cierreAutomaticoEn, Sla.Estado sla,
+                         List<Adjunto> adjuntos) {
+    }
+
+    public record Comentario(long id, String cuerpo, boolean esInterno, String autor, boolean esMio, boolean esDeQuienReporto,
+                             LocalDateTime creadoEn, List<Adjunto> adjuntos) {
+    }
+
+    public record Historial(long id, String campo, String valorAnterior, String valorNuevo, String usuario, LocalDateTime creadoEn) {
+    }
+
+    public record Detalle(Ticket ticket, List<Comentario> comentarios, List<Historial> historial, Map<String, Boolean> puede,
+                          List<Tecnico> tecnicos, Limites limitesAdjuntos) {
+    }
+
+    public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono) {
+    }
+
+    public record Opcion(long id, String nombre, String descripcion) {
+    }
+
+    public record EquipoElegible(long id, String etiqueta, String descripcion) {
+    }
+
+    public record Formulario(List<Categoria> categorias, List<Opcion> modulosSiga, List<Opcion> aplicaciones, List<Opcion> sedes, Long sedeUsuario,
+                             List<EquipoElegible> misEquipos, Limites limitesAdjuntos) {
+    }
+
+    /** Lo necesario para entregar un adjunto. */
+    public record ArchivoAdjunto(Path archivo, String nombre, String mime, boolean seMuestra) {
+    }
+
+    // ── Bandeja ────────────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina) {
+        Quien quien = Quien.actual();
+        PoliticaTickets.exigir(PoliticaTickets.verBandeja(quien));
+        boolean esTi = quien.puede(Quien.VER_TODOS);
+        boolean puedeRepartir = quien.puede(Quien.REPARTIR);
+        LocalDateTime ahora = Tickets.ahora();
+
+        var filtros = new Filtros(busqueda == null ? "" : busqueda.trim(),
+                validos(estados, Stream.concat(Stream.of("activos"), Stream.of(EstadoTicket.values()).map(EstadoTicket::valor)).toList()),
+                validos(prioridades, Stream.of(PrioridadTicket.values()).map(PrioridadTicket::valor).toList()),
+                validos(grupos, List.of("soporte", "apps")),
+                vista != null && VISTAS.contains(vista) ? vista : null);
+
+        var parametros = new MapSqlParameterSource("yo", quien.id()).addValue("ahora", ahora);
+        var donde = new StringBuilder(" WHERE 1 = 1");
+        if (!esTi) {
+            donde.append(" AND t.creador_id = :yo");
+        }
+        if (!filtros.busqueda().isEmpty()) {
+            parametros.addValue("patron", "%" + filtros.busqueda() + "%");
+            donde.append(" AND (t.titulo ILIKE :patron OR cr.name ILIKE :patron");
+            Matcher numero = NUMERO.matcher(filtros.busqueda());
+            if (numero.matches() && numero.group(2).length() <= 9) {
+                parametros.addValue("numero", Integer.parseInt(numero.group(2)));
+                donde.append(" OR (t.numero = :numero");
+                if (numero.group(1) != null) {
+                    parametros.addValue("grupoBuscado", numero.group(1).equalsIgnoreCase("sa") ? "apps" : "soporte");
+                    donde.append(" AND t.grupo = :grupoBuscado");
+                }
+                donde.append(")");
+            }
+            donde.append(")");
+        }
+        if (!filtros.estado().isEmpty()) {
+            // "activos" es un atajo para los tres estados en atención
+            var lista = new ArrayList<>(filtros.estado().stream().filter(e -> !e.equals("activos")).toList());
+            if (filtros.estado().contains("activos")) {
+                EstadoTicket.ACTIVOS.forEach(e -> lista.add(e.valor()));
+            }
+            parametros.addValue("estados", lista);
+            donde.append(" AND t.estado IN (:estados)");
+        }
+        if (!filtros.prioridad().isEmpty()) {
+            parametros.addValue("prioridades", filtros.prioridad());
+            donde.append(" AND t.prioridad IN (:prioridades)");
+        }
+        if (!filtros.grupo().isEmpty()) {
+            parametros.addValue("grupos", filtros.grupo());
+            donde.append(" AND t.grupo IN (:grupos)");
+        }
+        if (filtros.vista() != null) {
+            donde.append(switch (filtros.vista()) {
+                case "asignados" -> " AND t.asignado_id = :yo";
+                case "sin_asignar" -> " AND t.asignado_id IS NULL AND t.estado IN " + ACTIVOS;
+                case "reportados" -> " AND t.creador_id = :yo";
+                default -> " AND " + VENCIDO;
+            });
+        }
+
+        String desde = " FROM tickets t LEFT JOIN users cr ON cr.id = t.creador_id";
+        long total = bd.queryForObject("SELECT COUNT(*)" + desde + donde, parametros, Long.class);
+        int ultima = (int) Math.max(1, (total + POR_PAGINA - 1) / POR_PAGINA);
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        parametros.addValue("limite", POR_PAGINA).addValue("desplazamiento", (actual - 1) * POR_PAGINA);
+
+        List<Resumen> filas = bd.query("""
+                SELECT t.*, c.nombre AS categoria_nombre, c.icono AS categoria_icono, cr.name AS creador_nombre, a.name AS asignado_nombre,
+                       s.nombre AS sede_nombre,
+                       (SELECT COUNT(*) FROM ticket_comentarios tc WHERE tc.ticket_id = t.id AND NOT tc.es_interno) AS respuestas
+                """ + desde + """
+                  LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
+                  LEFT JOIN users a ON a.id = t.asignado_id
+                  LEFT JOIN sedes s ON s.id = t.sede_id
+                """ + donde + """
+                 ORDER BY CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 1 ELSE 0 END,
+                          CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END,
+                          t.created_at DESC, t.id DESC
+                 LIMIT :limite OFFSET :desplazamiento
+                """, parametros, (r, n) -> resumen(r, ahora));
+
+        return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), filtros, esTi, puedeRepartir, PoliticaTickets.crear(quien),
+                puedeRepartir ? fichas.tecnicos() : List.of(), contadores(quien, esTi, ahora));
+    }
+
+    /** Vencido: activo, con el reloj corriendo y el plazo de resolución pasado. */
+    static final String VENCIDO = "t.estado IN " + ACTIVOS + " AND t.pausado_desde IS NULL AND t.vence_resolucion_at IS NOT NULL AND t.vence_resolucion_at < :ahora";
+
+    private Contadores contadores(Quien quien, boolean esTi, LocalDateTime ahora) {
+        var parametros = new MapSqlParameterSource("yo", quien.id()).addValue("ahora", ahora);
+        String visibles = esTi ? "" : " AND t.creador_id = :yo";
+        Map<String, Object> fila = bd.queryForMap("""
+                SELECT COUNT(*) FILTER (WHERE t.estado IN %1$s) AS activos,
+                       COUNT(*) FILTER (WHERE t.creador_id = :yo AND t.estado = 'resuelto') AS por_confirmar,
+                       COUNT(*) FILTER (WHERE t.estado IN %1$s AND t.asignado_id = :yo) AS asignados,
+                       COUNT(*) FILTER (WHERE t.estado IN %1$s AND t.asignado_id IS NULL) AS sin_asignar,
+                       COUNT(*) FILTER (WHERE %2$s) AS vencidos
+                  FROM tickets t WHERE 1 = 1 %3$s
+                """.formatted(ACTIVOS, VENCIDO, visibles), parametros);
+
+        return new Contadores(numero(fila.get("activos")), numero(fila.get("por_confirmar")),
+                esTi ? numero(fila.get("asignados")) : null, esTi ? numero(fila.get("sin_asignar")) : null, esTi ? numero(fila.get("vencidos")) : null);
+    }
+
+    // ── Detalle ────────────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Detalle detalle(long id) {
+        Quien quien = Quien.actual();
+        FichaTicket ficha = fichas.cargar(id, false);
+        PoliticaTickets.exigir(PoliticaTickets.ver(quien, ficha));
+        boolean verNotas = PoliticaTickets.verNotasInternas(quien, ficha);
+        LocalDateTime ahora = Tickets.ahora();
+        var parametros = new MapSqlParameterSource("id", id);
+
+        Map<Long, List<Adjunto>> adjuntosPorComentario = new LinkedHashMap<>();
+        List<Adjunto> delReporte = new ArrayList<>();
+        bd.query("SELECT id, comentario_id, nombre_original, mime, tamano FROM ticket_adjuntos WHERE ticket_id = :id ORDER BY id", parametros, r -> {
+            var adjunto = new Adjunto(r.getLong("id"), r.getString("nombre_original"), r.getString("mime"), r.getLong("tamano"),
+                    r.getString("mime") != null && r.getString("mime").startsWith("image/"));
+            Long comentario = r.getObject("comentario_id", Long.class);
+            if (comentario == null) {
+                delReporte.add(adjunto);
+            } else {
+                adjuntosPorComentario.computeIfAbsent(comentario, c -> new ArrayList<>()).add(adjunto);
+            }
+        });
+
+        List<Comentario> comentarios = bd.query("""
+                SELECT c.id, c.cuerpo, c.es_interno, c.autor_id, u.name, c.created_at
+                  FROM ticket_comentarios c LEFT JOIN users u ON u.id = c.autor_id
+                 WHERE c.ticket_id = :id""" + (verNotas ? "" : " AND NOT c.es_interno") + " ORDER BY c.created_at, c.id",
+                parametros, (r, n) -> new Comentario(r.getLong("id"), r.getString("cuerpo"), r.getBoolean("es_interno"), r.getString("name"),
+                        r.getLong("autor_id") == quien.id(), r.getLong("autor_id") == ficha.creadorId,
+                        FichasTicket.fecha(r.getTimestamp("created_at")), adjuntosPorComentario.getOrDefault(r.getLong("id"), List.of())));
+
+        List<Historial> historial = bd.query("""
+                SELECT h.id, h.campo, h.valor_anterior, h.valor_nuevo, COALESCE(u.name, 'Sistema') AS usuario, h.created_at
+                  FROM ticket_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                 WHERE h.ticket_id = :id ORDER BY h.created_at, h.id
+                """, parametros, (r, n) -> new Historial(r.getLong("id"), r.getString("campo"), r.getString("valor_anterior"),
+                r.getString("valor_nuevo"), r.getString("usuario"), FichasTicket.fecha(r.getTimestamp("created_at"))));
+
+        Ticket ticket = bd.queryForObject("""
+                SELECT c.nombre AS categoria, c.icono, cr.name AS creador, cr.email AS creador_correo, a.name AS asignado, s.nombre AS sede,
+                       t.descripcion, ms.nombre AS modulo_siga, t.actualizacion_siga, ai.nombre AS aplicacion,
+                       e.id AS equipo_id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo
+                  FROM tickets t
+                  LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
+                  LEFT JOIN users cr ON cr.id = t.creador_id
+                  LEFT JOIN users a ON a.id = t.asignado_id
+                  LEFT JOIN sedes s ON s.id = t.sede_id
+                  LEFT JOIN modulos_siga ms ON ms.id = t.modulo_siga_id
+                  LEFT JOIN aplicaciones_internas ai ON ai.id = t.aplicacion_interna_id
+                  LEFT JOIN equipos e ON e.id = t.equipo_id
+                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                 WHERE t.id = :id
+                """, parametros, (r, n) -> new Ticket(ficha.id, ficha.codigo(), ficha.titulo, ficha.grupo.valor(), ficha.grupo.etiqueta(),
+                ficha.estado.valor(), ficha.estado.etiqueta(), ficha.prioridad.valor(), ficha.prioridad.etiqueta(), r.getString("categoria"),
+                r.getString("icono"), r.getString("creador"), r.getString("creador_correo"), r.getString("asignado"), ficha.asignadoId,
+                r.getString("sede"), ficha.creadoEn, ficha.actualizadoEn, r.getString("descripcion"), ficha.solucion, r.getString("modulo_siga"),
+                etiquetaActualizacion(r.getString("actualizacion_siga")), r.getString("aplicacion"),
+                r.getObject("equipo_id") == null ? null : new Equipo(r.getLong("equipo_id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("modelo")),
+                ficha.resueltoAt, ficha.cerradoAt, ficha.cerradoPorSilencio, configuracion.cierreAutomatico(ficha), Sla.estado(ficha, ahora),
+                delReporte));
+
+        Map<String, Boolean> puede = PoliticaTickets.puede(quien, ficha);
+
+        return new Detalle(ticket, comentarios, historial, puede, puede.get("asignar") ? fichas.tecnicos() : List.of(), AdjuntosTickets.limites());
+    }
+
+    /** El adjunto, si es del ticket y quien pide puede verlo (los de una nota interna, solo TI). */
+    @Transactional(readOnly = true)
+    public ArchivoAdjunto adjunto(long ticketId, long adjuntoId) {
+        Map<String, Object> fila = Filas.primeraONula(bd.queryForList("""
+                SELECT a.ruta, a.nombre_original, a.mime, COALESCE(c.es_interno, false) AS interno
+                  FROM ticket_adjuntos a LEFT JOIN ticket_comentarios c ON c.id = a.comentario_id
+                 WHERE a.id = :adjunto AND a.ticket_id = :ticket
+                """, new MapSqlParameterSource("adjunto", adjuntoId).addValue("ticket", ticketId)));
+        if (fila == null) {
+            throw new NoEncontrado("El adjunto no existe.");
+        }
+
+        Quien quien = Quien.actual();
+        FichaTicket ficha = fichas.cargar(ticketId, false);
+        PoliticaTickets.exigir(PoliticaTickets.ver(quien, ficha));
+        if ((Boolean) fila.get("interno")) {
+            PoliticaTickets.exigir(PoliticaTickets.verNotasInternas(quien, ficha));
+        }
+
+        Path archivo = adjuntos.buscar((String) fila.get("ruta"));
+        if (archivo == null) {
+            throw new NoEncontrado("El archivo ya no está disponible.");
+        }
+        String mime = (String) fila.get("mime");
+
+        return new ArchivoAdjunto(archivo, (String) fila.get("nombre_original"), AdjuntosTickets.tipoSeguro(mime), AdjuntosTickets.seMuestra(mime));
+    }
+
+    // ── Formulario y buscador ──────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Formulario formulario() {
+        Quien quien = Quien.actual();
+        PoliticaTickets.exigir(PoliticaTickets.crear(quien));
+        var parametros = new MapSqlParameterSource("yo", quien.id());
+
+        Long personaId = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = :yo", parametros, (r, n) -> r.getObject(1, Long.class)));
+        Long sedeUsuario = personaId == null ? null
+                : Filas.primeraONula(bd.query("SELECT sede_id FROM personas WHERE id = :persona", new MapSqlParameterSource("persona", personaId),
+                (r, n) -> r.getObject(1, Long.class)));
+
+        List<EquipoElegible> misEquipos = personaId == null ? List.of() : bd.query("""
+                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                 WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                 ORDER BY e.etiqueta
+                """, new MapSqlParameterSource("persona", personaId), (r, n) -> new EquipoElegible(r.getLong(1), r.getString(2),
+                r.getString(3).replaceAll("\\s+", " ")));
+
+        return new Formulario(
+                bd.query("""
+                        SELECT id, nombre, descripcion, grupo, pregunta, icono FROM ticket_categorias WHERE estado
+                         ORDER BY grupo, orden, nombre
+                        """, (r, n) -> new Categoria(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6))),
+                bd.query("SELECT id, nombre FROM modulos_siga WHERE estado ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
+                bd.query("SELECT id, nombre, descripcion FROM aplicaciones_internas WHERE estado ORDER BY orden, nombre",
+                        (r, n) -> new Opcion(r.getLong(1), r.getString(2), r.getString(3))),
+                bd.query("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
+                sedeUsuario, misEquipos, AdjuntosTickets.limites());
+    }
+
+    /** Equipos por etiqueta, serie o modelo (mínimo 2 caracteres, 15 resultados), para vincular desde la gestión. */
+    @Transactional(readOnly = true)
+    public List<EquipoElegible> buscarEquipos(String termino) {
+        String texto = termino == null ? "" : termino.trim();
+        if (texto.codePointCount(0, texto.length()) < 2) {
+            return List.of();
+        }
+
+        return bd.query("""
+                SELECT e.id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo, e.numero_serie
+                  FROM equipos e
+                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                 WHERE e.deleted_at IS NULL AND (e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR m.nombre ILIKE :patron)
+                 ORDER BY e.etiqueta LIMIT 15
+                """, new MapSqlParameterSource("patron", "%" + texto + "%"), (r, n) -> new EquipoElegible(r.getLong("id"), r.getString("etiqueta"),
+                Stream.of(r.getString("tipo"), r.getString("modelo"), r.getString("numero_serie") == null ? null : "S/N " + r.getString("numero_serie"))
+                        .filter(v -> v != null && !v.isBlank()).collect(Collectors.joining(" · "))));
+    }
+
+    // ── Auxiliares ─────────────────────────────────────────────────────────────
+
+    private static Resumen resumen(ResultSet r, LocalDateTime ahora) throws SQLException {
+        FichaTicket t = FichasTicket.leer(r);
+
+        return new Resumen(t.id, t.codigo(), t.titulo, t.grupo.valor(), t.estado.valor(), t.estado.etiqueta(), t.prioridad.valor(),
+                t.prioridad.etiqueta(), r.getString("categoria_nombre"), r.getString("categoria_icono"), r.getString("creador_nombre"),
+                r.getString("asignado_nombre"), t.asignadoId, r.getString("sede_nombre"), t.creadoEn, t.actualizadoEn, r.getLong("respuestas"),
+                Sla.resolucion(t, ahora));
+    }
+
+    private static String etiquetaActualizacion(String valor) {
+        return valor == null ? null : switch (valor) {
+            case "erp" -> "Actualizar SIGA ERP (producción)";
+            case "test" -> "Actualizar SIGA TEST";
+            default -> valor;
+        };
+    }
+
+    private static List<String> validos(List<String> elegidos, List<String> permitidos) {
+        return elegidos == null ? List.of() : elegidos.stream().map(String::trim).filter(permitidos::contains).distinct().toList();
+    }
+
+    private static long numero(Object valor) {
+        return valor == null ? 0 : ((Number) valor).longValue();
+    }
+}

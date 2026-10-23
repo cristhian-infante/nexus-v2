@@ -1,0 +1,258 @@
+package pe.osf.nexus.tickets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Atención de un ticket: tomar, gestionar, comentar, SLA, confirmar, reabrir, bandeja y adjuntos. */
+class FlujoTicketTest extends BaseTickets {
+
+    private ResultActions gestionar(String token, long ticket, String json) throws Exception {
+        return mvc.perform(patch(API + "/" + ticket).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private ResultActions accion(String token, long ticket, String accion, String json) throws Exception {
+        return mvc.perform(post(API + "/" + ticket + "/" + accion).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void tomarAsignaYPasaAEnProgresoSoloSiNadieLoTiene() throws Exception {
+        long ticket = ticketDe(reportante);
+
+        accion(reportante, ticket, "tomar", "{}").andExpect(status().isForbidden());
+        accion(tecnico1, ticket, "tomar", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("en_progreso"))
+                .andExpect(jsonPath("$.ticket.asignadoId").value(id(tecnico1)))
+                .andExpect(jsonPath("$.puede.gestionar").value(true));
+        accion(tecnico2, ticket, "tomar", "{}").andExpect(status().isForbidden());
+        assertThat(avisos(reportante, "en_atencion")).isEqualTo(1);
+
+        // tecnico2 (ver-todos, sin asignar) ve el ticket pero no lo gestiona
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico2)).andExpect(jsonPath("$.puede.gestionar").value(false));
+        gestionar(tecnico2, ticket, "{\"estado\":\"resuelto\"}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void resolverPideSolucionYCerrarAManoEsDeQuienReparte() throws Exception {
+        long ticket = ticketDe(reportante);
+        accion(tecnico1, ticket, "tomar", "{}");
+
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.solucion[0]").value("Registra la solución aplicada para marcar el ticket como resuelto."));
+        gestionar(tecnico1, ticket, "{\"estado\":\"cerrado\",\"solucion\":\"Se cambió la batería\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.estado[0]").value("El ticket lo cierra quien lo reportó al confirmar la solución. Márcalo como Resuelto."));
+        gestionar(tecnico1, ticket, "{\"estado\":\"volando\"}").andExpect(status().isUnprocessableContent());
+
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"solucion\":\"Se cambió la batería\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("resuelto"))
+                .andExpect(jsonPath("$.ticket.cierreAutomaticoEn").isString());
+        var fila = bd.queryForMap("SELECT resuelto_at, primera_respuesta_at, pausado_desde FROM tickets WHERE id = ?", ticket);
+        assertThat(fila.get("resuelto_at")).isNotNull();
+        assertThat(fila.get("primera_respuesta_at")).as("resolver cuenta como primera respuesta").isNotNull();
+        assertThat(fila.get("pausado_desde")).isNotNull();
+        assertThat(avisos(reportante, "resuelto")).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT valor_nuevo FROM ticket_historial WHERE ticket_id = ? AND campo = 'solucion'", String.class, ticket))
+                .isEqualTo("Registrada");
+
+        // El jefe sí puede cerrar a mano
+        gestionar(jefe, ticket, "{\"estado\":\"cerrado\"}").andExpect(status().isOk());
+        assertThat(estado(ticket)).isEqualTo("cerrado");
+        // Cerrado: nadie comenta ni se asigna
+        comentar(jefe, ticket, "{\"cuerpo\":\"Hola\"}").andExpect(status().isForbidden());
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":null}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elSlaSePausaMientrasSeEsperaAlUsuarioYSeCorreAlVolver() throws Exception {
+        long ticket = ticketDe(reportante);
+        accion(tecnico1, ticket, "tomar", "{}");
+        gestionar(tecnico1, ticket, "{\"estado\":\"esperando_usuario\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.sla.resolucion.estado").value("pausada"));
+        assertThat(avisos(reportante, "esperando")).isEqualTo(1);
+
+        // Simula dos horas de pausa
+        LocalDateTime venceAntes = bd.queryForObject("SELECT vence_resolucion_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket);
+        LocalDateTime respuestaAntes = bd.queryForObject("SELECT vence_respuesta_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket);
+        bd.update("UPDATE tickets SET pausado_desde = pausado_desde - interval '2 hours', aviso_vencimiento_at = now() WHERE id = ?", ticket);
+
+        // El reportante responde en público: vuelve a En progreso y el reloj se corre lo que duró la pausa
+        comentar(reportante, ticket, "{\"cuerpo\":\"Ya probé y sigue igual\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("en_progreso"));
+        var fila = bd.queryForMap("SELECT vence_resolucion_at, vence_respuesta_at, segundos_en_pausa, pausado_desde, aviso_vencimiento_at FROM tickets WHERE id = ?", ticket);
+        long pausa = ((Number) fila.get("segundos_en_pausa")).longValue();
+        assertThat(pausa).isBetween(7200L, 7210L);
+        assertThat(Duration.between(venceAntes, ((java.sql.Timestamp) fila.get("vence_resolucion_at")).toLocalDateTime()).toSeconds()).isEqualTo(pausa);
+        assertThat(Duration.between(respuestaAntes, ((java.sql.Timestamp) fila.get("vence_respuesta_at")).toLocalDateTime()).toSeconds())
+                .as("aún sin respuesta: también se corre").isEqualTo(pausa);
+        assertThat(fila.get("pausado_desde")).isNull();
+        assertThat(fila.get("aviso_vencimiento_at")).isNull();
+        assertThat(avisos(tecnico1, "respuesta")).isEqualTo(1);
+
+        // Cambiar la prioridad recalcula desde la creación más la pausa
+        gestionar(tecnico1, ticket, "{\"prioridad\":\"critica\"}").andExpect(status().isOk());
+        var critica = bd.queryForMap("SELECT created_at, vence_resolucion_at FROM tickets WHERE id = ?", ticket);
+        assertThat(Duration.between(((java.sql.Timestamp) critica.get("created_at")).toLocalDateTime(),
+                ((java.sql.Timestamp) critica.get("vence_resolucion_at")).toLocalDateTime()).toSeconds()).isEqualTo(4 * 3600 + pausa);
+    }
+
+    @Test
+    void lasNotasInternasNoLasVeQuienReportoYLaRespuestaDeTiFijaLaPrimera() throws Exception {
+        long ticket = ticketDe(reportante);
+        accion(tecnico1, ticket, "tomar", "{}");
+
+        comentar(reportante, ticket, "{\"cuerpo\":\"Nota\",\"esInterno\":true}").andExpect(status().isForbidden());
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"Revisar garantía\",\"esInterno\":true}",
+                new MockMultipartFile("adjuntos", "garantia.pdf", "application/pdf", PDF)).andExpect(status().isOk());
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"   \"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.cuerpo[0]").value("Escribe un comentario o adjunta un archivo."));
+        assertThat(bd.queryForObject("SELECT primera_respuesta_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket))
+                .as("una nota interna no es respuesta").isNull();
+
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"¿Está conectada al cargador?\"}").andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT primera_respuesta_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket)).isNotNull();
+        assertThat(avisos(reportante, "respuesta")).isEqualTo(1);
+
+        mvc.perform(get(API + "/" + ticket).header("Authorization", reportante))
+                .andExpect(jsonPath("$.comentarios.length()").value(1))
+                .andExpect(jsonPath("$.comentarios[0].esInterno").value(false))
+                .andExpect(jsonPath("$.puede.verNotasInternas").value(false));
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico2))
+                .andExpect(jsonPath("$.comentarios.length()").value(2))
+                .andExpect(jsonPath("$.comentarios[0].adjuntos[0].nombre").value("garantia.pdf"));
+
+        // El adjunto de la nota interna: TI sí, quien reportó no
+        long adjunto = bd.queryForObject("SELECT id FROM ticket_adjuntos WHERE ticket_id = ?", Long.class, ticket);
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).header("Authorization", reportante)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).header("Authorization", tecnico2))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")))
+                .andExpect(content().bytes(PDF));
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).param("descargar", "true").header("Authorization", tecnico2))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+    }
+
+    @Test
+    void elAdjuntoDebeSerDelTicketYQuienPideDebeVerlo() throws Exception {
+        crear(reportante, "{\"categoriaId\":%d,\"titulo\":\"No imprime\",\"descripcion\":\"La impresora no responde.\"}".formatted(hardware),
+                new MockMultipartFile("adjuntos", "captura.png", "image/png", PNG)).andExpect(status().isCreated());
+        long ticket = bd.queryForObject("SELECT MAX(id) FROM tickets", Long.class);
+        long adjunto = bd.queryForObject("SELECT id FROM ticket_adjuntos WHERE ticket_id = ?", Long.class, ticket);
+        long otro = ticketDe(tecnico1);
+
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).header("Authorization", reportante))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mvc.perform(get(API + "/" + otro + "/adjuntos/" + adjunto).header("Authorization", tecnico1)).andExpect(status().isNotFound());
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).header("Authorization", usuarioCon("soporte.tickets.crear")))
+                .andExpect(status().isForbidden());
+        // Quien reporta no abre tickets ajenos
+        mvc.perform(get(API + "/" + otro).header("Authorization", reportante)).andExpect(status().isForbidden());
+
+        // Un adjunto viejo de v1 con un tipo cualquiera se descarga, no se muestra
+        bd.update("UPDATE ticket_adjuntos SET mime = 'text/html' WHERE id = ?", adjunto);
+        mvc.perform(get(API + "/" + ticket + "/adjuntos/" + adjunto).header("Authorization", reportante))
+                .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+    }
+
+    @Test
+    void quienReportoConfirmaOReabreConMotivo() throws Exception {
+        long ticket = ticketDe(reportante);
+        accion(tecnico1, ticket, "tomar", "{}");
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"solucion\":\"Se cambió la batería\"}");
+
+        // Resuelto: quien reportó ya no comenta; confirma o reabre
+        comentar(reportante, ticket, "{\"cuerpo\":\"Gracias\"}").andExpect(status().isForbidden());
+        accion(tecnico1, ticket, "confirmar", "{}").andExpect(status().isForbidden());
+        accion(reportante, ticket, "reabrir", "{\"motivo\":\"no\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo[0]").value("Cuéntanos con un poco más de detalle qué sigue fallando."));
+
+        accion(reportante, ticket, "reabrir", "{\"motivo\":\"Se volvió a apagar\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("en_progreso"))
+                .andExpect(jsonPath("$.ticket.solucion").value("Se cambió la batería"))
+                .andExpect(jsonPath("$.comentarios[0].cuerpo").value("[Ticket reabierto] Se volvió a apagar"));
+        assertThat(bd.queryForObject("SELECT resuelto_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket)).isNull();
+        assertThat(avisos(tecnico1, "reabierto")).isEqualTo(1);
+
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\"}").andExpect(status().isOk());
+        accion(reportante, ticket, "confirmar", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("cerrado"))
+                .andExpect(jsonPath("$.puede.reabrir").value(true));
+        assertThat(avisos(tecnico1, "confirmado")).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT cerrado_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket)).isNotNull();
+    }
+
+    @Test
+    void quienRepartAsignaYValidaQueSeaUnTecnicoActivo() throws Exception {
+        long ticket = ticketDe(reportante);
+
+        accion(tecnico1, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isForbidden());
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(reportante))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.asignadoId[0]").value("Solo se puede asignar a un técnico activo de TI."));
+        accion(jefe, ticket, "asignar", "{}").andExpect(status().isUnprocessableContent());
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico2))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.asignado").value("Usuario de prueba 3"));
+        assertThat(avisos(tecnico2, "asignado")).isEqualTo(1);
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":null}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.asignadoId").doesNotExist());
+
+        // Vincular y desvincular un equipo queda en el historial
+        long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0009', 'ASIGNADO') RETURNING id", Long.class);
+        gestionar(jefe, ticket, "{\"equipoId\":%d}".formatted(equipo)).andExpect(jsonPath("$.ticket.equipo.etiqueta").value("OSFLAP0009"));
+        gestionar(jefe, ticket, "{\"equipoId\":null}").andExpect(jsonPath("$.ticket.equipo").doesNotExist());
+        assertThat(bd.queryForList("SELECT valor_nuevo FROM ticket_historial WHERE ticket_id = ? AND campo = 'equipo' ORDER BY id", String.class, ticket))
+                .containsExactly("OSFLAP0009", null);
+        mvc.perform(get(API + "/equipos").param("q", "lap0").header("Authorization", tecnico1)).andExpect(jsonPath("$[0].etiqueta").value("OSFLAP0009"));
+        mvc.perform(get(API + "/equipos").param("q", "lap0").header("Authorization", reportante)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void laBandejaFiltraPorVisibilidadBusquedaYVista() throws Exception {
+        long mio = ticketDe(reportante);
+        long ajeno = ticketDe(tecnico2);
+        crear(reportante, "{\"categoriaId\":%d,\"titulo\":\"Error en guía\",\"descripcion\":\"No genera la guía de remisión.\"}".formatted(siga));
+        accion(tecnico1, ajeno, "tomar", "{}");
+
+        // Quien reporta solo ve los suyos; primero el de prioridad alta
+        mvc.perform(get(API).header("Authorization", reportante))
+                .andExpect(jsonPath("$.tickets.total").value(2))
+                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("SA-00001"))
+                .andExpect(jsonPath("$.esTi").value(false))
+                .andExpect(jsonPath("$.resumen.activos").value(2))
+                .andExpect(jsonPath("$.resumen.vencidos").doesNotExist());
+
+        mvc.perform(get(API).param("busqueda", "tk-2").header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.tickets.total").value(1))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(ajeno));
+        mvc.perform(get(API).param("busqueda", "1").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(2));
+        mvc.perform(get(API).param("busqueda", "guía").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
+        mvc.perform(get(API).param("vista", "asignados").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
+        mvc.perform(get(API).param("vista", "sin_asignar").param("grupo", "soporte").header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(mio));
+        mvc.perform(get(API).param("estado", "en_progreso,resuelto").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
+
+        // Vencido: plazo pasado y reloj corriendo
+        bd.update("UPDATE tickets SET vence_resolucion_at = now() - interval '1 hour' WHERE id = ?", mio);
+        mvc.perform(get(API).param("vista", "vencidos").header("Authorization", jefe))
+                .andExpect(jsonPath("$.tickets.total").value(1))
+                .andExpect(jsonPath("$.tickets.datos[0].sla.estado").value("vencida"))
+                .andExpect(jsonPath("$.resumen.vencidos").value(1))
+                .andExpect(jsonPath("$.resumen.sinAsignar").value(2))
+                .andExpect(jsonPath("$.tecnicos.length()").value(3));
+
+        mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+    }
+}

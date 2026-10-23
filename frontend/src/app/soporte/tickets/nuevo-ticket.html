@@ -1,0 +1,220 @@
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+  <div class="flex items-start gap-3">
+    <a hlmBtn variant="outline" size="icon" routerLink="/soporte/tickets" class="mt-1 shrink-0" aria-label="Volver a tickets">
+      <ng-icon name="lucideArrowLeft" size="16" />
+    </a>
+    <div>
+      <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+      <h1 class="text-2xl font-bold tracking-tight">Nuevo ticket</h1>
+      <p class="text-sm text-muted-foreground">Cuéntanos qué pasa y el equipo de TI se encargará.</p>
+    </div>
+  </div>
+
+  <div class="grid items-start gap-5 lg:grid-cols-[1fr_18rem]">
+    <form class="flex min-w-0 flex-col gap-5" (ngSubmit)="enviar()">
+      <!-- 1. Tipo y categoría -->
+      <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
+          <div>
+            <h2 class="text-sm font-semibold">¿Con qué necesitas ayuda?</h2>
+            <p class="text-xs text-muted-foreground">Elige el tipo y la categoría que mejor describa tu problema.</p>
+          </div>
+        </header>
+        <div class="space-y-5 p-5">
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (g of grupos; track g.valor) {
+              <button
+                type="button"
+                class="flex items-start gap-3 rounded-xl border bg-background p-4 text-left transition"
+                [class]="grupo() === g.valor ? 'border-primary bg-primary/[0.04] ring-2 ring-primary/20' : 'hover:border-primary/40 hover:bg-muted/40'"
+                [attr.aria-pressed]="grupo() === g.valor"
+                (click)="elegirGrupo(g.valor)"
+              >
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <ng-icon [name]="g.valor === 'soporte' ? 'lucideWrench' : 'lucideLayoutGrid'" size="20" />
+                </span>
+                <span>
+                  <span class="block text-sm font-semibold">{{ g.etiqueta }}</span>
+                  <span class="block text-xs text-muted-foreground">{{ g.descripcion }}</span>
+                </span>
+              </button>
+            }
+          </div>
+
+          <div class="space-y-2">
+            <span hlmLabel>Categoría</span>
+            <div class="grid gap-2 sm:grid-cols-2">
+              @for (c of categoriasDelGrupo(); track c.id) {
+                <button
+                  type="button"
+                  class="flex items-start gap-3 rounded-xl border bg-background p-3 text-left transition"
+                  [class]="categoriaId() === c.id ? 'border-primary bg-primary/[0.04] ring-2 ring-primary/20' : 'hover:border-primary/40 hover:bg-muted/40'"
+                  [attr.aria-pressed]="categoriaId() === c.id"
+                  (click)="categoriaId.set(c.id)"
+                >
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><nx-icono-categoria [icono]="c.icono" /></span>
+                  <span>
+                    <span class="block text-sm font-medium">{{ c.nombre }}</span>
+                    @if (c.descripcion) {
+                      <span class="block text-xs text-muted-foreground">{{ c.descripcion }}</span>
+                    }
+                  </span>
+                </button>
+              } @empty {
+                <p class="text-sm text-muted-foreground">No hay categorías activas para este tipo.</p>
+              }
+            </div>
+            @if (error('categoriaId')) {
+              <p class="text-sm text-destructive">{{ error('categoriaId') }}</p>
+            }
+          </div>
+
+          <!-- Preguntas propias de la categoría -->
+          @if (categoria()?.pregunta === 'modulo_siga') {
+            <div class="grid gap-4 rounded-xl border border-dashed bg-muted/20 p-4 sm:grid-cols-2">
+              <div class="grid gap-1.5">
+                <label hlmLabel for="moduloSigaId">Módulo de SIGA</label>
+                <select id="moduloSigaId" name="moduloSigaId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="moduloSigaId">
+                  <option [ngValue]="null">No estoy seguro</option>
+                  @for (m of opciones()?.modulosSiga ?? []; track m.id) {
+                    <option [ngValue]="m.id">{{ m.nombre }}</option>
+                  }
+                </select>
+                @if (error('moduloSigaId')) {
+                  <p class="text-sm text-destructive">{{ error('moduloSigaId') }}</p>
+                }
+              </div>
+              <div class="grid gap-1.5">
+                <label hlmLabel for="actualizacionSiga">¿Es un pedido de actualización?</label>
+                <select id="actualizacionSiga" name="actualizacionSiga" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="actualizacionSiga">
+                  <option value="">No, es otro problema</option>
+                  @for (a of actualizaciones; track a.valor) {
+                    <option [value]="a.valor">{{ a.etiqueta }}</option>
+                  }
+                </select>
+                @if (error('actualizacionSiga')) {
+                  <p class="text-sm text-destructive">{{ error('actualizacionSiga') }}</p>
+                }
+              </div>
+            </div>
+          }
+          @if (categoria()?.pregunta === 'aplicacion') {
+            <div class="grid gap-1.5 rounded-xl border border-dashed bg-muted/20 p-4">
+              <label hlmLabel for="aplicacionInternaId">Aplicación</label>
+              <select id="aplicacionInternaId" name="aplicacionInternaId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="aplicacionInternaId">
+                <option [ngValue]="null">Elige la aplicación</option>
+                @for (a of opciones()?.aplicaciones ?? []; track a.id) {
+                  <option [ngValue]="a.id">{{ a.nombre }}{{ a.descripcion ? ' · ' + a.descripcion : '' }}</option>
+                }
+              </select>
+              @if (error('aplicacionInternaId')) {
+                <p class="text-sm text-destructive">{{ error('aplicacionInternaId') }}</p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- 2. Detalle -->
+      <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">2</span>
+          <div>
+            <h2 class="text-sm font-semibold">Cuéntanos qué pasa</h2>
+            <p class="text-xs text-muted-foreground">Mientras más detalle, más rápido lo resolvemos.</p>
+          </div>
+        </header>
+        <div class="space-y-5 p-5">
+          <div class="grid gap-1.5">
+            <label hlmLabel for="titulo">Título</label>
+            <input hlmInput id="titulo" name="titulo" maxlength="200" class="w-full" placeholder="Ej.: La impresora del segundo piso no imprime" [(ngModel)]="titulo" />
+            <div class="flex justify-between">
+              <p class="text-sm text-destructive">{{ error('titulo') ?? '' }}</p>
+              <span class="text-xs text-muted-foreground tabular-nums">{{ titulo.length }}/200</span>
+            </div>
+          </div>
+          <div class="grid gap-1.5">
+            <label hlmLabel for="descripcion">Descripción</label>
+            <textarea
+              hlmTextarea
+              id="descripcion"
+              name="descripcion"
+              rows="6"
+              maxlength="10000"
+              class="w-full"
+              placeholder="¿Qué pasa? ¿Desde cuándo? ¿Aparece algún mensaje de error?"
+              [(ngModel)]="descripcion"
+            ></textarea>
+            @if (error('descripcion')) {
+              <p class="text-sm text-destructive">{{ error('descripcion') }}</p>
+            }
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-1.5">
+              <label hlmLabel for="sedeId">Sede</label>
+              <select id="sedeId" name="sedeId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="sedeId">
+                <option [ngValue]="null">Elige tu sede</option>
+                @for (s of opciones()?.sedes ?? []; track s.id) {
+                  <option [ngValue]="s.id">{{ s.nombre }}</option>
+                }
+              </select>
+              @if (error('sedeId')) {
+                <p class="text-sm text-destructive">{{ error('sedeId') }}</p>
+              }
+            </div>
+            @if ((opciones()?.misEquipos ?? []).length > 0) {
+              <div class="grid gap-1.5">
+                <label hlmLabel for="equipoId">Equipo (opcional)</label>
+                <select id="equipoId" name="equipoId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="equipoId">
+                  <option [ngValue]="null">No es sobre un equipo</option>
+                  @for (e of opciones()?.misEquipos ?? []; track e.id) {
+                    <option [ngValue]="e.id">{{ e.etiqueta }}{{ e.descripcion ? ' · ' + e.descripcion : '' }}</option>
+                  }
+                </select>
+                @if (error('equipoId')) {
+                  <p class="text-sm text-destructive">{{ error('equipoId') }}</p>
+                }
+              </div>
+            }
+          </div>
+          <div class="grid gap-1.5">
+            <span hlmLabel>Archivos adjuntos</span>
+            <nx-selector-adjuntos [(archivos)]="adjuntos" [limites]="opciones()?.limitesAdjuntos ?? null" [error]="errorAdjuntos()" />
+          </div>
+        </div>
+      </section>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <a hlmBtn variant="ghost" routerLink="/soporte/tickets">Cancelar</a>
+        <button hlmBtn type="submit" size="lg" [disabled]="guardando() || !categoriaId()">
+          <ng-icon name="lucideSend" size="16" class="mr-1.5" />
+          {{ guardando() ? 'Enviando…' : 'Enviar ticket' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Guía lateral -->
+    <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+      <div class="rounded-xl border bg-card p-5 shadow-xs">
+        <h2 class="text-sm font-semibold">¿Qué pasa después?</h2>
+        <ol class="mt-3 space-y-3">
+          @for (paso of pasos; track paso; let i = $index) {
+            <li class="flex gap-3 text-sm">
+              <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{{ i + 1 }}</span>
+              <span class="text-muted-foreground">{{ paso }}</span>
+            </li>
+          }
+        </ol>
+      </div>
+      <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/20">
+        <h2 class="flex items-center gap-2 text-sm font-semibold"><ng-icon name="lucideLightbulb" size="16" class="text-amber-500" /> Para un buen reporte</h2>
+        <ul class="mt-3 space-y-2">
+          @for (consejo of consejos; track consejo) {
+            <li class="flex gap-2 text-sm text-muted-foreground"><span class="mt-2 size-1 shrink-0 rounded-full bg-amber-500"></span>{{ consejo }}</li>
+          }
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>

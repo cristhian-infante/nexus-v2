@@ -1,0 +1,312 @@
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideAlarmClock, lucideCircleCheckBig, lucideInbox, lucideMessageSquare, lucidePlus, lucideUserCheck, lucideUserX } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
+import { ListadoServidor } from '../../compartido/listado';
+import { Paginacion } from '../../compartido/paginacion';
+import { ApiService, Pagina } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { EstadoTicketInsignia, IconoCategoria, PlazoTicket, PrioridadTicketInsignia } from './piezas';
+import { API_TICKETS, Bandeja, Contadores, ESTADOS, GRUPOS, PRIORIDADES, Tecnico, TicketResumen, fechaHora, haceCuanto } from './tickets.modelo';
+
+interface TarjetaBandeja {
+  clave: string;
+  titulo: string;
+  ayuda: string;
+  valor: number;
+  icono: string;
+  color: string;
+  vista: string | null;
+  estados: string[];
+}
+
+/** Cada cuánto se actualiza la bandeja (en v1 llegaba en vivo por Reverb) */
+const ACTUALIZAR_CADA_MS = 60_000;
+
+/**
+ * Bandeja de tickets (Index de v1). TI (ver-todos) ve todos con sus bandejas de atención; el resto,
+ * solo los suyos. Se actualiza sola cada minuto.
+ */
+@Component({
+  selector: 'nx-tickets',
+  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria],
+  providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare })],
+  template: `
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+          <h1 class="text-2xl font-bold tracking-tight">{{ esTi() ? 'Bandeja de tickets' : 'Mis tickets' }}</h1>
+          <p class="text-sm text-muted-foreground">
+            {{ esTi() ? 'Solicitudes de soporte técnico, SIGA y aplicaciones de toda la empresa.' : 'Reporta un problema y sigue su atención en un solo lugar.' }}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="mr-2 text-xs text-muted-foreground" title="La bandeja se actualiza cada minuto">Actualizado {{ actualizado() }}</span>
+          @if (hayBandeja()) {
+            <button hlmBtn variant="ghost" size="sm" (click)="elegir(null)">Ver todos</button>
+          }
+          @if (puedeCrear()) {
+            <a hlmBtn routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" class="mr-1.5" />Nuevo ticket</a>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3" [class]="esTi() ? 'sm:grid-cols-3 xl:grid-cols-5' : 'lg:max-w-2xl'">
+        @for (tarjeta of tarjetas(); track tarjeta.clave) {
+          <button
+            type="button"
+            class="flex items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition"
+            [class]="esActiva(tarjeta) ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
+            (click)="elegir(esActiva(tarjeta) ? null : tarjeta)"
+          >
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="tarjeta.color"><ng-icon [name]="tarjeta.icono" size="20" /></span>
+            <span class="min-w-0">
+              <span class="flex items-baseline gap-2">
+                <span class="text-2xl leading-none font-bold tabular-nums">{{ tarjeta.valor }}</span>
+                <span class="truncate text-sm font-medium">{{ tarjeta.titulo }}</span>
+              </span>
+              <span class="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{{ tarjeta.ayuda }}</span>
+            </span>
+          </button>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          hlmInput
+          class="w-full max-w-sm"
+          [placeholder]="esTi() ? 'Buscar por código (TK-12), título o solicitante…' : 'Buscar por código o título…'"
+          [value]="listado.busqueda()"
+          (input)="listado.buscar($any($event.target).value)"
+        />
+        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
+        <nx-filtro-multiple titulo="Prioridad" [opciones]="opcionesPrioridad" [(seleccion)]="prioridades" />
+        @if (esTi()) {
+          <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesGrupo" [(seleccion)]="grupos" />
+        }
+      </div>
+
+      <div hlmTableContainer class="rounded-lg border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Ticket</th>
+              <th hlmTh>Estado</th>
+              <th hlmTh>Prioridad</th>
+              @if (esTi()) {
+                <th hlmTh>Solicitante</th>
+              }
+              <th hlmTh>Responsable</th>
+              <th hlmTh>Última actividad</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (t of listado.filas(); track t.id) {
+              <tr hlmTr>
+                <td hlmTd class="max-w-md">
+                  <a class="group flex items-start gap-2" [routerLink]="['/soporte/tickets', t.id]">
+                    <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <nx-icono-categoria [icono]="t.categoriaIcono" />
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block truncate font-medium group-hover:underline">{{ t.titulo }}</span>
+                      <span class="block text-xs text-muted-foreground">
+                        <span class="font-mono">{{ t.codigo }}</span> · {{ t.categoria ?? 'Sin categoría' }}
+                        @if (t.respuestas > 0) {
+                          · <ng-icon name="lucideMessageSquare" size="12" class="align-middle" /> {{ t.respuestas }}
+                        }
+                      </span>
+                    </span>
+                  </a>
+                </td>
+                <td hlmTd>
+                  <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
+                  <div class="mt-1"><nx-plazo-ticket [sla]="t.sla" /></div>
+                </td>
+                <td hlmTd><nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" /></td>
+                @if (esTi()) {
+                  <td hlmTd>
+                    <div class="text-sm">{{ t.creador ?? '—' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ t.sede ?? '' }}</div>
+                  </td>
+                }
+                <td hlmTd>
+                  @if (puedeRepartir() && t.estado !== 'cerrado') {
+                    <select
+                      class="h-8 max-w-48 rounded-md border bg-background px-2 text-xs"
+                      [value]="t.asignadoId ?? ''"
+                      [attr.aria-label]="'Responsable de ' + t.codigo"
+                      (change)="asignar(t, $any($event.target).value)"
+                    >
+                      <option value="">Sin asignar</option>
+                      @for (tecnico of tecnicos(); track tecnico.id) {
+                        <option [value]="tecnico.id">{{ tecnico.name }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="text-sm" [class.text-muted-foreground]="!t.asignado">{{ t.asignado ?? 'Sin asignar' }}</span>
+                  }
+                </td>
+                <td hlmTd class="text-xs whitespace-nowrap text-muted-foreground" [title]="fecha(t.actualizadoEn)">{{ hace(t.actualizadoEn) }}</td>
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td hlmTd [attr.colspan]="esTi() ? 6 : 5" class="py-10 text-center text-muted-foreground">
+                  {{ listado.cargando() ? 'Cargando…' : esTi() ? 'No hay tickets con estos filtros' : 'Aún no has reportado ningún problema' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+    </div>
+  `,
+})
+export class Tickets implements OnInit, OnDestroy {
+  private readonly http = inject(ApiService);
+
+  readonly esTi = signal(false);
+  readonly puedeRepartir = signal(false);
+  readonly puedeCrear = signal(false);
+  readonly tecnicos = signal<Tecnico[]>([]);
+  readonly resumen = signal<Contadores | null>(null);
+  readonly ultimaCarga = signal<number | null>(null);
+  readonly reloj = signal(Date.now());
+
+  // Filtros (multiselección) y bandeja elegida en las tarjetas
+  readonly estados = signal<string[]>([]);
+  readonly prioridades = signal<string[]>([]);
+  readonly grupos = signal<string[]>([]);
+  readonly vista = signal<string | null>(null);
+
+  readonly opcionesEstado: OpcionFiltro[] = [{ valor: 'activos', etiqueta: 'En atención (todos)' }, ...ESTADOS.map((e) => ({ valor: e.valor, etiqueta: e.etiqueta }))];
+  readonly opcionesPrioridad: OpcionFiltro[] = PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.etiqueta }));
+  readonly opcionesGrupo: OpcionFiltro[] = GRUPOS.map((g) => ({ valor: g.valor, etiqueta: g.etiqueta }));
+  protected readonly fecha = fechaHora;
+
+  readonly listado: ListadoServidor<TicketResumen> = new ListadoServidor<TicketResumen>(async (busqueda, pagina) => {
+    const bandeja = await this.http.get<Bandeja>(API_TICKETS, {
+      busqueda,
+      pagina,
+      estado: this.estados().join(','),
+      prioridad: this.prioridades().join(','),
+      grupo: this.grupos().join(','),
+      vista: this.vista(),
+    });
+    this.esTi.set(bandeja.esTi);
+    this.puedeRepartir.set(bandeja.puedeRepartir);
+    this.puedeCrear.set(bandeja.puedeCrear);
+    this.tecnicos.set(bandeja.tecnicos);
+    this.resumen.set(bandeja.resumen);
+    this.ultimaCarga.set(Date.now());
+
+    return bandeja.tickets as Pagina<TicketResumen>;
+  });
+
+  readonly tarjetas = computed<TarjetaBandeja[]>(() => {
+    const r = this.resumen();
+    const esTi = this.esTi();
+    const tarjetas: TarjetaBandeja[] = [
+      {
+        clave: 'activos',
+        titulo: 'En atención',
+        ayuda: esTi ? 'Todos los tickets abiertos' : 'Tus tickets abiertos',
+        valor: r?.activos ?? 0,
+        icono: 'lucideInbox',
+        color: 'text-sky-600 bg-sky-500/10',
+        vista: null,
+        estados: ['activos'],
+      },
+    ];
+    if (esTi) {
+      tarjetas.push(
+        { clave: 'asignados', titulo: 'Asignados a mí', ayuda: 'Pendientes de tu atención', valor: r?.asignados ?? 0, icono: 'lucideUserCheck', color: 'text-indigo-600 bg-indigo-500/10', vista: 'asignados', estados: ['activos'] },
+        { clave: 'sin_asignar', titulo: 'Sin asignar', ayuda: 'Esperan un responsable', valor: r?.sinAsignar ?? 0, icono: 'lucideUserX', color: 'text-amber-600 bg-amber-500/10', vista: 'sin_asignar', estados: [] },
+        { clave: 'vencidos', titulo: 'Vencidos', ayuda: 'Pasaron su plazo de resolución', valor: r?.vencidos ?? 0, icono: 'lucideAlarmClock', color: 'text-red-600 bg-red-500/10', vista: 'vencidos', estados: [] },
+      );
+    }
+    tarjetas.push({
+      clave: 'por_confirmar',
+      titulo: 'Por confirmar',
+      ayuda: 'Resueltos que esperan tu visto bueno',
+      valor: r?.resueltosPorConfirmar ?? 0,
+      icono: 'lucideCircleCheckBig',
+      color: 'text-emerald-600 bg-emerald-500/10',
+      vista: 'reportados',
+      estados: ['resuelto'],
+    });
+
+    return tarjetas;
+  });
+
+  readonly hayBandeja = computed(() => this.tarjetas().some((t) => this.esActiva(t)));
+
+  readonly actualizado = computed(() => {
+    const carga = this.ultimaCarga();
+    this.reloj();
+
+    return carga ? haceCuanto(new Date(carga).toISOString()) : '…';
+  });
+
+  private temporizador?: ReturnType<typeof setInterval>;
+
+  constructor() {
+    // Cualquier cambio de filtro o bandeja vuelve a la página 1
+    effect(() => {
+      this.estados();
+      this.prioridades();
+      this.grupos();
+      this.vista();
+      untracked(() => this.listado.cargar(1).catch((error) => avisos.error(error)));
+    });
+  }
+
+  ngOnInit(): void {
+    this.temporizador = setInterval(() => {
+      this.reloj.set(Date.now());
+      if (document.visibilityState === 'visible') {
+        this.listado.cargar().catch(() => undefined);
+      }
+    }, ACTUALIZAR_CADA_MS);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.temporizador);
+  }
+
+  hace(iso: string): string {
+    this.reloj();
+
+    return haceCuanto(iso);
+  }
+
+  esActiva(tarjeta: TarjetaBandeja): boolean {
+    const mismos = [...this.estados()].sort().join(',') === [...tarjeta.estados].sort().join(',');
+
+    return this.vista() === tarjeta.vista && mismos;
+  }
+
+  /** Una tarjeta fija la vista y el estado; null vuelve a "todos" */
+  elegir(tarjeta: TarjetaBandeja | null): void {
+    this.vista.set(tarjeta?.vista ?? null);
+    this.estados.set(tarjeta ? [...tarjeta.estados] : []);
+  }
+
+  async asignar(ticket: TicketResumen, valor: string): Promise<void> {
+    const asignadoId = valor ? Number(valor) : null;
+    try {
+      await this.http.post(`${API_TICKETS}/${ticket.id}/asignar`, { asignadoId });
+      const tecnico = this.tecnicos().find((t) => t.id === asignadoId);
+      avisos.exito(tecnico ? `${ticket.codigo} asignado a ${tecnico.name}.` : `Se quitó el responsable de ${ticket.codigo}.`);
+    } catch (error) {
+      avisos.error(error);
+    }
+    await this.listado.cargar();
+  }
+}
