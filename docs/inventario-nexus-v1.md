@@ -1190,17 +1190,17 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/operaciones/compras` | `operaciones.compras.index` | `Operaciones\CompraController@index` | auth+verified+password.changed; `permission:operaciones.compras.ver` |
-| [ ] | POST | `/operaciones/compras` | `operaciones.compras.store` | `Operaciones\CompraController@store` | auth+verified+password.changed; `permission:operaciones.compras.crear` |
-| [ ] | GET | `/operaciones/compras/create` | `operaciones.compras.create` | `Operaciones\CompraController@create` | auth+verified+password.changed; `permission:operaciones.compras.crear` |
-| [ ] | GET | `/operaciones/compras/papelera` | `operaciones.compras.trashed` | `Operaciones\CompraController@trashed` | auth+verified+password.changed; `permission:operaciones.compras.ver-papelera` |
-| [ ] | GET | `/operaciones/compras/{compra}` | `operaciones.compras.show` | `Operaciones\CompraController@show` | auth+verified+password.changed; `permission:operaciones.compras.ver-detalles` |
-| [ ] | PUT/PATCH | `/operaciones/compras/{compra}` | `operaciones.compras.update` | `Operaciones\CompraController@update` | auth+verified+password.changed; `permission:operaciones.compras.editar` |
-| [ ] | DELETE | `/operaciones/compras/{compra}` | `operaciones.compras.destroy` | `Operaciones\CompraController@destroy` | auth+verified+password.changed; `permission:operaciones.compras.eliminar` |
-| [ ] | GET | `/operaciones/compras/{compra}/edit` | `operaciones.compras.edit` | `Operaciones\CompraController@edit` | auth+verified+password.changed; `permission:operaciones.compras.editar` |
-| [ ] | DELETE | `/operaciones/compras/{compra}/force-delete` | `operaciones.compras.force-delete` | `Operaciones\CompraController@forceDelete` | auth+verified+password.changed; `permission:operaciones.compras.eliminar-definitivo` |
-| [ ] | POST | `/operaciones/compras/{compra}/restore` | `operaciones.compras.restore` | `Operaciones\CompraController@restore` | auth+verified+password.changed; `permission:operaciones.compras.restaurar` |
-| [ ] | POST | `/operaciones/tipo-cambio/quick-store` | `operaciones.tipoCambio.quickStore` | `Operaciones\TipoCambioController@quickStore` | auth+verified+password.changed |
+| [x] | GET | `/operaciones/compras` | `operaciones.compras.index` | `Operaciones\CompraController@index` | auth+verified+password.changed; `permission:operaciones.compras.ver` |
+| [x] | POST | `/operaciones/compras` | `operaciones.compras.store` | `Operaciones\CompraController@store` | auth+verified+password.changed; `permission:operaciones.compras.crear` |
+| [x] | GET | `/operaciones/compras/create` | `operaciones.compras.create` | `Operaciones\CompraController@create` | auth+verified+password.changed; `permission:operaciones.compras.crear` |
+| [x] | GET | `/operaciones/compras/papelera` | `operaciones.compras.trashed` | `Operaciones\CompraController@trashed` | auth+verified+password.changed; `permission:operaciones.compras.ver-papelera` |
+| [x] | GET | `/operaciones/compras/{compra}` | `operaciones.compras.show` | `Operaciones\CompraController@show` | auth+verified+password.changed; `permission:operaciones.compras.ver-detalles` |
+| [x] | PUT/PATCH | `/operaciones/compras/{compra}` | `operaciones.compras.update` | `Operaciones\CompraController@update` | auth+verified+password.changed; `permission:operaciones.compras.editar` |
+| [x] | DELETE | `/operaciones/compras/{compra}` | `operaciones.compras.destroy` | `Operaciones\CompraController@destroy` | auth+verified+password.changed; `permission:operaciones.compras.eliminar` |
+| [x] | GET | `/operaciones/compras/{compra}/edit` | `operaciones.compras.edit` | `Operaciones\CompraController@edit` | auth+verified+password.changed; `permission:operaciones.compras.editar` |
+| [x] | DELETE | `/operaciones/compras/{compra}/force-delete` | `operaciones.compras.force-delete` | `Operaciones\CompraController@forceDelete` | auth+verified+password.changed; `permission:operaciones.compras.eliminar-definitivo` |
+| [x] | POST | `/operaciones/compras/{compra}/restore` | `operaciones.compras.restore` | `Operaciones\CompraController@restore` | auth+verified+password.changed; `permission:operaciones.compras.restaurar` |
+| [x] | POST | `/operaciones/tipo-cambio/quick-store` | `operaciones.tipoCambio.quickStore` | `Operaciones\TipoCambioController@quickStore` | auth+verified+password.changed |
 
 #### Pantallas
 - **Index**:
@@ -1228,7 +1228,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - **Papelera**.
 
 #### Reglas de negocio
-- [ ] Validación:
+- [x] Validación:
   - numero_documento: required, unique (ignora el propio al editar).
   - fecha_compra: required.
   - proveedor: required, ≤ 255.
@@ -1239,27 +1239,27 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - tipo_cambio_id: opcional; no se exige ni con USD.
   - `documentos.*`: URL ≤ 2048.
   - `items`: mínimo 1, cada uno con equipo_id y empresa_id required, precios ≥ 0 y garantia_meses entero ≥ 0.
-- [ ] `total = subtotal + igv`, siempre calculado en el servidor. **El IGV no se calcula** y no se convierte moneda.
-- [ ] Cada ítem necesita un precio > 0 en el campo que corresponde. Si falta, el error va en `items.{i}.{campo}`:
+- [x] `total = subtotal + igv`, siempre calculado en el servidor. **El IGV no se calcula** y no se convierte moneda.
+- [x] Cada ítem necesita un precio > 0 en el campo que corresponde. Si falta, el error va en `items.{i}.{campo}`:
   - ALQUILER + USD: `precio_alquiler_dolares`.
   - ALQUILER + PEN: `precio_alquiler_soles`.
   - COMPRA + USD: `precio_compra_dolares`.
   - COMPRA + PEN: `precio_compra_soles`.
-- [ ] La suma de esos precios no puede superar el total: "La suma de los items (x) excede el total de la compra (y)." Si el total es 0, cualquier ítem lo excede.
-- [ ] Alquiler y compra solo se diferencian por la columna de precio que usan.
-- [ ] `compra_items` tiene UNIQUE `(compra_id, equipo_id)`. Que un equipo no esté en dos compras **solo lo controla la UI** (verificar). El estado del equipo no cambia.
-- [ ] Al editar se borran y recrean todos los ítems.
-- [ ] Documentos: son **URLs externas**. Se borran y se reinsertan con trim, sin vacíos ni duplicados.
-- [ ] Papelera:
+- [x] La suma de esos precios no puede superar el total: "La suma de los items (x) excede el total de la compra (y)." Si el total es 0, cualquier ítem lo excede.
+- [x] Alquiler y compra solo se diferencian por la columna de precio que usan.
+- [x] `compra_items` tiene UNIQUE `(compra_id, equipo_id)`. Que un equipo no esté en dos compras **solo lo controla la UI** (verificar). El estado del equipo no cambia.
+- [x] Al editar se borran y recrean todos los ítems.
+- [x] Documentos: son **URLs externas**. Se borran y se reinsertan con trim, sin vacíos ni duplicados.
+- [x] Papelera:
   - Eliminar es soft delete con `eliminado_por`; restaurar lo limpia.
   - El borrado definitivo, en una transacción, elimina ítems, documentos y la compra.
-- [ ] **Tipo de cambio rápido** (`POST operaciones/tipo-cambio/quick-store`, JSON, sin permiso propio; verificar):
+- [x] **Tipo de cambio rápido** (`POST operaciones/tipo-cambio/quick-store`, JSON, sin permiso propio; verificar):
   - fecha: required, sin otro TC activo en esa fecha ("Ya existe un tipo de cambio activo para esta fecha.").
   - compra ≥ 0.
   - venta ≥ compra ("El valor de venta debe ser mayor o igual al de compra.").
   - Responde 201 `{success, data{id, label:"C: x / V: y"}}`.
   - `creado_por` no se guarda porque no está en fillable.
-- [ ] El modelo `Proveedor` (tabla `proveedores`) existe, pero **no hay migración** y las compras no lo usan (verificar).
+- [x] El modelo `Proveedor` (tabla `proveedores`) existe, pero **no hay migración** y las compras no lo usan (verificar).
 
 #### Notificaciones
 - Ninguna. Solo toasts: "Compra registrada.", "Compra actualizada.", "Compra enviada a la papelera.".

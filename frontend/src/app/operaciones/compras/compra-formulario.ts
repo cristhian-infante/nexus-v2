@@ -1,0 +1,220 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { API_COMPRAS, simboloMoneda } from './compras';
+
+type CampoPrecio = 'precioCompraSoles' | 'precioCompraDolares' | 'precioAlquilerSoles' | 'precioAlquilerDolares';
+
+interface ItemCompra {
+  equipoId: number;
+  etiqueta: string;
+  descripcion: string | null;
+  modeloId: number | null;
+  empresaId: number | null;
+  precioCompraSoles: number | null;
+  precioCompraDolares: number | null;
+  precioAlquilerSoles: number | null;
+  precioAlquilerDolares: number | null;
+  garantiaMeses: number | null;
+  observaciones: string;
+}
+
+interface EquipoComprable {
+  id: number;
+  etiqueta: string;
+  descripcion: string | null;
+  numeroSerie: string | null;
+  empresaId: number | null;
+  modeloId: number | null;
+}
+
+/** La columna de precio de cada ítem según el tipo y la moneda (como el servidor y v1) */
+export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
+  return `${tipo === 'ALQUILER' ? 'precioAlquiler' : 'precioCompra'}${moneda === 'USD' ? 'Dolares' : 'Soles'}` as CampoPrecio;
+}
+
+/** Alta y edición de una compra o alquiler (create/edit de v1), con sus equipos, montos y documentos. */
+@Component({
+  selector: 'nx-compra-formulario',
+  imports: [DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  templateUrl: './compra-formulario.html',
+})
+export class CompraFormulario implements OnInit {
+  /** Con id es edición (/operaciones/compras/:id/editar) */
+  readonly id = input<string>();
+
+  private readonly http = inject(ApiService);
+  private readonly router = inject(Router);
+  protected readonly simbolo = simboloMoneda;
+
+  numeroDocumento = '';
+  fechaCompra = new Date().toISOString().slice(0, 10);
+  proveedor = '';
+  proveedorContacto = '';
+  proveedorTelefono = '';
+  readonly tipoCompra = signal('COMPRA');
+  readonly moneda = signal('PEN');
+  readonly subtotal = signal<number | null>(null);
+  readonly igv = signal<number | null>(null);
+  tipoCambioId: number | null = null;
+  condicionesGarantia = '';
+  readonly documentos = signal<string[]>(['']);
+  readonly items = signal<ItemCompra[]>([]);
+
+  readonly empresas = signal<{ id: number; nombre: string }[]>([]);
+  readonly tiposCambio = signal<{ id: number; fecha: string; etiqueta: string }[]>([]);
+  readonly encontrados = signal<EquipoComprable[]>([]);
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+  nuevoTc = { fecha: new Date().toISOString().slice(0, 10), compra: null as number | null, venta: null as number | null };
+  readonly creandoTc = signal(false);
+  private espera?: ReturnType<typeof setTimeout>;
+
+  readonly campo = computed(() => campoDePrecio(this.tipoCompra(), this.moneda()));
+  readonly total = computed(() => Number(this.subtotal() ?? 0) + Number(this.igv() ?? 0));
+  readonly sumaItems = computed(() => this.items().reduce((suma, item) => suma + Number(item[this.campo()] ?? 0), 0));
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const [empresas, tiposCambio] = await Promise.all([
+        this.http.get<{ id: number; nombre: string }[]>(`${API_COMPRAS}/empresas`),
+        this.http.get<{ id: number; fecha: string; etiqueta: string }[]>(`${API_COMPRAS}/tipos-cambio`),
+      ]);
+      this.empresas.set(empresas);
+      this.tiposCambio.set(tiposCambio);
+      if (this.id()) {
+        await this.cargar();
+      }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  private async cargar(): Promise<void> {
+    const c = await this.http.get<{
+      numeroDocumento: string; fechaCompra: string; proveedor: string; proveedorContacto: string | null; proveedorTelefono: string | null;
+      tipoCompra: string; moneda: string; subtotal: number | null; igv: number | null; tipoCambioId: number | null; condicionesGarantia: string | null;
+      documentos: string[];
+      items: (Omit<ItemCompra, 'descripcion' | 'modeloId' | 'observaciones' | 'etiqueta'> & { etiqueta: string | null; equipo: string | null; observaciones: string | null })[];
+    }>(`${API_COMPRAS}/${this.id()}`);
+    this.numeroDocumento = c.numeroDocumento;
+    this.fechaCompra = c.fechaCompra;
+    this.proveedor = c.proveedor;
+    this.proveedorContacto = c.proveedorContacto ?? '';
+    this.proveedorTelefono = c.proveedorTelefono ?? '';
+    this.tipoCompra.set(c.tipoCompra);
+    this.moneda.set(c.moneda);
+    this.subtotal.set(c.subtotal);
+    this.igv.set(c.igv);
+    this.tipoCambioId = c.tipoCambioId;
+    this.condicionesGarantia = c.condicionesGarantia ?? '';
+    this.documentos.set(c.documentos.length > 0 ? c.documentos : ['']);
+    this.items.set(c.items.map((i) => ({ ...i, etiqueta: i.etiqueta ?? '—', descripcion: i.equipo, modeloId: null, observaciones: i.observaciones ?? '' })));
+  }
+
+  buscarEquipos(texto: string): void {
+    clearTimeout(this.espera);
+    if (texto.trim().length < 2) {
+      this.encontrados.set([]);
+      return;
+    }
+    this.espera = setTimeout(async () => {
+      const elegidos = new Set(this.items().map((i) => i.equipoId));
+      const encontrados = await this.http.get<EquipoComprable[]>(`${API_COMPRAS}/equipos`, { buscar: texto.trim(), compraId: this.id() ?? null });
+      this.encontrados.set(encontrados.filter((e) => !elegidos.has(e.id)));
+    }, 300);
+  }
+
+  /** Si ya hay un equipo del mismo modelo, se copian su empresa, precios y garantía (plantilla de v1). */
+  agregar(equipo: EquipoComprable): void {
+    const plantilla = this.items().find((i) => i.modeloId !== null && i.modeloId === equipo.modeloId);
+    this.items.update((items) => [
+      ...items,
+      {
+        equipoId: equipo.id,
+        etiqueta: equipo.etiqueta,
+        descripcion: equipo.descripcion,
+        modeloId: equipo.modeloId,
+        empresaId: plantilla?.empresaId ?? equipo.empresaId,
+        precioCompraSoles: plantilla?.precioCompraSoles ?? null,
+        precioCompraDolares: plantilla?.precioCompraDolares ?? null,
+        precioAlquilerSoles: plantilla?.precioAlquilerSoles ?? null,
+        precioAlquilerDolares: plantilla?.precioAlquilerDolares ?? null,
+        garantiaMeses: plantilla?.garantiaMeses ?? null,
+        observaciones: '',
+      },
+    ]);
+    this.encontrados.update((lista) => lista.filter((e) => e.id !== equipo.id));
+  }
+
+  cambiarItem<K extends keyof ItemCompra>(indice: number, campo: K, valor: ItemCompra[K]): void {
+    this.items.update((items) => items.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)));
+  }
+
+  quitar(indice: number): void {
+    this.items.update((items) => items.filter((_, i) => i !== indice));
+  }
+
+  cambiarDocumento(indice: number, valor: string): void {
+    this.documentos.update((docs) => docs.map((d, i) => (i === indice ? valor : d)));
+  }
+
+  error(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  async crearTipoCambio(): Promise<void> {
+    try {
+      const nuevo = await this.http.post<{ id: number; etiqueta: string; fecha: string }>(`${API_COMPRAS}/tipos-cambio`, this.nuevoTc);
+      this.tiposCambio.update((lista) => [{ id: nuevo.id, fecha: nuevo.fecha, etiqueta: nuevo.etiqueta }, ...lista]);
+      this.tipoCambioId = nuevo.id;
+      this.creandoTc.set(false);
+      avisos.exito('Tipo de cambio registrado.');
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  async guardar(): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    const datos = {
+      numeroDocumento: this.numeroDocumento,
+      fechaCompra: this.fechaCompra,
+      proveedor: this.proveedor,
+      proveedorContacto: this.proveedorContacto,
+      proveedorTelefono: this.proveedorTelefono,
+      tipoCompra: this.tipoCompra(),
+      moneda: this.moneda(),
+      subtotal: this.subtotal(),
+      igv: this.igv(),
+      tipoCambioId: this.moneda() === 'USD' ? this.tipoCambioId : null,
+      condicionesGarantia: this.condicionesGarantia,
+      documentos: this.documentos(),
+      items: this.items().map(({ etiqueta: _e, descripcion: _d, modeloId: _m, ...item }) => item),
+    };
+    try {
+      if (this.id()) {
+        await this.http.put(`${API_COMPRAS}/${this.id()}`, datos);
+        avisos.exito('Compra actualizada.');
+        this.router.navigate(['/operaciones/compras', this.id()]);
+      } else {
+        const { id } = await this.http.post<{ id: number }>(API_COMPRAS, datos);
+        avisos.exito('Compra registrada.');
+        this.router.navigate(['/operaciones/compras', id]);
+      }
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? (this.errores.set(errorApi.errores), avisos.error(errorApi)) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+}

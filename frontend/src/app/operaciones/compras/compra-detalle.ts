@@ -1,0 +1,151 @@
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
+import { API_COMPRAS, simboloMoneda } from './compras';
+
+interface ItemDetalle {
+  equipoId: number | null;
+  etiqueta: string | null;
+  equipo: string | null;
+  numeroSerie: string | null;
+  empresa: string | null;
+  precioCompraSoles: number | null;
+  precioCompraDolares: number | null;
+  precioAlquilerSoles: number | null;
+  precioAlquilerDolares: number | null;
+  garantiaMeses: number | null;
+  observaciones: string | null;
+}
+
+interface DetalleCompra {
+  id: number;
+  numeroDocumento: string;
+  tipoCompra: string;
+  fechaCompra: string;
+  proveedor: string;
+  proveedorContacto: string | null;
+  proveedorTelefono: string | null;
+  moneda: string;
+  subtotal: number | null;
+  igv: number | null;
+  total: number | null;
+  tipoCambio: string | null;
+  condicionesGarantia: string | null;
+  documentos: string[];
+  items: ItemDetalle[];
+  creadoPor: string | null;
+  creadoEn: string | null;
+}
+
+const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
+  { campo: 'precioCompraSoles', nombre: 'Compra S/' },
+  { campo: 'precioCompraDolares', nombre: 'Compra US$' },
+  { campo: 'precioAlquilerSoles', nombre: 'Alquiler S/' },
+  { campo: 'precioAlquilerDolares', nombre: 'Alquiler US$' },
+];
+
+/** Ficha de una compra: montos, proveedor, equipos (solo las columnas de precio con datos) y documentos. */
+@Component({
+  selector: 'nx-compra-detalle',
+  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports],
+  template: `
+    <a routerLink="/operaciones/compras" class="text-sm text-muted-foreground hover:text-foreground">← Compras</a>
+    @if (noEncontrada()) {
+      <p class="mt-4 rounded-lg border p-6 text-center">La compra no existe.</p>
+    } @else if (compra(); as c) {
+      <div class="mt-1 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 class="text-2xl font-bold">{{ c.tipoCompra === 'ALQUILER' ? 'Alquiler' : 'Compra' }} {{ c.numeroDocumento }}</h1>
+            <p class="text-muted-foreground">{{ c.fechaCompra | date: 'dd/MM/yyyy' }} · registrada por {{ c.creadoPor ?? '—' }}</p>
+          </div>
+          @if (sesion.puede('operaciones.compras.editar')) {
+            <a hlmBtn variant="outline" [routerLink]="['/operaciones/compras', c.id, 'editar']">Editar</a>
+          }
+        </div>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Tipo de cambio</p><p class="font-semibold">{{ c.tipoCambio ?? '—' }}</p></div>
+          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Subtotal</p><p class="font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.subtotal ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">IGV</p><p class="font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.igv ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Total</p><p class="text-lg font-bold tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="rounded-lg border p-4 text-sm">
+            <h2 class="mb-2 font-semibold">Proveedor</h2>
+            <p>{{ c.proveedor }}</p>
+            <p class="text-muted-foreground">{{ c.proveedorContacto ?? '' }} {{ c.proveedorTelefono ? '· ' + c.proveedorTelefono : '' }}</p>
+          </section>
+          <section class="rounded-lg border p-4 text-sm">
+            <h2 class="mb-2 font-semibold">Condiciones de garantía</h2>
+            <p class="whitespace-pre-line">{{ c.condicionesGarantia ?? 'Sin condiciones registradas.' }}</p>
+          </section>
+        </div>
+        <section class="overflow-x-auto rounded-lg border">
+          <table class="w-full text-sm">
+            <thead class="bg-muted text-xs text-muted-foreground">
+              <tr>
+                <th class="px-3 py-2 text-left">Equipo</th><th class="px-3 py-2 text-left">Empresa</th>
+                @for (col of columnas(); track col.campo) {
+                  <th class="px-3 py-2 text-right">{{ col.nombre }}</th>
+                }
+                <th class="px-3 py-2 text-right">Garantía</th><th class="px-3 py-2 text-left">Observaciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              @for (i of c.items; track $index) {
+                <tr>
+                  <td class="px-3 py-2">
+                    @if (i.etiqueta) { <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a> }
+                    <div class="text-xs text-muted-foreground">{{ i.equipo }} · {{ i.numeroSerie ?? 'sin serie' }}</div>
+                  </td>
+                  <td class="px-3 py-2">{{ i.empresa ?? '—' }}</td>
+                  @for (col of columnas(); track col.campo) {
+                    <td class="px-3 py-2 text-right tabular-nums">{{ i[col.campo] === null ? '—' : ($any(i[col.campo]) | number: '1.2-2') }}</td>
+                  }
+                  <td class="px-3 py-2 text-right">{{ i.garantiaMeses !== null ? i.garantiaMeses + ' meses' : '—' }}</td>
+                  <td class="px-3 py-2">{{ i.observaciones ?? '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+        @if (c.documentos.length > 0) {
+          <section class="rounded-lg border p-4">
+            <h2 class="mb-2 font-semibold">Documentos</h2>
+            <ul class="space-y-1 text-sm">
+              @for (d of c.documentos; track d) {
+                <li><a class="break-all text-primary hover:underline" [href]="d" target="_blank" rel="noopener noreferrer">{{ d }}</a></li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    } @else {
+      <p class="mt-4 text-muted-foreground">Cargando...</p>
+    }
+  `,
+})
+export class CompraDetalle implements OnInit {
+  readonly id = input.required<string>();
+
+  private readonly http = inject(ApiService);
+  protected readonly sesion = inject(SesionService);
+  protected readonly simbolo = simboloMoneda;
+  readonly compra = signal<DetalleCompra | null>(null);
+  readonly noEncontrada = signal(false);
+
+  /** Solo las columnas de precio que tienen algún valor */
+  readonly columnas = computed(() => COLUMNAS.filter((col) => (this.compra()?.items ?? []).some((i) => i[col.campo] !== null)));
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.compra.set(await this.http.get<DetalleCompra>(`${API_COMPRAS}/${this.id()}`));
+    } catch (error) {
+      ErrorApi.desde(error).estado === 404 ? this.noEncontrada.set(true) : avisos.error(error);
+    }
+  }
+}
