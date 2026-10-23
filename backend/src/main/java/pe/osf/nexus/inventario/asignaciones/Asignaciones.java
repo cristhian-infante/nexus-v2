@@ -1,0 +1,351 @@
+package pe.osf.nexus.inventario.asignaciones;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.actas.Actas.DatosDevolucion;
+import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
+import pe.osf.nexus.inventario.evidencias.Evidencias;
+import pe.osf.nexus.inventario.evidencias.Evidencias.FotoDeActa;
+
+/**
+ * Asignar y devolver equipos (AsignacionService de v1), cada uno con su acta automática. Además de
+ * las reglas de v1: el cambio de estado del equipo deja historial, el bloqueo contra dos
+ * asignaciones simultáneas es de la base (v1 usaba la caché) y eliminar pide permiso.
+ */
+@Service
+@RequiredArgsConstructor
+public class Asignaciones {
+
+    public static final Set<String> TIPOS = Set.of("ASIGNACION_DIRECTA", "PRESTAMO_TEMPORAL", "CAMBIO_EQUIPO");
+    public static final Set<String> MOTIVOS_DEVOLUCION = Set.of("AVERIA", "CESE", "ACTUALIZACION", "PRESTAMO", "OTRO");
+    public static final Set<String> CAUSAS_AVERIA = Set.of("FALLA_EQUIPO", "ERROR_USUARIO");
+    public static final Set<String> ESTADOS_FISICOS = Set.of("BUENO", "REGULAR", "DAÑADO");
+    private static final Set<String> MONEDAS = Set.of("PEN", "USD");
+    private static final Set<String> ASIGNABLES = Set.of("DISPONIBLE", "RESERVADO");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private final JdbcTemplate bd;
+    private final Actas actas;
+    private final Evidencias evidencias;
+    private final EstadoDelEquipo estados;
+    private final Archivos archivos;
+
+    public record DatosAsignacion(Long equipoId, Long personaId, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
+                                  String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
+                                  String monedaReposicion, String observaciones, Map<String, Boolean> checklist,
+                                  Boolean confirmarDobleAsignacion) {
+    }
+
+    public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
+                                        BigDecimal costoReparacion, String monedaReparacion, String estadoFisico, List<String> accesorios,
+                                        String notas) {
+    }
+
+    /** La asignación vigente de la persona con un equipo del mismo tipo (aviso que se puede saltar). */
+    public record AsignacionActiva(long id, String equipoEtiqueta, String equipoNombre, String tipoActivo, String fabricante, String modelo,
+                                   String fechaAsignacion) {
+    }
+
+    public record Resultado(long asignacionId, long actaId, String codigoActa, String solicitudVinculada) {
+    }
+
+    // ── Asignar ────────────────────────────────────────────────────────────────
+
+    /**
+     * Asigna el equipo y crea el acta de ENTREGA. Si la persona ya tiene un equipo del mismo tipo y
+     * no se confirmó, responde 422 con tieneAsignacionActiva y los datos de esa asignación.
+     */
+    @Transactional
+    public Resultado asignar(DatosAsignacion datos, List<FotoDeActa> fotos) {
+        var errores = new LinkedHashMap<String, String>();
+        if (datos.equipoId() == null) {
+            errores.put("equipoId", "Elige el equipo.");
+        }
+        if (datos.personaId() == null) {
+            errores.put("personaId", "Elige a la persona.");
+        }
+        if (datos.fechaAsignacion() == null) {
+            errores.put("fechaAsignacion", "La fecha de asignación es obligatoria.");
+        }
+        if (datos.fechaDevolucionEstimada() != null && datos.fechaAsignacion() != null
+                && datos.fechaDevolucionEstimada().isBefore(datos.fechaAsignacion().toLocalDate())) {
+            errores.put("fechaDevolucionEstimada", "La devolución estimada no puede ser antes de la asignación.");
+        }
+        String tipo = datos.tipoAsignacion() == null || datos.tipoAsignacion().isBlank() ? "ASIGNACION_DIRECTA" : datos.tipoAsignacion();
+        if (!TIPOS.contains(tipo)) {
+            errores.put("tipoAsignacion", "El tipo de asignación no es válido.");
+        }
+        if (datos.observaciones() != null && datos.observaciones().length() > 1000) {
+            errores.put("observaciones", "Las observaciones no deben ser mayores que 1000 caracteres.");
+        }
+        if (datos.precioReposicion() != null
+                && (datos.precioReposicion().signum() < 0 || datos.precioReposicion().compareTo(new BigDecimal("999999.99")) > 0)) {
+            errores.put("precioReposicion", "El precio de reposición debe estar entre 0 y 999999.99.");
+        }
+        String moneda = datos.monedaReposicion() == null || datos.monedaReposicion().isBlank() ? "PEN" : datos.monedaReposicion();
+        if (!MONEDAS.contains(moneda)) {
+            errores.put("monedaReposicion", "La moneda debe ser PEN o USD.");
+        }
+        evidencias.validarFotos(fotos, errores);
+        lanzarSiHay(errores);
+
+        var equipo = bd.query("""
+                        SELECT e.id, e.etiqueta, e.estado, e.tipo_activo_id,
+                               EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL
+                                         AND a.deleted_at IS NULL AND a.tipo_asignacion = 'VENTA') AS en_venta
+                          FROM equipos e WHERE e.id = ? AND e.deleted_at IS NULL FOR UPDATE OF e
+                        """, (r, n) -> new Object[] {r.getLong(1), r.getString(2), r.getString(3), r.getObject(4, Long.class), r.getBoolean(5)},
+                datos.equipoId()).stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("equipoId", "El equipo no existe."));
+        if ((Boolean) equipo[4]) {
+            throw new ErrorDeValidacion("equipoId", "El equipo está reservado por una venta pendiente de firma: anúlala desde el acta si no se concretará.");
+        }
+        if (!ASIGNABLES.contains((String) equipo[2])) {
+            throw new ErrorDeValidacion("equipoId", "El equipo no se puede asignar: está " + equipo[2] + ". Solo se asignan equipos disponibles o reservados.");
+        }
+
+        var persona = bd.query("SELECT id, estado, sede_id, numero_documento, TRIM(CONCAT(nombres, ' ', apellidos)) FROM personas WHERE id = ? AND deleted_at IS NULL",
+                (r, n) -> new Object[] {r.getLong(1), r.getBoolean(2), r.getObject(3, Long.class), r.getString(4), r.getString(5)},
+                datos.personaId()).stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("personaId", "La persona no existe."));
+        if (!(Boolean) persona[1]) {
+            throw new ErrorDeValidacion("personaId", "La persona no está activa.");
+        }
+
+        // Dos asignaciones a la vez para la misma persona: la segunda espera (v1 usaba un lock de caché)
+        bd.query("SELECT pg_advisory_xact_lock(hashtext(?))", r -> { }, "asignar-equipo:persona:" + datos.personaId());
+
+        var activa = activaDelMismoTipo(datos.personaId(), (Long) equipo[3]);
+        if (activa != null && !Boolean.TRUE.equals(datos.confirmarDobleAsignacion())) {
+            throw new AsignacionActivaExistente(activa);
+        }
+
+        Long usuario = UsuarioActual.id();
+        String observaciones = vacioANulo(datos.observaciones());
+        long asignacionId = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion_estimada, motivo_asignacion, tipo_asignacion,
+                                          observaciones, precio_reposicion, moneda_reposicion, entregado_por, creado_por, actualizado_por,
+                                          created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                RETURNING id
+                """, Long.class, datos.equipoId(), datos.personaId(), datos.fechaAsignacion().withNano(0),
+                datos.fechaDevolucionEstimada() == null ? null : datos.fechaDevolucionEstimada().atStartOfDay(), tipo, tipo, observaciones,
+                datos.precioReposicion(), moneda, usuario, usuario, usuario);
+
+        bd.update("""
+                UPDATE equipos SET nombre_pc = ?, nombre_usuario_pc = ?, sede_id = COALESCE(?, sede_id), actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, vacioANulo(datos.nombrePc()), vacioANulo(datos.nombreUsuarioPc()), persona[2], usuario, datos.equipoId());
+        estados.cambiar(datos.equipoId(), "ASIGNADO", "Asignado a " + persona[4]);
+
+        String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1]);
+        long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones);
+        evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
+
+        return new Resultado(asignacionId, actaId, codigoDe(actaId), solicitud);
+    }
+
+    /** 422 con los datos de la asignación vigente del mismo tipo, para que la pantalla pida confirmar. */
+    public static class AsignacionActivaExistente extends ErrorDeValidacion {
+
+        private final AsignacionActiva activa;
+
+        public AsignacionActivaExistente(AsignacionActiva activa) {
+            super("tieneAsignacionActiva", "La persona ya tiene asignado un equipo del mismo tipo.");
+            this.activa = activa;
+        }
+
+        public AsignacionActiva getActiva() {
+            return activa;
+        }
+    }
+
+    /**
+     * Asignación vigente de la persona con un equipo del mismo tipo de activo (aunque el equipo esté en
+     * la papelera); si el equipo nuevo no tiene tipo, cuenta cualquiera (Asignacion::activaDelMismoTipo).
+     */
+    public AsignacionActiva activaDelMismoTipo(long personaId, Long tipoActivoId) {
+        return bd.query("""
+                SELECT a.id, e.etiqueta, f.nombre AS fabricante, m.nombre AS modelo, t.nombre AS tipo, a.fecha_asignacion
+                  FROM asignaciones a
+                  JOIN equipos e ON e.id = a.equipo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE a.persona_id = ? AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                   AND (CAST(? AS bigint) IS NULL OR e.tipo_activo_id = ?)
+                 ORDER BY a.fecha_asignacion DESC LIMIT 1
+                """, (r, n) -> {
+            String etiqueta = r.getString("etiqueta");
+            String fabricante = r.getString("fabricante");
+            String modelo = r.getString("modelo");
+            String tipo = r.getString("tipo");
+            String nombre = String.join(" ", java.util.stream.Stream.of(fabricante, modelo).filter(x -> x != null && !x.isBlank()).toList());
+            if (nombre.isEmpty()) {
+                nombre = etiqueta != null ? etiqueta : "Equipo sin identificar";
+            }
+            if (tipo != null) {
+                nombre += " (" + tipo + ")";
+            }
+            var fecha = r.getTimestamp("fecha_asignacion");
+
+            return new AsignacionActiva(r.getLong("id"), etiqueta == null ? "Sin etiqueta" : etiqueta, nombre, tipo, fabricante, modelo,
+                    fecha == null ? "Sin fecha" : fecha.toLocalDateTime().format(DIA));
+        }, personaId, tipoActivoId, tipoActivoId).stream().findFirst().orElse(null);
+    }
+
+    /**
+     * Si la persona tiene UNA solicitud de equipos aprobada o en atención (suya o de ingreso nuevo con
+     * su DNI), la asignación queda vinculada y se anota en el historial de la solicitud. Con varias
+     * no se adivina.
+     */
+    private String vincularASolicitudPendiente(long asignacionId, long personaId, String documento, String etiqueta) {
+        List<Map<String, Object>> pendientes = bd.queryForList("""
+                SELECT s.id, s.numero FROM solicitudes s
+                 WHERE s.estado IN ('aprobada', 'en_atencion')
+                   AND EXISTS (SELECT 1 FROM solicitud_equipos se WHERE se.solicitud_id = s.id)
+                   AND ((s.para_quien = 'para_mi' AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.solicitante_id AND u.persona_id = ? AND u.deleted_at IS NULL))
+                        OR (CAST(? AS varchar) IS NOT NULL AND s.para_quien = 'ingreso_nuevo' AND s.documento = ?))
+                 LIMIT 2
+                """, personaId, documento, documento);
+        if (pendientes.size() != 1) {
+            return null;
+        }
+
+        long solicitudId = ((Number) pendientes.getFirst().get("id")).longValue();
+        bd.update("UPDATE asignaciones SET solicitud_id = ? WHERE id = ?", solicitudId, asignacionId);
+        bd.update("INSERT INTO solicitud_historial (solicitud_id, usuario_id, accion, detalle, created_at) VALUES (?, ?, 'asignacion_vinculada', ?, date_trunc('second', now()))",
+                solicitudId, UsuarioActual.id(), "Equipo " + etiqueta);
+
+        return String.valueOf(pendientes.getFirst().get("numero"));
+    }
+
+    // ── Devolver ───────────────────────────────────────────────────────────────
+
+    /** Cierra la asignación, crea el acta de DEVOLUCIÓN y libera el equipo (INOPERATIVO si fue avería). */
+    @Transactional
+    public Resultado devolver(long asignacionId, DatosDevolucionEquipo datos, List<FotoDeActa> fotos) {
+        var asignacion = bd.query("""
+                SELECT a.id, a.equipo_id, e.etiqueta, a.fecha_devolucion IS NOT NULL AS devuelta, a.observaciones, a.tipo_asignacion
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.id = ? AND a.deleted_at IS NULL FOR UPDATE OF a
+                """, (r, n) -> new Object[] {r.getLong(1), r.getLong(2), r.getString(3), r.getBoolean(4), r.getString(5), r.getString(6)},
+                asignacionId).stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+        if ((Boolean) asignacion[3]) {
+            throw new ErrorDeValidacion("general", "Esta asignación ya fue devuelta.");
+        }
+        if ("VENTA".equals(asignacion[5])) {
+            throw new ErrorDeValidacion("general", "Una venta no se devuelve: se cierra al firmar o anular su acta.");
+        }
+
+        var errores = new LinkedHashMap<String, String>();
+        String motivo = vacioANulo(datos.motivoDevolucion());
+        if (motivo != null && !MOTIVOS_DEVOLUCION.contains(motivo)) {
+            errores.put("motivoDevolucion", "El motivo de devolución no es válido.");
+        }
+        boolean averia = "AVERIA".equals(motivo);
+        String causa = averia ? vacioANulo(datos.causaAveria()) : null;
+        if (averia && (causa == null || !CAUSAS_AVERIA.contains(causa))) {
+            errores.put("causaAveria", "Indica la causa de la avería.");
+        }
+        boolean cobra = "ERROR_USUARIO".equals(causa);
+        if (cobra && (datos.costoReparacion() == null || datos.costoReparacion().signum() < 0
+                || datos.costoReparacion().compareTo(new BigDecimal("99999999.99")) > 0)) {
+            errores.put("costoReparacion", "Indica el costo de reparación.");
+        }
+        String monedaReparacion = cobra ? (vacioANulo(datos.monedaReparacion()) == null ? "PEN" : datos.monedaReparacion()) : null;
+        if (monedaReparacion != null && !MONEDAS.contains(monedaReparacion)) {
+            errores.put("monedaReparacion", "La moneda debe ser PEN o USD.");
+        }
+        String estadoFisico = vacioANulo(datos.estadoFisico());
+        if (estadoFisico != null && !ESTADOS_FISICOS.contains(estadoFisico)) {
+            errores.put("estadoFisico", "El estado físico no es válido.");
+        }
+        if (datos.notas() != null && datos.notas().length() > 1000) {
+            errores.put("notas", "Las notas no deben ser mayores que 1000 caracteres.");
+        }
+        evidencias.validarFotos(fotos, errores);
+        lanzarSiHay(errores);
+
+        Long usuario = UsuarioActual.id();
+        String notas = vacioANulo(datos.notas());
+        bd.update("""
+                UPDATE asignaciones SET fecha_devolucion = ?, motivo_devolucion = ?, observaciones = COALESCE(?, observaciones),
+                       recibido_por = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, (datos.fechaDevolucion() == null ? LocalDateTime.now() : datos.fechaDevolucion()).withNano(0),
+                motivo == null ? "Devolución de equipo" : motivo, notas, usuario, usuario, asignacionId);
+
+        long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), causa,
+                cobra ? datos.costoReparacion() : null, monedaReparacion), notas);
+        evidencias.guardarDeActa((Long) asignacion[1], (String) asignacion[2], asignacionId, actaId, "DEVOLUCION", fotos);
+        estados.cambiar((Long) asignacion[1], averia ? "INOPERATIVO" : "DISPONIBLE", "Devuelto · acta " + codigoDe(actaId));
+
+        return new Resultado(asignacionId, actaId, codigoDe(actaId), null);
+    }
+
+    // ── Papelera ───────────────────────────────────────────────────────────────
+
+    @Transactional
+    public void eliminar(long asignacionId) {
+        Boolean vigente = bd.query("SELECT fecha_devolucion IS NULL FROM asignaciones WHERE id = ? AND deleted_at IS NULL",
+                (r, n) -> r.getBoolean(1), asignacionId).stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+        if (vigente) {
+            throw new ErrorDeValidacion("general", "No puedes eliminar una asignación vigente. Primero registra la devolución.");
+        }
+
+        bd.update("UPDATE asignaciones SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?", UsuarioActual.id(), asignacionId);
+    }
+
+    @Transactional
+    public void restaurar(long asignacionId) {
+        if (bd.update("UPDATE asignaciones SET deleted_at = NULL, eliminado_por = NULL WHERE id = ? AND deleted_at IS NOT NULL", asignacionId) == 0) {
+            throw new NoEncontrado("La asignación no está en la papelera.");
+        }
+    }
+
+    /** Borra sus fotos (archivos y filas) y la asignación; sus actas caen en cascada por la llave foránea. */
+    @Transactional
+    public void eliminarDefinitivo(long asignacionId) {
+        Boolean enPapelera = bd.query("SELECT deleted_at IS NOT NULL FROM asignaciones WHERE id = ?", (r, n) -> r.getBoolean(1), asignacionId)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+        if (!enPapelera) {
+            throw new ErrorDeValidacion("general", "Primero envía la asignación a la papelera.");
+        }
+
+        List<String> rutas = bd.queryForList("SELECT ruta_archivo FROM evidencias WHERE asignacion_id = ? AND ruta_archivo IS NOT NULL", String.class, asignacionId);
+        bd.update("DELETE FROM evidencias WHERE asignacion_id = ?", asignacionId);
+        bd.update("DELETE FROM asignaciones WHERE id = ?", asignacionId);
+        rutas.forEach(archivos::borrar);
+    }
+
+    // ── Utilidades ─────────────────────────────────────────────────────────────
+
+    private String codigoDe(long actaId) {
+        return bd.queryForObject("SELECT codigo_documento FROM actas WHERE id = ?", String.class, actaId);
+    }
+
+    private static void lanzarSiHay(Map<String, String> errores) {
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+}

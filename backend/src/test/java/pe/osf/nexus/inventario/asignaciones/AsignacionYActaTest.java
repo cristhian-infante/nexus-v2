@@ -1,0 +1,211 @@
+package pe.osf.nexus.inventario.asignaciones;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Asignar → acta de entrega → firma del beneficiario → devolución → acta de devolución; y ventas. */
+class AsignacionYActaTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/asignaciones";
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+
+    @Value("${nexus.archivos.uploads}")
+    String carpeta;
+
+    String ti;
+    long laptop;
+    long laptop2;
+    long celular;
+    long ana;
+    String tokenAna;
+
+    @BeforeEach
+    void datos() {
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Celular', 'CEL') RETURNING id", Long.class);
+        laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id, vpn) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, 'Wireguard') RETURNING id", Long.class, tipoLaptop);
+        laptop2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0002', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFCEL0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
+        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id, sede_id) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?, ?) RETURNING id",
+                Long.class, empresa, sede);
+
+        ti = usuarioCon("inventario.asignaciones.ver", "inventario.asignaciones.asignar", "inventario.asignaciones.devolver",
+                "inventario.asignaciones.eliminar", "inventario.asignaciones.ver-papelera", "inventario.asignaciones.restaurar",
+                "inventario.asignaciones.eliminar-definitivo", "inventario.actas.ver-todas", "inventario.actas.regenerar", "inventario.equipos.vender");
+        tokenAna = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", ana);
+    }
+
+    private ResultActions asignar(long equipoId, String extra, MockMultipartFile... fotos) throws Exception {
+        var pedido = multipart(API).file(new MockMultipartFile("datos", "", "application/json",
+                ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-10-20T09:00:00\",\"nombrePc\":\"PC-ANA\","
+                        + "\"checklist\":{\"vpn\":true,\"office\":true}%s}").formatted(equipoId, ana, extra).getBytes(StandardCharsets.UTF_8)));
+        for (var foto : fotos) {
+            pedido.file(foto);
+        }
+
+        return mvc.perform(pedido.param("categorias", "FRONTAL").header("Authorization", ti));
+    }
+
+    @Test
+    void asignaCreaElActaDeEntregaYElBeneficiarioLaFirma() throws Exception {
+        asignar(laptop, "", new MockMultipartFile("fotos", "frente.png", "image/png", PNG))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigoActa").value("OSFCMP0001"));
+
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("ASIGNADO");
+        assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("PC-ANA");
+        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ?", String.class, laptop)).isEqualTo("Asignado a Ana Ruiz");
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFCMP0001'", Long.class);
+        assertThat(bd.queryForObject("SELECT checklist_configuracion::text FROM actas WHERE id = ?", String.class, acta))
+                .isEqualTo("{\"usuario_admin\":false,\"vpn\":true,\"office\":true,\"siga\":false,\"antivirus\":false}");
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'numero_documento' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("44556677");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE acta_id = ? AND tipo_evento = 'ENTREGA'", Integer.class, acta)).isEqualTo(1);
+
+        // Ana la ve en "mis actas"; TI no puede firmar por ella
+        mvc.perform(get("/api/inventario/actas").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.datos[0].codigo").value("OSFCMP0001"));
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"data:image/png;base64,bm8gZXMgdW5hIGltYWdlbg==\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value("La firma no es una imagen válida."));
+
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\",\"observaciones\":\"Conforme\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                .andExpect(jsonPath("$.firmas[0].firmante").value("Ana Ruiz"))
+                .andExpect(jsonPath("$.hash").isString());
+
+        String ruta = bd.queryForObject("SELECT ruta_imagen_firma FROM firmas WHERE acta_id = ?", String.class, acta);
+        assertThat(ruta).startsWith("firmas/OSFCMP0001_");
+        assertThat(Files.readAllBytes(Path.of(carpeta, ruta))).isEqualTo(PNG);
+
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(jsonPath("$.message").value("Esta acta ya fue procesada."));
+    }
+
+    @Test
+    void avisaSiYaTieneUnEquipoDelMismoTipoYSeConfirma() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        // Otro tipo (celular): sin aviso
+        asignar(celular, "").andExpect(status().isCreated());
+
+        asignar(laptop2, "")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.tieneAsignacionActiva[0]").value("La persona ya tiene asignado un equipo del mismo tipo."))
+                .andExpect(jsonPath("$.asignacionActiva.equipoEtiqueta").value("OSFLAP0001"));
+        asignar(laptop2, ",\"confirmarDobleAsignacion\":true").andExpect(status().isCreated());
+
+        asignar(laptop, "")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("El equipo no se puede asignar: está ASIGNADO. Solo se asignan equipos disponibles o reservados."));
+    }
+
+    @Test
+    void devuelveConAveriaRechazaYRegeneraElActa() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+
+        mvc.perform(delete(API + "/" + asignacion).header("Authorization", ti))
+                .andExpect(jsonPath("$.message").value("No puedes eliminar una asignación vigente. Primero registra la devolución."));
+
+        mvc.perform(multipart(API + "/" + asignacion + "/devolver").file(new MockMultipartFile("datos", "", "application/json",
+                        "{\"motivoDevolucion\":\"AVERIA\",\"causaAveria\":\"ERROR_USUARIO\",\"costoReparacion\":150.5,\"estadoFisico\":\"DAÑADO\",\"accesorios\":[\"Cargador\"],\"notas\":\"Pantalla rota\"}"
+                                .getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigoActa").value("OSFDEV0001"));
+
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("INOPERATIVO");
+        var dev = bd.queryForMap("SELECT id, causa_averia, costo_reparacion, moneda_reparacion, estado_fisico_equipo, accesorios_devueltos::text AS acc FROM actas WHERE codigo_documento = 'OSFDEV0001'");
+        assertThat(dev.get("causa_averia")).isEqualTo("ERROR_USUARIO");
+        assertThat(dev.get("moneda_reparacion")).isEqualTo("PEN");
+        assertThat(dev.get("estado_fisico_equipo")).isEqualTo("DAÑADO");
+        assertThat(dev.get("acc")).isEqualTo("[\"Cargador\"]");
+
+        long devolucion = ((Number) dev.get("id")).longValue();
+        mvc.perform(post("/api/inventario/actas/" + devolucion + "/rechazar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"corto\"}"))
+                .andExpect(jsonPath("$.errors.motivo[0]").value("El motivo debe tener al menos 10 caracteres."));
+        mvc.perform(post("/api/inventario/actas/" + devolucion + "/rechazar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"La pantalla ya estaba rota al recibirla\"}"))
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"));
+
+        mvc.perform(post("/api/inventario/actas/" + devolucion + "/regenerar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estadoFisico\":\"REGULAR\"}"))
+                .andExpect(status().isOk());
+        var nueva = bd.queryForMap("SELECT codigo_documento, version, acta_anterior_id, estado_fisico_equipo FROM actas WHERE acta_anterior_id = ?", devolucion);
+        assertThat(nueva.get("codigo_documento")).isEqualTo("OSFDEV0002");
+        assertThat(nueva.get("version")).isEqualTo(2);
+        assertThat(nueva.get("estado_fisico_equipo")).isEqualTo("REGULAR");
+
+        // Devuelta: ya se puede mandar a la papelera, restaurar y borrar para siempre (con sus actas)
+        mvc.perform(delete(API + "/" + asignacion).header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(get(API + "/papelera").header("Authorization", ti)).andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
+        mvc.perform(delete(API + "/" + asignacion + "/definitivo").header("Authorization", ti)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas WHERE asignacion_id = ?", Integer.class, asignacion)).isZero();
+    }
+
+    @Test
+    void laVentaReservaElEquipoYAlFirmarQuedaVendido() throws Exception {
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":%d,\"precio\":1000,\"cuotas\":3,\"mesInicio\":\"2026-11\"}".formatted(ana)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value("OSFVEN0001"));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("RESERVADO");
+
+        // Reservado por una venta: no se asigna
+        asignar(laptop, "").andExpect(jsonPath("$.errors.equipoId[0]")
+                .value("El equipo está reservado por una venta pendiente de firma: anúlala desde el acta si no se concretará."));
+
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFVEN0001'", Long.class);
+        mvc.perform(get("/api/inventario/actas/" + acta).header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.precioEnLetras").value("MIL CON 00/100"))
+                .andExpect(jsonPath("$.cronograma[2].monto").value(333.34));
+
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("INACTIVO");
+        assertThat(bd.queryForObject("SELECT motivo_devolucion FROM asignaciones WHERE equipo_id = ?", String.class, laptop)).isEqualTo("VENTA");
+    }
+
+    @Test
+    void anularUnaVentaDevuelveElEquipoADisponible() throws Exception {
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"personaId\":%d,\"precio\":500,\"cuotas\":1,\"mesInicio\":\"2026-11\"}".formatted(ana)));
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFVEN0001'", Long.class);
+
+        mvc.perform(post("/api/inventario/actas/" + acta + "/anular-venta").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"El colaborador desistió\"}"))
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"))
+                .andExpect(jsonPath("$.motivoRechazo").value("Venta anulada por TI: El colaborador desistió"));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("DISPONIBLE");
+        mvc.perform(post("/api/inventario/actas/" + acta + "/regenerar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(jsonPath("$.message").value("Una venta rechazada no se regenera: registra una venta nueva desde Equipos."));
+    }
+}

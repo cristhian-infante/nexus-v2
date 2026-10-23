@@ -1,0 +1,194 @@
+package pe.osf.nexus.inventario.asignaciones;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.Detalle;
+import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.FilaAsignacion;
+import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.FilaPapelera;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.AsignacionActiva;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.AsignacionActivaExistente;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.DatosAsignacion;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.DatosDevolucionEquipo;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.Resultado;
+import pe.osf.nexus.inventario.evidencias.Evidencias.FotoDeActa;
+
+/**
+ * Asignaciones (inventario.asignaciones.*). Asignar y devolver llegan como multipart: "datos" en
+ * JSON y las fotos en "fotos", con su categoría y nota en el mismo orden. v1 no pedía permiso para
+ * eliminar; aquí se usa inventario.asignaciones.eliminar.
+ */
+@RestController
+@RequestMapping("/api/inventario/asignaciones")
+@RequiredArgsConstructor
+public class AsignacionController {
+
+    private final Asignaciones asignaciones;
+    private final AsignacionConsultas consultas;
+    private final JdbcTemplate bd;
+
+    /** Equipo que se puede asignar, con el checklist sugerido para el acta (checklistInicial de v1). */
+    public record EquipoAsignable(long id, String etiqueta, String descripcion, String estado, Long tipoActivoId, String nombrePc,
+                                  String nombreUsuarioPc, Map<String, Boolean> checklistSugerido) {
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
+    public Pagina<FilaAsignacion> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
+        return consultas.listar(busqueda, pagina);
+    }
+
+    @GetMapping("/papelera")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver-papelera')")
+    public Pagina<FilaPapelera> papelera(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
+        return consultas.papelera(busqueda, pagina);
+    }
+
+    @GetMapping("/papelera/total")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
+    public Map<String, Long> totalEnPapelera() {
+        return Map.of("total", consultas.enPapelera());
+    }
+
+    /** Equipos sin asignación vigente, disponibles o reservados (no por una venta). */
+    @GetMapping("/equipos-asignables")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public List<EquipoAsignable> equiposAsignables() {
+        return bd.query("""
+                SELECT e.id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS descripcion, t.nombre AS tipo, e.estado,
+                       e.tipo_activo_id, e.nombre_pc, e.nombre_usuario_pc, e.vpn,
+                       EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
+                                WHERE es.equipo_id = e.id AND es.deleted_at IS NULL
+                                  AND CONCAT(s.nombre, ' ', s.nombre_mostrar) ILIKE '%office%') AS office,
+                       EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
+                                WHERE es.equipo_id = e.id AND es.deleted_at IS NULL
+                                  AND CONCAT(s.nombre, ' ', s.nombre_mostrar) ILIKE '%siga%') AS siga,
+                       EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
+                                WHERE es.equipo_id = e.id AND es.deleted_at IS NULL AND s.es_antivirus) AS antivirus
+                  FROM equipos e
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                 WHERE e.deleted_at IS NULL AND e.estado IN ('DISPONIBLE', 'RESERVADO')
+                   AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
+                 ORDER BY e.etiqueta
+                """, (r, n) -> {
+            var checklist = new LinkedHashMap<String, Boolean>();
+            checklist.put("usuario_admin", true);
+            checklist.put("vpn", r.getString("vpn") != null && !r.getString("vpn").isBlank());
+            checklist.put("office", r.getBoolean("office"));
+            checklist.put("siga", r.getBoolean("siga"));
+            checklist.put("antivirus", r.getBoolean("antivirus"));
+            String descripcion = r.getString("descripcion");
+            String tipo = r.getString("tipo");
+
+            return new EquipoAsignable(r.getLong("id"), r.getString("etiqueta"),
+                    descripcion == null ? tipo : tipo == null ? descripcion : descripcion + " (" + tipo + ")", r.getString("estado"),
+                    r.getObject("tipo_activo_id", Long.class), r.getString("nombre_pc"), r.getString("nombre_usuario_pc"), checklist);
+        });
+    }
+
+    /** ¿La persona ya tiene un equipo del mismo tipo que el elegido? (verificar-activa de v1) */
+    @GetMapping("/verificar-activa/{personaId}")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public Map<String, Object> verificarActiva(@PathVariable long personaId, @RequestParam(required = false) Long equipoId) {
+        Long tipo = equipoId == null ? null
+                : Filas.primeraONula(bd.query("SELECT tipo_activo_id FROM equipos WHERE id = ?", (r, n) -> r.getObject(1, Long.class), equipoId));
+        AsignacionActiva activa = asignaciones.activaDelMismoTipo(personaId, tipo);
+        var respuesta = new LinkedHashMap<String, Object>();
+        respuesta.put("tieneAsignacion", activa != null);
+        respuesta.put("asignacion", activa);
+
+        return respuesta;
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
+    public Detalle detalle(@PathVariable long id) {
+        return consultas.detalle(id);
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public Resultado asignar(@RequestPart DatosAsignacion datos,
+                             @RequestPart(required = false) List<MultipartFile> fotos,
+                             @RequestParam(required = false) List<String> categorias,
+                             @RequestParam(required = false) List<String> notas) {
+        return asignaciones.asignar(datos, fotos(fotos, categorias, notas));
+    }
+
+    @PostMapping(path = "/{id}/devolver", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.asignaciones.devolver')")
+    public Resultado devolver(@PathVariable long id,
+                              @RequestPart DatosDevolucionEquipo datos,
+                              @RequestPart(required = false) List<MultipartFile> fotos,
+                              @RequestParam(required = false) List<String> categorias,
+                              @RequestParam(required = false) List<String> notas) {
+        return asignaciones.devolver(id, datos, fotos(fotos, categorias, notas));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.asignaciones.eliminar')")
+    public void eliminar(@PathVariable long id) {
+        asignaciones.eliminar(id);
+    }
+
+    @PatchMapping("/{id}/restaurar")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.restaurar')")
+    public void restaurar(@PathVariable long id) {
+        asignaciones.restaurar(id);
+    }
+
+    @DeleteMapping("/{id}/definitivo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.asignaciones.eliminar-definitivo')")
+    public void eliminarDefinitivo(@PathVariable long id) {
+        asignaciones.eliminarDefinitivo(id);
+    }
+
+    /** 422 con los datos de la asignación vigente, para pedir confirmación y reenviar. */
+    @ExceptionHandler(AsignacionActivaExistente.class)
+    ResponseEntity<Map<String, Object>> asignacionActiva(AsignacionActivaExistente excepcion) {
+        return ResponseEntity.unprocessableContent().body(Map.of("message", excepcion.getMessage(), "errors", excepcion.getErrores(),
+                "asignacionActiva", excepcion.getActiva()));
+    }
+
+    private static List<FotoDeActa> fotos(List<MultipartFile> archivos, List<String> categorias, List<String> notas) {
+        var fotos = new ArrayList<FotoDeActa>();
+        if (archivos == null) {
+            return fotos;
+        }
+        for (int i = 0; i < archivos.size(); i++) {
+            fotos.add(new FotoDeActa(archivos.get(i), elemento(categorias, i), elemento(notas, i)));
+        }
+
+        return fotos;
+    }
+
+    private static String elemento(List<String> lista, int i) {
+        return lista != null && i < lista.size() ? lista.get(i) : null;
+    }
+}

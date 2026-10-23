@@ -1,0 +1,234 @@
+package pe.osf.nexus.actas;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Pagina;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Listados y ficha de las actas (ActaController::index, adminIndex y show de v1), con la regla de
+ * quién puede ver un acta (ActaPolicy::view): quien ve todas, el beneficiario y quien entregó o
+ * recibió el equipo.
+ */
+@Component
+@RequiredArgsConstructor
+public class ActaConsultas {
+
+    public static final int POR_PAGINA_MIAS = 15;
+    public static final int POR_PAGINA_TODAS = 20;
+
+    private final NamedParameterJdbcTemplate bd;
+    private final JsonMapper json;
+    private final Archivos archivos;
+
+    /** Quién pide: su usuario, su persona y si puede ver todas las actas. */
+    public record Lector(long usuarioId, Long personaId, boolean verTodas) {
+    }
+
+    public record FilaActa(long id, String codigo, String tipo, String estado, int version, String etiqueta, String equipo, String persona,
+                           LocalDateTime creadaEn, LocalDateTime aprobadaEn, String aprobadaPor, String rechazadaPor) {
+    }
+
+    public record Conteos(long pendientes, long aprobadas, long rechazadas, long total) {
+    }
+
+    public record Firma(long id, String tipo, String firmante, LocalDateTime firmadoEn) {
+    }
+
+    public record Evidencia(long id, String categoria, String tipoEvento, String notas) {
+    }
+
+    public record Version(long id, String codigo, int version) {
+    }
+
+    public record Detalle(long id, String codigo, String tipo, String estado, int version, long asignacionId, Object snapshot,
+                          Object checklist, String observacionesAdmin, String observacionesUsuario, String motivoRechazo,
+                          LocalDateTime fechaRechazo, String rechazadoPor, LocalDateTime fechaAprobacion, String aprobadoPor,
+                          String motivoDevolucion, String estadoFisico, Object accesorios, String causaAveria, BigDecimal costoReparacion,
+                          String monedaReparacion, BigDecimal precioVenta, String monedaVenta, Object cronograma, String precioEnLetras,
+                          String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
+                          List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
+                          boolean esBeneficiario) {
+    }
+
+    private static final String COLUMNAS_FILA = """
+            SELECT ac.id, ac.codigo_documento, ac.tipo_documento, ac.estado_aprobacion, ac.version, e.etiqueta,
+                   NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre, CASE WHEN t.nombre IS NULL THEN '' ELSE ' (' || t.nombre || ')' END)), '') AS equipo,
+                   NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, ac.created_at, ac.fecha_aprobacion,
+                   ua.name AS aprobada_por, ur.name AS rechazada_por
+            """;
+
+    private static final String DESDE = """
+              FROM actas ac
+              JOIN asignaciones a ON a.id = ac.asignacion_id
+              LEFT JOIN equipos e ON e.id = a.equipo_id
+              LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+              LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+              LEFT JOIN modelos m ON m.id = e.modelo_id
+              LEFT JOIN personas p ON p.id = a.persona_id
+              LEFT JOIN users ua ON ua.id = ac.aprobado_por
+              LEFT JOIN users ur ON ur.id = ac.rechazado_por
+            """;
+
+    /** "Mis actas": las de asignaciones a la persona del usuario, por estado (PENDIENTE por defecto). */
+    public Pagina<FilaActa> mias(Lector lector, String estado, int pagina) {
+        if (lector.personaId() == null) {
+            return new Pagina<>(List.of(), 1, POR_PAGINA_MIAS, 0, 1);
+        }
+        var parametros = new MapSqlParameterSource("persona", lector.personaId()).addValue("estado", estado == null ? "" : estado);
+
+        return pagina(" WHERE ac.deleted_at IS NULL AND a.persona_id = :persona AND (:estado = '' OR ac.estado_aprobacion = :estado)",
+                parametros, pagina, POR_PAGINA_MIAS);
+    }
+
+    public Conteos conteosMias(Lector lector) {
+        if (lector.personaId() == null) {
+            return new Conteos(0, 0, 0, 0);
+        }
+
+        return conteos(" AND a.persona_id = :persona", new MapSqlParameterSource("persona", lector.personaId()));
+    }
+
+    /** Todas las actas (panel de TI), con filtros por tipo, estado y búsqueda en código, etiqueta o nombre. */
+    public Pagina<FilaActa> todas(String tipo, String estado, String buscar, int pagina) {
+        String texto = buscar == null ? "" : buscar.trim();
+        var parametros = new MapSqlParameterSource("tipo", tipo == null ? "" : tipo).addValue("estado", estado == null ? "" : estado)
+                .addValue("buscar", texto).addValue("patron", "%" + texto + "%");
+
+        return pagina("""
+                 WHERE ac.deleted_at IS NULL AND (:tipo = '' OR ac.tipo_documento = :tipo) AND (:estado = '' OR ac.estado_aprobacion = :estado)
+                   AND (:buscar = '' OR ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR p.nombres ILIKE :patron
+                        OR p.apellidos ILIKE :patron)
+                """, parametros, pagina, POR_PAGINA_TODAS);
+    }
+
+    public Conteos conteosTodas() {
+        return conteos("", new MapSqlParameterSource());
+    }
+
+    private Pagina<FilaActa> pagina(String donde, MapSqlParameterSource parametros, int pagina, int porPagina) {
+        long total = bd.queryForObject("SELECT COUNT(*) " + DESDE + donde, parametros, Long.class);
+        int ultima = (int) Math.max(1, (total + porPagina - 1) / porPagina);
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        parametros.addValue("limite", porPagina).addValue("desde", (actual - 1) * porPagina);
+
+        List<FilaActa> filas = bd.query(COLUMNAS_FILA + DESDE + donde + " ORDER BY ac.created_at DESC, ac.id DESC LIMIT :limite OFFSET :desde",
+                parametros, (r, n) -> new FilaActa(r.getLong("id"), r.getString("codigo_documento"), r.getString("tipo_documento"),
+                        r.getString("estado_aprobacion"), r.getInt("version"), r.getString("etiqueta"), r.getString("equipo"), r.getString("persona"),
+                        fecha(r.getTimestamp("created_at")), fecha(r.getTimestamp("fecha_aprobacion")), r.getString("aprobada_por"),
+                        r.getString("rechazada_por")));
+
+        return new Pagina<>(filas, actual, porPagina, total, ultima);
+    }
+
+    private Conteos conteos(String filtro, MapSqlParameterSource parametros) {
+        Map<String, Object> fila = bd.queryForMap("""
+                SELECT COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'PENDIENTE') AS pendientes,
+                       COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'APROBADO') AS aprobadas,
+                       COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'RECHAZADO') AS rechazadas,
+                       COUNT(*) AS total
+                  FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE ac.deleted_at IS NULL
+                """ + filtro, parametros);
+
+        return new Conteos(((Number) fila.get("pendientes")).longValue(), ((Number) fila.get("aprobadas")).longValue(),
+                ((Number) fila.get("rechazadas")).longValue(), ((Number) fila.get("total")).longValue());
+    }
+
+    /** La ficha completa; 403 si el lector no puede verla. */
+    public Detalle detalle(long id, Lector lector) {
+        var parametros = new MapSqlParameterSource("id", id);
+        List<Map<String, Object>> filas = bd.queryForList("""
+                SELECT ac.*, ac.snapshot_datos::text AS snapshot, ac.checklist_configuracion::text AS checklist,
+                       ac.accesorios_devueltos::text AS accesorios, ac.cronograma_venta::text AS cronograma,
+                       a.persona_id, a.entregado_por AS entregado_por_id, a.recibido_por AS recibido_por_id,
+                       ua.name AS aprobado_por_nombre, ur.name AS rechazado_por_nombre, uc.name AS creado_por_nombre,
+                       ue.name AS entregado_por_nombre, urc.name AS recibido_por_nombre,
+                       ant.codigo_documento AS anterior_codigo, ant.version AS anterior_version
+                  FROM actas ac
+                  JOIN asignaciones a ON a.id = ac.asignacion_id
+                  LEFT JOIN users ua ON ua.id = ac.aprobado_por
+                  LEFT JOIN users ur ON ur.id = ac.rechazado_por
+                  LEFT JOIN users uc ON uc.id = ac.creado_por
+                  LEFT JOIN users ue ON ue.id = a.entregado_por
+                  LEFT JOIN users urc ON urc.id = a.recibido_por
+                  LEFT JOIN actas ant ON ant.id = ac.acta_anterior_id
+                 WHERE ac.id = :id AND ac.deleted_at IS NULL
+                """, parametros);
+        if (filas.isEmpty()) {
+            throw new NoEncontrado("El acta no existe.");
+        }
+        Map<String, Object> a = filas.getFirst();
+
+        boolean esBeneficiario = lector.personaId() != null && lector.personaId().equals(numero(a.get("persona_id")));
+        boolean participo = Long.valueOf(lector.usuarioId()).equals(numero(a.get("entregado_por_id")))
+                || Long.valueOf(lector.usuarioId()).equals(numero(a.get("recibido_por_id")));
+        if (!lector.verTodas() && !esBeneficiario && !participo) {
+            throw new AccessDeniedException("No puedes ver esta acta.");
+        }
+
+        List<Firma> firmas = bd.query("""
+                SELECT fi.id, fi.tipo_firma, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), ''), fi.firmado_en
+                  FROM firmas fi LEFT JOIN personas p ON p.id = fi.firmante_persona_id
+                 WHERE fi.acta_id = :id AND fi.deleted_at IS NULL ORDER BY fi.id
+                """, parametros, (r, n) -> new Firma(r.getLong(1), r.getString(2), r.getString(3), fecha(r.getTimestamp(4))));
+        List<Evidencia> evidencias = bd.query("""
+                SELECT id, categoria, tipo_evento, notas FROM evidencias WHERE acta_id = :id AND deleted_at IS NULL ORDER BY id
+                """, parametros, (r, n) -> new Evidencia(r.getLong(1), r.getString(2), r.getString(3), r.getString(4)));
+        List<Version> posteriores = bd.query("""
+                SELECT id, codigo_documento, version FROM actas WHERE acta_anterior_id = :id AND deleted_at IS NULL ORDER BY version
+                """, parametros, (r, n) -> new Version(r.getLong(1), r.getString(2), r.getInt(3)));
+
+        BigDecimal precio = (BigDecimal) a.get("precio_venta");
+        Long anteriorId = numero(a.get("acta_anterior_id"));
+
+        return new Detalle(id, (String) a.get("codigo_documento"), (String) a.get("tipo_documento"), (String) a.get("estado_aprobacion"),
+                ((Number) a.get("version")).intValue(), numero(a.get("asignacion_id")), leer(a.get("snapshot")), leer(a.get("checklist")),
+                (String) a.get("observaciones_admin"), (String) a.get("observaciones_usuario"), (String) a.get("motivo_rechazo"),
+                fecha(a.get("fecha_rechazo")), (String) a.get("rechazado_por_nombre"), fecha(a.get("fecha_aprobacion")),
+                (String) a.get("aprobado_por_nombre"), (String) a.get("motivo_devolucion"), (String) a.get("estado_fisico_equipo"),
+                leer(a.get("accesorios")), (String) a.get("causa_averia"), (BigDecimal) a.get("costo_reparacion"),
+                (String) a.get("moneda_reparacion"), precio, (String) a.get("moneda_venta"), leer(a.get("cronograma")),
+                precio == null ? null : MontoEnLetras.convertir(precio), (String) a.get("hash_documento"), fecha(a.get("created_at")),
+                (String) a.get("creado_por_nombre"), (String) a.get("entregado_por_nombre"), (String) a.get("recibido_por_nombre"), firmas,
+                evidencias, anteriorId == null ? null : new Version(anteriorId, (String) a.get("anterior_codigo"), ((Number) a.get("anterior_version")).intValue()),
+                posteriores, esBeneficiario);
+    }
+
+    /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */
+    public Path archivo(long actaId, String clase, long id, Lector lector) {
+        detalle(actaId, lector);
+        String sql = clase.equals("firma")
+                ? "SELECT ruta_imagen_firma FROM firmas WHERE id = :id AND acta_id = :acta AND deleted_at IS NULL"
+                : "SELECT ruta_archivo FROM evidencias WHERE id = :id AND acta_id = :acta AND deleted_at IS NULL";
+        String ruta = bd.queryForList(sql, new MapSqlParameterSource("id", id).addValue("acta", actaId), String.class).stream().findFirst().orElse(null);
+        Path archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("Archivo no encontrado");
+        }
+
+        return archivo;
+    }
+
+    private Object leer(Object texto) {
+        return texto == null ? null : json.readValue(texto.toString(), Object.class);
+    }
+
+    private static Long numero(Object valor) {
+        return valor == null ? null : ((Number) valor).longValue();
+    }
+
+    private static LocalDateTime fecha(Object valor) {
+        return valor == null ? null : ((java.sql.Timestamp) valor).toLocalDateTime();
+    }
+}

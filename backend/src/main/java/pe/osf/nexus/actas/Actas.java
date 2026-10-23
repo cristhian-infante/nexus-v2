@@ -1,0 +1,315 @@
+package pe.osf.nexus.actas;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.ventas.CierreDeVenta;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Ciclo de vida de las actas (ActaService de v1): se crean al asignar, devolver o vender; el
+ * beneficiario las aprueba con su firma o las rechaza; TI regenera una rechazada como nueva versión.
+ * PENDIENTE → APROBADO | RECHAZADO, sin más transiciones.
+ */
+@Service
+@RequiredArgsConstructor
+public class Actas {
+
+    public static final String ENTREGA = "ENTREGA";
+    public static final String DEVOLUCION = "DEVOLUCION";
+    public static final String VENTA = "VENTA";
+    public static final String PENDIENTE = "PENDIENTE";
+    public static final String APROBADO = "APROBADO";
+    public static final String RECHAZADO = "RECHAZADO";
+
+    private static final Pattern FIRMA = Pattern.compile("^data:image/(png|jpeg|jpg);base64,");
+
+    private final JdbcTemplate bd;
+    private final JsonMapper json;
+    private final CodigoActa codigos;
+    private final SnapshotActa snapshots;
+    private final HashActa hashes;
+    private final Archivos archivos;
+    private final CierreDeVenta ventas;
+
+    /** Datos propios de un acta de devolución. */
+    public record DatosDevolucion(String motivoDevolucion, String estadoFisico, List<String> accesorios, String causaAveria,
+                                  BigDecimal costoReparacion, String monedaReparacion) {
+    }
+
+    // ── Creación ───────────────────────────────────────────────────────────────
+
+    /** Acta de ENTREGA al asignar; el checklist se combina con los valores por defecto. */
+    @Transactional
+    public long crearEntrega(long asignacionId, Map<String, Boolean> checklist, String observacionesAdmin) {
+        sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
+        var checklistFinal = SnapshotActa.checklistPorDefecto();
+        if (checklist != null) {
+            checklist.forEach((clave, valor) -> checklistFinal.put(clave, Boolean.TRUE.equals(valor)));
+        }
+
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin);
+    }
+
+    @Transactional
+    public long crearDevolucion(long asignacionId, DatosDevolucion datos, String observacionesAdmin) {
+        sinOtraActiva(asignacionId, DEVOLUCION, "Ya existe un acta de devolución activa para esta asignación.");
+        var columnas = new LinkedHashMap<String, Object>();
+        columnas.put("motivo_devolucion", datos.motivoDevolucion());
+        columnas.put("estado_fisico_equipo", datos.estadoFisico());
+        columnas.put("accesorios_devueltos", json.writeValueAsString(datos.accesorios() == null ? List.of() : datos.accesorios()));
+        columnas.put("causa_averia", datos.causaAveria());
+        columnas.put("costo_reparacion", datos.costoReparacion());
+        columnas.put("moneda_reparacion", datos.monedaReparacion());
+
+        return insertar(asignacionId, DEVOLUCION, columnas, observacionesAdmin);
+    }
+
+    @Transactional
+    public long crearVenta(long asignacionId, BigDecimal precio, List<Map<String, Object>> cronograma, String observaciones) {
+        var columnas = new LinkedHashMap<String, Object>();
+        columnas.put("precio_venta", precio);
+        columnas.put("moneda_venta", "PEN");
+        columnas.put("cronograma_venta", json.writeValueAsString(cronograma));
+
+        return insertar(asignacionId, VENTA, columnas, observaciones);
+    }
+
+    private void sinOtraActiva(long asignacionId, String tipo, String mensaje) {
+        Boolean existe = bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM actas WHERE asignacion_id = ? AND tipo_documento = ? AND deleted_at IS NULL
+                                 AND estado_aprobacion IN ('PENDIENTE', 'APROBADO'))
+                """, Boolean.class, asignacionId, tipo);
+        if (Boolean.TRUE.equals(existe)) {
+            throw new ErrorDeValidacion("general", mensaje);
+        }
+    }
+
+    private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin) {
+        Long empresaId = Filas.primeraONula(bd.query("SELECT p.empresa_id FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id WHERE a.id = ?",
+                (r, n) -> r.getObject(1, Long.class), asignacionId));
+        String codigo = codigos.generar(empresaId, tipo);
+        String snapshot = json.writeValueAsString(snapshots.construir(asignacionId));
+
+        var nombres = new StringBuilder("asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion, snapshot_datos, observaciones_admin, creado_por, created_at, updated_at");
+        var marcas = new StringBuilder("?, ?, ?, 1, 'PENDIENTE', CAST(? AS json), ?, ?, date_trunc('second', now()), date_trunc('second', now())");
+        var valores = new java.util.ArrayList<Object>(List.of(asignacionId, tipo, codigo, snapshot));
+        valores.add(observacionesAdmin);
+        valores.add(UsuarioActual.id());
+        columnas.forEach((columna, valor) -> {
+            nombres.append(", ").append(columna);
+            boolean esJson = columna.equals("checklist_configuracion") || columna.equals("accesorios_devueltos") || columna.equals("cronograma_venta");
+            marcas.append(esJson ? ", CAST(? AS json)" : ", ?");
+            valores.add(valor);
+        });
+
+        return bd.queryForObject("INSERT INTO actas (" + nombres + ") VALUES (" + marcas + ") RETURNING id", Long.class, valores.toArray());
+    }
+
+    // ── Firma ──────────────────────────────────────────────────────────────────
+
+    /**
+     * El beneficiario aprueba y firma (ActaController::aprobar + ActaService::aprobar de v1): la
+     * firma se guarda como imagen en el disco uploads, queda una fila en firmas y se calcula el hash.
+     */
+    @Transactional
+    public void aprobar(long actaId, String firmaBase64, String observaciones, String ip, String agente) {
+        var acta = paraFirmar(actaId);
+        if (observaciones != null && observaciones.length() > 1000) {
+            throw new ErrorDeValidacion("observaciones", "Las observaciones no deben ser mayores que 1000 caracteres.");
+        }
+        byte[] imagen = decodificarFirma(firmaBase64);
+
+        String ruta = "firmas/%s_%s.png".formatted(acta.codigo(),
+                LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        Long usuario = UsuarioActual.id();
+
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'APROBADO', observaciones_usuario = ?, aprobado_por = ?,
+                       fecha_aprobacion = date_trunc('second', now()), actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, vacioANulo(observaciones), usuario, usuario, actaId);
+        bd.update("""
+                INSERT INTO firmas (acta_id, firmante_persona_id, tipo_firma, ruta_imagen_firma, ip_origen, user_agent, firmado_en,
+                                    creado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), ?, date_trunc('second', now()), date_trunc('second', now()))
+                """, actaId, acta.personaId(), acta.tipo(), ruta, ip, agente == null ? null : agente.substring(0, Math.min(agente.length(), 255)),
+                usuario);
+        bd.update("UPDATE actas SET hash_documento = ? WHERE id = ?", hashes.generar(actaId), actaId);
+
+        if (VENTA.equals(acta.tipo())) {
+            ventas.completar(actaId);
+        }
+
+        archivos.guardar(ruta, imagen);
+    }
+
+    @Transactional
+    public void rechazar(long actaId, String motivo) {
+        var acta = paraFirmar(actaId);
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 10) {
+            throw new ErrorDeValidacion("motivo", "El motivo debe tener al menos 10 caracteres.");
+        }
+        if (texto.length() > 1000) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 1000 caracteres.");
+        }
+
+        cerrarComoRechazada(acta.id(), texto);
+        if (VENTA.equals(acta.tipo())) {
+            ventas.revertir(acta.id(), texto);
+        }
+    }
+
+    /** Rechazo hecho por TI (anular una venta): no pide que lo haga el beneficiario. */
+    @Transactional
+    public void anularVenta(long actaId, String motivo) {
+        var acta = buscar(actaId);
+        if (!VENTA.equals(acta.tipo()) || !PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se anulan ventas pendientes de firma.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new ErrorDeValidacion("motivo", "Escribe el motivo de la anulación.");
+        }
+        if (motivo.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        cerrarComoRechazada(actaId, "Venta anulada por TI: " + motivo.trim());
+        ventas.revertir(actaId, "Venta anulada por TI: " + motivo.trim());
+    }
+
+    private void cerrarComoRechazada(long actaId, String motivo) {
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'RECHAZADO', motivo_rechazo = ?, rechazado_por = ?, fecha_rechazo = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, motivo, usuario, usuario, actaId);
+    }
+
+    /** Cambios que se pueden corregir al regenerar un acta rechazada. */
+    public record Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
+                             List<String> accesorios) {
+    }
+
+    /** Nueva versión de un acta rechazada (no de una venta): código nuevo, snapshot nuevo, version + 1. */
+    @Transactional
+    public long regenerar(long actaId, Correccion cambios) {
+        var acta = buscar(actaId);
+        if (!RECHAZADO.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se pueden regenerar actas rechazadas.");
+        }
+        if (VENTA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Una venta rechazada no se regenera: registra una venta nueva desde Equipos.");
+        }
+
+        Map<String, Object> anterior = bd.queryForMap("""
+                SELECT checklist_configuracion::text AS checklist, observaciones_admin, motivo_devolucion, estado_fisico_equipo,
+                       accesorios_devueltos::text AS accesorios, version
+                  FROM actas WHERE id = ?
+                """, actaId);
+        String observaciones = cambios.observacionesAdmin() != null ? cambios.observacionesAdmin() : (String) anterior.get("observaciones_admin");
+
+        long nueva;
+        if (ENTREGA.equals(acta.tipo())) {
+            Map<String, Boolean> checklist = cambios.checklist() != null ? cambios.checklist() : leerChecklist(anterior.get("checklist"));
+            nueva = crearEntrega(acta.asignacionId(), checklist, observaciones);
+        } else {
+            List<String> accesorios = cambios.accesorios() != null ? cambios.accesorios() : leerLista(anterior.get("accesorios"));
+            nueva = crearDevolucion(acta.asignacionId(), new DatosDevolucion(
+                    cambios.motivoDevolucion() != null ? cambios.motivoDevolucion() : (String) anterior.get("motivo_devolucion"),
+                    cambios.estadoFisico() != null ? cambios.estadoFisico() : (String) anterior.get("estado_fisico_equipo"),
+                    accesorios, null, null, null), observaciones);
+        }
+
+        bd.update("UPDATE actas SET acta_anterior_id = ?, version = ? WHERE id = ?", actaId, ((Number) anterior.get("version")).intValue() + 1, nueva);
+
+        return nueva;
+    }
+
+    // ── Consultas de apoyo ─────────────────────────────────────────────────────
+
+    public record ActaResumida(long id, String codigo, String tipo, String estado, long asignacionId, Long personaId) {
+    }
+
+    public ActaResumida buscar(long actaId) {
+        return bd.query("""
+                SELECT ac.id, ac.codigo_documento, ac.tipo_documento, ac.estado_aprobacion, ac.asignacion_id, a.persona_id
+                  FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE ac.id = ? AND ac.deleted_at IS NULL
+                """, (r, n) -> new ActaResumida(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getLong(5),
+                (Long) r.getObject(6, Long.class)), actaId).stream().findFirst()
+                .orElseThrow(() -> new NoEncontrado("El acta no existe."));
+    }
+
+    /** Solo el beneficiario firma o rechaza, y solo si sigue pendiente (ActaPolicy::aprobar). */
+    private ActaResumida paraFirmar(long actaId) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Esta acta ya fue procesada.");
+        }
+
+        Long personaDelUsuario = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = ?", (r, n) -> r.getObject(1, Long.class),
+                UsuarioActual.id()));
+        if (personaDelUsuario == null || !personaDelUsuario.equals(acta.personaId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo el beneficiario puede aprobar esta acta.");
+        }
+
+        return acta;
+    }
+
+    /** data:image/png;base64,… → bytes de una imagen PNG o JPEG de verdad */
+    private static byte[] decodificarFirma(String firmaBase64) {
+        if (firmaBase64 == null || !FIRMA.matcher(firmaBase64).find()) {
+            throw new ErrorDeValidacion("firma", "La firma es obligatoria.");
+        }
+
+        try {
+            byte[] imagen = Base64.getDecoder().decode(firmaBase64.substring(firmaBase64.indexOf(',') + 1));
+            boolean png = imagen.length > 8 && (imagen[0] & 0xFF) == 0x89 && imagen[1] == 'P' && imagen[2] == 'N' && imagen[3] == 'G';
+            boolean jpeg = imagen.length > 3 && (imagen[0] & 0xFF) == 0xFF && (imagen[1] & 0xFF) == 0xD8;
+            if (!png && !jpeg) {
+                throw new IllegalArgumentException("no es imagen");
+            }
+
+            return imagen;
+        } catch (IllegalArgumentException e) {
+            throw new ErrorDeValidacion("firma", "La firma no es una imagen válida.");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Boolean> leerChecklist(Object texto) {
+        if (texto == null) {
+            return Map.of();
+        }
+        var leido = (Map<String, Object>) json.readValue(texto.toString(), Map.class);
+        var checklist = new LinkedHashMap<String, Boolean>();
+        leido.forEach((clave, valor) -> checklist.put(clave, Boolean.TRUE.equals(valor)));
+
+        return checklist;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> leerLista(Object texto) {
+        return texto == null ? List.of() : ((List<Object>) json.readValue(texto.toString(), List.class)).stream().map(String::valueOf).toList();
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+}

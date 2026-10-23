@@ -40,6 +40,9 @@ public class Evidencias {
     public static final int MAXIMO_POR_CATEGORIA = 2;
 
     private static final long MAXIMO_BYTES = 10L * 1024 * 1024;
+
+    /** Fotos como máximo al asignar o devolver (como v1) */
+    public static final int MAXIMO_FOTOS_POR_ACTA = 16;
     private static final Set<String> EVENTOS_CON_ASIGNACION = Set.of("ENTREGA", "DEVOLUCION");
 
     private final JdbcTemplate bd;
@@ -104,24 +107,68 @@ public class Evidencias {
             throw new ErrorDeValidacion(errores);
         }
 
-        String evento = tipoEvento.trim();
+        long id = guardar(equipoId, etiqueta, EVENTOS_CON_ASIGNACION.contains(tipoEvento.trim()) ? asignacionVigente(equipoId) : null, null,
+                tipoEvento.trim(), contenido, tipo, nombreOriginal(archivo), categoriaFinal, notas);
+
+        return de(etiqueta).stream().filter(e -> e.id() == id).findFirst().orElseThrow();
+    }
+
+    /** Una foto que acompaña a un acta (al asignar o devolver), con su categoría y nota. */
+    public record FotoDeActa(MultipartFile archivo, String categoria, String notas) {
+    }
+
+    /**
+     * Revisa las fotos de una asignación o devolución antes de guardar nada (máximo 16, 10 MB, que
+     * sean imágenes y con categoría válida). Los errores van como fotos.N.
+     */
+    public void validarFotos(List<FotoDeActa> fotos, Map<String, String> errores) {
+        if (fotos.size() > MAXIMO_FOTOS_POR_ACTA) {
+            errores.put("fotos", "Puedes subir como máximo " + MAXIMO_FOTOS_POR_ACTA + " fotos.");
+            return;
+        }
+        for (int i = 0; i < fotos.size(); i++) {
+            var foto = fotos.get(i);
+            byte[] contenido = leer(foto.archivo());
+            if (contenido == null || contenido.length > MAXIMO_BYTES || tipoDeImagen(contenido) == null) {
+                errores.put("fotos." + i, "La foto " + (i + 1) + " debe ser JPG, PNG, WEBP o HEIC de hasta 10 MB.");
+            } else if (foto.categoria() != null && !foto.categoria().isBlank() && !CATEGORIAS.contains(foto.categoria().trim())) {
+                errores.put("fotos." + i, "La categoría de la foto " + (i + 1) + " no es válida.");
+            } else if (foto.notas() != null && foto.notas().length() > 500) {
+                errores.put("fotos." + i, "La nota de la foto " + (i + 1) + " no debe ser mayor que 500 caracteres.");
+            }
+        }
+    }
+
+    /** Guarda las fotos ya validadas, ligadas a la asignación y al acta. */
+    public void guardarDeActa(long equipoId, String etiqueta, long asignacionId, long actaId, String evento, List<FotoDeActa> fotos) {
+        for (var foto : fotos) {
+            byte[] contenido = leer(foto.archivo());
+            String categoria = foto.categoria() == null || foto.categoria().isBlank() ? "OTRO" : foto.categoria().trim();
+            guardar(equipoId, etiqueta, asignacionId, actaId, evento, contenido, tipoDeImagen(contenido), nombreOriginal(foto.archivo()),
+                    categoria, foto.notas());
+        }
+    }
+
+    /**
+     * Escribe el archivo con la ruta de v1 (evidencias/equipos/{año}/{etiqueta}/{evento}/...) y su
+     * fila. Si la fila falla, el archivo se borra.
+     */
+    private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, String evento, byte[] contenido, String tipo,
+                         String nombreOriginal, String categoria, String notas) {
         String extension = tipo.substring(tipo.indexOf('/') + 1).replace("jpeg", "jpg");
         String ruta = "evidencias/equipos/%d/%s/%s/%s_%s_%s.%s".formatted(Year.now().getValue(), etiqueta, evento, etiqueta, evento,
                 UUID.randomUUID(), extension);
-        Long asignacionId = EVENTOS_CON_ASIGNACION.contains(evento) ? asignacionVigente(equipoId) : null;
         Long usuario = UsuarioActual.id();
 
         archivos.guardar(ruta, contenido);
         try {
-            long id = bd.queryForObject("""
-                    INSERT INTO evidencias (equipo_id, asignacion_id, tipo_evento, categoria, disco, ruta_archivo, nombre_original, mime_type,
-                                            tamano_bytes, hash_sha256, notas, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+            return bd.queryForObject("""
+                    INSERT INTO evidencias (equipo_id, asignacion_id, acta_id, tipo_evento, categoria, disco, ruta_archivo, nombre_original,
+                                            mime_type, tamano_bytes, hash_sha256, notas, creado_por, actualizado_por, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                     RETURNING id
-                    """, Long.class, equipoId, asignacionId, evento, categoriaFinal, ruta, nombreOriginal(archivo), tipo,
-                    (long) contenido.length, sha256(contenido), notas == null || notas.isBlank() ? null : notas.trim(), usuario, usuario);
-
-            return de(etiqueta).stream().filter(e -> e.id() == id).findFirst().orElseThrow();
+                    """, Long.class, equipoId, asignacionId, actaId, evento, categoria, ruta, nombreOriginal, tipo, (long) contenido.length,
+                    sha256(contenido), notas == null || notas.isBlank() ? null : notas.trim(), usuario, usuario);
         } catch (RuntimeException e) {
             archivos.borrar(ruta);
             throw e;

@@ -1,0 +1,130 @@
+package pe.osf.nexus.actas;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.actas.ActaConsultas.Conteos;
+import pe.osf.nexus.actas.ActaConsultas.Detalle;
+import pe.osf.nexus.actas.ActaConsultas.FilaActa;
+import pe.osf.nexus.actas.ActaConsultas.Lector;
+import pe.osf.nexus.actas.Actas.Correccion;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.UsuarioActual;
+
+/**
+ * Actas de entrega, devolución y venta. "Mis actas" no pide permiso (cada uno ve las suyas, como
+ * v1); "todas" pide inventario.actas.ver-todas; firmar y rechazar solo el beneficiario.
+ */
+@RestController
+@RequestMapping("/api/inventario/actas")
+@RequiredArgsConstructor
+public class ActaController {
+
+    private final Actas actas;
+    private final ActaConsultas consultas;
+    private final JdbcTemplate bd;
+
+    public record Aprobacion(String firma, String observaciones) {
+    }
+
+    public record Rechazo(String motivo) {
+    }
+
+    @GetMapping
+    public Pagina<FilaActa> mias(@RequestParam(defaultValue = "PENDIENTE") String estado, @RequestParam(defaultValue = "1") int pagina,
+                                 Authentication autenticacion) {
+        return consultas.mias(lector(autenticacion), estado, pagina);
+    }
+
+    @GetMapping("/conteos")
+    public Conteos conteosMias(Authentication autenticacion) {
+        return consultas.conteosMias(lector(autenticacion));
+    }
+
+    @GetMapping("/todas")
+    @PreAuthorize("hasAuthority('inventario.actas.ver-todas')")
+    public Pagina<FilaActa> todas(@RequestParam(required = false) String tipo, @RequestParam(required = false) String estado,
+                                  @RequestParam(required = false) String buscar, @RequestParam(defaultValue = "1") int pagina) {
+        return consultas.todas(tipo, estado, buscar, pagina);
+    }
+
+    @GetMapping("/todas/conteos")
+    @PreAuthorize("hasAuthority('inventario.actas.ver-todas')")
+    public Conteos conteosTodas() {
+        return consultas.conteosTodas();
+    }
+
+    @GetMapping("/{id}")
+    public Detalle detalle(@PathVariable long id, Authentication autenticacion) {
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Imagen de una firma o de una evidencia del acta (para quien puede ver el acta). */
+    @GetMapping("/{id}/{clase:firmas|evidencias}/{archivoId}/imagen")
+    public ResponseEntity<Resource> imagen(@PathVariable long id, @PathVariable String clase, @PathVariable long archivoId,
+                                           Authentication autenticacion) {
+        var archivo = consultas.archivo(id, clase.equals("firmas") ? "firma" : "evidencia", archivoId, lector(autenticacion));
+        MediaType tipo = MediaTypeFactory.getMediaType(archivo.getFileName().toString()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(tipo.getType().equals("image") ? tipo : MediaType.APPLICATION_OCTET_STREAM)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(archivo));
+    }
+
+    @PostMapping("/{id}/aprobar")
+    public Detalle aprobar(@PathVariable long id, @RequestBody Aprobacion aprobacion, HttpServletRequest pedido, Authentication autenticacion) {
+        actas.aprobar(id, aprobacion.firma(), aprobacion.observaciones(), pedido.getRemoteAddr(), pedido.getHeader("User-Agent"));
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    @PostMapping("/{id}/rechazar")
+    public Detalle rechazar(@PathVariable long id, @RequestBody Rechazo rechazo, Authentication autenticacion) {
+        actas.rechazar(id, rechazo.motivo());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Nueva versión de un acta rechazada; devuelve el id del acta nueva. */
+    @PostMapping("/{id}/regenerar")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Map<String, Long> regenerar(@PathVariable long id, @RequestBody Correccion correccion) {
+        return Map.of("id", actas.regenerar(id, correccion));
+    }
+
+    @PostMapping("/{id}/anular-venta")
+    @PreAuthorize("hasAuthority('inventario.equipos.vender')")
+    public Detalle anularVenta(@PathVariable long id, @RequestBody Rechazo rechazo, Authentication autenticacion) {
+        actas.anularVenta(id, rechazo.motivo());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    private Lector lector(Authentication autenticacion) {
+        long usuarioId = UsuarioActual.de(autenticacion).id();
+        Long personaId = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = ?", (r, n) -> r.getObject(1, Long.class), usuarioId));
+        boolean verTodas = autenticacion.getAuthorities().stream().anyMatch(a -> "inventario.actas.ver-todas".equals(a.getAuthority()));
+
+        return new Lector(usuarioId, personaId, verTodas);
+    }
+}
