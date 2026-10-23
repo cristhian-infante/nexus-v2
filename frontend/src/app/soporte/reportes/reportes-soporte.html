@@ -1,0 +1,166 @@
+<div class="flex flex-col gap-5">
+  <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div>
+      <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+      <h1 class="text-2xl font-bold">Reportes</h1>
+      <p class="text-muted-foreground">Cuánto se pide, cuánto se resuelve y si se atiende a tiempo.</p>
+    </div>
+    <a hlmBtn variant="outline" [href]="urlExcel()" download>Exportar a Excel</a>
+  </div>
+
+  <!-- Filtros: una sola fila sobre los gráficos -->
+  <div class="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+    <div class="flex flex-wrap gap-1">
+      @for (r of rangos; track r.clave) {
+        <button
+          hlmBtn
+          size="sm"
+          [variant]="r.desde === respuesta()?.filtros?.desde && r.hasta === respuesta()?.filtros?.hasta ? 'default' : 'ghost'"
+          (click)="aplicar({ desde: r.desde, hasta: r.hasta })"
+        >
+          {{ r.texto }}
+        </button>
+      }
+    </div>
+    <div class="flex items-center gap-1.5 text-sm">
+      <input
+        hlmInput
+        type="date"
+        class="h-8 w-40"
+        aria-label="Desde"
+        [value]="desde()"
+        [max]="hasta()"
+        (change)="cambiarFecha('desde', $any($event.target).value)"
+      />
+      <span class="text-muted-foreground">a</span>
+      <input
+        hlmInput
+        type="date"
+        class="h-8 w-40"
+        aria-label="Hasta"
+        [value]="hasta()"
+        [min]="desde()"
+        (change)="cambiarFecha('hasta', $any($event.target).value)"
+      />
+    </div>
+    <select
+      class="h-8 rounded-md border bg-background px-2 text-sm"
+      aria-label="Tipo de ticket"
+      [value]="respuesta()?.filtros?.grupo ?? ''"
+      (change)="aplicar({ grupo: $any($event.target).value || null })"
+    >
+      <option value="">Soporte y apps</option>
+      @for (g of respuesta()?.grupos ?? []; track g.value) {
+        <option [value]="g.value" [selected]="g.value === respuesta()?.filtros?.grupo">{{ g.label }}</option>
+      }
+    </select>
+    @if (cargando()) {
+      <span class="text-xs text-muted-foreground">Actualizando...</span>
+    }
+  </div>
+
+  @if (respuesta(); as r) {
+    <!-- Indicadores -->
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      @for (t of tarjetas(); track t.titulo) {
+        <div class="rounded-lg border bg-card p-4">
+          <p class="text-xs font-medium text-muted-foreground">{{ t.titulo }}</p>
+          <p class="mt-2 text-2xl leading-none font-bold tracking-tight tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
+          @if (t.detalle) {
+            <p class="mt-1.5 text-xs text-muted-foreground">{{ t.detalle }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    <section class="overflow-hidden rounded-lg border bg-card">
+      <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Tickets creados y resueltos</h2>
+      <div class="p-4">
+        <nx-serie-tickets [puntos]="r.reporte.serie.puntos" [agrupacion]="r.reporte.serie.agrupacion" />
+      </div>
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-3">
+      @for (g of [
+        { titulo: 'Por categoría', datos: r.reporte.porCategoria },
+        { titulo: 'Por zona', datos: r.reporte.porZona },
+        { titulo: 'Por prioridad', datos: r.reporte.porPrioridad }
+      ]; track g.titulo) {
+        <section class="overflow-hidden rounded-lg border bg-card">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">{{ g.titulo }}</h2>
+          <div class="p-4">
+            <nx-barras-horizontales [datos]="g.datos" />
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- Técnicos -->
+    <section class="overflow-hidden rounded-lg border bg-card">
+      <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Carga y desempeño por técnico</h2>
+      <div hlmTableContainer>
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Técnico</th>
+              <th hlmTh class="text-right">Asignados</th>
+              <th hlmTh>Resueltos</th>
+              <th hlmTh class="text-right">En atención hoy</th>
+              <th hlmTh>A tiempo</th>
+              <th hlmTh class="text-right">Resolución promedio</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (t of r.reporte.porTecnico; track t.id) {
+              <tr hlmTr>
+                <td hlmTd class="font-medium">{{ t.nombre }}</td>
+                <td hlmTd class="text-right tabular-nums">{{ t.asignados }}</td>
+                <td hlmTd>
+                  <span class="flex items-center gap-2">
+                    <span class="h-2 rounded-r-[4px] bg-[#2a78d6] dark:bg-[#3987e5]" [style.width.px]="anchoResueltos(t.resueltos)"></span>
+                    <span class="text-xs font-medium tabular-nums">{{ t.resueltos }}</span>
+                  </span>
+                </td>
+                <td hlmTd class="text-right tabular-nums">{{ t.abiertos }}</td>
+                <td hlmTd><nx-barra-porcentaje [valor]="t.cumplimiento" /></td>
+                <td hlmTd class="text-right text-sm tabular-nums">{{ duracion(t.promResolucionMin) }}</td>
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td hlmTd colspan="6" class="py-6 text-center text-sm text-muted-foreground">Sin técnicos con tickets en el período</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Solicitudes -->
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+        @for (t of tarjetasSolicitudes(); track t.titulo) {
+          <div class="rounded-lg border bg-card p-4">
+            <p class="text-xs font-medium text-muted-foreground">{{ t.titulo }}</p>
+            <p class="mt-2 text-2xl leading-none font-bold tracking-tight tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
+            @if (t.detalle) {
+              <p class="mt-1.5 text-xs text-muted-foreground">{{ t.detalle }}</p>
+            }
+          </div>
+        }
+      </div>
+      <section class="overflow-hidden rounded-lg border bg-card">
+        <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Qué se pide en las solicitudes</h2>
+        <div class="p-4">
+          <nx-barras-horizontales [datos]="r.reporte.solicitudes.porBloque" vacio="Sin solicitudes en el período" />
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+        <div class="h-24 animate-pulse rounded-lg border bg-muted/40"></div>
+      }
+    </div>
+    <div class="h-72 animate-pulse rounded-lg border bg-muted/40"></div>
+  }
+</div>

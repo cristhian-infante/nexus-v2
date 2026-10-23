@@ -1,0 +1,118 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ApiService } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { AplicacionesTab } from './aplicaciones-tab';
+import { API_CATALOGOS, CatalogosDatos } from './catalogos-soporte.modelo';
+import { CategoriasTab } from './categorias-tab';
+import { ModulosTab } from './modulos-tab';
+import { TecnicosTab } from './tecnicos-tab';
+import { TiemposTab } from './tiempos-tab';
+import { ZonasTab } from './zonas-tab';
+
+type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' | 'tiempos';
+
+/**
+ * Catálogos de la mesa de ayuda (soporte.catalogos.gestionar): qué elige el usuario al reportar,
+ * cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.
+ */
+@Component({
+  selector: 'nx-catalogos-soporte',
+  imports: [CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab],
+  template: `
+    <div class="flex flex-col gap-5">
+      <div>
+        <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+        <h1 class="text-2xl font-bold">Catálogos de soporte</h1>
+        <p class="text-muted-foreground">Qué elige el usuario al reportar, cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.</p>
+      </div>
+
+      <div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" role="tablist">
+        @for (p of pestanas(); track p.valor) {
+          <button
+            type="button"
+            role="tab"
+            class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+            [class]="pestana() === p.valor ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+            [attr.aria-selected]="pestana() === p.valor"
+            (click)="pestana.set(p.valor)"
+          >
+            {{ p.titulo }}
+            @if (p.extra !== null) {
+              <span
+                class="rounded-full px-1.5 text-[11px] tabular-nums"
+                [class]="p.alerta ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-background text-muted-foreground'"
+              >
+                {{ p.extra }}
+              </span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (datos(); as d) {
+        <div class="overflow-hidden rounded-lg border bg-card">
+          @switch (pestana()) {
+            @case ('categorias') {
+              <nx-categorias-soporte [categorias]="d.categorias" [opciones]="d.opciones" (cambio)="cargar()" />
+            }
+            @case ('modulos') {
+              <nx-modulos-siga [modulos]="d.modulos" (cambio)="cargar()" />
+            }
+            @case ('aplicaciones') {
+              <nx-aplicaciones-internas [aplicaciones]="d.aplicaciones" [opciones]="d.opciones" (cambio)="cargar()" />
+            }
+            @case ('zonas') {
+              <nx-zonas-soporte [zonas]="d.zonas" [sedes]="d.sedes" (cambio)="cargar()" />
+            }
+            @case ('tecnicos') {
+              <nx-tecnicos-soporte [tecnicos]="d.tecnicos" [zonas]="d.zonas" [categorias]="d.categorias" (cambio)="cargar()" />
+            }
+            @case ('tiempos') {
+              <nx-tiempos-soporte [slas]="d.slas" (cambio)="cargar()" />
+            }
+          }
+        </div>
+      } @else {
+        <div class="h-64 animate-pulse rounded-lg border bg-muted/40"></div>
+      }
+    </div>
+  `,
+})
+export class CatalogosSoporte implements OnInit {
+  private readonly http = inject(ApiService);
+
+  readonly datos = signal<CatalogosDatos | null>(null);
+  readonly pestana = signal<Pestana>('categorias');
+
+  /** Pestañas con su contador; Técnicos avisa cuántos no tienen cobertura. */
+  readonly pestanas = computed(() => {
+    const d = this.datos();
+    const sinCobertura = d ? d.tecnicos.filter((t) => !t.configurado).length : 0;
+
+    return [
+      { valor: 'categorias' as Pestana, titulo: 'Categorías', extra: d ? d.categorias.length : null, alerta: false },
+      { valor: 'modulos' as Pestana, titulo: 'Módulos SIGA', extra: d ? d.modulos.length : null, alerta: false },
+      { valor: 'aplicaciones' as Pestana, titulo: 'Aplicaciones', extra: d ? d.aplicaciones.length : null, alerta: false },
+      { valor: 'zonas' as Pestana, titulo: 'Zonas y sedes', extra: d ? d.zonas.length : null, alerta: false },
+      {
+        valor: 'tecnicos' as Pestana,
+        titulo: 'Técnicos',
+        extra: d ? (sinCobertura ? `${sinCobertura} sin cobertura` : d.tecnicos.length) : null,
+        alerta: sinCobertura > 0,
+      },
+      { valor: 'tiempos' as Pestana, titulo: 'Tiempos', extra: null, alerta: false },
+    ];
+  });
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  async cargar(): Promise<void> {
+    try {
+      this.datos.set(await this.http.get<CatalogosDatos>(API_CATALOGOS));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+}
