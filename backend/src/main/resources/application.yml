@@ -19,7 +19,8 @@ spring:
     properties:
       hibernate:
         jdbc:
-          time_zone: UTC
+          # Como v1 (APP_TIMEZONE): las fechas se guardan en hora de Lima (ver NexusApplication)
+          time_zone: America/Lima
 
   servlet:
     multipart:

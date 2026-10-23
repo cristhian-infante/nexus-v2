@@ -250,4 +250,14 @@ class EquipoTest extends PruebaIntegracion {
             assertThat(fila.getCell(21).getStringCellValue()).isEqualTo("Sophos");
         }
     }
+
+    @Test
+    void guardaLasFechasEnHoraDeLimaComoV1() throws Exception {
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+
+        // created_at (auditoría de JPA) y now() de la base deben estar en la misma zona horaria
+        Double diferencia = bd.queryForObject("SELECT ABS(EXTRACT(EPOCH FROM created_at - now()::timestamp)) FROM equipos WHERE etiqueta = 'OSFLAP0001'",
+                Double.class);
+        assertThat(diferencia).isLessThan(120);
+    }
 }

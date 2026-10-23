@@ -86,7 +86,7 @@ public class EquipoConsultas {
 
     /**
      * Todas las filas del listado con sus filtros, con las columnas de COLUMNAS_EXCEL. "Registrado"
-     * va en hora de Lima (created_at se guarda en UTC).
+     * es la fecha de created_at, que ya está en hora de Lima (como en v1).
      */
     public List<List<Object>> paraExportar(Filtros filtros) {
         var parametros = new MapSqlParameterSource();
@@ -106,7 +106,7 @@ public class EquipoConsultas {
                        actual.fecha_asignacion::date AS desde,
                        e.ip, e.mac_wifi, e.mac_ethernet, e.nombre_pc, e.nombre_usuario_pc, e.dominio,
                        sw.so, e.os_licenciado, sw.antivirus, sw.aplicaciones, e.vpn, e.ultimo_mantenimiento, e.notas_condicion,
-                       (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date AS registrado
+                       e.created_at::date AS registrado
                 """ + DESDE + software
                 + donde(filtros, parametros) + " ORDER BY e.etiqueta, e.id",
                 parametros, (r, n) -> {
