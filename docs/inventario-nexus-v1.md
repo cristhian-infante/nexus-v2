@@ -408,7 +408,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/seguridad/personas/search` | `seguridad.personas.search` | `Organizacion\PersonaController@search` | auth+verified+password.changed; `permission:organizacion.personas.ver` |
+| [x] | GET | `/seguridad/personas/search` | `seguridad.personas.search` | `Organizacion\PersonaController@search` | auth+verified+password.changed; `permission:organizacion.personas.ver` |
 
 (Las rutas de **Áreas** están en [Solicitudes](#210-solicitudes-flujo-jefe--gerencia--ti). Las de zonas y la zona de cada sede, en [Mesa de ayuda > Catálogos](#29-mesa-de-ayuda-tickets).)
 
@@ -418,11 +418,11 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - El buscador de personas se usa en el diálogo de asignación (`BuscadorPersona`).
 
 #### Reglas de negocio
-- [ ] **`GET /seguridad/personas/search?documento=`**:
+- [x] **`GET /seguridad/personas/search?documento=`**:
   - `documento` vacío → `[]`.
   - Si no: persona con `numero_documento` igual exacto y `estado=true`. Incluye `usuario{id,email}` (relación `personas.correo = users.email`), `empresa{id,ruc,razon_social,abreviatura}`, `sede{id,nombre,localidad}` y `cargo{id,nombre}`.
   - Respuesta `[persona]` o `[]`.
-- [ ] **Cómo llegan los datos**:
+- [x] **Cómo llegan los datos**:
   - Carga inicial: `DataFinalSeeder` lee el Excel `DATA_FINAL.xlsx` con las hojas empresas, sedes, empresa_sede, cargos, personas y users, conservando los IDs.
   - Personas: después de la carga inicial se crean desde login/sincronización con Entra (vía RR.HH.) o desde el formulario de Usuarios.
   - Cargos: `firstOrCreate` cuando RR.HH. trae uno nuevo.
@@ -430,16 +430,16 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Zonas: `TicketsSeeder` y Catálogos de tickets.
   - Áreas: se crean automáticamente desde `department` del AD y desde Solicitudes > Áreas.
   - `jerarquias`: tabla y modelo **sin uso** (legado).
-- [ ] Persona:
+- [x] Persona:
   - `nombre_completo` = "apellidos nombres".
   - Scopes `activos`, `porEmpresa`, `porSede`.
   - `equiposActuales` = asignaciones con `fecha_devolucion` null.
-- [ ] `Empresa::LOGOS`: mapa fijo de abreviatura a `/images/logos/...`. Abreviaturas: OSF, PLX, PLX2, OFS, ICCC, PAL, BFPA, BFPE, OCORP.
-- [ ] `empresas.aplica_siga` (default true) y `aplica_sap` (default false) limitan las empresas que se ofrecen en los bloques SIGA y SAP de las solicitudes.
-- [ ] Código roto en v1 (verificar):
+- [x] `Empresa::LOGOS`: mapa fijo de abreviatura a `/images/logos/...`. Abreviaturas: OSF, PLX, PLX2, OFS, ICCC, PAL, BFPA, BFPE, OCORP.
+- [x] `empresas.aplica_siga` (default true) y `aplica_sap` (default false) limitan las empresas que se ofrecen en los bloques SIGA y SAP de las solicitudes.
+- [x] Código roto en v1 (verificar):
   - `Empresa::sedes()` apunta a `empresas_sede`, pero la tabla real es `empresa_sede`.
   - `Sede` tiene `ciudad` en fillable, pero esa columna no existe.
-- [ ] Trait `HasAudit` (solo en `Cargo`): en creating/updating/deleting llena `creado_por`, `actualizado_por` y `eliminado_por`.
+- [x] Trait `HasAudit` (solo en `Cargo`): en creating/updating/deleting llena `creado_por`, `actualizado_por` y `eliminado_por`.
 
 #### Tablas
 `empresas`, `sedes`, `empresa_sede`, `cargos`, `personas`, `jerarquias`, `areas`, `zonas`.
@@ -1794,8 +1794,8 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/dashboard` | `dashboard` | `DashboardController@index` | auth+verified+password.changed |
-| [ ] | GET | `/dashboard/equipos/{equipo}` | `dashboard.equipos.show` | `DashboardController@showEquipo` | auth+verified+password.changed |
+| [x] | GET | `/dashboard` | `dashboard` | `DashboardController@index` | auth+verified+password.changed |
+| [x] | GET | `/dashboard/equipos/{equipo}` | `dashboard.equipos.show` | `DashboardController@showEquipo` | auth+verified+password.changed |
 
 #### Pantallas
 - **`dashboard/index`**:
@@ -1810,9 +1810,9 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
 - **`dashboard/show`** (`/dashboard/equipos/{etiqueta}`): detalle del equipo para el empleado.
 
 #### Reglas de negocio
-- [ ] Permiso global `dashboard.ver-inventario-global`. Las rutas solo exigen auth, verified y password.changed.
-- [ ] Asignaciones propias: `persona_id = user.persona_id`, vigentes, orden `fecha_asignacion DESC`.
-- [ ] Estadísticas globales:
+- [x] Permiso global `dashboard.ver-inventario-global`. Las rutas solo exigen auth, verified y password.changed.
+- [x] Asignaciones propias: `persona_id = user.persona_id`, vigentes, orden `fecha_asignacion DESC`.
+- [x] Estadísticas globales:
   - Se calculan con `GROUP BY estado` sobre equipos no eliminados.
   - Campos:
     - `total_equipos_global`.
@@ -1820,12 +1820,12 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
     - Un contador por estado.
     - 7 mapas `equipos_{estado}_por_tipo`, que excluyen los equipos sin tipo.
   - Sin el permiso, los contadores personales salen de las asignaciones propias y el resto va en 0 o vacío.
-- [ ] `detalleEstado?estado=X&buscar=&pagina=N`:
+- [x] `detalleEstado?estado=X&buscar=&pagina=N`:
   - Devuelve null si el estado es inválido o el usuario no tiene el permiso.
   - Búsqueda ILIKE en etiqueta, serie, nombre_pc, modelo y persona.
   - 10 por página, orden por etiqueta.
   - Cada fila: `{id, etiqueta, tipo, fabricante, modelo, numero_serie, nombre_pc, sede, usuario, asignado_desde}`.
-- [ ] **PanelResumen** (los listados muestran 5 elementos):
+- [x] **PanelResumen** (los listados muestran 5 elementos):
   - `acciones`: crear_ticket (`soporte.tickets.crear`) y crear_solicitud (`soporte.solicitudes.crear`).
   - `mios`:
     - Tickets activos, esperando usuario y resueltos por confirmar.
@@ -1840,7 +1840,7 @@ En cada acción se emite además el broadcast `ticket.actualizado` (ver 2.13).
     - `instalaciones_sin_licencia`: software con licencias registradas pero instalado sin licencia.
     - Próximas 5 que vencen en los siguientes 30 días.
   - Tarjetas "Pendientes": solo se muestran las que tienen valor mayor que 0, cada una con enlace filtrado.
-- [ ] **Detalle de equipo en el dashboard**:
+- [x] **Detalle de equipo en el dashboard**:
   - Con el permiso global: cualquier equipo.
   - Sin él:
     - Si el equipo nunca estuvo asignado a la persona del usuario: 403 "No tienes acceso a este equipo".

@@ -54,7 +54,7 @@
     <div hlmSidebarFooter class="border-t p-3">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <p class="truncate text-sm font-medium">{{ sesion.usuario()?.nombre }}</p>
+          <a routerLink="/settings/profile" class="block truncate text-sm font-medium hover:underline">{{ sesion.usuario()?.nombre }}</a>
           <p class="truncate text-xs text-muted-foreground">{{ sesion.usuario()?.correo }}</p>
         </div>
         <button type="button" class="rounded-md p-2 hover:bg-muted" title="Cerrar sesión" (click)="salir()">
