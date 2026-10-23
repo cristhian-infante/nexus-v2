@@ -97,6 +97,8 @@
         </div>
       </section>
 
+      <nx-configuraciones-equipo [etiqueta]="e.etiqueta" [puedeEditar]="puede('editar')" />
+
       <section class="rounded-lg border p-4 lg:col-span-3">
         <h2 class="mb-3 font-semibold">Historial de estados</h2>
         @for (cambio of e.historialDeEstados; track $index) {

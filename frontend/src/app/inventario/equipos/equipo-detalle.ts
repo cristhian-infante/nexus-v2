@@ -10,6 +10,7 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { DetalleEquipo, ESTADOS, EstadoEquipo } from './equipos.modelo';
 
 /** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
@@ -18,7 +19,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, ConfiguracionesEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   templateUrl: './equipo-detalle.html',
 })
 export class EquipoDetalle implements OnInit {

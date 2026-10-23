@@ -53,6 +53,7 @@ public class EquipoController {
     private final EmpresaRepository empresas;
     private final SedeRepository sedes;
     private final SoftwareRepository software;
+    private final Configuraciones configuraciones;
 
     /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
     @GetMapping
@@ -149,6 +150,18 @@ public class EquipoController {
     @PreAuthorize("hasAuthority('inventario.equipos.eliminar')")
     public void eliminar(@PathVariable String etiqueta) {
         servicio.enviarAPapelera(etiqueta);
+    }
+
+    @GetMapping("/{etiqueta}/configuraciones")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public Configuraciones.Estado configuraciones(@PathVariable String etiqueta) {
+        return configuraciones.de(etiqueta);
+    }
+
+    @PutMapping("/{etiqueta}/configuraciones")
+    @PreAuthorize("hasAuthority('inventario.equipos.editar')")
+    public Configuraciones.Estado guardarConfiguraciones(@PathVariable String etiqueta, @RequestBody Configuraciones.Checklist checklist) {
+        return configuraciones.guardar(etiqueta, checklist);
     }
 
     /** Restaurar y eliminar definitivo van por id: en la papelera la etiqueta no se resuelve (era el 404 de v1). */

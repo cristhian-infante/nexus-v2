@@ -463,8 +463,8 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | [x] | PUT/PATCH | `/inventario/equipos/{equipo}` | `inventario.equipos.update` | `Inventario\EquipoController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | DELETE | `/inventario/equipos/{equipo}` | `inventario.equipos.destroy` | `Inventario\EquipoController@destroy` | auth+verified+password.changed; `permission:inventario.equipos.eliminar` |
 | [x] | PATCH | `/inventario/equipos/{equipo}/cambiar-estado` | `inventario.equipos.cambiar-estado` | `Inventario\EquipoController@toggleStatus` | auth+verified+password.changed; `permission:inventario.equipos.cambiar-estado` |
-| [ ] | POST | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.store` | `Inventario\EquipoController@StoreChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
-| [ ] | PUT | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.update` | `Inventario\EquipoController@updateChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | POST | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.store` | `Inventario\EquipoController@StoreChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | PUT | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.update` | `Inventario\EquipoController@updateChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | GET | `/inventario/equipos/{equipo}/edit` | `inventario.equipos.edit` | `Inventario\EquipoController@edit` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | DELETE | `/inventario/equipos/{equipo}/eliminar-definitivo` | `inventario.equipos.eliminar-definitivo` | `Inventario\EquipoController@forceDelete` | auth+verified+password.changed; `permission:inventario.equipos.eliminar-definitivo` |
 | [x] | PATCH | `/inventario/equipos/{equipo}/mac` | `inventario.equipos.mac.update` | `Inventario\RevisionMacController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
@@ -761,9 +761,9 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - [ ] Columnas, en orden: Etiqueta, Estado, Tipo de activo, Fabricante, Modelo, N° de serie, Color, Empresa, Sede, Asignado a, DNI, Desde, IP, MAC WiFi, MAC Ethernet, Nombre del PC, Usuario del PC, Dominio, Sistema operativo, SO licenciado (Sí/No), Antivirus, Aplicaciones (separadas por ", "), VPN, Último mantenimiento, Notas, Registrado.
 
 #### 2.3.10 Checklist de seguridad / Configuraciones
-- [ ] 6 booleanos: `bloqueo_usb`, `controles_basc`, `onedrive`, `siga`, `disco_x`, `bartender`. Un checklist por equipo (`equipo_id` unique).
-- [ ] POST crea el registro con `fecha_verificacion=now` y `verificado_por`. PUT hace upsert. Ambos requieren `inventario.equipos.editar`.
-- [ ] Pantalla: tarjeta con 6 indicadores Sí/No, la fecha y quién verificó; diálogo con switches.
+- [x] 6 booleanos: `bloqueo_usb`, `controles_basc`, `onedrive`, `siga`, `disco_x`, `bartender`. Un checklist por equipo (`equipo_id` unique).
+- [x] POST crea el registro con `fecha_verificacion=now` y `verificado_por`. PUT hace upsert. Ambos requieren `inventario.equipos.editar`.
+- [x] Pantalla: tarjeta con 6 indicadores Sí/No, la fecha y quién verificó; diálogo con switches.
 
 #### 2.3.11 Accesos remotos
 - [ ] Herramientas: `Anydesk`→AnyDesk, `Rustdesk`→RustDesk, `Teamviewer`→TeamViewer, `Otro`.
