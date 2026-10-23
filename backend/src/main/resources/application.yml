@@ -77,6 +77,10 @@ management:
     web:
       exposure:
         include: health,info
+  health:
+    # El correo es opcional: que el servidor de correo no responda no deja a Nexus "caído"
+    mail:
+      enabled: false
 
 springdoc:
   api-docs:

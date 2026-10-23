@@ -1,0 +1,148 @@
+package pe.osf.nexus.operaciones.vacaciones;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+class VacacionTest extends PruebaIntegracion {
+
+    private static final String API = "/api/operaciones/vacaciones";
+    /** PNG mínimo válido de 1×1 (POI necesita leer sus dimensiones) */
+    private static final byte[] PNG = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    @Autowired
+    Vacaciones vacaciones;
+
+    @Value("${nexus.archivos.uploads}")
+    String publicos;
+
+    @Value("${nexus.archivos.privados}")
+    String privados;
+
+    String rrhh;
+    String ana;
+    long anaId;
+    long rrhhId;
+
+    @BeforeEach
+    void datos() throws Exception {
+        rrhh = usuarioCon("operaciones.vacaciones.ver", "operaciones.vacaciones.crear", "operaciones.vacaciones.editar");
+        ana = usuarioCon(Vacaciones.COLABORADOR);
+        rrhhId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        anaId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba2@osf.pe'", Long.class);
+        // Firma registrada de quien aprueba
+        Files.createDirectories(Path.of(publicos, "firmas_usuarios"));
+        Files.write(Path.of(publicos, "firmas_usuarios", "rrhh.png"), PNG);
+        bd.update("INSERT INTO firmas_usuarios (user_id, ruta_imagen, nombre_mostrar, activo) VALUES (?, 'firmas_usuarios/rrhh.png', 'RR.HH.', true)", rrhhId);
+    }
+
+    private ResultActions registrar(long usuario, String inicio, String fin) throws Exception {
+        return mvc.perform(post(API).header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":%d,\"fechaInicio\":\"%s\",\"fechaFin\":\"%s\"}".formatted(usuario, inicio, fin)));
+    }
+
+    private static byte[] formatoConCeldaDelJefe() throws Exception {
+        try (var libro = new XSSFWorkbook(); var salida = new ByteArrayOutputStream()) {
+            var hoja = libro.createSheet("Formato");
+            hoja.createRow(0).createCell(0).setCellValue("SOLICITUD DE VACACIONES");
+            hoja.createRow(10).createCell(3).setCellValue("V°B° Jefe inmediato");
+            libro.write(salida);
+            return salida.toByteArray();
+        }
+    }
+
+    @Test
+    void elFlujoCompletoConFirmaAutomatica() throws Exception {
+        registrar(anaId, "2025-05-19", "2025-05-25").andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        var fila = bd.queryForMap("SELECT codigo, dias, estado FROM vacaciones WHERE id = ?", id);
+        assertThat(fila.get("codigo")).isEqualTo("2025-21");
+        assertThat(fila.get("dias")).isEqualTo(7);
+        assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, anaId)).contains("cargar_formato");
+
+        // Se cruza con otras
+        registrar(anaId, "2025-05-25", "2025-05-30")
+                .andExpect(jsonPath("$.errors.fechaInicio[0]").value("Se cruza con las vacaciones 2025-21 del 19/05/2025 al 25/05/2025."));
+
+        // Ana sube su formato; nadie más (sin editar) puede
+        var formato = new MockMultipartFile("archivo", "mis vacaciones.xlsx", "application/octet-stream", formatoConCeldaDelJefe());
+        mvc.perform(multipart(API + "/" + id + "/formato").file(formato).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+        mvc.perform(multipart(API + "/" + id + "/formato").file(formato).header("Authorization", ana))
+                .andExpect(jsonPath("$.vacacion.estado").value("por_revisar"))
+                .andExpect(jsonPath("$.formatoNombre").value("mis vacaciones.xlsx"));
+
+        // RR.HH. aprueba sin subir archivo: se pega su firma encima de la celda del jefe
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", rrhh))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacacion.estado").value("gozado"))
+                .andExpect(jsonPath("$.vacacion.firmado").value(true));
+        String rutaFirmado = bd.queryForObject("SELECT formato_firmado_ruta FROM vacaciones WHERE id = ?", String.class, id);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(Files.readAllBytes(Path.of(privados, rutaFirmado))))) {
+            var imagenes = libro.getSheetAt(0).getDrawingPatriarch().getShapes();
+            assertThat(imagenes).hasSize(1);
+            assertThat(((org.apache.poi.xssf.usermodel.XSSFPicture) imagenes.getFirst()).getClientAnchor().getRow1()).isEqualTo(7);
+        }
+
+        mvc.perform(get(API + "/" + id + "/formato").header("Authorization", ana))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("Vacaciones 2025-21 (firmado).xlsx")));
+        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
+    }
+
+    @Test
+    void soloAlPersonalDeTiYCon60DiasComoMaximo() throws Exception {
+        long otro = bd.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "prueba1@osf.pe");
+        registrar(otro, "2026-11-02", "2026-11-08")
+                .andExpect(jsonPath("$.errors.userId[0]").value("Solo se registran vacaciones del personal de TI."));
+        registrar(anaId, "2026-11-02", "2027-01-01")
+                .andExpect(jsonPath("$.errors.fechaFin[0]").value("Como máximo son 60 días seguidos."));
+    }
+
+    @Test
+    void observarAnularYCambiosAutomaticos() throws Exception {
+        LocalDate hoy = LocalDate.now();
+        registrar(anaId, hoy.plusDays(10).toString(), hoy.plusDays(12).toString());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        mvc.perform(multipart(API + "/" + id + "/formato").file(new MockMultipartFile("archivo", "f.xlsx", "x", formatoConCeldaDelJefe()))
+                .header("Authorization", ana));
+
+        mvc.perform(post(API + "/" + id + "/observar").header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"Falta la firma del colaborador\"}"))
+                .andExpect(jsonPath("$.vacacion.estado").value("creado"))
+                .andExpect(jsonPath("$.motivo").value("Falta la firma del colaborador"));
+        mvc.perform(post(API + "/" + id + "/anular").header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"\"}"))
+                .andExpect(jsonPath("$.errors.motivo[0]").value("Escribe el motivo."));
+
+        bd.update("UPDATE vacaciones SET estado = 'pendiente' WHERE id = ?", id);
+        assertThat(vacaciones.actualizarEstados(hoy.plusDays(11))).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("gozando");
+        vacaciones.actualizarEstados(hoy.plusDays(13));
+        assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("gozado");
+    }
+
+    @Test
+    void elCodigoEsLaSemanaIso() {
+        assertThat(Vacaciones.codigo(LocalDate.of(2027, 1, 1))).isEqualTo("2026-53");
+        assertThat(Vacaciones.dias(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 8))).isEqualTo(7);
+    }
+}

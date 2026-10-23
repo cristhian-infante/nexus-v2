@@ -1,0 +1,421 @@
+package pe.osf.nexus.operaciones.vacaciones;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.IsoFields;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.ArchivosPrivados;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
+import pe.osf.nexus.notificaciones.Notificaciones.Correo;
+
+/**
+ * Vacaciones del personal de TI (VacacionService de v1): se registran, el colaborador sube su formato
+ * en Excel, quien revisa lo aprueba (firmado a mano o con su firma registrada) u observa, y luego
+ * pasan solas a gozando y gozado. Los formatos van al disco privado.
+ */
+@Service
+@RequiredArgsConstructor
+public class Vacaciones {
+
+    public static final String COLABORADOR = "operaciones.vacaciones.colaborador";
+    private static final Set<String> ANULABLES = Set.of("creado", "por_revisar", "pendiente");
+    private static final Set<String> ACEPTAN_FORMATO = Set.of("creado", "por_revisar");
+    private static final long MAXIMO_BYTES = 10L * 1024 * 1024;
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter MARCA = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final String CLASE_V1 = "App\\Notifications\\VacacionNotificacion";
+
+    /** tipo → título y ícono de la campana (VacacionNotificacion::TIPOS de v1) */
+    private static final Map<String, String[]> TIPOS = Map.of(
+            "cargar_formato", new String[] {"Sube tu formato de vacaciones", "file-up"},
+            "formato_subido", new String[] {"Formato de vacaciones por revisar", "file-check"},
+            "observada", new String[] {"Revisa tu formato de vacaciones", "file-warning"},
+            "aprobada", new String[] {"Tus vacaciones fueron aprobadas", "circle-check"},
+            "anulada", new String[] {"Tus vacaciones fueron anuladas", "circle-x"});
+
+    private final JdbcTemplate bd;
+    private final ArchivosPrivados archivos;
+    private final FirmaFormato firma;
+    private final Notificaciones notificaciones;
+
+    @Value("${nexus.frontend-url}")
+    private String frontendUrl;
+
+    public record Datos(Long userId, LocalDate fechaInicio, LocalDate fechaFin, String observaciones) {
+    }
+
+    /** Lo necesario de una vacación para validar y avisar. */
+    record Vacacion(long id, String codigo, long userId, LocalDate inicio, LocalDate fin, int dias, String estado, String colaborador,
+                    Long creadoPor, String formatoRuta, String formatoFirmadoRuta, String motivo) {
+    }
+
+    /** "2025-21": año ISO y semana ISO con 2 dígitos (format('o-W') de v1) */
+    static String codigo(LocalDate inicio) {
+        return "%d-%02d".formatted(inicio.get(IsoFields.WEEK_BASED_YEAR), inicio.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+    }
+
+    /** Días calendario, contando el primero y el último */
+    static int dias(LocalDate inicio, LocalDate fin) {
+        return (int) ChronoUnit.DAYS.between(inicio, fin) + 1;
+    }
+
+    @Transactional
+    public long registrar(Datos datos) {
+        var errores = new LinkedHashMap<String, String>();
+        if (datos.userId() == null) {
+            errores.put("userId", "Elige al colaborador.");
+        } else if (!Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.estado AND u.deleted_at IS NULL AND u.id = ANY (?))
+                """, Boolean.class, datos.userId(), (Object) notificaciones.conPermiso(COLABORADOR).toArray(Long[]::new)))) {
+            errores.put("userId", "Solo se registran vacaciones del personal de TI.");
+        }
+        validarFechas(datos, errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        sinCruce(datos.userId(), datos.fechaInicio(), datos.fechaFin(), null);
+
+        Long usuario = UsuarioActual.id();
+        long id = bd.queryForObject("""
+                INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado, observaciones, creado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'creado', ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                """, Long.class, codigo(datos.fechaInicio()), datos.userId(), datos.fechaInicio(), datos.fechaFin(),
+                dias(datos.fechaInicio(), datos.fechaFin()), texto(datos.observaciones()), usuario);
+
+        avisar(buscar(id), "cargar_formato", nombre(usuario), datos.userId());
+
+        return id;
+    }
+
+    /** Cambia fechas u observaciones mientras no empiecen. */
+    @Transactional
+    public void actualizar(long id, Datos datos) {
+        var v = buscar(id);
+        exigir(ANULABLES.contains(v.estado()), "Solo se cambian las vacaciones que aún no empiezan.");
+        var errores = new LinkedHashMap<String, String>();
+        validarFechas(datos, errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        sinCruce(v.userId(), datos.fechaInicio(), datos.fechaFin(), id);
+
+        bd.update("""
+                UPDATE vacaciones SET codigo = ?, fecha_inicio = ?, fecha_fin = ?, dias = ?, observaciones = ?, actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, codigo(datos.fechaInicio()), datos.fechaInicio(), datos.fechaFin(), dias(datos.fechaInicio(), datos.fechaFin()),
+                texto(datos.observaciones()), UsuarioActual.id(), id);
+        segunFecha(id);
+    }
+
+    /** El colaborador (o quien edita) sube o vuelve a subir el formato: queda por revisar. */
+    @Transactional
+    public void subirFormato(long id, MultipartFile archivo) {
+        var v = buscar(id);
+        exigir(ACEPTAN_FORMATO.contains(v.estado()), "Este formato ya fue revisado.");
+        String extension = extensionExcel(archivo, "archivo");
+        String ruta = "vacaciones/%d/formato_%s.%s".formatted(id, LocalDateTime.now().format(MARCA), extension);
+        guardar(ruta, archivo);
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE vacaciones SET formato_ruta = ?, formato_nombre = ?, formato_subido_at = date_trunc('second', now()), estado = 'por_revisar',
+                       motivo = NULL, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, ruta, nombreOriginal(archivo), usuario, id);
+        avisar(buscar(id), "formato_subido", nombre(usuario), v.creadoPor());
+    }
+
+    /** Aprueba: con el Excel firmado que sube quien revisa o, si no sube uno, pegando su firma registrada. */
+    @Transactional
+    public void aprobar(long id, MultipartFile firmado) {
+        var v = buscar(id);
+        exigir("por_revisar".equals(v.estado()), "Solo se aprueba un formato por revisar.");
+        Long usuario = UsuarioActual.id();
+        String ruta;
+        if (firmado != null && !firmado.isEmpty()) {
+            if (!"xlsx".equals(extensionExcel(firmado, "firmado"))) {
+                throw new ErrorDeValidacion("firmado", "El formato firmado debe ser un Excel .xlsx.");
+            }
+            ruta = "vacaciones/%d/firmado_%s.xlsx".formatted(id, LocalDateTime.now().format(MARCA));
+            guardar(ruta, firmado);
+        } else {
+            Path original = v.formatoRuta() == null ? null : archivos.buscar(v.formatoRuta());
+            if (original == null) {
+                throw new ErrorDeValidacion("estado", "No se encontró el formato del colaborador.");
+            }
+            String extension = v.formatoRuta().endsWith(".xls") ? "xls" : "xlsx";
+            ruta = "vacaciones/%d/firmado_%s.%s".formatted(id, LocalDateTime.now().format(MARCA), extension);
+            archivos.guardar(ruta, firma.firmar(original, usuario, nombre(usuario)));
+        }
+
+        bd.update("""
+                UPDATE vacaciones SET formato_firmado_ruta = ?, firmado_por = ?, firmado_at = date_trunc('second', now()), estado = 'pendiente',
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, ruta, usuario, usuario, id);
+        // Si se aprueba tarde (ya empezaron), pasa de una vez a gozando o gozado
+        segunFecha(id);
+        avisar(buscar(id), "aprobada", nombre(usuario), v.userId());
+    }
+
+    @Transactional
+    public void observar(long id, String motivo) {
+        var v = buscar(id);
+        exigir("por_revisar".equals(v.estado()), "Solo se observa un formato por revisar.");
+        String texto = exigirMotivo(motivo, 1000);
+        bd.update("UPDATE vacaciones SET estado = 'creado', motivo = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                texto, UsuarioActual.id(), id);
+        avisar(buscar(id), "observada", nombre(UsuarioActual.id()), v.userId());
+    }
+
+    @Transactional
+    public void anular(long id, String motivo) {
+        var v = buscar(id);
+        exigir(ANULABLES.contains(v.estado()), "Solo se anulan las vacaciones que aún no empiezan.");
+        String texto = exigirMotivo(motivo, 1000);
+        bd.update("UPDATE vacaciones SET estado = 'anulado', motivo = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                texto, UsuarioActual.id(), id);
+        avisar(buscar(id), "anulada", nombre(UsuarioActual.id()), v.userId());
+    }
+
+    /** Ya se procesaron en planilla. */
+    @Transactional
+    public void liquidar(long id) {
+        exigir("gozado".equals(buscar(id).estado()), "Solo se liquidan las vacaciones gozadas.");
+        cambiarEstado(id, "liquidado");
+    }
+
+    /** Se pagan sin gozarse. */
+    @Transactional
+    public void negras(long id) {
+        exigir("pendiente".equals(buscar(id).estado()), "Solo se marcan como negras las vacaciones aprobadas que aún no empiezan.");
+        cambiarEstado(id, "negras");
+    }
+
+    @Transactional
+    public void eliminar(long id) {
+        buscar(id);
+        bd.update("UPDATE vacaciones SET deleted_at = date_trunc('second', now()), actualizado_por = ? WHERE id = ?", UsuarioActual.id(), id);
+    }
+
+    /**
+     * Cada día a las 00:05 (vacaciones:actualizar-estados de v1): las que terminaron pasan a gozado y las
+     * que empezaron a gozando. Solo corre con NEXUS_TAREAS_ACTIVAS=true.
+     */
+    @Scheduled(cron = "0 5 0 * * *", zone = "America/Lima")
+    @Transactional
+    public int actualizarEstados() {
+        return actualizarEstados(LocalDate.now());
+    }
+
+    @Transactional
+    public int actualizarEstados(LocalDate hoy) {
+        int gozadas = bd.update("""
+                UPDATE vacaciones SET estado = 'gozado', updated_at = date_trunc('second', now())
+                 WHERE estado IN ('pendiente', 'gozando') AND fecha_fin < ? AND deleted_at IS NULL
+                """, hoy);
+        int empezadas = bd.update("""
+                UPDATE vacaciones SET estado = 'gozando', updated_at = date_trunc('second', now())
+                 WHERE estado = 'pendiente' AND fecha_inicio <= ? AND deleted_at IS NULL
+                """, hoy);
+
+        return gozadas + empezadas;
+    }
+
+    /** El archivo a descargar: el firmado si existe (o el original si se pide), y su nombre. */
+    public record Descarga(Path archivo, String nombre) {
+    }
+
+    public Descarga descarga(long id, boolean original) {
+        var v = buscar(id);
+        String ruta = original || v.formatoFirmadoRuta() == null ? v.formatoRuta() : v.formatoFirmadoRuta();
+        Path archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("El formato no existe.");
+        }
+        boolean firmado = ruta.equals(v.formatoFirmadoRuta());
+
+        return new Descarga(archivo, "Vacaciones " + v.codigo() + (firmado ? " (firmado)" : "") + ruta.substring(ruta.lastIndexOf('.')));
+    }
+
+    // ── Utilidades ─────────────────────────────────────────────────────────────
+
+    Vacacion buscar(long id) {
+        return bd.query("""
+                SELECT v.id, v.codigo, v.user_id, v.fecha_inicio, v.fecha_fin, v.dias, v.estado, u.name, v.creado_por, v.formato_ruta,
+                       v.formato_firmado_ruta, v.motivo
+                  FROM vacaciones v LEFT JOIN users u ON u.id = v.user_id
+                 WHERE v.id = ? AND v.deleted_at IS NULL
+                """, (r, n) -> new Vacacion(r.getLong(1), r.getString(2), r.getLong(3), r.getDate(4).toLocalDate(), r.getDate(5).toLocalDate(),
+                r.getInt(6), r.getString(7), r.getString(8), r.getObject(9, Long.class), r.getString(10), r.getString(11), r.getString(12)), id)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("Las vacaciones no existen."));
+    }
+
+    private void validarFechas(Datos datos, Map<String, String> errores) {
+        if (datos.fechaInicio() == null) {
+            errores.put("fechaInicio", "La fecha de inicio es obligatoria.");
+        }
+        if (datos.fechaFin() == null) {
+            errores.put("fechaFin", "La fecha de fin es obligatoria.");
+        }
+        if (datos.fechaInicio() != null && datos.fechaFin() != null) {
+            if (datos.fechaFin().isBefore(datos.fechaInicio())) {
+                errores.put("fechaFin", "La fecha de fin no puede ser antes del inicio.");
+            } else if (datos.fechaFin().isAfter(datos.fechaInicio().plusDays(59))) {
+                errores.put("fechaFin", "Como máximo son 60 días seguidos.");
+            }
+        }
+        if (datos.observaciones() != null && datos.observaciones().length() > 500) {
+            errores.put("observaciones", "Las observaciones no deben ser mayores que 500 caracteres.");
+        }
+    }
+
+    /** Un colaborador no puede tener dos vacaciones (no anuladas) que se crucen. */
+    private void sinCruce(long userId, LocalDate inicio, LocalDate fin, Long exceptoId) {
+        var cruce = bd.query("""
+                SELECT codigo, fecha_inicio, fecha_fin FROM vacaciones
+                 WHERE user_id = ? AND estado <> 'anulado' AND deleted_at IS NULL AND (CAST(? AS bigint) IS NULL OR id <> ?)
+                   AND fecha_inicio <= ? AND fecha_fin >= ?
+                 ORDER BY fecha_inicio LIMIT 1
+                """, (r, n) -> "Se cruza con las vacaciones %s del %s al %s.".formatted(r.getString(1),
+                r.getDate(2).toLocalDate().format(DIA), r.getDate(3).toLocalDate().format(DIA)), userId, exceptoId, exceptoId, fin, inicio);
+        if (!cruce.isEmpty()) {
+            throw new ErrorDeValidacion("fechaInicio", cruce.getFirst());
+        }
+    }
+
+    /** Lleva unas vacaciones aprobadas al estado que les toca hoy. */
+    private void segunFecha(long id) {
+        var v = buscar(id);
+        if (!Set.of("pendiente", "gozando", "gozado").contains(v.estado())) {
+            return;
+        }
+        LocalDate hoy = LocalDate.now();
+        String estado = v.fin().isBefore(hoy) ? "gozado" : !v.inicio().isAfter(hoy) ? "gozando" : "pendiente";
+        if (!estado.equals(v.estado())) {
+            cambiarEstado(id, estado);
+        }
+    }
+
+    private void cambiarEstado(long id, String estado) {
+        bd.update("UPDATE vacaciones SET estado = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                estado, UsuarioActual.id(), id);
+    }
+
+    private void avisar(Vacacion v, String tipo, String actor, Long destinatario) {
+        if (destinatario == null) {
+            return;
+        }
+        String quien = actor == null ? "RR.HH." : actor;
+        String periodo = v.inicio().format(DIA) + " al " + v.fin().format(DIA);
+        String mensaje = switch (tipo) {
+            case "cargar_formato" -> quien + " registró tus vacaciones del " + periodo + " (" + v.dias() + " días). Sube tu formato de vacaciones en Excel para continuar.";
+            case "formato_subido" -> v.colaborador() + " subió su formato de vacaciones del " + periodo + ". Revísalo y fírmalo.";
+            case "observada" -> quien + " devolvió tu formato de vacaciones del " + periodo + " con una observación. Corrígelo y vuelve a subirlo.";
+            case "aprobada" -> quien + " firmó tu formato. Tus vacaciones del " + periodo + " quedaron aprobadas.";
+            case "anulada" -> quien + " anuló tus vacaciones del " + periodo + ".";
+            default -> "Hay novedades en tus vacaciones del " + periodo + ".";
+        };
+        String url = frontendUrl + "/operaciones/vacaciones/" + v.id();
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("tipo", tipo);
+        datos.put("titulo", TIPOS.get(tipo)[0]);
+        datos.put("mensaje", mensaje);
+        datos.put("icono", TIPOS.get(tipo)[1]);
+        datos.put("codigo", v.codigo());
+        datos.put("url", url);
+        String boton = "cargar_formato".equals(tipo) || "observada".equals(tipo) ? "Subir mi formato" : "Ver vacaciones";
+        var correo = new Correo("[Vacaciones " + v.codigo() + "] " + TIPOS.get(tipo)[0], mensaje, null,
+                "observada".equals(tipo) ? v.motivo() : null, boton, url, null);
+
+        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), List.of(destinatario), UsuarioActual.id());
+    }
+
+    private String nombre(Long usuario) {
+        return usuario == null ? null : bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario).stream().findFirst().orElse(null);
+    }
+
+    /** xlsx o xls de hasta 10 MB, reconocido por su contenido */
+    private static String extensionExcel(MultipartFile archivo, String campo) {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new ErrorDeValidacion(campo, "Selecciona el archivo de Excel.");
+        }
+        if (archivo.getSize() > MAXIMO_BYTES) {
+            throw new ErrorDeValidacion(campo, "El archivo no debe pesar más de 10 MB.");
+        }
+        try {
+            byte[] inicio = archivo.getInputStream().readNBytes(8);
+            // xlsx = zip (PK..); xls = OLE2 (D0 CF 11 E0)
+            if (inicio.length >= 4 && inicio[0] == 'P' && inicio[1] == 'K') {
+                return "xlsx";
+            }
+            if (inicio.length >= 4 && (inicio[0] & 0xFF) == 0xD0 && (inicio[1] & 0xFF) == 0xCF && (inicio[2] & 0xFF) == 0x11 && (inicio[3] & 0xFF) == 0xE0) {
+                return "xls";
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+
+        throw new ErrorDeValidacion(campo, "El archivo debe ser un Excel (.xlsx o .xls).");
+    }
+
+    private void guardar(String ruta, MultipartFile archivo) {
+        try {
+            archivos.guardar(ruta, archivo.getBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String nombreOriginal(MultipartFile archivo) {
+        String nombre = archivo.getOriginalFilename();
+        if (nombre == null) {
+            return null;
+        }
+        nombre = nombre.replace('\\', '/');
+        nombre = nombre.substring(nombre.lastIndexOf('/') + 1);
+
+        return nombre.length() > 255 ? nombre.substring(nombre.length() - 255) : nombre;
+    }
+
+    private static String exigirMotivo(String motivo, int maximo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new ErrorDeValidacion("motivo", "Escribe el motivo.");
+        }
+        if (motivo.length() > maximo) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que " + maximo + " caracteres.");
+        }
+
+        return motivo.trim();
+    }
+
+    private static void exigir(boolean permitido, String mensaje) {
+        if (!permitido) {
+            throw new ErrorDeValidacion("estado", mensaje);
+        }
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+}
