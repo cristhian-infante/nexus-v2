@@ -122,3 +122,19 @@ nexus:
     usuario: ${RRHH_USUARIO:}
     token-usuario: ${RRHH_TOKEN_USUARIO:}
     tiempo-maximo: ${RRHH_TIEMPO_MAXIMO:10s}
+
+  # Microsoft Entra (config/entra.php de v1): sincronización de usuarios por Graph y roles por grupo
+  entra:
+    graph-url: ${GRAPH_API_URL:https://graph.microsoft.com}
+    token-url: ${GRAPH_TOKEN_URL:https://login.microsoftonline.com}
+    sincronizar-roles: ${ENTRA_SINCRONIZAR_ROLES:false}
+    # JSON grupo o rol de app → rol de Nexus, p. ej. {"Nexus.JefeTI":"Jefe TI"}; vacío = ninguno
+    grupos-roles: ${ENTRA_GRUPOS_ROLES:}
+    rol-por-defecto: ${ENTRA_ROL_POR_DEFECTO:Empleado}
+    tipos-cuenta-generica: ${ENTRA_TIPOS_CUENTA_GENERICA:generica,genérica}
+    cuentas-excluidas: ${ENTRA_CUENTAS_EXCLUIDAS:}
+    sincronizacion-programada: ${ENTRA_SINCRONIZACION_PROGRAMADA:false}
+
+  # Datos cifrados por v1 (claves de licencias, Crypt de Laravel): el APP_KEY de v1, "base64:..."
+  v1:
+    app-key: ${NEXUS_V1_APP_KEY:}
