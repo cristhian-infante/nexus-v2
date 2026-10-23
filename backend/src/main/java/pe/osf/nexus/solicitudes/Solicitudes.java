@@ -1,0 +1,561 @@
+package pe.osf.nexus.solicitudes;
+
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.solicitudes.SolicitudAvisos.Contexto;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Recorrido de una solicitud de accesos y equipos (SolicitudService + SolicitudPolicy de v1):
+ *
+ * <pre>
+ *   pend_jefe ──► pend_gerencia ──► aprobada ──► en_atencion ──► completada
+ *        └────────────┴──► rechazada          (cancelada: la retira quien la pidió)
+ * </pre>
+ *
+ * Los aprobadores se copian del área al crear (si mañana cambia el jefe del área, las solicitudes ya
+ * enviadas siguen con quien estaba). Se salta un nivel cuando no hay a quién preguntarle:
+ * <ul>
+ * <li>Sin jefe, o el jefe es el mismo gerente, o quien pide es el jefe → va directo al gerente.</li>
+ * <li>Quien pide es el gerente del área → nace aprobada (autoaprobada) y pasa a TI.</li>
+ * </ul>
+ * A diferencia de v1, cada cambio bloquea la fila y revisa el estado dentro de la transacción (dos
+ * clics a la vez no aprueban dos veces) y el número se calcula con un candado de la base en vez de
+ * reintentar ante un duplicado.
+ */
+@Service
+@RequiredArgsConstructor
+public class Solicitudes {
+
+    private final JdbcTemplate bd;
+    private final SolicitudConsultas consultas;
+    private final SolicitudAvisos avisos;
+    private final Notificaciones notificaciones;
+    private final JsonMapper json;
+
+    // ── Lo que llega del formulario ────────────────────────────────────────────
+
+    public record DatosCorreo(String tipo, List<String> licencias, String detalle) {
+    }
+
+    public record DatosAccesoSiga(Long moduloSigaId, String permiso) {
+    }
+
+    public record DatosSiga(List<Long> empresas, List<DatosAccesoSiga> accesos, String detalle) {
+    }
+
+    public record DatosSap(List<Long> empresas, String modo, String detalle) {
+    }
+
+    public record DatosIa(Boolean claude, Boolean chatgpt, Boolean gemini, Boolean copilot, String detalle) {
+
+        Map<String, Boolean> marcadas() {
+            return Map.of("claude", verdad(claude), "chatgpt", verdad(chatgpt), "gemini", verdad(gemini), "copilot", verdad(copilot));
+        }
+    }
+
+    public record DatosEquipo(Boolean laptop, Boolean pc, Boolean impresora, Boolean tablet, Boolean otros, String telefonia, String detalle) {
+
+        Map<String, Boolean> marcados() {
+            return Map.of("laptop", verdad(laptop), "pc", verdad(pc), "impresora", verdad(impresora), "tablet", verdad(tablet), "otros", verdad(otros));
+        }
+    }
+
+    /** Una solicitud nueva (StoreSolicitudRequest de v1); un bloque null es que no se pide. */
+    public record DatosSolicitud(String paraQuien, String personaNombre, LocalDate fechaIngreso, String documento, String cargo, Long empresaId,
+                                 Long areaId, Long sedeId, String supervisor, String contacto, String canalNotificacion, DatosCorreo correo,
+                                 DatosSiga siga, DatosSap sap, DatosIa ia, DatosEquipo equipo) {
+    }
+
+    /** Respuesta al crear: el detalle se pide aparte. */
+    public record Creada(long id, String codigo, boolean autoaprobada, String mensaje) {
+    }
+
+    /** Lo que se lee de la solicitud antes de cambiarla (bloqueada con FOR UPDATE). */
+    private record Actual(long id, long numero, long solicitanteId, String solicitante, String personaNombre, EstadoSolicitud estado,
+                          Long jefeId, Long gerenteId, Long atendidoPor, String motivoRechazo) {
+    }
+
+    // ── Crear ──────────────────────────────────────────────────────────────────
+
+    @Transactional
+    public Creada crear(DatosSolicitud datos, Actor actor) {
+        validar(datos);
+        boolean paraMi = datos.paraQuien().equals("para_mi");
+
+        var usuario = bd.queryForMap("""
+                SELECT u.name, u.area_ad, u.jefe_ad_nombre, p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id
+                  FROM users u
+                  LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                 WHERE u.id = ?
+                """, actor.id());
+
+        // Área que decide quién aprueba. Para uno mismo sale del departamento del AD, como en el
+        // helpdesk; solo si no coincide con ningún área se acepta la que eligió la persona.
+        String areaAd = (String) usuario.get("area_ad");
+        Map<String, Object> area = paraMi ? areaPorNombreAproximado(areaAd) : null;
+        if (area == null && datos.areaId() != null) {
+            area = Filas.primeraONula(bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE id = ? AND estado", datos.areaId()));
+        }
+        if (area == null) {
+            throw new ErrorDeValidacion("areaId", areaAd != null && !areaAd.isBlank()
+                    ? "Tu departamento en el AD (" + areaAd + ") no coincide con ningún área de Nexus. Elige tu área."
+                    : "No encontramos tu área en el AD. Elige tu área.");
+        }
+
+        Long gerenteId = numero(area.get("gerente_id"));
+        Long jefeArea = numero(area.get("jefe_id"));
+        if (gerenteId == null) {
+            throw new ErrorDeValidacion("areaId", "El área " + area.get("nombre") + " no tiene gerente aprobador. Pide a TI que la configure.");
+        }
+
+        // Estado inicial, jefe que aprueba y si nace aprobada
+        EstadoSolicitud estado;
+        Long jefeId = null;
+        boolean autoaprobada = false;
+        if (gerenteId == actor.id()) {
+            estado = EstadoSolicitud.APROBADA;
+            autoaprobada = true;
+        } else if (jefeArea == null || jefeArea.equals(gerenteId) || jefeArea == actor.id()) {
+            estado = EstadoSolicitud.PEND_GERENCIA;
+        } else {
+            estado = EstadoSolicitud.PEND_JEFE;
+            jefeId = jefeArea;
+        }
+
+        // Para uno mismo, los datos de la persona salen de su ficha: no se pueden cambiar al pedir
+        String personaNombre = paraMi ? (String) usuario.get("name") : datos.personaNombre().trim();
+        String documento = paraMi ? (String) usuario.get("numero_documento") : vacioANulo(datos.documento());
+        String cargo = paraMi ? (String) usuario.get("cargo") : vacioANulo(datos.cargo());
+        Long empresaId = paraMi ? numero(usuario.get("empresa_id")) : datos.empresaId();
+        Long sedeId = paraMi ? numero(usuario.get("sede_id")) : datos.sedeId();
+        String supervisor = paraMi ? (String) usuario.get("jefe_ad_nombre") : vacioANulo(datos.supervisor());
+
+        // Siguiente número (conserva la numeración del helpdesk): el candado ordena a los que crean a la vez
+        bd.query("SELECT pg_advisory_xact_lock(hashtext('solicitudes-numero'))", r -> { });
+        long numero = bd.queryForObject("SELECT COALESCE(MAX(numero), 0) + 1 FROM solicitudes", Long.class);
+
+        long id = bd.queryForObject("""
+                INSERT INTO solicitudes (numero, solicitante_id, para_quien, persona_nombre, fecha_ingreso, documento, cargo, empresa_id, area_id,
+                                         sede_id, supervisor, contacto, canal_notificacion, estado, jefe_id, gerente_id, autoaprobada,
+                                         aprobada_gerente_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN date_trunc('second', now()) END,
+                        date_trunc('second', now()), date_trunc('second', now()))
+                RETURNING id
+                """, Long.class, numero, actor.id(), datos.paraQuien(), personaNombre, datos.fechaIngreso(), documento, cargo, empresaId,
+                numero(area.get("id")), sedeId, supervisor, vacioANulo(datos.contacto()), datos.canalNotificacion(), estado.valor(), jefeId, gerenteId,
+                autoaprobada, autoaprobada);
+
+        guardarBloques(id, datos);
+        registrar(id, actor.id(), "creada", autoaprobada ? "La pidió el gerente del área: queda aprobada." : null);
+
+        String codigo = OpcionesSolicitud.codigo(numero);
+        avisos.creada(new Contexto(id, codigo, personaNombre, actor.id(), actor.nombre(), consultas.resumen(id), null, jefeId, gerenteId), estado);
+
+        return new Creada(id, codigo, autoaprobada, autoaprobada
+                ? "Solicitud " + codigo + " registrada y aprobada: pasó directo a TI."
+                : "Solicitud " + codigo + " enviada para aprobación.");
+    }
+
+    // ── Aprobación ─────────────────────────────────────────────────────────────
+
+    /** El aprobador de turno aprueba: del jefe pasa al gerente; del gerente, a TI. */
+    @Transactional
+    public void aprobar(long id, String comentario, Actor actor) {
+        if (comentario != null && comentario.length() > 1000) {
+            throw new ErrorDeValidacion("comentario", "El comentario no debe ser mayor que 1000 caracteres.");
+        }
+        Actual s = bloquear(id);
+        exigirAprobador(s, actor);
+
+        EstadoSolicitud nuevo;
+        if (s.estado() == EstadoSolicitud.PEND_JEFE) {
+            // Si el gerente es la misma persona, no se le pregunta dos veces
+            nuevo = Objects.equals(s.gerenteId(), actor.id()) ? EstadoSolicitud.APROBADA : EstadoSolicitud.PEND_GERENCIA;
+            bd.update("""
+                    UPDATE solicitudes SET estado = ?, aprobada_jefe_at = date_trunc('second', now()),
+                           aprobada_gerente_at = CASE WHEN ? THEN date_trunc('second', now()) ELSE aprobada_gerente_at END,
+                           updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, nuevo.valor(), nuevo == EstadoSolicitud.APROBADA, id);
+            registrar(id, actor.id(), "aprobada_jefe", vacioANulo(comentario));
+        } else {
+            nuevo = EstadoSolicitud.APROBADA;
+            bd.update("""
+                    UPDATE solicitudes SET estado = 'aprobada', aprobada_gerente_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, id);
+            registrar(id, actor.id(), "aprobada_gerente", vacioANulo(comentario));
+        }
+
+        avisos.aprobada(contexto(s, null), nuevo, actor);
+    }
+
+    @Transactional
+    public void rechazar(long id, String motivo, Actor actor) {
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.isEmpty()) {
+            throw new ErrorDeValidacion("motivo", "Indica el motivo del rechazo: quien la pidió necesita saber qué corregir.");
+        }
+        if (texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "El motivo debe tener al menos 5 caracteres.");
+        }
+        if (texto.length() > 1000) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 1000 caracteres.");
+        }
+        Actual s = bloquear(id);
+        exigirAprobador(s, actor);
+
+        bd.update("""
+                UPDATE solicitudes SET estado = 'rechazada', rechazada_por = ?, motivo_rechazo = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, actor.id(), texto, id);
+        registrar(id, actor.id(), "rechazada", texto);
+
+        avisos.rechazada(contexto(s, texto), actor);
+    }
+
+    /** Quien la pidió la retira mientras espera aprobación. Sin aviso (como v1). */
+    @Transactional
+    public void cancelar(long id, Actor actor) {
+        Actual s = bloquear(id);
+        if (s.solicitanteId() != actor.id() || !s.estado().esperaAprobacion()) {
+            throw new AccessDeniedException("Solo quien la pidió puede cancelarla, y solo mientras espera aprobación.");
+        }
+
+        bd.update("UPDATE solicitudes SET estado = 'cancelada', updated_at = date_trunc('second', now()) WHERE id = ?", id);
+        registrar(id, actor.id(), "cancelada", null);
+    }
+
+    // ── Atención de TI ─────────────────────────────────────────────────────────
+
+    /** TI la toma (o la asigna a otro técnico) y pasa a atención. */
+    @Transactional
+    public void tomar(long id, Long tecnicoId, Actor actor) {
+        Actual s = bloquear(id);
+        exigirAtender(s, actor);
+
+        long tecnico = tecnicoId == null ? actor.id() : tecnicoId;
+        if (tecnicoId != null && !notificaciones.conPermiso(Actor.ATENDER).contains(tecnicoId)) {
+            throw new ErrorDeValidacion("tecnicoId", "Solo se puede asignar a un técnico activo de TI.");
+        }
+        String nombreTecnico = bd.queryForObject("SELECT name FROM users WHERE id = ?", String.class, tecnico);
+
+        bd.update("""
+                UPDATE solicitudes SET estado = 'en_atencion', atendido_por = ?, en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())),
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, tecnico, id);
+        registrar(id, actor.id(), "en_atencion", tecnico == actor.id() ? null : "Asignada a " + nombreTecnico);
+
+        avisos.enAtencion(contexto(s, null), actor, tecnico, nombreTecnico);
+    }
+
+    /** El técnico que la tiene (o cualquiera de TI si nadie la tomó) la da por atendida. */
+    @Transactional
+    public void completar(long id, String notas, Actor actor) {
+        if (notas != null && notas.length() > 5000) {
+            throw new ErrorDeValidacion("notas", "Las notas no deben ser mayores que 5000 caracteres.");
+        }
+        Actual s = bloquear(id);
+        exigirAtender(s, actor);
+        if (s.atendidoPor() != null && s.atendidoPor() != actor.id()) {
+            throw new AccessDeniedException("La está atendiendo otro técnico.");
+        }
+
+        // Si pidió equipos, la solicitud tiene que decir con cuáles se atendió
+        boolean conAsignaciones = Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM asignaciones WHERE solicitud_id = ? AND deleted_at IS NULL)", Boolean.class, id));
+        if (consultas.pideEquiposFisicos(id) && !conAsignaciones) {
+            throw new ErrorDeValidacion("equipos",
+                    "Registra qué equipos se entregaron antes de completar: asígnalos desde Inventario o vincula una asignación de la persona.");
+        }
+
+        String texto = vacioANulo(notas);
+        bd.update("""
+                UPDATE solicitudes SET estado = 'completada', atendido_por = COALESCE(atendido_por, ?),
+                       en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())), completada_at = date_trunc('second', now()),
+                       notas_atencion = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, actor.id(), texto, id);
+        registrar(id, actor.id(), "completada", texto);
+
+        avisos.completada(contexto(s, null), actor);
+    }
+
+    /**
+     * Vincula (o desvincula) una asignación de equipo a la solicitud: así se sabe qué equipo se
+     * entregó por ella y se llega a su acta. Mismas acciones de historial que la vinculación
+     * automática al asignar desde Inventario.
+     */
+    @Transactional
+    public void vincularAsignacion(long id, long asignacionId, boolean vincular, Actor actor) {
+        Actual s = bloquear(id);
+        exigirAtender(s, actor);
+
+        var asignacion = Filas.primeraONula(bd.query("""
+                SELECT a.solicitud_id, COALESCE(e.etiqueta, '#' || a.id) AS etiqueta
+                  FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.id = ? AND a.deleted_at IS NULL FOR UPDATE OF a
+                """, (r, n) -> new Object[] {r.getObject(1, Long.class), r.getString(2)}, asignacionId));
+        if (asignacion == null) {
+            throw new NoEncontrado("La asignación no existe.");
+        }
+        Long actual = (Long) asignacion[0];
+
+        if (vincular) {
+            if (actual != null && actual != id) {
+                throw new ErrorDeValidacion("asignacion", "La asignación ya pertenece a otra solicitud.");
+            }
+            if (actual != null) {
+                return;
+            }
+        } else if (actual == null || actual != id) {
+            throw new NoEncontrado("La asignación no está vinculada a esta solicitud.");
+        }
+
+        bd.update("UPDATE asignaciones SET solicitud_id = ? WHERE id = ?", vincular ? id : null, asignacionId);
+        registrar(id, actor.id(), vincular ? "asignacion_vinculada" : "asignacion_desvinculada", "Equipo " + asignacion[1]);
+    }
+
+    // ── Validación del formulario ──────────────────────────────────────────────
+
+    private void validar(DatosSolicitud d) {
+        var errores = new LinkedHashMap<String, String>();
+        if (d.paraQuien() == null || !OpcionesSolicitud.PARA_QUIEN.containsKey(d.paraQuien())) {
+            errores.put("paraQuien", "Indica para quién es la solicitud.");
+        }
+        boolean ingreso = "ingreso_nuevo".equals(d.paraQuien());
+        if (ingreso && vacioANulo(d.personaNombre()) == null) {
+            errores.put("personaNombre", "Escribe el nombre de la persona que ingresa.");
+        }
+        largo(errores, "personaNombre", d.personaNombre(), 150);
+        largo(errores, "documento", d.documento(), 20);
+        largo(errores, "cargo", d.cargo(), 150);
+        largo(errores, "supervisor", d.supervisor(), 150);
+        largo(errores, "contacto", d.contacto(), 150);
+        if (ingreso && d.areaId() == null) {
+            errores.put("areaId", "Elige el área de quien ingresa: de ella salen quienes aprueban.");
+        } else if (d.areaId() != null && !existe("SELECT EXISTS (SELECT 1 FROM areas WHERE id = ? AND estado)", d.areaId())) {
+            errores.put("areaId", "El área elegida no existe o está inactiva.");
+        }
+        if (d.empresaId() != null && !existe("SELECT EXISTS (SELECT 1 FROM empresas WHERE id = ? AND deleted_at IS NULL)", d.empresaId())) {
+            errores.put("empresaId", "La empresa elegida no existe.");
+        }
+        if (d.sedeId() != null && !existe("SELECT EXISTS (SELECT 1 FROM sedes WHERE id = ? AND deleted_at IS NULL)", d.sedeId())) {
+            errores.put("sedeId", "La sede elegida no existe.");
+        }
+        if (d.canalNotificacion() == null || !OpcionesSolicitud.CANALES.containsKey(d.canalNotificacion())) {
+            errores.put("canalNotificacion", "Elige cómo quieres que te avisemos.");
+        }
+
+        if (d.correo() == null && d.siga() == null && d.sap() == null && d.ia() == null && d.equipo() == null) {
+            errores.put("bloques", "Elige al menos una cosa para pedir.");
+        }
+
+        if (d.correo() != null) {
+            if (d.correo().tipo() == null || !OpcionesSolicitud.TIPOS_CORREO.containsKey(d.correo().tipo())) {
+                errores.put("correo.tipo", "Elige el tipo de cuenta de correo.");
+            }
+            List<String> licencias = d.correo().licencias() == null ? List.of() : d.correo().licencias();
+            if (!OpcionesSolicitud.LICENCIAS.keySet().containsAll(licencias) || new HashSet<>(licencias).size() != licencias.size()) {
+                errores.put("correo.licencias", "Hay una licencia no válida o repetida.");
+            }
+            largo(errores, "correo.detalle", d.correo().detalle(), 2000);
+        }
+
+        if (d.siga() != null) {
+            List<Long> empresas = d.siga().empresas() == null ? List.of() : d.siga().empresas();
+            if (empresas.isEmpty()) {
+                errores.put("siga.empresas", "Elige al menos una empresa para SIGA.");
+            } else if (!todasExisten("SELECT COUNT(*) FROM empresas WHERE id = ANY (?) AND aplica_siga AND deleted_at IS NULL", empresas)) {
+                errores.put("siga.empresas", "Hay una empresa que no usa SIGA.");
+            }
+            List<DatosAccesoSiga> accesos = d.siga().accesos() == null ? List.of() : d.siga().accesos();
+            if (accesos.isEmpty()) {
+                errores.put("siga.accesos", "Agrega al menos un módulo de SIGA.");
+            } else {
+                List<Long> modulos = accesos.stream().map(DatosAccesoSiga::moduloSigaId).toList();
+                if (modulos.contains(null) || accesos.stream().anyMatch(a -> a.permiso() == null || !OpcionesSolicitud.PERMISOS_SIGA.containsKey(a.permiso()))) {
+                    errores.put("siga.accesos", "Elige el módulo y el permiso de cada acceso de SIGA.");
+                } else if (new HashSet<>(modulos).size() != modulos.size()) {
+                    errores.put("siga.accesos", "Hay un módulo de SIGA repetido.");
+                } else if (!todasExisten("SELECT COUNT(*) FROM modulos_siga WHERE id = ANY (?) AND estado", modulos)) {
+                    errores.put("siga.accesos", "Hay un módulo de SIGA que no existe o está inactivo.");
+                }
+            }
+            largo(errores, "siga.detalle", d.siga().detalle(), 2000);
+        }
+
+        if (d.sap() != null) {
+            List<Long> empresas = d.sap().empresas() == null ? List.of() : d.sap().empresas();
+            if (empresas.isEmpty()) {
+                errores.put("sap.empresas", "Elige al menos una sociedad para SAP.");
+            } else if (!todasExisten("SELECT COUNT(*) FROM empresas WHERE id = ANY (?) AND aplica_sap AND deleted_at IS NULL", empresas)) {
+                errores.put("sap.empresas", "Hay una sociedad que no usa SAP.");
+            }
+            if (d.sap().modo() == null || !OpcionesSolicitud.MODOS_SAP.containsKey(d.sap().modo())) {
+                errores.put("sap.modo", "Elige el modo de acceso a SAP.");
+            }
+            largo(errores, "sap.detalle", d.sap().detalle(), 2000);
+        }
+
+        if (d.ia() != null) {
+            if (!d.ia().marcadas().containsValue(true)) {
+                errores.put("ia", "Marca al menos una herramienta de IA.");
+            }
+            largo(errores, "ia.detalle", d.ia().detalle(), 2000);
+        }
+
+        if (d.equipo() != null) {
+            String telefonia = d.equipo().telefonia() == null ? "ninguna" : d.equipo().telefonia();
+            if (!OpcionesSolicitud.TELEFONIA.containsKey(telefonia)) {
+                errores.put("equipo.telefonia", "La telefonía elegida no es válida.");
+            } else if (!d.equipo().marcados().containsValue(true) && telefonia.equals("ninguna")) {
+                errores.put("equipo", "Marca al menos un equipo o la telefonía que necesita.");
+            }
+            largo(errores, "equipo.detalle", d.equipo().detalle(), 2000);
+        }
+
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+    }
+
+    private void guardarBloques(long id, DatosSolicitud d) {
+        if (d.correo() != null) {
+            List<String> licencias = d.correo().licencias() == null ? List.of() : d.correo().licencias();
+            bd.update("INSERT INTO solicitud_correos (solicitud_id, tipo, licencias, detalle) VALUES (?, ?, CAST(? AS json), ?)",
+                    id, d.correo().tipo(), json.writeValueAsString(licencias), vacioANulo(d.correo().detalle()));
+        }
+
+        if (d.siga() != null) {
+            long sigaId = bd.queryForObject("INSERT INTO solicitud_sigas (solicitud_id, detalle) VALUES (?, ?) RETURNING id", Long.class,
+                    id, vacioANulo(d.siga().detalle()));
+            d.siga().empresas().stream().distinct().forEach(empresa ->
+                    bd.update("INSERT INTO solicitud_siga_empresa (solicitud_siga_id, empresa_id) VALUES (?, ?)", sigaId, empresa));
+            d.siga().accesos().forEach(acceso ->
+                    bd.update("INSERT INTO solicitud_siga_accesos (solicitud_siga_id, modulo_siga_id, permiso) VALUES (?, ?, ?)",
+                            sigaId, acceso.moduloSigaId(), acceso.permiso()));
+        }
+
+        if (d.sap() != null) {
+            long sapId = bd.queryForObject("INSERT INTO solicitud_saps (solicitud_id, modo, detalle) VALUES (?, ?, ?) RETURNING id", Long.class,
+                    id, d.sap().modo(), vacioANulo(d.sap().detalle()));
+            d.sap().empresas().stream().distinct().forEach(empresa ->
+                    bd.update("INSERT INTO solicitud_sap_empresa (solicitud_sap_id, empresa_id) VALUES (?, ?)", sapId, empresa));
+        }
+
+        if (d.ia() != null) {
+            var ia = d.ia().marcadas();
+            bd.update("INSERT INTO solicitud_ias (solicitud_id, claude, chatgpt, gemini, copilot, detalle) VALUES (?, ?, ?, ?, ?, ?)",
+                    id, ia.get("claude"), ia.get("chatgpt"), ia.get("gemini"), ia.get("copilot"), vacioANulo(d.ia().detalle()));
+        }
+
+        if (d.equipo() != null) {
+            var equipo = d.equipo().marcados();
+            bd.update("""
+                    INSERT INTO solicitud_equipos (solicitud_id, laptop, pc, impresora, tablet, otros, telefonia, detalle)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, id, equipo.get("laptop"), equipo.get("pc"), equipo.get("impresora"), equipo.get("tablet"), equipo.get("otros"),
+                    d.equipo().telefonia() == null ? "ninguna" : d.equipo().telefonia(), vacioANulo(d.equipo().detalle()));
+        }
+    }
+
+    // ── Utilidades ─────────────────────────────────────────────────────────────
+
+    /** El área activa cuyo nombre coincide con el texto (sin mayúsculas, tildes ni signos). */
+    private Map<String, Object> areaPorNombreAproximado(String texto) {
+        String clave = OpcionesSolicitud.normalizar(texto);
+        if (clave.isEmpty()) {
+            return null;
+        }
+
+        return bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE estado ORDER BY id").stream()
+                .filter(area -> OpcionesSolicitud.normalizar((String) area.get("nombre")).equals(clave))
+                .findFirst().orElse(null);
+    }
+
+    private Actual bloquear(long id) {
+        Actual actual = Filas.primeraONula(bd.query("""
+                SELECT s.id, s.numero, s.solicitante_id, u.name, s.persona_nombre, s.estado, s.jefe_id, s.gerente_id, s.atendido_por, s.motivo_rechazo
+                  FROM solicitudes s LEFT JOIN users u ON u.id = s.solicitante_id
+                 WHERE s.id = ? FOR UPDATE OF s
+                """, (r, n) -> new Actual(r.getLong(1), r.getLong(2), r.getLong(3), r.getString(4), r.getString(5), EstadoSolicitud.de(r.getString(6)),
+                r.getObject(7, Long.class), r.getObject(8, Long.class), r.getObject(9, Long.class), r.getString(10)), id));
+        if (actual == null) {
+            throw new NoEncontrado("La solicitud no existe.");
+        }
+
+        return actual;
+    }
+
+    /** Aprueba o rechaza solo quien toca ahora: el jefe en el primer nivel, el gerente en el segundo. */
+    private static void exigirAprobador(Actual s, Actor actor) {
+        if (!s.estado().esperaAprobacion() || !Objects.equals(SolicitudConsultas.aprobadorActual(s.estado(), s.jefeId(), s.gerenteId()), actor.id())) {
+            throw new AccessDeniedException("No te toca aprobar esta solicitud.");
+        }
+    }
+
+    /** TI (atender) la toma, reasigna o completa cuando está aprobada o en atención. */
+    private static void exigirAtender(Actual s, Actor actor) {
+        if (!actor.atender() || !s.estado().seAtiende()) {
+            throw new AccessDeniedException("La solicitud no se puede atender en su estado actual.");
+        }
+    }
+
+    private Contexto contexto(Actual s, String motivoRechazo) {
+        return new Contexto(s.id(), OpcionesSolicitud.codigo(s.numero()), s.personaNombre(), s.solicitanteId(), s.solicitante(),
+                consultas.resumen(s.id()), motivoRechazo, s.jefeId(), s.gerenteId());
+    }
+
+    private void registrar(long id, Long usuarioId, String accion, String detalle) {
+        bd.update("INSERT INTO solicitud_historial (solicitud_id, usuario_id, accion, detalle, created_at) VALUES (?, ?, ?, ?, date_trunc('second', now()))",
+                id, usuarioId, accion, detalle);
+    }
+
+    private boolean existe(String sql, Object valor) {
+        return Boolean.TRUE.equals(bd.queryForObject(sql, Boolean.class, valor));
+    }
+
+    private boolean todasExisten(String sqlConteo, List<Long> ids) {
+        Long[] distintos = ids.stream().filter(Objects::nonNull).distinct().toArray(Long[]::new);
+        if (distintos.length != ids.stream().distinct().count()) {
+            return false;
+        }
+
+        return bd.queryForObject(sqlConteo, Long.class, (Object) distintos) == distintos.length;
+    }
+
+    private static void largo(Map<String, String> errores, String campo, String valor, int maximo) {
+        if (valor != null && valor.trim().length() > maximo && !errores.containsKey(campo)) {
+            errores.put(campo, "No debe tener más de " + maximo + " caracteres.");
+        }
+    }
+
+    private static boolean verdad(Boolean valor) {
+        return Boolean.TRUE.equals(valor);
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    private static Long numero(Object valor) {
+        return valor == null ? null : ((Number) valor).longValue();
+    }
+}

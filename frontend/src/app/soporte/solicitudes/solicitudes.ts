@@ -1,0 +1,240 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { FiltroMultiple } from '../../compartido/filtro-multiple';
+import { Paginacion } from '../../compartido/paginacion';
+import { ApiService } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
+import { EstadoSolicitudInsignia } from './estado-solicitud';
+import { API_SOLICITUDES, Bandeja, FilaSolicitud, Vista, iniciales } from './solicitudes.modelo';
+
+interface Tarjeta {
+  clave: Vista;
+  titulo: string;
+  valor: number | null;
+  icono: string;
+  color: string;
+}
+
+/**
+ * Bandeja de solicitudes (Index de v1): mis solicitudes, por aprobar y, para TI, por atender y
+ * todas. La vista viaja en la URL (?vista=...) para que los avisos y enlaces lleguen a la correcta.
+ */
+@Component({
+  selector: 'nx-solicitudes',
+  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoSolicitudInsignia],
+  providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 })],
+  template: `
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+          <h1 class="text-2xl font-bold tracking-tight">Solicitudes de accesos y equipos</h1>
+          <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el jefe y el gerente del área; luego atiende TI.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          @if (sesion.puede('soporte.solicitudes.configurar')) {
+            <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/areas"><ng-icon name="lucideSettings2" class="mr-1.5" /> Áreas y aprobadores</a>
+          }
+          @if (sesion.puede('soporte.solicitudes.crear')) {
+            <a hlmBtn routerLink="/soporte/solicitudes/nueva"><ng-icon name="lucidePlus" class="mr-1.5" /> Nueva solicitud</a>
+          }
+        </div>
+      </div>
+
+      @if (bandeja(); as b) {
+        <div class="grid grid-cols-2 gap-3" [class]="b.esTi ? 'xl:grid-cols-4' : 'lg:max-w-2xl'">
+          @for (t of tarjetas(); track t.clave) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{ vista: t.clave }"
+              class="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-xs transition"
+              [class]="b.vista === t.clave ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
+            >
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="t.color"><ng-icon [name]="t.icono" size="20" /></span>
+              <div class="flex min-w-0 items-baseline gap-2">
+                @if (t.valor !== null) {
+                  <span class="text-2xl leading-none font-bold tabular-nums">{{ t.valor }}</span>
+                }
+                <span class="truncate text-sm font-medium">{{ t.titulo }}</span>
+              </div>
+            </a>
+          }
+        </div>
+      }
+
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          hlmInput
+          class="w-full sm:max-w-md"
+          placeholder="Buscar por código (RQ-12), persona o quién la pidió..."
+          [value]="busqueda()"
+          (input)="buscar($any($event.target).value)"
+        />
+        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
+      </div>
+
+      <div hlmTableContainer class="rounded-lg border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Solicitud</th>
+              <th hlmTh>Estado</th>
+              <th hlmTh>Siguiente paso</th>
+              @if (bandeja()?.esTi) {
+                <th hlmTh>Pidió</th>
+              }
+              <th hlmTh>Enviada</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (s of filas(); track s.id) {
+              <tr hlmTr>
+                <td hlmTd>
+                  <a [routerLink]="['/soporte/solicitudes', s.id]" class="group flex max-w-[30rem] items-center gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ng-icon name="lucideFileText" size="18" /></span>
+                    <div class="min-w-0">
+                      <div class="truncate font-medium group-hover:text-primary">{{ s.personaNombre }}</div>
+                      <div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span class="rounded bg-muted px-1.5 py-px font-mono text-[11px] font-medium text-foreground/80">{{ s.codigo }}</span>
+                        <span class="truncate" [title]="s.resumen">{{ s.resumen }}</span>
+                      </div>
+                    </div>
+                  </a>
+                </td>
+                <td hlmTd><nx-estado-solicitud [estado]="s.estado" [etiqueta]="s.estadoEtiqueta" /></td>
+                <td hlmTd>
+                  @if (s.aprobadorActual ?? s.tecnico; as quien) {
+                    <div class="flex max-w-[13rem] items-center gap-2">
+                      <span
+                        class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                        [class]="s.tecnico && !s.aprobadorActual ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'"
+                        >{{ iniciales(quien) }}</span
+                      >
+                      <div class="min-w-0">
+                        <div class="truncate text-sm">{{ quien }}</div>
+                        <div class="text-[11px] text-muted-foreground">{{ rol(s) }}</div>
+                      </div>
+                    </div>
+                  } @else {
+                    <span class="text-xs text-muted-foreground">{{ s.estado === 'aprobada' ? 'Espera que TI la tome' : '—' }}</span>
+                  }
+                </td>
+                @if (bandeja()?.esTi) {
+                  <td hlmTd>
+                    <div class="max-w-[12rem]">
+                      <div class="truncate text-sm">{{ s.solicitante }}</div>
+                      @if (s.area) {
+                        <div class="truncate text-xs text-muted-foreground">{{ s.area }}</div>
+                      }
+                    </div>
+                  </td>
+                }
+                <td hlmTd class="text-xs whitespace-nowrap text-muted-foreground">{{ s.creadaEn | date: 'dd/MM/yyyy HH:mm' }}</td>
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground">
+                  {{ cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (bandeja(); as b) {
+        <nx-paginacion [pagina]="b.solicitudes.pagina" [ultimaPagina]="b.solicitudes.ultimaPagina" [total]="b.solicitudes.total" (cambiar)="cargar($event)" />
+      }
+    </div>
+  `,
+})
+export class Solicitudes {
+  /** De la URL: ?vista=mias|por_aprobar|ti|todas (sin ella, el servidor elige la que corresponde) */
+  readonly vista = input<string>();
+
+  private readonly http = inject(ApiService);
+  protected readonly sesion = inject(SesionService);
+  protected readonly iniciales = iniciales;
+
+  readonly bandeja = signal<Bandeja | null>(null);
+  readonly cargando = signal(false);
+  readonly busqueda = signal('');
+  readonly estados = signal<string[]>([]);
+
+  readonly filas = computed<FilaSolicitud[]>(() => this.bandeja()?.solicitudes.datos ?? []);
+  readonly opcionesEstado = computed(() => this.bandeja()?.estados ?? []);
+  readonly tarjetas = computed<Tarjeta[]>(() => {
+    const b = this.bandeja();
+    if (!b) {
+      return [];
+    }
+    const tarjetas: Tarjeta[] = [
+      { clave: 'por_aprobar', titulo: 'Por aprobar', valor: b.resumen.porAprobar, icono: 'lucideClipboardCheck', color: 'text-amber-600 bg-amber-500/10' },
+      { clave: 'mias', titulo: 'Mis solicitudes', valor: b.resumen.miasActivas, icono: 'lucideFileText', color: 'text-sky-600 bg-sky-500/10' },
+    ];
+    if (b.esTi) {
+      tarjetas.push(
+        { clave: 'ti', titulo: 'Por atender', valor: b.resumen.tiSinTomar, icono: 'lucideClipboardList', color: 'text-indigo-600 bg-indigo-500/10' },
+        { clave: 'todas', titulo: 'Todas', valor: null, icono: 'lucideHand', color: 'text-slate-600 bg-slate-500/10' },
+      );
+    }
+
+    return tarjetas;
+  });
+
+  private espera?: ReturnType<typeof setTimeout>;
+  private pedidoActual = 0;
+
+  constructor() {
+    // Al cambiar de bandeja (?vista=) se vuelve a la página 1
+    effect(() => {
+      this.vista();
+      untracked(() => this.cargar(1));
+    });
+  }
+
+  rol(s: FilaSolicitud): string {
+    return s.estado === 'pend_jefe' ? 'Aprueba (jefe)' : s.estado === 'pend_gerencia' ? 'Aprueba (gerente)' : 'Atiende (TI)';
+  }
+
+  buscar(texto: string): void {
+    this.busqueda.set(texto);
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => this.cargar(1), 300);
+  }
+
+  filtrarEstados(estados: string[]): void {
+    this.estados.set(estados);
+    this.cargar(1);
+  }
+
+  async cargar(pagina: number): Promise<void> {
+    const pedido = ++this.pedidoActual;
+    this.cargando.set(true);
+    try {
+      // Varios estados: se repite el parámetro (?estado=a&estado=b)
+      const estados = this.estados();
+      const consulta = new URLSearchParams();
+      for (const estado of estados) {
+        consulta.append('estado', estado);
+      }
+      const ruta = estados.length ? `${API_SOLICITUDES}?${consulta}` : API_SOLICITUDES;
+      const bandeja = await this.http.get<Bandeja>(ruta, { vista: this.vista() ?? this.bandeja()?.vista, busqueda: this.busqueda(), pagina });
+      if (pedido === this.pedidoActual) {
+        this.bandeja.set(bandeja);
+      }
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      if (pedido === this.pedidoActual) {
+        this.cargando.set(false);
+      }
+    }
+  }
+}

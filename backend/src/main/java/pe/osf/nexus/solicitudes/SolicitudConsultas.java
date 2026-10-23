@@ -1,0 +1,531 @@
+package pe.osf.nexus.solicitudes;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.solicitudes.OpcionesSolicitud.Opcion;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Lo que necesitan las pantallas de solicitudes (bandeja, detalle y formulario), ya filtrado por lo
+ * que el usuario puede ver (SolicitudConsultas de v1). El recorrido vive en {@link Solicitudes}.
+ */
+@Component
+@RequiredArgsConstructor
+public class SolicitudConsultas {
+
+    public static final int POR_PAGINA = 15;
+    public static final List<String> VISTAS = List.of("mias", "por_aprobar", "ti", "todas");
+
+    /** "RQ-00012", "rq12" o "12" */
+    private static final Pattern NUMERO = Pattern.compile("^(?:rq-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
+
+    private final NamedParameterJdbcTemplate bd;
+    private final Notificaciones notificaciones;
+    private final JsonMapper json;
+
+    // ── Registros que viajan al frontend ───────────────────────────────────────
+
+    public record Fila(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
+                       String resumen, String aprobadorActual, String jefe, String gerente, String tecnico, LocalDateTime creadaEn) {
+    }
+
+    public record Resumen(long porAprobar, long miasActivas, Long tiSinTomar, Long tiEnAtencion) {
+    }
+
+    public record Bandeja(Pagina<Fila> solicitudes, String vista, boolean esTi, Resumen resumen, List<Opcion> estados) {
+    }
+
+    public record Correo(String tipo, List<String> licencias, String detalle) {
+    }
+
+    public record AccesoSiga(String modulo, String permiso) {
+    }
+
+    public record Siga(List<String> empresas, List<AccesoSiga> accesos, String detalle) {
+    }
+
+    public record Sap(List<String> empresas, String modo, String detalle) {
+    }
+
+    public record Lista(List<String> items, String detalle) {
+    }
+
+    /** Lo pedido, bloque por bloque, en texto listo para mostrar (null = no se pidió). */
+    public record Bloques(Correo correo, Siga siga, Sap sap, Lista ia, Lista equipo) {
+    }
+
+    public record AsignacionVinculada(long id, String equipo, LocalDate fecha, Long actaId) {
+    }
+
+    public record AsignacionDisponible(long id, String equipo, LocalDate fecha) {
+    }
+
+    public record Historial(long id, String accion, String detalle, String usuario, LocalDateTime creadaEn) {
+    }
+
+    public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar) {
+    }
+
+    public record Usuario(long id, String nombre) {
+    }
+
+    public record Detalle(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
+                          String resumen, String aprobadorActual, String jefe, String gerente, String tecnico, LocalDateTime creadaEn,
+                          String paraQuien, String paraQuienEtiqueta, LocalDate fechaIngreso, String documento, String cargo, String empresa,
+                          String sede, String supervisor, String contacto, String canal, String solicitanteCorreo,
+                          LocalDateTime aprobadaJefeEn, LocalDateTime aprobadaGerenteEn, boolean autoaprobada, String rechazadaPor,
+                          String motivoRechazo, LocalDateTime enAtencionEn, LocalDateTime completadaEn, String notasAtencion, Bloques bloques,
+                          boolean pideEquipos, List<AsignacionVinculada> asignaciones, List<Historial> historial, Puede puede,
+                          List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles) {
+    }
+
+    public record AreaFormulario(long id, String nombre, String jefe, String gerente) {
+    }
+
+    public record EmpresaFormulario(long id, String razonSocial, String abreviatura, boolean aplicaSiga, boolean aplicaSap) {
+    }
+
+    public record Catalogo(long id, String nombre) {
+    }
+
+    public record Yo(String nombre, String documento, String cargo, Long empresaId, Long sedeId, String areaAd, String jefe) {
+    }
+
+    public record Formulario(List<AreaFormulario> areas, Long areaSugerida, List<EmpresaFormulario> empresas, List<Catalogo> sedes,
+                             List<Catalogo> modulosSiga, Yo yo, Map<String, List<Opcion>> opciones) {
+    }
+
+    // ── SQL compartido ─────────────────────────────────────────────────────────
+
+    /** Bloques de la solicitud "s" (todos son de uno a uno), para armar el resumen de lo pedido. */
+    static final String JOIN_BLOQUES = """
+              LEFT JOIN solicitud_correos sc ON sc.solicitud_id = s.id
+              LEFT JOIN solicitud_sigas sg ON sg.solicitud_id = s.id
+              LEFT JOIN solicitud_saps sp ON sp.solicitud_id = s.id
+              LEFT JOIN solicitud_ias si ON si.solicitud_id = s.id
+              LEFT JOIN solicitud_equipos se ON se.solicitud_id = s.id
+            """;
+
+    static final String COLUMNAS_BLOQUES = """
+            sc.id AS correo_id, sg.id AS siga_id,
+            (SELECT COUNT(*) FROM solicitud_siga_accesos ssa WHERE ssa.solicitud_siga_id = sg.id) AS siga_modulos,
+            sp.id AS sap_id, si.id AS ia_id, si.claude, si.chatgpt, si.gemini, si.copilot,
+            se.id AS equipo_id, se.laptop, se.pc, se.impresora, se.tablet, se.otros, se.telefonia
+            """;
+
+    private static final String COLUMNAS_FILA = """
+            s.id, s.numero, s.persona_nombre, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
+            uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico,
+            """ + COLUMNAS_BLOQUES;
+
+    private static final String DESDE = """
+              FROM solicitudes s
+              LEFT JOIN users us ON us.id = s.solicitante_id
+              LEFT JOIN areas ar ON ar.id = s.area_id
+              LEFT JOIN users uj ON uj.id = s.jefe_id
+              LEFT JOIN users ug ON ug.id = s.gerente_id
+              LEFT JOIN users ut ON ut.id = s.atendido_por
+            """;
+
+    /** Las que esperan la decisión de :usuario (scopePorAprobarDe de v1). */
+    private static final String POR_APROBAR = "((s.estado = 'pend_jefe' AND s.jefe_id = :usuario) OR (s.estado = 'pend_gerencia' AND s.gerente_id = :usuario))";
+
+    /** Sin ver-todas: las suyas y las que le toca (o le tocó) aprobar (scopeVisiblesPara de v1). */
+    private static final String VISIBLES = "(s.solicitante_id = :usuario OR s.jefe_id = :usuario OR s.gerente_id = :usuario)";
+
+    // ── Bandeja ────────────────────────────────────────────────────────────────
+
+    public Bandeja listar(Actor actor, String vistaPedida, String busqueda, List<String> estadosPedidos, int pagina) {
+        var parametros = new MapSqlParameterSource("usuario", actor.id());
+        boolean esTi = actor.verTodas();
+
+        // Por defecto: TI ve su cola; quien tiene algo que aprobar, eso; el resto, las suyas
+        String vista = vistaPedida != null && VISTAS.contains(vistaPedida) ? vistaPedida : null;
+        if (vista == null) {
+            vista = esTi ? "ti" : contar("SELECT COUNT(*) FROM solicitudes s WHERE " + POR_APROBAR, parametros) > 0 ? "por_aprobar" : "mias";
+        }
+        if ((vista.equals("ti") || vista.equals("todas")) && !esTi) {
+            vista = "mias";
+        }
+
+        var condiciones = new ArrayList<String>();
+        if (!esTi) {
+            condiciones.add(VISIBLES);
+        }
+        switch (vista) {
+            case "mias" -> condiciones.add("s.solicitante_id = :usuario");
+            case "por_aprobar" -> condiciones.add(POR_APROBAR);
+            case "ti" -> condiciones.add("s.estado IN ('aprobada', 'en_atencion')");
+            default -> {
+            }
+        }
+
+        String texto = busqueda == null ? "" : busqueda.trim();
+        if (!texto.isEmpty()) {
+            var numero = NUMERO.matcher(texto);
+            Integer porNumero = null;
+            if (numero.matches() && numero.group(1).length() <= 9) {
+                porNumero = Integer.parseInt(numero.group(1));
+            }
+            parametros.addValue("patron", "%" + texto + "%").addValue("numero", porNumero);
+            condiciones.add("(s.persona_nombre ILIKE :patron OR us.name ILIKE :patron"
+                    + (porNumero == null ? "" : " OR s.numero = :numero") + ")");
+        }
+
+        List<String> estados = estadosPedidos == null ? List.of()
+                : estadosPedidos.stream().filter(estado -> EstadoSolicitud.de(estado) != null).distinct().toList();
+        if (!estados.isEmpty()) {
+            parametros.addValue("estados", estados);
+            condiciones.add("s.estado IN (:estados)");
+        }
+
+        String donde = condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
+        long total = contar("SELECT COUNT(*) " + DESDE + donde, parametros);
+        int ultima = (int) Math.max(1, (total + POR_PAGINA - 1) / POR_PAGINA);
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        parametros.addValue("limite", POR_PAGINA).addValue("desde", (actual - 1) * POR_PAGINA);
+
+        List<Fila> filas = bd.query("SELECT " + COLUMNAS_FILA + DESDE + JOIN_BLOQUES + donde
+                + " ORDER BY s.created_at DESC NULLS LAST, s.id DESC LIMIT :limite OFFSET :desde", parametros, (r, n) -> fila(r));
+
+        var soloUsuario = new MapSqlParameterSource("usuario", actor.id());
+        var resumen = new Resumen(
+                contar("SELECT COUNT(*) FROM solicitudes s WHERE " + POR_APROBAR, soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes s WHERE s.solicitante_id = :usuario AND s.estado NOT IN ('completada', 'rechazada', 'cancelada')", soloUsuario),
+                esTi ? contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", soloUsuario) : null,
+                esTi ? contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", soloUsuario) : null);
+
+        return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), vista, esTi, resumen, EstadoSolicitud.opciones());
+    }
+
+    // ── Detalle ────────────────────────────────────────────────────────────────
+
+    /** La solicitud completa, si el usuario la puede ver (el solicitante, el jefe, el gerente o TI). */
+    public Detalle detalle(long id, Actor actor) {
+        var parametros = new MapSqlParameterSource("id", id);
+        List<Map<String, Object>> encontradas = bd.queryForList("""
+                SELECT s.*, us.name AS solicitante_nombre, us.email AS solicitante_correo, us.persona_id AS solicitante_persona_id,
+                       ar.nombre AS area_nombre, uj.name AS jefe_nombre, ug.name AS gerente_nombre, ut.name AS tecnico_nombre,
+                       ur.name AS rechazada_por_nombre, em.razon_social AS empresa_nombre, sd.nombre AS sede_nombre
+                  FROM solicitudes s
+                  LEFT JOIN users us ON us.id = s.solicitante_id
+                  LEFT JOIN areas ar ON ar.id = s.area_id
+                  LEFT JOIN users uj ON uj.id = s.jefe_id
+                  LEFT JOIN users ug ON ug.id = s.gerente_id
+                  LEFT JOIN users ut ON ut.id = s.atendido_por
+                  LEFT JOIN users ur ON ur.id = s.rechazada_por
+                  LEFT JOIN empresas em ON em.id = s.empresa_id
+                  LEFT JOIN sedes sd ON sd.id = s.sede_id
+                 WHERE s.id = :id
+                """, parametros);
+        if (encontradas.isEmpty()) {
+            throw new NoEncontrado("La solicitud no existe.");
+        }
+        Map<String, Object> s = encontradas.getFirst();
+
+        Long solicitanteId = numero(s.get("solicitante_id"));
+        Long jefeId = numero(s.get("jefe_id"));
+        Long gerenteId = numero(s.get("gerente_id"));
+        if (!actor.verTodas() && !List.of(nulo(solicitanteId), nulo(jefeId), nulo(gerenteId)).contains(actor.id())) {
+            throw new AccessDeniedException("No puedes ver esta solicitud.");
+        }
+
+        var estado = EstadoSolicitud.de((String) s.get("estado"));
+        Long atendidoPor = numero(s.get("atendido_por"));
+        String paraQuien = (String) s.get("para_quien");
+        Bloques bloques = bloques(id);
+        boolean pideEquipos = pideEquiposFisicos(id);
+
+        var puede = new Puede(
+                estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(aprobadorActual(estado, jefeId, gerenteId)),
+                estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(solicitanteId),
+                actor.atender() && estado.seAtiende(),
+                actor.atender() && estado.seAtiende() && (atendidoPor == null || atendidoPor == actor.id()));
+
+        List<AsignacionVinculada> asignaciones = bd.query("""
+                SELECT a.id, e.etiqueta, a.fecha_asignacion,
+                       (SELECT ac.id FROM actas ac WHERE ac.asignacion_id = a.id AND ac.tipo_documento = 'ENTREGA' AND ac.deleted_at IS NULL
+                         ORDER BY ac.id DESC LIMIT 1) AS acta_id
+                  FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.solicitud_id = :id AND a.deleted_at IS NULL
+                 ORDER BY a.fecha_asignacion, a.id
+                """, parametros, (r, n) -> new AsignacionVinculada(r.getLong("id"), r.getString("etiqueta"), dia(r.getTimestamp("fecha_asignacion")),
+                r.getObject("acta_id", Long.class)));
+
+        List<Historial> historial = bd.query("""
+                SELECT h.id, h.accion, h.detalle, COALESCE(u.name, 'Sistema') AS usuario, h.created_at
+                  FROM solicitud_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                 WHERE h.solicitud_id = :id ORDER BY h.created_at, h.id
+                """, parametros, (r, n) -> new Historial(r.getLong("id"), r.getString("accion"), r.getString("detalle"), r.getString("usuario"),
+                fecha(r.getTimestamp("created_at"))));
+
+        List<Usuario> tecnicos = List.of();
+        List<AsignacionDisponible> disponibles = List.of();
+        if (puede.atender()) {
+            List<Long> ids = notificaciones.conPermiso(Actor.ATENDER);
+            tecnicos = ids.isEmpty() ? List.of() : bd.query("SELECT id, name FROM users WHERE id IN (:ids) ORDER BY name",
+                    new MapSqlParameterSource("ids", ids), (r, n) -> new Usuario(r.getLong(1), r.getString(2)));
+            disponibles = asignacionesDisponibles(personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")));
+        }
+
+        String jefe = (String) s.get("jefe_nombre");
+        String gerente = (String) s.get("gerente_nombre");
+        long numero = ((Number) s.get("numero")).longValue();
+
+        return new Detalle(id, OpcionesSolicitud.codigo(numero), (String) s.get("persona_nombre"), (String) s.get("solicitante_nombre"),
+                (String) s.get("area_nombre"), estado.valor(), estado.etiqueta(), resumen(id), nombreAprobador(estado, jefe, gerente), jefe, gerente,
+                (String) s.get("tecnico_nombre"), fecha(s.get("created_at")), paraQuien, OpcionesSolicitud.PARA_QUIEN.getOrDefault(paraQuien, paraQuien),
+                s.get("fecha_ingreso") == null ? null : ((java.sql.Date) s.get("fecha_ingreso")).toLocalDate(), (String) s.get("documento"),
+                (String) s.get("cargo"), (String) s.get("empresa_nombre"), (String) s.get("sede_nombre"), (String) s.get("supervisor"),
+                (String) s.get("contacto"), OpcionesSolicitud.CANALES.getOrDefault((String) s.get("canal_notificacion"), (String) s.get("canal_notificacion")),
+                (String) s.get("solicitante_correo"), fecha(s.get("aprobada_jefe_at")), fecha(s.get("aprobada_gerente_at")),
+                Boolean.TRUE.equals(s.get("autoaprobada")), (String) s.get("rechazada_por_nombre"), (String) s.get("motivo_rechazo"),
+                fecha(s.get("en_atencion_at")), fecha(s.get("completada_at")), (String) s.get("notas_atencion"), bloques, pideEquipos, asignaciones,
+                historial, puede, tecnicos, disponibles);
+    }
+
+    // ── Formulario ─────────────────────────────────────────────────────────────
+
+    /** Datos para pedir: áreas con sus aprobadores, empresas, sedes, módulos de SIGA y la ficha de quien pide. */
+    public Formulario formulario(Actor actor) {
+        var parametros = new MapSqlParameterSource("usuario", actor.id());
+        Yo yo = Filas.primeraONula(bd.query("""
+                SELECT u.name, u.area_ad, u.jefe_ad_nombre, p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id
+                  FROM users u
+                  LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                 WHERE u.id = :usuario
+                """, parametros, (r, n) -> new Yo(r.getString("name"), r.getString("numero_documento"), r.getString("cargo"),
+                r.getObject("empresa_id", Long.class), r.getObject("sede_id", Long.class), r.getString("area_ad"), r.getString("jefe_ad_nombre"))));
+
+        List<AreaFormulario> areas = bd.query("""
+                SELECT a.id, a.nombre, uj.name AS jefe, ug.name AS gerente
+                  FROM areas a LEFT JOIN users uj ON uj.id = a.jefe_id LEFT JOIN users ug ON ug.id = a.gerente_id
+                 WHERE a.estado ORDER BY a.nombre
+                """, (r, n) -> new AreaFormulario(r.getLong("id"), r.getString("nombre"), r.getString("jefe"), r.getString("gerente")));
+
+        String claveAd = OpcionesSolicitud.normalizar(yo == null ? null : yo.areaAd());
+        Long sugerida = claveAd.isEmpty() ? null : areas.stream().filter(area -> OpcionesSolicitud.normalizar(area.nombre()).equals(claveAd))
+                .map(AreaFormulario::id).findFirst().orElse(null);
+
+        List<EmpresaFormulario> empresas = bd.query("""
+                SELECT id, razon_social, abreviatura, aplica_siga, aplica_sap FROM empresas WHERE deleted_at IS NULL ORDER BY razon_social
+                """, (r, n) -> new EmpresaFormulario(r.getLong(1), r.getString(2), r.getString(3), r.getBoolean(4), r.getBoolean(5)));
+        List<Catalogo> sedes = bd.query("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre",
+                (r, n) -> new Catalogo(r.getLong(1), r.getString(2)));
+        List<Catalogo> modulos = bd.query("SELECT id, nombre FROM modulos_siga WHERE estado ORDER BY nombre",
+                (r, n) -> new Catalogo(r.getLong(1), r.getString(2)));
+
+        var opciones = new LinkedHashMap<String, List<Opcion>>();
+        opciones.put("paraQuien", OpcionesSolicitud.opciones(OpcionesSolicitud.PARA_QUIEN));
+        opciones.put("canales", OpcionesSolicitud.opciones(OpcionesSolicitud.CANALES));
+        opciones.put("tiposCorreo", OpcionesSolicitud.opciones(OpcionesSolicitud.TIPOS_CORREO));
+        opciones.put("licencias", OpcionesSolicitud.opciones(OpcionesSolicitud.LICENCIAS));
+        opciones.put("permisosSiga", OpcionesSolicitud.opciones(OpcionesSolicitud.PERMISOS_SIGA));
+        opciones.put("modosSap", OpcionesSolicitud.opciones(OpcionesSolicitud.MODOS_SAP));
+        opciones.put("herramientasIa", OpcionesSolicitud.opciones(OpcionesSolicitud.HERRAMIENTAS_IA));
+        opciones.put("equipos", OpcionesSolicitud.opciones(OpcionesSolicitud.EQUIPOS));
+        opciones.put("telefonia", OpcionesSolicitud.opciones(OpcionesSolicitud.TELEFONIA));
+
+        return new Formulario(areas, sugerida, empresas, sedes, modulos, yo, opciones);
+    }
+
+    // ── Piezas compartidas con el servicio ─────────────────────────────────────
+
+    /** Lo pedido en una línea ("Correo; SIGA (3 módulos); Equipos (Laptop)"), como Solicitud::resumen de v1. */
+    public String resumen(long solicitudId) {
+        return bd.query("SELECT " + COLUMNAS_BLOQUES + " FROM solicitudes s " + JOIN_BLOQUES + " WHERE s.id = :id",
+                new MapSqlParameterSource("id", solicitudId), (r, n) -> resumen(r)).stream().findFirst().orElse("Sin detalle");
+    }
+
+    /** ¿Pide algo que se entrega como equipo del inventario? (la línea móvil sola no lo es) */
+    public boolean pideEquiposFisicos(long solicitudId) {
+        return Boolean.TRUE.equals(Filas.primeraONula(bd.query("""
+                SELECT laptop OR pc OR impresora OR tablet OR otros OR telefonia = 'linea_y_equipo' FROM solicitud_equipos WHERE solicitud_id = :id
+                """, new MapSqlParameterSource("id", solicitudId), (r, n) -> r.getBoolean(1))));
+    }
+
+    /** Persona que recibe lo pedido: la ficha del solicitante ("para mí") o la del ingreso por su documento. */
+    public Long personaBeneficiaria(String paraQuien, Long personaDelSolicitante, String documento) {
+        if ("para_mi".equals(paraQuien)) {
+            return personaDelSolicitante;
+        }
+        if (documento == null || documento.isBlank()) {
+            return null;
+        }
+
+        return Filas.primeraONula(bd.query("SELECT id FROM personas WHERE numero_documento = :documento AND deleted_at IS NULL ORDER BY id LIMIT 1",
+                new MapSqlParameterSource("documento", documento.trim()), (r, n) -> r.getLong(1)));
+    }
+
+    static String resumen(ResultSet r) throws SQLException {
+        var partes = new ArrayList<String>();
+        if (r.getObject("correo_id") != null) {
+            partes.add("Correo");
+        }
+        if (r.getObject("siga_id") != null) {
+            long modulos = r.getLong("siga_modulos");
+            partes.add(modulos > 0 ? "SIGA (" + modulos + (modulos == 1 ? " módulo)" : " módulos)") : "SIGA");
+        }
+        if (r.getObject("sap_id") != null) {
+            partes.add("SAP");
+        }
+        if (r.getObject("ia_id") != null) {
+            List<String> elegidas = OpcionesSolicitud.elegidas(OpcionesSolicitud.HERRAMIENTAS_IA, marcadas(r, OpcionesSolicitud.HERRAMIENTAS_IA));
+            partes.add("IA" + (elegidas.isEmpty() ? "" : " (" + String.join(", ", elegidas) + ")"));
+        }
+        if (r.getObject("equipo_id") != null) {
+            List<String> items = equiposElegidos(marcadas(r, OpcionesSolicitud.EQUIPOS), r.getString("telefonia"));
+            partes.add("Equipos" + (items.isEmpty() ? "" : " (" + String.join(", ", items) + ")"));
+        }
+
+        return partes.isEmpty() ? "Sin detalle" : String.join("; ", partes);
+    }
+
+    // ── Privados ───────────────────────────────────────────────────────────────
+
+    private Fila fila(ResultSet r) throws SQLException {
+        var estado = EstadoSolicitud.de(r.getString("estado"));
+        String jefe = r.getString("jefe");
+        String gerente = r.getString("gerente");
+
+        return new Fila(r.getLong("id"), OpcionesSolicitud.codigo(r.getLong("numero")), r.getString("persona_nombre"), r.getString("solicitante"),
+                r.getString("area"), estado.valor(), estado.etiqueta(), resumen(r), nombreAprobador(estado, jefe, gerente), jefe, gerente,
+                r.getString("tecnico"), fecha(r.getTimestamp("created_at")));
+    }
+
+    private Bloques bloques(long id) {
+        var parametros = new MapSqlParameterSource("id", id);
+
+        Correo correo = Filas.primeraONula(bd.query("SELECT tipo, licencias::text AS licencias, detalle FROM solicitud_correos WHERE solicitud_id = :id",
+                parametros, (r, n) -> {
+                    List<String> licencias = new ArrayList<>();
+                    String texto = r.getString("licencias");
+                    if (texto != null && !texto.isBlank() && !texto.equals("null")) {
+                        for (Object licencia : json.readValue(texto, List.class)) {
+                            licencias.add(OpcionesSolicitud.LICENCIAS.getOrDefault(String.valueOf(licencia), String.valueOf(licencia)));
+                        }
+                    }
+                    String tipo = r.getString("tipo");
+
+                    return new Correo(OpcionesSolicitud.TIPOS_CORREO.getOrDefault(tipo, tipo), licencias, r.getString("detalle"));
+                }));
+
+        Siga siga = Filas.primeraONula(bd.query("SELECT id, detalle FROM solicitud_sigas WHERE solicitud_id = :id", parametros, (r, n) -> {
+            var sigaId = new MapSqlParameterSource("siga", r.getLong("id"));
+            List<String> empresas = bd.query("""
+                    SELECT COALESCE(NULLIF(e.abreviatura, ''), e.razon_social) FROM solicitud_siga_empresa x JOIN empresas e ON e.id = x.empresa_id
+                     WHERE x.solicitud_siga_id = :siga ORDER BY e.razon_social
+                    """, sigaId, (f, i) -> f.getString(1));
+            List<AccesoSiga> accesos = bd.query("""
+                    SELECT m.nombre, a.permiso FROM solicitud_siga_accesos a LEFT JOIN modulos_siga m ON m.id = a.modulo_siga_id
+                     WHERE a.solicitud_siga_id = :siga ORDER BY a.id
+                    """, sigaId, (f, i) -> new AccesoSiga(f.getString(1), OpcionesSolicitud.PERMISOS_SIGA.getOrDefault(f.getString(2), f.getString(2))));
+
+            return new Siga(empresas, accesos, r.getString("detalle"));
+        }));
+
+        Sap sap = Filas.primeraONula(bd.query("SELECT id, modo, detalle FROM solicitud_saps WHERE solicitud_id = :id", parametros, (r, n) -> {
+            List<String> empresas = bd.query("""
+                    SELECT COALESCE(NULLIF(e.abreviatura, ''), e.razon_social) FROM solicitud_sap_empresa x JOIN empresas e ON e.id = x.empresa_id
+                     WHERE x.solicitud_sap_id = :sap ORDER BY e.razon_social
+                    """, new MapSqlParameterSource("sap", r.getLong("id")), (f, i) -> f.getString(1));
+
+            return new Sap(empresas, OpcionesSolicitud.MODOS_SAP.getOrDefault(r.getString("modo"), r.getString("modo")), r.getString("detalle"));
+        }));
+
+        Lista ia = Filas.primeraONula(bd.query("SELECT * FROM solicitud_ias WHERE solicitud_id = :id", parametros, (r, n) ->
+                new Lista(OpcionesSolicitud.elegidas(OpcionesSolicitud.HERRAMIENTAS_IA, marcadas(r, OpcionesSolicitud.HERRAMIENTAS_IA)), r.getString("detalle"))));
+
+        Lista equipo = Filas.primeraONula(bd.query("SELECT * FROM solicitud_equipos WHERE solicitud_id = :id", parametros, (r, n) ->
+                new Lista(equiposElegidos(marcadas(r, OpcionesSolicitud.EQUIPOS), r.getString("telefonia")), r.getString("detalle"))));
+
+        return new Bloques(correo, siga, sap, ia, equipo);
+    }
+
+    /** Asignaciones vigentes de la persona que aún no están vinculadas a una solicitud. */
+    private List<AsignacionDisponible> asignacionesDisponibles(Long personaId) {
+        if (personaId == null) {
+            return List.of();
+        }
+
+        return bd.query("""
+                SELECT a.id, e.etiqueta, a.fecha_asignacion FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL AND a.solicitud_id IS NULL
+                 ORDER BY a.fecha_asignacion DESC, a.id DESC
+                """, new MapSqlParameterSource("persona", personaId),
+                (r, n) -> new AsignacionDisponible(r.getLong(1), r.getString(2), dia(r.getTimestamp(3))));
+    }
+
+    private static List<String> equiposElegidos(Map<String, Boolean> marcados, String telefonia) {
+        List<String> items = new ArrayList<>(OpcionesSolicitud.elegidas(OpcionesSolicitud.EQUIPOS, marcados));
+        if (telefonia != null && !telefonia.equals("ninguna")) {
+            items.add(OpcionesSolicitud.TELEFONIA.getOrDefault(telefonia, telefonia));
+        }
+
+        return items;
+    }
+
+    private static Map<String, Boolean> marcadas(ResultSet r, Map<String, String> columnas) throws SQLException {
+        var marcadas = new LinkedHashMap<String, Boolean>();
+        for (String columna : columnas.keySet()) {
+            marcadas.put(columna, r.getBoolean(columna));
+        }
+
+        return marcadas;
+    }
+
+    static Long aprobadorActual(EstadoSolicitud estado, Long jefeId, Long gerenteId) {
+        return switch (estado) {
+            case PEND_JEFE -> jefeId;
+            case PEND_GERENCIA -> gerenteId;
+            default -> null;
+        };
+    }
+
+    private static String nombreAprobador(EstadoSolicitud estado, String jefe, String gerente) {
+        return switch (estado) {
+            case PEND_JEFE -> jefe;
+            case PEND_GERENCIA -> gerente;
+            default -> null;
+        };
+    }
+
+    private long contar(String sql, MapSqlParameterSource parametros) {
+        Long total = bd.queryForObject(sql, parametros, Long.class);
+
+        return total == null ? 0 : total;
+    }
+
+    private static long nulo(Long valor) {
+        return valor == null ? -1 : valor;
+    }
+
+    private static Long numero(Object valor) {
+        return valor == null ? null : ((Number) valor).longValue();
+    }
+
+    private static LocalDateTime fecha(Object valor) {
+        return valor == null ? null : ((java.sql.Timestamp) valor).toLocalDateTime();
+    }
+
+    private static LocalDate dia(java.sql.Timestamp valor) {
+        return valor == null ? null : valor.toLocalDateTime().toLocalDate();
+    }
+}

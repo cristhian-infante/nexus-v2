@@ -1,0 +1,364 @@
+import { Component, ElementRef, HostListener, OnInit, computed, inject, input, model, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft, lucideArrowRight, lucidePencil, lucidePlus, lucideRefreshCw, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ConfirmacionService } from '../../compartido/confirmacion';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { API_SOLICITUDES, AreaConfig, iniciales } from './solicitudes.modelo';
+
+interface Usuario {
+  id: number;
+  nombre: string;
+  correo: string | null;
+}
+
+const API = `${API_SOLICITUDES}/areas`;
+
+/** Elige a una persona entre los usuarios activos, con búsqueda por nombre o correo (hay cientos). */
+@Component({
+  selector: 'nx-elegir-usuario',
+  imports: [FormsModule, HlmInputImports],
+  template: `
+    <div class="relative">
+      <button
+        type="button"
+        class="flex h-9 w-full items-center justify-between rounded-md border bg-background px-3 text-left text-sm hover:bg-muted"
+        (click)="abierto.set(!abierto())"
+      >
+        <span class="truncate" [class.text-muted-foreground]="!elegido()">{{ elegido()?.nombre ?? placeholder() }}</span>
+        <span class="text-muted-foreground">▾</span>
+      </button>
+      @if (abierto()) {
+        <div class="absolute z-30 mt-1 w-full rounded-md border bg-popover p-2 shadow-md">
+          <input hlmInput class="mb-2 h-8 w-full" placeholder="Buscar por nombre o correo..." [ngModel]="texto()" (ngModelChange)="texto.set($event)" />
+          <ul class="max-h-60 overflow-y-auto">
+            <li>
+              <button type="button" class="w-full rounded px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted" (click)="elegir(null)">Sin asignar</button>
+            </li>
+            @for (u of visibles(); track u.id) {
+              <li>
+                <button type="button" class="w-full rounded px-2 py-1.5 text-left hover:bg-muted" [class.bg-muted]="u.id === valor()" (click)="elegir(u.id)">
+                  <p class="truncate text-sm">{{ u.nombre }}</p>
+                  <p class="truncate text-xs text-muted-foreground">{{ u.correo }}</p>
+                </button>
+              </li>
+            } @empty {
+              <li class="px-2 py-1.5 text-sm text-muted-foreground">Nadie coincide.</li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  `,
+})
+export class ElegirUsuario {
+  readonly usuarios = input.required<Usuario[]>();
+  readonly valor = model<number | null>(null);
+  readonly placeholder = input('');
+
+  readonly abierto = signal(false);
+  readonly texto = signal('');
+  readonly elegido = computed(() => this.usuarios().find((u) => u.id === this.valor()));
+  readonly visibles = computed(() => {
+    const texto = this.texto().toLowerCase();
+    return this.usuarios()
+      .filter((u) => `${u.nombre} ${u.correo ?? ''}`.toLowerCase().includes(texto))
+      .slice(0, 100);
+  });
+
+  private readonly elemento = inject(ElementRef);
+
+  elegir(id: number | null): void {
+    this.valor.set(id);
+    this.abierto.set(false);
+    this.texto.set('');
+  }
+
+  /** Se cierra al hacer clic fuera */
+  @HostListener('document:click', ['$event'])
+  cerrarAfuera(evento: MouseEvent): void {
+    if (!this.elemento.nativeElement.contains(evento.target)) {
+      this.abierto.set(false);
+    }
+  }
+}
+
+/**
+ * Áreas y sus aprobadores de solicitudes (Areas de v1): primero aprueba el jefe y luego el gerente.
+ * Pide soporte.solicitudes.configurar.
+ */
+@Component({
+  selector: 'nx-areas-solicitudes',
+  imports: [FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario],
+  providers: [provideIcons({ lucideArrowLeft, lucideArrowRight, lucidePencil, lucidePlus, lucideRefreshCw, lucideTrash2, lucideTriangleAlert })],
+  template: `
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="flex items-start gap-3">
+          <a hlmBtn variant="outline" size="icon" class="mt-1 shrink-0" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
+            <ng-icon name="lucideArrowLeft" />
+          </a>
+          <div>
+            <p class="text-xs font-semibold tracking-wider text-primary uppercase">Solicitudes</p>
+            <h1 class="text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
+            <p class="text-sm text-muted-foreground">
+              Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al gerente. Las áreas se crean solas con el departamento
+              del AD de cada usuario.
+            </p>
+          </div>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          <button
+            hlmBtn
+            variant="outline"
+            [disabled]="sincronizando()"
+            title="Crea las áreas que faltan con los departamentos del AD de los usuarios"
+            (click)="sincronizar()"
+          >
+            <ng-icon name="lucideRefreshCw" class="mr-1.5" [class.animate-spin]="sincronizando()" /> Traer del AD
+          </button>
+          <button hlmBtn (click)="abrir(null)"><ng-icon name="lucidePlus" class="mr-1.5" /> Nueva área</button>
+        </div>
+      </div>
+
+      @if (sinGerente() > 0) {
+        <div
+          class="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
+        >
+          <ng-icon name="lucideTriangleAlert" />
+          <span
+            ><strong>{{ sinGerente() === 1 ? '1 área activa no tiene gerente' : sinGerente() + ' áreas activas no tienen gerente' }}</strong>: no pueden
+            recibir solicitudes.</span
+          >
+        </div>
+      }
+
+      @if (cargado() && areas().length === 0) {
+        <p class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          Aún no hay áreas. Crea la primera para que la gente pueda pedir solicitudes.
+        </p>
+      } @else {
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Área</th>
+                <th hlmTh>Recorrido de aprobación</th>
+                <th hlmTh class="text-right">Solicitudes</th>
+                <th hlmTh class="w-24"></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (a of areas(); track a.id) {
+                <tr hlmTr [class.opacity-60]="!a.estado">
+                  <td hlmTd>
+                    <p class="font-medium">{{ a.nombre }}</p>
+                    <p class="text-xs text-muted-foreground">{{ a.padre ? 'Dentro de ' + a.padre : !a.estado ? 'Inactiva' : '' }}</p>
+                  </td>
+                  <td hlmTd>
+                    <div class="flex flex-wrap items-center gap-1.5 text-sm">
+                      @if (a.jefe && a.jefeId !== a.gerenteId) {
+                        <span class="inline-flex items-center gap-1.5">
+                          <span class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{{ iniciales(a.jefe) }}</span>
+                          {{ a.jefe }}
+                        </span>
+                        <ng-icon name="lucideArrowRight" size="12" class="text-muted-foreground" />
+                      }
+                      @if (a.gerente) {
+                        <span class="inline-flex items-center gap-1.5">
+                          <span class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{{ iniciales(a.gerente) }}</span>
+                          {{ a.gerente }}
+                        </span>
+                      } @else {
+                        <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Sin gerente</span>
+                      }
+                    </div>
+                  </td>
+                  <td hlmTd class="text-right tabular-nums">{{ a.solicitudes }}</td>
+                  <td hlmTd>
+                    <div class="flex justify-end gap-1">
+                      <button hlmBtn variant="ghost" size="icon" [attr.aria-label]="'Editar ' + a.nombre" (click)="abrir(a)"><ng-icon name="lucidePencil" /></button>
+                      <button
+                        hlmBtn
+                        variant="ghost"
+                        size="icon"
+                        class="text-destructive"
+                        [disabled]="a.solicitudes > 0"
+                        [attr.aria-label]="'Eliminar ' + a.nombre"
+                        [title]="a.solicitudes > 0 ? 'Tiene solicitudes: desactívala en lugar de eliminarla' : 'Eliminar'"
+                        (click)="eliminar(a)"
+                      >
+                        <ng-icon name="lucideTrash2" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="editando.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        @if (editando(); as e) {
+          <form class="space-y-4" (ngSubmit)="guardar()">
+            <hlm-dialog-header>
+              <h3 hlmDialogTitle>{{ e === 'nueva' ? 'Nueva área' : 'Editar área' }}</h3>
+              <p hlmDialogDescription>Quién aprueba las solicitudes de la gente de esta área.</p>
+            </hlm-dialog-header>
+
+            <div class="grid gap-1.5">
+              <label hlmLabel for="nombre">Nombre</label>
+              <input hlmInput id="nombre" name="nombre" maxlength="150" [(ngModel)]="datos.nombre" />
+              <p class="text-xs text-muted-foreground">Escríbelo como en el campo Departamento del AD: así se sugiere solo al pedir.</p>
+              @if (errores()['nombre']) { <p class="text-sm text-destructive">{{ errores()['nombre'] }}</p> }
+            </div>
+            <div class="grid gap-1.5">
+              <span hlmLabel>Jefe (primer nivel)</span>
+              <nx-elegir-usuario [usuarios]="usuarios()" [(valor)]="datos.jefeId" placeholder="Sin jefe: va directo al gerente" />
+              @if (errores()['jefeId']) { <p class="text-sm text-destructive">{{ errores()['jefeId'] }}</p> }
+            </div>
+            <div class="grid gap-1.5">
+              <span hlmLabel>Gerente (segundo nivel)</span>
+              <nx-elegir-usuario [usuarios]="usuarios()" [(valor)]="datos.gerenteId" placeholder="Elige al gerente" />
+              @if (!datos.gerenteId) {
+                <p class="text-xs text-amber-600">Sin gerente el área no puede recibir solicitudes.</p>
+              }
+              @if (errores()['gerenteId']) { <p class="text-sm text-destructive">{{ errores()['gerenteId'] }}</p> }
+            </div>
+            <div class="grid gap-1.5">
+              <label hlmLabel for="padre">Área padre (opcional, solo para ordenar)</label>
+              <select id="padre" name="padre" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="datos.padreId">
+                <option [ngValue]="null">Ninguna</option>
+                @for (a of areas(); track a.id) {
+                  @if (e === 'nueva' || a.id !== e.id) {
+                    <option [ngValue]="a.id">{{ a.nombre }}</option>
+                  }
+                }
+              </select>
+              @if (errores()['padreId']) { <p class="text-sm text-destructive">{{ errores()['padreId'] }}</p> }
+            </div>
+            <label class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+              Activa
+              <input type="checkbox" name="estado" class="size-4 accent-primary" [(ngModel)]="datos.estado" />
+            </label>
+
+            <hlm-dialog-footer>
+              <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="editando.set(null)">Cancelar</button>
+              <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+            </hlm-dialog-footer>
+          </form>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
+  `,
+})
+export class AreasSolicitudes implements OnInit {
+  private readonly http = inject(ApiService);
+  private readonly confirmacion = inject(ConfirmacionService);
+  protected readonly iniciales = iniciales;
+
+  readonly areas = signal<AreaConfig[]>([]);
+  readonly usuarios = signal<Usuario[]>([]);
+  readonly cargado = signal(false);
+  readonly sincronizando = signal(false);
+  readonly guardando = signal(false);
+  readonly errores = signal<Record<string, string>>({});
+  readonly editando = signal<AreaConfig | 'nueva' | null>(null);
+  readonly sinGerente = computed(() => this.areas().filter((a) => a.estado && !a.gerenteId).length);
+
+  datos = { nombre: '', padreId: null as number | null, jefeId: null as number | null, gerenteId: null as number | null, estado: true };
+
+  async ngOnInit(): Promise<void> {
+    await this.cargar();
+  }
+
+  abrir(area: AreaConfig | null): void {
+    this.datos = {
+      nombre: area?.nombre ?? '',
+      padreId: area?.padreId ?? null,
+      jefeId: area?.jefeId ?? null,
+      gerenteId: area?.gerenteId ?? null,
+      estado: area?.estado ?? true,
+    };
+    this.errores.set({});
+    this.editando.set(area ?? 'nueva');
+  }
+
+  async guardar(): Promise<void> {
+    const editando = this.editando();
+    if (!editando) {
+      return;
+    }
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      const { mensaje } =
+        editando === 'nueva'
+          ? await this.http.post<{ mensaje: string }>(API, this.datos)
+          : await this.http.put<{ mensaje: string }>(`${API}/${editando.id}`, this.datos);
+      avisos.exito(mensaje);
+      this.guardando.set(false);
+      this.editando.set(null);
+      await this.cargar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  async eliminar(area: AreaConfig): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: `Eliminar ${area.nombre}`,
+      mensaje: 'Esta acción no se puede deshacer.',
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    try {
+      await this.http.delete(`${API}/${area.id}`);
+      avisos.exito('Área eliminada.');
+      await this.cargar();
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  async sincronizar(): Promise<void> {
+    this.sincronizando.set(true);
+    try {
+      const { mensaje } = await this.http.post<{ creadas: number; mensaje: string }>(`${API}/sincronizar-ad`);
+      avisos.exito(mensaje);
+      await this.cargar();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.sincronizando.set(false);
+    }
+  }
+
+  private async cargar(): Promise<void> {
+    try {
+      const { areas, usuarios } = await this.http.get<{ areas: AreaConfig[]; usuarios: Usuario[] }>(API);
+      this.areas.set(areas);
+      this.usuarios.set(usuarios);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.cargado.set(true);
+    }
+  }
+}

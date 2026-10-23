@@ -1,0 +1,406 @@
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+  <div class="flex items-start gap-3">
+    <a hlmBtn variant="outline" size="icon" class="mt-1 shrink-0" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
+      <ng-icon name="lucideArrowLeft" />
+    </a>
+    <div>
+      <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+      <h1 class="text-2xl font-bold tracking-tight">Nueva solicitud</h1>
+      <p class="text-sm text-muted-foreground">Pide accesos o equipos para ti o para una persona que ingresa.</p>
+    </div>
+  </div>
+
+  @if (formulario(); as f) {
+    <form class="grid items-start gap-5 lg:grid-cols-[1fr_18rem]" (ngSubmit)="enviar()">
+      <div class="flex min-w-0 flex-col gap-5">
+        <!-- 1. ¿Para quién es? -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
+            <div>
+              <h2 class="text-sm font-semibold">¿Para quién es?</h2>
+              <p class="text-xs text-muted-foreground">Los datos de la persona y el área, que decide quién aprueba.</p>
+            </div>
+          </header>
+          <div class="space-y-5 p-5">
+            <div class="grid gap-3 sm:grid-cols-2">
+              @for (opcion of [
+                { valor: 'para_mi', titulo: 'Para mí', texto: 'Accesos o equipos para mi trabajo', icono: 'lucideUser' },
+                { valor: 'ingreso_nuevo', titulo: 'Para un ingreso nuevo', texto: 'Una persona que se incorpora al equipo', icono: 'lucideUserPlus' }
+              ]; track opcion.valor) {
+                <button
+                  type="button"
+                  class="relative flex items-start gap-3 rounded-xl border p-4 text-left transition"
+                  [class]="paraQuien() === opcion.valor ? 'border-primary bg-primary/[0.04] ring-2 ring-primary/20' : 'hover:border-primary/40 hover:bg-muted/40'"
+                  (click)="cambiarPara($any(opcion.valor))"
+                >
+                  <span
+                    class="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                    [class]="paraQuien() === opcion.valor ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'"
+                  >
+                    <ng-icon [name]="opcion.icono" size="20" />
+                  </span>
+                  <span>
+                    <span class="block text-sm font-medium">{{ opcion.titulo }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ opcion.texto }}</span>
+                  </span>
+                  @if (paraQuien() === opcion.valor) {
+                    <ng-icon name="lucideCheck" class="absolute top-3 right-3 text-primary" size="16" />
+                  }
+                </button>
+              }
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              @if (esNuevo()) {
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="personaNombre">Nombre completo de quien ingresa</label>
+                  <input hlmInput id="personaNombre" name="personaNombre" maxlength="150" [(ngModel)]="personaNombre" />
+                  @if (error('personaNombre')) { <p class="text-sm text-destructive">{{ error('personaNombre') }}</p> }
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="fechaIngreso">Fecha de ingreso</label>
+                  <input hlmInput id="fechaIngreso" name="fechaIngreso" type="date" [(ngModel)]="fechaIngreso" />
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="documento">Documento de identidad</label>
+                  <input hlmInput id="documento" name="documento" maxlength="20" [(ngModel)]="documento" />
+                  @if (error('documento')) { <p class="text-sm text-destructive">{{ error('documento') }}</p> }
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="cargo">Cargo</label>
+                  <input hlmInput id="cargo" name="cargo" maxlength="150" [(ngModel)]="cargo" />
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="empresaId">Empresa donde labora</label>
+                  <select id="empresaId" name="empresaId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="empresaId">
+                    <option [ngValue]="null">Sin especificar</option>
+                    @for (e of f.empresas; track e.id) {
+                      <option [ngValue]="e.id">{{ e.razonSocial }}</option>
+                    }
+                  </select>
+                  @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="sedeId">Sede</label>
+                  <select id="sedeId" name="sedeId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="sedeId">
+                    <option [ngValue]="null">Sin especificar</option>
+                    @for (s of f.sedes; track s.id) {
+                      <option [ngValue]="s.id">{{ s.nombre }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="supervisor">Jefe inmediato de quien ingresa (opcional)</label>
+                  <input
+                    hlmInput
+                    id="supervisor"
+                    name="supervisor"
+                    maxlength="150"
+                    placeholder="Para coordinar la entrega; no aprueba la solicitud"
+                    [(ngModel)]="supervisor"
+                  />
+                </div>
+              } @else {
+                <!-- Para uno mismo los datos salen de la ficha y no se editan -->
+                <div class="rounded-xl border bg-muted/30 p-4 sm:col-span-2">
+                  <div class="mb-3 flex items-center justify-between gap-2">
+                    <p class="flex items-center gap-1.5 text-xs font-semibold"><ng-icon name="lucideLock" class="text-muted-foreground" size="14" /> Tus datos</p>
+                    <p class="text-[11px] text-muted-foreground">Salen de tu ficha y del AD. Si algo no es correcto, avísale a TI.</p>
+                  </div>
+                  <dl class="grid gap-3 sm:grid-cols-2">
+                    @for (dato of fichaYo(); track dato.etiqueta) {
+                      <div [class]="dato.ancho ? 'sm:col-span-2' : ''">
+                        <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">{{ dato.etiqueta }}</dt>
+                        <dd [class]="dato.valor ? 'text-sm font-medium' : 'text-sm text-muted-foreground italic'">{{ dato.valor || 'Sin registrar' }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </div>
+              }
+              <div class="grid gap-1.5">
+                <label hlmLabel class="text-xs" for="contacto">Celular o correo alternativo</label>
+                <input hlmInput id="contacto" name="contacto" maxlength="150" [(ngModel)]="contacto" />
+                @if (error('contacto')) { <p class="text-sm text-destructive">{{ error('contacto') }}</p> }
+              </div>
+            </div>
+
+            <div class="grid gap-4 rounded-xl border border-dashed bg-muted/20 p-4 sm:grid-cols-2">
+              @if (esNuevo() || !areaDelAd()) {
+                <div class="grid gap-1.5">
+                  <label hlmLabel class="text-xs" for="areaId">{{ esNuevo() ? 'Área de quien ingresa' : 'Tu área' }}</label>
+                  @if (!esNuevo()) {
+                    <p class="text-[11px] text-amber-600">
+                      {{ f.yo.areaAd ? 'Tu departamento en el AD (' + f.yo.areaAd + ') no coincide con ningún área: elígela.' : 'No encontramos tu área en el AD: elígela.' }}
+                    </p>
+                  }
+                  <select
+                    id="areaId"
+                    name="areaId"
+                    class="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                    [ngModel]="areaId()"
+                    (ngModelChange)="areaId.set($event)"
+                  >
+                    <option [ngValue]="null">Elige el área</option>
+                    @for (a of f.areas; track a.id) {
+                      <option [ngValue]="a.id">{{ a.nombre }}</option>
+                    }
+                  </select>
+                  @if (error('areaId')) { <p class="text-sm text-destructive">{{ error('areaId') }}</p> }
+                </div>
+              }
+              <div class="grid gap-1.5">
+                <label hlmLabel class="text-xs" for="canal">¿Cómo te avisamos?</label>
+                <select id="canal" name="canalNotificacion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="canalNotificacion">
+                  @for (c of f.opciones.canales; track c.valor) {
+                    <option [value]="c.valor">{{ c.etiqueta }}</option>
+                  }
+                </select>
+              </div>
+              @if (error('areaId') && !esNuevo() && areaDelAd()) {
+                <p class="text-sm text-destructive sm:col-span-2">{{ error('areaId') }}</p>
+              }
+              @if (area(); as a) {
+                <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
+                  <span class="font-medium text-foreground">Aprobarán:</span>
+                  @if (a.jefe && a.jefe !== a.gerente) {
+                    <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.jefe }} · jefe</span>
+                    <ng-icon name="lucideArrowRight" size="12" />
+                  }
+                  <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.gerente ?? 'Sin gerente configurado' }} · gerente</span>
+                  <ng-icon name="lucideArrowRight" size="12" />
+                  <span class="rounded-full bg-primary/10 px-2 py-0.5 text-primary">TI atiende</span>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ¿Qué necesita? -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">2</span>
+            <div>
+              <h2 class="text-sm font-semibold">¿Qué necesita?</h2>
+              <p class="text-xs text-muted-foreground">Activa lo que se pide; puedes combinar varias cosas.</p>
+            </div>
+          </header>
+          <div class="space-y-3 p-5">
+            @if (error('bloques')) { <p class="text-sm text-destructive">{{ error('bloques') }}</p> }
+            @for (b of listaBloques; track b) {
+              <div class="overflow-hidden rounded-xl border transition" [class.border-primary]="activo(b)">
+                <label class="flex cursor-pointer items-center gap-3 px-4 py-3" [class]="activo(b) ? 'bg-primary/[0.04]' : 'hover:bg-muted/40'">
+                  <span class="flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="activo(b) ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'">
+                    <ng-icon [name]="bloques[b].icono" size="18" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium">{{ bloques[b].titulo }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ bloques[b].descripcion }}</span>
+                  </span>
+                  <input type="checkbox" class="size-4 accent-primary" [checked]="activo(b)" (change)="alternarBloque(b)" />
+                </label>
+
+                @if (activo(b)) {
+                  <div class="space-y-4 border-t bg-background px-4 py-4">
+                    @switch (b) {
+                      @case ('correo') {
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Tipo de cuenta</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (o of f.opciones.tiposCorreo; track o.valor) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="correo.tipo === o.valor">
+                                <input type="radio" name="correoTipo" class="accent-primary" [value]="o.valor" [(ngModel)]="correo.tipo" /> {{ o.etiqueta }}
+                              </label>
+                            }
+                          </div>
+                          @if (error('correo.tipo')) { <p class="text-sm text-destructive">{{ error('correo.tipo') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Licencias adicionales</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (o of f.opciones.licencias; track o.valor) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="correo.licencias.includes(o.valor)">
+                                <input
+                                  type="checkbox"
+                                  class="size-4 accent-primary"
+                                  [checked]="correo.licencias.includes(o.valor)"
+                                  (change)="correo.licencias = alternarLista(correo.licencias, o.valor)"
+                                />
+                                {{ o.etiqueta }}
+                              </label>
+                            }
+                          </div>
+                          @if (error('correo.licencias')) { <p class="text-sm text-destructive">{{ error('correo.licencias') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5">
+                          <label hlmLabel class="text-xs" for="correoDetalle">Detalle (opcional)</label>
+                          <textarea hlmTextarea id="correoDetalle" name="correoDetalle" rows="2" maxlength="2000" placeholder="Algo que TI deba saber" [(ngModel)]="correo.detalle"></textarea>
+                        </div>
+                      }
+                      @case ('siga') {
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Empresas</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (e of empresasSiga(); track e.id) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="siga.empresas.includes(e.id)">
+                                <input
+                                  type="checkbox"
+                                  class="size-4 accent-primary"
+                                  [checked]="siga.empresas.includes(e.id)"
+                                  (change)="siga.empresas = alternarLista(siga.empresas, e.id)"
+                                />
+                                {{ e.etiqueta }}
+                              </label>
+                            } @empty {
+                              <p class="text-sm text-muted-foreground">Ninguna empresa usa SIGA.</p>
+                            }
+                          </div>
+                          @if (error('siga.empresas')) { <p class="text-sm text-destructive">{{ error('siga.empresas') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Módulos y permiso</span>
+                          @for (acceso of siga.accesos; track $index; let i = $index) {
+                            <div class="flex gap-2">
+                              <select
+                                class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+                                [name]="'modulo' + i"
+                                [(ngModel)]="acceso.moduloSigaId"
+                                aria-label="Módulo"
+                              >
+                                <option [ngValue]="null">Módulo</option>
+                                @for (m of f.modulosSiga; track m.id) {
+                                  <option [ngValue]="m.id">{{ m.nombre }}</option>
+                                }
+                              </select>
+                              <select class="h-9 w-40 rounded-md border bg-background px-2 text-sm" [name]="'permiso' + i" [(ngModel)]="acceso.permiso" aria-label="Permiso">
+                                @for (p of f.opciones.permisosSiga; track p.valor) {
+                                  <option [value]="p.valor">{{ p.etiqueta }}</option>
+                                }
+                              </select>
+                              <button hlmBtn type="button" variant="ghost" size="icon" [disabled]="siga.accesos.length === 1" (click)="quitarAcceso(i)" aria-label="Quitar módulo">
+                                <ng-icon name="lucideTrash2" />
+                              </button>
+                            </div>
+                          }
+                          <div>
+                            <button hlmBtn type="button" variant="outline" size="sm" (click)="agregarAcceso()"><ng-icon name="lucidePlus" class="mr-1" /> Agregar</button>
+                          </div>
+                          @if (error('siga.accesos')) { <p class="text-sm text-destructive">{{ error('siga.accesos') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5">
+                          <label hlmLabel class="text-xs" for="sigaDetalle">Detalle (opcional)</label>
+                          <textarea hlmTextarea id="sigaDetalle" name="sigaDetalle" rows="2" maxlength="2000" placeholder="Algo que TI deba saber" [(ngModel)]="siga.detalle"></textarea>
+                        </div>
+                      }
+                      @case ('sap') {
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Sociedades</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (e of empresasSap(); track e.id) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="sap.empresas.includes(e.id)">
+                                <input
+                                  type="checkbox"
+                                  class="size-4 accent-primary"
+                                  [checked]="sap.empresas.includes(e.id)"
+                                  (change)="sap.empresas = alternarLista(sap.empresas, e.id)"
+                                />
+                                {{ e.etiqueta }}
+                              </label>
+                            } @empty {
+                              <p class="text-sm text-muted-foreground">Ninguna</p>
+                            }
+                          </div>
+                          @if (error('sap.empresas')) { <p class="text-sm text-destructive">{{ error('sap.empresas') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5 sm:max-w-xs">
+                          <label hlmLabel class="text-xs" for="sapModo">Modo de acceso</label>
+                          <select id="sapModo" name="sapModo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="sap.modo">
+                            @for (m of f.opciones.modosSap; track m.valor) {
+                              <option [value]="m.valor">{{ m.etiqueta }}</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="grid gap-1.5">
+                          <label hlmLabel class="text-xs" for="sapDetalle">Detalle (opcional)</label>
+                          <textarea hlmTextarea id="sapDetalle" name="sapDetalle" rows="2" maxlength="2000" placeholder="Algo que TI deba saber" [(ngModel)]="sap.detalle"></textarea>
+                        </div>
+                      }
+                      @case ('ia') {
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Herramientas</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (o of f.opciones.herramientasIa; track o.valor) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="ia[o.valor]">
+                                <input type="checkbox" class="size-4 accent-primary" [checked]="ia[o.valor]" (change)="ia[o.valor] = !ia[o.valor]" />
+                                {{ o.etiqueta }}
+                              </label>
+                            }
+                          </div>
+                          @if (error('ia')) { <p class="text-sm text-destructive">{{ error('ia') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5">
+                          <label hlmLabel class="text-xs" for="iaDetalle">Detalle (opcional)</label>
+                          <textarea hlmTextarea id="iaDetalle" name="iaDetalle" rows="2" maxlength="2000" placeholder="Algo que TI deba saber" [(ngModel)]="iaDetalle"></textarea>
+                        </div>
+                      }
+                      @case ('equipo') {
+                        <div class="grid gap-1.5">
+                          <span hlmLabel class="text-xs">Equipos</span>
+                          <div class="flex flex-wrap gap-2">
+                            @for (o of f.opciones.equipos; track o.valor) {
+                              <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" [class.border-primary]="equipo[o.valor]">
+                                <input type="checkbox" class="size-4 accent-primary" [checked]="equipo[o.valor]" (change)="equipo[o.valor] = !equipo[o.valor]" />
+                                {{ o.etiqueta }}
+                              </label>
+                            }
+                          </div>
+                          @if (error('equipo')) { <p class="text-sm text-destructive">{{ error('equipo') }}</p> }
+                        </div>
+                        <div class="grid gap-1.5 sm:max-w-xs">
+                          <label hlmLabel class="text-xs" for="telefonia">Telefonía móvil</label>
+                          <select id="telefonia" name="telefonia" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="telefonia">
+                            @for (t of f.opciones.telefonia; track t.valor) {
+                              <option [value]="t.valor">{{ t.etiqueta }}</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="grid gap-1.5">
+                          <label hlmLabel class="text-xs" for="equipoDetalle">Detalle (opcional)</label>
+                          <textarea hlmTextarea id="equipoDetalle" name="equipoDetalle" rows="2" maxlength="2000" placeholder="Algo que TI deba saber" [(ngModel)]="equipoDetalle"></textarea>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <a hlmBtn variant="ghost" routerLink="/soporte/solicitudes">Cancelar</a>
+          <button hlmBtn type="submit" size="lg" class="shadow-sm" [disabled]="guardando() || activos().length === 0">
+            <ng-icon name="lucideSend" class="mr-1.5" /> {{ guardando() ? 'Enviando...' : 'Enviar solicitud' }}
+          </button>
+        </div>
+      </div>
+
+      <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+        <div class="rounded-xl border bg-card p-5 shadow-xs">
+          <h2 class="text-sm font-semibold">¿Cómo sigue?</h2>
+          <ol class="mt-3 space-y-3">
+            @for (paso of pasos; track paso; let i = $index) {
+              <li class="flex gap-3 text-sm">
+                <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{{ i + 1 }}</span>
+                <span class="text-muted-foreground">{{ paso }}</span>
+              </li>
+            }
+          </ol>
+          <p class="mt-4 text-xs text-muted-foreground">Recibirás un aviso en la campana y por correo en cada paso.</p>
+        </div>
+      </aside>
+    </form>
+  } @else {
+    <p class="py-10 text-center text-muted-foreground">Cargando...</p>
+  }
+</div>

@@ -1,0 +1,502 @@
+package pe.osf.nexus.solicitudes;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/**
+ * Solicitudes: número y código, quién aprueba (sale del área, no del AD), saltos de nivel,
+ * transiciones y quién puede hacerlas, atención de TI, visibilidad y avisos.
+ */
+class SolicitudTest extends PruebaIntegracion {
+
+    private static final String API = "/api/soporte/solicitudes";
+
+    String solicitante;
+    String jefe;
+    String gerente;
+    String ti;
+    String tecnico;
+    String extrano;
+    long idSolicitante;
+    long idJefe;
+    long idGerente;
+    long idTi;
+    long idTecnico;
+    long area;
+    long empresaSiga;
+    long empresaSinSiga;
+    long modulo;
+
+    @BeforeEach
+    void datos() {
+        solicitante = usuarioCon("soporte.solicitudes.crear");
+        jefe = usuarioCon("soporte.solicitudes.crear");
+        gerente = usuarioCon("soporte.solicitudes.crear");
+        ti = usuarioCon("soporte.solicitudes.crear", "soporte.solicitudes.ver-todas", "soporte.solicitudes.atender");
+        tecnico = usuarioCon("soporte.solicitudes.atender");
+        extrano = usuarioCon("soporte.solicitudes.crear");
+        idSolicitante = id(1);
+        idJefe = id(2);
+        idGerente = id(3);
+        idTi = id(4);
+        idTecnico = id(5);
+        bd.update("UPDATE users SET name = ? WHERE id = ?", "Ana Ruiz", idSolicitante);
+        bd.update("UPDATE users SET name = ? WHERE id = ?", "Jorge Jefe", idJefe);
+        bd.update("UPDATE users SET name = ? WHERE id = ?", "Gina Gerente", idGerente);
+        bd.update("UPDATE users SET name = ? WHERE id = ?", "Tito Técnico", idTecnico);
+
+        empresaSiga = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura, aplica_siga, aplica_sap) VALUES ('OCEANO SEAFOOD S.A.', 'OSF', true, true) RETURNING id", Long.class);
+        empresaSinSiga = bd.queryForObject("INSERT INTO empresas (razon_social, aplica_siga, aplica_sap) VALUES ('OTRA S.A.', false, false) RETURNING id", Long.class);
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
+        long cargo = bd.queryForObject("INSERT INTO cargos (nombre) VALUES ('Analista') RETURNING id", Long.class);
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id, sede_id, cargo_id)
+                VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?, ?, ?) RETURNING id
+                """, Long.class, empresaSiga, sede, cargo);
+        bd.update("UPDATE users SET persona_id = ?, area_ad = 'TECNOLOGIA DE LA INFORMACION', jefe_ad_nombre = 'Jefe del AD' WHERE id = ?", persona, idSolicitante);
+        modulo = bd.queryForObject("INSERT INTO modulos_siga (nombre) VALUES ('Logística') RETURNING id", Long.class);
+        area = bd.queryForObject("INSERT INTO areas (nombre, jefe_id, gerente_id) VALUES ('Tecnología de la Información', ?, ?) RETURNING id",
+                Long.class, idJefe, idGerente);
+    }
+
+    private long id(int usuario) {
+        return bd.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "prueba" + usuario + "@osf.pe");
+    }
+
+    private ResultActions pedir(String token, String cuerpo) throws Exception {
+        return mvc.perform(post(API).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    private long crear(String token, String cuerpo) throws Exception {
+        pedir(token, cuerpo).andExpect(status().isCreated());
+
+        return bd.queryForObject("SELECT MAX(id) FROM solicitudes", Long.class);
+    }
+
+    private ResultActions accion(String token, long solicitud, String accion, String cuerpo) throws Exception {
+        return mvc.perform(post(API + "/" + solicitud + "/" + accion).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    private static final String PARA_MI_CORREO = """
+            {"paraQuien":"para_mi","canalNotificacion":"teams","contacto":"999888777",
+             "correo":{"tipo":"personal","licencias":["power_bi","visio"],"detalle":"Urgente"}}
+            """;
+
+    private static final String PARA_MI_LAPTOP = """
+            {"paraQuien":"para_mi","canalNotificacion":"correo","equipo":{"laptop":true,"telefonia":"ninguna"}}
+            """;
+
+    /** (usuario, tipo) de cada aviso de solicitudes guardado */
+    private List<Map<String, Object>> avisos() {
+        return bd.queryForList("""
+                SELECT notifiable_id AS usuario, CAST(data AS json)->>'tipo' AS tipo, CAST(data AS json)->>'mensaje' AS mensaje,
+                       CAST(data AS json)->>'url' AS url
+                  FROM notifications WHERE type = 'App\\Notifications\\SolicitudNotificacion' 
+                """);
+    }
+
+    private List<String> avisosDe(long usuario) {
+        return avisos().stream().filter(a -> ((Number) a.get("usuario")).longValue() == usuario).map(a -> (String) a.get("tipo")).toList();
+    }
+
+    // ── Crear ──────────────────────────────────────────────────────────────────
+
+    @Test
+    void numeraDespuesDelUltimoYCopiaLosAprobadoresDelAreaDelAd() throws Exception {
+        // Una solicitud importada del helpdesk con número 41 (el id no importa)
+        bd.update("INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, created_at) VALUES (41, ?, 'Importada', 'completada', now())", idTi);
+
+        pedir(solicitante, PARA_MI_CORREO)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value("RQ-00042"))
+                .andExpect(jsonPath("$.autoaprobada").value(false))
+                .andExpect(jsonPath("$.mensaje").value("Solicitud RQ-00042 enviada para aprobación."));
+
+        var s = bd.queryForMap("SELECT * FROM solicitudes WHERE numero = 42");
+        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(((Number) s.get("area_id")).longValue()).isEqualTo(area);
+        assertThat(((Number) s.get("jefe_id")).longValue()).isEqualTo(idJefe);
+        assertThat(((Number) s.get("gerente_id")).longValue()).isEqualTo(idGerente);
+        // Para uno mismo los datos salen de la ficha; el AD solo llena el supervisor
+        assertThat(s.get("persona_nombre")).isEqualTo("Ana Ruiz");
+        assertThat(s.get("documento")).isEqualTo("44556677");
+        assertThat(s.get("cargo")).isEqualTo("Analista");
+        assertThat(((Number) s.get("empresa_id")).longValue()).isEqualTo(empresaSiga);
+        assertThat(s.get("supervisor")).isEqualTo("Jefe del AD");
+        assertThat(bd.queryForObject("SELECT licencias::text FROM solicitud_correos", String.class)).isEqualTo("[\"power_bi\",\"visio\"]");
+        assertThat(bd.queryForObject("SELECT accion FROM solicitud_historial", String.class)).isEqualTo("creada");
+
+        // Los cambios posteriores del área no tocan a las solicitudes ya enviadas
+        bd.update("UPDATE areas SET jefe_id = NULL WHERE id = ?", area);
+        assertThat(bd.queryForObject("SELECT jefe_id FROM solicitudes WHERE numero = 42", Long.class)).isEqualTo(idJefe);
+
+        // Acuse a quien la pidió y aviso al jefe, como v1 (clase, url y datos de la campana)
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada");
+        assertThat(avisosDe(idJefe)).containsExactlyInAnyOrder("por_aprobar");
+        assertThat(avisosDe(idGerente)).isEmpty();
+        assertThat(avisos().stream().filter(a -> "por_aprobar".equals(a.get("tipo"))).findFirst().orElseThrow().get("mensaje")).isEqualTo("Ana Ruiz pide accesos o equipos para Ana Ruiz (RQ-00042). Revísala para aprobarla o rechazarla.");
+        assertThat((String) avisos().getFirst().get("url")).endsWith("/soporte/solicitudes/" + s.get("id"));
+    }
+
+    @Test
+    void elGerenteDelAreaLaPideYNaceAprobadaParaTi() throws Exception {
+        bd.update("UPDATE users SET area_ad = 'Tecnología de la información' WHERE id = ?", idGerente);
+
+        pedir(gerente, PARA_MI_CORREO)
+                .andExpect(jsonPath("$.autoaprobada").value(true))
+                .andExpect(jsonPath("$.mensaje").value("Solicitud RQ-00001 registrada y aprobada: pasó directo a TI."));
+
+        var s = bd.queryForMap("SELECT estado, autoaprobada, aprobada_gerente_at, jefe_id FROM solicitudes");
+        assertThat(s.get("estado")).isEqualTo("aprobada");
+        assertThat(s.get("autoaprobada")).isEqualTo(true);
+        assertThat(s.get("aprobada_gerente_at")).isNotNull();
+        assertThat(s.get("jefe_id")).isNull();
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial", String.class)).isEqualTo("La pidió el gerente del área: queda aprobada.");
+        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("enviada");
+        assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
+        assertThat(avisosDe(idTecnico)).containsExactlyInAnyOrder("para_ti");
+        assertThat(avisosDe(idJefe)).isEmpty();
+    }
+
+    @Test
+    void vaDirectoAGerenciaSiPideElJefeOElAreaNoTieneJefe() throws Exception {
+        bd.update("UPDATE users SET area_ad = 'Tecnologia de la Informacion' WHERE id = ?", idJefe);
+        pedir(jefe, PARA_MI_CORREO).andExpect(status().isCreated());
+        var s = bd.queryForMap("SELECT estado, jefe_id FROM solicitudes");
+        assertThat(s.get("estado")).isEqualTo("pend_gerencia");
+        assertThat(s.get("jefe_id")).isNull();
+        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+
+        // Ingreso nuevo en un área sin jefe
+        long sinJefe = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
+        pedir(solicitante, """
+                {"paraQuien":"ingreso_nuevo","personaNombre":"Pedro Nuevo","documento":"70000001","areaId":%d,"canalNotificacion":"teams",
+                 "fechaIngreso":"2026-11-02","ia":{"claude":true}}
+                """.formatted(sinJefe)).andExpect(status().isCreated());
+        var ingreso = bd.queryForMap("SELECT estado, jefe_id, persona_nombre, documento, fecha_ingreso::text AS fecha FROM solicitudes WHERE area_id = ?", sinJefe);
+        assertThat(ingreso.get("estado")).isEqualTo("pend_gerencia");
+        assertThat(ingreso.get("persona_nombre")).isEqualTo("Pedro Nuevo");
+        assertThat(ingreso.get("fecha")).isEqualTo("2026-11-02");
+    }
+
+    @Test
+    void validaElFormularioYElAreaComoV1() throws Exception {
+        pedir(solicitante, "{\"paraQuien\":\"para_mi\",\"canalNotificacion\":\"teams\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.bloques[0]").value("Elige al menos una cosa para pedir."));
+
+        pedir(solicitante, """
+                {"paraQuien":"ingreso_nuevo","canalNotificacion":"fax","ia":{"claude":false},"equipo":{"telefonia":"ninguna"},
+                 "siga":{"empresas":[%d],"accesos":[{"moduloSigaId":%d,"permiso":"lectura"},{"moduloSigaId":%d,"permiso":"edicion"}]},
+                 "sap":{"empresas":[],"modo":"lectura"}}
+                """.formatted(empresaSinSiga, modulo, modulo))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.personaNombre[0]").value("Escribe el nombre de la persona que ingresa."))
+                .andExpect(jsonPath("$.errors.areaId[0]").value("Elige el área de quien ingresa: de ella salen quienes aprueban."))
+                .andExpect(jsonPath("$.errors.canalNotificacion").exists())
+                .andExpect(jsonPath("$.errors.ia[0]").value("Marca al menos una herramienta de IA."))
+                .andExpect(jsonPath("$.errors.equipo[0]").value("Marca al menos un equipo o la telefonía que necesita."))
+                .andExpect(jsonPath("$.errors['siga.empresas'][0]").value("Hay una empresa que no usa SIGA."))
+                .andExpect(jsonPath("$.errors['siga.accesos'][0]").value("Hay un módulo de SIGA repetido."))
+                .andExpect(jsonPath("$.errors['sap.empresas'][0]").value("Elige al menos una sociedad para SAP."));
+
+        // El AD no coincide con ningún área y no eligió una
+        bd.update("UPDATE users SET area_ad = 'Marketing' WHERE id = ?", idSolicitante);
+        pedir(solicitante, PARA_MI_CORREO)
+                .andExpect(jsonPath("$.errors.areaId[0]").value("Tu departamento en el AD (Marketing) no coincide con ningún área de Nexus. Elige tu área."));
+
+        // Eligió un área sin gerente
+        long sinGerente = bd.queryForObject("INSERT INTO areas (nombre) VALUES ('Marketing digital') RETURNING id", Long.class);
+        pedir(solicitante, PARA_MI_CORREO.replace("\"para_mi\",", "\"para_mi\",\"areaId\":" + sinGerente + ","))
+                .andExpect(jsonPath("$.errors.areaId[0]").value("El área Marketing digital no tiene gerente aprobador. Pide a TI que la configure."));
+
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitudes", Integer.class)).isZero();
+
+        // Sin el permiso de crear no hay formulario
+        mvc.perform(get(API + "/formulario").header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elFormularioSugiereElAreaDelAdYTraeLaFicha() throws Exception {
+        mvc.perform(get(API + "/formulario").header("Authorization", solicitante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.areaSugerida").value(area))
+                .andExpect(jsonPath("$.areas[0].jefe").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.yo.documento").value("44556677"))
+                .andExpect(jsonPath("$.yo.jefe").value("Jefe del AD"))
+                .andExpect(jsonPath("$.modulosSiga[0].nombre").value("Logística"))
+                .andExpect(jsonPath("$.opciones.telefonia[2].etiqueta").value("Línea móvil + celular"));
+    }
+
+    // ── Aprobación ─────────────────────────────────────────────────────────────
+
+    @Test
+    void apruebaElJefeLuegoElGerenteYSoloElDeTurno() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+
+        // Ni el gerente (aún no le toca), ni TI, ni quien la pidió aprueban en el primer nivel
+        accion(gerente, id, "aprobar", "{}").andExpect(status().isForbidden());
+        accion(ti, id, "aprobar", "{}").andExpect(status().isForbidden());
+        accion(solicitante, id, "aprobar", "{}").andExpect(status().isForbidden());
+
+        accion(jefe, id, "aprobar", "{\"comentario\":\"Conforme\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("pend_gerencia"))
+                .andExpect(jsonPath("$.aprobadorActual").value("Gina Gerente"))
+                .andExpect(jsonPath("$.aprobadaJefeEn").isNotEmpty())
+                .andExpect(jsonPath("$.puede.aprobar").value(false));
+        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance");
+        accion(jefe, id, "aprobar", "{}").andExpect(status().isForbidden());
+
+        accion(gerente, id, "aprobar", "{}")
+                .andExpect(jsonPath("$.estado").value("aprobada"))
+                .andExpect(jsonPath("$.aprobadaGerenteEn").isNotEmpty())
+                .andExpect(jsonPath("$.historial[1].accion").value("aprobada_jefe"))
+                .andExpect(jsonPath("$.historial[1].detalle").value("Conforme"))
+                .andExpect(jsonPath("$.historial[2].accion").value("aprobada_gerente"));
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance", "aprobada");
+        assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
+        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+    }
+
+    @Test
+    void siElJefeTambienEsElGerenteApruebaUnaSolaVez() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+        bd.update("UPDATE solicitudes SET gerente_id = ? WHERE id = ?", idJefe, id);
+
+        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("aprobada"));
+        assertThat(bd.queryForObject("SELECT aprobada_gerente_at IS NOT NULL FROM solicitudes WHERE id = ?", Boolean.class, id)).isTrue();
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "aprobada");
+    }
+
+    @Test
+    void rechazaElAprobadorConMotivoYCancelaSoloQuienLaPidio() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+
+        accion(jefe, id, "rechazar", "{\"motivo\":\"no\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo[0]").value("El motivo debe tener al menos 5 caracteres."));
+        accion(jefe, id, "rechazar", "{}")
+                .andExpect(jsonPath("$.errors.motivo[0]").value("Indica el motivo del rechazo: quien la pidió necesita saber qué corregir."));
+        accion(extrano, id, "rechazar", "{\"motivo\":\"No corresponde\"}").andExpect(status().isForbidden());
+
+        accion(jefe, id, "rechazar", "{\"motivo\":\"No corresponde a tu puesto\"}")
+                .andExpect(jsonPath("$.estado").value("rechazada"))
+                .andExpect(jsonPath("$.rechazadaPor").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.motivoRechazo").value("No corresponde a tu puesto"));
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "rechazada");
+        // Ya no se puede cancelar una rechazada
+        accion(solicitante, id, "cancelar", "{}").andExpect(status().isForbidden());
+
+        long otra = crear(solicitante, PARA_MI_CORREO);
+        int antes = avisos().size();
+        accion(jefe, otra, "cancelar", "{}").andExpect(status().isForbidden());
+        accion(solicitante, otra, "cancelar", "{}")
+                .andExpect(jsonPath("$.estado").value("cancelada"))
+                .andExpect(jsonPath("$.puede.cancelar").value(false));
+        assertThat(avisos()).hasSize(antes);
+        accion(jefe, otra, "aprobar", "{}").andExpect(status().isForbidden());
+    }
+
+    // ── Atención de TI ─────────────────────────────────────────────────────────
+
+    private long aprobada(String cuerpo) throws Exception {
+        long id = crear(solicitante, cuerpo);
+        accion(jefe, id, "aprobar", "{}");
+        accion(gerente, id, "aprobar", "{}");
+
+        return id;
+    }
+
+    @Test
+    void tiLaTomaOLaAsignaYSoloElResponsableLaCompleta() throws Exception {
+        long pendiente = crear(solicitante, PARA_MI_CORREO);
+        accion(ti, pendiente, "tomar", "{}").andExpect(status().isForbidden());
+
+        long id = aprobada(PARA_MI_CORREO);
+        accion(jefe, id, "tomar", "{}").andExpect(status().isForbidden());
+        accion(ti, id, "tomar", "{\"tecnicoId\":" + idJefe + "}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.tecnicoId[0]").value("Solo se puede asignar a un técnico activo de TI."));
+
+        accion(ti, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}")
+                .andExpect(jsonPath("$.estado").value("en_atencion"))
+                .andExpect(jsonPath("$.tecnico").value("Tito Técnico"))
+                .andExpect(jsonPath("$.puede.completar").value(false))
+                .andExpect(jsonPath("$.historial[3].detalle").value("Asignada a Tito Técnico"));
+        assertThat(avisosDe(idSolicitante)).contains("en_atencion");
+        assertThat(avisosDe(idTecnico)).containsExactlyInAnyOrder("para_ti", "asignada");
+        String enAtencion = bd.queryForObject("SELECT en_atencion_at::text FROM solicitudes WHERE id = ?", String.class, id);
+
+        // Otro de TI no la completa mientras la tiene el técnico; la retoma y conserva la primera fecha
+        accion(ti, id, "completar", "{}").andExpect(status().isForbidden());
+        accion(ti, id, "tomar", "{}").andExpect(jsonPath("$.puede.completar").value(true));
+        assertThat(bd.queryForObject("SELECT en_atencion_at::text FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo(enAtencion);
+        assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
+
+        accion(ti, id, "completar", "{\"notas\":\"Cuenta creada\"}")
+                .andExpect(jsonPath("$.estado").value("completada"))
+                .andExpect(jsonPath("$.notasAtencion").value("Cuenta creada"))
+                .andExpect(jsonPath("$.completadaEn").isNotEmpty())
+                .andExpect(jsonPath("$.puede.atender").value(false));
+        assertThat(avisosDe(idSolicitante)).contains("completada");
+        accion(ti, id, "tomar", "{}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unaSolicitudDeEquiposNoSeCompletaSinLaAsignacionVinculada() throws Exception {
+        long id = aprobada(PARA_MI_LAPTOP);
+        long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
+        long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'ASIGNADO') RETURNING id", Long.class);
+        long asignacion = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', now()) RETURNING id
+                """, Long.class, equipo, persona);
+        long otraSolicitud = aprobada(PARA_MI_LAPTOP);
+
+        accion(ti, id, "completar", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipos[0]").value(
+                        "Registra qué equipos se entregaron antes de completar: asígnalos desde Inventario o vincula una asignación de la persona."));
+
+        mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.pideEquipos").value(true))
+                .andExpect(jsonPath("$.asignacionesDisponibles[0].equipo").value("OSFLAP0001"));
+        // Quien pidió no ve la lista para vincular
+        mvc.perform(get(API + "/" + id).header("Authorization", solicitante))
+                .andExpect(jsonPath("$.asignacionesDisponibles", hasSize(0)));
+
+        mvc.perform(post(API + "/" + id + "/asignaciones/" + asignacion).header("Authorization", solicitante)).andExpect(status().isForbidden());
+        mvc.perform(post(API + "/" + id + "/asignaciones/" + asignacion).header("Authorization", ti))
+                .andExpect(jsonPath("$.asignaciones[0].equipo").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.asignacionesDisponibles", hasSize(0)));
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial WHERE accion = 'asignacion_vinculada'", String.class)).isEqualTo("Equipo OSFLAP0001");
+
+        // Ya es de otra solicitud: 422; desvincular de una que no la tiene: 404
+        mvc.perform(post(API + "/" + otraSolicitud + "/asignaciones/" + asignacion).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.asignacion[0]").value("La asignación ya pertenece a otra solicitud."));
+        mvc.perform(delete(API + "/" + otraSolicitud + "/asignaciones/" + asignacion).header("Authorization", ti)).andExpect(status().isNotFound());
+
+        accion(ti, id, "completar", "{}").andExpect(jsonPath("$.estado").value("completada"));
+
+        // Desvincular deja historial (en otra solicitud aún en atención)
+        mvc.perform(post(API + "/" + otraSolicitud + "/asignaciones/" + asignacion).header("Authorization", ti)).andExpect(status().isUnprocessableContent());
+        bd.update("UPDATE asignaciones SET solicitud_id = ? WHERE id = ?", otraSolicitud, asignacion);
+        mvc.perform(delete(API + "/" + otraSolicitud + "/asignaciones/" + asignacion).header("Authorization", ti))
+                .andExpect(jsonPath("$.asignaciones", hasSize(0)));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_historial WHERE accion = 'asignacion_desvinculada' AND solicitud_id = ?", Integer.class, otraSolicitud))
+                .isEqualTo(1);
+    }
+
+    // ── Visibilidad y bandeja ──────────────────────────────────────────────────
+
+    @Test
+    void cadaUnoVeLoSuyoYLoQueLeTocaAprobarTiVeTodo() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+
+        mvc.perform(get(API + "/" + id).header("Authorization", extrano)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/" + id).header("Authorization", gerente)).andExpect(status().isOk());
+        mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.codigo").value("RQ-00001"))
+                .andExpect(jsonPath("$.bloques.correo.tipo").value("Personal"))
+                .andExpect(jsonPath("$.bloques.correo.licencias[1]").value("Microsoft Visio"))
+                .andExpect(jsonPath("$.bloques.siga").doesNotExist())
+                .andExpect(jsonPath("$.canal").value("Chat de Teams"));
+        mvc.perform(get(API + "/999999").header("Authorization", ti)).andExpect(status().isNotFound());
+
+        // Vista por defecto: el jefe entra a "por aprobar"; quien pidió, a las suyas; TI, a su cola
+        mvc.perform(get(API).header("Authorization", jefe))
+                .andExpect(jsonPath("$.vista").value("por_aprobar"))
+                .andExpect(jsonPath("$.resumen.porAprobar").value(1))
+                .andExpect(jsonPath("$.resumen.tiSinTomar").doesNotExist())
+                .andExpect(jsonPath("$.solicitudes.datos[0].resumen").value("Correo"));
+        mvc.perform(get(API).header("Authorization", solicitante))
+                .andExpect(jsonPath("$.vista").value("mias"))
+                .andExpect(jsonPath("$.resumen.miasActivas").value(1))
+                .andExpect(jsonPath("$.solicitudes.datos[0].aprobadorActual").value("Jorge Jefe"));
+        mvc.perform(get(API).header("Authorization", ti))
+                .andExpect(jsonPath("$.vista").value("ti"))
+                .andExpect(jsonPath("$.esTi").value(true))
+                .andExpect(jsonPath("$.solicitudes.total").value(0));
+        // Sin ver-todas, "todas" cae a "mias" y no ve las de otros
+        mvc.perform(get(API).param("vista", "todas").header("Authorization", extrano))
+                .andExpect(jsonPath("$.vista").value("mias"))
+                .andExpect(jsonPath("$.solicitudes.total").value(0));
+
+        // Búsqueda por número (RQ-00001, rq1, 1), por persona y filtro de estados
+        for (String texto : List.of("RQ-00001", "rq1", "1", "ana")) {
+            mvc.perform(get(API).param("vista", "todas").param("busqueda", texto).header("Authorization", ti))
+                    .andExpect(jsonPath("$.solicitudes.total").value(1));
+        }
+        mvc.perform(get(API).param("vista", "todas").param("estado", "aprobada", "completada").header("Authorization", ti))
+                .andExpect(jsonPath("$.solicitudes.total").value(0));
+        mvc.perform(get(API).param("vista", "todas").param("estado", "pend_jefe").header("Authorization", ti))
+                .andExpect(jsonPath("$.solicitudes.datos[0].estadoEtiqueta").value("Pendiente del jefe"));
+    }
+
+    // ── Áreas ──────────────────────────────────────────────────────────────────
+
+    @Test
+    void configuraAreasYSincronizaLosDepartamentosDelAd() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        String areas = API + "/areas";
+
+        mvc.perform(get(areas).header("Authorization", ti)).andExpect(status().isForbidden());
+
+        mvc.perform(post(areas).header("Authorization", configurador).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"tecnología de la información\",\"jefeId\":999999}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Ya existe un área con ese nombre."))
+                .andExpect(jsonPath("$.errors.jefeId[0]").value("El jefe debe ser un usuario activo."));
+
+        mvc.perform(post(areas).header("Authorization", configurador).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Redes\",\"padreId\":%d,\"gerenteId\":%d}".formatted(area, idGerente)))
+                .andExpect(status().isCreated());
+        long redes = bd.queryForObject("SELECT id FROM areas WHERE nombre = 'Redes'", Long.class);
+
+        // Ni ella misma ni una subárea pueden ser su padre
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(areas + "/" + redes).header("Authorization", configurador)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Redes\",\"padreId\":%d}".formatted(redes)))
+                .andExpect(jsonPath("$.errors.padreId[0]").value("Un área no puede ser su propia área padre."));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(areas + "/" + area).header("Authorization", configurador)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Tecnología de la Información\",\"padreId\":%d}".formatted(redes)))
+                .andExpect(jsonPath("$.errors.padreId[0]").value("El área padre no puede ser una de sus subáreas."));
+
+        mvc.perform(get(areas).header("Authorization", configurador))
+                .andExpect(jsonPath("$.areas[0].nombre").value("Redes"))
+                .andExpect(jsonPath("$.areas[0].padre").value("Tecnología de la Información"))
+                .andExpect(jsonPath("$.areas[0].gerente").value("Gina Gerente"));
+
+        // Con solicitudes no se elimina
+        crear(solicitante, PARA_MI_CORREO);
+        mvc.perform(delete(areas + "/" + area).header("Authorization", configurador))
+                .andExpect(jsonPath("$.errors.eliminar[0]").value("El área tiene solicitudes: desactívala en lugar de eliminarla."));
+        mvc.perform(delete(areas + "/" + redes).header("Authorization", configurador)).andExpect(status().isNoContent());
+
+        // Del AD: "TECNOLOGIA DE LA INFORMACION" ya existe; las otras dos se crean una sola vez
+        bd.update("UPDATE users SET area_ad = 'Finanzas' WHERE id = ?", idJefe);
+        bd.update("UPDATE users SET area_ad = 'FINANZAS ' WHERE id = ?", idGerente);
+        bd.update("UPDATE users SET area_ad = 'Recursos  Humanos' WHERE id = ?", idTi);
+        mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador))
+                .andExpect(jsonPath("$.creadas").value(2))
+                .andExpect(jsonPath("$.mensaje").value("Se crearon 2 áreas desde el AD. Ponles su jefe y gerente."));
+        assertThat(bd.queryForList("SELECT lower(nombre) FROM areas ORDER BY 1", String.class))
+                .containsExactly("finanzas", "recursos humanos", "tecnología de la información");
+        mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador))
+                .andExpect(jsonPath("$.mensaje").value("Todos los departamentos del AD ya tienen su área."));
+    }
+}
