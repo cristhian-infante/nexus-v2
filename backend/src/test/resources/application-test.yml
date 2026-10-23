@@ -13,3 +13,8 @@ spring:
             client-id: app-de-prueba
             client-secret: secreto-de-prueba
             redirect-uri: http://localhost:8080/auth/microsoft/callback
+
+# Archivos de las pruebas: una carpeta aparte, que se puede borrar
+nexus:
+  archivos:
+    uploads: target/archivos-de-prueba

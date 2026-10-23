@@ -469,9 +469,9 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | [x] | DELETE | `/inventario/equipos/{equipo}/eliminar-definitivo` | `inventario.equipos.eliminar-definitivo` | `Inventario\EquipoController@forceDelete` | auth+verified+password.changed; `permission:inventario.equipos.eliminar-definitivo` |
 | [x] | PATCH | `/inventario/equipos/{equipo}/mac` | `inventario.equipos.mac.update` | `Inventario\RevisionMacController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | PATCH | `/inventario/equipos/{equipo}/restaurar` | `inventario.equipos.restaurar` | `Inventario\EquipoController@restore` | auth+verified+password.changed; `permission:inventario.equipos.restaurar` |
-| [ ] | POST | `/inventario/evidencias` | `inventario.evidencias.store` | `Inventario\EvidenciaController@store` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/evidencias/equipo/{equipoId}` | `inventario.evidencias.by-equipo` | `Inventario\EvidenciaController@getByEquipo` | auth+verified+password.changed |
-| [ ] | DELETE | `/inventario/evidencias/{id}` | `inventario.evidencias.destroy` | `Inventario\EvidenciaController@destroy` | auth+verified+password.changed |
+| [x] | POST | `/inventario/evidencias` | `inventario.evidencias.store` | `Inventario\EvidenciaController@store` | auth+verified+password.changed |
+| [x] | GET | `/inventario/evidencias/equipo/{equipoId}` | `inventario.evidencias.by-equipo` | `Inventario\EvidenciaController@getByEquipo` | auth+verified+password.changed |
+| [x] | DELETE | `/inventario/evidencias/{id}` | `inventario.evidencias.destroy` | `Inventario\EvidenciaController@destroy` | auth+verified+password.changed |
 | [x] | GET | `/inventario/fabricantes` | `inventario.fabricantes.index` | `Inventario\FabricanteController@index` | auth+verified+password.changed; `permission:inventario.fabricantes.ver` |
 | [x] | POST | `/inventario/fabricantes` | `inventario.fabricantes.store` | `Inventario\FabricanteController@store` | auth+verified+password.changed; `permission:inventario.fabricantes.crear` |
 | [x] | GET | `/inventario/fabricantes/create` | `inventario.fabricantes.create` | `Inventario\FabricanteController@create` | auth+verified+password.changed; `permission:inventario.fabricantes.crear` |
@@ -677,24 +677,24 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - [ ] `nombre_completo` = "{fabricante} {nombre}".
 
 #### 2.3.5 Evidencias
-- [ ] Categorías: `FRONTAL`, `TRASERA`, `LATERAL`, `TECLADO`, `PANTALLA`, `NUMERO_SERIE`, `DEFECTO`, `OTRO` (default).
+- [x] Categorías: `FRONTAL`, `TRASERA`, `LATERAL`, `TECLADO`, `PANTALLA`, `NUMERO_SERIE`, `DEFECTO`, `OTRO` (default).
   - La UI envía `N°_SERIE` para "N° Serie" y el servidor lo rechaza (bug; verificar).
-- [ ] Eventos: `REGISTRO_INICIAL`, `ENTREGA`, `DEVOLUCION`, `MANTENIMIENTO`, `BAJA`, `INSPECCION`.
-- [ ] `POST /inventario/evidencias` (**sin permiso**, basta la sesión):
+- [x] Eventos: `REGISTRO_INICIAL`, `ENTREGA`, `DEVOLUCION`, `MANTENIMIENTO`, `BAJA`, `INSPECCION`.
+- [x] `POST /inventario/evidencias` (**sin permiso**, basta la sesión):
   - equipo_id: required.
   - evidencias: mínimo 1.
   - `evidencias.*.file`: imagen, máx. 10 MB.
   - categoría y evento: dentro del enum.
   - notas: nullable.
-- [ ] Límites en el cliente: 2 fotos por categoría y evento; jpeg, png, webp o heic; 8 MB.
-- [ ] `asignacion_id`: la asignación vigente del equipo, solo si el evento es ENTREGA o DEVOLUCION.
-- [ ] Ruta del archivo: `evidencias/equipos/{YYYY}/{etiqueta}/{EVENTO}/{etiqueta}_{EVENTO}_{uuid}.{ext}` en el disco `uploads`.
+- [x] Límites en el cliente: 2 fotos por categoría y evento; jpeg, png, webp o heic; 8 MB.
+- [x] `asignacion_id`: la asignación vigente del equipo, solo si el evento es ENTREGA o DEVOLUCION.
+- [x] Ruta del archivo: `evidencias/equipos/{YYYY}/{etiqueta}/{EVENTO}/{etiqueta}_{EVENTO}_{uuid}.{ext}` en el disco `uploads`.
   - Se guardan nombre original, mime, tamaño, `hash_sha256`, disco, creado_por y actualizado_por.
-- [ ] `DELETE /inventario/evidencias/{id}` (**sin permiso**; verificar): borra el archivo, fija `eliminado_por` y hace soft delete.
-- [ ] Desde la edición del equipo:
+- [x] `DELETE /inventario/evidencias/{id}` (**sin permiso**; verificar): borra el archivo, fija `eliminado_por` y hace soft delete.
+- [x] Desde la edición del equipo:
   - `evidencias_eliminar` (array o JSON de ids) borra archivo y registro, sin fijar `eliminado_por`.
   - `evidencias_notas` (mapa id→nota) actualiza las notas.
-- [ ] `GET /inventario/evidencias/equipo/{id}` devuelve JSON ordenado por `created_at` descendente.
+- [x] `GET /inventario/evidencias/equipo/{id}` devuelve JSON ordenado por `created_at` descendente.
 
 #### 2.3.6 Etiquetas e impresión
 - [ ] **Siguiente etiqueta** (`GET ultima-etiqueta?empresa_id&tipo_activo_id`):

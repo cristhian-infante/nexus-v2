@@ -97,6 +97,8 @@
         </div>
       </section>
 
+      <nx-evidencias-equipo class="lg:col-span-2" [etiqueta]="e.etiqueta" [puedeSubir]="puede('crear') || puede('editar')" [puedeEditar]="puede('editar')" />
+
       <nx-configuraciones-equipo [etiqueta]="e.etiqueta" [puedeEditar]="puede('editar')" />
 
       <section class="rounded-lg border p-4 lg:col-span-3">

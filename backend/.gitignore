@@ -34,3 +34,6 @@ build/
 
 ### Configuración local ###
 .env
+
+# Archivos subidos por defecto en desarrollo
+/archivos/
