@@ -21,6 +21,12 @@ spring:
         jdbc:
           time_zone: UTC
 
+  servlet:
+    multipart:
+      # Fotos de evidencia: hasta 10 MB cada una (como v1)
+      max-file-size: 10MB
+      max-request-size: 12MB
+
   flyway:
     # La base de Nexus v1 ya existe: se marca como versión 1 sin ejecutar V1__esquema_nexus_v1.sql.
     # En una base vacía (desarrollo, pruebas) V1 crea todo el esquema.
@@ -74,6 +80,11 @@ springdoc:
 nexus:
   # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}
+
+  # Carpeta de archivos subidos (evidencias, firmas): la misma que el disco "uploads" de v1
+  # (UPLOADS_PATH, o {ARCHIVOS_PATH}/publico), para que ambas versiones vean los mismos archivos.
+  archivos:
+    uploads: ${UPLOADS_PATH:${ARCHIVOS_PATH:archivos}/publico}
 
   # API de Planillas (RR.HH.): Guía de consumo "Consulta de Trabajador Activo".
   # Sin estos datos Nexus no consulta a RR.HH.
