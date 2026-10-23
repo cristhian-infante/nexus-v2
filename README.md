@@ -56,6 +56,22 @@ En desarrollo, v1 usa el puerto 8000 y v2 el 8080: pueden correr a la vez.
 `frontend/public/config.json` queda con `"apiUrl": ""` (el proxy de `ng serve` lleva `/api`,
 `/oauth2` y `/auth` al backend).
 
+## API de Planillas (RR.HH.)
+
+Nexus consulta a los trabajadores en la API de Planillas de OSF (Guía "Consulta de Trabajador
+Activo"): pide un token con Basic + usuario y lo reutiliza mientras está vigente (20 min). Solo
+toma datos personales, laborales y organizacionales; los bancarios y previsionales se descartan
+(Ley N.° 29733). Variables `RRHH_*` en `backend/.env`:
+
+| Variable | Dato de la guía |
+|---|---|
+| `RRHH_API_URL` | {DOMAIN}: `https://api-test-planillas.osf.pe` en pruebas |
+| `RRHH_CLIENT_ID` / `RRHH_CLIENT_SECRET` | Client ID y Client Secret (1.2) |
+| `RRHH_USUARIO` / `RRHH_TOKEN_USUARIO` | Usuario y token de usuario asignados por OSF |
+
+Para verificar la conexión: `GET /api/rrhh/trabajadores/{codigo}` (permiso `seguridad.usuarios.ver`).
+Sin la API real, `nexus-api-simulada` la imita.
+
 ## Pruebas
 
 ```bash
