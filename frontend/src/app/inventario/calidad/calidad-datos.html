@@ -1,0 +1,190 @@
+<div class="flex flex-col gap-4">
+  <div>
+    <h1 class="text-2xl font-bold">Calidad de datos</h1>
+    <p class="text-muted-foreground">Datos del inventario que están mal cargados. Cada caso enlaza a la pantalla donde se corrige.</p>
+  </div>
+
+  @if (datos(); as d) {
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+      @for (tarjeta of resumen(); track tarjeta.id) {
+        <button type="button" class="rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50" (click)="irA(tarjeta.id)">
+          <div class="text-sm text-muted-foreground">{{ tarjeta.titulo }}</div>
+          <p class="mt-1 text-2xl font-bold tabular-nums" [class]="tarjeta.total > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'">
+            {{ tarjeta.total }}
+          </p>
+        </button>
+      }
+    </div>
+
+    <ng-template #sinProblemas>
+      <p class="px-4 py-4 text-sm text-muted-foreground">✓ No hay nada que corregir aquí.</p>
+    </ng-template>
+
+    <!-- MAC -->
+    <section id="macs" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+      <ng-container *ngTemplateOutlet="encabezado; context: { titulo: 'MAC incompletas o repetidas', descripcion: 'Equipos con una MAC que no tiene 12 caracteres o que está en otro equipo.', total: d.macs }" />
+      @if (d.macs > 0) {
+        <a routerLink="/inventario/equipos/revision-mac" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-muted/50">
+          <span><span class="font-semibold">{{ d.macs }}</span> {{ d.macs === 1 ? 'equipo' : 'equipos' }} para revisar en la revisión de MAC</span>
+          <span aria-hidden="true">›</span>
+        </a>
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Series -->
+    <section id="series" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+      <ng-container
+        *ngTemplateOutlet="encabezado; context: { titulo: 'Números de serie repetidos', descripcion: 'El mismo número de serie en más de un equipo: uno de ellos está mal escrito o el equipo se registró dos veces.', total: d.series.length }"
+      />
+      @if (d.series.length > 0) {
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr><th hlmTh>N° de serie</th><th hlmTh>Equipos</th></tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (s of d.series; track s.serie) {
+              <tr hlmTr>
+                <td hlmTd class="font-mono">{{ s.serie }}</td>
+                <td hlmTd>
+                  <div class="flex flex-wrap gap-x-4 gap-y-1">
+                    @for (e of s.equipos; track e.id) {
+                      <a class="font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">
+                        {{ e.etiqueta }} <span class="text-xs font-normal text-muted-foreground">({{ e.estado }})</span>
+                      </a>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Licencias -->
+    <section id="licencias" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+      <ng-container
+        *ngTemplateOutlet="encabezado; context: { titulo: 'Licencias con más instalaciones que puestos', descripcion: 'Software instalado en más equipos que los puestos que suman sus licencias activas: falta registrar licencias o sobran instalaciones.', total: d.licencias.length }"
+      />
+      @if (d.licencias.length > 0) {
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Software</th>
+              <th hlmTh class="text-right">Instalaciones</th>
+              <th hlmTh class="text-right">Puestos</th>
+              <th hlmTh class="text-right">Exceso</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (l of d.licencias; track l.id) {
+              <tr hlmTr>
+                <td hlmTd>
+                  <a class="font-medium text-primary hover:underline" routerLink="/software/licencias" [queryParams]="{ busqueda: l.nombre }">{{ l.nombre }}</a>
+                </td>
+                <td hlmTd class="text-right tabular-nums">{{ l.instalaciones }}</td>
+                <td hlmTd class="text-right tabular-nums">{{ l.puestos }}</td>
+                <td hlmTd class="text-right font-semibold text-amber-700 tabular-nums dark:text-amber-400">+{{ l.exceso }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Actas -->
+    <section id="actas" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+      <ng-container
+        *ngTemplateOutlet="encabezado; context: { titulo: 'Equipos asignados sin acta firmada', descripcion: 'Asignaciones vigentes de hace más de ' + d.diasParaFirmar + ' días sin acta de entrega aprobada.', total: d.totalSinActa }"
+      />
+      @if (d.totalSinActa > 0) {
+        <div class="space-y-3 p-4">
+          <input hlmInput class="w-full max-w-sm" placeholder="Buscar por equipo, persona o DNI..." [value]="sinActa.busqueda()" (input)="sinActa.buscar($any($event.target).value)" />
+          <div hlmTableContainer class="rounded-lg border">
+            <table hlmTable>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>Equipo</th>
+                  <th hlmTh>Asignado a</th>
+                  <th hlmTh>Desde</th>
+                  <th hlmTh>Acta</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (fila of sinActa.filas(); track fila.id) {
+                  <tr hlmTr>
+                    <!-- Hasta migrar asignaciones (fase 2) el enlace lleva a la ficha del equipo -->
+                    <td hlmTd><a class="font-mono font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a></td>
+                    <td hlmTd>{{ fila.persona ?? '—' }}</td>
+                    <td hlmTd class="tabular-nums">{{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }}</td>
+                    <td hlmTd class="text-amber-700 dark:text-amber-400">⚠ {{ textoActa(fila) }}</td>
+                  </tr>
+                } @empty {
+                  <tr hlmTr>
+                    <td hlmTd colspan="4" class="py-8 text-center text-muted-foreground">Ninguna asignación coincide con la búsqueda.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <nx-paginacion [pagina]="sinActa.pagina()" [ultimaPagina]="sinActa.ultimaPagina()" [total]="sinActa.total()" (cambiar)="sinActa.irA($event)" />
+        </div>
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Software -->
+    <section id="software" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+      <ng-container
+        *ngTemplateOutlet="encabezado; context: { titulo: 'Software registrado dos veces', descripcion: 'El mismo software y versión escrito distinto (con o sin tildes, mayúsculas o espacios). Conviene dejar uno y pasar sus instalaciones.', total: d.software.length }"
+      />
+      @if (d.software.length > 0) {
+        <ul class="divide-y">
+          @for (grupo of d.software; track $index) {
+            <li class="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2 text-sm">
+              @for (r of grupo.registros; track r.id) {
+                <a class="font-medium text-primary hover:underline" [routerLink]="['/software', grupo.tipo]" [queryParams]="{ busqueda: r.nombre }">
+                  {{ r.nombre }} <span class="text-xs font-normal text-muted-foreground">#{{ r.id }}</span>
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+  } @else {
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="h-20 animate-pulse rounded-lg bg-muted"></div>
+      }
+    </div>
+  }
+</div>
+
+<ng-template #encabezado let-titulo="titulo" let-descripcion="descripcion" let-total="total">
+  <div class="flex items-start gap-3 border-b px-4 py-3">
+    <div class="flex-1">
+      <h2 class="font-semibold">{{ titulo }}</h2>
+      <p class="text-sm text-muted-foreground">{{ descripcion }}</p>
+    </div>
+    <span
+      class="rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+      [class]="
+        total > 0
+          ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+          : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+      "
+    >
+      {{ total > 0 ? total + ' por corregir' : 'Sin problemas' }}
+    </span>
+  </div>
+</ng-template>

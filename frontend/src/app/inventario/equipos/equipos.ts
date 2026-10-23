@@ -72,6 +72,8 @@ export class Equipos implements OnInit {
 
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);
+  /** Equipos con la MAC incompleta o repetida (aviso que lleva a la revisión de MAC) */
+  readonly macPorCorregir = signal(0);
 
   // ── Opciones de los filtros: fabricantes según los tipos elegidos; modelos según tipos y fabricantes (como v1)
   readonly opcionesTipos = computed<OpcionFiltro[]>(() => (this.opciones()?.tiposActivo ?? []).map((t) => ({ valor: String(t.id), etiqueta: t.nombre })));
@@ -116,6 +118,9 @@ export class Equipos implements OnInit {
   ngOnInit(): void {
     this.http.get<OpcionesEquipo>(`${API}/opciones`, { incluirInactivos: true }).then((opciones) => this.opciones.set(opciones));
     this.contarPapelera();
+    if (this.puede('editar')) {
+      this.http.get<{ total: number }>(`${API}/revision-mac/total`).then(({ total }) => this.macPorCorregir.set(total));
+    }
   }
 
   puede(accion: string): boolean {

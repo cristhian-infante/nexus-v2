@@ -22,6 +22,13 @@ const migradas: Routes = [
     title: 'Nuevo equipo · Nexus',
   },
   {
+    path: 'inventario/equipos/revision-mac',
+    loadComponent: () => import('./inventario/calidad/revision-mac').then((m) => m.RevisionMac),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.editar' },
+    title: 'Revisión de MAC · Nexus',
+  },
+  {
     path: 'inventario/equipos/:etiqueta',
     loadComponent: () => import('./inventario/equipos/equipo-detalle').then((m) => m.EquipoDetalle),
     canActivate: [conPermiso],
@@ -34,6 +41,13 @@ const migradas: Routes = [
     canActivate: [conPermiso],
     data: { permiso: 'inventario.equipos.editar' },
     title: 'Editar equipo · Nexus',
+  },
+  {
+    path: 'inventario/calidad-datos',
+    loadComponent: () => import('./inventario/calidad/calidad-datos').then((m) => m.CalidadDatos),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.editar' },
+    title: 'Calidad de datos · Nexus',
   },
   {
     path: 'inventario/tipo-activos',

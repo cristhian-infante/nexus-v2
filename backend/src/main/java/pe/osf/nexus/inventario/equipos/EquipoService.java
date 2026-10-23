@@ -130,6 +130,27 @@ public class EquipoService {
         return detalle(equipo);
     }
 
+    /**
+     * Corrección de las MAC desde la revisión de MAC (ActualizarMacRequest de v1): ambas son
+     * opcionales, pero la que venga debe ser válida, no estar en otro equipo y no repetir la otra.
+     */
+    @Transactional
+    public Detalle actualizarMac(String etiqueta, String macWifi, String macEthernet) {
+        var equipo = buscar(etiqueta);
+        var errores = new LinkedHashMap<String, String>();
+        validarMac(macWifi, "macWifi", equipo.getId(), false, errores);
+        validarMac(macEthernet, "macEthernet", equipo.getId(), false, errores);
+        if (texto(macEthernet) != null && Mac.normalizar(macEthernet).equals(Mac.normalizar(macWifi))) {
+            errores.putIfAbsent("macEthernet", "La MAC Ethernet no puede ser igual a la MAC WiFi.");
+        }
+        lanzarSiHay(errores);
+
+        equipo.setMacWifi(Mac.formatear(macWifi));
+        equipo.setMacEthernet(Mac.formatear(macEthernet));
+
+        return detalle(equipo);
+    }
+
     // ── Estados ────────────────────────────────────────────────────────────────
 
     /** Cambio de estado manual: solo a los destinos permitidos, con motivo cuando se pide, y con historial. */

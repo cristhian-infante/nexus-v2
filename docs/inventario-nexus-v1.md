@@ -450,14 +450,14 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/inventario/calidad-datos` | `inventario.calidad-datos` | `Inventario\CalidadDatosController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | GET | `/inventario/calidad-datos` | `inventario.calidad-datos` | `Inventario\CalidadDatosController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | GET | `/inventario/equipos` | `inventario.equipos.index` | `Inventario\EquipoController@index` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
 | [x] | POST | `/inventario/equipos` | `inventario.equipos.store` | `Inventario\EquipoController@store` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [x] | GET | `/inventario/equipos/create` | `inventario.equipos.create` | `Inventario\EquipoController@create` | auth+verified+password.changed; `permission:inventario.equipos.crear` |
 | [ ] | GET | `/inventario/equipos/etiquetas` | `inventario.equipos.etiquetas` | `Inventario\EquipoController@etiquetas` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
 | [ ] | GET | `/inventario/equipos/exportar` | `inventario.equipos.exportar` | `Inventario\EquipoController@exportar` | auth+verified+password.changed; `permission:inventario.equipos.ver` |
 | [x] | GET | `/inventario/equipos/papelera` | `inventario.equipos.trashed` | `Inventario\EquipoController@trashed` | auth+verified+password.changed; `permission:inventario.equipos.ver-papelera` |
-| [ ] | GET | `/inventario/equipos/revision-mac` | `inventario.equipos.revision-mac` | `Inventario\RevisionMacController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | GET | `/inventario/equipos/revision-mac` | `inventario.equipos.revision-mac` | `Inventario\RevisionMacController@index` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | GET | `/inventario/equipos/ultima-etiqueta` | `inventario.equipos.ultima-etiqueta` | `Inventario\EquipoController@ultimaEtiqueta` | auth+verified+password.changed |
 | [x] | GET | `/inventario/equipos/{equipo}` | `inventario.equipos.show` | `Inventario\EquipoController@show` | auth+verified+password.changed; `permission:inventario.equipos.ver-detalle` |
 | [x] | PUT/PATCH | `/inventario/equipos/{equipo}` | `inventario.equipos.update` | `Inventario\EquipoController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
@@ -467,7 +467,7 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 | [ ] | PUT | `/inventario/equipos/{equipo}/configuraciones` | `inventario.equipos.configuraciones.update` | `Inventario\EquipoController@updateChecklistSeguridad` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | GET | `/inventario/equipos/{equipo}/edit` | `inventario.equipos.edit` | `Inventario\EquipoController@edit` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | DELETE | `/inventario/equipos/{equipo}/eliminar-definitivo` | `inventario.equipos.eliminar-definitivo` | `Inventario\EquipoController@forceDelete` | auth+verified+password.changed; `permission:inventario.equipos.eliminar-definitivo` |
-| [ ] | PATCH | `/inventario/equipos/{equipo}/mac` | `inventario.equipos.mac.update` | `Inventario\RevisionMacController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
+| [x] | PATCH | `/inventario/equipos/{equipo}/mac` | `inventario.equipos.mac.update` | `Inventario\RevisionMacController@update` | auth+verified+password.changed; `permission:inventario.equipos.editar` |
 | [x] | PATCH | `/inventario/equipos/{equipo}/restaurar` | `inventario.equipos.restaurar` | `Inventario\EquipoController@restore` | auth+verified+password.changed; `permission:inventario.equipos.restaurar` |
 | [ ] | POST | `/inventario/evidencias` | `inventario.evidencias.store` | `Inventario\EvidenciaController@store` | auth+verified+password.changed |
 | [ ] | GET | `/inventario/evidencias/equipo/{equipoId}` | `inventario.evidencias.by-equipo` | `Inventario\EvidenciaController@getByEquipo` | auth+verified+password.changed |
@@ -727,32 +727,32 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Inputs WiFi y Ethernet (maxLength 17).
   - Problemas: "Incompleta: no tiene 12 caracteres hexadecimales" / "Repetida en ETQ1, ETQ2".
   - Guardar solo se habilita si hubo cambios.
-- [ ] `normalizar`: quita todo lo que no sea `[0-9a-f]` y pasa a mayúsculas.
-- [ ] `formatear`: si queda vacía, null. Si son 12 hexadecimales, `AA:BB:CC:DD:EE:FF`. Si no, el valor original con trim.
-- [ ] Regla **MacDisponible**:
+- [x] `normalizar`: quita todo lo que no sea `[0-9a-f]` y pasa a mayúsculas.
+- [x] `formatear`: si queda vacía, null. Si son 12 hexadecimales, `AA:BB:CC:DD:EE:FF`. Si no, el valor original con trim.
+- [x] Regla **MacDisponible**:
   - Debe ser válida (`^[0-9A-F]{12}$` después de normalizar). Mensaje: "La MAC debe tener 12 caracteres hexadecimales (AA:BB:CC:DD:EE:FF)."
   - Ningún otro equipo vigente puede tenerla, ni en WiFi ni en Ethernet. Mensaje: "Esta MAC ya está registrada en ETQ1, ETQ2."
-- [ ] Problemas que se detectan (en equipos no eliminados):
+- [x] Problemas que se detectan (en equipos no eliminados):
   - `incompleta`: no tiene 12 caracteres.
   - `duplicada`: la misma MAC en otro equipo. Si coincide WiFi y Ethernet del **mismo** equipo, no cuenta.
-- [ ] `PATCH equipos/{etiqueta}/mac`: los mismos campos nullable + MacDisponible (excluyéndose) + `different` ("La MAC Ethernet no puede ser igual a la MAC WiFi."). Flash "MAC de {etiqueta} actualizada."
-- [ ] Mientras se escribe en el formulario: solo hexadecimales, en mayúsculas, con `:` cada 2 caracteres.
+- [x] `PATCH equipos/{etiqueta}/mac`: los mismos campos nullable + MacDisponible (excluyéndose) + `different` ("La MAC Ethernet no puede ser igual a la MAC WiFi."). Flash "MAC de {etiqueta} actualizada."
+- [x] Mientras se escribe en el formulario: solo hexadecimales, en mayúsculas, con `:` cada 2 caracteres.
 
 #### 2.3.8 Calidad de datos
 - **Pantalla**: 5 tarjetas ancla, cada una con su sección: MAC, Series repetidas, Licencias excedidas, Sin acta firmada, Software duplicado.
-- [ ] **MAC**: el contador de 2.3.7 y un enlace a la revisión.
-- [ ] **Series repetidas**:
+- [x] **MAC**: el contador de 2.3.7 y un enlace a la revisión.
+- [x] **Series repetidas**:
   - Clave `UPPER(serie)` sin espacios, `-`, `_` ni `.`. Se descartan las vacías. Solo grupos de 2 o más.
   - Cada grupo: `{serie, equipos[{id, etiqueta, estado}]}`.
-- [ ] **Licencias excedidas**: `puestos` = SUM(`cantidad_puestos`) de las licencias activas no eliminadas; `instalaciones` = COUNT de `equipo_software` vivas de equipos vivos.
+- [x] **Licencias excedidas**: `puestos` = SUM(`cantidad_puestos`) de las licencias activas no eliminadas; `instalaciones` = COUNT de `equipo_software` vivas de equipos vivos.
   - Se marca si instalaciones > puestos, con `exceso` = instalaciones − puestos, ordenado de mayor a menor exceso.
   - Fila: `{id, nombre, tipo(slug), instalaciones, puestos, exceso}`.
-- [ ] **Sin acta firmada**: asignaciones vigentes con `fecha_asignacion < now − 7 días` sin acta ENTREGA o VENTA en estado APROBADO.
+- [x] **Sin acta firmada**: asignaciones vigentes con `fecha_asignacion < now − 7 días` sin acta ENTREGA o VENTA en estado APROBADO.
   - Búsqueda por etiqueta o por nombres/apellidos/DNI.
   - Orden `fecha_asignacion DESC, id DESC`, **15 por página**.
   - Fila: `{id, equipo, persona, fecha_asignacion, acta (estado de la última), codigo_acta}`.
   - `totalSinActa` se cuenta sin aplicar la búsqueda.
-- [ ] **Software duplicado**: grupos por `tipo | normalizar(nombre) | normalizar(version)` (ASCII, minúsculas, espacios colapsados) con más de un registro.
+- [x] **Software duplicado**: grupos por `tipo | normalizar(nombre) | normalizar(version)` (ASCII, minúsculas, espacios colapsados) con más de un registro.
 
 #### 2.3.9 Exportar Excel
 - [ ] Permiso `inventario.equipos.ver`. Usa la misma consulta del listado (búsqueda, filtros y orden) con **todas** las filas, procesadas en bloques de 500.

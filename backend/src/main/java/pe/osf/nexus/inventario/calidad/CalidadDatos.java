@@ -1,0 +1,199 @@
+package pe.osf.nexus.inventario.calidad;
+
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.software.Software;
+
+/**
+ * Revisiones de calidad de datos del inventario (CalidadDatosService de v1): lo que está mal
+ * cargado y conviene corregir. Cada revisión devuelve sus casos; la pantalla muestra cuántos hay
+ * y un enlace para corregirlos.
+ */
+@Component
+@RequiredArgsConstructor
+public class CalidadDatos {
+
+    /** Asignaciones más nuevas que esto aún pueden estar esperando la firma: no se marcan */
+    public static final int DIAS_PARA_FIRMAR = 7;
+
+    /** Asignaciones sin acta por página */
+    public static final int POR_PAGINA_SIN_ACTA = 15;
+
+    private final RevisionMac revisionMac;
+    private final NamedParameterJdbcTemplate bd;
+
+    public record EquipoResumido(long id, String etiqueta, String estado) {
+    }
+
+    public record SerieRepetida(String serie, List<EquipoResumido> equipos) {
+    }
+
+    public record LicenciaExcedida(long id, String nombre, String tipo, int instalaciones, int puestos, int exceso) {
+    }
+
+    public record SinActaFirmada(long id, String equipo, String persona, LocalDate fechaAsignacion, String acta, String codigoActa) {
+    }
+
+    public record RegistroDeSoftware(long id, String nombre, String version) {
+    }
+
+    public record SoftwareDuplicado(String tipo, List<RegistroDeSoftware> registros) {
+    }
+
+    public record Resumen(int macs, List<SerieRepetida> series, List<LicenciaExcedida> licencias, long totalSinActa,
+                          List<SoftwareDuplicado> software, int diasParaFirmar) {
+    }
+
+    public Resumen resumen() {
+        return new Resumen(revisionMac.contarEquiposConProblemas(), seriesRepetidas(), licenciasExcedidas(),
+                contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR);
+    }
+
+    /** Números de serie que se repiten entre equipos (sin distinguir mayúsculas, espacios, guiones, puntos ni guiones bajos). */
+    public List<SerieRepetida> seriesRepetidas() {
+        Map<String, List<Object[]>> porSerie = new LinkedHashMap<>();
+        bd.query("SELECT id, etiqueta, estado, numero_serie FROM equipos WHERE deleted_at IS NULL AND numero_serie IS NOT NULL ORDER BY etiqueta",
+                r -> {
+                    String clave = r.getString("numero_serie").replaceAll("[\\s\\-_.]", "").toUpperCase(Locale.ROOT);
+                    if (!clave.isEmpty()) {
+                        porSerie.computeIfAbsent(clave, c -> new ArrayList<>())
+                                .add(new Object[] {r.getLong("id"), r.getString("etiqueta"), r.getString("estado"), r.getString("numero_serie")});
+                    }
+                });
+
+        return porSerie.values().stream()
+                .filter(equipos -> equipos.size() > 1)
+                .map(equipos -> new SerieRepetida((String) equipos.getFirst()[3], equipos.stream()
+                        .map(e -> new EquipoResumido((Long) e[0], (String) e[1], (String) e[2])).toList()))
+                .sorted(Comparator.comparing(SerieRepetida::serie))
+                .toList();
+    }
+
+    /** Software con licencias vigentes pero instalado en más equipos que los puestos que suman. */
+    public List<LicenciaExcedida> licenciasExcedidas() {
+        return bd.query("""
+                WITH puestos AS (
+                      SELECT software_id, SUM(cantidad_puestos) AS puestos FROM licencias
+                       WHERE deleted_at IS NULL AND estado GROUP BY software_id),
+                     instalaciones AS (
+                      SELECT es.software_id, COUNT(*) AS instalaciones
+                        FROM equipo_software es JOIN equipos e ON e.id = es.equipo_id AND e.deleted_at IS NULL
+                       WHERE es.deleted_at IS NULL GROUP BY es.software_id)
+                SELECT s.id, s.tipo, s.nombre, s.nombre_mostrar, s.version, i.instalaciones, p.puestos
+                  FROM puestos p
+                  JOIN instalaciones i ON i.software_id = p.software_id
+                  JOIN software s ON s.id = p.software_id AND s.deleted_at IS NULL
+                 WHERE i.instalaciones > p.puestos
+                 ORDER BY i.instalaciones - p.puestos DESC, s.nombre
+                """, (r, n) -> {
+            int instalaciones = r.getInt("instalaciones");
+            int puestos = r.getInt("puestos");
+
+            return new LicenciaExcedida(r.getLong("id"), nombreCompleto(r.getString("nombre_mostrar"), r.getString("nombre"), r.getString("version")),
+                    slug(r.getString("tipo")), instalaciones, puestos, instalaciones - puestos);
+        });
+    }
+
+    /**
+     * Asignaciones vigentes de hace más de DIAS_PARA_FIRMAR días cuya acta de entrega o venta no
+     * está aprobada (no hay, sigue pendiente o fue rechazada), las más recientes primero. La
+     * búsqueda filtra por etiqueta, nombre o DNI.
+     */
+    public Pagina<SinActaFirmada> asignacionesSinActaFirmada(String busqueda, int pagina) {
+        String texto = busqueda == null ? "" : busqueda.trim();
+        var parametros = new MapSqlParameterSource("limite", LocalDateTime.now().minusDays(DIAS_PARA_FIRMAR))
+                .addValue("busqueda", texto);
+        String filtro = texto.isEmpty() ? "" : """
+                 AND (e.etiqueta ILIKE CONCAT('%', :busqueda, '%') OR p.nombres ILIKE CONCAT('%', :busqueda, '%')
+                      OR COALESCE(p.apellidos, '') ILIKE CONCAT('%', :busqueda, '%') OR COALESCE(p.numero_documento, '') ILIKE CONCAT('%', :busqueda, '%'))
+                """;
+
+        long total = bd.queryForObject("SELECT COUNT(*) " + DESDE_SIN_ACTA + filtro, parametros, Long.class);
+        int ultima = (int) Math.max(1, (total + POR_PAGINA_SIN_ACTA - 1) / POR_PAGINA_SIN_ACTA);
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        parametros.addValue("limite_filas", POR_PAGINA_SIN_ACTA).addValue("desde", (actual - 1) * POR_PAGINA_SIN_ACTA);
+
+        List<SinActaFirmada> filas = bd.query("""
+                SELECT a.id, e.etiqueta, TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))) AS persona, a.fecha_asignacion,
+                       ultima.estado_aprobacion, ultima.codigo_documento
+                """ + DESDE_SIN_ACTA + filtro + """
+                 ORDER BY a.fecha_asignacion DESC, a.id DESC
+                 LIMIT :limite_filas OFFSET :desde
+                """, parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
+                r.getString("persona") == null || r.getString("persona").isEmpty() ? null : r.getString("persona"),
+                r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento")));
+
+        return new Pagina<>(filas, actual, POR_PAGINA_SIN_ACTA, total, ultima);
+    }
+
+    /** Sin la búsqueda: el contador del resumen no cambia al buscar. */
+    public long contarSinActaFirmada() {
+        return bd.queryForObject("SELECT COUNT(*) " + DESDE_SIN_ACTA,
+                new MapSqlParameterSource("limite", LocalDateTime.now().minusDays(DIAS_PARA_FIRMAR)), Long.class);
+    }
+
+    private static final String DESDE_SIN_ACTA = """
+              FROM asignaciones a
+              JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+              LEFT JOIN personas p ON p.id = a.persona_id
+              LEFT JOIN LATERAL (
+                    SELECT ac.estado_aprobacion, ac.codigo_documento FROM actas ac
+                     WHERE ac.asignacion_id = a.id AND ac.deleted_at IS NULL AND ac.tipo_documento IN ('ENTREGA', 'VENTA')
+                     ORDER BY ac.id DESC LIMIT 1) ultima ON true
+             WHERE a.deleted_at IS NULL AND a.fecha_devolucion IS NULL AND a.fecha_asignacion < :limite
+               AND NOT EXISTS (SELECT 1 FROM actas ap
+                                WHERE ap.asignacion_id = a.id AND ap.deleted_at IS NULL
+                                  AND ap.tipo_documento IN ('ENTREGA', 'VENTA') AND ap.estado_aprobacion = 'APROBADO')
+            """;
+
+    /** Software registrado dos veces con el mismo tipo, nombre y versión, escrito distinto (tildes, mayúsculas o espacios). */
+    public List<SoftwareDuplicado> softwareDuplicado() {
+        Map<String, List<Object[]>> grupos = new LinkedHashMap<>();
+        bd.query("SELECT id, tipo, nombre, nombre_mostrar, version FROM software WHERE deleted_at IS NULL ORDER BY id", r -> {
+            String clave = r.getString("tipo") + "|" + normalizar(r.getString("nombre")) + "|" + normalizar(r.getString("version"));
+            grupos.computeIfAbsent(clave, c -> new ArrayList<>()).add(new Object[] {r.getLong("id"), r.getString("tipo"),
+                    nombreCompleto(r.getString("nombre_mostrar"), r.getString("nombre"), r.getString("version")), r.getString("version")});
+        });
+
+        return grupos.values().stream()
+                .filter(registros -> registros.size() > 1)
+                .map(registros -> new SoftwareDuplicado(slug((String) registros.getFirst()[1]), registros.stream()
+                        .map(s -> new RegistroDeSoftware((Long) s[0], (String) s[2], (String) s[3])).toList()))
+                .toList();
+    }
+
+    /** "  Micrósoft   Office " → "microsoft office" (Str::ascii()->lower()->squish() de v1) */
+    static String normalizar(String texto) {
+        if (texto == null) {
+            return "";
+        }
+
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
+    }
+
+    private static String nombreCompleto(String nombreMostrar, String nombre, String version) {
+        if (nombreMostrar != null && !nombreMostrar.isBlank()) {
+            return nombreMostrar;
+        }
+
+        return (nombre + " " + (version == null ? "" : version)).trim().replaceAll("\\s+", " ");
+    }
+
+    /** Segmento de URL del catálogo de software, como TipoSoftware::slug de v1 */
+    private static String slug(String tipo) {
+        return Software.SISTEMA_OPERATIVO.equals(tipo) ? "sistemas-operativos" : "aplicaciones";
+    }
+}

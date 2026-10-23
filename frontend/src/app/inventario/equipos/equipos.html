@@ -59,6 +59,15 @@
     </div>
     <nx-paginacion [pagina]="papelera.pagina()" [ultimaPagina]="papelera.ultimaPagina()" [total]="papelera.total()" (cambiar)="papelera.irA($event)" />
   } @else {
+    @if (macPorCorregir() > 0) {
+      <a
+        routerLink="/inventario/equipos/revision-mac"
+        class="block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+      >
+        <span class="font-semibold">⚠ {{ macPorCorregir() === 1 ? 'Hay 1 equipo con la MAC por corregir.' : 'Hay ' + macPorCorregir() + ' equipos con la MAC por corregir.' }}</span>
+        MAC incompletas o repetidas entre equipos. Haz clic para revisarlos y corregirlas.
+      </a>
+    }
     <div class="flex flex-wrap items-center gap-2">
       <input hlmInput class="w-full max-w-sm" placeholder="Buscar equipos, serie, persona o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
       <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipos()" [(seleccion)]="tipos" />
