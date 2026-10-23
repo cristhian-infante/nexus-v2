@@ -1,0 +1,160 @@
+import { KeyValuePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
+import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
+
+interface AsignacionActiva {
+  id: number;
+  equipoEtiqueta: string;
+  equipoNombre: string;
+  fechaAsignacion: string;
+}
+
+interface Resultado {
+  asignacionId: number;
+  actaId: number;
+  codigoActa: string;
+  solicitudVinculada: string | null;
+}
+
+/**
+ * Asignar un equipo a una persona (create y AsignarEquipoDialog de v1): crea la asignación y el acta
+ * de entrega. Si la persona ya tiene un equipo del mismo tipo, pide confirmar.
+ */
+@Component({
+  selector: 'nx-asignar',
+  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria],
+  templateUrl: './asignar.html',
+})
+export class Asignar implements OnInit {
+  /** ?equipo=OSFLAP0001 desde la ficha del equipo */
+  readonly equipo = input<string>();
+
+  private readonly http = inject(ApiService);
+  private readonly router = inject(Router);
+
+  protected readonly tipos = TIPOS_ASIGNACION;
+  protected readonly items = ITEMS_CHECKLIST;
+
+  readonly equipos = signal<EquipoAsignable[]>([]);
+  readonly equipoId = signal<number | null>(null);
+  readonly persona = signal<PersonaEncontrada | null>(null);
+  readonly fotos = signal<FotoElegida[]>([]);
+  readonly checklist = signal<Checklist>({ usuario_admin: true, vpn: false, office: false, siga: false, antivirus: false });
+  fechaAsignacion = ahoraLocal();
+  fechaDevolucionEstimada = '';
+  tipoAsignacion = 'ASIGNACION_DIRECTA';
+  nombrePc = '';
+  nombreUsuarioPc = '';
+  precioReposicion: number | null = null;
+  monedaReposicion = 'PEN';
+  observaciones = '';
+  filtroEquipo = '';
+
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+  readonly activa = signal<AsignacionActiva | null>(null);
+
+  readonly elegido = computed(() => this.equipos().find((e) => e.id === this.equipoId()) ?? null);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.equipos.set(await this.http.get<EquipoAsignable[]>('/api/inventario/asignaciones/equipos-asignables'));
+      const desdeFicha = this.equipos().find((e) => e.etiqueta === this.equipo());
+      if (desdeFicha) {
+        this.elegirEquipo(desdeFicha.id);
+      }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  equiposFiltrados(): EquipoAsignable[] {
+    const texto = this.filtroEquipo.trim().toLowerCase();
+
+    return this.equipos().filter((e) => !texto || `${e.etiqueta} ${e.descripcion ?? ''}`.toLowerCase().includes(texto)).slice(0, 50);
+  }
+
+  elegirEquipo(id: number): void {
+    const equipo = this.equipos().find((e) => e.id === id);
+    this.equipoId.set(id);
+    if (equipo) {
+      this.checklist.set({ ...equipo.checklistSugerido });
+      this.nombrePc = equipo.nombrePc ?? '';
+      this.nombreUsuarioPc = equipo.nombreUsuarioPc ?? '';
+    }
+  }
+
+  marcar(clave: keyof Checklist, valor: boolean): void {
+    this.checklist.update((c) => ({ ...c, [clave]: valor }));
+  }
+
+  /** Con fecha estimada de devolución es un préstamo (como v1) */
+  cambiarFechaEstimada(valor: string): void {
+    this.fechaDevolucionEstimada = valor;
+    if (valor && this.tipoAsignacion === 'ASIGNACION_DIRECTA') {
+      this.tipoAsignacion = 'PRESTAMO_TEMPORAL';
+    }
+  }
+
+  error(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  async guardar(confirmarDoble = false): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    const envio = new FormData();
+    envio.append(
+      'datos',
+      parteJson({
+        equipoId: this.equipoId(),
+        personaId: this.persona()?.id ?? null,
+        fechaAsignacion: this.fechaAsignacion ? `${this.fechaAsignacion}:00` : null,
+        fechaDevolucionEstimada: this.fechaDevolucionEstimada || null,
+        tipoAsignacion: this.tipoAsignacion,
+        nombrePc: this.nombrePc,
+        nombreUsuarioPc: this.nombreUsuarioPc,
+        precioReposicion: this.precioReposicion,
+        monedaReposicion: this.monedaReposicion,
+        observaciones: this.observaciones,
+        checklist: this.checklist(),
+        confirmarDobleAsignacion: confirmarDoble,
+      }),
+    );
+    agregarFotos(envio, this.fotos());
+
+    try {
+      const resultado = await this.http.post<Resultado>('/api/inventario/asignaciones', envio);
+      this.activa.set(null);
+      avisos.exito(
+        `Equipo ${this.elegido()?.etiqueta} asignado. Acta ${resultado.codigoActa} pendiente de firma.` +
+          (resultado.solicitudVinculada ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.` : ''),
+      );
+      this.router.navigate(['/inventario/asignaciones', resultado.asignacionId]);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      if (errorApi.errores['tieneAsignacionActiva']) {
+        // Aviso que se puede saltar: se muestra la asignación vigente y se pide confirmar
+        this.activa.set(errorApi.cuerpo['asignacionActiva'] as AsignacionActiva);
+      } else if (errorApi.estado === 422) {
+        this.errores.set(errorApi.errores);
+        avisos.error(errorApi);
+      } else {
+        avisos.error(errorApi);
+      }
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+}

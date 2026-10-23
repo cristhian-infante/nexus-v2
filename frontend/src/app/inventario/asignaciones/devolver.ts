@@ -1,0 +1,181 @@
+import { KeyValuePipe } from '@angular/common';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { ESTADOS_FISICOS, MOTIVOS_DEVOLUCION, ahoraLocal, parteJson } from './asignaciones.modelo';
+
+/** Accesorios que se pueden marcar al devolver (v1 no los pedía y quedaban vacíos) */
+const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Docking', 'Cable de red', 'Audífonos'];
+
+/** Registrar la devolución (formulario de v1): crea el acta de devolución y libera el equipo. */
+@Component({
+  selector: 'nx-devolver',
+  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  template: `
+    <div class="flex max-w-3xl flex-col gap-4">
+      <div>
+        <a [routerLink]="['/inventario/asignaciones', id()]" class="text-sm text-muted-foreground hover:text-foreground">← Asignación</a>
+        <h1 class="mt-1 text-2xl font-bold">Registrar devolución</h1>
+        <p class="text-muted-foreground">
+          {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
+        </p>
+      </div>
+
+      <form class="space-y-4 rounded-lg border p-4" (ngSubmit)="guardar()">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="fecha">Fecha de devolución</label>
+            <input hlmInput id="fecha" name="fecha" type="datetime-local" class="w-full" [(ngModel)]="fecha" />
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="motivo">Motivo</label>
+            <select id="motivo" name="motivo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="motivo">
+              @for (m of motivos | keyvalue; track m.key) {
+                <option [value]="m.key">{{ m.value }}</option>
+              }
+            </select>
+          </div>
+          @if (motivo === 'AVERIA') {
+            <div class="space-y-1.5">
+              <label hlmLabel for="causa">Causa de la avería</label>
+              <select id="causa" name="causa" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="causa">
+                <option value="">Elegir...</option>
+                <option value="FALLA_EQUIPO">Falla del equipo</option>
+                <option value="ERROR_USUARIO">Error del usuario</option>
+              </select>
+              @if (error('causaAveria')) { <p class="text-sm text-destructive">{{ error('causaAveria') }}</p> }
+            </div>
+            @if (causa === 'ERROR_USUARIO') {
+              <div class="space-y-1.5">
+                <label hlmLabel for="costo">Costo de reparación</label>
+                <div class="flex gap-2">
+                  <select name="moneda" class="h-9 rounded-md border bg-background px-2 text-sm" [(ngModel)]="moneda">
+                    <option value="PEN">S/</option>
+                    <option value="USD">US$</option>
+                  </select>
+                  <input hlmInput id="costo" name="costo" type="number" min="0" step="0.01" class="w-full" [(ngModel)]="costo" />
+                </div>
+                @if (error('costoReparacion')) { <p class="text-sm text-destructive">{{ error('costoReparacion') }}</p> }
+              </div>
+            }
+          }
+          <div class="space-y-1.5">
+            <label hlmLabel for="estadoFisico">Estado físico</label>
+            <select id="estadoFisico" name="estadoFisico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="estadoFisico">
+              @for (e of estadosFisicos | keyvalue; track e.key) {
+                <option [value]="e.key">{{ e.value }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span hlmLabel>Accesorios devueltos</span>
+          <div class="flex flex-wrap gap-2">
+            @for (a of accesoriosPosibles; track a) {
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted">
+                <input type="checkbox" class="accent-primary" [checked]="accesorios().includes(a)" (change)="alternar(a)" /> {{ a }}
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="notas">Notas (salen en el acta)</label>
+          <textarea hlmTextarea id="notas" name="notas" rows="3" maxlength="1000" class="w-full" [(ngModel)]="notas"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <span hlmLabel>Fotos de la devolución (opcional)</span>
+          <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
+        </div>
+
+        @if (error('general')) {
+          <p class="text-sm text-destructive">{{ error('general') }}</p>
+        }
+        <div class="flex justify-end gap-2">
+          <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', id()]">Cancelar</a>
+          <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Registrar devolución' }}</button>
+        </div>
+      </form>
+    </div>
+  `,
+})
+export class Devolver implements OnInit {
+  readonly id = input.required<string>();
+
+  private readonly http = inject(ApiService);
+  private readonly router = inject(Router);
+
+  protected readonly motivos = MOTIVOS_DEVOLUCION;
+  protected readonly estadosFisicos = ESTADOS_FISICOS;
+  protected readonly accesoriosPosibles = ACCESORIOS;
+
+  readonly resumen = signal('');
+  readonly accesorios = signal<string[]>([]);
+  readonly fotos = signal<FotoElegida[]>([]);
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+  fecha = ahoraLocal();
+  motivo = 'OTRO';
+  causa = '';
+  costo: number | null = null;
+  moneda = 'PEN';
+  estadoFisico = 'BUENO';
+  notas = '';
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const a = await this.http.get<{ equipo: { etiqueta: string | null }; persona: { nombre: string | null } }>(`/api/inventario/asignaciones/${this.id()}`);
+      this.resumen.set(`${a.equipo.etiqueta ?? 'Equipo'} de ${a.persona.nombre ?? 'la persona'}`);
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  alternar(accesorio: string): void {
+    this.accesorios.update((lista) => (lista.includes(accesorio) ? lista.filter((a) => a !== accesorio) : [...lista, accesorio]));
+  }
+
+  error(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  async guardar(): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    const envio = new FormData();
+    envio.append(
+      'datos',
+      parteJson({
+        fechaDevolucion: this.fecha ? `${this.fecha}:00` : null,
+        motivoDevolucion: this.motivo,
+        causaAveria: this.motivo === 'AVERIA' ? this.causa || null : null,
+        costoReparacion: this.motivo === 'AVERIA' && this.causa === 'ERROR_USUARIO' ? this.costo : null,
+        monedaReparacion: this.moneda,
+        estadoFisico: this.estadoFisico,
+        accesorios: this.accesorios(),
+        notas: this.notas,
+      }),
+    );
+    agregarFotos(envio, this.fotos());
+
+    try {
+      const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(`/api/inventario/asignaciones/${this.id()}/devolver`, envio);
+      avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
+      this.router.navigate(['/inventario/asignaciones', this.id()]);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+}

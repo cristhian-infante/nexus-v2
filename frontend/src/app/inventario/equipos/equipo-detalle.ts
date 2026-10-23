@@ -13,6 +13,7 @@ import { SesionService } from '../../nucleo/sesion.service';
 import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
+import { VenderEquipo } from './vender-equipo';
 import { DetalleEquipo, ESTADOS, EstadoEquipo } from './equipos.modelo';
 
 /** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
@@ -21,7 +22,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   templateUrl: './equipo-detalle.html',
 })
 export class EquipoDetalle implements OnInit {
@@ -29,7 +30,7 @@ export class EquipoDetalle implements OnInit {
   readonly etiqueta = input.required<string>();
 
   private readonly http = inject(ApiService);
-  private readonly sesion = inject(SesionService);
+  protected readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
   private readonly confirmacion = inject(ConfirmacionService);
 
@@ -43,6 +44,7 @@ export class EquipoDetalle implements OnInit {
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   readonly imprimiendoEtiqueta = signal(false);
+  readonly vendiendo = signal(false);
 
   async ngOnInit(): Promise<void> {
     try {

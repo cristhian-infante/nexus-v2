@@ -1,0 +1,145 @@
+<div class="flex flex-col gap-4">
+  <div>
+    <a routerLink="/inventario/asignaciones" class="text-sm text-muted-foreground hover:text-foreground">← Asignaciones</a>
+    <h1 class="mt-1 text-2xl font-bold">Asignar equipo</h1>
+    <p class="text-muted-foreground">Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".</p>
+  </div>
+
+  <form class="grid gap-4 lg:grid-cols-2" (ngSubmit)="guardar()">
+    <!-- Equipo -->
+    <section class="space-y-3 rounded-lg border p-4">
+      <h2 class="font-semibold">Equipo</h2>
+      @if (elegido(); as e) {
+        <div class="flex items-start justify-between gap-3 rounded-md border bg-muted/40 p-3">
+          <div>
+            <p class="font-mono font-semibold">{{ e.etiqueta }}</p>
+            <p class="text-sm text-muted-foreground">{{ e.descripcion ?? 'Sin descripción' }} · {{ e.estado }}</p>
+          </div>
+          <button hlmBtn type="button" size="sm" variant="ghost" (click)="equipoId.set(null)">Cambiar</button>
+        </div>
+      } @else {
+        <input hlmInput class="w-full" name="filtroEquipo" placeholder="Buscar por etiqueta o modelo..." [(ngModel)]="filtroEquipo" />
+        <ul class="max-h-64 divide-y overflow-auto rounded-md border">
+          @for (e of equiposFiltrados(); track e.id) {
+            <li>
+              <button type="button" class="w-full px-3 py-2 text-left text-sm hover:bg-muted" (click)="elegirEquipo(e.id)">
+                <span class="font-mono font-semibold">{{ e.etiqueta }}</span>
+                <span class="text-muted-foreground"> · {{ e.descripcion ?? '' }}</span>
+                @if (e.estado === 'RESERVADO') {
+                  <span class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">Reservado</span>
+                }
+              </button>
+            </li>
+          } @empty {
+            <li class="px-3 py-4 text-center text-sm text-muted-foreground">No hay equipos disponibles para asignar.</li>
+          }
+        </ul>
+      }
+      @if (error('equipoId')) {
+        <p class="text-sm text-destructive">{{ error('equipoId') }}</p>
+      }
+    </section>
+
+    <!-- Persona -->
+    <section class="space-y-3 rounded-lg border p-4">
+      <h2 class="font-semibold">Persona</h2>
+      <nx-buscar-persona [(elegida)]="persona" />
+      @if (error('personaId')) {
+        <p class="text-sm text-destructive">{{ error('personaId') }}</p>
+      }
+    </section>
+
+    <!-- Datos -->
+    <section class="space-y-3 rounded-lg border p-4">
+      <h2 class="font-semibold">Datos de la asignación</h2>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="fechaAsignacion">Fecha de asignación</label>
+          <input hlmInput id="fechaAsignacion" name="fechaAsignacion" type="datetime-local" class="w-full" [(ngModel)]="fechaAsignacion" />
+          @if (error('fechaAsignacion')) { <p class="text-sm text-destructive">{{ error('fechaAsignacion') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="fechaDevolucionEstimada">Devolución estimada (opcional)</label>
+          <input hlmInput id="fechaDevolucionEstimada" type="date" class="w-full" [value]="fechaDevolucionEstimada" (change)="cambiarFechaEstimada($any($event.target).value)" />
+          @if (error('fechaDevolucionEstimada')) { <p class="text-sm text-destructive">{{ error('fechaDevolucionEstimada') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="tipoAsignacion">Tipo</label>
+          <select id="tipoAsignacion" name="tipoAsignacion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="tipoAsignacion">
+            @for (t of tipos | keyvalue; track t.key) {
+              @if (t.key !== 'VENTA') {
+                <option [value]="t.key">{{ t.value }}</option>
+              }
+            }
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="precioReposicion">Precio de reposición</label>
+          <div class="flex gap-2">
+            <select name="monedaReposicion" class="h-9 rounded-md border bg-background px-2 text-sm" [(ngModel)]="monedaReposicion">
+              <option value="PEN">S/</option>
+              <option value="USD">US$</option>
+            </select>
+            <input hlmInput id="precioReposicion" name="precioReposicion" type="number" min="0" step="0.01" class="w-full" [(ngModel)]="precioReposicion" />
+          </div>
+          @if (error('precioReposicion')) { <p class="text-sm text-destructive">{{ error('precioReposicion') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombrePc">Nombre del PC</label>
+          <input hlmInput id="nombrePc" name="nombrePc" class="w-full" [(ngModel)]="nombrePc" />
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombreUsuarioPc">Usuario del PC</label>
+          <input hlmInput id="nombreUsuarioPc" name="nombreUsuarioPc" class="w-full" [(ngModel)]="nombreUsuarioPc" />
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <label hlmLabel for="observaciones">Observaciones (salen en el acta)</label>
+        <textarea hlmTextarea id="observaciones" name="observaciones" rows="3" maxlength="1000" class="w-full" [(ngModel)]="observaciones"></textarea>
+        @if (error('observaciones')) { <p class="text-sm text-destructive">{{ error('observaciones') }}</p> }
+      </div>
+    </section>
+
+    <!-- Checklist -->
+    <section class="space-y-3 rounded-lg border p-4">
+      <h2 class="font-semibold">Checklist de configuración</h2>
+      <p class="text-sm text-muted-foreground">Sale marcado según lo que ya se sabe del equipo. Revísalo antes de guardar.</p>
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (item of items; track item.clave) {
+          <label class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+            <input type="checkbox" class="accent-primary" [checked]="checklist()[item.clave]" (change)="marcar(item.clave, $any($event.target).checked)" />
+            {{ item.nombre }}
+          </label>
+        }
+      </div>
+    </section>
+
+    <!-- Fotos -->
+    <section class="space-y-3 rounded-lg border p-4 lg:col-span-2">
+      <h2 class="font-semibold">Fotos de la entrega (opcional)</h2>
+      <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
+    </section>
+
+    <div class="flex justify-end gap-2 lg:col-span-2">
+      <a hlmBtn variant="outline" routerLink="/inventario/asignaciones">Cancelar</a>
+      <button hlmBtn type="submit" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Ya tiene un equipo del mismo tipo -->
+<hlm-dialog [state]="activa() ? 'open' : 'closed'" (closed)="activa.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle>Ya tiene un equipo del mismo tipo</h3>
+      <p hlmDialogDescription>
+        {{ persona()?.nombre }} tiene asignado {{ activa()?.equipoNombre }} ({{ activa()?.equipoEtiqueta }}) desde el {{ activa()?.fechaAsignacion }}.
+        ¿Asignarle también {{ elegido()?.etiqueta }}?
+      </p>
+    </hlm-dialog-header>
+    <hlm-dialog-footer>
+      <button hlmBtn type="button" variant="outline" (click)="activa.set(null)">Cancelar</button>
+      <button hlmBtn type="button" [disabled]="guardando()" (click)="guardar(true)">Sí, asignar los dos</button>
+    </hlm-dialog-footer>
+  </hlm-dialog-content>
+</hlm-dialog>

@@ -18,6 +18,15 @@
         @if (puede('cambiar-estado') && e.estadosSiguientes.length > 0) {
           <button hlmBtn variant="outline" (click)="abrirCambioDeEstado()">Cambiar estado</button>
         }
+        @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO') && sesion.puede('inventario.asignaciones.asignar')) {
+          <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }">Asignar</a>
+        }
+        @if (e.asignacionActual && sesion.puede('inventario.asignaciones.devolver')) {
+          <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', e.asignacionActual.id, 'devolver']">Devolver</a>
+        }
+        @if (!e.asignacionActual && e.estado === 'DISPONIBLE' && sesion.puede('inventario.equipos.vender')) {
+          <button hlmBtn variant="outline" (click)="vendiendo.set(true)">Vender</button>
+        }
         <button hlmBtn variant="outline" (click)="imprimiendoEtiqueta.set(true)">Imprimir etiqueta</button>
         @if (puede('editar')) {
           <a hlmBtn variant="outline" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">Editar</a>
@@ -53,7 +62,7 @@
       <section class="rounded-lg border p-4">
         <h2 class="mb-3 font-semibold">Asignación actual</h2>
         @if (e.asignacionActual; as a) {
-          <p class="font-medium">{{ a.persona ?? '—' }}</p>
+          <a class="font-medium hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
           <p class="text-sm text-muted-foreground">DNI {{ a.dni ?? '—' }} · desde {{ a.desde | date: 'dd/MM/yyyy' }}</p>
         } @else {
           <p class="text-sm text-muted-foreground">Sin asignar.</p>
@@ -122,7 +131,7 @@
         <h2 class="mb-3 font-semibold">Historial de asignaciones</h2>
         @for (a of e.historialDeAsignaciones; track a.id) {
           <div class="flex flex-wrap gap-x-3 border-b py-2 text-sm last:border-0">
-            <span class="font-medium">{{ a.persona ?? '—' }}</span>
+            <a class="font-medium hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
             <span class="text-muted-foreground">{{ a.desde | date: 'dd/MM/yyyy' }} – {{ a.hasta ? (a.hasta | date: 'dd/MM/yyyy') : 'vigente' }}</span>
             @if (a.tipo) {
               <span class="text-muted-foreground">{{ a.tipo }}</span>
@@ -136,6 +145,7 @@
   </div>
 
   <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiqueta" [parametros]="{ equipos: e.etiqueta }" />
+  <nx-vender-equipo [(abierto)]="vendiendo" [etiqueta]="e.etiqueta" />
 
   <hlm-dialog [state]="cambiandoEstado() ? 'open' : 'closed'" (closed)="cambiandoEstado.set(false)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">

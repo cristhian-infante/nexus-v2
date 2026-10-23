@@ -21,6 +21,8 @@ export class ErrorApi extends Error {
     readonly estado: number,
     mensaje: string,
     readonly errores: Record<string, string> = {},
+    /** El cuerpo completo de la respuesta, por si trae datos además del mensaje */
+    readonly cuerpo: Record<string, unknown> = {},
   ) {
     super(mensaje);
   }
@@ -41,7 +43,7 @@ export class ErrorApi extends Error {
         cuerpo.message ??
         (error.status === 0 ? 'No se pudo conectar con el servidor.' : error.status === 403 ? 'No tienes permiso para esta acción.' : 'Ocurrió un error inesperado.');
 
-      return new ErrorApi(error.status, mensaje, errores);
+      return new ErrorApi(error.status, mensaje, errores, typeof cuerpo === 'object' ? cuerpo : {});
     }
 
     return new ErrorApi(0, 'Ocurrió un error inesperado.');

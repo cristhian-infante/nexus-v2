@@ -1,0 +1,76 @@
+/** Tipos y textos de asignaciones (los mismos de v1) */
+
+export interface FilaAsignacion {
+  id: number;
+  etiqueta: string | null;
+  equipo: string | null;
+  tipoActivo: string | null;
+  persona: string | null;
+  dni: string | null;
+  fechaAsignacion: string;
+  fechaDevolucion: string | null;
+  tipoAsignacion: string | null;
+  creadoPor: string | null;
+  estadoActaEntrega: string | null;
+}
+
+export interface EquipoAsignable {
+  id: number;
+  etiqueta: string;
+  descripcion: string | null;
+  estado: string;
+  tipoActivoId: number | null;
+  nombrePc: string | null;
+  nombreUsuarioPc: string | null;
+  checklistSugerido: Checklist;
+}
+
+export type Checklist = Record<'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus', boolean>;
+
+export const ITEMS_CHECKLIST: { clave: keyof Checklist; nombre: string }[] = [
+  { clave: 'usuario_admin', nombre: 'Usuario administrador' },
+  { clave: 'vpn', nombre: 'VPN' },
+  { clave: 'office', nombre: 'Office' },
+  { clave: 'siga', nombre: 'ERP SIGA' },
+  { clave: 'antivirus', nombre: 'Antivirus' },
+];
+
+export const TIPOS_ASIGNACION: Record<string, string> = {
+  ASIGNACION_DIRECTA: 'Asignación directa',
+  PRESTAMO_TEMPORAL: 'Préstamo temporal',
+  CAMBIO_EQUIPO: 'Cambio de equipo',
+  VENTA: 'Venta',
+};
+
+export const MOTIVOS_DEVOLUCION: Record<string, string> = {
+  AVERIA: 'Avería',
+  CESE: 'Cese',
+  ACTUALIZACION: 'Actualización de equipo',
+  PRESTAMO: 'Fin de préstamo',
+  OTRO: 'Otro',
+};
+
+export const ESTADOS_FISICOS: Record<string, string> = {
+  BUENO: 'Bueno',
+  REGULAR: 'Regular',
+  DAÑADO: 'Dañado',
+};
+
+export const ESTADOS_ACTA: Record<string, { nombre: string; clase: string }> = {
+  PENDIENTE: { nombre: 'Pendiente de firma', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+  APROBADO: { nombre: 'Firmada', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+  RECHAZADO: { nombre: 'Rechazada', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+};
+
+/** Para enviar "datos" como parte JSON de un multipart */
+export function parteJson(valor: unknown): Blob {
+  return new Blob([JSON.stringify(valor)], { type: 'application/json' });
+}
+
+/** "2026-10-23T09:30" (datetime-local) con la hora actual de Lima */
+export function ahoraLocal(): string {
+  const ahora = new Date();
+  const dos = (n: number) => String(n).padStart(2, '0');
+
+  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}T${dos(ahora.getHours())}:${dos(ahora.getMinutes())}`;
+}
