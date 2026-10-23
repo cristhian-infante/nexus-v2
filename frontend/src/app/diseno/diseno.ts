@@ -23,12 +23,13 @@ import {
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { ApiService } from '../nucleo/api.service';
 import { SesionService } from '../nucleo/sesion.service';
+import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
 
 /** Diseño general: menú lateral según los permisos del usuario y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmSidebarImports],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmSidebarImports, Campana],
   providers: [
     provideIcons({
       lucideBox,
