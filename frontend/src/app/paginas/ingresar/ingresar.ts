@@ -1,5 +1,8 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { INICIAR_SESION } from '../../nucleo/guardias';
+
+/** La foto del muelle a 32 px y difuminada (unos 140 bytes): se ve al instante, aun con conexiones lentas */
+const PREVIA_MUELLE = 'data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAACwBACdASogABIAPtlepE2oJaOiN/qoAQAbCWYAnTMl/gAyvLD6SKhmjTGdUO/gAP7rraz8/Q7vE011dVEiPMEeqWV9CkVJAO30sNGxRXAoYCTFCtDfwyMfJMYsVRL0f9g+4pvBF5QmHDU3MrE83EzJy1QeqXgA';
 
 /** Empresas del grupo */
 const EMPRESAS = [
@@ -20,13 +23,24 @@ const EMPRESAS = [
   template: `
     <div class="relative isolate flex min-h-svh overflow-hidden bg-[oklch(0.2_0.05_250)] text-white">
       <!-- Fondo: el muelle visto desde arriba, oscurecido hacia la izquierda para que se lea el texto -->
-      <img
-        src="/images/fondos/muelle.jpg"
-        alt=""
-        class="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_50%]"
-        fetchpriority="high"
-        decoding="async"
-      />
+      <!-- Mientras llega la foto se ve una versión diminuta y difuminada incrustada en la página -->
+      <div class="absolute inset-0 -z-30 scale-110 bg-cover bg-center blur-2xl" [style.background-image]="'url(' + previa + ')'"></div>
+      <picture>
+        <source
+          type="image/webp"
+          srcset="/images/fondos/muelle-960.webp 960w, /images/fondos/muelle-1366.webp 1366w, /images/fondos/muelle-1824.webp 1824w"
+          sizes="100vw"
+        />
+        <img
+          src="/images/fondos/muelle.jpg"
+          alt=""
+          class="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_50%] transition-opacity duration-700"
+          [class.opacity-0]="!fotoLista()"
+          fetchpriority="high"
+          decoding="async"
+          (load)="fotoLista.set(true)"
+        />
+      </picture>
       <div
         class="absolute inset-0 -z-10 bg-[linear-gradient(100deg,oklch(0.17_0.05_250/0.96)_0%,oklch(0.19_0.05_250/0.88)_42%,oklch(0.22_0.05_240/0.4)_72%,oklch(0.22_0.05_240/0.55)_100%)]"
       ></div>
@@ -123,4 +137,7 @@ export class Ingresar {
   protected readonly empresas = EMPRESAS;
   protected readonly iniciar = INICIAR_SESION;
   protected readonly anio = new Date().getFullYear();
+  protected readonly previa = PREVIA_MUELLE;
+  /** La foto aparece con un fundido cuando termina de llegar */
+  protected readonly fotoLista = signal(false);
 }
