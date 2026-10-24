@@ -376,3 +376,22 @@ body {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Al cambiar de pantalla, la nueva aparece con un fundido y sube un poco (el componente de la ruta se
+   inserta junto al router-outlet en cada navegación, así que la animación corre sola) */
+main router-outlet + * {
+  animation: nx-entra 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes nx-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main router-outlet + * {
+    animation: none;
+  }
+}
