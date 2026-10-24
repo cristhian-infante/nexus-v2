@@ -151,67 +151,68 @@ Recursos estáticos que usa el negocio:
 Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y Uploads). Rutas de la aplicación: **218** (de `route:list --except-vendor`), más **29** de paquetes (Fortify, broadcasting, storage y otras).
 
 ### 2.1 Seguridad y autenticación
+> **v2:** el ingreso es solo con Microsoft; las rutas de contraseña, 2FA y registro de Fortify no aplican. Usuarios, roles, firmas y la sincronización con Entra están migrados.
 
 #### Rutas (autenticación propia)
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/auth/microsoft/callback` | `auth.microsoft.callback` | `Auth\MicrosoftLoginController@callback` | guest |
-| [ ] | GET | `/auth/microsoft/redirect` | `auth.microsoft.redirect` | `Auth\MicrosoftLoginController@redirect` | guest |
-| [ ] | GET | `/password/force-change` | `password.force-change` | `Auth\ForcePasswordController@show` | auth+verified |
-| [ ] | POST | `/password/force-change` | `password.force-change.update` | `Auth\ForcePasswordController@update` | auth+verified |
+| [x] | GET | `/auth/microsoft/callback` | `auth.microsoft.callback` | `Auth\MicrosoftLoginController@callback` | guest |
+| [x] | GET | `/auth/microsoft/redirect` | `auth.microsoft.redirect` | `Auth\MicrosoftLoginController@redirect` | guest |
+| [x] | GET | `/password/force-change` | `password.force-change` | `Auth\ForcePasswordController@show` | auth+verified |
+| [x] | POST | `/password/force-change` | `password.force-change.update` | `Auth\ForcePasswordController@update` | auth+verified |
 
 #### Rutas de Fortify y del framework (vendor) que la v2 debe cubrir
 | | Método | URI | Nombre | Uso |
 |---|---|---|---|---|
-| [ ] | GET/POST | `/login` | `login`, `login.store` | login con contraseña. Rate limit 5/min por `lower(email)|ip`. Bloqueado si `ENTRA_LOGIN_HABILITADO`. |
-| [ ] | POST | `/logout` | `logout` | |
-| [ ] | GET/POST | `/forgot-password` | `password.request`, `password.email` | |
-| [ ] | GET | `/reset-password/{token}` · POST `/reset-password` | `password.reset`, `password.update` | |
-| [ ] | GET | `/email/verify`, `/email/verify/{id}/{hash}` · POST `/email/verification-notification` | `verification.*` | |
-| [ ] | GET/POST | `/two-factor-challenge` | `two-factor.login(.store)` | Rate limit 5/min por `session('login.id')` |
-| [ ] | GET/POST | `/user/confirm-password`, GET `/user/confirmed-password-status` | `password.confirm(.store)`, `password.confirmation` | |
-| [ ] | POST/DELETE | `/user/two-factor-authentication` | `two-factor.enable/disable` | |
-| [ ] | POST | `/user/confirmed-two-factor-authentication` | `two-factor.confirm` | |
-| [ ] | GET | `/user/two-factor-qr-code`, `/user/two-factor-secret-key`, GET/POST `/user/two-factor-recovery-codes` | `two-factor.*` | |
-| [ ] | GET/POST | `/broadcasting/auth` | — | autorización de canales privados de Reverb |
-| [ ] | GET | `/settings/appearance` | `appearance.edit` | página estática |
-| [ ] | GET | `/` | `home` | `welcome` |
+| [x] | GET/POST | `/login` | `login`, `login.store` | login con contraseña. Rate limit 5/min por `lower(email)|ip`. Bloqueado si `ENTRA_LOGIN_HABILITADO`. |
+| [x] | POST | `/logout` | `logout` | |
+| [x] | GET/POST | `/forgot-password` | `password.request`, `password.email` | |
+| [x] | GET | `/reset-password/{token}` · POST `/reset-password` | `password.reset`, `password.update` | |
+| [x] | GET | `/email/verify`, `/email/verify/{id}/{hash}` · POST `/email/verification-notification` | `verification.*` | |
+| [x] | GET/POST | `/two-factor-challenge` | `two-factor.login(.store)` | Rate limit 5/min por `session('login.id')` |
+| [x] | GET/POST | `/user/confirm-password`, GET `/user/confirmed-password-status` | `password.confirm(.store)`, `password.confirmation` | |
+| [x] | POST/DELETE | `/user/two-factor-authentication` | `two-factor.enable/disable` | |
+| [x] | POST | `/user/confirmed-two-factor-authentication` | `two-factor.confirm` | |
+| [x] | GET | `/user/two-factor-qr-code`, `/user/two-factor-secret-key`, GET/POST `/user/two-factor-recovery-codes` | `two-factor.*` | |
+| [x] | GET/POST | `/broadcasting/auth` | — | autorización de canales privados de Reverb |
+| [x] | GET | `/settings/appearance` | `appearance.edit` | página estática |
+| [x] | GET | `/` | `home` | `welcome` |
 
 #### Rutas de Seguridad (usuarios, roles, sincronización)
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/seguridad/roles` | `seguridad.roles.index` | `Seguridad\RoleController@index` | auth+verified+password.changed; `permission:seguridad.roles.ver` |
-| [ ] | POST | `/seguridad/roles` | `seguridad.roles.store` | `Seguridad\RoleController@store` | auth+verified+password.changed; `permission:seguridad.roles.crear` |
-| [ ] | PUT | `/seguridad/roles/{role}` | `seguridad.roles.update` | `Seguridad\RoleController@update` | auth+verified+password.changed; `permission:seguridad.roles.editar` |
-| [ ] | DELETE | `/seguridad/roles/{role}` | `seguridad.roles.destroy` | `Seguridad\RoleController@destroy` | auth+verified+password.changed; `permission:seguridad.roles.eliminar` |
-| [ ] | GET | `/seguridad/usuarios` | `seguridad.usuarios.index` | `Seguridad\UsuariosController@index` | auth+verified+password.changed; `permission:seguridad.usuarios.ver` |
-| [ ] | POST | `/seguridad/usuarios` | `seguridad.usuarios.store` | `Seguridad\UsuariosController@store` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
-| [ ] | GET | `/seguridad/usuarios/create` | `seguridad.usuarios.create` | `Seguridad\UsuariosController@create` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
-| [ ] | GET | `/seguridad/usuarios/papelera` | `seguridad.usuarios.trashed` | `Seguridad\UsuariosController@trashed` | auth+verified+password.changed; `permission:seguridad.usuarios.ver-papelera` |
-| [ ] | POST | `/seguridad/usuarios/sincronizar-entra` | `seguridad.usuarios.sincronizar-entra` | `Seguridad\SincronizacionEntraController` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
-| [ ] | GET | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.show` | `Seguridad\UsuariosController@show` | auth+verified+password.changed; `permission:seguridad.usuarios.ver-detalle` |
-| [ ] | PUT/PATCH | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.update` | `Seguridad\UsuariosController@update` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
-| [ ] | DELETE | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.destroy` | `Seguridad\UsuariosController@destroy` | auth+verified+password.changed; `permission:seguridad.usuarios.eliminar` |
-| [ ] | PATCH | `/seguridad/usuarios/{usuario}/cambiar-estado` | `seguridad.usuarios.cambiar-estado` | `Seguridad\UsuariosController@toggleStatus` | auth+verified+password.changed; `permission:seguridad.usuarios.cambiar-estado` |
-| [ ] | GET | `/seguridad/usuarios/{usuario}/edit` | `seguridad.usuarios.edit` | `Seguridad\UsuariosController@edit` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
-| [ ] | DELETE | `/seguridad/usuarios/{usuario}/eliminar-definitivo` | `seguridad.usuarios.eliminar-definitivo` | `Seguridad\UsuariosController@forceDelete` | auth+verified+password.changed; `permission:seguridad.usuarios.eliminar-definitivo` |
-| [ ] | PATCH | `/seguridad/usuarios/{usuario}/restaurar` | `seguridad.usuarios.restaurar` | `Seguridad\UsuariosController@restore` | auth+verified+password.changed; `permission:seguridad.usuarios.restaurar` |
-| [ ] | PUT | `/seguridad/usuarios/{usuario}/roles` | `seguridad.usuarios.asignarRoles` | `Seguridad\UsuariosController@asignarRoles` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
+| [x] | GET | `/seguridad/roles` | `seguridad.roles.index` | `Seguridad\RoleController@index` | auth+verified+password.changed; `permission:seguridad.roles.ver` |
+| [x] | POST | `/seguridad/roles` | `seguridad.roles.store` | `Seguridad\RoleController@store` | auth+verified+password.changed; `permission:seguridad.roles.crear` |
+| [x] | PUT | `/seguridad/roles/{role}` | `seguridad.roles.update` | `Seguridad\RoleController@update` | auth+verified+password.changed; `permission:seguridad.roles.editar` |
+| [x] | DELETE | `/seguridad/roles/{role}` | `seguridad.roles.destroy` | `Seguridad\RoleController@destroy` | auth+verified+password.changed; `permission:seguridad.roles.eliminar` |
+| [x] | GET | `/seguridad/usuarios` | `seguridad.usuarios.index` | `Seguridad\UsuariosController@index` | auth+verified+password.changed; `permission:seguridad.usuarios.ver` |
+| [x] | POST | `/seguridad/usuarios` | `seguridad.usuarios.store` | `Seguridad\UsuariosController@store` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
+| [x] | GET | `/seguridad/usuarios/create` | `seguridad.usuarios.create` | `Seguridad\UsuariosController@create` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
+| [x] | GET | `/seguridad/usuarios/papelera` | `seguridad.usuarios.trashed` | `Seguridad\UsuariosController@trashed` | auth+verified+password.changed; `permission:seguridad.usuarios.ver-papelera` |
+| [x] | POST | `/seguridad/usuarios/sincronizar-entra` | `seguridad.usuarios.sincronizar-entra` | `Seguridad\SincronizacionEntraController` | auth+verified+password.changed; `permission:seguridad.usuarios.crear` |
+| [x] | GET | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.show` | `Seguridad\UsuariosController@show` | auth+verified+password.changed; `permission:seguridad.usuarios.ver-detalle` |
+| [x] | PUT/PATCH | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.update` | `Seguridad\UsuariosController@update` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
+| [x] | DELETE | `/seguridad/usuarios/{usuario}` | `seguridad.usuarios.destroy` | `Seguridad\UsuariosController@destroy` | auth+verified+password.changed; `permission:seguridad.usuarios.eliminar` |
+| [x] | PATCH | `/seguridad/usuarios/{usuario}/cambiar-estado` | `seguridad.usuarios.cambiar-estado` | `Seguridad\UsuariosController@toggleStatus` | auth+verified+password.changed; `permission:seguridad.usuarios.cambiar-estado` |
+| [x] | GET | `/seguridad/usuarios/{usuario}/edit` | `seguridad.usuarios.edit` | `Seguridad\UsuariosController@edit` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
+| [x] | DELETE | `/seguridad/usuarios/{usuario}/eliminar-definitivo` | `seguridad.usuarios.eliminar-definitivo` | `Seguridad\UsuariosController@forceDelete` | auth+verified+password.changed; `permission:seguridad.usuarios.eliminar-definitivo` |
+| [x] | PATCH | `/seguridad/usuarios/{usuario}/restaurar` | `seguridad.usuarios.restaurar` | `Seguridad\UsuariosController@restore` | auth+verified+password.changed; `permission:seguridad.usuarios.restaurar` |
+| [x] | PUT | `/seguridad/usuarios/{usuario}/roles` | `seguridad.usuarios.asignarRoles` | `Seguridad\UsuariosController@asignarRoles` | auth+verified+password.changed; `permission:seguridad.usuarios.editar` |
 
 #### Rutas de firmas de usuarios
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/inventario/firmas-usuarios` | `inventario.firmas-usuarios.index` | `Inventario\FirmaUsuarioController@index` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.ver` |
-| [ ] | POST | `/inventario/firmas-usuarios` | `inventario.firmas-usuarios.store` | `Inventario\FirmaUsuarioController@store` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.crear` |
-| [ ] | GET | `/inventario/firmas-usuarios/buscar-usuarios` | `inventario.firmas-usuarios.buscar-usuarios` | `Inventario\FirmaUsuarioController@buscarUsuarios` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/firmas-usuarios/create` | `inventario.firmas-usuarios.create` | `Inventario\FirmaUsuarioController@create` | auth+verified+password.changed |
-| [ ] | GET | `/inventario/firmas-usuarios/papelera` | `inventario.firmas-usuarios.trashed` | `Inventario\FirmaUsuarioController@trashed` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.ver-papelera` |
-| [ ] | GET | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.show` | `Inventario\FirmaUsuarioController@show` | auth+verified+password.changed |
-| [ ] | PUT/PATCH | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.update` | `Inventario\FirmaUsuarioController@update` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.editar` |
-| [ ] | DELETE | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.destroy` | `Inventario\FirmaUsuarioController@destroy` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.eliminar` |
-| [ ] | PATCH | `/inventario/firmas-usuarios/{firmaUsuario}/cambiar-estado` | `inventario.firmas-usuarios.cambiar-estado` | `Inventario\FirmaUsuarioController@cambiarEstado` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.editar` |
-| [ ] | GET | `/inventario/firmas-usuarios/{firmaUsuario}/edit` | `inventario.firmas-usuarios.edit` | `Inventario\FirmaUsuarioController@edit` | auth+verified+password.changed |
-| [ ] | PATCH | `/inventario/firmas-usuarios/{id}/restaurar` | `inventario.firmas-usuarios.restaurar` | `Inventario\FirmaUsuarioController@restore` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.restaurar` |
+| [x] | GET | `/inventario/firmas-usuarios` | `inventario.firmas-usuarios.index` | `Inventario\FirmaUsuarioController@index` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.ver` |
+| [x] | POST | `/inventario/firmas-usuarios` | `inventario.firmas-usuarios.store` | `Inventario\FirmaUsuarioController@store` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.crear` |
+| [x] | GET | `/inventario/firmas-usuarios/buscar-usuarios` | `inventario.firmas-usuarios.buscar-usuarios` | `Inventario\FirmaUsuarioController@buscarUsuarios` | auth+verified+password.changed |
+| [x] | GET | `/inventario/firmas-usuarios/create` | `inventario.firmas-usuarios.create` | `Inventario\FirmaUsuarioController@create` | auth+verified+password.changed |
+| [x] | GET | `/inventario/firmas-usuarios/papelera` | `inventario.firmas-usuarios.trashed` | `Inventario\FirmaUsuarioController@trashed` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.ver-papelera` |
+| [x] | GET | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.show` | `Inventario\FirmaUsuarioController@show` | auth+verified+password.changed |
+| [x] | PUT/PATCH | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.update` | `Inventario\FirmaUsuarioController@update` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.editar` |
+| [x] | DELETE | `/inventario/firmas-usuarios/{firmaUsuario}` | `inventario.firmas-usuarios.destroy` | `Inventario\FirmaUsuarioController@destroy` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.eliminar` |
+| [x] | PATCH | `/inventario/firmas-usuarios/{firmaUsuario}/cambiar-estado` | `inventario.firmas-usuarios.cambiar-estado` | `Inventario\FirmaUsuarioController@cambiarEstado` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.editar` |
+| [x] | GET | `/inventario/firmas-usuarios/{firmaUsuario}/edit` | `inventario.firmas-usuarios.edit` | `Inventario\FirmaUsuarioController@edit` | auth+verified+password.changed |
+| [x] | PATCH | `/inventario/firmas-usuarios/{id}/restaurar` | `inventario.firmas-usuarios.restaurar` | `Inventario\FirmaUsuarioController@restore` | auth+verified+password.changed; `permission:inventario.firmas-usuarios.restaurar` |
 
 #### Pantallas
 - **Login** (`auth/login`):
@@ -268,17 +269,17 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - Papelera: solo permite restaurar.
 
 #### Reglas de negocio: autenticación y Entra
-- [ ] **Callback de Microsoft**:
+- [x] **Callback de Microsoft**:
   - Si llega `?error`: login con "No se completó el inicio de sesión con Microsoft."
   - Si falla Socialite: "No se pudo validar tu cuenta de Microsoft. Inténtalo de nuevo."
   - `redirect` y `callback` responden 404 si `ENTRA_LOGIN_HABILITADO=false`.
-- [ ] **Normalización de la cuenta (`CuentaEntra`)**:
+- [x] **Normalización de la cuenta (`CuentaEntra`)**:
   - `correo` = `mail`, o el UPN si falta; en minúsculas.
   - `nombreMostrar` = `displayName` sin el sufijo `\s*\([A-Z0-9]+-[A-Z0-9]+\)`, p. ej. "(OSF-PAI)".
   - `documento` = `faxNumber` sin espacios, solo si cumple `^\d{8,12}$`.
   - `habilitada` = `accountEnabled !== false`.
   - Es **cuenta genérica** si `employeeType` está en `ENTRA_TIPOS_CUENTA_GENERICA` o el correo está en `ENTRA_CUENTAS_EXCLUIDAS`.
-- [ ] **Resolución del usuario** (en una transacción):
+- [x] **Resolución del usuario** (en una transacción):
   1. Cuenta deshabilitada: rechazo con "Tu cuenta de Microsoft está deshabilitada. Contacta a TI."
   2. Se busca el usuario, **incluidos los eliminados**, por `entra_object_id` y, si no, por `LOWER(email)`:
      - en papelera: "Tu usuario fue eliminado de Nexus. Contacta a TI.";
@@ -299,29 +300,29 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
      - Sin esa opción: el rol por defecto solo si el usuario no tiene ningún rol.
   7. `area_ad` = `department`. `Area::desdeDepartamento` crea el área si no existe (comparación normalizada; nombre truncado a 150).
   8. En el login se guarda `entra_ultimo_login_at`.
-- [ ] **Jefe del AD**: `GET /me/manager?$select=displayName,mail,userPrincipalName`, timeout 8 s.
+- [x] **Jefe del AD**: `GET /me/manager?$select=displayName,mail,userPrincipalName`, timeout 8 s.
   - 404: limpia `jefe_ad_nombre` y `jefe_ad_correo`.
   - OK: guarda nombre (sin sufijo) y correo en minúsculas, truncados a 150.
   - Otro error: solo log.
-- [ ] Tras el login se marca en sesión `autenticado_con_microsoft=true` y se redirige a `intended(/dashboard)`.
-- [ ] **Login con contraseña** (`FortifyServiceProvider::authenticateUsing`):
+- [x] Tras el login se marca en sesión `autenticado_con_microsoft=true` y se redirige a `intended(/dashboard)`.
+- [x] **Login con contraseña** (`FortifyServiceProvider::authenticateUsing`):
   - Con `ENTRA_LOGIN_HABILITADO`: siempre falla con "Inicia sesión con tu cuenta de Microsoft."
   - Si no: busca por `LOWER(email)` y exige `password` no nulo y `Hash::check` (bcrypt).
-- [ ] Listener del evento `Login`: si el usuario tiene `estado=false`, cierra la sesión y lanza el error "Tu cuenta está inactiva. Contacta al administrador."
-- [ ] **`must_change_password`** (middleware `password.changed`):
+- [x] Listener del evento `Login`: si el usuario tiene `estado=false`, cierra la sesión y lanza el error "Tu cuenta está inactiva. Contacta al administrador."
+- [x] **`must_change_password`** (middleware `password.changed`):
   - Si es true y la sesión no viene de Microsoft, redirige a `password.force-change`. Solo se permiten `password.force-change(.update)` y `logout`.
   - Validación del formulario: `password` required|confirmed|min:8 ("Las contraseñas no coinciden." / "La contraseña debe tener al menos 8 caracteres.").
   - Al guardar: hash, `must_change_password=false`, `password_changed_at=now`, toast "Contraseña actualizada correctamente." y redirige a dashboard.
-- [ ] Fortify:
+- [x] Fortify:
   - `username=email`, `lowercase_usernames=true`, `home=/dashboard`.
   - Features: resetPasswords, emailVerification, twoFactorAuthentication(confirm: true, confirmPassword: true).
   - **Sin registro.**
-- [ ] `Password::defaults()` en producción: mínimo 12 caracteres, mayúsculas y minúsculas, números, símbolos y `uncompromised`. Fuera de producción, las reglas por defecto.
+- [x] `Password::defaults()` en producción: mínimo 12 caracteres, mayúsculas y minúsculas, números, símbolos y `uncompromised`. Fuera de producción, las reglas por defecto.
 
 #### Reglas de negocio: sincronización con Entra (`SincronizadorUsuariosEntra`)
-- [ ] Requiere `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`. Si falta alguno: "Falta configurar la app de Microsoft (…)".
-- [ ] Se ejecuta desde el endpoint (`seguridad.usuarios.crear`, `{simular: required|boolean, forzar: sometimes|boolean}`, responde 200 con el resultado o 422 `{message}`) o desde el comando. Todo va en **una transacción**; en simulación se hace rollback.
-- [ ] **Reglas por cuenta**:
+- [x] Requiere `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`. Si falta alguno: "Falta configurar la app de Microsoft (…)".
+- [x] Se ejecuta desde el endpoint (`seguridad.usuarios.crear`, `{simular: required|boolean, forzar: sometimes|boolean}`, responde 200 con el resultado o 422 `{message}`) o desde el comando. Todo va en **una transacción**; en simulación se hace rollback.
+- [x] **Reglas por cuenta**:
   - `userType=Guest`: se omite ("Invitado externo").
   - Sin `mail`: se omite ("Sin buzón de correo").
   - `accountEnabled=false` y el usuario está activo en Nexus: se desactiva ("Cuenta deshabilitada en Microsoft").
@@ -330,17 +331,17 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
     - se actualiza `name`;
     - se actualiza `email` solo si no lo usa otro usuario;
     - se guarda el jefe desde el `$expand=manager`.
-- [ ] **Clasificación del resultado**, comparando la foto (Nombre, Correo, Área, Jefe, Roles) antes y después:
+- [x] **Clasificación del resultado**, comparando la foto (Nombre, Correo, Área, Jefe, Roles) antes y después:
   - creado: "Con persona · rol Empleado", "cuenta genérica, sin persona", "sin DNI en el AD…", "sin persona (RR.HH. no tiene su DNI)";
   - vinculado: "Vinculado a su persona por DNI";
   - actualizado: "Campo: antes → después · …";
   - sin cambios.
-- [ ] **Ausentes**: los activos con `entra_object_id` que ya no vienen de Graph se desactivan ("Ya no está en Microsoft"). **Nunca se borra a nadie.**
-- [ ] **Tope de seguridad**: si los ausentes superan el 20 % de los activos de Microsoft y no se usa `forzar`, se lanza: "Se desactivarían N de M usuarios que ya no aparecen en Microsoft. Revisa la configuración; si es correcto, usa la opción para forzar."
-- [ ] Respuesta: `{simulado, fecha, totales{creados, vinculados, actualizados, desactivados, omitidos, sin_cambios}, cambios[{accion, nombre, correo, detalle}]}`. Si no es simulación, se guarda `Cache::forever('entra.sincronizacion.ultima', {fecha, totales})`.
+- [x] **Ausentes**: los activos con `entra_object_id` que ya no vienen de Graph se desactivan ("Ya no está en Microsoft"). **Nunca se borra a nadie.**
+- [x] **Tope de seguridad**: si los ausentes superan el 20 % de los activos de Microsoft y no se usa `forzar`, se lanza: "Se desactivarían N de M usuarios que ya no aparecen en Microsoft. Revisa la configuración; si es correcto, usa la opción para forzar."
+- [x] Respuesta: `{simulado, fecha, totales{creados, vinculados, actualizados, desactivados, omitidos, sin_cambios}, cambios[{accion, nombre, correo, detalle}]}`. Si no es simulación, se guarda `Cache::forever('entra.sincronizacion.ultima', {fecha, totales})`.
 
 #### Reglas de negocio: usuarios
-- [ ] Validación al crear:
+- [x] Validación al crear:
   - name: required, máx. 255.
   - email: required, email, máx. 255, unique ("Ya existe un usuario con este correo.").
   - password: required, confirmed, mínimo 8.
@@ -350,33 +351,33 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - nombres: required, máx. 100 ("El nombre de la persona es obligatorio.").
   - apellidos, departamento, ciudad, pais: máx. 100.
   - empresa_id, sede_id, cargo_id: nullable, deben existir.
-- [ ] Al crear (en transacción):
+- [x] Al crear (en transacción):
   - `Persona::updateOrCreate(['correo'=>email])`: **si ya hay una persona con ese correo, se sobrescribe**.
   - Se crea el usuario con `password_changed_at=now` y se hace `syncRoles`.
   - **Bug:** `must_change_password` siempre se guarda en false al crear (la clave está duplicada en el array; verificar).
-- [ ] Al actualizar:
+- [x] Al actualizar:
   - La persona se busca por el correo **anterior** del usuario y se le pone el correo nuevo.
   - La contraseña solo cambia si se envía; en ese caso también `password_changed_at`.
   - Siempre se ejecuta `syncRoles(roles ?? [])`: si no se envían roles, se quitan todos.
   - Toast "Usuario actualizado correctamente."
-- [ ] Cambiar estado: invierte `estado` y fija `actualizado_por`. Toast "Estado actualizado."
-- [ ] Eliminar (soft delete): fija `eliminado_por`. Toast "Usuario enviado a la papelera."
+- [x] Cambiar estado: invierte `estado` y fija `actualizado_por`. Toast "Estado actualizado."
+- [x] Eliminar (soft delete): fija `eliminado_por`. Toast "Usuario enviado a la papelera."
   - **En el backend no hay protección** contra eliminarse a uno mismo ni contra eliminar al Super Administrador.
   - "Solo inactivos" se exige únicamente en la UI (verificar).
-- [ ] Restaurar: limpia `eliminado_por`.
-- [ ] Eliminar definitivo: hace soft delete de la persona vinculada y `forceDelete` del usuario.
-- [ ] `asignarRoles`: `roles.*` integer que exista → `syncRoles`. Toast "Roles actualizados."
-- [ ] El permiso `seguridad.usuarios.cambiar-password` está en el seeder pero **no se usa**.
+- [x] Restaurar: limpia `eliminado_por`.
+- [x] Eliminar definitivo: hace soft delete de la persona vinculada y `forceDelete` del usuario.
+- [x] `asignarRoles`: `roles.*` integer que exista → `syncRoles`. Toast "Roles actualizados."
+- [x] El permiso `seguridad.usuarios.cambiar-password` está en el seeder pero **no se usa**.
 
 #### Reglas de negocio: roles
-- [ ] name: required, máx. 255, unique por `guard_name='web'`. `permissions.*`: integer que exista.
-- [ ] Al crear o editar se hace `syncPermissions`. Toasts "Rol creado exitosamente." / "Rol actualizado exitosamente."
-- [ ] Eliminar es un borrado físico (las FK de Spatie van en cascada). No se valida si el rol tiene usuarios.
-- [ ] En el frontend, `ROLES_PROTEGIDOS = ['Super Admin','super-admin']` **no coincide con el rol real "Super Administrador"**, así que no protege nada (verificar).
-- [ ] **No existe `Gate::before`**: el Super Administrador tiene todos los permisos solo porque el seeder se los asigna.
+- [x] name: required, máx. 255, unique por `guard_name='web'`. `permissions.*`: integer que exista.
+- [x] Al crear o editar se hace `syncPermissions`. Toasts "Rol creado exitosamente." / "Rol actualizado exitosamente."
+- [x] Eliminar es un borrado físico (las FK de Spatie van en cascada). No se valida si el rol tiene usuarios.
+- [x] En el frontend, `ROLES_PROTEGIDOS = ['Super Admin','super-admin']` **no coincide con el rol real "Super Administrador"**, así que no protege nada (verificar).
+- [x] **No existe `Gate::before`**: el Super Administrador tiene todos los permisos solo porque el seeder se los asigna.
 
 #### Reglas de negocio: firmas de usuarios (personal de TI)
-- [ ] Validación al crear:
+- [x] Validación al crear:
   - `user_id`: required, debe existir, **unique entre las firmas no eliminadas**. Mensajes: "Debes seleccionar un usuario." / "Este usuario ya tiene una firma registrada."
   - `firma_base64`: required, regex `^data:image/(png|jpeg|jpg);base64,`. Mensajes: "Debes dibujar la firma." / "La firma no tiene un formato válido."
   - nombre_mostrar: required, máx. 255.
@@ -384,19 +385,19 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - email_contacto: email.
   - notas: máx. 1000.
   - activo: boolean.
-- [ ] Al editar, `firma_base64` es opcional y el unique ignora la propia firma.
-- [ ] Lock de caché `firma-usuario:user:{id}` de 10 s. Si está tomado: "Ya hay un registro de firma en proceso para este usuario."
-- [ ] La imagen se decodifica con base64 estricto y se valida con `getimagesizefromstring` ("La firma no es una imagen válida."). Se guarda en `uploads` como `firmas_usuarios/{slug(nombre)}_{YmdHis}.png`. Al reemplazarla se borra la anterior.
-- [ ] `buscar-usuarios?q=`:
+- [x] Al editar, `firma_base64` es opcional y el unique ignora la propia firma.
+- [x] Lock de caché `firma-usuario:user:{id}` de 10 s. Si está tomado: "Ya hay un registro de firma en proceso para este usuario."
+- [x] La imagen se decodifica con base64 estricto y se valida con `getimagesizefromstring` ("La firma no es una imagen válida."). Se guarda en `uploads` como `firmas_usuarios/{slug(nombre)}_{YmdHis}.png`. Al reemplazarla se borra la anterior.
+- [x] `buscar-usuarios?q=`:
   - Mínimo 2 caracteres. Excluye a quienes ya tienen firma.
   - Busca ILIKE en name, email y documento/nombres/apellidos de la persona.
   - Límite 20.
   - **No tiene permiso propio** (verificar).
-- [ ] cambiarEstado invierte `activo` (requiere el permiso `editar`). Eliminar es soft delete con `eliminado_por`. Restaurar **no revalida** el unique (verificar).
-- [ ] Accessors:
+- [x] cambiarEstado invierte `activo` (requiere el permiso `editar`). Eliminar es soft delete con `eliminado_por`. Restaurar **no revalida** el unique (verificar).
+- [x] Accessors:
   - `url` = `asset('uploads/'+ruta_imagen)`.
   - `nombre_corto`: las dos primeras palabras.
-- [ ] Uso: el PDF del acta toma la firma activa de `acta.creado_por`. Vacaciones toma la firma activa más reciente del aprobador.
+- [x] Uso: el PDF del acta toma la firma activa de `acta.creado_por`. Vacaciones toma la firma activa más reciente del aprobador.
 
 #### Tablas
 `users`, `personas`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `firmas_usuarios`, `areas`, `cargos`, `empresas`, `sedes`, `sessions`, `password_reset_tokens`; caché `entra.sincronizacion.ultima`.
@@ -1067,27 +1068,27 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/software/licencias` | `licencias.index` | `Software\LicenciaController@index` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
-| [ ] | POST | `/software/licencias` | `licencias.store` | `Software\LicenciaController@store` | auth+verified+password.changed; `permission:inventario.licencias.crear` |
-| [ ] | GET | `/software/licencias/papelera` | `licencias.trashed` | `Software\LicenciaController@trashed` | auth+verified+password.changed; `permission:inventario.licencias.ver-papelera` |
-| [ ] | PUT | `/software/licencias/{licencia}` | `licencias.update` | `Software\LicenciaController@update` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
-| [ ] | DELETE | `/software/licencias/{licencia}` | `licencias.destroy` | `Software\LicenciaController@destroy` | auth+verified+password.changed; `permission:inventario.licencias.eliminar` |
-| [ ] | PATCH | `/software/licencias/{licencia}/cambiar-estado` | `licencias.cambiar-estado` | `Software\LicenciaController@toggleStatus` | auth+verified+password.changed; `permission:inventario.licencias.cambiar-estado` |
-| [ ] | GET | `/software/licencias/{licencia}/clave` | `licencias.clave` | `Software\LicenciaController@revelarClave` | auth+verified+password.changed; `permission:inventario.licencias.ver-clave` |
-| [ ] | DELETE | `/software/licencias/{licencia}/eliminar-definitivo` | `licencias.eliminar-definitivo` | `Software\LicenciaController@forceDelete` | auth+verified+password.changed; `permission:inventario.licencias.eliminar-definitivo` |
-| [ ] | GET | `/software/licencias/{licencia}/equipos` | `licencias.equipos` | `Software\LicenciaController@equipos` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
-| [ ] | POST | `/software/licencias/{licencia}/equipos` | `licencias.equipos.asignar` | `Software\LicenciaController@asignarEquipos` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
-| [ ] | GET | `/software/licencias/{licencia}/equipos/candidatos` | `licencias.equipos.candidatos` | `Software\LicenciaController@candidatos` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
-| [ ] | DELETE | `/software/licencias/{licencia}/equipos/{equipo}` | `licencias.equipos.liberar` | `Software\LicenciaController@liberarEquipo` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
-| [ ] | PATCH | `/software/licencias/{licencia}/restaurar` | `licencias.restaurar` | `Software\LicenciaController@restore` | auth+verified+password.changed; `permission:inventario.licencias.restaurar` |
-| [ ] | GET | `/software/{tipo}` | `software.index` | `Software\SoftwareController@index` | auth+verified+password.changed |
-| [ ] | POST | `/software/{tipo}` | `software.store` | `Software\SoftwareController@store` | auth+verified+password.changed |
-| [ ] | GET | `/software/{tipo}/papelera` | `software.trashed` | `Software\SoftwareController@trashed` | auth+verified+password.changed |
-| [ ] | PUT | `/software/{tipo}/{software}` | `software.update` | `Software\SoftwareController@update` | auth+verified+password.changed |
-| [ ] | DELETE | `/software/{tipo}/{software}` | `software.destroy` | `Software\SoftwareController@destroy` | auth+verified+password.changed |
-| [ ] | PATCH | `/software/{tipo}/{software}/cambiar-estado` | `software.cambiar-estado` | `Software\SoftwareController@toggleStatus` | auth+verified+password.changed |
-| [ ] | DELETE | `/software/{tipo}/{software}/eliminar-definitivo` | `software.eliminar-definitivo` | `Software\SoftwareController@forceDelete` | auth+verified+password.changed |
-| [ ] | PATCH | `/software/{tipo}/{software}/restaurar` | `software.restaurar` | `Software\SoftwareController@restore` | auth+verified+password.changed |
+| [x] | GET | `/software/licencias` | `licencias.index` | `Software\LicenciaController@index` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
+| [x] | POST | `/software/licencias` | `licencias.store` | `Software\LicenciaController@store` | auth+verified+password.changed; `permission:inventario.licencias.crear` |
+| [x] | GET | `/software/licencias/papelera` | `licencias.trashed` | `Software\LicenciaController@trashed` | auth+verified+password.changed; `permission:inventario.licencias.ver-papelera` |
+| [x] | PUT | `/software/licencias/{licencia}` | `licencias.update` | `Software\LicenciaController@update` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
+| [x] | DELETE | `/software/licencias/{licencia}` | `licencias.destroy` | `Software\LicenciaController@destroy` | auth+verified+password.changed; `permission:inventario.licencias.eliminar` |
+| [x] | PATCH | `/software/licencias/{licencia}/cambiar-estado` | `licencias.cambiar-estado` | `Software\LicenciaController@toggleStatus` | auth+verified+password.changed; `permission:inventario.licencias.cambiar-estado` |
+| [x] | GET | `/software/licencias/{licencia}/clave` | `licencias.clave` | `Software\LicenciaController@revelarClave` | auth+verified+password.changed; `permission:inventario.licencias.ver-clave` |
+| [x] | DELETE | `/software/licencias/{licencia}/eliminar-definitivo` | `licencias.eliminar-definitivo` | `Software\LicenciaController@forceDelete` | auth+verified+password.changed; `permission:inventario.licencias.eliminar-definitivo` |
+| [x] | GET | `/software/licencias/{licencia}/equipos` | `licencias.equipos` | `Software\LicenciaController@equipos` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
+| [x] | POST | `/software/licencias/{licencia}/equipos` | `licencias.equipos.asignar` | `Software\LicenciaController@asignarEquipos` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
+| [x] | GET | `/software/licencias/{licencia}/equipos/candidatos` | `licencias.equipos.candidatos` | `Software\LicenciaController@candidatos` | auth+verified+password.changed; `permission:inventario.licencias.ver` |
+| [x] | DELETE | `/software/licencias/{licencia}/equipos/{equipo}` | `licencias.equipos.liberar` | `Software\LicenciaController@liberarEquipo` | auth+verified+password.changed; `permission:inventario.licencias.editar` |
+| [x] | PATCH | `/software/licencias/{licencia}/restaurar` | `licencias.restaurar` | `Software\LicenciaController@restore` | auth+verified+password.changed; `permission:inventario.licencias.restaurar` |
+| [x] | GET | `/software/{tipo}` | `software.index` | `Software\SoftwareController@index` | auth+verified+password.changed |
+| [x] | POST | `/software/{tipo}` | `software.store` | `Software\SoftwareController@store` | auth+verified+password.changed |
+| [x] | GET | `/software/{tipo}/papelera` | `software.trashed` | `Software\SoftwareController@trashed` | auth+verified+password.changed |
+| [x] | PUT | `/software/{tipo}/{software}` | `software.update` | `Software\SoftwareController@update` | auth+verified+password.changed |
+| [x] | DELETE | `/software/{tipo}/{software}` | `software.destroy` | `Software\SoftwareController@destroy` | auth+verified+password.changed |
+| [x] | PATCH | `/software/{tipo}/{software}/cambiar-estado` | `software.cambiar-estado` | `Software\SoftwareController@toggleStatus` | auth+verified+password.changed |
+| [x] | DELETE | `/software/{tipo}/{software}/eliminar-definitivo` | `software.eliminar-definitivo` | `Software\SoftwareController@forceDelete` | auth+verified+password.changed |
+| [x] | PATCH | `/software/{tipo}/{software}/restaurar` | `software.restaurar` | `Software\SoftwareController@restore` | auth+verified+password.changed |
 
 #### Pantallas
 - **Software por tipo** (`/software/{tipo}`, con tipo `sistemas-operativos` o `aplicaciones`):
@@ -1107,25 +1108,25 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
 - **Papelera de licencias**.
 
 #### Reglas de negocio
-- [ ] `TipoSoftware`:
+- [x] `TipoSoftware`:
   - Tipos y slugs: `sistema_operativo` (`sistemas-operativos`) y `aplicacion` (`aplicaciones`).
   - **El tipo antivirus ya no existe**: la migración `2026_09_30_160718` lo convirtió en `aplicacion` con `es_antivirus=true`.
     - Fusionó los duplicados.
     - Movió los permisos `inventario.antivirus.*` a `inventario.aplicaciones.*`, junto con sus asignaciones a roles y usuarios.
-- [ ] Permisos de software (`SoftwareController::autorizar`):
+- [x] Permisos de software (`SoftwareController::autorizar`):
   - Se exige `inventario.{slug}.{accion}` para las acciones ver, ver-papelera, crear, editar, cambiar-estado, eliminar, restaurar y eliminar-definitivo. Si falta, 403.
   - Si el registro no es del tipo de la URL, **404**.
   - El tipo sale **siempre de la URL** y no se puede cambiar al actualizar.
-- [ ] `nombre_mostrar` se calcula siempre: `squish(trim(nombre + ' ' + version))`. `version` nula se guarda como `''`.
-- [ ] Unicidad por (tipo, nombre, version, arquitectura), **papelera incluida**. Índice en BD con `NULLS NOT DISTINCT`.
-- [ ] Validación general:
+- [x] `nombre_mostrar` se calcula siempre: `squish(trim(nombre + ' ' + version))`. `version` nula se guarda como `''`.
+- [x] Unicidad por (tipo, nombre, version, arquitectura), **papelera incluida**. Índice en BD con `NULLS NOT DISTINCT`.
+- [x] Validación general:
   - nombre: required, ≤ 100.
   - version: ≤ 50.
   - fabricante: ≤ 100.
   - arquitectura: `x64`, `x86` o `arm64`.
   - descripcion: ≤ 2000.
   - requiere_licencia y estado: booleanos.
-- [ ] Ficha que **solo se valida en Aplicaciones**:
+- [x] Ficha que **solo se valida en Aplicaciones**:
   - es_antivirus.
   - criticidad: `mision_critica`, `alta`, `media`, `baja`.
   - tipo_aplicacion: `monolito_web`, `microservicio_api`, `batch_job`, `movil`, `escritorio`, `saas`.
@@ -1134,8 +1135,8 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
   - infraestructura: `on_premise`, `azure`, `aws`, `gcp`, `hibrido`, `hosting`.
   - mecanismo_despliegue: `kubernetes`, `docker_compose`, `maquina_virtual`, `bare_metal`.
   - repositorio_url: http(s), ≤ 255.
-- [ ] Software a la papelera: solo si está **inactivo y sin instalaciones**. El borrado definitivo se bloquea si tiene licencias o instalaciones (FK RESTRICT). Auditoría con creado_por, actualizado_por y eliminado_por.
-- [ ] Licencias:
+- [x] Software a la papelera: solo si está **inactivo y sin instalaciones**. El borrado definitivo se bloquea si tiene licencias o instalaciones (FK RESTRICT). Auditoría con creado_por, actualizado_por y eliminado_por.
+- [x] Licencias:
   - Tipos: `perpetua`, `suscripcion`, `oem`, `volumen`, `gratuita`. Solo `suscripcion` exige `fecha_vencimiento`.
   - Validación:
     - software_id: existe y no está en la papelera.
@@ -1148,18 +1149,18 @@ Hay **15 módulos funcionales** (incluidos Dashboard, Notificaciones, Settings y
     - moneda: `PEN` o `USD`, obligatoria si hay costo.
     - fecha_vencimiento: ≥ fecha_inicio.
   - Sin costo, se anulan costo y moneda.
-- [ ] Al editar una licencia:
+- [x] Al editar una licencia:
   - No se pueden dejar menos puestos que las instalaciones que la usan ("Hay N equipos usando esta licencia…").
   - **Una clave vacía conserva la actual**. El formulario nunca recibe la clave.
-- [ ] **Clave cifrada** con el cast `encrypted` de Laravel (APP_KEY, AES-256-CBC, payload base64 de JSON `{iv, value, mac, tag}`):
+- [x] **Clave cifrada** con el cast `encrypted` de Laravel (APP_KEY, AES-256-CBC, payload base64 de JSON `{iv, value, mac, tag}`):
   - Está en `$hidden`. El accessor `tiene_clave` indica si hay una guardada.
   - `GET licencias/{id}/clave` (`ver-clave`) devuelve `{clave}` y escribe en el log de auditoría "Clave de licencia consultada" `{licencia_id, usuario_id, ip}`.
-- [ ] **Vigencia** (calculada, no se guarda):
+- [x] **Vigencia** (calculada, no se guarda):
   - `dias_para_vencer` = días desde hoy hasta el vencimiento.
   - Sin fecha: `sin_vencimiento`. Menos de 0: `vencida`. Hasta 30 (`DIAS_POR_VENCER`): `por_vencer`. Más: `vigente`.
   - Textos: "Vence hoy", "Vence en N días", "Venció hace N días".
-- [ ] Licencia a la papelera: solo si está inactiva y sin instalaciones. El borrado definitivo se bloquea si existe alguna fila de `equipo_software` con ella, aunque esté en la papelera.
-- [ ] **Puestos y asignación** (`AsignacionLicencias`):
+- [x] Licencia a la papelera: solo si está inactiva y sin instalaciones. El borrado definitivo se bloquea si existe alguna fila de `equipo_software` con ella, aunque esté en la papelera.
+- [x] **Puestos y asignación** (`AsignacionLicencias`):
   - Cada fila de `equipo_software` con `licencia_id` ocupa 1 puesto.
   - Una licencia es elegible si está activa, no vencida (el día del vencimiento todavía cuenta) y tiene puestos libres.
   - Orden de reparto: la que vence antes, las perpetuas al final, y luego por id. Las instalaciones se toman por id.
@@ -1974,21 +1975,22 @@ Solo lectura: `equipos`, `tipo_activos`, `asignaciones`, `personas`, `tickets`, 
 ---
 
 ### 2.15 Uploads
+> **v2:** no hay un /uploads genérico: cada archivo se entrega por su recurso (evidencias, firmas de actas, firmas de usuarios, adjuntos, formatos) validando el permiso de ese recurso.
 
 #### Rutas
 | | Método | URI | Nombre | Controlador@acción | Middleware / permiso |
 |---|---|---|---|---|---|
-| [ ] | GET | `/uploads/{path}` | `uploads.show` | `UploadController@show` | auth |
+| [x] | GET | `/uploads/{path}` | `uploads.show` | `UploadController@show` | auth |
 
 #### Reglas de negocio
-- [ ] `GET /uploads/{path}` (con `.*`) requiere solo `auth` y sirve archivos del disco `uploads`.
-- [ ] Si el path contiene `..` o el archivo no existe: 404 "Archivo no encontrado".
-- [ ] `firmas/...`:
+- [x] `GET /uploads/{path}` (con `.*`) requiere solo `auth` y sirve archivos del disco `uploads`.
+- [x] Si el path contiene `..` o el archivo no existe: 404 "Archivo no encontrado".
+- [x] `firmas/...`:
   - Se permite con `inventario.actas.ver-todas`.
   - Si no, se busca la `Firma` por `ruta_imagen_firma` y se aplica `ActaPolicy::view` sobre su acta. Si no la puede ver: 403.
-- [ ] `firmas_usuarios/...`: se permite con `inventario.firmas-usuarios.ver` o si el usuario es el dueño de la firma (aunque esté eliminada). Si no: 403.
-- [ ] Cualquier otro path (evidencias, etc.): basta con la sesión.
-- [ ] Respuesta:
+- [x] `firmas_usuarios/...`: se permite con `inventario.firmas-usuarios.ver` o si el usuario es el dueño de la firma (aunque esté eliminada). Si no: 403.
+- [x] Cualquier otro path (evidencias, etc.): basta con la sesión.
+- [x] Respuesta:
   - png, jpeg, gif, webp, bmp y pdf se sirven inline con su Content-Type.
   - El resto, como `application/octet-stream` con `attachment`.
   - Siempre con `Cache-Control: private, max-age=86400` y `X-Content-Type-Options: nosniff`.
