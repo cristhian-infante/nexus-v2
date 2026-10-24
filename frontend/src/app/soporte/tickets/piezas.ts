@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, signal } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -166,7 +166,10 @@ export class AvatarTicket {
         <ul class="space-y-1">
           @for (archivo of archivos(); track $index) {
             <li class="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm">
-              <span class="truncate">{{ archivo.name }} <span class="text-xs text-muted-foreground">· {{ tamano(archivo.size) }}</span></span>
+              @if (vistas()[$index]; as vista) {
+                <img [src]="vista" alt="" class="size-10 shrink-0 rounded object-cover" />
+              }
+              <span class="min-w-0 flex-1 truncate">{{ archivo.name }} <span class="text-xs text-muted-foreground">· {{ tamano(archivo.size) }}</span></span>
               <button type="button" class="text-muted-foreground hover:text-destructive" aria-label="Quitar archivo" (click)="quitar($index)">
                 <ng-icon name="lucideX" size="14" />
               </button>
@@ -186,6 +189,16 @@ export class SelectorAdjuntos {
   readonly error = input<string | undefined>(undefined);
   protected readonly tamano = tamanoLegible;
   protected readonly aceptar = computed(() => (this.limites()?.extensiones ?? []).map((e) => '.' + e).join(','));
+  /** Miniatura de cada imagen elegida o pegada (null para el resto) */
+  protected readonly vistas = computed(() => this.archivos().map((a) => (a.type.startsWith('image/') ? URL.createObjectURL(a) : null)));
+
+  constructor() {
+    // Libera las miniaturas anteriores cuando cambia la lista (o se cierra la pantalla)
+    effect((alLimpiar) => {
+      const urls = this.vistas();
+      alLimpiar(() => urls.forEach((url) => url && URL.revokeObjectURL(url)));
+    });
+  }
 
   agregar(evento: Event): void {
     const entrada = evento.target as HTMLInputElement;

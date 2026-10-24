@@ -391,6 +391,34 @@ export function iniciales(nombre: string | null | undefined): string {
   return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
 }
 
+const EXTENSION_DE_IMAGEN: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+
+/**
+ * Las imágenes pegadas (Ctrl+V de una captura) como archivos para adjuntar. El navegador las llama
+ * siempre "image.png": se renombran "captura-AAAAMMDD-HHMMSS.png" para distinguirlas. Sin imágenes,
+ * vacío (y el texto se pega normal). Si también viene texto (celdas de Excel, párrafos de Word, que
+ * traen además una imagen de lo copiado) se pega el texto y no se adjunta nada.
+ */
+export function imagenesPegadas(portapapeles: Pick<DataTransfer, 'items'> | null, ahora = new Date()): File[] {
+  if (!portapapeles || Array.from(portapapeles.items).some((item) => item.kind === 'string' && item.type === 'text/plain')) {
+    return [];
+  }
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const sello = `${ahora.getFullYear()}${dos(ahora.getMonth() + 1)}${dos(ahora.getDate())}-${dos(ahora.getHours())}${dos(ahora.getMinutes())}${dos(ahora.getSeconds())}`;
+
+  const imagenes = Array.from(portapapeles.items)
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter((archivo): archivo is File => archivo !== null);
+
+  return imagenes.map((imagen, i) => {
+    const extension = EXTENSION_DE_IMAGEN[imagen.type] ?? imagen.type.slice('image/'.length);
+    const numero = imagenes.length > 1 ? `-${i + 1}` : '';
+
+    return new File([imagen], `captura-${sello}${numero}.${extension}`, { type: imagen.type });
+  });
+}
+
 /** Revisa los archivos elegidos con los límites del servidor; devuelve el error o null. */
 export function revisarArchivos(archivos: File[], limites: LimitesAdjuntos): string | null {
   if (archivos.length > limites.maxArchivos) {

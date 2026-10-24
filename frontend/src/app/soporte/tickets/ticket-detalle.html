@@ -210,8 +210,9 @@
                 maxlength="10000"
                 class="w-full"
                 [class.border-amber-300]="esInterno()"
-                [placeholder]="esInterno() ? 'Solo la ve el equipo de TI…' : 'Escribe tu mensaje…'"
+                [placeholder]="esInterno() ? 'Solo la ve el equipo de TI… (puedes pegar capturas con Ctrl+V)' : 'Escribe tu mensaje… (puedes pegar capturas con Ctrl+V)'"
                 [(ngModel)]="cuerpo"
+                (paste)="pegar($event)"
               ></textarea>
               @if (errorComentario('cuerpo')) {
                 <p class="text-sm text-destructive">{{ errorComentario('cuerpo') }}</p>

@@ -143,8 +143,9 @@
               rows="6"
               maxlength="10000"
               class="w-full"
-              placeholder="¿Qué pasa? ¿Desde cuándo? ¿Aparece algún mensaje de error?"
+              placeholder="¿Qué pasa? ¿Desde cuándo? ¿Aparece algún mensaje de error? Puedes pegar capturas con Ctrl+V."
               [(ngModel)]="descripcion"
+              (paste)="pegar($event)"
             ></textarea>
             @if (error('descripcion')) {
               <p class="text-sm text-destructive">{{ error('descripcion') }}</p>

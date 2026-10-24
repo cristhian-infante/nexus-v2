@@ -44,6 +44,7 @@ import {
   errorDeAdjuntos,
   fechaHora,
   haceCuanto,
+  imagenesPegadas,
   parteJson,
   revisarArchivos,
   textoEvento,
@@ -391,6 +392,19 @@ export class TicketDetalle implements OnDestroy {
 
   errorComentario(campo: string): string | undefined {
     return campo === 'adjuntos' ? errorDeAdjuntos(this.erroresComentario()) : this.erroresComentario()[campo];
+  }
+
+  /** Ctrl+V de una captura en el mensaje: la imagen se suma a los adjuntos (el texto se pega normal). */
+  pegar(evento: ClipboardEvent): void {
+    const imagenes = imagenesPegadas(evento.clipboardData);
+    if (imagenes.length === 0) {
+      return;
+    }
+    evento.preventDefault();
+    this.adjuntos.update((actuales) => [...actuales, ...imagenes]);
+    const limites = this.detalle()?.limitesAdjuntos;
+    const error = limites ? revisarArchivos(this.adjuntos(), limites) : null;
+    this.erroresComentario.set(error ? { adjuntos: error } : {});
   }
 
   // ── Auxiliares ─────────────────────────────────────────────────────────────

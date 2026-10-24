@@ -10,7 +10,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { IconoCategoria, SelectorAdjuntos } from './piezas';
-import { ACTUALIZACIONES_SIGA, API_TICKETS, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, parteJson, revisarArchivos } from './tickets.modelo';
+import { ACTUALIZACIONES_SIGA, API_TICKETS, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, imagenesPegadas, parteJson, revisarArchivos } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const PASOS_ATENCION = ['TI recibe tu ticket y lo asigna a un técnico.', 'Te escribimos aquí si necesitamos más datos.', 'Cuando esté resuelto, te pediremos confirmarlo.'];
@@ -81,6 +81,19 @@ export class NuevoTicket implements OnInit {
 
   errorAdjuntos(): string | undefined {
     return errorDeAdjuntos(this.errores());
+  }
+
+  /** Ctrl+V de una captura en la descripción: la imagen se suma a los adjuntos (el texto se pega normal). */
+  pegar(evento: ClipboardEvent): void {
+    const imagenes = imagenesPegadas(evento.clipboardData);
+    if (imagenes.length === 0) {
+      return;
+    }
+    evento.preventDefault();
+    this.adjuntos.update((actuales) => [...actuales, ...imagenes]);
+    const limites = this.opciones()?.limitesAdjuntos;
+    const error = limites ? revisarArchivos(this.adjuntos(), limites) : null;
+    this.errores.update(({ adjuntos: _anterior, ...resto }) => (error ? { ...resto, adjuntos: error } : resto));
   }
 
   async enviar(): Promise<void> {

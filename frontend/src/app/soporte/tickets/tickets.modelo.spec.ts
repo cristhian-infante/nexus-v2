@@ -6,6 +6,7 @@ import {
   errorDeAdjuntos,
   esBusquedaPorNumero,
   iconoCategoria,
+  imagenesPegadas,
   iniciales,
   restante,
   revisarArchivos,
@@ -64,5 +65,25 @@ describe('tickets.modelo', () => {
     expect(esBusquedaPorNumero('TK-00012')).toBe(true);
     expect(esBusquedaPorNumero('sa3')).toBe(true);
     expect(esBusquedaPorNumero('impresora')).toBe(false);
+  });
+
+  it('adjunta las capturas pegadas con un nombre propio, salvo que también venga texto', () => {
+    const imagen = (tipo: string) => ({ kind: 'file', type: tipo, getAsFile: () => new File(['x'], 'image.png', { type: tipo }) });
+    const texto = { kind: 'string', type: 'text/plain', getAsFile: () => null };
+    const portapapeles = (...items: object[]) => ({ items: items as unknown as DataTransferItemList });
+    const ahora = new Date(2026, 9, 24, 9, 5, 7);
+
+    const una = imagenesPegadas(portapapeles(imagen('image/png')), ahora);
+    expect(una.map((a) => a.name)).toEqual(['captura-20261024-090507.png']);
+    expect(una[0].type).toBe('image/png');
+
+    expect(imagenesPegadas(portapapeles(imagen('image/png'), imagen('image/jpeg')), ahora).map((a) => a.name)).toEqual([
+      'captura-20261024-090507-1.png',
+      'captura-20261024-090507-2.jpg',
+    ]);
+    // Celdas de Excel o texto de Word traen también una imagen: se pega el texto, no se adjunta nada
+    expect(imagenesPegadas(portapapeles(texto, imagen('image/png')), ahora)).toEqual([]);
+    expect(imagenesPegadas(portapapeles(texto), ahora)).toEqual([]);
+    expect(imagenesPegadas(null)).toEqual([]);
   });
 });
