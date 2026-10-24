@@ -277,6 +277,7 @@ const migradas: Routes = [
 const pathsMigrados = new Set(migradas.map((ruta) => ruta.path));
 
 export const routes: Routes = [
+  { path: 'ingresar', loadComponent: () => import('./paginas/ingresar/ingresar').then((m) => m.Ingresar), title: 'Ingresar · Nexus' },
   {
     path: '',
     component: Diseno,
