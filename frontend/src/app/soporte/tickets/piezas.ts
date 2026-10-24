@@ -1,4 +1,6 @@
-import { Component, computed, inject, input, model } from '@angular/core';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAppWindow,
@@ -200,16 +202,16 @@ export class SelectorAdjuntos {
 /** Adjuntos de un ticket o comentario: imágenes en miniatura y el resto como enlace (ListaAdjuntos de v1) */
 @Component({
   selector: 'nx-lista-adjuntos',
-  imports: [NgIcon],
+  imports: [NgIcon, HlmButtonImports, HlmDialogImports],
   providers: [provideIcons({ lucideFileText, lucideDownload })],
   template: `
     @if (adjuntos().length > 0) {
       <div class="flex flex-wrap gap-2">
         @for (adjunto of adjuntos(); track adjunto.id) {
           @if (adjunto.esImagen) {
-            <a [href]="url(adjunto)" target="_blank" rel="noopener" class="block overflow-hidden rounded-md border" [title]="adjunto.nombre">
+            <button type="button" class="block overflow-hidden rounded-md border" [title]="adjunto.nombre" (click)="viendo.set(adjunto)">
               <img [src]="url(adjunto)" [alt]="adjunto.nombre" class="h-20 w-28 object-cover" loading="lazy" />
-            </a>
+            </button>
           } @else {
             <a
               [href]="url(adjunto)"
@@ -225,9 +227,27 @@ export class SelectorAdjuntos {
         }
       </div>
     }
+
+    <!-- Visor de imágenes (como el de v1): sin salir del ticket -->
+    <hlm-dialog [state]="viendo() ? 'open' : 'closed'" (closed)="viendo.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-4xl">
+        @if (viendo(); as imagen) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle class="truncate">{{ imagen.nombre }}</h3>
+          </hlm-dialog-header>
+          <img [src]="url(imagen)" [alt]="imagen.nombre" class="max-h-[75vh] w-full rounded-md object-contain" />
+          <hlm-dialog-footer>
+            <a hlmBtn variant="outline" [href]="url(imagen) + '?descargar=true'">
+              <ng-icon name="lucideDownload" size="16" /> Descargar
+            </a>
+          </hlm-dialog-footer>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class ListaAdjuntos {
+  readonly viendo = signal<Adjunto | null>(null);
   readonly ticketId = input.required<number>();
   readonly adjuntos = input<Adjunto[]>([]);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
