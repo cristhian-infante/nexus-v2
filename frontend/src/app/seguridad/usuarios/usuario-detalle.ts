@@ -2,6 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, WritableSignal, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideBriefcase, lucideClock, lucideIdCard, lucideKey, lucideKeyRound, lucideNetwork, lucidePencil, lucideShieldCheck, lucideUserRound } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -17,75 +19,105 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
  */
 @Component({
   selector: 'nx-usuario-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, HlmBadgeImports, HlmButtonImports, HlmInputImports, UsuarioFormulario],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmInputImports, UsuarioFormulario],
+  providers: [provideIcons({ lucideBriefcase, lucideClock, lucideIdCard, lucideKey, lucideKeyRound, lucideNetwork, lucidePencil, lucideShieldCheck, lucideUserRound })],
   template: `
     <a routerLink="/seguridad/usuarios" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Usuarios</span></a>
     @if (noEncontrado()) {
-      <p class="mt-4 rounded-lg border p-6 text-center">El usuario no existe.</p>
+      <div class="mt-4 rounded-xl border bg-card p-10 text-center shadow-xs">
+        <p class="font-semibold">El usuario no existe.</p>
+      </div>
     } @else if (usuario(); as u) {
-      <div class="mt-2 flex flex-col gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex items-center gap-4">
-            <div class="flex size-14 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">{{ iniciales(u.nombre) }}</div>
-            <div>
-              <h1 class="text-2xl font-bold tracking-tight">{{ u.nombre }}</h1>
-              <p class="text-muted-foreground">{{ u.correo ?? 'Sin correo' }}</p>
-              <div class="mt-1 flex flex-wrap gap-1">
-                <span hlmBadge [variant]="u.activo ? 'default' : 'secondary'">{{ u.activo ? 'Activo' : 'Inactivo' }}</span>
-                <span hlmBadge variant="outline">{{ u.microsoft ? 'Vinculado a Microsoft' : 'Aún no entra con Microsoft' }}</span>
-                @for (rol of u.roles; track rol.id) {
-                  <span hlmBadge variant="outline">{{ rol.nombre }}</span>
-                }
+      <div class="mt-4 flex flex-col gap-6">
+        <!-- Cabecera -->
+        <div class="overflow-hidden rounded-2xl border bg-card shadow-xs">
+          <div class="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+            <div class="flex min-w-0 items-center gap-4">
+              <span class="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm">
+                {{ iniciales(u.nombre) }}
+                <span
+                  class="absolute -right-1 -bottom-1 size-4 rounded-full border-2 border-card"
+                  [class]="u.activo ? 'bg-emerald-500' : 'bg-zinc-400'"
+                  [title]="u.activo ? 'Activo' : 'Inactivo'"
+                ></span>
+              </span>
+              <div class="min-w-0">
+                <h1 class="truncate text-xl font-bold tracking-tight md:text-2xl">{{ u.nombre }}</h1>
+                <p class="truncate text-sm text-muted-foreground">{{ u.correo ?? 'Sin correo' }}</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span
+                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    [class]="u.activo ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'"
+                  >
+                    {{ u.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                  <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                    <svg viewBox="0 0 21 21" class="size-3" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
+                    <span>{{ u.microsoft ? 'Vinculado a Microsoft' : 'Aún no entra con Microsoft' }}</span>
+                  </span>
+                  @for (rol of u.roles; track rol.id) {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"><ng-icon name="lucideShieldCheck" size="12" />{{ rol.nombre }}</span>
+                  }
+                </div>
               </div>
             </div>
+            @if (sesion.puede('seguridad.usuarios.editar')) {
+              <button hlmBtn variant="outline" (click)="editando.set(u)"><ng-icon name="lucidePencil" />Editar</button>
+            }
           </div>
-          @if (sesion.puede('seguridad.usuarios.editar')) {
-            <button hlmBtn variant="outline" (click)="editando.set(u)">Editar</button>
-          }
+
+          <!-- Datos clave -->
+          <dl class="grid grid-cols-2 border-t bg-muted/30 text-sm md:grid-cols-4">
+            <div class="border-r border-b p-4 md:border-b-0">
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideClock" size="12" />Último ingreso</dt>
+              <dd class="mt-1 truncate font-medium">{{ u.ultimoLoginMicrosoft ? (u.ultimoLoginMicrosoft | date: 'd MMM yyyy, HH:mm') : 'Nunca' }}</dd>
+            </div>
+            <div class="border-b p-4 md:border-r md:border-b-0">
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideNetwork" size="12" />Área (Microsoft)</dt>
+              <dd class="mt-1 truncate font-medium" [title]="u.areaAd ?? ''">{{ u.areaAd ?? '—' }}</dd>
+            </div>
+            <div class="border-r p-4">
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideUserRound" size="12" />Jefe (Microsoft)</dt>
+              <dd class="mt-1 truncate font-medium" [title]="u.jefeAdCorreo ?? ''">{{ u.jefeAdNombre ?? '—' }}</dd>
+            </div>
+            <div class="p-4">
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideIdCard" size="12" />Documento</dt>
+              <dd class="mt-1 truncate font-medium">{{ u.persona ? (u.persona.tipoDocumento ?? '') + ' ' + (u.persona.numeroDocumento ?? '—') : '—' }}</dd>
+            </div>
+          </dl>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2">
-          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
-            <h2 class="mb-3 font-semibold">Datos de acceso</h2>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-              <dt class="text-muted-foreground">Correo</dt><dd>{{ u.correo ?? '—' }}</dd>
-              <dt class="text-muted-foreground">Correo verificado</dt><dd>{{ u.correoVerificadoEn ? (u.correoVerificadoEn | date: 'dd/MM/yyyy HH:mm') : 'No' }}</dd>
-              <dt class="text-muted-foreground">Último ingreso</dt><dd>{{ u.ultimoLoginMicrosoft ? (u.ultimoLoginMicrosoft | date: 'dd/MM/yyyy HH:mm') : 'Nunca' }}</dd>
-              <dt class="text-muted-foreground">Área (AD)</dt><dd>{{ u.areaAd ?? '—' }}</dd>
-              <dt class="text-muted-foreground">Jefe (AD)</dt><dd>{{ u.jefeAdNombre ?? '—' }}{{ u.jefeAdCorreo ? ' · ' + u.jefeAdCorreo : '' }}</dd>
-            </dl>
-          </section>
-
-          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
-            <h2 class="mb-3 font-semibold">Auditoría</h2>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-              <dt class="text-muted-foreground">Creado</dt>
-              <dd>{{ u.creadoEn ? (u.creadoEn | date: 'dd/MM/yyyy HH:mm') : '—' }} · {{ u.creadoPor ?? 'Sistema' }}</dd>
-              <dt class="text-muted-foreground">Actualizado</dt>
-              <dd>{{ u.actualizadoEn ? (u.actualizadoEn | date: 'dd/MM/yyyy HH:mm') : '—' }} · {{ u.actualizadoPor ?? 'Sistema' }}</dd>
-            </dl>
-          </section>
-
-          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
-            <h2 class="mb-3 font-semibold">Persona</h2>
+        <div class="grid gap-6 lg:grid-cols-2">
+          <section class="rounded-xl border bg-card p-5 text-sm shadow-xs">
+            <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideBriefcase" class="text-muted-foreground" />Datos del colaborador</h2>
             @if (u.persona; as p) {
-              <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-                <dt class="text-muted-foreground">Nombre</dt><dd>{{ p.nombres }} {{ p.apellidos ?? '' }}</dd>
-                <dt class="text-muted-foreground">Documento</dt><dd>{{ p.tipoDocumento ?? '' }} {{ p.numeroDocumento ?? '—' }}</dd>
-                <dt class="text-muted-foreground">Empresa</dt><dd>{{ p.empresa ?? '—' }}</dd>
-                <dt class="text-muted-foreground">Sede</dt><dd>{{ p.sede ?? '—' }}</dd>
-                <dt class="text-muted-foreground">Cargo</dt><dd>{{ p.cargo ?? '—' }}</dd>
-                <dt class="text-muted-foreground">Departamento</dt><dd>{{ p.departamento ?? '—' }}</dd>
-                <dt class="text-muted-foreground">Ubicación</dt><dd>{{ ubicacion(p.ciudad, p.pais) }}</dd>
+              <dl class="grid grid-cols-2 gap-x-6 gap-y-3">
+                <div class="col-span-2"><dt class="text-xs text-muted-foreground">Nombre</dt><dd class="mt-0.5 font-medium">{{ p.nombres }} {{ p.apellidos ?? '' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Empresa</dt><dd class="mt-0.5">{{ p.empresa ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Sede</dt><dd class="mt-0.5">{{ p.sede ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Cargo</dt><dd class="mt-0.5">{{ p.cargo ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Departamento</dt><dd class="mt-0.5">{{ p.departamento ?? '—' }}</dd></div>
+                <div class="col-span-2"><dt class="text-xs text-muted-foreground">Ubicación</dt><dd class="mt-0.5">{{ ubicacion(p.ciudad, p.pais) }}</dd></div>
               </dl>
             } @else {
               <p class="text-muted-foreground">No tiene una persona vinculada.</p>
             }
           </section>
 
+          <section class="rounded-xl border bg-card p-5 text-sm shadow-xs">
+            <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideKeyRound" class="text-muted-foreground" />Acceso y auditoría</h2>
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-3">
+              <div class="col-span-2"><dt class="text-xs text-muted-foreground">Correo</dt><dd class="mt-0.5 truncate">{{ u.correo ?? '—' }}</dd></div>
+              <div><dt class="text-xs text-muted-foreground">Correo verificado</dt><dd class="mt-0.5">{{ u.correoVerificadoEn ? (u.correoVerificadoEn | date: 'dd/MM/yyyy HH:mm') : 'No' }}</dd></div>
+              <div><dt class="text-xs text-muted-foreground">Correo del jefe</dt><dd class="mt-0.5 truncate">{{ u.jefeAdCorreo ?? '—' }}</dd></div>
+              <div><dt class="text-xs text-muted-foreground">Creado</dt><dd class="mt-0.5">{{ u.creadoEn ? (u.creadoEn | date: 'dd/MM/yyyy HH:mm') : '—' }}<span class="block text-xs text-muted-foreground">{{ u.creadoPor ?? 'Sistema' }}</span></dd></div>
+              <div><dt class="text-xs text-muted-foreground">Actualizado</dt><dd class="mt-0.5">{{ u.actualizadoEn ? (u.actualizadoEn | date: 'dd/MM/yyyy HH:mm') : '—' }}<span class="block text-xs text-muted-foreground">{{ u.actualizadoPor ?? 'Sistema' }}</span></dd></div>
+            </dl>
+          </section>
+
           <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <h2 class="font-semibold">Roles</h2>
+              <h2 class="flex items-center gap-2 font-semibold"><ng-icon name="lucideShieldCheck" class="text-muted-foreground" />Roles</h2>
               @if (sesion.puede('seguridad.usuarios.editar') && !editandoRoles()) {
                 <button hlmBtn size="sm" variant="ghost" (click)="editarRoles()">Cambiar roles</button>
               }
@@ -118,9 +150,9 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             }
           </section>
 
-          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm md:col-span-2">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm lg:col-span-2">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <h2 class="font-semibold">Permisos directos</h2>
+              <h2 class="flex items-center gap-2 font-semibold"><ng-icon name="lucideKey" class="text-muted-foreground" />Permisos directos</h2>
               @if (puedeAsignarPermisos() && !editandoPermisos()) {
                 <button hlmBtn size="sm" variant="ghost" (click)="editarPermisos()">Cambiar permisos</button>
               }
@@ -157,7 +189,13 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
 
       <nx-usuario-formulario [usuario]="editando()" (cerrado)="editando.set(null)" (guardado)="alGuardar()" />
     } @else {
-      <p class="mt-4 text-muted-foreground">Cargando...</p>
+      <div class="mt-4 flex flex-col gap-6">
+        <div class="h-48 animate-pulse rounded-2xl bg-muted"></div>
+        <div class="grid gap-6 lg:grid-cols-2">
+          <div class="h-48 animate-pulse rounded-xl bg-muted"></div>
+          <div class="h-48 animate-pulse rounded-xl bg-muted"></div>
+        </div>
+      </div>
     }
   `,
 })
