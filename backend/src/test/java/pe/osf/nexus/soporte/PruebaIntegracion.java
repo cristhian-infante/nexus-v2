@@ -24,9 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Base de las pruebas de integración: base nexus_v2_test (creada por Flyway desde V1), cada
  * prueba en una transacción que se deshace, y tokens de Microsoft de mentira.
  *
- * Un token "prueba~{oid}~{correo en base64url}" se decodifica como un JWT de Entra con esos
- * claims, así que las pruebas pasan por el mismo ConvertidorTokenEntra que en producción. (Un
- * bearer token solo admite caracteres base64url y "-._~+/": por eso el correo va codificado.)
+ * Un token "prueba~{oid}~{correo en base64url}[~{tenant}]" se decodifica como un JWT de Entra con
+ * esos claims, así que las pruebas pasan por el mismo ConvertidorTokenEntra que en producción. Sin
+ * tenant, la cuenta es de la organización de prueba ({@link #TENANT}). (Un bearer token solo admite
+ * caracteres base64url y "-._~+/": por eso el correo va codificado.)
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,6 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @Import(PruebaIntegracion.TokensDePrueba.class)
 public abstract class PruebaIntegracion {
+
+    /** La organización de las pruebas (nexus.entra.tenant en application-test.yml) */
+    public static final String TENANT = "tenant-de-prueba";
 
     @Autowired
     protected MockMvc mvc;
@@ -79,7 +83,7 @@ public abstract class PruebaIntegracion {
         JwtDecoder decodificadorDePrueba() {
             return valor -> {
                 String[] partes = valor.split("~", -1);
-                if (partes.length != 3 || !partes[0].equals("prueba")) {
+                if (partes.length < 3 || partes.length > 4 || !partes[0].equals("prueba")) {
                     throw new BadJwtException("Token de prueba inválido");
                 }
 
@@ -89,6 +93,7 @@ public abstract class PruebaIntegracion {
                     claims.put("oid", partes[1]);
                 }
                 claims.put("preferred_username", new String(Base64.getUrlDecoder().decode(partes[2]), StandardCharsets.UTF_8));
+                claims.put("tid", partes.length == 4 ? partes[3] : TENANT);
 
                 return new Jwt(valor, Instant.now(), Instant.now().plusSeconds(3600), Map.of("alg", "none"), claims);
             };

@@ -37,6 +37,9 @@ public class Actas {
 
     private static final Pattern FIRMA = Pattern.compile("^data:image/(png|jpeg|jpg);base64,");
 
+    /** Tope de la firma (la del lienzo pesa decenas de KB): 2 MB, como las firmas de usuarios */
+    private static final int MAXIMO_BYTES_FIRMA = 2 * 1024 * 1024;
+
     private final JdbcTemplate bd;
     private final JsonMapper json;
     private final CodigoActa codigos;
@@ -133,8 +136,9 @@ public class Actas {
         }
         byte[] imagen = decodificarFirma(firmaBase64);
 
-        String ruta = "firmas/%s_%s.png".formatted(acta.codigo(),
-                LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        boolean esPng = (imagen[0] & 0xFF) == 0x89;
+        String ruta = "firmas/%s_%s.%s".formatted(acta.codigo(),
+                LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")), esPng ? "png" : "jpg");
         Long usuario = UsuarioActual.id();
 
         bd.update("""
@@ -276,6 +280,10 @@ public class Actas {
     private static byte[] decodificarFirma(String firmaBase64) {
         if (firmaBase64 == null || !FIRMA.matcher(firmaBase64).find()) {
             throw new ErrorDeValidacion("firma", "La firma es obligatoria.");
+        }
+        // Antes de decodificar: base64 ocupa 4/3 de los bytes
+        if (firmaBase64.length() > MAXIMO_BYTES_FIRMA / 3 * 4 + 64) {
+            throw new ErrorDeValidacion("firma", "La firma no debe pesar más de 2 MB.");
         }
 
         try {

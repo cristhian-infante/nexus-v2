@@ -3,7 +3,8 @@ package pe.osf.nexus.seguridad.servicio;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Optional;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.stereotype.Component;
@@ -15,20 +16,46 @@ import pe.osf.nexus.seguridad.dominio.UsuarioRepository;
  * Reconoce al usuario de Nexus que corresponde a una cuenta de Microsoft (como el login de v1):
  * por su Object ID ({@code oid}) y, si aún no lo tiene guardado, por su correo. Lo usan el login
  * con sesión (como v1) y los pedidos con token.
+ *
+ * <p>Con MICROSOFT_TENANT_ID configurado solo entran cuentas de esa organización (claim {@code tid}).
+ * Sin él no se sabe de qué organización viene la cuenta, así que no se vincula a nadie por correo:
+ * otra organización podría tener una cuenta con el mismo correo.
  */
+@Slf4j
 @Component
-@RequiredArgsConstructor
 public class ReconocedorDeUsuario {
 
+    private static final String SIN_USUARIO = "Tu cuenta de Microsoft no tiene un usuario en Nexus. Contacta a TI.";
+
     private final UsuarioRepository usuarios;
+    /** El tenant de la organización en minúsculas; vacío si no está configurado o es uno genérico ("common") */
+    private final String tenant;
+
+    public ReconocedorDeUsuario(UsuarioRepository usuarios, @Value("${nexus.entra.tenant:}") String tenant) {
+        this.usuarios = usuarios;
+        this.tenant = tenantPropio(tenant);
+        if (this.tenant.isEmpty()) {
+            log.warn("MICROSOFT_TENANT_ID no está configurado: se acepta cualquier organización y no se vincula a nadie por correo.");
+        }
+    }
 
     @Transactional
-    public UsuarioAutenticado reconocer(String objectId, String correo) {
+    public UsuarioAutenticado reconocer(String objectId, String correo, String tenantDeLaCuenta) {
+        if (!tenant.isEmpty() && !tenant.equalsIgnoreCase(tenantDeLaCuenta == null ? "" : tenantDeLaCuenta.trim())) {
+            throw new BadCredentialsException("Tu cuenta de Microsoft no pertenece a la organización. Entra con tu correo de la empresa.");
+        }
         String correoNormalizado = correo == null ? null : correo.trim().toLowerCase(Locale.ROOT);
+        boolean vincularPorCorreo = !tenant.isEmpty() && correoNormalizado != null;
 
         Usuario usuario = (objectId != null ? usuarios.findByEntraObjectId(objectId) : Optional.<Usuario>empty())
-                .or(() -> correoNormalizado != null ? usuarios.findFirstByCorreoIgnoreCase(correoNormalizado) : Optional.empty())
-                .orElseThrow(() -> new BadCredentialsException("Tu cuenta de Microsoft no tiene un usuario en Nexus. Contacta a TI."));
+                .or(() -> vincularPorCorreo ? usuarios.findFirstByCorreoIgnoreCase(correoNormalizado) : Optional.empty())
+                .orElseThrow(() -> new BadCredentialsException(SIN_USUARIO));
+
+        // Por correo solo se toma un usuario que aún no tiene cuenta de Microsoft: uno ya vinculado a otra no se reasigna
+        if (usuario.getEntraObjectId() != null && !usuario.getEntraObjectId().equals(objectId)) {
+            log.warn("Ingreso rechazado: el correo {} ya está vinculado a otra cuenta de Microsoft.", correoNormalizado);
+            throw new BadCredentialsException(SIN_USUARIO);
+        }
 
         if (!usuario.isActivo()) {
             throw new DisabledException("Tu cuenta está inactiva. Contacta al administrador.");
@@ -47,6 +74,16 @@ public class ReconocedorDeUsuario {
     public UsuarioAutenticado recargar(long usuarioId) {
         return cargar(usuarios.findById(usuarioId).filter(Usuario::isActivo)
                 .orElseThrow(() -> new DisabledException("Tu cuenta está inactiva. Contacta al administrador.")));
+    }
+
+    /** El tenant propio: vacío si no hay uno o es uno genérico de Microsoft. */
+    static String tenantPropio(String tenant) {
+        String valor = tenant == null ? "" : tenant.trim().toLowerCase(Locale.ROOT);
+
+        return switch (valor) {
+            case "common", "organizations", "consumers" -> "";
+            default -> valor;
+        };
     }
 
     private UsuarioAutenticado cargar(Usuario usuario) {

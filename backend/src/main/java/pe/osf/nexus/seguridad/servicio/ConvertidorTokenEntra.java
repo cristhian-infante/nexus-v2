@@ -21,7 +21,7 @@ public class ConvertidorTokenEntra implements Converter<Jwt, AbstractAuthenticat
     @Override
     public AbstractAuthenticationToken convert(Jwt token) {
         String correo = token.getClaimAsString("email") != null ? token.getClaimAsString("email") : token.getClaimAsString("preferred_username");
-        var usuario = reconocedor.reconocer(token.getClaimAsString("oid"), correo);
+        var usuario = reconocedor.reconocer(token.getClaimAsString("oid"), correo, token.getClaimAsString("tid"));
 
         var autenticacion = new JwtAuthenticationToken(token, usuario.permisos().stream().map(SimpleGrantedAuthority::new).toList(),
                 String.valueOf(usuario.id()));

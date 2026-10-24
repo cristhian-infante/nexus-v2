@@ -31,7 +31,7 @@ public class ServicioCuentaMicrosoft implements OAuth2UserService<OidcUserReques
         String correo = cuenta.getEmail() != null ? cuenta.getEmail() : cuenta.getPreferredUsername();
 
         try {
-            var usuario = reconocedor.reconocer(cuenta.getClaimAsString("oid"), correo);
+            var usuario = reconocedor.reconocer(cuenta.getClaimAsString("oid"), correo, cuenta.getClaimAsString("tid"));
             // Rol por defecto (Empleado) o roles desde los grupos de Entra, como v1; nunca bloquea el ingreso
             roles.aplicarAlIngresar(usuario.id(), cuenta.getClaimAsStringList("groups"), cuenta.getClaimAsStringList("roles"));
 

@@ -81,6 +81,19 @@ public class Eventos {
                 "ticket", datos));
     }
 
+    /**
+     * Cierra las conexiones de un usuario: cambiaron sus permisos o quedó inactivo. Si sigue con
+     * sesión, el navegador vuelve a conectarse y llega con los permisos de ahora.
+     */
+    public void cerrarDe(long usuarioId) {
+        for (var conexion : conexiones) {
+            if (conexion.usuarioId() == usuarioId) {
+                conexiones.remove(conexion);
+                conexion.emisor().complete();
+            }
+        }
+    }
+
     /** Conexiones abiertas (para pruebas y diagnóstico). */
     public int abiertas() {
         return conexiones.size();

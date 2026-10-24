@@ -1,15 +1,31 @@
 package pe.osf.nexus.seguridad;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.persistence.EntityManager;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import pe.osf.nexus.seguridad.dominio.Usuario;
+import pe.osf.nexus.seguridad.servicio.ReconocedorDeUsuario;
+import pe.osf.nexus.seguridad.servicio.UsuarioMicrosoft;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 class AutenticacionTest extends PruebaIntegracion {
+
+    @Autowired
+    ReconocedorDeUsuario reconocedor;
+
+    @Autowired
+    EntityManager jpa;
 
     long anaId;
 
@@ -57,6 +73,62 @@ class AutenticacionTest extends PruebaIntegracion {
 
         bd.update("UPDATE users SET estado = false WHERE id = ?", anaId);
         mvc.perform(get("/api/yo").header("Authorization", token("oid-ana", "ana.paz@osf.pe"))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void noEntraUnaCuentaDeOtraOrganizacionAunqueTengaElMismoCorreo() throws Exception {
+        bd.update("UPDATE users SET entra_object_id = NULL WHERE id = ?", anaId);
+
+        mvc.perform(get("/api/yo").header("Authorization", token("oid-ajeno", "ana.paz@osf.pe") + "~otro-tenant"))
+                .andExpect(status().isUnauthorized());
+        org.assertj.core.api.Assertions.assertThat(
+                bd.queryForObject("SELECT entra_object_id FROM users WHERE id = ?", String.class, anaId)).isNull();
+    }
+
+    @Test
+    void porCorreoNoSeTomaUnUsuarioQueYaEstaVinculadoAOtraCuentaDeMicrosoft() throws Exception {
+        mvc.perform(get("/api/yo").header("Authorization", token("oid-distinto", "ana.paz@osf.pe")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void conSesionQuitarleUnRolRigeEnSuSiguientePedidoSinVolverAEntrar() throws Exception {
+        var sesion = sesionDeAna();
+        mvc.perform(get("/api/inventario/equipos").with(authentication(sesion))).andExpect(status().isOk());
+
+        bd.update("DELETE FROM model_has_roles WHERE model_type = ? AND model_id = ?", Usuario.MODELO_V1, anaId);
+
+        mvc.perform(get("/api/inventario/equipos").with(authentication(sesion))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void conSesionAlDesactivarloPierdeElAccesoEnSuSiguientePedido() throws Exception {
+        var sesion = sesionDeAna();
+        mvc.perform(get("/api/yo").with(authentication(sesion))).andExpect(status().isOk());
+
+        bd.update("UPDATE users SET estado = false WHERE id = ?", anaId);
+        // Cada pedido real lee al usuario de nuevo; aquí todos comparten la transacción de la prueba
+        jpa.clear();
+
+        mvc.perform(get("/api/yo").with(authentication(sesion))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void elCsrfSoloSeSaltaConTokenBearerYNoConCualquierEncabezadoAuthorization() throws Exception {
+        mvc.perform(post("/api/salir").header("Authorization", "Basic eDp4")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void laDocumentacionDeLaApiPideSesion() throws Exception {
+        mvc.perform(get("/api/docs")).andExpect(status().isUnauthorized());
+    }
+
+    /** Ana con sesión (login con Microsoft), con los permisos que tenía al entrar. */
+    private OAuth2AuthenticationToken sesionDeAna() {
+        var idToken = OidcIdToken.withTokenValue("token-de-sesion").claim("sub", "oid-ana").claim("oid", "oid-ana").build();
+        var cuenta = new UsuarioMicrosoft(new DefaultOidcUser(List.of(), idToken, "oid"), reconocedor.recargar(anaId));
+
+        return new OAuth2AuthenticationToken(cuenta, cuenta.getAuthorities(), "microsoft");
     }
 
     @Test
