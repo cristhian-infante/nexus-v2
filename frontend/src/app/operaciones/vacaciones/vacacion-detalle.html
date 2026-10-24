@@ -1,73 +1,161 @@
-<a [routerLink]="sesion.puede('operaciones.vacaciones.ver') ? '/operaciones/vacaciones' : '/operaciones/vacaciones/mias'" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Vacaciones</a>
+<a [routerLink]="sesion.puede('operaciones.vacaciones.ver') ? '/operaciones/vacaciones' : '/operaciones/vacaciones/mias'" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden mb-4"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Vacaciones</a>
 
 @if (error(); as e) {
-  <p class="mt-4 rounded-lg border p-6 text-center">{{ e }}</p>
+  <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
+    <p class="font-semibold">{{ e }}</p>
+  </div>
 } @else if (detalle(); as d) {
-  <div class="mt-1 flex flex-col gap-4">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <div class="flex flex-wrap items-center gap-3">
-          <h1 class="text-2xl font-bold tracking-tight">Vacaciones <span class="font-mono">{{ d.vacacion.codigo }}</span></h1>
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="clases[d.vacacion.estado]">{{ d.vacacion.estadoEtiqueta }}</span>
+  <div class="flex flex-col gap-6">
+    <!-- Cabecera -->
+    <div class="rounded-2xl border bg-card p-5 shadow-xs md:p-6">
+      <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div class="flex min-w-0 items-start gap-4">
+          <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <ng-icon name="lucidePalmtree" size="26" />
+          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold tracking-wider text-primary uppercase">Vacaciones</p>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="font-mono text-xl font-bold tracking-tight md:text-2xl">{{ d.vacacion.codigo }}</h1>
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="clases[d.vacacion.estado]">{{ d.vacacion.estadoEtiqueta }}</span>
+            </div>
+            <p class="mt-0.5 text-sm text-muted-foreground">{{ d.descripcionEstado }}</p>
+          </div>
         </div>
-        <p class="text-muted-foreground">{{ d.descripcionEstado }}</p>
+        <div class="flex flex-wrap gap-2">
+          @if (puedeSubir()) {
+            <button hlmBtn [disabled]="ocupado()" (click)="selectorFormato.click()">
+              <ng-icon name="lucideUpload" />
+              {{ ocupado() ? 'Subiendo...' : d.vacacion.tieneFormato ? 'Volver a subir formato' : esMia() ? 'Subir mi formato' : 'Subir formato' }}
+            </button>
+            <input #selectorFormato type="file" class="hidden" accept=".xlsx,.xls" (change)="subirFormato($any($event.target))" />
+          }
+          @if (puedeEditar() && estado() === 'por_revisar') {
+            <button hlmBtn (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar</button>
+            <button hlmBtn variant="outline" (click)="abrir('observar')"><ng-icon name="lucideMessageSquareWarning" />Observar</button>
+          }
+          @if (anulable()) {
+            <button hlmBtn variant="outline" (click)="abrir('fechas')"><ng-icon name="lucideCalendarRange" />Cambiar fechas</button>
+          }
+          @if (puedeEditar() && estado() === 'gozado') {
+            <button hlmBtn variant="outline" (click)="liquidar()"><ng-icon name="lucideBadgeCheck" />Liquidar</button>
+          }
+          @if (puedeEditar() && estado() === 'pendiente') {
+            <button hlmBtn variant="outline" (click)="negras()"><ng-icon name="lucideBanknote" />Negras</button>
+          }
+          @if (anulable()) {
+            <button hlmBtn variant="ghost" class="text-destructive hover:text-destructive" (click)="abrir('anular')"><ng-icon name="lucideBan" />Anular</button>
+          }
+        </div>
       </div>
-      <div class="flex flex-wrap gap-2">
-        @if (puedeSubir()) {
-          <label hlmBtn class="cursor-pointer">
-            {{ d.vacacion.tieneFormato ? 'Volver a subir formato' : 'Subir mi formato' }}
-            <input type="file" class="hidden" accept=".xlsx,.xls" (change)="subirFormato($any($event.target))" />
-          </label>
-        }
-        @if (puedeEditar() && estado() === 'por_revisar') {
-          <button hlmBtn (click)="abrir('aprobar')">Aprobar</button>
-          <button hlmBtn variant="outline" (click)="abrir('observar')">Observar</button>
-        }
-        @if (anulable()) {
-          <button hlmBtn variant="outline" (click)="abrir('fechas')">Cambiar fechas</button>
-          <button hlmBtn variant="ghost" class="text-destructive" (click)="abrir('anular')">Anular</button>
-        }
-        @if (puedeEditar() && estado() === 'gozado') {
-          <button hlmBtn variant="outline" (click)="liquidar()">Liquidar</button>
-        }
-        @if (puedeEditar() && estado() === 'pendiente') {
-          <button hlmBtn variant="outline" (click)="negras()">Negras</button>
-        }
-      </div>
+
+      <!-- Recorrido de las vacaciones -->
+      @if (pasoActual() >= 0) {
+        <ol class="mt-6 flex w-full items-center overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Recorrido">
+          @for (paso of pasos; track paso.estado; let i = $index; let ultimo = $last) {
+            @let hecho = i < pasoActual();
+            @let enCurso = i === pasoActual();
+            <li class="flex items-center" [class.flex-1]="!ultimo">
+              <div class="flex flex-col items-center gap-1.5">
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold"
+                  [class]="hecho ? 'border-primary bg-primary text-primary-foreground' : enCurso ? 'border-primary bg-background text-primary ring-4 ring-primary/15' : 'border-muted-foreground/25 text-muted-foreground'"
+                >
+                  @if (hecho) {
+                    <ng-icon name="lucideCheck" size="14" />
+                  } @else {
+                    {{ i + 1 }}
+                  }
+                </span>
+                <span class="text-center text-[11px] font-medium whitespace-nowrap" [class]="enCurso ? 'text-foreground' : 'text-muted-foreground'">{{ paso.etiqueta }}</span>
+              </div>
+              @if (!ultimo) {
+                <span class="mx-2 mb-5 h-0.5 min-w-4 flex-1 rounded-full" [class]="hecho ? 'bg-primary' : 'bg-muted'"></span>
+              }
+            </li>
+          }
+        </ol>
+      }
     </div>
 
-    @if (d.motivo && (estado() === 'creado' || estado() === 'anulado')) {
-      <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        {{ estado() === 'anulado' ? 'Motivo de la anulación' : 'Observación' }}: {{ d.motivo }}
+    @if (errores()['archivo'] && !dialogo()) {
+      <p class="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+        <ng-icon name="lucideBan" class="mt-0.5 shrink-0" />
+        <span><strong>No se subió el formato:</strong> {{ errores()['archivo'] }}</span>
       </p>
     }
 
-    <div class="grid gap-4 md:grid-cols-2">
-      <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
-        <h2 class="mb-2 font-semibold">Colaborador</h2>
-        <p class="font-medium">{{ d.vacacion.colaborador }}</p>
-        <p class="text-muted-foreground">{{ d.cargo ?? 'Sin cargo' }} · {{ d.empresa ?? 'Sin empresa' }}</p>
-        <p class="mt-2">Del <strong>{{ d.vacacion.fechaInicio | date: 'dd/MM/yyyy' }}</strong> al <strong>{{ d.vacacion.fechaFin | date: 'dd/MM/yyyy' }}</strong> · {{ d.vacacion.dias }} días</p>
-        @if (d.vacacion.observaciones) {
-          <p class="mt-2 text-muted-foreground">{{ d.vacacion.observaciones }}</p>
-        }
-        <p class="mt-2 text-xs text-muted-foreground">Registrado por {{ d.vacacion.registradoPor ?? '—' }}</p>
+    @if (d.motivo && (estado() === 'creado' || estado() === 'anulado')) {
+      <p class="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <ng-icon name="lucideMessageSquareWarning" class="mt-0.5 shrink-0" />
+        <span><strong>{{ estado() === 'anulado' ? 'Motivo de la anulación' : 'Observación de TI' }}:</strong> {{ d.motivo }}</span>
+      </p>
+    }
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <!-- Colaborador -->
+      <section class="rounded-xl border bg-card p-5 shadow-xs">
+        <h2 class="mb-4 font-semibold">Colaborador</h2>
+        <div class="flex items-center gap-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ iniciales(d.vacacion.colaborador) }}</span>
+          <div class="min-w-0 text-sm">
+            <p class="truncate font-semibold">{{ d.vacacion.colaborador }}</p>
+            <p class="truncate text-muted-foreground">{{ d.cargo ?? 'Sin cargo' }}</p>
+            <p class="truncate text-xs text-muted-foreground">{{ d.empresa ?? 'Sin empresa' }}{{ d.vacacion.documento ? ' · DNI ' + d.vacacion.documento : '' }}</p>
+          </div>
+        </div>
+        <p class="mt-4 border-t pt-3 text-xs text-muted-foreground">Registrado por {{ d.vacacion.registradoPor ?? '—' }}</p>
       </section>
-      <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
-        <h2 class="mb-2 font-semibold">Formato</h2>
+
+      <!-- Fechas -->
+      <section class="rounded-xl border bg-card p-5 shadow-xs">
+        <h2 class="mb-4 font-semibold">Fechas</h2>
+        <div class="flex items-stretch gap-3">
+          <div class="flex-1 rounded-lg bg-muted/50 p-3 text-center">
+            <p class="text-xs text-muted-foreground">Desde</p>
+            <p class="mt-1 text-lg font-bold tabular-nums">{{ d.vacacion.fechaInicio | date: 'dd MMM' }}</p>
+            <p class="text-xs text-muted-foreground capitalize">{{ d.vacacion.fechaInicio | date: 'EEEE, yyyy' }}</p>
+          </div>
+          <div class="grid place-items-center text-muted-foreground"><ng-icon name="lucideArrowRight" /></div>
+          <div class="flex-1 rounded-lg bg-muted/50 p-3 text-center">
+            <p class="text-xs text-muted-foreground">Hasta</p>
+            <p class="mt-1 text-lg font-bold tabular-nums">{{ d.vacacion.fechaFin | date: 'dd MMM' }}</p>
+            <p class="text-xs text-muted-foreground capitalize">{{ d.vacacion.fechaFin | date: 'EEEE, yyyy' }}</p>
+          </div>
+        </div>
+        <p class="mt-3 text-center text-sm"><span class="text-2xl font-bold tabular-nums">{{ d.vacacion.dias }}</span> {{ d.vacacion.dias === 1 ? 'día' : 'días' }}</p>
+        @if (d.vacacion.observaciones) {
+          <p class="mt-3 border-t pt-3 text-sm text-muted-foreground">{{ d.vacacion.observaciones }}</p>
+        }
+      </section>
+
+      <!-- Formato -->
+      <section class="rounded-xl border bg-card p-5 shadow-xs">
+        <h2 class="mb-4 font-semibold">Formato en Excel</h2>
         @if (d.vacacion.tieneFormato) {
-          <p>{{ d.formatoNombre ?? 'Formato' }} · subido el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <div class="flex items-center gap-3 rounded-lg border p-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><ng-icon name="lucideFileSpreadsheet" size="20" /></span>
+            <div class="min-w-0 text-sm">
+              <p class="truncate font-medium">{{ d.formatoNombre ?? 'Formato' }}</p>
+              <p class="text-xs text-muted-foreground">Subido el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+            </div>
+          </div>
           @if (d.vacacion.firmado) {
-            <p class="text-emerald-700 dark:text-emerald-400">Firmado por {{ d.firmadoPor ?? '—' }} el {{ d.firmadoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+            <p class="mt-3 flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+              <ng-icon name="lucideBadgeCheck" />Firmado por {{ d.firmadoPor ?? '—' }} el {{ d.firmadoAt | date: 'dd/MM/yyyy HH:mm' }}
+            </p>
           }
-          <div class="mt-2 flex flex-wrap gap-2">
-            <a hlmBtn size="sm" variant="outline" [href]="url()">{{ d.vacacion.firmado ? 'Descargar firmado' : 'Descargar formato' }}</a>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a hlmBtn size="sm" variant="outline" [href]="url()"><ng-icon name="lucideDownload" />{{ d.vacacion.firmado ? 'Descargar firmado' : 'Descargar formato' }}</a>
             @if (d.vacacion.firmado) {
               <a hlmBtn size="sm" variant="ghost" [href]="url(true)">Descargar original</a>
             }
           </div>
         } @else {
-          <p class="text-muted-foreground">El colaborador aún no sube su formato.</p>
+          <div class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            <ng-icon name="lucideFileSpreadsheet" size="26" class="opacity-50" />
+            {{ d.esMia ? 'Sube tu formato en Excel para que TI lo revise.' : 'El colaborador aún no sube su formato.' }}
+          </div>
         }
       </section>
     </div>
@@ -92,11 +180,25 @@
         @case ('fechas') {
           <hlm-dialog-header><h3 hlmDialogTitle>Cambiar fechas</h3></hlm-dialog-header>
           <div class="grid grid-cols-2 gap-3">
-            <input hlmInput type="date" [(ngModel)]="fechaInicio" />
-            <input hlmInput type="date" [(ngModel)]="fechaFin" />
+            <div class="space-y-1.5">
+              <label hlmLabel for="vacacion-inicio">Desde</label>
+              <input hlmInput id="vacacion-inicio" type="date" class="w-full" [(ngModel)]="fechaInicio" />
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="vacacion-fin">Hasta</label>
+              <input hlmInput id="vacacion-fin" type="date" class="w-full" [(ngModel)]="fechaFin" />
+            </div>
           </div>
-          @if (errores()['fechaInicio'] || errores()['fechaFin']) { <p class="text-sm text-destructive">{{ errores()['fechaInicio'] ?? errores()['fechaFin'] }}</p> }
-          <textarea hlmTextarea rows="2" maxlength="500" placeholder="Observaciones" [(ngModel)]="observaciones"></textarea>
+          @if (errores()['fechaInicio'] || errores()['fechaFin']) {
+            <p class="text-sm text-destructive">{{ errores()['fechaInicio'] ?? errores()['fechaFin'] }}</p>
+          } @else if (resumenPeriodo(fechaInicio, fechaFin); as p) {
+            <p class="text-sm" [class]="p.excede ? 'text-destructive' : 'text-muted-foreground'">{{ p.texto }}</p>
+          }
+          <div class="space-y-1.5">
+            <label hlmLabel for="vacacion-observaciones">Observaciones (opcional)</label>
+            <textarea hlmTextarea id="vacacion-observaciones" rows="2" maxlength="500" class="w-full" [(ngModel)]="observaciones"></textarea>
+            @if (errores()['observaciones']) { <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p> }
+          </div>
           <hlm-dialog-footer>
             <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
             <button hlmBtn [disabled]="ocupado()" (click)="cambiarFechas()">Guardar</button>
@@ -107,7 +209,10 @@
             <h3 hlmDialogTitle>{{ dialogo() === 'observar' ? 'Observar formato' : 'Anular vacaciones' }}</h3>
             <p hlmDialogDescription>{{ dialogo() === 'observar' ? 'El colaborador verá la observación y volverá a subir su formato.' : 'El colaborador recibirá el aviso.' }}</p>
           </hlm-dialog-header>
-          <textarea hlmTextarea rows="3" maxlength="1000" placeholder="Motivo" [(ngModel)]="motivo"></textarea>
+          <div class="space-y-1.5">
+            <label hlmLabel for="vacacion-motivo">Motivo</label>
+            <textarea hlmTextarea id="vacacion-motivo" rows="3" maxlength="1000" class="w-full" [(ngModel)]="motivo"></textarea>
+          </div>
           @if (errores()['motivo']) { <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p> }
           <hlm-dialog-footer>
             <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
@@ -120,5 +225,12 @@
     </hlm-dialog-content>
   </hlm-dialog>
 } @else {
-  <p class="mt-4 text-muted-foreground">Cargando...</p>
+  <div class="flex flex-col gap-6">
+    <div class="h-44 animate-pulse rounded-2xl bg-muted"></div>
+    <div class="grid gap-6 lg:grid-cols-3">
+      <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
+      <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
+      <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
+    </div>
+  </div>
 }

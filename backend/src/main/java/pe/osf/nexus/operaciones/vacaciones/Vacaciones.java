@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -86,7 +87,7 @@ public class Vacaciones {
         } else if (!Boolean.TRUE.equals(bd.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.estado AND u.deleted_at IS NULL AND u.id = ANY (?))
                 """, Boolean.class, datos.userId(), (Object) notificaciones.conPermiso(COLABORADOR).toArray(Long[]::new)))) {
-            errores.put("userId", "Solo se registran vacaciones del personal de TI.");
+            errores.put("userId", "Elige un colaborador activo del personal de TI.");
         }
         validarFechas(datos, errores);
         if (!errores.isEmpty()) {
@@ -165,7 +166,17 @@ public class Vacaciones {
             }
             String extension = v.formatoRuta().endsWith(".xls") ? "xls" : "xlsx";
             ruta = "vacaciones/%d/firmado_%s.%s".formatted(id, LocalDateTime.now().format(MARCA), extension);
-            archivos.guardar(ruta, firma.firmar(original, usuario, nombre(usuario)));
+            byte[] firmadoAutomatico;
+            try {
+                firmadoAutomatico = firma.firmar(original, usuario, nombre(usuario));
+            } catch (ErrorDeValidacion e) {
+                throw e;
+            } catch (RuntimeException e) {
+                // Un formato dañado (o subido antes de que se validara el contenido): que lo vuelva a subir
+                throw new ErrorDeValidacion("firmado",
+                        "No se pudo abrir el formato del colaborador para firmarlo. Obsérvalo para que lo vuelva a subir, o sube tú el formato firmado.");
+            }
+            archivos.guardar(ruta, firmadoAutomatico);
         }
 
         bd.update("""
@@ -273,16 +284,16 @@ public class Vacaciones {
 
     private void validarFechas(Datos datos, Map<String, String> errores) {
         if (datos.fechaInicio() == null) {
-            errores.put("fechaInicio", "La fecha de inicio es obligatoria.");
+            errores.put("fechaInicio", "Indica desde qué fecha.");
         }
         if (datos.fechaFin() == null) {
-            errores.put("fechaFin", "La fecha de fin es obligatoria.");
+            errores.put("fechaFin", "Indica hasta qué fecha.");
         }
         if (datos.fechaInicio() != null && datos.fechaFin() != null) {
             if (datos.fechaFin().isBefore(datos.fechaInicio())) {
-                errores.put("fechaFin", "La fecha de fin no puede ser antes del inicio.");
+                errores.put("fechaFin", "La fecha de fin no puede ser antes de la de inicio.");
             } else if (datos.fechaFin().isAfter(datos.fechaInicio().plusDays(59))) {
-                errores.put("fechaFin", "Como máximo son 60 días seguidos.");
+                errores.put("fechaFin", "Unas vacaciones no pueden pasar de 60 días seguidos.");
             }
         }
         if (datos.observaciones() != null && datos.observaciones().length() > 500) {
@@ -342,7 +353,7 @@ public class Vacaciones {
         datos.put("titulo", TIPOS.get(tipo)[0]);
         datos.put("mensaje", mensaje);
         datos.put("icono", TIPOS.get(tipo)[1]);
-        datos.put("codigo", v.codigo());
+        datos.put("codigo", "Vacaciones " + v.codigo());
         datos.put("url", url);
         String boton = "cargar_formato".equals(tipo) || "observada".equals(tipo) ? "Subir mi formato" : "Ver vacaciones";
         var correo = new Correo("[Vacaciones " + v.codigo() + "] " + TIPOS.get(tipo)[0], mensaje, null,
@@ -358,25 +369,38 @@ public class Vacaciones {
     /** xlsx o xls de hasta 10 MB, reconocido por su contenido */
     private static String extensionExcel(MultipartFile archivo, String campo) {
         if (archivo == null || archivo.isEmpty()) {
-            throw new ErrorDeValidacion(campo, "Selecciona el archivo de Excel.");
+            throw new ErrorDeValidacion(campo, "Elige tu formato de vacaciones.");
         }
         if (archivo.getSize() > MAXIMO_BYTES) {
             throw new ErrorDeValidacion(campo, "El archivo no debe pesar más de 10 MB.");
         }
+        String extension;
         try {
             byte[] inicio = archivo.getInputStream().readNBytes(8);
             // xlsx = zip (PK..); xls = OLE2 (D0 CF 11 E0)
             if (inicio.length >= 4 && inicio[0] == 'P' && inicio[1] == 'K') {
-                return "xlsx";
-            }
-            if (inicio.length >= 4 && (inicio[0] & 0xFF) == 0xD0 && (inicio[1] & 0xFF) == 0xCF && (inicio[2] & 0xFF) == 0x11 && (inicio[3] & 0xFF) == 0xE0) {
-                return "xls";
+                extension = "xlsx";
+            } else if (inicio.length >= 4 && (inicio[0] & 0xFF) == 0xD0 && (inicio[1] & 0xFF) == 0xCF && (inicio[2] & 0xFF) == 0x11 && (inicio[3] & 0xFF) == 0xE0) {
+                extension = "xls";
+            } else {
+                throw new ErrorDeValidacion(campo, "El archivo debe ser un Excel (.xlsx o .xls).");
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
 
-        throw new ErrorDeValidacion(campo, "El archivo debe ser un Excel (.xlsx o .xls).");
+        // Un .docx o un .zip también empiezan con "PK": tiene que abrirse como libro de Excel
+        boolean abre;
+        try (var entrada = archivo.getInputStream(); var libro = WorkbookFactory.create(entrada)) {
+            abre = libro.getNumberOfSheets() > 0;
+        } catch (IOException | RuntimeException e) {
+            abre = false;
+        }
+        if (!abre) {
+            throw new ErrorDeValidacion(campo, "El archivo no es un Excel válido. Ábrelo en Excel, guárdalo y vuelve a subirlo.");
+        }
+
+        return extension;
     }
 
     private void guardar(String ruta, MultipartFile archivo) {

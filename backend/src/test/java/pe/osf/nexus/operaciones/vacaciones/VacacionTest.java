@@ -78,7 +78,9 @@ class VacacionTest extends PruebaIntegracion {
         var fila = bd.queryForMap("SELECT codigo, dias, estado FROM vacaciones WHERE id = ?", id);
         assertThat(fila.get("codigo")).isEqualTo("2025-21");
         assertThat(fila.get("dias")).isEqualTo(7);
-        assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, anaId)).contains("cargar_formato");
+        // El aviso lleva el código con su prefijo, como v1 ("Vacaciones 2025-21"): lo muestran las dos campanas
+        assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, anaId))
+                .contains("cargar_formato").contains("Vacaciones 2025-21");
 
         // Se cruza con otras
         registrar(anaId, "2025-05-25", "2025-05-30")
@@ -113,9 +115,9 @@ class VacacionTest extends PruebaIntegracion {
     void soloAlPersonalDeTiYCon60DiasComoMaximo() throws Exception {
         long otro = bd.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "prueba1@osf.pe");
         registrar(otro, "2026-11-02", "2026-11-08")
-                .andExpect(jsonPath("$.errors.userId[0]").value("Solo se registran vacaciones del personal de TI."));
+                .andExpect(jsonPath("$.errors.userId[0]").value("Elige un colaborador activo del personal de TI."));
         registrar(anaId, "2026-11-02", "2027-01-01")
-                .andExpect(jsonPath("$.errors.fechaFin[0]").value("Como máximo son 60 días seguidos."));
+                .andExpect(jsonPath("$.errors.fechaFin[0]").value("Unas vacaciones no pueden pasar de 60 días seguidos."));
     }
 
     @Test
@@ -138,6 +140,60 @@ class VacacionTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("gozando");
         vacaciones.actualizarEstados(hoy.plusDays(13));
         assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("gozado");
+    }
+
+    @Test
+    void soloAceptaLibrosDeExcelYUnFormatoDanadoNoRompeLaAprobacion() throws Exception {
+        registrar(anaId, "2025-06-02", "2025-06-06").andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+
+        // Un .docx (o cualquier .zip) también empieza con "PK", pero no es un libro de Excel
+        byte[] zip;
+        try (var salida = new ByteArrayOutputStream(); var comprimido = new java.util.zip.ZipOutputStream(salida)) {
+            comprimido.putNextEntry(new java.util.zip.ZipEntry("word/document.xml"));
+            comprimido.write("<w:document/>".getBytes());
+            comprimido.closeEntry();
+            comprimido.finish();
+            zip = salida.toByteArray();
+        }
+        mvc.perform(multipart(API + "/" + id + "/formato").file(new MockMultipartFile("archivo", "carta.xlsx", "x", zip)).header("Authorization", ana))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.archivo[0]").value("El archivo no es un Excel válido. Ábrelo en Excel, guárdalo y vuelve a subirlo."));
+
+        // Un formato guardado que ya no se puede abrir (subido antes de esta validación): mensaje, no error 500
+        Files.createDirectories(Path.of(privados, "vacaciones", String.valueOf(id)));
+        Files.write(Path.of(privados, "vacaciones", String.valueOf(id), "danado.xlsx"), zip);
+        bd.update("UPDATE vacaciones SET estado = 'por_revisar', formato_ruta = ? WHERE id = ?", "vacaciones/" + id + "/danado.xlsx", id);
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", rrhh))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firmado[0]").value(org.hamcrest.Matchers.startsWith("No se pudo abrir el formato del colaborador")));
+        assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("por_revisar");
+    }
+
+    @Test
+    void losColaboradoresSeMuestranConSuNombreDeRrhhYDocumento() throws Exception {
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Ana María', 'Ruiz Paz', '44556677', 'DNI') RETURNING id
+                """, Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, anaId);
+
+        mvc.perform(get(API + "/colaboradores").header("Authorization", rrhh))
+                .andExpect(jsonPath("$[0].nombre").value("Ruiz Paz Ana María"))
+                .andExpect(jsonPath("$[0].documento").value("44556677"));
+    }
+
+    @Test
+    void sinCeldaDelJefeLaFirmaVaDespuesDeLaUltimaFilaConDatos() throws Exception {
+        try (var libro = new XSSFWorkbook()) {
+            var hoja = libro.createSheet("Formato");
+            hoja.createRow(0).createCell(0).setCellValue("SOLICITUD DE VACACIONES");
+            hoja.createRow(4).createCell(1).setCellValue("Del 02/06 al 06/06");
+            // Filas con solo formato (sin valor) más abajo: no cuentan
+            hoja.createRow(30).createCell(2).setCellStyle(libro.createCellStyle());
+
+            assertThat(FirmaFormato.ultimaFilaConDatos(hoja)).isEqualTo(4);
+            assertThat(FirmaFormato.celdaDeFirma(hoja, "RR.HH.")).containsExactly(6, 1);
+        }
     }
 
     @Test

@@ -81,12 +81,30 @@ public class FirmaFormato {
             }
         }
 
-        // Sin celda del jefe: dos filas después de lo escrito, con el nombre y la fecha debajo (columna B)
-        int filaFirma = hoja.getLastRowNum() + 2;
+        // Sin celda del jefe: dos filas después de la última con datos (no solo con formato), con el nombre y
+        // la fecha debajo (columna B)
+        int filaFirma = ultimaFilaConDatos(hoja) + 2;
         Row filaTexto = hoja.getRow(filaFirma + 4) == null ? hoja.createRow(filaFirma + 4) : hoja.getRow(filaFirma + 4);
         filaTexto.createCell(1).setCellValue("Firmado por " + nombreFirmante + " el "
                 + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
 
         return new int[] {filaFirma, 1};
+    }
+
+    /** Índice (desde 0) de la última fila con algún valor; -1 si la hoja está vacía */
+    static int ultimaFilaConDatos(Sheet hoja) {
+        for (int i = hoja.getLastRowNum(); i >= 0; i--) {
+            Row fila = hoja.getRow(i);
+            if (fila != null) {
+                for (Cell celda : fila) {
+                    boolean vacia = celda.getCellType() == CellType.BLANK || (celda.getCellType() == CellType.STRING && celda.getStringCellValue().isBlank());
+                    if (!vacia) {
+                        return i;
+                    }
+                }
+            }
+        }
+
+        return -1;
     }
 }

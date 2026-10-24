@@ -2,17 +2,20 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowRight, lucideBadgeCheck, lucideBan, lucideBanknote, lucideCalendarRange, lucideCheck, lucideDownload, lucideFileSpreadsheet, lucideMessageSquareWarning, lucidePalmtree, lucideSignature, lucideUpload } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ConfirmacionService } from '../../compartido/confirmacion';
+import { iniciales } from '../../compartido/iniciales';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
-import { API_VACACIONES, CLASES_ESTADO, FilaVacacion } from './vacaciones.modelo';
+import { API_VACACIONES, CLASES_ESTADO, FilaVacacion, resumenPeriodo } from './vacaciones.modelo';
 
 interface DetalleVacacion {
   vacacion: FilaVacacion;
@@ -32,7 +35,8 @@ type Dialogo = 'observar' | 'anular' | 'fechas' | 'aprobar' | null;
 /** Ficha de unas vacaciones con las acciones que tocan según el estado y el permiso (show de v1). */
 @Component({
   selector: 'nx-vacacion-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  providers: [provideIcons({ lucideArrowRight, lucideBadgeCheck, lucideBan, lucideBanknote, lucideCalendarRange, lucideCheck, lucideDownload, lucideFileSpreadsheet, lucideMessageSquareWarning, lucidePalmtree, lucideSignature, lucideUpload })],
   templateUrl: './vacacion-detalle.html',
 })
 export class VacacionDetalle implements OnInit {
@@ -55,9 +59,23 @@ export class VacacionDetalle implements OnInit {
   observaciones = '';
   firmado: File | null = null;
 
+  readonly esMia = computed(() => this.detalle()?.esMia ?? false);
   readonly puedeEditar = computed(() => this.sesion.puede('operaciones.vacaciones.editar'));
   readonly estado = computed(() => this.detalle()?.vacacion.estado ?? '');
   readonly puedeSubir = computed(() => (this.detalle()?.esMia || this.puedeEditar()) && ['creado', 'por_revisar'].includes(this.estado()));
+  /** El recorrido normal; anuladas y negras salen de él y no muestran la barra */
+  protected readonly pasos = [
+    { estado: 'creado', etiqueta: 'Registrado' },
+    { estado: 'por_revisar', etiqueta: 'Por revisar' },
+    { estado: 'pendiente', etiqueta: 'Aprobado' },
+    { estado: 'gozando', etiqueta: 'Gozando' },
+    { estado: 'gozado', etiqueta: 'Gozado' },
+    { estado: 'liquidado', etiqueta: 'Liquidado' },
+  ];
+  readonly pasoActual = computed(() => this.pasos.findIndex((p) => p.estado === this.estado()));
+  protected readonly iniciales = iniciales;
+  protected readonly resumenPeriodo = resumenPeriodo;
+
   readonly anulable = computed(() => this.puedeEditar() && ['creado', 'por_revisar', 'pendiente'].includes(this.estado()));
 
   async ngOnInit(): Promise<void> {

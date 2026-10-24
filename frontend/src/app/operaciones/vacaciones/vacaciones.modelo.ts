@@ -40,3 +40,42 @@ export const ESTADOS_VACACION: Record<string, string> = {
   anulado: 'Anulado',
   negras: 'Negras',
 };
+
+/** Días calendario de un período, contando el primero y el último (como el backend); null si falta una fecha o está al revés */
+export function diasEntre(inicio: string, fin: string): number | null {
+  if (!inicio || !fin) {
+    return null;
+  }
+  const dias = Math.round((Date.parse(fin + 'T00:00:00Z') - Date.parse(inicio + 'T00:00:00Z')) / 86_400_000) + 1;
+
+  return Number.isFinite(dias) && dias > 0 ? dias : null;
+}
+
+/** Código de unas vacaciones: año ISO y semana ISO de la fecha de inicio ("2025-21"), como el backend */
+export function codigoSemana(inicio: string): string | null {
+  if (!inicio) {
+    return null;
+  }
+  const fecha = new Date(inicio + 'T00:00:00Z');
+  if (Number.isNaN(fecha.getTime())) {
+    return null;
+  }
+  // El jueves de esa semana decide el año ISO
+  const dia = fecha.getUTCDay() || 7;
+  fecha.setUTCDate(fecha.getUTCDate() + 4 - dia);
+  const anio = fecha.getUTCFullYear();
+  const semana = Math.ceil(((fecha.getTime() - Date.UTC(anio, 0, 1)) / 86_400_000 + 1) / 7);
+
+  return `${anio}-${String(semana).padStart(2, '0')}`;
+}
+
+/** Lo que se muestra bajo las fechas al registrar o cambiarlas: "7 días · código 2025-21" o el aviso del tope */
+export function resumenPeriodo(inicio: string, fin: string): { texto: string; excede: boolean } | null {
+  const dias = diasEntre(inicio, fin);
+  if (dias === null) {
+    return null;
+  }
+  const excede = dias > 60;
+
+  return { texto: excede ? `${dias} días: no pueden pasar de 60 días seguidos` : `${dias} ${dias === 1 ? 'día' : 'días'} · código ${codigoSemana(inicio)}`, excede };
+}

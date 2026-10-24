@@ -1,5 +1,5 @@
-import { DatePipe, KeyValuePipe } from '@angular/common';
-import { Component, OnInit, effect, inject, signal, untracked } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -8,18 +8,19 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
-import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion } from './vacaciones.modelo';
+import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion, resumenPeriodo } from './vacaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Vacaciones del personal de TI (index de v1): búsqueda, filtro de estado y registro. */
 @Component({
   selector: 'nx-vacaciones',
-  imports: [SelectorBuscable, RouterLink, DatePipe, KeyValuePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
+  imports: [SelectorBuscable, FiltroMultiple, RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -27,30 +28,29 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
           <h1 class="text-2xl font-bold tracking-tight">Vacaciones</h1>
           <p class="text-muted-foreground">Vacaciones del personal de TI y sus formatos firmados</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           @if (porRevisar() > 0) {
-            <button hlmBtn variant="outline" (click)="estado.set('por_revisar')">{{ porRevisar() }} por revisar</button>
+            <button hlmBtn variant="outline" class="border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40" (click)="estados.set(['por_revisar'])">
+              <span class="grid size-5 place-items-center rounded-full bg-amber-500 text-[11px] font-bold text-white">{{ porRevisar() }}</span>
+              por revisar
+            </button>
           }
+          <a hlmBtn variant="outline" routerLink="/operaciones/vacaciones/mias">Mis vacaciones</a>
           @if (sesion.puede('operaciones.vacaciones.crear')) {
-            <button hlmBtn (click)="abrirRegistro()">Registrar vacaciones</button>
+            <button hlmBtn class="nx-fab" (click)="abrirRegistro()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Registrar vacaciones</button>
           }
         </div>
       </div>
 
       <div class="flex flex-wrap gap-2">
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por código, colaborador o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
-        <select class="h-9 rounded-md border bg-background px-2 text-sm" [value]="estado()" (change)="estado.set($any($event.target).value)">
-          <option value="">Todos los estados</option>
-          @for (e of estados | keyvalue; track e.key) {
-            <option [value]="e.key">{{ e.value }}</option>
-          }
-        </select>
+        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
       </div>
 
       <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
-            <tr hlmTr><th hlmTh>Código</th><th hlmTh>Estado</th><th hlmTh>Colaborador</th><th hlmTh>Inicio</th><th hlmTh>Fin</th><th hlmTh class="text-right">Días</th><th hlmTh>Formato</th><th hlmTh>Registrado por</th></tr>
+            <tr hlmTr><th hlmTh>Código</th><th hlmTh>Estado</th><th hlmTh>Colaborador</th><th hlmTh>Inicio</th><th hlmTh>Fin</th><th hlmTh class="text-right">Días</th><th hlmTh>Formato</th><th hlmTh>Observaciones</th><th hlmTh>Registrado por</th></tr>
           </thead>
           <tbody hlmTBody>
             @for (v of listado.filas(); track v.id) {
@@ -61,11 +61,20 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 <td hlmTd>{{ v.fechaInicio | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd>{{ v.fechaFin | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd class="text-right tabular-nums">{{ v.dias }}</td>
-                <td hlmTd class="text-xs">{{ v.firmado ? 'Firmado' : v.tieneFormato ? 'Subido' : '—' }}</td>
+                <td hlmTd class="text-xs">
+                  @if (v.firmado) {
+                    <span class="font-medium text-emerald-700 dark:text-emerald-400">Firmado</span>
+                  } @else if (v.tieneFormato) {
+                    Subido
+                  } @else {
+                    <span class="text-muted-foreground">Pendiente</span>
+                  }
+                </td>
+                <td hlmTd class="max-w-56 truncate text-xs text-muted-foreground" [title]="v.observaciones ?? ''">{{ v.observaciones ?? '—' }}</td>
                 <td hlmTd class="text-xs">{{ v.registradoPor ?? '—' }}</td>
               </tr>
             } @empty {
-              <tr hlmTr><td hlmTd colspan="8" class="py-8 text-center text-muted-foreground">No hay vacaciones.</td></tr>
+              <tr hlmTr><td hlmTd colspan="9" class="py-8 text-center text-muted-foreground">No hay vacaciones.</td></tr>
             }
           </tbody>
         </table>
@@ -85,7 +94,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
             <select id="colaborador" name="colaborador" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="userId">
               <option [ngValue]="null">Elegir...</option>
               @for (c of colaboradores(); track c.id) {
-                <option [ngValue]="c.id">{{ c.nombre }}</option>
+                <option [ngValue]="c.id">{{ c.nombre }}{{ c.documento ? ' · ' + c.documento : '' }}</option>
               }
             </select>
             @if (errores()['userId']) { <p class="text-sm text-destructive">{{ errores()['userId'] }}</p> }
@@ -93,18 +102,22 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
               <label hlmLabel for="inicio">Inicio</label>
-              <input hlmInput id="inicio" name="inicio" type="date" class="w-full" [(ngModel)]="fechaInicio" />
+              <input hlmInput id="inicio" name="inicio" type="date" class="w-full" [(ngModel)]="fechaInicio" (ngModelChange)="inicio.set($event)" />
               @if (errores()['fechaInicio']) { <p class="text-sm text-destructive">{{ errores()['fechaInicio'] }}</p> }
             </div>
             <div class="space-y-1.5">
               <label hlmLabel for="fin">Fin</label>
-              <input hlmInput id="fin" name="fin" type="date" class="w-full" [(ngModel)]="fechaFin" />
+              <input hlmInput id="fin" name="fin" type="date" class="w-full" [(ngModel)]="fechaFin" (ngModelChange)="fin.set($event)" />
               @if (errores()['fechaFin']) { <p class="text-sm text-destructive">{{ errores()['fechaFin'] }}</p> }
             </div>
           </div>
+          @if (periodo(); as p) {
+            <p class="-mt-1 text-sm" [class]="p.excede ? 'text-destructive' : 'text-muted-foreground'">{{ p.texto }}</p>
+          }
           <div class="space-y-1.5">
             <label hlmLabel for="obs">Observaciones (opcional)</label>
             <textarea hlmTextarea id="obs" name="obs" rows="2" maxlength="500" class="w-full" [(ngModel)]="observaciones"></textarea>
+            @if (errores()['observaciones']) { <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p> }
           </div>
           <hlm-dialog-footer>
             <button hlmBtn type="button" variant="outline" (click)="registrando.set(false)">Cancelar</button>
@@ -120,26 +133,31 @@ export class Vacaciones implements OnInit {
   private readonly router = inject(Router);
   protected readonly sesion = inject(SesionService);
 
-  protected readonly estados = ESTADOS_VACACION;
+  protected readonly opcionesEstado: OpcionFiltro[] = Object.entries(ESTADOS_VACACION).map(([valor, etiqueta]) => ({ valor, etiqueta }));
   protected readonly clases = CLASES_ESTADO;
-  readonly estado = signal('');
+  /** Estados elegidos en el filtro (varios a la vez, como v1) */
+  readonly estados = signal<string[]>([]);
   readonly porRevisar = signal(0);
   readonly listado = new ListadoServidor<FilaVacacion>((busqueda, pagina) =>
-    this.http.get<Pagina<FilaVacacion>>(API_VACACIONES, { busqueda, pagina, estado: this.estado() }),
+    this.http.get<Pagina<FilaVacacion>>(API_VACACIONES, { busqueda, pagina, estado: this.estados().join(',') }),
   );
 
   readonly registrando = signal(false);
-  readonly colaboradores = signal<{ id: number; nombre: string }[]>([]);
+  readonly colaboradores = signal<{ id: number; nombre: string; documento: string | null }[]>([]);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   userId: number | null = null;
   fechaInicio = '';
   fechaFin = '';
   observaciones = '';
+  /** Las fechas como señales, para el resumen en vivo (días y código) */
+  readonly inicio = signal('');
+  readonly fin = signal('');
+  readonly periodo = computed(() => resumenPeriodo(this.inicio(), this.fin()));
 
   constructor() {
     effect(() => {
-      this.estado();
+      this.estados();
       untracked(() => this.listado.cargar(1));
     });
   }
@@ -155,9 +173,13 @@ export class Vacaciones implements OnInit {
 
   async abrirRegistro(): Promise<void> {
     this.errores.set({});
+    this.userId = null;
+    this.fechaInicio = this.fechaFin = this.observaciones = '';
+    this.inicio.set('');
+    this.fin.set('');
     this.registrando.set(true);
     if (this.colaboradores().length === 0) {
-      this.colaboradores.set(await this.http.get<{ id: number; nombre: string }[]>(`${API_VACACIONES}/colaboradores`));
+      this.colaboradores.set(await this.http.get<{ id: number; nombre: string; documento: string | null }[]>(`${API_VACACIONES}/colaboradores`));
     }
   }
 

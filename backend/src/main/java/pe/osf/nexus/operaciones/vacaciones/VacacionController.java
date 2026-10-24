@@ -78,11 +78,12 @@ public class VacacionController {
     public record Motivo(String motivo) {
     }
 
-    public record Colaborador(long id, String nombre) {
+    /** nombre: "apellidos nombres" de la ficha de RR.HH. (o el del usuario), como v1 */
+    public record Colaborador(long id, String nombre, String documento) {
     }
 
     private static final String SELECCION = """
-            SELECT v.id, v.codigo, v.estado, v.user_id, u.name AS colaborador, p.numero_documento, v.fecha_inicio, v.fecha_fin, v.dias,
+            SELECT v.id, v.codigo, v.estado, v.user_id, COALESCE(NULLIF(trim(concat_ws(' ', p.apellidos, p.nombres)), ''), u.name) AS colaborador, p.numero_documento, v.fecha_inicio, v.fecha_fin, v.dias,
                    v.observaciones, v.formato_ruta IS NOT NULL AS tiene_formato, v.formato_firmado_ruta IS NOT NULL AS firmado,
                    uc.name AS registrado_por
               FROM vacaciones v
@@ -137,8 +138,10 @@ public class VacacionController {
             return List.of();
         }
 
-        return bd.query("SELECT id, name FROM users WHERE id IN (:ids) ORDER BY name", new MapSqlParameterSource("ids", ids),
-                (r, n) -> new Colaborador(r.getLong(1), r.getString(2)));
+        return bd.query("""
+                SELECT u.id, COALESCE(NULLIF(trim(concat_ws(' ', p.apellidos, p.nombres)), ''), u.name) AS nombre, p.numero_documento FROM users u LEFT JOIN personas p ON p.id = u.persona_id
+                 WHERE u.id IN (:ids) AND u.estado AND u.deleted_at IS NULL ORDER BY 2
+                """, new MapSqlParameterSource("ids", ids), (r, n) -> new Colaborador(r.getLong(1), r.getString(2), r.getString(3)));
     }
 
     @GetMapping("/{id}")
