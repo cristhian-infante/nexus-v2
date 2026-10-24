@@ -45,7 +45,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <h2 class="mb-3 font-semibold">Datos de acceso</h2>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
               <dt class="text-muted-foreground">Correo</dt><dd>{{ u.correo ?? '—' }}</dd>
@@ -56,7 +56,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             </dl>
           </section>
 
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <h2 class="mb-3 font-semibold">Auditoría</h2>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
               <dt class="text-muted-foreground">Creado</dt>
@@ -66,7 +66,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             </dl>
           </section>
 
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <h2 class="mb-3 font-semibold">Persona</h2>
             @if (u.persona; as p) {
               <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
@@ -83,7 +83,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             }
           </section>
 
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <div class="mb-3 flex items-center justify-between gap-2">
               <h2 class="font-semibold">Roles</h2>
               @if (sesion.puede('seguridad.usuarios.editar') && !editandoRoles()) {
@@ -118,7 +118,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             }
           </section>
 
-          <section class="rounded-lg border p-4 text-sm md:col-span-2">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm md:col-span-2">
             <div class="mb-3 flex items-center justify-between gap-2">
               <h2 class="font-semibold">Permisos directos</h2>
               @if (puedeAsignarPermisos() && !editandoPermisos()) {

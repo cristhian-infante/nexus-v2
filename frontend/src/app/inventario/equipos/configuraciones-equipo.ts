@@ -30,7 +30,7 @@ const VERIFICACIONES: { clave: Clave; nombre: string }[] = [
   selector: 'nx-configuraciones-equipo',
   imports: [DatePipe, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports],
   template: `
-    <section class="rounded-lg border p-4">
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
       <div class="mb-3 flex items-center justify-between gap-2">
         <h2 class="font-semibold">Configuraciones</h2>
         @if (puedeEditar() && estado()) {

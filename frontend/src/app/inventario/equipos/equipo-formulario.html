@@ -15,7 +15,7 @@
     <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
   </div>
 
-  <section class="rounded-lg border p-4">
+  <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 font-semibold">Información básica</h2>
     <div class="grid gap-4 md:grid-cols-3">
       <div class="space-y-1.5">
@@ -92,7 +92,7 @@
     </div>
   </section>
 
-  <section class="rounded-lg border p-4">
+  <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 font-semibold">Red y sistema</h2>
     <div class="grid gap-4 md:grid-cols-3">
       <div class="space-y-1.5">
@@ -153,7 +153,7 @@
     </div>
   </section>
 
-  <section class="rounded-lg border p-4">
+  <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 font-semibold">Acceso remoto y VPN</h2>
     <div class="flex flex-wrap gap-2">
       @for (herramienta of herramientas(); track herramienta[0]) {
@@ -187,7 +187,7 @@
     </div>
   </section>
 
-  <section class="rounded-lg border p-4">
+  <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 font-semibold">Mantenimiento</h2>
     <div class="max-w-xs space-y-1.5">
       <label hlmLabel for="mantenimiento">Último mantenimiento</label>
@@ -196,7 +196,7 @@
   </section>
 
   @if (!editando()) {
-    <section class="rounded-lg border p-4">
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
       <h2 class="mb-1 font-semibold">Fotos del registro inicial (opcional)</h2>
       <p class="mb-3 text-sm text-muted-foreground">Se suben después de crear el equipo; luego puedes agregar más desde su ficha.</p>
       <nx-fotos-con-categoria [(fotos)]="fotos" />

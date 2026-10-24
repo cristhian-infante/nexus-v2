@@ -74,12 +74,12 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Total</p><p class="text-lg font-bold tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <h2 class="mb-2 font-semibold">Proveedor</h2>
             <p>{{ c.proveedor }}</p>
             <p class="text-muted-foreground">{{ c.proveedorContacto ?? '' }} {{ c.proveedorTelefono ? '· ' + c.proveedorTelefono : '' }}</p>
           </section>
-          <section class="rounded-lg border p-4 text-sm">
+          <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <h2 class="mb-2 font-semibold">Condiciones de garantía</h2>
             <p class="whitespace-pre-line">{{ c.condicionesGarantia ?? 'Sin condiciones registradas.' }}</p>
           </section>
@@ -114,7 +114,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           </table>
         </section>
         @if (c.documentos.length > 0) {
-          <section class="rounded-lg border p-4">
+          <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-2 font-semibold">Documentos</h2>
             <ul class="space-y-1 text-sm">
               @for (d of c.documentos; track d) {

@@ -25,7 +25,7 @@ const API = '/api/inventario/actas/todas';
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         @for (tarjeta of tarjetas; track tarjeta.clave) {
-          <div class="rounded-lg border bg-card p-4">
+          <div class="rounded-xl border bg-card p-5 shadow-xs">
             <p class="text-2xl font-bold tabular-nums" [class]="tarjeta.clase">{{ conteos()?.[tarjeta.clave] ?? '—' }}</p>
             <p class="text-xs text-muted-foreground">{{ tarjeta.nombre }}</p>
           </div>

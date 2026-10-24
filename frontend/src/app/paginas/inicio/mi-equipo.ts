@@ -45,14 +45,14 @@ interface EquipoDelEmpleado {
           <p><span class="text-muted-foreground">Procesador:</span> {{ e.cpu ?? '—' }}</p>
           <p><span class="text-muted-foreground">Memoria:</span> {{ e.ramGb ? e.ramGb + ' GB' : '—' }}</p>
         </section>
-        <section class="rounded-lg border p-4">
+        <section class="rounded-xl border bg-card p-5 shadow-xs">
           <h2 class="mb-2 font-semibold">Mis asignaciones de este equipo</h2>
           @for (a of e.asignaciones; track a.id) {
             <p class="text-sm">{{ a.desde | date: 'dd/MM/yyyy' }} – {{ a.hasta ? (a.hasta | date: 'dd/MM/yyyy') : 'vigente' }}</p>
           }
         </section>
         @if (e.evidencias.length > 0) {
-          <section class="rounded-lg border p-4">
+          <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-2 font-semibold">Fotos</h2>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
               @for (f of e.evidencias; track f.id) {

@@ -113,3 +113,23 @@ export function formatearMac(valor: string): string {
       .match(/.{1,2}/g) ?? []
   ).join(':');
 }
+
+/** Ícono de lucide según el tipo de activo (por palabras del nombre, porque los tipos se crean en el Registro Maestro) */
+export function iconoDelTipo(tipo: string | null | undefined): string {
+  const nombre = (tipo ?? '').toLowerCase();
+  const reglas: [RegExp, string][] = [
+    [/laptop|port[aá]til|notebook/, 'lucideLaptop'],
+    [/celular|smartphone|tel[eé]fono m[oó]vil/, 'lucideSmartphone'],
+    [/tablet/, 'lucideTablet'],
+    [/impresora|multifuncional|esc[aá]ner/, 'lucidePrinter'],
+    [/servidor|server|nas/, 'lucideServer'],
+    [/router|switch|access point|firewall|red/, 'lucideRouter'],
+    [/televisor|tv|proyector/, 'lucideTv'],
+    [/teclado/, 'lucideKeyboard'],
+    [/mouse|rat[oó]n/, 'lucideMouse'],
+    [/aud[ií]fono|headset|diadema/, 'lucideHeadphones'],
+    [/monitor|pantalla|desktop|escritorio|pc|cpu|all in one/, 'lucideMonitor'],
+  ];
+
+  return reglas.find(([patron]) => patron.test(nombre))?.[1] ?? 'lucideBox';
+}

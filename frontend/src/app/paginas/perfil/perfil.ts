@@ -30,7 +30,7 @@ interface Perfil {
     <div class="flex max-w-3xl flex-col gap-4">
       <h1 class="text-2xl font-bold tracking-tight">Mi perfil</h1>
       @if (perfil(); as p) {
-        <section class="rounded-lg border p-4">
+        <section class="rounded-xl border bg-card p-5 shadow-xs">
           <p class="text-lg font-semibold">{{ p.nombre }}</p>
           <p class="text-sm text-muted-foreground">{{ p.correo ?? 'Sin correo' }} · Cuenta activa</p>
           @if (p.ultimoIngreso) {
@@ -38,7 +38,7 @@ interface Perfil {
           }
           <p class="mt-2 text-sm">Roles: {{ sesion.usuario()?.roles?.join(', ') || 'sin rol' }}</p>
         </section>
-        <section class="rounded-lg border p-4">
+        <section class="rounded-xl border bg-card p-5 shadow-xs">
           <h2 class="mb-3 font-semibold">Ficha corporativa</h2>
           <dl class="grid gap-2 text-sm sm:grid-cols-2">
             <div><dt class="text-muted-foreground">Documento</dt><dd>{{ p.tipoDocumento ?? 'DNI' }} {{ p.numeroDocumento ?? '—' }}</dd></div>
@@ -51,7 +51,7 @@ interface Perfil {
           <p class="mt-3 text-xs text-muted-foreground">Estos datos se actualizan desde Microsoft y RR.HH.; si hay un error, avisa a TI.</p>
         </section>
       }
-      <section class="rounded-lg border p-4">
+      <section class="rounded-xl border bg-card p-5 shadow-xs">
         <h2 class="mb-3 font-semibold">Apariencia</h2>
         <div class="flex flex-wrap gap-2">
           @for (o of opciones; track o.valor) {

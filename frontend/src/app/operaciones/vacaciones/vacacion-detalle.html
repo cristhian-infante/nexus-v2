@@ -43,7 +43,7 @@
     }
 
     <div class="grid gap-4 md:grid-cols-2">
-      <section class="rounded-lg border p-4 text-sm">
+      <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
         <h2 class="mb-2 font-semibold">Colaborador</h2>
         <p class="font-medium">{{ d.vacacion.colaborador }}</p>
         <p class="text-muted-foreground">{{ d.cargo ?? 'Sin cargo' }} · {{ d.empresa ?? 'Sin empresa' }}</p>
@@ -53,7 +53,7 @@
         }
         <p class="mt-2 text-xs text-muted-foreground">Registrado por {{ d.vacacion.registradoPor ?? '—' }}</p>
       </section>
-      <section class="rounded-lg border p-4 text-sm">
+      <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
         <h2 class="mb-2 font-semibold">Formato</h2>
         @if (d.vacacion.tieneFormato) {
           <p>{{ d.formatoNombre ?? 'Formato' }} · subido el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>

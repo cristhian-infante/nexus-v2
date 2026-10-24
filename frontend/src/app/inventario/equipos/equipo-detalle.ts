@@ -2,6 +2,44 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeft,
+  lucideArrowRight,
+  lucideBadgeDollarSign,
+  lucideBox,
+  lucideBuilding,
+  lucideCamera,
+  lucideCircuitBoard,
+  lucideCpu,
+  lucideHardDrive,
+  lucideHash,
+  lucideHeadphones,
+  lucideHistory,
+  lucideKeyboard,
+  lucideLaptop,
+  lucideLayoutGrid,
+  lucideMapPin,
+  lucideMemoryStick,
+  lucideMonitor,
+  lucideMouse,
+  lucidePencil,
+  lucidePrinter,
+  lucideReceipt,
+  lucideRefreshCw,
+  lucideRouter,
+  lucideScreenShare,
+  lucideServer,
+  lucideShieldCheck,
+  lucideSmartphone,
+  lucideTablet,
+  lucideTrash2,
+  lucideTv,
+  lucideUndo2,
+  lucideUserPlus,
+  lucideUserRound,
+  lucideLayers,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -15,7 +53,9 @@ import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 import { VenderEquipo } from './vender-equipo';
-import { DetalleEquipo, ESTADOS, EstadoEquipo } from './equipos.modelo';
+import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
+
+type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'historial';
 
 /** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
 const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'EN_MANTENIMIENTO', 'EN_REPARACION'];
@@ -23,7 +63,46 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, AdquisicionEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  providers: [
+    provideIcons({
+      lucideArrowLeft,
+      lucideArrowRight,
+      lucideBadgeDollarSign,
+      lucideBox,
+      lucideBuilding,
+      lucideCamera,
+      lucideCircuitBoard,
+      lucideCpu,
+      lucideHardDrive,
+      lucideHash,
+      lucideHeadphones,
+      lucideHistory,
+      lucideKeyboard,
+      lucideLaptop,
+      lucideLayers,
+      lucideLayoutGrid,
+      lucideMapPin,
+      lucideMemoryStick,
+      lucideMonitor,
+      lucideMouse,
+      lucidePencil,
+      lucidePrinter,
+      lucideReceipt,
+      lucideRefreshCw,
+      lucideRouter,
+      lucideScreenShare,
+      lucideServer,
+      lucideShieldCheck,
+      lucideSmartphone,
+      lucideTablet,
+      lucideTrash2,
+      lucideTv,
+      lucideUndo2,
+      lucideUserPlus,
+      lucideUserRound,
+    }),
+  ],
   templateUrl: './equipo-detalle.html',
 })
 export class EquipoDetalle implements OnInit {
@@ -46,6 +125,16 @@ export class EquipoDetalle implements OnInit {
   readonly guardando = signal(false);
   readonly imprimiendoEtiqueta = signal(false);
   readonly vendiendo = signal(false);
+
+  protected readonly pestanas: { id: Pestana; titulo: string; icono: string }[] = [
+    { id: 'resumen', titulo: 'Resumen', icono: 'lucideLayoutGrid' },
+    { id: 'software', titulo: 'Software y configuración', icono: 'lucideLayers' },
+    { id: 'evidencias', titulo: 'Evidencias', icono: 'lucideCamera' },
+    { id: 'compra', titulo: 'Compra y licencias', icono: 'lucideReceipt' },
+    { id: 'historial', titulo: 'Historial', icono: 'lucideHistory' },
+  ];
+  readonly pestana = signal<Pestana>('resumen');
+  protected readonly iconoDelTipo = iconoDelTipo;
 
   async ngOnInit(): Promise<void> {
     try {
@@ -109,6 +198,29 @@ export class EquipoDetalle implements OnInit {
         avisos.error(error);
       }
     }
+  }
+
+  /** Estado del historial (v1 lo guardó con la clave del enum); null si es un valor que ya no existe */
+  estadoInfo(valor: string | null): (typeof ESTADOS)[EstadoEquipo] | null {
+    return valor && valor in ESTADOS ? ESTADOS[valor as EstadoEquipo] : null;
+  }
+
+  iniciales(nombre: string | null): string {
+    const palabras = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
+
+    return ((palabras[0]?.[0] ?? '') + (palabras.length > 1 ? palabras[palabras.length - 1][0] : '')).toUpperCase() || '?';
+  }
+
+  /** Especificaciones del modelo como fichas (solo las que tienen dato) */
+  especificaciones(s: NonNullable<DetalleEquipo['especificaciones']>): { titulo: string; valor: string; icono: string }[] {
+    return [
+      { titulo: 'Procesador', valor: s.cpu, icono: 'lucideCpu' },
+      { titulo: 'Memoria RAM', valor: s.ramGb ? `${s.ramGb} GB` : null, icono: 'lucideMemoryStick' },
+      { titulo: 'SSD', valor: s.ssdGb ? `${s.ssdGb} GB` : null, icono: 'lucideHardDrive' },
+      { titulo: 'Disco duro', valor: s.discoDuroGb ? `${s.discoDuroGb} GB ${s.tipoDiscoDuro ?? ''}`.trim() : null, icono: 'lucideHardDrive' },
+      { titulo: 'Tarjeta de video', valor: s.gpu, icono: 'lucideMonitor' },
+      { titulo: 'Placa madre', valor: s.motherboard, icono: 'lucideCircuitBoard' },
+    ].map((dato) => ({ ...dato, valor: dato.valor ?? '—' }));
   }
 
   herramienta(valor: string): string {

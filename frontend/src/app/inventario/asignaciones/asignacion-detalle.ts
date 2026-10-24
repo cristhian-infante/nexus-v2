@@ -31,7 +31,7 @@ interface DetalleAsignacion {
   imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports],
   template: `
     @if (noEncontrada()) {
-      <div class="rounded-lg border p-10 text-center">
+      <div class="rounded-xl border bg-card p-10 shadow-xs text-center">
         <p class="font-semibold">La asignación no existe.</p>
         <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/asignaciones">Volver a asignaciones</a>
       </div>
@@ -55,7 +55,7 @@ interface DetalleAsignacion {
         </div>
 
         <div class="grid gap-4 lg:grid-cols-3">
-          <section class="rounded-lg border p-4">
+          <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-3 font-semibold">Equipo</h2>
             <dl class="space-y-1 text-sm">
               <div><dt class="inline text-muted-foreground">Etiqueta: </dt>
@@ -67,7 +67,7 @@ interface DetalleAsignacion {
               <div><dt class="inline text-muted-foreground">Estado actual: </dt><dd class="inline">{{ a.equipo.estado ?? '—' }}</dd></div>
             </dl>
           </section>
-          <section class="rounded-lg border p-4">
+          <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-3 font-semibold">Persona</h2>
             <dl class="space-y-1 text-sm">
               <div><dt class="inline text-muted-foreground">Nombre: </dt><dd class="inline">{{ a.persona.nombre ?? '—' }}</dd></div>
@@ -77,7 +77,7 @@ interface DetalleAsignacion {
               <div><dt class="inline text-muted-foreground">Sede: </dt><dd class="inline">{{ a.persona.sede ?? '—' }}</dd></div>
             </dl>
           </section>
-          <section class="rounded-lg border p-4">
+          <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-3 font-semibold">Asignación</h2>
             <dl class="space-y-1 text-sm">
               <div><dt class="inline text-muted-foreground">Entregado: </dt><dd class="inline">{{ a.fechaAsignacion | date: 'dd/MM/yyyy HH:mm' }} por {{ a.entregadoPor ?? '—' }}</dd></div>
@@ -97,7 +97,7 @@ interface DetalleAsignacion {
             </dl>
           </section>
 
-          <section class="rounded-lg border p-4 lg:col-span-3">
+          <section class="rounded-xl border bg-card p-5 shadow-xs lg:col-span-3">
             <h2 class="mb-3 font-semibold">Actas</h2>
             <ul class="divide-y">
               @for (acta of a.actas; track acta.id) {

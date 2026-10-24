@@ -27,7 +27,7 @@ interface Adquisicion {
   selector: 'nx-adquisicion-equipo',
   imports: [DatePipe, DecimalPipe, RouterLink],
   template: `
-    <section class="rounded-lg border p-4">
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
       <h2 class="mb-3 font-semibold">Adquisición y mantenimiento</h2>
       @if (datos(); as d) {
         @if (d.compra; as c) {

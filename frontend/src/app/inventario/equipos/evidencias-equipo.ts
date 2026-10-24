@@ -51,7 +51,7 @@ const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/hei
   selector: 'nx-evidencias-equipo',
   imports: [DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   template: `
-    <section class="rounded-lg border p-4">
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
       <div class="mb-3 flex items-center justify-between gap-2">
         <h2 class="font-semibold">Evidencias</h2>
         @if (puedeSubir()) {
