@@ -23,6 +23,7 @@ import {
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { ApiService } from '../nucleo/api.service';
 import { SesionService } from '../nucleo/sesion.service';
+import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
 
@@ -56,6 +57,11 @@ import { GrupoMenu, ItemMenu, MENU } from './menu';
 export class Diseno {
   protected readonly sesion = inject(SesionService);
   private readonly api = inject(ApiService);
+
+  constructor() {
+    // Una conexión de tiempo real por pestaña, desde que el usuario entra
+    inject(TiempoRealService).conectar();
+  }
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */
   protected readonly menu = computed<GrupoMenu[]>(() => {

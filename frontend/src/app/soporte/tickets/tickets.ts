@@ -9,6 +9,8 @@ import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
+import { SesionService } from '../../nucleo/sesion.service';
+import { TiempoRealService, agrupar } from '../../nucleo/tiempo-real.service';
 import { avisos } from '../../nucleo/avisos';
 import { EstadoTicketInsignia, IconoCategoria, PlazoTicket, PrioridadTicketInsignia } from './piezas';
 import { API_TICKETS, Bandeja, Contadores, ESTADOS, GRUPOS, PRIORIDADES, Tecnico, TicketResumen, fechaHora, haceCuanto } from './tickets.modelo';
@@ -267,7 +269,23 @@ export class Tickets implements OnInit, OnDestroy {
     });
   }
 
+  /** Con tiempo real la bandeja se recarga sola; el sondeo queda de respaldo */
+  private readonly tiempoReal = inject(TiempoRealService);
+  private readonly sesion = inject(SesionService);
+  private dejarDeEscuchar?: () => void;
+  private readonly recargar = agrupar(() => this.listado.cargar().catch(() => undefined));
+
   ngOnInit(): void {
+    this.dejarDeEscuchar = this.tiempoReal.escuchar((evento) => {
+      if (evento.tipo !== 'ticket') {
+        return;
+      }
+      this.recargar();
+      // A TI solo se le avisa de los tickets nuevos (como v1)
+      if (evento.datos['accion'] === 'creado' && this.sesion.puede('soporte.tickets.ver-todos') && evento.datos['actorId'] !== this.sesion.usuario()?.id) {
+        avisos.info(`Nuevo ticket ${evento.datos['codigo']}`);
+      }
+    });
     this.temporizador = setInterval(() => {
       this.reloj.set(Date.now());
       if (document.visibilityState === 'visible') {
@@ -277,6 +295,7 @@ export class Tickets implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.dejarDeEscuchar?.();
     clearInterval(this.temporizador);
   }
 

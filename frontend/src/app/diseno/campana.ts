@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBell } from '@ng-icons/lucide';
 import { ApiService } from '../nucleo/api.service';
+import { avisos } from '../nucleo/avisos';
+import { TiempoRealService } from '../nucleo/tiempo-real.service';
 
 interface Notificacion {
   id: string;
@@ -14,7 +16,7 @@ interface Notificacion {
   creadaEn: string;
 }
 
-/** Cada cuánto se revisa si hay notificaciones nuevas (hasta tener tiempo real) */
+/** Respaldo por si se corta el tiempo real: cada cuánto se revisa la campana */
 const INTERVALO_MS = 60_000;
 
 /** "hace 5 min", "hace 2 h", "hace 3 d" */
@@ -84,6 +86,7 @@ export class Campana implements OnInit, OnDestroy {
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
   private readonly elemento = inject(ElementRef);
+  private readonly tiempoReal = inject(TiempoRealService);
 
   readonly sinLeer = signal(0);
   readonly notificaciones = signal<Notificacion[]>([]);
@@ -91,12 +94,21 @@ export class Campana implements OnInit, OnDestroy {
   protected readonly haceCuanto = haceCuanto;
   private revision?: ReturnType<typeof setInterval>;
 
+  private dejarDeEscuchar?: () => void;
+
   ngOnInit(): void {
     this.cargar();
     this.revision = setInterval(() => this.cargar(), INTERVALO_MS);
+    this.dejarDeEscuchar = this.tiempoReal.escuchar((evento) => {
+      if (evento.tipo === 'notificacion') {
+        this.cargar();
+        avisos.info(String(evento.datos['titulo'] || 'Nueva notificación'));
+      }
+    });
   }
 
   ngOnDestroy(): void {
+    this.dejarDeEscuchar?.();
     clearInterval(this.revision);
   }
 

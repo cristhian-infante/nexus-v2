@@ -11,6 +11,7 @@ import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
 import pe.osf.nexus.notificaciones.Teams;
+import pe.osf.nexus.tiemporeal.Eventos;
 
 /**
  * A quién avisar en cada evento de un ticket (TicketNotificador + TicketNotificacion de v1). Solo a
@@ -61,15 +62,19 @@ public class NotificadorTickets {
     private final Teams teams;
     private final JdbcTemplate bd;
     private final String frontendUrl;
+    private final Eventos eventos;
 
-    public NotificadorTickets(Notificaciones notificaciones, Teams teams, JdbcTemplate bd, @Value("${nexus.frontend-url}") String frontendUrl) {
+    public NotificadorTickets(Notificaciones notificaciones, Teams teams, JdbcTemplate bd, Eventos eventos,
+                              @Value("${nexus.frontend-url}") String frontendUrl) {
         this.notificaciones = notificaciones;
+        this.eventos = eventos;
         this.teams = teams;
         this.bd = bd;
         this.frontendUrl = frontendUrl;
     }
 
     void creado(FichaTicket ticket, Quien actor) {
+        actualizado(ticket, "creado", actor, false);
         avisar(List.of(ticket.creadorId), ticket, "creado", null, null, null);
 
         if (ticket.asignadoId != null) {
@@ -82,14 +87,17 @@ public class NotificadorTickets {
     }
 
     void asignado(FichaTicket ticket, Quien actor) {
+        actualizado(ticket, "asignado", actor, false);
         avisar(lista(ticket.asignadoId), ticket, "asignado", actor.nombre(), actor.id(), null);
     }
 
     void tomado(FichaTicket ticket, Quien actor) {
+        actualizado(ticket, "tomado", actor, false);
         avisar(List.of(ticket.creadorId), ticket, "en_atencion", actor.nombre(), actor.id(), null);
     }
 
     void comentado(FichaTicket ticket, Quien autor, String cuerpo, boolean esInterno) {
+        actualizado(ticket, esInterno ? "nota_interna" : "comentado", autor, esInterno);
         if (esInterno) {
             avisar(lista(ticket.asignadoId), ticket, "nota_interna", autor.nombre(), autor.id(), null);
             return;
@@ -100,6 +108,7 @@ public class NotificadorTickets {
     }
 
     void estadoCambiado(FichaTicket ticket, EstadoTicket anterior, Quien actor) {
+        actualizado(ticket, "gestionado", actor, false);
         if (anterior == ticket.estado) {
             return;
         }
@@ -111,22 +120,27 @@ public class NotificadorTickets {
     }
 
     void confirmado(FichaTicket ticket, Quien actor) {
+        actualizado(ticket, "confirmado", actor, false);
         avisar(atiende(ticket), ticket, "confirmado", actor.nombre(), actor.id(), null);
     }
 
     void reabierto(FichaTicket ticket, Quien actor, String motivo) {
+        actualizado(ticket, "reabierto", actor, false);
         avisar(atiende(ticket), ticket, "reabierto", actor.nombre(), actor.id(), motivo);
     }
 
     void recordatorio(FichaTicket ticket) {
+        actualizado(ticket, "gestionado", null, false);
         avisar(List.of(ticket.creadorId), ticket, "recordatorio", null, null, null);
     }
 
     void cerradoPorSilencio(FichaTicket ticket) {
+        actualizado(ticket, "confirmado", null, false);
         avisar(List.of(ticket.creadorId), ticket, "cerrado_silencio", null, null, null);
     }
 
     void vencido(FichaTicket ticket) {
+        actualizado(ticket, "gestionado", null, false);
         var destino = new ArrayList<Long>(lista(ticket.asignadoId));
         destino.addAll(notificaciones.conPermiso(Quien.REPARTIR));
         avisar(destino, ticket, "vencido", null, null, null);
@@ -162,6 +176,12 @@ public class NotificadorTickets {
     }
 
     // ── Envío ─────────────────────────────────────────────────────────────────
+
+    /** Las pantallas abiertas del ticket y de la bandeja se recargan (TicketActualizado de v1). */
+    private void actualizado(FichaTicket ticket, String accion, Quien actor, boolean interno) {
+        eventos.ticket(ticket.id, ticket.codigo(), accion, actor == null ? null : actor.id(), actor == null ? null : actor.nombre(),
+                ticket.creadorId, interno);
+    }
 
     private void avisar(List<Long> destinatarios, FichaTicket ticket, String tipo, String actor, Long excluir, String detalle) {
         Tipo datosTipo = TIPOS.get(tipo);

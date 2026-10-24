@@ -25,6 +25,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { TiempoRealService, agrupar } from '../../nucleo/tiempo-real.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { AvatarTicket, EstadoTicketInsignia, IconoCategoria, ListaAdjuntos, PlazoTicket, PrioridadTicketInsignia, SelectorAdjuntos } from './piezas';
@@ -212,6 +213,17 @@ export class TicketDetalle implements OnDestroy {
     }
   }, ACTUALIZAR_CADA_MS);
   private esperaBusqueda?: ReturnType<typeof setTimeout>;
+  /** Con tiempo real el ticket se recarga cuando alguien lo cambia; el sondeo queda de respaldo */
+  private readonly recargar = agrupar(() => {
+    if (!this.ocupado()) {
+      this.cargar(false);
+    }
+  });
+  private readonly dejarDeEscuchar = inject(TiempoRealService).escuchar((evento) => {
+    if (evento.tipo === 'ticket' && String(evento.datos['ticketId']) === String(this.id())) {
+      this.recargar();
+    }
+  });
 
   constructor() {
     effect(() => {
@@ -221,6 +233,7 @@ export class TicketDetalle implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.dejarDeEscuchar();
     clearInterval(this.temporizador);
     clearTimeout(this.esperaBusqueda);
   }

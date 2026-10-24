@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.HtmlUtils;
+import pe.osf.nexus.tiemporeal.Eventos;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -38,11 +39,13 @@ public class Notificaciones {
     private final String remitente;
     private final String nombreRemitente;
     private final Executor envios = Executors.newVirtualThreadPerTaskExecutor();
+    private final Eventos eventos;
 
-    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo,
+    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos,
                           @Value("${nexus.correo.remitente:}") String remitente,
                           @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente) {
         this.bd = bd;
+        this.eventos = eventos;
         this.json = json;
         this.correo = correo;
         this.remitente = remitente;
@@ -89,6 +92,10 @@ public class Notificaciones {
                     """, UUID.randomUUID(), aviso.clase(), USUARIO_V1, ((Number) usuario.get("id")).longValue(), datos);
         }
 
+        // La campana de quien tenga Nexus abierto se actualiza al instante
+        eventos.notificacion(activos.stream().map(u -> ((Number) u.get("id")).longValue()).toList(), texto(aviso.datos().get("titulo")),
+                texto(aviso.datos().get("mensaje")), texto(aviso.datos().get("url")));
+
         if (aviso.correo() != null) {
             for (var usuario : activos) {
                 String email = (String) usuario.get("email");
@@ -97,6 +104,10 @@ public class Notificaciones {
                 }
             }
         }
+    }
+
+    private static String texto(Object valor) {
+        return valor == null ? null : valor.toString();
     }
 
     /** Usuarios activos con un permiso (directo o por rol), p. ej. los que reparten tickets. */
