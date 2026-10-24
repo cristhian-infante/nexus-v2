@@ -20,8 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.equipos.AccesoRemoto;
 import pe.osf.nexus.tickets.AdjuntosTickets.Limites;
 import pe.osf.nexus.tickets.FichasTicket.Tecnico;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Bandeja, detalle, formulario de alta y buscador de equipos (lectura de TicketService de v1). */
 @Component
@@ -39,6 +41,7 @@ public class TicketConsultas {
     private final FichasTicket fichas;
     private final ConfiguracionTickets configuracion;
     private final AdjuntosTickets adjuntos;
+    private final JsonMapper json;
 
     // ── Respuestas ─────────────────────────────────────────────────────────────
 
@@ -78,8 +81,24 @@ public class TicketConsultas {
     public record Historial(long id, String campo, String valorAnterior, String valorNuevo, String usuario, LocalDateTime creadoEn) {
     }
 
+    /** Una herramienta de soporte remoto del equipo (AnyDesk, RustDesk…) con su código */
+    public record Acceso(String herramienta, String codigo) {
+    }
+
+    /**
+     * Un equipo al que TI se puede conectar para atender el ticket: el vinculado al ticket o uno de
+     * los que tiene asignados quien lo reportó.
+     */
+    public record EquipoRemoto(long id, String etiqueta, String descripcion, String nombrePc, String ip, boolean delTicket,
+                               List<Acceso> accesos) {
+    }
+
+    /**
+     * @param conexionRemota equipos y sus accesos remotos; solo para quien ve las notas internas (TI y
+     *                       quien gestiona el ticket), vacío para los demás: los códigos dan acceso a la máquina
+     */
     public record Detalle(Ticket ticket, List<Comentario> comentarios, List<Historial> historial, Map<String, Boolean> puede,
-                          List<Tecnico> tecnicos, Limites limitesAdjuntos) {
+                          List<Tecnico> tecnicos, Limites limitesAdjuntos, List<EquipoRemoto> conexionRemota) {
     }
 
     public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono) {
@@ -271,7 +290,47 @@ public class TicketConsultas {
 
         Map<String, Boolean> puede = PoliticaTickets.puede(quien, ficha);
 
-        return new Detalle(ticket, comentarios, historial, puede, puede.get("asignar") ? fichas.tecnicos() : List.of(), AdjuntosTickets.limites());
+        return new Detalle(ticket, comentarios, historial, puede, puede.get("asignar") ? fichas.tecnicos() : List.of(), AdjuntosTickets.limites(),
+                verNotas ? conexionRemota(id) : List.of());
+    }
+
+    /**
+     * Equipos del ticket para conectarse por soporte remoto: el vinculado al ticket (primero) y los
+     * que quien reportó tiene asignados hoy. Con su nombre de PC, IP y accesos (AnyDesk, RustDesk…).
+     */
+    private List<EquipoRemoto> conexionRemota(long ticketId) {
+        return bd.query("""
+                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion, e.nombre_pc, e.ip,
+                       e.accesos_remotos::text AS accesos, e.id = t.equipo_id AS del_ticket
+                  FROM tickets t
+                  JOIN equipos e ON e.deleted_at IS NULL AND (e.id = t.equipo_id OR e.id IN (
+                       SELECT a.equipo_id FROM asignaciones a JOIN users u ON u.persona_id = a.persona_id
+                        WHERE u.id = t.creador_id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL))
+                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                 WHERE t.id = :id
+                 ORDER BY del_ticket DESC, e.etiqueta
+                """, new MapSqlParameterSource("id", ticketId), (r, n) -> new EquipoRemoto(r.getLong("id"), r.getString("etiqueta"),
+                r.getString("descripcion").replaceAll("\\s+", " "), r.getString("nombre_pc"), r.getString("ip"), r.getBoolean("del_ticket"),
+                accesos(r.getString("accesos"))));
+    }
+
+    /** accesos_remotos de v1 ([{herramienta, codigo}]) → con el nombre visible de la herramienta; ignora los vacíos. */
+    @SuppressWarnings("unchecked")
+    private List<Acceso> accesos(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return List.of();
+        }
+        List<Map<String, Object>> guardados = json.readValue(texto, List.class);
+
+        return guardados.stream()
+                .filter(a -> a.get("codigo") != null && !a.get("codigo").toString().isBlank())
+                .map(a -> {
+                    String herramienta = a.get("herramienta") == null ? "Otro" : a.get("herramienta").toString();
+                    return new Acceso(AccesoRemoto.HERRAMIENTAS.getOrDefault(herramienta, herramienta), a.get("codigo").toString().trim());
+                })
+                .toList();
     }
 
     /** El adjunto, si es del ticket y quien pide puede verlo (los de una nota interna, solo TI). */

@@ -231,6 +231,60 @@
 
       <!-- Panel lateral -->
       <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+        <!-- Conexión remota: solo llega a TI -->
+        @if (conexionRemota().length > 0) {
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">
+              <ng-icon name="lucideMonitor" size="16" class="text-primary" /><span>Conexión remota</span>
+            </h2>
+            <ul class="divide-y">
+              @for (e of conexionRemota(); track e.id) {
+                <li class="space-y-2 px-4 py-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="font-mono text-sm font-semibold">{{ e.etiqueta }}</p>
+                      <p class="truncate text-xs text-muted-foreground">{{ e.descripcion }}</p>
+                    </div>
+                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="e.delTicket ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'">
+                      {{ e.delTicket ? 'Del ticket' : 'Asignado' }}
+                    </span>
+                  </div>
+                  @if (e.nombrePc || e.ip) {
+                    <p class="text-xs text-muted-foreground">
+                      @if (e.nombrePc) {
+                        <span class="font-mono text-foreground">{{ e.nombrePc }}</span>
+                      }
+                      @if (e.nombrePc && e.ip) {
+                        <span> · </span>
+                      }
+                      @if (e.ip) {
+                        <span>IP <span class="font-mono text-foreground">{{ e.ip }}</span></span>
+                      }
+                    </p>
+                  }
+                  @for (a of e.accesos; track a.herramienta + a.codigo) {
+                    <div class="flex items-center gap-2 rounded-lg border bg-muted/30 py-1 pr-1 pl-3">
+                      <span class="w-20 shrink-0 text-xs text-muted-foreground">{{ a.herramienta }}</span>
+                      <span class="min-w-0 flex-1 truncate font-mono text-sm font-semibold select-all">{{ a.codigo }}</span>
+                      <button
+                        type="button"
+                        class="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
+                        [title]="'Copiar código de ' + a.herramienta"
+                        (click)="copiarCodigo(a.codigo)"
+                      >
+                        <ng-icon [name]="codigoCopiado() === a.codigo ? 'lucideCheck' : 'lucideCopy'" size="15" />
+                        <span class="sr-only">Copiar código de {{ a.herramienta }}</span>
+                      </button>
+                    </div>
+                  } @empty {
+                    <p class="text-xs text-muted-foreground">Sin accesos remotos registrados en el equipo.</p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
         @if (puede()?.gestionar) {
           <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
             <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold"><ng-icon name="lucidePencilLine" size="16" class="text-primary" /> Gestión</h2>

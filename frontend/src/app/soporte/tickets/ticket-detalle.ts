@@ -8,6 +8,7 @@ import {
   lucideCheck,
   lucideCircleCheckBig,
   lucideCircleDot,
+  lucideCopy,
   lucideHand,
   lucideLock,
   lucideMonitor,
@@ -103,6 +104,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
       lucideCheck,
       lucideCircleCheckBig,
       lucideCircleDot,
+      lucideCopy,
       lucideHand,
       lucideLock,
       lucideMonitor,
@@ -160,6 +162,10 @@ export class TicketDetalle implements OnDestroy {
 
   readonly ticket = computed(() => this.detalle()?.ticket ?? null);
   readonly puede = computed(() => this.detalle()?.puede ?? null);
+  /** Equipos y accesos remotos para conectarse (AnyDesk, RustDesk…); vacío si no es de TI */
+  readonly conexionRemota = computed(() => this.detalle()?.conexionRemota ?? []);
+  /** El código de acceso remoto recién copiado (para mostrar el check) */
+  readonly codigoCopiado = signal<string | null>(null);
 
   /** El técnico llega hasta "Resuelto"; cerrar es de quien reportó (o de quien reparte) */
   readonly opcionesEstado = computed(() => ESTADOS.filter((e) => e.valor !== 'cerrado' || this.puede()?.cerrar || this.ticket()?.estado === 'cerrado'));
@@ -400,6 +406,17 @@ export class TicketDetalle implements OnDestroy {
       await this.cargar(false);
     } finally {
       this.ocupado.set(false);
+    }
+  }
+
+  /** Copia el código de AnyDesk, RustDesk… para pegarlo en la herramienta */
+  async copiarCodigo(codigo: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(codigo);
+      this.codigoCopiado.set(codigo);
+      setTimeout(() => this.codigoCopiado.update((actual) => (actual === codigo ? null : actual)), 2000);
+    } catch {
+      avisos.error('No se pudo copiar. Selecciona el código y cópialo a mano.');
     }
   }
 

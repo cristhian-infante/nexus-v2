@@ -28,6 +28,36 @@ class FlujoTicketTest extends BaseTickets {
     }
 
     @Test
+    void tiVeLosAccesosRemotosDeLosEquiposDeQuienReportoYQuienReportoNo() throws Exception {
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Paz') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
+        long laptop = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, nombre_pc, ip, accesos_remotos)
+                VALUES ('OSFLAP0001', 'PC-ANA', '192.168.1.20', '[{"herramienta":"Anydesk","codigo":"123 456 789"},{"herramienta":"Rustdesk","codigo":""}]')
+                RETURNING id
+                """, Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
+        long devuelto = bd.queryForObject("INSERT INTO equipos (etiqueta, accesos_remotos) VALUES ('OSFLAP0002', '[]') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion) VALUES (?, ?, now(), now())", devuelto, persona);
+        long ticket = ticketDe(reportante);
+
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conexionRemota.length()").value(1))
+                .andExpect(jsonPath("$.conexionRemota[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.conexionRemota[0].nombrePc").value("PC-ANA"))
+                .andExpect(jsonPath("$.conexionRemota[0].delTicket").value(false))
+                // Los códigos vacíos no se muestran; la herramienta va con su nombre visible
+                .andExpect(jsonPath("$.conexionRemota[0].accesos.length()").value(1))
+                .andExpect(jsonPath("$.conexionRemota[0].accesos[0].herramienta").value("AnyDesk"))
+                .andExpect(jsonPath("$.conexionRemota[0].accesos[0].codigo").value("123 456 789"));
+
+        mvc.perform(get(API + "/" + ticket).header("Authorization", reportante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conexionRemota.length()").value(0));
+    }
+
+    @Test
     void tomarAsignaYPasaAEnProgresoSoloSiNadieLoTiene() throws Exception {
         long ticket = ticketDe(reportante);
 
