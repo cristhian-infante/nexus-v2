@@ -68,6 +68,20 @@ export class NuevaSolicitud implements OnInit {
   protected readonly pasos = ['La aprueba el jefe del área.', 'Luego la aprueba el gerente.', 'TI la atiende y te avisa cuando esté lista.'];
 
   readonly formulario = signal<FormularioSolicitud | null>(null);
+
+  /** Qué se puede pedir en cada bloque: en los configurables, los nombres del catálogo ("Claude, ChatGPT…") */
+  readonly descripciones = computed<Record<Bloque, string>>(() => {
+    const opciones = this.formulario()?.opciones;
+    const nombres = (lista: { etiqueta: string }[] | undefined, fijo: string): string =>
+      lista && lista.length > 0 ? lista.map((o) => o.etiqueta.replace(/^Microsoft /, '')).join(', ') : fijo;
+
+    return {
+      ...Object.fromEntries(LISTA_BLOQUES.map((b) => [b, BLOQUES[b].descripcion])),
+      correo: 'Cuenta de correo laboral' + (opciones?.licencias.length ? ', ' + nombres(opciones.licencias, '') : ''),
+      ia: nombres(opciones?.herramientasIa, BLOQUES.ia.descripcion),
+      equipo: nombres(opciones?.equipos.filter((o) => o.valor !== 'otros'), 'Equipos') + ', línea o celular',
+    } as Record<Bloque, string>;
+  });
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   readonly activos = signal<Bloque[]>([]);
@@ -89,9 +103,10 @@ export class NuevaSolicitud implements OnInit {
   correo = { tipo: 'personal', licencias: [] as string[], detalle: '' };
   siga = { empresas: [] as number[], accesos: [{ moduloSigaId: null, permiso: 'lectura' }] as AccesoSiga[], detalle: '' };
   sap = { empresas: [] as number[], modo: 'lectura', detalle: '' };
-  ia: Record<string, boolean> = { claude: false, chatgpt: false, gemini: false, copilot: false };
+  /** Clave → marcada; las opciones salen del catálogo (Catálogos de soporte → Opciones de solicitudes) */
+  ia: Record<string, boolean> = {};
   iaDetalle = '';
-  equipo: Record<string, boolean> = { laptop: false, pc: false, impresora: false, tablet: false, otros: false };
+  equipo: Record<string, boolean> = {};
   telefonia = 'ninguna';
   equipoDetalle = '';
 
@@ -201,10 +216,10 @@ export class NuevaSolicitud implements OnInit {
       cuerpo['sap'] = this.sap;
     }
     if (activos.includes('ia')) {
-      cuerpo['ia'] = { ...this.ia, detalle: this.iaDetalle };
+      cuerpo['ia'] = { herramientas: marcadas(this.ia), detalle: this.iaDetalle };
     }
     if (activos.includes('equipo')) {
-      cuerpo['equipo'] = { ...this.equipo, telefonia: this.telefonia, detalle: this.equipoDetalle };
+      cuerpo['equipo'] = { equipos: marcadas(this.equipo), telefonia: this.telefonia, detalle: this.equipoDetalle };
     }
 
     this.guardando.set(true);
@@ -227,4 +242,11 @@ export class NuevaSolicitud implements OnInit {
   private opcionesEmpresa(filtro: (e: FormularioSolicitud['empresas'][number]) => boolean): { id: number; etiqueta: string }[] {
     return (this.formulario()?.empresas ?? []).filter(filtro).map((e) => ({ id: e.id, etiqueta: e.abreviatura || e.razonSocial }));
   }
+}
+
+/** Las claves marcadas de un grupo de casillas */
+function marcadas(casillas: Record<string, boolean>): string[] {
+  return Object.entries(casillas)
+    .filter(([, marcada]) => marcada)
+    .map(([clave]) => clave);
 }

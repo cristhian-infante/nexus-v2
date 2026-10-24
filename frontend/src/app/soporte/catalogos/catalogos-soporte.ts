@@ -5,11 +5,12 @@ import { AplicacionesTab } from './aplicaciones-tab';
 import { API_CATALOGOS, CatalogosDatos } from './catalogos-soporte.modelo';
 import { CategoriasTab } from './categorias-tab';
 import { ModulosTab } from './modulos-tab';
+import { OpcionesSolicitudTab } from './opciones-solicitud-tab';
 import { TecnicosTab } from './tecnicos-tab';
 import { TiemposTab } from './tiempos-tab';
 import { ZonasTab } from './zonas-tab';
 
-type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' | 'tiempos';
+type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' | 'tiempos' | 'solicitudes';
 
 /**
  * Catálogos de la mesa de ayuda (soporte.catalogos.gestionar): qué elige el usuario al reportar,
@@ -17,7 +18,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
  */
 @Component({
   selector: 'nx-catalogos-soporte',
-  imports: [CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab],
+  imports: [CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab, OpcionesSolicitudTab],
   template: `
     <div class="flex flex-col gap-5">
       <div>
@@ -70,6 +71,9 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
             @case ('tiempos') {
               <nx-tiempos-soporte [slas]="d.slas" (cambio)="cargar()" />
             }
+            @case ('solicitudes') {
+              <nx-opciones-solicitud (cambio)="opcionesSolicitud.set($event)" />
+            }
           }
         </div>
       } @else {
@@ -83,6 +87,8 @@ export class CatalogosSoporte implements OnInit {
 
   readonly datos = signal<CatalogosDatos | null>(null);
   readonly pestana = signal<Pestana>('categorias');
+  /** Cuántas opciones de solicitudes hay (las carga su pestaña) */
+  readonly opcionesSolicitud = signal<number | null>(null);
 
   /** Pestañas con su contador; Técnicos avisa cuántos no tienen cobertura. */
   readonly pestanas = computed(() => {
@@ -101,6 +107,7 @@ export class CatalogosSoporte implements OnInit {
         alerta: sinCobertura > 0,
       },
       { valor: 'tiempos' as Pestana, titulo: 'Tiempos', extra: null, alerta: false },
+      { valor: 'solicitudes' as Pestana, titulo: 'Opciones de solicitudes', extra: this.opcionesSolicitud(), alerta: false },
     ];
   });
 

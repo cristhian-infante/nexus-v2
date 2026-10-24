@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.solicitudes.OpcionesConfigurables;
 import pe.osf.nexus.tickets.catalogos.Etiquetas;
 import pe.osf.nexus.tickets.reportes.ReporteSoporte.Kpis;
 import pe.osf.nexus.tickets.reportes.ReporteSoporte.Reporte;
@@ -115,18 +116,19 @@ public class ExcelReporteSoporte {
                        sg.id AS siga_id,
                        (SELECT COUNT(*) FROM solicitud_siga_accesos ac WHERE ac.solicitud_siga_id = sg.id) AS modulos,
                        EXISTS (SELECT 1 FROM solicitud_saps sp WHERE sp.solicitud_id = s.id) AS sap,
-                       ia.id AS ia_id, ia.claude, ia.chatgpt, ia.gemini, ia.copilot,
-                       eq.id AS equipo_id, eq.laptop, eq.pc, eq.impresora, eq.tablet, eq.otros, eq.telefonia
+                       si.id AS ia_id, %s AS ia_nombres,
+                       se.id AS equipo_id, %s AS equipo_nombres, se.telefonia
                   FROM solicitudes s
                   LEFT JOIN areas ar ON ar.id = s.area_id
                   LEFT JOIN users so ON so.id = s.solicitante_id
                   LEFT JOIN users te ON te.id = s.atendido_por
                   LEFT JOIN solicitud_sigas sg ON sg.solicitud_id = s.id
-                  LEFT JOIN solicitud_ias ia ON ia.solicitud_id = s.id
-                  LEFT JOIN solicitud_equipos eq ON eq.solicitud_id = s.id
+                  LEFT JOIN solicitud_ias si ON si.solicitud_id = s.id
+                  LEFT JOIN solicitud_equipos se ON se.solicitud_id = s.id
                  WHERE s.created_at BETWEEN ? AND ?
                  ORDER BY s.created_at, s.id
-                """, (r, n) -> {
+                """.formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.IA), OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.EQUIPO)),
+                (r, n) -> {
             var partes = new ArrayList<String>();
             if (r.getBoolean("correo")) {
                 partes.add("Correo");
@@ -139,22 +141,11 @@ public class ExcelReporteSoporte {
                 partes.add("SAP");
             }
             if (r.getObject("ia_id") != null) {
-                var elegidas = new ArrayList<String>();
-                for (String[] ia : new String[][] {{"claude", "Claude"}, {"chatgpt", "ChatGPT"}, {"gemini", "Gemini"}, {"copilot", "Copilot"}}) {
-                    if (r.getBoolean(ia[0])) {
-                        elegidas.add(ia[1]);
-                    }
-                }
+                List<String> elegidas = OpcionesConfigurables.separar(r.getString("ia_nombres"));
                 partes.add("IA" + (elegidas.isEmpty() ? "" : " (" + String.join(", ", elegidas) + ")"));
             }
             if (r.getObject("equipo_id") != null) {
-                var items = new ArrayList<String>();
-                for (String[] equipo : new String[][] {{"laptop", "Laptop"}, {"pc", "PC"}, {"impresora", "Impresora"}, {"tablet", "Tablet"},
-                        {"otros", "Otros"}}) {
-                    if (r.getBoolean(equipo[0])) {
-                        items.add(equipo[1]);
-                    }
-                }
+                var items = new ArrayList<>(OpcionesConfigurables.separar(r.getString("equipo_nombres")));
                 String telefonia = r.getString("telefonia");
                 if (!"ninguna".equals(telefonia)) {
                     items.add(switch (telefonia) {

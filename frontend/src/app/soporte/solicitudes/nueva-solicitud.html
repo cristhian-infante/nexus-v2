@@ -195,7 +195,7 @@
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-medium">{{ bloques[b].titulo }}</span>
-                    <span class="block text-xs text-muted-foreground">{{ bloques[b].descripcion }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ descripciones()[b] }}</span>
                   </span>
                   <input type="checkbox" class="size-4 accent-primary" [checked]="activo(b)" (change)="alternarBloque(b)" />
                 </label>

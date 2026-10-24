@@ -38,6 +38,7 @@ public class SolicitudConsultas {
     private final NamedParameterJdbcTemplate bd;
     private final Notificaciones notificaciones;
     private final JsonMapper json;
+    private final OpcionesConfigurables opcionesConfigurables;
 
     // ── Registros que viajan al frontend ───────────────────────────────────────
 
@@ -122,12 +123,13 @@ public class SolicitudConsultas {
               LEFT JOIN solicitud_equipos se ON se.solicitud_id = s.id
             """;
 
+    /** Columnas para el resumen de lo pedido; IA y equipos ya con los nombres elegidos (ver OpcionesConfigurables) */
     static final String COLUMNAS_BLOQUES = """
             sc.id AS correo_id, sg.id AS siga_id,
             (SELECT COUNT(*) FROM solicitud_siga_accesos ssa WHERE ssa.solicitud_siga_id = sg.id) AS siga_modulos,
-            sp.id AS sap_id, si.id AS ia_id, si.claude, si.chatgpt, si.gemini, si.copilot,
-            se.id AS equipo_id, se.laptop, se.pc, se.impresora, se.tablet, se.otros, se.telefonia
-            """;
+            sp.id AS sap_id, si.id AS ia_id, %s AS ia_nombres,
+            se.id AS equipo_id, %s AS equipo_nombres, se.telefonia
+            """.formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.IA), OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.EQUIPO));
 
     private static final String COLUMNAS_FILA = """
             s.id, s.numero, s.persona_nombre, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
@@ -336,11 +338,11 @@ public class SolicitudConsultas {
         opciones.put("paraQuien", OpcionesSolicitud.opciones(OpcionesSolicitud.PARA_QUIEN));
         opciones.put("canales", OpcionesSolicitud.opciones(OpcionesSolicitud.CANALES));
         opciones.put("tiposCorreo", OpcionesSolicitud.opciones(OpcionesSolicitud.TIPOS_CORREO));
-        opciones.put("licencias", OpcionesSolicitud.opciones(OpcionesSolicitud.LICENCIAS));
+        opciones.put("licencias", opcionesConfigurables.activas(OpcionesConfigurables.LICENCIA));
         opciones.put("permisosSiga", OpcionesSolicitud.opciones(OpcionesSolicitud.PERMISOS_SIGA));
         opciones.put("modosSap", OpcionesSolicitud.opciones(OpcionesSolicitud.MODOS_SAP));
-        opciones.put("herramientasIa", OpcionesSolicitud.opciones(OpcionesSolicitud.HERRAMIENTAS_IA));
-        opciones.put("equipos", OpcionesSolicitud.opciones(OpcionesSolicitud.EQUIPOS));
+        opciones.put("herramientasIa", opcionesConfigurables.activas(OpcionesConfigurables.IA));
+        opciones.put("equipos", opcionesConfigurables.activas(OpcionesConfigurables.EQUIPO));
         opciones.put("telefonia", OpcionesSolicitud.opciones(OpcionesSolicitud.TELEFONIA));
 
         return new Formulario(areas, sugerida, empresas, sedes, modulos, yo, opciones);
@@ -357,8 +359,10 @@ public class SolicitudConsultas {
     /** ¿Pide algo que se entrega como equipo del inventario? (la línea móvil sola no lo es) */
     public boolean pideEquiposFisicos(long solicitudId) {
         return Boolean.TRUE.equals(Filas.primeraONula(bd.query("""
-                SELECT laptop OR pc OR impresora OR tablet OR otros OR telefonia = 'linea_y_equipo' FROM solicitud_equipos WHERE solicitud_id = :id
-                """, new MapSqlParameterSource("id", solicitudId), (r, n) -> r.getBoolean(1))));
+                SELECT se.telefonia = 'linea_y_equipo' OR %s IS NOT NULL
+                  FROM solicitudes s JOIN solicitud_equipos se ON se.solicitud_id = s.id WHERE s.id = :id
+                """.formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.EQUIPO)),
+                new MapSqlParameterSource("id", solicitudId), (r, n) -> r.getBoolean(1))));
     }
 
     /** Persona que recibe lo pedido: la ficha del solicitante ("para mí") o la del ingreso por su documento. */
@@ -387,11 +391,11 @@ public class SolicitudConsultas {
             partes.add("SAP");
         }
         if (r.getObject("ia_id") != null) {
-            List<String> elegidas = OpcionesSolicitud.elegidas(OpcionesSolicitud.HERRAMIENTAS_IA, marcadas(r, OpcionesSolicitud.HERRAMIENTAS_IA));
+            List<String> elegidas = OpcionesConfigurables.separar(r.getString("ia_nombres"));
             partes.add("IA" + (elegidas.isEmpty() ? "" : " (" + String.join(", ", elegidas) + ")"));
         }
         if (r.getObject("equipo_id") != null) {
-            List<String> items = equiposElegidos(marcadas(r, OpcionesSolicitud.EQUIPOS), r.getString("telefonia"));
+            List<String> items = equiposElegidos(OpcionesConfigurables.separar(r.getString("equipo_nombres")), r.getString("telefonia"));
             partes.add("Equipos" + (items.isEmpty() ? "" : " (" + String.join(", ", items) + ")"));
         }
 
@@ -418,8 +422,9 @@ public class SolicitudConsultas {
                     List<String> licencias = new ArrayList<>();
                     String texto = r.getString("licencias");
                     if (texto != null && !texto.isBlank() && !texto.equals("null")) {
+                        Map<String, String> nombres = opcionesConfigurables.nombres(OpcionesConfigurables.LICENCIA);
                         for (Object licencia : json.readValue(texto, List.class)) {
-                            licencias.add(OpcionesSolicitud.LICENCIAS.getOrDefault(String.valueOf(licencia), String.valueOf(licencia)));
+                            licencias.add(nombres.getOrDefault(String.valueOf(licencia), String.valueOf(licencia)));
                         }
                     }
                     String tipo = r.getString("tipo");
@@ -450,11 +455,14 @@ public class SolicitudConsultas {
             return new Sap(empresas, OpcionesSolicitud.MODOS_SAP.getOrDefault(r.getString("modo"), r.getString("modo")), r.getString("detalle"));
         }));
 
-        Lista ia = Filas.primeraONula(bd.query("SELECT * FROM solicitud_ias WHERE solicitud_id = :id", parametros, (r, n) ->
-                new Lista(OpcionesSolicitud.elegidas(OpcionesSolicitud.HERRAMIENTAS_IA, marcadas(r, OpcionesSolicitud.HERRAMIENTAS_IA)), r.getString("detalle"))));
+        Lista ia = Filas.primeraONula(bd.query("SELECT si.detalle, %s AS nombres FROM solicitudes s JOIN solicitud_ias si ON si.solicitud_id = s.id WHERE s.id = :id"
+                .formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.IA)), parametros, (r, n) ->
+                new Lista(OpcionesConfigurables.separar(r.getString("nombres")), r.getString("detalle"))));
 
-        Lista equipo = Filas.primeraONula(bd.query("SELECT * FROM solicitud_equipos WHERE solicitud_id = :id", parametros, (r, n) ->
-                new Lista(equiposElegidos(marcadas(r, OpcionesSolicitud.EQUIPOS), r.getString("telefonia")), r.getString("detalle"))));
+        Lista equipo = Filas.primeraONula(bd.query("""
+                SELECT se.detalle, se.telefonia, %s AS nombres FROM solicitudes s JOIN solicitud_equipos se ON se.solicitud_id = s.id WHERE s.id = :id
+                """.formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.EQUIPO)), parametros, (r, n) ->
+                new Lista(equiposElegidos(OpcionesConfigurables.separar(r.getString("nombres")), r.getString("telefonia")), r.getString("detalle"))));
 
         return new Bloques(correo, siga, sap, ia, equipo);
     }
@@ -473,8 +481,8 @@ public class SolicitudConsultas {
                 (r, n) -> new AsignacionDisponible(r.getLong(1), r.getString(2), dia(r.getTimestamp(3))));
     }
 
-    private static List<String> equiposElegidos(Map<String, Boolean> marcados, String telefonia) {
-        List<String> items = new ArrayList<>(OpcionesSolicitud.elegidas(OpcionesSolicitud.EQUIPOS, marcados));
+    private static List<String> equiposElegidos(List<String> equipos, String telefonia) {
+        List<String> items = new ArrayList<>(equipos);
         if (telefonia != null && !telefonia.equals("ninguna")) {
             items.add(OpcionesSolicitud.TELEFONIA.getOrDefault(telefonia, telefonia));
         }
@@ -482,14 +490,6 @@ public class SolicitudConsultas {
         return items;
     }
 
-    private static Map<String, Boolean> marcadas(ResultSet r, Map<String, String> columnas) throws SQLException {
-        var marcadas = new LinkedHashMap<String, Boolean>();
-        for (String columna : columnas.keySet()) {
-            marcadas.put(columna, r.getBoolean(columna));
-        }
-
-        return marcadas;
-    }
 
     static Long aprobadorActual(EstadoSolicitud estado, Long jefeId, Long gerenteId) {
         return switch (estado) {

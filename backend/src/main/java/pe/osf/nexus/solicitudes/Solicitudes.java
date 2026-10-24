@@ -45,6 +45,7 @@ public class Solicitudes {
     private final SolicitudAvisos avisos;
     private final Notificaciones notificaciones;
     private final JsonMapper json;
+    private final OpcionesConfigurables opciones;
 
     // ── Lo que llega del formulario ────────────────────────────────────────────
 
@@ -60,17 +61,19 @@ public class Solicitudes {
     public record DatosSap(List<Long> empresas, String modo, String detalle) {
     }
 
-    public record DatosIa(Boolean claude, Boolean chatgpt, Boolean gemini, Boolean copilot, String detalle) {
+    /** @param herramientas claves de solicitud_opciones (tipo ia) */
+    public record DatosIa(List<String> herramientas, String detalle) {
 
-        Map<String, Boolean> marcadas() {
-            return Map.of("claude", verdad(claude), "chatgpt", verdad(chatgpt), "gemini", verdad(gemini), "copilot", verdad(copilot));
+        List<String> elegidas() {
+            return herramientas == null ? List.of() : herramientas;
         }
     }
 
-    public record DatosEquipo(Boolean laptop, Boolean pc, Boolean impresora, Boolean tablet, Boolean otros, String telefonia, String detalle) {
+    /** @param equipos claves de solicitud_opciones (tipo equipo) */
+    public record DatosEquipo(List<String> equipos, String telefonia, String detalle) {
 
-        Map<String, Boolean> marcados() {
-            return Map.of("laptop", verdad(laptop), "pc", verdad(pc), "impresora", verdad(impresora), "tablet", verdad(tablet), "otros", verdad(otros));
+        List<String> elegidos() {
+            return equipos == null ? List.of() : equipos;
         }
     }
 
@@ -372,7 +375,7 @@ public class Solicitudes {
                 errores.put("correo.tipo", "Elige el tipo de cuenta de correo.");
             }
             List<String> licencias = d.correo().licencias() == null ? List.of() : d.correo().licencias();
-            if (!OpcionesSolicitud.LICENCIAS.keySet().containsAll(licencias) || new HashSet<>(licencias).size() != licencias.size()) {
+            if (!opciones.idsActivas(OpcionesConfigurables.LICENCIA).keySet().containsAll(licencias) || new HashSet<>(licencias).size() != licencias.size()) {
                 errores.put("correo.licencias", "Hay una licencia no válida o repetida.");
             }
             largo(errores, "correo.detalle", d.correo().detalle(), 2000);
@@ -415,8 +418,11 @@ public class Solicitudes {
         }
 
         if (d.ia() != null) {
-            if (!d.ia().marcadas().containsValue(true)) {
+            List<String> herramientas = d.ia().elegidas();
+            if (herramientas.isEmpty()) {
                 errores.put("ia", "Marca al menos una herramienta de IA.");
+            } else if (!opciones.idsActivas(OpcionesConfigurables.IA).keySet().containsAll(herramientas) || new HashSet<>(herramientas).size() != herramientas.size()) {
+                errores.put("ia", "Hay una herramienta de IA no válida o repetida.");
             }
             largo(errores, "ia.detalle", d.ia().detalle(), 2000);
         }
@@ -425,8 +431,11 @@ public class Solicitudes {
             String telefonia = d.equipo().telefonia() == null ? "ninguna" : d.equipo().telefonia();
             if (!OpcionesSolicitud.TELEFONIA.containsKey(telefonia)) {
                 errores.put("equipo.telefonia", "La telefonía elegida no es válida.");
-            } else if (!d.equipo().marcados().containsValue(true) && telefonia.equals("ninguna")) {
+            } else if (d.equipo().elegidos().isEmpty() && telefonia.equals("ninguna")) {
                 errores.put("equipo", "Marca al menos un equipo o la telefonía que necesita.");
+            } else if (!opciones.idsActivas(OpcionesConfigurables.EQUIPO).keySet().containsAll(d.equipo().elegidos())
+                    || new HashSet<>(d.equipo().elegidos()).size() != d.equipo().elegidos().size()) {
+                errores.put("equipo", "Hay un equipo no válido o repetido.");
             }
             largo(errores, "equipo.detalle", d.equipo().detalle(), 2000);
         }
@@ -460,20 +469,28 @@ public class Solicitudes {
                     bd.update("INSERT INTO solicitud_sap_empresa (solicitud_sap_id, empresa_id) VALUES (?, ?)", sapId, empresa));
         }
 
+        // IA y equipos: las columnas de siempre (las ve la v1) y todas las elegidas en solicitud_opciones_elegidas
         if (d.ia() != null) {
-            var ia = d.ia().marcadas();
+            List<String> ia = d.ia().elegidas();
             bd.update("INSERT INTO solicitud_ias (solicitud_id, claude, chatgpt, gemini, copilot, detalle) VALUES (?, ?, ?, ?, ?, ?)",
-                    id, ia.get("claude"), ia.get("chatgpt"), ia.get("gemini"), ia.get("copilot"), vacioANulo(d.ia().detalle()));
+                    id, ia.contains("claude"), ia.contains("chatgpt"), ia.contains("gemini"), ia.contains("copilot"), vacioANulo(d.ia().detalle()));
+            guardarElegidas(id, OpcionesConfigurables.IA, ia);
         }
 
         if (d.equipo() != null) {
-            var equipo = d.equipo().marcados();
+            List<String> equipos = d.equipo().elegidos();
             bd.update("""
                     INSERT INTO solicitud_equipos (solicitud_id, laptop, pc, impresora, tablet, otros, telefonia, detalle)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """, id, equipo.get("laptop"), equipo.get("pc"), equipo.get("impresora"), equipo.get("tablet"), equipo.get("otros"),
-                    d.equipo().telefonia() == null ? "ninguna" : d.equipo().telefonia(), vacioANulo(d.equipo().detalle()));
+                    """, id, equipos.contains("laptop"), equipos.contains("pc"), equipos.contains("impresora"), equipos.contains("tablet"),
+                    equipos.contains("otros"), d.equipo().telefonia() == null ? "ninguna" : d.equipo().telefonia(), vacioANulo(d.equipo().detalle()));
+            guardarElegidas(id, OpcionesConfigurables.EQUIPO, equipos);
         }
+    }
+
+    private void guardarElegidas(long solicitudId, String tipo, List<String> claves) {
+        Map<String, Long> ids = opciones.idsActivas(tipo);
+        claves.forEach(clave -> bd.update("INSERT INTO solicitud_opciones_elegidas (solicitud_id, opcion_id) VALUES (?, ?)", solicitudId, ids.get(clave)));
     }
 
     // ── Utilidades ─────────────────────────────────────────────────────────────
@@ -545,10 +562,6 @@ public class Solicitudes {
         if (valor != null && valor.trim().length() > maximo && !errores.containsKey(campo)) {
             errores.put(campo, "No debe tener más de " + maximo + " caracteres.");
         }
-    }
-
-    private static boolean verdad(Boolean valor) {
-        return Boolean.TRUE.equals(valor);
     }
 
     private static String vacioANulo(String texto) {

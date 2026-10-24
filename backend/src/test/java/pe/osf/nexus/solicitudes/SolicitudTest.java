@@ -96,7 +96,7 @@ class SolicitudTest extends PruebaIntegracion {
             """;
 
     private static final String PARA_MI_LAPTOP = """
-            {"paraQuien":"para_mi","canalNotificacion":"correo","equipo":{"laptop":true,"telefonia":"ninguna"}}
+            {"paraQuien":"para_mi","canalNotificacion":"correo","equipo":{"equipos":["laptop"],"telefonia":"ninguna"}}
             """;
 
     /** (usuario, tipo) de cada aviso de solicitudes guardado */
@@ -184,7 +184,7 @@ class SolicitudTest extends PruebaIntegracion {
         long sinJefe = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
         pedir(solicitante, """
                 {"paraQuien":"ingreso_nuevo","personaNombre":"Pedro Nuevo","documento":"70000001","areaId":%d,"canalNotificacion":"teams",
-                 "fechaIngreso":"2026-11-02","ia":{"claude":true}}
+                 "fechaIngreso":"2026-11-02","ia":{"herramientas":["claude"]}}
                 """.formatted(sinJefe)).andExpect(status().isCreated());
         var ingreso = bd.queryForMap("SELECT estado, jefe_id, persona_nombre, documento, fecha_ingreso::text AS fecha FROM solicitudes WHERE area_id = ?", sinJefe);
         assertThat(ingreso.get("estado")).isEqualTo("pend_gerencia");
@@ -199,7 +199,7 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.bloques[0]").value("Elige al menos una cosa para pedir."));
 
         pedir(solicitante, """
-                {"paraQuien":"ingreso_nuevo","canalNotificacion":"fax","ia":{"claude":false},"equipo":{"telefonia":"ninguna"},
+                {"paraQuien":"ingreso_nuevo","canalNotificacion":"fax","ia":{"herramientas":[]},"equipo":{"telefonia":"ninguna"},
                  "siga":{"empresas":[%d],"accesos":[{"moduloSigaId":%d,"permiso":"lectura"},{"moduloSigaId":%d,"permiso":"edicion"}]},
                  "sap":{"empresas":[],"modo":"lectura"}}
                 """.formatted(empresaSinSiga, modulo, modulo))
