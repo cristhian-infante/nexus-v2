@@ -97,7 +97,7 @@ const API = '/api/seguridad/roles';
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron roles.' }}</td>
+                <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron roles.' }}</td>
               </tr>
             }
           </tbody>

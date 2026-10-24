@@ -98,7 +98,7 @@
             </tr>
           } @empty {
             <tr hlmTr>
-              <td hlmTd [attr.colspan]="esAplicacion ? 10 : 7" class="py-8 text-center text-muted-foreground">
+              <td hlmTd [attr.colspan]="esAplicacion ? 10 : 7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
                 {{ listado.cargando() ? 'Cargando...' : 'No se encontraron registros.' }}
               </td>
             </tr>

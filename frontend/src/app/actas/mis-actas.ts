@@ -110,7 +110,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                 </tr>
               } @empty {
                 <tr hlmTr>
-                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">Cargando...</td>
+                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" aria-busy="true">Cargando...</td>
                 </tr>
               }
             </tbody>

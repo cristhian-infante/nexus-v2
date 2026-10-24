@@ -140,7 +140,7 @@ interface Tarjeta {
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground">
+                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="cargando()">
                   {{ cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
                 </td>
               </tr>

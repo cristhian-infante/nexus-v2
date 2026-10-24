@@ -138,7 +138,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
                 </tr>
               } @empty {
                 <tr hlmTr>
-                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron usuarios.' }}</td>
+                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron usuarios.' }}</td>
                 </tr>
               }
             </tbody>

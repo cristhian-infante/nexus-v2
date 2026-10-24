@@ -185,7 +185,7 @@ const API = '/api/inventario/firmas-usuarios';
                 </tr>
               } @empty {
                 <tr hlmTr>
-                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay firmas registradas.' }}</td>
+                  <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No hay firmas registradas.' }}</td>
                 </tr>
               }
             </tbody>

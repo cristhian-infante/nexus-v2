@@ -176,7 +176,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">
+                <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="actual().cargando()">
                   {{ actual().cargando() ? 'Cargando...' : verPapelera() ? 'La papelera está vacía.' : 'No se encontraron licencias.' }}
                 </td>
               </tr>

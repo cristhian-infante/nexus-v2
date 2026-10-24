@@ -99,7 +99,7 @@ const API = '/api/inventario/actas/todas';
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay actas para mostrar.' }}</td>
+                <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No hay actas para mostrar.' }}</td>
               </tr>
             }
           </tbody>
