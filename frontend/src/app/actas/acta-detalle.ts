@@ -2,6 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideBan, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -61,7 +63,8 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  providers: [provideIcons({ lucideBan, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX })],
   templateUrl: './acta-detalle.html',
 })
 export class ActaDetalle {

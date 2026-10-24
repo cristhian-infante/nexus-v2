@@ -28,7 +28,7 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
         </p>
       </div>
 
-      <form class="space-y-4 rounded-lg border p-4" (ngSubmit)="guardar()">
+      <form class="space-y-4 rounded-xl border bg-card p-5 shadow-xs" (ngSubmit)="guardar()">
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label hlmLabel for="fecha">Fecha de devolución</label>

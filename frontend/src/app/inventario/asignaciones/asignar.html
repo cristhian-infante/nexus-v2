@@ -5,7 +5,7 @@
     <p class="text-muted-foreground">Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".</p>
   </div>
 
-  <form class="grid gap-4 lg:grid-cols-2" (ngSubmit)="guardar()">
+  <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="guardar()">
     <!-- Equipo -->
     <section class="space-y-3 rounded-lg border p-4">
       <h2 class="font-semibold">Equipo</h2>
@@ -123,7 +123,7 @@
       <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
     </section>
 
-    <div class="flex justify-end gap-2 lg:col-span-2">
+    <div class="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
       <a hlmBtn variant="outline" routerLink="/inventario/asignaciones">Cancelar</a>
       <button hlmBtn type="submit" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
     </div>

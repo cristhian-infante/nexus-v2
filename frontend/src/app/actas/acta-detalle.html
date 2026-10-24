@@ -4,7 +4,7 @@
     <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/actas">Volver a mis actas</a>
   </div>
 } @else if (acta(); as a) {
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-6">
     <!-- Encabezado -->
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div class="min-w-0">
@@ -12,7 +12,7 @@
           <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> {{ puedeVerTodas() && !a.esBeneficiario ? 'Todas las actas' : 'Mis actas' }}
         </a>
         <div class="mt-1 flex flex-wrap items-center gap-2">
-          <h1 class="font-mono text-2xl font-bold">{{ a.codigo }}</h1>
+          <h1 class="font-mono text-2xl font-bold tracking-tight">{{ a.codigo }}</h1>
           <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="tipos[a.tipo].clase">{{ tipos[a.tipo].nombre }}</span>
           <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[a.estado].clase">{{ estados[a.estado].nombre }}</span>
           <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">v{{ a.version }}</span>
@@ -21,21 +21,21 @@
       </div>
       <div class="flex flex-wrap gap-2">
         @if (puedePdf()) {
-          <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener">Imprimir / PDF</a>
+          <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />Imprimir / PDF</a>
         }
         @if (puedeFirmar()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
-            Rechazar
+            <ng-icon name="lucideX" />Rechazar
           </button>
-          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')">Aprobar y firmar</button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
         @if (puedeAnularVenta()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('anular')">
-            Anular venta
+            <ng-icon name="lucideBan" />Anular venta
           </button>
         }
         @if (puedeRegenerar()) {
-          <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')">Regenerar acta</button>
+          <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')"><ng-icon name="lucideRefreshCw" />Regenerar acta</button>
         }
       </div>
     </div>
@@ -57,7 +57,7 @@
     }
 
     <!-- Datos clave -->
-    <div class="grid grid-cols-2 overflow-hidden rounded-lg border md:grid-cols-4">
+    <div class="grid grid-cols-2 overflow-hidden rounded-xl border shadow-xs md:grid-cols-4">
       @for (hecho of hechos(); track hecho.etiqueta) {
         <div class="min-w-0 border-b bg-card p-4 md:border-r md:border-b-0 md:last:border-r-0">
           <p class="mb-1 truncate text-xs text-muted-foreground">{{ hecho.etiqueta }}</p>
@@ -72,8 +72,8 @@
     <div class="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
       <!-- Columna principal -->
       <div class="min-w-0 space-y-4">
-        <section class="rounded-lg border">
-          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Detalle del equipo</h2>
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Detalle del equipo</h2>
           <dl class="grid gap-x-6 px-4 md:grid-cols-2">
             @for (dato of equipo(); track dato.etiqueta) {
               <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
@@ -84,8 +84,8 @@
           </dl>
         </section>
 
-        <section class="rounded-lg border">
-          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Beneficiario</h2>
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Beneficiario</h2>
           <dl class="grid gap-x-6 px-4 md:grid-cols-2">
             @for (dato of persona(); track dato.etiqueta) {
               <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
@@ -98,8 +98,8 @@
 
         <!-- Checklist (entregas) -->
         @if (a.tipo === 'ENTREGA' && a.checklist; as checklist) {
-          <section class="rounded-lg border">
-            <div class="flex items-center border-b px-4 py-2.5">
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
               <h2 class="text-sm font-semibold">Checklist de configuración</h2>
               <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }}/{{ clavesChecklist.length }} completado</span>
             </div>
@@ -111,10 +111,12 @@
                 @for (clave of clavesChecklist; track clave) {
                   <div class="flex items-center gap-2.5 border-b py-2 text-sm" [class.text-muted-foreground]="!checklist[clave]">
                     <span
-                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px]"
+                      class="flex size-5 shrink-0 items-center justify-center rounded-full"
                       [class]="checklist[clave] ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'border border-muted-foreground/30'"
                     >
-                      {{ checklist[clave] ? '✓' : '' }}
+                      @if (checklist[clave]) {
+                        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                      }
                     </span>
                     {{ etiquetasChecklist[clave] }}
                   </div>
@@ -126,8 +128,8 @@
 
         <!-- Devolución -->
         @if (a.tipo === 'DEVOLUCION') {
-          <section class="rounded-lg border">
-            <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Datos de la devolución</h2>
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Datos de la devolución</h2>
             <dl class="grid gap-x-6 px-4 md:grid-cols-2">
               <div class="flex items-center justify-between gap-4 border-b py-2.5 text-sm">
                 <dt class="text-muted-foreground">Motivo</dt>
@@ -159,7 +161,7 @@
 
         <!-- Venta -->
         @if (a.tipo === 'VENTA') {
-          <section class="rounded-lg border">
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
             <div class="flex items-center justify-between gap-2 border-b px-4 py-2.5">
               <h2 class="text-sm font-semibold">Venta del equipo</h2>
               <span class="text-sm font-semibold tabular-nums">{{ moneda(a.precioVenta, a.monedaVenta ?? 'PEN') }}</span>
@@ -203,8 +205,8 @@
         }
 
         @if (a.observacionesAdmin || a.observacionesUsuario) {
-          <section class="rounded-lg border">
-            <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Observaciones</h2>
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Observaciones</h2>
             <div class="grid gap-3 p-4 md:grid-cols-2">
               @if (a.observacionesAdmin) {
                 <div>
@@ -225,8 +227,8 @@
 
       <!-- Columna lateral -->
       <div class="space-y-4">
-        <section class="rounded-lg border">
-          <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Estado del acta</h2>
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Estado del acta</h2>
           <div class="p-4">
             @for (paso of pasos(); track paso.etiqueta) {
               <div class="flex gap-3">
@@ -269,8 +271,8 @@
           </div>
         </section>
 
-        <section class="rounded-lg border">
-          <div class="flex items-center border-b px-4 py-2.5">
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
             <h2 class="text-sm font-semibold">Evidencias fotográficas</h2>
             <span class="ml-auto text-xs text-muted-foreground">{{ a.evidencias.length }}</span>
           </div>
@@ -292,8 +294,8 @@
           </div>
         </section>
 
-        <section class="rounded-lg border">
-          <div class="flex items-center border-b px-4 py-2.5">
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
             <h2 class="text-sm font-semibold">Firmas</h2>
             <span class="ml-auto text-xs text-muted-foreground">{{ a.firmas.length }}</span>
           </div>
