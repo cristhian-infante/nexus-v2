@@ -27,7 +27,7 @@ export const MENU: GrupoMenu[] = [
       { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
       { titulo: 'Reportes', ruta: '/soporte/reportes', icono: 'lucideChartColumn', permiso: 'soporte.reportes.ver' },
       { titulo: 'Catálogos de soporte', ruta: '/soporte/catalogos', icono: 'lucideSettings2', permiso: 'soporte.catalogos.gestionar' },
-      { titulo: 'Áreas de solicitudes', ruta: '/soporte/solicitudes/areas', icono: 'lucideSettings2', permiso: 'soporte.solicitudes.configurar' },
+      { titulo: 'Áreas de solicitudes', ruta: '/soporte/solicitudes/areas', icono: 'lucideBuilding2', permiso: 'soporte.solicitudes.configurar' },
     ],
   },
   {
@@ -39,27 +39,27 @@ export const MENU: GrupoMenu[] = [
         titulo: 'Software',
         icono: 'lucidePackage',
         hijos: [
-          { titulo: 'Sistemas Operativos', ruta: '/software/sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
-          { titulo: 'Aplicaciones', ruta: '/software/aplicaciones', permiso: 'inventario.aplicaciones.ver' },
-          { titulo: 'Licencias', ruta: '/software/licencias', permiso: 'inventario.licencias.ver' },
+          { titulo: 'Sistemas Operativos', icono: 'lucideMonitor', ruta: '/software/sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
+          { titulo: 'Aplicaciones', icono: 'lucideLayers', ruta: '/software/aplicaciones', permiso: 'inventario.aplicaciones.ver' },
+          { titulo: 'Licencias', icono: 'lucideKeyRound', ruta: '/software/licencias', permiso: 'inventario.licencias.ver' },
         ],
       },
       {
         titulo: 'Actas',
         icono: 'lucideFileCheck',
         hijos: [
-          { titulo: 'Mis Actas', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
-          { titulo: 'Todas las Actas', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
+          { titulo: 'Mis Actas', icono: 'lucideFilePen', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
+          { titulo: 'Todas las Actas', icono: 'lucideFiles', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
         ],
       },
       {
         titulo: 'Registro Maestro',
         icono: 'lucideDatabase',
         hijos: [
-          { titulo: 'Fabricantes', ruta: '/inventario/fabricantes', permiso: 'inventario.fabricantes.ver' },
-          { titulo: 'Tipo Activo', ruta: '/inventario/tipo-activos', permiso: 'inventario.tipo-activos.ver' },
-          { titulo: 'Modelos', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
-          { titulo: 'Firmas de usuarios', ruta: '/inventario/firmas-usuarios', permiso: 'inventario.firmas-usuarios.ver' },
+          { titulo: 'Fabricantes', icono: 'lucideFactory', ruta: '/inventario/fabricantes', permiso: 'inventario.fabricantes.ver' },
+          { titulo: 'Tipo Activo', icono: 'lucideTag', ruta: '/inventario/tipo-activos', permiso: 'inventario.tipo-activos.ver' },
+          { titulo: 'Modelos', icono: 'lucideLaptop', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
+          { titulo: 'Firmas de usuarios', icono: 'lucideSignature', ruta: '/inventario/firmas-usuarios', permiso: 'inventario.firmas-usuarios.ver' },
         ],
       },
     ],
@@ -67,8 +67,8 @@ export const MENU: GrupoMenu[] = [
   {
     titulo: 'Operaciones',
     items: [
-      { titulo: 'Asignaciones', ruta: '/inventario/asignaciones', icono: 'lucideCircleCheck', permiso: 'inventario.asignaciones.ver' },
-      { titulo: 'Vacaciones', ruta: '/operaciones/vacaciones', icono: 'lucideCircleCheck', permiso: 'operaciones.vacaciones.ver' },
+      { titulo: 'Asignaciones', ruta: '/inventario/asignaciones', icono: 'lucideArrowLeftRight', permiso: 'inventario.asignaciones.ver' },
+      { titulo: 'Vacaciones', ruta: '/operaciones/vacaciones', icono: 'lucideCalendarCheck', permiso: 'operaciones.vacaciones.ver' },
       { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays' },
       { titulo: 'Compra / Alquiler', ruta: '/operaciones/compras', icono: 'lucideShoppingCart', permiso: 'operaciones.compras.ver' },
     ],
@@ -76,7 +76,7 @@ export const MENU: GrupoMenu[] = [
   {
     titulo: 'Seguridad',
     items: [
-      { titulo: 'Usuarios', ruta: '/seguridad/usuarios', icono: 'lucideUser', permiso: 'seguridad.usuarios.ver' },
+      { titulo: 'Usuarios', ruta: '/seguridad/usuarios', icono: 'lucideUsers', permiso: 'seguridad.usuarios.ver' },
       { titulo: 'Roles y Permisos', ruta: '/seguridad/roles', icono: 'lucideShieldCheck', permiso: 'seguridad.roles.ver' },
     ],
   },
