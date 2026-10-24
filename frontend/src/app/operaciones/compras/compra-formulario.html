@@ -113,7 +113,7 @@
           @for (e of encontrados(); track e.id) {
             <li>
               <button type="button" class="w-full px-3 py-2 text-left text-sm hover:bg-muted" (click)="agregar(e)">
-                <span class="font-mono font-semibold">{{ e.etiqueta }}</span> <span class="text-muted-foreground">{{ e.descripcion }} · {{ e.numeroSerie ?? 'sin serie' }}</span>
+                <span class="font-mono font-semibold">{{ e.etiqueta }}</span><span class="text-muted-foreground"> {{ e.descripcion }} · {{ e.numeroSerie ?? 'sin serie' }}</span>
               </button>
             </li>
           }

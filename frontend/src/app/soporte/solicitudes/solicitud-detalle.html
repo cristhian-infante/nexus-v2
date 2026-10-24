@@ -219,7 +219,7 @@
               <li class="relative">
                 <span class="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-primary"></span>
                 <p class="text-sm">
-                  <span class="font-medium">{{ h.usuario }}</span> <span class="text-muted-foreground">{{ acciones[h.accion] ?? h.accion }}</span>
+                  <span class="font-medium">{{ h.usuario }}</span><span class="text-muted-foreground"> {{ acciones[h.accion] ?? h.accion }}</span>
                 </p>
                 @if (h.detalle) {
                   <p class="mt-0.5 text-xs whitespace-pre-line text-muted-foreground">{{ h.detalle }}</p>

@@ -33,7 +33,7 @@ import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoL
           <div class="rounded-xl bg-muted/50 p-4">
             <div class="mb-2 flex items-baseline justify-between gap-2 text-sm">
               <span class="font-medium">Puestos en uso</span>
-              <span class="tabular-nums"><span class="text-lg font-bold">{{ usados() }}</span> <span class="text-muted-foreground">de {{ l.cantidadPuestos }}</span></span>
+              <span class="tabular-nums"><span class="text-lg font-bold">{{ usados() }}</span><span class="text-muted-foreground"> de {{ l.cantidadPuestos }}</span></span>
             </div>
             <div class="h-2.5 overflow-hidden rounded-full bg-background" role="meter" [attr.aria-valuenow]="usados()" aria-valuemin="0" [attr.aria-valuemax]="l.cantidadPuestos" aria-label="Puestos en uso">
               <div class="h-full rounded-full transition-all" [class]="ocupacionClase()" [style.width.%]="ocupacion()"></div>

@@ -179,6 +179,11 @@ td[colspan][aria-busy='true'].text-center.text-muted-foreground::before {
   }
 }
 
+/* Los valores de las fichas (dominios, correos, usuarios de PC) parten donde haga falta en vez de pisar la columna vecina */
+dd {
+  overflow-wrap: anywhere;
+}
+
 /* Buscadores (placeholder "Buscar..."): lupa a la izquierda */
 input[placeholder^='Buscar'] {
   padding-left: 2.25rem;
