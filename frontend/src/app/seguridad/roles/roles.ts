@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCrown, lucideShieldCheck, lucideUsers } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -36,7 +38,8 @@ const API = '/api/seguridad/roles';
 /** Roles y permisos (como v1): tabla con búsqueda y diálogo con la matriz de permisos. */
 @Component({
   selector: 'nx-roles',
-  imports: [FormsModule, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion],
+  imports: [FormsModule, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion],
+  providers: [provideIcons({ lucideCrown, lucideShieldCheck, lucideUsers })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -65,14 +68,23 @@ const API = '/api/seguridad/roles';
           <tbody hlmTBody>
             @for (rol of listado.filas(); track rol.id) {
               <tr hlmTr>
-                <td hlmTd class="font-medium">
-                  {{ rol.nombre }}
-                  @if (rol.protegido) {
-                    <span hlmBadge variant="secondary" class="ml-2" title="Rol del sistema: no se elimina ni se renombra">Sistema</span>
-                  }
+                <td hlmTd>
+                  <div class="flex items-center gap-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-lg" [class]="rol.protegido ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'bg-primary/10 text-primary'">
+                      <ng-icon [name]="rol.protegido ? 'lucideCrown' : 'lucideShieldCheck'" />
+                    </span>
+                    <div>
+                      <p class="font-medium">{{ rol.nombre }}</p>
+                      @if (rol.protegido) {
+                        <p class="text-xs text-muted-foreground" title="Rol del sistema: no se elimina ni se renombra">Rol del sistema</p>
+                      }
+                    </div>
+                  </div>
                 </td>
                 <td hlmTd><span hlmBadge variant="outline">{{ rol.permisos.length }} {{ rol.permisos.length === 1 ? 'permiso' : 'permisos' }}</span></td>
-                <td hlmTd class="text-right tabular-nums">{{ rol.usuarios }}</td>
+                <td hlmTd class="text-right">
+                  <span class="inline-flex items-center gap-1.5 tabular-nums"><ng-icon name="lucideUsers" size="14" class="text-muted-foreground" />{{ rol.usuarios }}</span>
+                </td>
                 <td hlmTd class="text-muted-foreground">{{ rol.creadoEn ? (rol.creadoEn | date: 'dd/MM/yyyy') : '—' }}</td>
                 <td hlmTd class="space-x-1 text-right whitespace-nowrap">
                   @if (puede('editar')) {
@@ -120,10 +132,10 @@ const API = '/api/seguridad/roles';
             <p class="text-sm text-destructive">{{ errores()['permisos'] }}</p>
           }
 
-          <div class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-md border p-3">
+          <div class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             @for (grupo of arbol(); track grupo.clave) {
-              <section>
-                <label class="flex items-center gap-2 font-semibold">
+              <section class="rounded-xl border">
+                <label class="flex cursor-pointer items-center gap-2 rounded-t-xl border-b bg-muted/40 px-3 py-2.5 font-semibold">
                   <input
                     type="checkbox"
                     class="size-4 accent-primary"
@@ -132,8 +144,9 @@ const API = '/api/seguridad/roles';
                     (change)="marcar(idsDe(grupo), $any($event.target).checked)"
                   />
                   {{ grupo.etiqueta }}
+                  <span class="ml-auto rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{{ cuenta(grupo) }}</span>
                 </label>
-                <div class="mt-2 space-y-2 pl-6">
+                <div class="space-y-3 p-3">
                   @for (subgrupo of grupo.subgrupos; track subgrupo.clave) {
                     <div>
                       <label class="flex items-center gap-2 text-sm font-medium">
@@ -146,12 +159,17 @@ const API = '/api/seguridad/roles';
                         />
                         {{ subgrupo.etiqueta }}
                       </label>
-                      <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 pl-6">
+                      <div class="mt-1.5 flex flex-wrap gap-1.5 pl-6">
                         @for (accion of subgrupo.acciones; track accion.permiso.id) {
-                          <label class="flex items-center gap-1.5 text-sm" [class.opacity-50]="!editable(accion.permiso)" [title]="accion.permiso.nombre">
+                          <label
+                            class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50"
+                            [class]="marcados().has(accion.permiso.id) ? 'border-primary/50 bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted'"
+                            [class.opacity-50]="!editable(accion.permiso)"
+                            [title]="accion.permiso.nombre"
+                          >
                             <input
                               type="checkbox"
-                              class="size-4 accent-primary"
+                              class="size-3.5 accent-primary"
                               [checked]="marcados().has(accion.permiso.id)"
                               [disabled]="!editable(accion.permiso)"
                               (change)="marcar([accion.permiso.id], $any($event.target).checked)"
@@ -184,6 +202,14 @@ export class Roles implements OnInit {
   private readonly confirmacion = inject(ConfirmacionService);
 
   protected readonly idsDe = idsDe;
+
+  /** "5 de 12": cuántos permisos del módulo están marcados */
+  cuenta(grupo: GrupoPermisos): string {
+    const ids = idsDe(grupo);
+    const marcados = this.marcados();
+
+    return `${ids.filter((id) => marcados.has(id)).length} de ${ids.length}`;
+  }
 
   readonly listado = new ListadoServidor<FilaRol>((busqueda, pagina) => this.http.get<Pagina<FilaRol>>(API, { busqueda, pagina }));
 
