@@ -85,20 +85,17 @@ public class TicketConsultas {
     public record Acceso(String herramienta, String codigo) {
     }
 
-    /**
-     * Un equipo al que TI se puede conectar para atender el ticket: el vinculado al ticket o uno de
-     * los que tiene asignados quien lo reportó.
-     */
-    public record EquipoRemoto(long id, String etiqueta, String descripcion, String nombrePc, String ip, boolean delTicket,
-                               List<Acceso> accesos) {
+    /** El equipo del ticket, al que TI se conecta para atenderlo, con sus accesos remotos. */
+    public record EquipoRemoto(long id, String etiqueta, String descripcion, String nombrePc, String ip, List<Acceso> accesos) {
     }
 
     /**
-     * @param conexionRemota equipos y sus accesos remotos; solo para quien ve las notas internas (TI y
-     *                       quien gestiona el ticket), vacío para los demás: los códigos dan acceso a la máquina
+     * @param conexionRemota el equipo vinculado al ticket y sus accesos remotos; solo para quien ve las
+     *                       notas internas (TI y quien gestiona el ticket), null para los demás o si el
+     *                       ticket no tiene equipo: los códigos dan acceso a la máquina
      */
     public record Detalle(Ticket ticket, List<Comentario> comentarios, List<Historial> historial, Map<String, Boolean> puede,
-                          List<Tecnico> tecnicos, Limites limitesAdjuntos, List<EquipoRemoto> conexionRemota) {
+                          List<Tecnico> tecnicos, Limites limitesAdjuntos, EquipoRemoto conexionRemota) {
     }
 
     public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono) {
@@ -291,29 +288,26 @@ public class TicketConsultas {
         Map<String, Boolean> puede = PoliticaTickets.puede(quien, ficha);
 
         return new Detalle(ticket, comentarios, historial, puede, puede.get("asignar") ? fichas.tecnicos() : List.of(), AdjuntosTickets.limites(),
-                verNotas ? conexionRemota(id) : List.of());
+                verNotas ? conexionRemota(id) : null);
     }
 
     /**
-     * Equipos del ticket para conectarse por soporte remoto: el vinculado al ticket (primero) y los
-     * que quien reportó tiene asignados hoy. Con su nombre de PC, IP y accesos (AnyDesk, RustDesk…).
+     * El equipo vinculado al ticket, para conectarse por soporte remoto: nombre de PC, IP y accesos
+     * (AnyDesk, RustDesk…). Null si el ticket no tiene equipo.
      */
-    private List<EquipoRemoto> conexionRemota(long ticketId) {
-        return bd.query("""
+    private EquipoRemoto conexionRemota(long ticketId) {
+        return Filas.primeraONula(bd.query("""
                 SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion, e.nombre_pc, e.ip,
-                       e.accesos_remotos::text AS accesos, e.id = t.equipo_id AS del_ticket
+                       e.accesos_remotos::text AS accesos
                   FROM tickets t
-                  JOIN equipos e ON e.deleted_at IS NULL AND (e.id = t.equipo_id OR e.id IN (
-                       SELECT a.equipo_id FROM asignaciones a JOIN users u ON u.persona_id = a.persona_id
-                        WHERE u.id = t.creador_id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL))
+                  JOIN equipos e ON e.id = t.equipo_id AND e.deleted_at IS NULL
                   LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
                   LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
                  WHERE t.id = :id
-                 ORDER BY del_ticket DESC, e.etiqueta
                 """, new MapSqlParameterSource("id", ticketId), (r, n) -> new EquipoRemoto(r.getLong("id"), r.getString("etiqueta"),
-                r.getString("descripcion").replaceAll("\\s+", " "), r.getString("nombre_pc"), r.getString("ip"), r.getBoolean("del_ticket"),
-                accesos(r.getString("accesos"))));
+                r.getString("descripcion").replaceAll("\\s+", " "), r.getString("nombre_pc"), r.getString("ip"),
+                accesos(r.getString("accesos")))));
     }
 
     /** accesos_remotos de v1 ([{herramienta, codigo}]) → con el nombre visible de la herramienta; ignora los vacíos. */

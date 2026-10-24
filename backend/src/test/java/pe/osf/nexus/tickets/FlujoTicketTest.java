@@ -28,7 +28,7 @@ class FlujoTicketTest extends BaseTickets {
     }
 
     @Test
-    void tiVeLosAccesosRemotosDeLosEquiposDeQuienReportoYQuienReportoNo() throws Exception {
+    void tiVeLosAccesosRemotosSoloDelEquipoDelTicketYQuienReportoNo() throws Exception {
         long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Paz') RETURNING id", Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
         long laptop = bd.queryForObject("""
@@ -36,25 +36,32 @@ class FlujoTicketTest extends BaseTickets {
                 VALUES ('OSFLAP0001', 'PC-ANA', '192.168.1.20', '[{"herramienta":"Anydesk","codigo":"123 456 789"},{"herramienta":"Rustdesk","codigo":""}]')
                 RETURNING id
                 """, Long.class);
-        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
-        long devuelto = bd.queryForObject("INSERT INTO equipos (etiqueta, accesos_remotos) VALUES ('OSFLAP0002', '[]') RETURNING id", Long.class);
-        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion) VALUES (?, ?, now(), now())", devuelto, persona);
+        // Otro equipo de quien reportó: no es el del ticket, así que no se muestra
+        long otro = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, accesos_remotos) VALUES ('OSFLAP0002', '[{"herramienta":"Anydesk","codigo":"999"}]') RETURNING id
+                """, Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", otro, persona);
         long ticket = ticketDe(reportante);
 
         mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conexionRemota.length()").value(1))
-                .andExpect(jsonPath("$.conexionRemota[0].etiqueta").value("OSFLAP0001"))
-                .andExpect(jsonPath("$.conexionRemota[0].nombrePc").value("PC-ANA"))
-                .andExpect(jsonPath("$.conexionRemota[0].delTicket").value(false))
+                .andExpect(jsonPath("$.conexionRemota").doesNotExist());
+
+        bd.update("UPDATE tickets SET equipo_id = ? WHERE id = ?", laptop, ticket);
+
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conexionRemota.etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.conexionRemota.nombrePc").value("PC-ANA"))
+                .andExpect(jsonPath("$.conexionRemota.ip").value("192.168.1.20"))
                 // Los códigos vacíos no se muestran; la herramienta va con su nombre visible
-                .andExpect(jsonPath("$.conexionRemota[0].accesos.length()").value(1))
-                .andExpect(jsonPath("$.conexionRemota[0].accesos[0].herramienta").value("AnyDesk"))
-                .andExpect(jsonPath("$.conexionRemota[0].accesos[0].codigo").value("123 456 789"));
+                .andExpect(jsonPath("$.conexionRemota.accesos.length()").value(1))
+                .andExpect(jsonPath("$.conexionRemota.accesos[0].herramienta").value("AnyDesk"))
+                .andExpect(jsonPath("$.conexionRemota.accesos[0].codigo").value("123 456 789"));
 
         mvc.perform(get(API + "/" + ticket).header("Authorization", reportante))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conexionRemota.length()").value(0));
+                .andExpect(jsonPath("$.conexionRemota").doesNotExist());
     }
 
     @Test

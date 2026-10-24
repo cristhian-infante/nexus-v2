@@ -140,14 +140,13 @@ export interface Puede {
   reabrir: boolean;
 }
 
-/** Un equipo al que TI se puede conectar: el del ticket o uno asignado a quien reportó */
+/** El equipo del ticket, al que TI se conecta para atenderlo */
 export interface EquipoRemoto {
   id: number;
   etiqueta: string;
   descripcion: string;
   nombrePc: string | null;
   ip: string | null;
-  delTicket: boolean;
   /** AnyDesk, RustDesk, TeamViewer… con su código */
   accesos: { herramienta: string; codigo: string }[];
 }
@@ -159,8 +158,8 @@ export interface DetalleTicket {
   puede: Puede;
   tecnicos: Tecnico[];
   limitesAdjuntos: LimitesAdjuntos;
-  /** Solo llega a TI (quien ve las notas internas); vacío para los demás */
-  conexionRemota: EquipoRemoto[];
+  /** Solo llega a TI (quien ve las notas internas); null para los demás o si el ticket no tiene equipo */
+  conexionRemota: EquipoRemoto | null;
 }
 
 export interface CategoriaFormulario {
