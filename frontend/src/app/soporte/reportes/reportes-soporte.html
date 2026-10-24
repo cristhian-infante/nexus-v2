@@ -10,11 +10,12 @@
 
   <!-- Filtros: una sola fila sobre los gráficos -->
   <div class="flex flex-wrap items-center gap-2 rounded-xl border bg-card shadow-xs p-3">
-    <div class="flex flex-wrap gap-1">
+    <div class="flex w-full gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap">
       @for (r of rangos; track r.clave) {
         <button
           hlmBtn
           size="sm"
+          class="shrink-0"
           [variant]="r.desde === respuesta()?.filtros?.desde && r.hasta === respuesta()?.filtros?.hasta ? 'default' : 'ghost'"
           (click)="aplicar({ desde: r.desde, hasta: r.hasta })"
         >
@@ -22,11 +23,11 @@
         </button>
       }
     </div>
-    <div class="flex items-center gap-1.5 text-sm">
+    <div class="flex w-full items-center gap-1.5 text-sm sm:w-auto">
       <input
         hlmInput
         type="date"
-        class="h-8 w-40"
+        class="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none"
         aria-label="Desde"
         [value]="desde()"
         [max]="hasta()"
@@ -36,7 +37,7 @@
       <input
         hlmInput
         type="date"
-        class="h-8 w-40"
+        class="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none"
         aria-label="Hasta"
         [value]="hasta()"
         [min]="desde()"
@@ -44,7 +45,7 @@
       />
     </div>
     <select
-      class="h-8 rounded-md border bg-background px-2 text-sm"
+      class="h-8 rounded-md border bg-background px-2 text-sm max-sm:w-full"
       aria-label="Tipo de ticket"
       [value]="respuesta()?.filtros?.grupo ?? ''"
       (change)="aplicar({ grupo: $any($event.target).value || null })"

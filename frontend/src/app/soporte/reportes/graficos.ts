@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
 /*
  * Gráficos en SVG/HTML sin librerías (como v1). Colores por rol: --serie-1 azul y --serie-2
@@ -39,10 +39,10 @@ export interface PuntoSerie {
   resueltos: number;
 }
 
+/** Ancho de partida; el gráfico se dibuja al ancho real de su contenedor para que el texto no se encoja */
 const ANCHO = 800;
 const ALTO = 240;
 const MARGEN = { arriba: 12, derecha: 48, abajo: 28, izquierda: 32 };
-const AREA_ANCHO = ANCHO - MARGEN.izquierda - MARGEN.derecha;
 const AREA_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
 
 /**
@@ -51,6 +51,7 @@ const AREA_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
  */
 @Component({
   selector: 'nx-serie-tickets',
+  host: { class: 'block' },
   template: `
     <div [class]="raiz">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -88,7 +89,7 @@ const AREA_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
       } @else {
         <div class="relative">
           <svg
-            [attr.viewBox]="'0 0 ' + ancho + ' ' + alto"
+            [attr.viewBox]="'0 0 ' + ancho() + ' ' + alto"
             class="h-auto w-full"
             role="img"
             aria-label="Tickets creados y resueltos en el período"
@@ -97,7 +98,7 @@ const AREA_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
             @for (n of guias; track n) {
               <line
                 [attr.x1]="margen.izquierda"
-                [attr.x2]="ancho - margen.derecha"
+                [attr.x2]="ancho() - margen.derecha"
                 [attr.y1]="y(n * paso())"
                 [attr.y2]="y(n * paso())"
                 class="stroke-border"
@@ -138,14 +139,14 @@ const AREA_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
             }
 
             @for (p of puntos(); track p.fecha; let i = $index) {
-              <rect [attr.x]="x(i) - mitad()" [attr.y]="margen.arriba" [attr.width]="mitad() * 2" [attr.height]="areaAlto" fill="transparent" (mouseenter)="activo.set(i)" />
+              <rect [attr.x]="x(i) - mitad()" [attr.y]="margen.arriba" [attr.width]="mitad() * 2" [attr.height]="areaAlto" fill="transparent" (pointerenter)="activo.set(i)" (pointerdown)="activo.set(i)" />
             }
           </svg>
 
           @if (puntoActivo(); as p) {
             <div
               class="pointer-events-none absolute top-2 z-10 min-w-36 -translate-x-1/2 rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg"
-              [style.left.%]="(x(activo()!) / ancho) * 100"
+              [style.left.%]="(x(activo()!) / ancho()) * 100"
             >
               <p class="mb-1 font-medium">{{ agrupacion() === 'semana' ? 'Semana del ' + dia(p.fecha) : dia(p.fecha) }}</p>
               <p class="flex items-center justify-between gap-4">
@@ -168,7 +169,7 @@ export class SerieTickets {
   readonly agrupacion = input<'dia' | 'semana'>('dia');
 
   readonly raiz = RAIZ_VIZ;
-  readonly ancho = ANCHO;
+  readonly ancho = signal(ANCHO);
   readonly alto = ALTO;
   readonly margen = MARGEN;
   readonly areaAlto = AREA_ALTO;
@@ -180,20 +181,33 @@ export class SerieTickets {
 
   /** Techo "redondo" para que las líneas guía caigan en números legibles */
   readonly paso = computed(() => Math.max(1, Math.ceil(Math.max(1, ...this.puntos().flatMap((p) => [p.creados, p.resueltos])) / 4)));
-  /** Marcas del eje X: como mucho ~8 para que no se encimen */
-  readonly cadaCuanto = computed(() => Math.max(1, Math.ceil(this.puntos().length / 8)));
+  readonly areaAncho = computed(() => this.ancho() - MARGEN.izquierda - MARGEN.derecha);
+  /** Marcas del eje X: una cada ~70 px (como mucho 8) para que no se encimen */
+  readonly cadaCuanto = computed(() => Math.max(1, Math.ceil(this.puntos().length / Math.min(8, Math.floor(this.ancho() / 70)))));
   readonly ultimo = computed(() => this.puntos().at(-1) ?? null);
   readonly puntoActivo = computed(() => {
     const i = this.activo();
 
     return i === null ? null : (this.puntos()[i] ?? null);
   });
-  readonly mitad = computed(() => (this.puntos().length <= 1 ? AREA_ANCHO / 2 : AREA_ANCHO / (this.puntos().length - 1) / 2));
+  readonly mitad = computed(() => (this.puntos().length <= 1 ? this.areaAncho() / 2 : this.areaAncho() / (this.puntos().length - 1) / 2));
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const observador = new ResizeObserver(([entrada]) => {
+      const ancho = Math.round(entrada.contentRect.width);
+      if (ancho > 0) {
+        this.ancho.set(Math.max(280, ancho));
+      }
+    });
+    afterNextRender(() => observador.observe(host));
+    inject(DestroyRef).onDestroy(() => observador.disconnect());
+  }
 
   x(i: number): number {
     const total = this.puntos().length;
 
-    return MARGEN.izquierda + (total <= 1 ? AREA_ANCHO / 2 : (i * AREA_ANCHO) / (total - 1));
+    return MARGEN.izquierda + (total <= 1 ? this.areaAncho() / 2 : (i * this.areaAncho()) / (total - 1));
   }
 
   y(valor: number): number {

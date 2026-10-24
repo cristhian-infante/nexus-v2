@@ -162,7 +162,7 @@ const API = '/api/seguridad/roles';
                       <div class="mt-1.5 flex flex-wrap gap-1.5 pl-6">
                         @for (accion of subgrupo.acciones; track accion.permiso.id) {
                           <label
-                            class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50"
+                            class="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-sm transition-colors sm:px-2.5 sm:py-1 sm:text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50"
                             [class]="marcados().has(accion.permiso.id) ? 'border-primary/50 bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted'"
                             [class.opacity-50]="!editable(accion.permiso)"
                             [title]="accion.permiso.nombre"
