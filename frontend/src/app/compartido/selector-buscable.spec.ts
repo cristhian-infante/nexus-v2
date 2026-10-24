@@ -62,6 +62,21 @@ describe('SelectorBuscable', () => {
     expect(document.body.querySelector('[role=listbox]')).toBeNull();
   });
 
+  it('dentro de un modal, la lista se abre en el mismo panel del modal (si no, queda detrás)', async () => {
+    const { fixture, boton } = crear(SEDES);
+    await new Promise((listo) => setTimeout(listo));
+    // Simula el panel del overlay de Angular CDK que envuelve a un modal
+    const panelDelModal = document.createElement('div');
+    panelDelModal.className = 'cdk-overlay-pane';
+    document.body.append(panelDelModal);
+    panelDelModal.append(fixture.nativeElement as HTMLElement);
+
+    boton()!.click();
+
+    expect(panelDelModal.querySelector('[role=listbox]')).not.toBeNull();
+    panelDelModal.remove();
+  });
+
   it('el texto del botón sigue al valor que pone Angular con [value]', async () => {
     const { fixture, boton } = crear(SEDES);
     await new Promise((listo) => setTimeout(listo));

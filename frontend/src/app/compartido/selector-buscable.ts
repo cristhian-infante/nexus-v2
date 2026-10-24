@@ -142,7 +142,8 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
       return;
     }
     const panel = this.documento.createElement('div');
-    panel.className = 'fixed z-50 flex max-h-80 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg';
+    // Por encima de los modales (el overlay de Angular CDK usa z-index 1000)
+    panel.className = 'fixed z-[1100] flex max-h-80 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg';
     panel.innerHTML = `
       <div class="border-b p-2">
         <input type="text" class="h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" placeholder="Buscar..." aria-label="Buscar opción" autocomplete="off" />
@@ -161,7 +162,9 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
       }
     });
 
-    this.documento.body.append(panel);
+    // Dentro de un modal, la lista va en el mismo panel del modal: así queda encima y el modal no lo
+    // toma como un clic afuera
+    (this.select.closest('.cdk-overlay-pane') ?? this.documento.body).append(panel);
     this.panel = panel;
     this.boton.setAttribute('aria-expanded', 'true');
     this.filtrar('');
