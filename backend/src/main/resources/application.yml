@@ -134,6 +134,9 @@ nexus:
     tipos-cuenta-generica: ${ENTRA_TIPOS_CUENTA_GENERICA:generica,genérica}
     cuentas-excluidas: ${ENTRA_CUENTAS_EXCLUIDAS:}
     sincronizacion-programada: ${ENTRA_SINCRONIZACION_PROGRAMADA:false}
+    tenant: ${MICROSOFT_TENANT_ID:}
+    # Cómo se busca a la persona en RR.HH.: dni (fax de la cuenta) o codigo_empleado (employeeId)
+    clave-rrhh: ${ENTRA_CLAVE_RRHH:dni}
 
   # Datos cifrados por v1 (claves de licencias, Crypt de Laravel): el APP_KEY de v1, "base64:..."
   v1:
