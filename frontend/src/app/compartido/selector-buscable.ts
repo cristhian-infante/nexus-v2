@@ -202,13 +202,16 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     const espacioAbajo = alto - caja.bottom;
     this.panel.style.width = `${ancho}px`;
     this.panel.style.left = `${Math.min(caja.left, (this.documento.defaultView?.innerWidth ?? ancho) - ancho - 8)}px`;
-    if (espacioAbajo < 240 && caja.top > espacioAbajo) {
+    const haciaArriba = espacioAbajo < 240 && caja.top > espacioAbajo;
+    if (haciaArriba) {
       this.panel.style.top = '';
       this.panel.style.bottom = `${alto - caja.top + 4}px`;
     } else {
       this.panel.style.bottom = '';
       this.panel.style.top = `${caja.bottom + 4}px`;
     }
+    // Nunca más alto que el espacio que queda hacia donde abre (en el celular el panel no se corta)
+    this.panel.style.maxHeight = `${Math.min(320, (haciaArriba ? caja.top : espacioAbajo) - 12)}px`;
   }
 
   private filtrar(texto: string): void {

@@ -62,8 +62,8 @@ interface Dato {
             {{ iniciales(nombre()) }}
           </span>
           <div class="min-w-0 flex-1">
-            <h1 class="truncate text-xl leading-tight font-bold tracking-tight md:text-2xl">{{ nombre() }}</h1>
-            <p class="truncate text-sm text-muted-foreground">{{ perfil()?.cargo ?? 'Sin cargo registrado' }}{{ perfil()?.empresa ? ' · ' + perfil()?.empresa : '' }}</p>
+            <h1 class="text-xl leading-tight font-bold tracking-tight text-balance md:text-2xl">{{ nombre() }}</h1>
+            <p class="text-sm text-muted-foreground">{{ perfil()?.cargo ?? 'Sin cargo registrado' }}{{ perfil()?.empresa ? ' · ' + perfil()?.empresa : '' }}</p>
           </div>
           <div class="flex flex-col gap-1.5 sm:items-end">
             <div class="flex flex-wrap gap-1.5 sm:justify-end">
@@ -89,7 +89,7 @@ interface Dato {
                   <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon [name]="dato.icono" size="16" /></span>
                   <div class="min-w-0 flex-1">
                     <dt class="text-xs text-muted-foreground">{{ dato.titulo }}</dt>
-                    <dd class="truncate font-medium" [title]="dato.valor">{{ perfil() ? dato.valor : '…' }}</dd>
+                    <dd class="font-medium">{{ perfil() ? dato.valor : '…' }}</dd>
                   </div>
                 </div>
               }
