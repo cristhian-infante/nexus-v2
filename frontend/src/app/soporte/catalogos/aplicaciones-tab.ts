@@ -21,7 +21,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
         <h2 class="text-sm font-semibold">Aplicaciones internas</h2>
         <p class="text-xs text-muted-foreground">Apps web y móviles de la empresa. Sus tickets van directo al responsable.</p>
       </div>
-      <button hlmBtn size="sm" (click)="abrir(null)">Nueva aplicación</button>
+      <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva aplicación</button>
     </div>
     @if (aplicaciones().length === 0) {
       <p class="px-4 py-10 text-center text-sm text-muted-foreground">Aún no hay aplicaciones. Agrega las apps que mantiene el equipo de desarrollo.</p>
@@ -61,7 +61,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 </td>
                 <td hlmTd class="space-x-1 text-right whitespace-nowrap">
                   <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(a)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></button>
-                  <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(a)">{{ a.estado ? 'Desactivar' : 'Activar' }}</button>
+                  <button hlmBtn (click)="cambiarEstado(a)" size="icon-sm" variant="ghost" [title]="a.estado ? 'Desactivar' : 'Activar'"><span class="contents" [class]="a.estado ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span><span class="sr-only">{{ a.estado ? 'Desactivar' : 'Activar' }}</span></button>
                   <button
                     hlmBtn
                     size="sm"

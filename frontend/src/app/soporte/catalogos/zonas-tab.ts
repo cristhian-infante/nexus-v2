@@ -22,7 +22,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
             <h2 class="text-sm font-semibold">Zonas</h2>
             <p class="text-xs text-muted-foreground">Los técnicos cubren zonas completas.</p>
           </div>
-          <button hlmBtn size="sm" variant="outline" (click)="abrir(null)">Nueva</button>
+          <button hlmBtn size="sm" variant="outline" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva</button>
         </div>
         <ul class="divide-y">
           @for (z of zonas(); track z.id) {
