@@ -47,7 +47,31 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
         <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
       </div>
 
-      <div hlmTableContainer class="rounded-xl border">
+      <div class="space-y-2 md:hidden">
+        @for (v of listado.filas(); track v.id) {
+          <a class="block rounded-xl border bg-card p-3.5 shadow-xs active:bg-muted" [routerLink]="['/operaciones/vacaciones', v.id]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-sm font-semibold">{{ v.codigo }}</span>
+              <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="clases[v.estado]">{{ v.estadoEtiqueta }}</span>
+            </div>
+            <p class="mt-1 truncate font-medium">{{ v.colaborador }}</p>
+            <div class="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span class="tabular-nums">{{ v.fechaInicio | date: 'dd/MM' }} – {{ v.fechaFin | date: 'dd/MM/yyyy' }} · {{ v.dias }} {{ v.dias === 1 ? 'día' : 'días' }}</span>
+              @if (v.firmado) {
+                <span class="font-medium text-emerald-700 dark:text-emerald-400">Firmado</span>
+              } @else if (v.tieneFormato) {
+                <span>Formato subido</span>
+              } @else {
+                <span>Sin formato</span>
+              }
+            </div>
+          </a>
+        } @empty {
+          <p class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay vacaciones.' }}</p>
+        }
+      </div>
+
+      <div hlmTableContainer class="hidden rounded-xl border md:block">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr><th hlmTh>Código</th><th hlmTh>Estado</th><th hlmTh>Colaborador</th><th hlmTh>Inicio</th><th hlmTh>Fin</th><th hlmTh class="text-right">Días</th><th hlmTh>Formato</th><th hlmTh>Observaciones</th><th hlmTh>Registrado por</th></tr>

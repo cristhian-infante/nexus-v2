@@ -69,9 +69,9 @@ const ACTUALIZAR_CADA_MS = 60_000;
           >
             <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="tarjeta.color"><ng-icon [name]="tarjeta.icono" size="20" /></span>
             <span class="min-w-0">
-              <span class="flex items-baseline gap-2">
+              <span class="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
                 <span class="text-2xl leading-none font-bold tabular-nums">{{ tarjeta.valor }}</span>
-                <span class="truncate text-sm font-medium">{{ tarjeta.titulo }}</span>
+                <span class="mt-1 text-xs leading-tight font-medium sm:mt-0 sm:truncate sm:text-sm">{{ tarjeta.titulo }}</span>
               </span>
               <span class="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{{ tarjeta.ayuda }}</span>
             </span>

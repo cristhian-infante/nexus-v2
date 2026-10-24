@@ -58,11 +58,11 @@ interface Tarjeta {
               [class]="b.vista === t.clave ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
             >
               <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="t.color"><ng-icon [name]="t.icono" size="20" /></span>
-              <div class="flex min-w-0 items-baseline gap-2">
+              <div class="min-w-0">
                 @if (t.valor !== null) {
-                  <span class="text-2xl leading-none font-bold tabular-nums">{{ t.valor }}</span>
+                  <span class="block text-2xl leading-none font-bold tabular-nums">{{ t.valor }}</span>
                 }
-                <span class="truncate text-sm font-medium">{{ t.titulo }}</span>
+                <span class="block leading-tight font-medium" [class]="t.valor !== null ? 'mt-1 line-clamp-2 text-xs text-muted-foreground' : 'text-sm'">{{ t.titulo }}</span>
               </div>
             </a>
           }
@@ -102,7 +102,7 @@ interface Tarjeta {
                     <div class="min-w-0">
                       <div class="truncate font-medium group-hover:text-primary">{{ s.personaNombre }}</div>
                       <div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <span class="rounded bg-muted px-1.5 py-px font-mono text-[11px] font-medium text-foreground/80">{{ s.codigo }}</span>
+                        <span class="shrink-0 rounded bg-muted px-1.5 py-px font-mono text-[11px] font-medium whitespace-nowrap text-foreground/80">{{ s.codigo }}</span>
                         <span class="truncate" [title]="s.resumen">{{ s.resumen }}</span>
                       </div>
                     </div>

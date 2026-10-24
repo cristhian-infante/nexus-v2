@@ -268,13 +268,25 @@ body {
     justify-content: space-between;
     gap: 1rem;
     padding: 0.55rem 0;
+    max-width: none;
     white-space: normal;
+    overflow-wrap: anywhere;
     text-align: right;
     border-bottom: 1px dashed color-mix(in oklch, var(--border) 70%, transparent);
   }
 
   table[data-slot='table'] tbody td:last-child {
     border-bottom: 0;
+  }
+
+  /* Un dato vacío (por ejemplo, acciones sin permiso) no ocupa una fila con solo su etiqueta */
+  table[data-slot='table'] tbody td:empty {
+    display: none;
+  }
+
+  /* Lo que va dentro de cada dato puede encogerse: los textos largos se cortan en vez de salirse de la tarjeta */
+  table[data-slot='table'] tbody td > * {
+    min-width: 0;
   }
 
   table[data-slot='table'] tbody td::before {
@@ -287,7 +299,7 @@ body {
 
   /* El primer dato es el título de la tarjeta: sin etiqueta, a todo el ancho y alineado a la izquierda */
   table[data-slot='table'] tbody td:first-child {
-    justify-content: flex-start;
+    display: block;
     text-align: left;
     font-size: 0.95rem;
   }
