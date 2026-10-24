@@ -260,4 +260,22 @@ class EquipoTest extends PruebaIntegracion {
                 Double.class);
         assertThat(diferencia).isLessThan(120);
     }
+
+    @Test
+    void laFichaMuestraLaCompraConSuGarantiaYElUltimoMantenimiento() throws Exception {
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE01", ",\"ultimoMantenimiento\":\"2026-01-10\"")).andExpect(status().isCreated());
+        long equipo = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        long compra = bd.queryForObject("""
+                INSERT INTO compras (numero_documento, tipo_compra, fecha_compra, proveedor, moneda) VALUES ('F001-9', 'COMPRA', CURRENT_DATE - 30, 'Tech SAC', 'PEN')
+                RETURNING id""", Long.class);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles, garantia_meses) VALUES (?, ?, ?, 3500, 12)",
+                compra, equipo, empresa);
+
+        mvc.perform(get(API + "/OSFLAP0001/adquisicion").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.compra.numeroDocumento").value("F001-9"))
+                .andExpect(jsonPath("$.compra.precio").value(3500))
+                .andExpect(jsonPath("$.compra.garantiaVigente").value(true))
+                .andExpect(jsonPath("$.ultimoMantenimiento").value("2026-01-10"));
+    }
 }
