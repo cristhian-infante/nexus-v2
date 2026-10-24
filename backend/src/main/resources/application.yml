@@ -71,6 +71,16 @@ server:
   port: ${PORT:8080}
   servlet:
     context-path: /
+    session:
+      # Como la sesión de v1 (SESSION_LIFETIME 120 min)
+      timeout: ${SESION_MINUTOS:120}m
+      cookie:
+        http-only: true
+        same-site: lax
+        # true en producción (HTTPS): la cookie de sesión no viaja por http
+        secure: ${COOKIE_SEGURA:false}
+  # Detrás de un proxy con HTTPS: usar X-Forwarded-* para armar las URL (p. ej. el retorno de Microsoft)
+  forward-headers-strategy: ${CABECERAS_PROXY:framework}
 
 management:
   endpoints:
