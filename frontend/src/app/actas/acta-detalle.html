@@ -76,9 +76,9 @@
           <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Detalle del equipo</h2>
           <dl class="grid gap-x-6 px-4 md:grid-cols-2">
             @for (dato of equipo(); track dato.etiqueta) {
-              <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
+              <div class="flex items-baseline justify-between gap-3 border-b py-2 text-sm">
                 <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
-                <dd class="truncate text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+                <dd class="min-w-0 text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
               </div>
             }
           </dl>
@@ -88,9 +88,9 @@
           <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Beneficiario</h2>
           <dl class="grid gap-x-6 px-4 md:grid-cols-2">
             @for (dato of persona(); track dato.etiqueta) {
-              <div class="flex items-center justify-between gap-3 border-b py-2 text-sm">
+              <div class="flex items-baseline justify-between gap-3 border-b py-2 text-sm">
                 <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
-                <dd class="truncate text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+                <dd class="min-w-0 text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
               </div>
             }
           </dl>
