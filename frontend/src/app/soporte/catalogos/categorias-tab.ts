@@ -18,7 +18,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
   imports: [SelectorBuscable, FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   providers: [provideIcons(ICONOS_LUCIDE)],
   template: `
-    <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Categorías</h2>
         <p class="text-xs text-muted-foreground">Lo que el usuario elige al reportar. El tipo decide el prefijo (TK- o SA-) y quién lo atiende.</p>

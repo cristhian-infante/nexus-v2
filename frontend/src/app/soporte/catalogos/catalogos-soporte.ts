@@ -55,7 +55,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
       </div>
 
       @if (datos(); as d) {
-        <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div class="md:overflow-hidden md:rounded-xl md:border md:bg-card md:shadow-xs">
           @switch (pestana()) {
             @case ('categorias') {
               <nx-categorias-soporte [categorias]="d.categorias" [opciones]="d.opciones" (cambio)="cargar()" />

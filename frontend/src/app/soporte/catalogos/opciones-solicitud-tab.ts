@@ -42,7 +42,7 @@ const GRUPOS: { tipo: TipoOpcion; titulo: string; descripcion: string; icono: st
   imports: [FormsModule, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
   providers: [provideIcons({ lucideBot, lucideKeyRound, lucideLaptop, lucidePencil, lucidePlus, lucidePower, lucideTrash2 })],
   template: `
-    <div class="border-b px-4 py-3">
+    <div class="pb-3 md:border-b md:px-4 md:py-3">
       <h2 class="text-sm font-semibold">Opciones de solicitudes</h2>
       <p class="text-xs text-muted-foreground">
         Lo que se puede marcar al pedir una solicitud. Una opción desactivada ya no se ofrece, pero las solicitudes que la pidieron la siguen mostrando.

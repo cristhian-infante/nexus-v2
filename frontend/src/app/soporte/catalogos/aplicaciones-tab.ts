@@ -16,7 +16,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
   selector: 'nx-aplicaciones-internas',
   imports: [SelectorBuscable, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   template: `
-    <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Aplicaciones internas</h2>
         <p class="text-xs text-muted-foreground">Apps web y móviles de la empresa. Sus tickets van directo al responsable.</p>

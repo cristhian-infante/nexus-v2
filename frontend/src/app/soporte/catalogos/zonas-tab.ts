@@ -16,7 +16,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
   imports: [SelectorBuscable, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   template: `
     <div class="grid lg:grid-cols-[18rem_1fr]">
-      <div class="border-b lg:border-r lg:border-b-0">
+      <div class="max-md:mb-4 max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:bg-card md:border-b lg:border-r lg:border-b-0">
         <div class="flex items-center justify-between border-b px-4 py-3">
           <div>
             <h2 class="text-sm font-semibold">Zonas</h2>
@@ -41,7 +41,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
       </div>
 
       <div>
-        <div class="border-b px-4 py-3">
+        <div class="pb-3 md:border-b md:px-4 md:py-3">
           <h2 class="text-sm font-semibold">Sedes</h2>
           <p class="text-xs text-muted-foreground">
             La zona de la sede decide qué técnicos reciben sus tickets.

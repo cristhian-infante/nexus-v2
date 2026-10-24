@@ -16,7 +16,7 @@ import { API_CATALOGOS, Categoria, TecnicoCobertura, Zona, ejecutarAccion } from
   selector: 'nx-tecnicos-soporte',
   imports: [FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTableImports],
   template: `
-    <div class="border-b px-4 py-3">
+    <div class="pb-3 md:border-b md:px-4 md:py-3">
       <h2 class="text-sm font-semibold">Técnicos y cobertura</h2>
       <p class="text-xs text-muted-foreground">
         Un ticket nuevo va al técnico disponible que cubre la zona de la sede y la categoría, el de menos tickets en atención. Si nadie

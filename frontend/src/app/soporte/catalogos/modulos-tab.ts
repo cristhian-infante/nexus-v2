@@ -15,7 +15,7 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
   selector: 'nx-modulos-siga',
   imports: [FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   template: `
-    <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Módulos de SIGA</h2>
         <p class="text-xs text-muted-foreground">Se ofrecen al reportar un problema de SIGA. La misma lista usan las solicitudes de accesos.</p>

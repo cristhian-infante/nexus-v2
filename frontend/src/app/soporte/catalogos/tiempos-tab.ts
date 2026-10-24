@@ -21,7 +21,7 @@ interface FilaTiempo {
   imports: [HlmButtonImports, HlmInputImports, HlmTableImports],
   template: `
     <form (submit)="$event.preventDefault(); guardar()">
-      <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
         <div>
           <h2 class="text-sm font-semibold">Tiempos de atención (SLA)</h2>
           <p class="text-xs text-muted-foreground">Horas corridas desde que se registra el ticket. El reloj se detiene mientras se espera al usuario.</p>
