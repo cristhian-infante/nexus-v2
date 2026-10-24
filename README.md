@@ -112,7 +112,7 @@ v1 y v2 pueden usarse a la vez sobre la misma base mientras dura la migración:
 - [x] Fase 1: Inventario (equipos, catálogos, evidencias, etiquetas con QR, revisión de MAC, calidad de datos, Excel)
 - [x] Fase 2: Asignaciones, actas (firma, hash compatible con v1, PDF) y ventas
 - [x] Fase 3: Mesa de ayuda (tickets, catálogos, reportes), solicitudes, notificaciones (campana, correo, Teams)
-- [x] Fase 4 (parte): dashboard, perfil, compras, vacaciones
-- [ ] Fase 4 (resto): software y licencias, usuarios y roles, firmas de usuarios, sincronización con Microsoft, tiempo real
+- [x] Fase 4: dashboard, perfil, compras, vacaciones, software y licencias, usuarios y roles, firmas de usuarios, sincronización con Microsoft, tiempo real (SSE)
+- [ ] Pruebas con usuarios reales en un entorno de pruebas y paso a producción por módulos
 
 El detalle por ruta y regla está en `docs/inventario-nexus-v1.md`.
