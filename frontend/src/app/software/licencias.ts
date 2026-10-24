@@ -29,13 +29,14 @@ import {
   textoVencimiento,
   valoresConocidos,
 } from './software.modelo';
+import { Indicador, TonoIndicador } from '../compartido/indicador';
 
 /** Tarjetas de arriba: licencias activas por vigencia */
-const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
-  { vigencia: 'vigente', etiqueta: 'Vigentes', clase: 'text-emerald-600' },
-  { vigencia: 'por_vencer', etiqueta: 'Por vencer', clase: 'text-amber-600' },
-  { vigencia: 'vencida', etiqueta: 'Vencidas', clase: 'text-red-600' },
-  { vigencia: 'sin_vencimiento', etiqueta: 'Perpetuas', clase: 'text-slate-500' },
+const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: TonoIndicador }[] = [
+  { vigencia: 'vigente', etiqueta: 'Vigentes', icono: 'lucideCircleCheck', tono: 'exito' },
+  { vigencia: 'por_vencer', etiqueta: 'Por vencer', icono: 'lucideClock', tono: 'aviso' },
+  { vigencia: 'vencida', etiqueta: 'Vencidas', icono: 'lucideCalendarX', tono: 'peligro' },
+  { vigencia: 'sin_vencimiento', etiqueta: 'Perpetuas', icono: 'lucideInfinity', tono: 'neutro' },
 ];
 
 /**
@@ -46,6 +47,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
 @Component({
   selector: 'nx-licencias',
   imports: [
+    Indicador,
     DatePipe,
     HlmBadgeImports,
     HlmButtonImports,
@@ -77,14 +79,14 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
       @if (!verPapelera()) {
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
           @for (r of resumenTarjetas; track r.vigencia) {
-            <button
-              type="button"
-              class="flex flex-col items-start rounded-lg border bg-card p-3 text-left hover:bg-muted/50"
-              [class.border-primary]="vigencias().length === 1 && vigencias()[0] === r.vigencia"
-              (click)="filtrarVigencia(r.vigencia)"
-            >
-              <span class="text-xl leading-none font-bold" [class]="r.clase">{{ resumen()[r.vigencia] ?? 0 }}</span>
-              <span class="text-xs text-muted-foreground">{{ r.etiqueta }}{{ r.vigencia === 'por_vencer' ? ' (≤ ' + diasPorVencer + ' días)' : '' }}</span>
+            <button type="button" class="rounded-xl text-left" (click)="filtrarVigencia(r.vigencia)">
+              <nx-indicador
+                [valor]="resumen()[r.vigencia] ?? 0"
+                [etiqueta]="r.etiqueta + (r.vigencia === 'por_vencer' ? ' (≤ ' + diasPorVencer + ' días)' : '')"
+                [icono]="r.icono"
+                [tono]="r.tono"
+                [activo]="vigencias().length === 1 && vigencias()[0] === r.vigencia"
+              />
             </button>
           }
         </div>

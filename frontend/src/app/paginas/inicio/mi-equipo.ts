@@ -28,7 +28,7 @@ interface EquipoDelEmpleado {
   selector: 'nx-mi-equipo',
   imports: [RouterLink, DatePipe, HlmButtonImports],
   template: `
-    <a routerLink="/" class="text-sm text-muted-foreground hover:text-foreground">← Mi panel</a>
+    <a routerLink="/" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Mi panel</a>
     @if (error(); as e) {
       <p class="mt-4 rounded-lg border p-6 text-center">{{ e }}</p>
     } @else if (equipo(); as e) {

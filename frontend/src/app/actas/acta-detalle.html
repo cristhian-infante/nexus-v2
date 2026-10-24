@@ -8,8 +8,8 @@
     <!-- Encabezado -->
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div class="min-w-0">
-        <a [routerLink]="puedeVerTodas() && !a.esBeneficiario ? '/inventario/actas/todas' : '/inventario/actas'" class="text-sm text-muted-foreground hover:text-foreground">
-          ← {{ puedeVerTodas() && !a.esBeneficiario ? 'Todas las actas' : 'Mis actas' }}
+        <a [routerLink]="puedeVerTodas() && !a.esBeneficiario ? '/inventario/actas/todas' : '/inventario/actas'" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> {{ puedeVerTodas() && !a.esBeneficiario ? 'Todas las actas' : 'Mis actas' }}
         </a>
         <div class="mt-1 flex flex-wrap items-center gap-2">
           <h1 class="font-mono text-2xl font-bold">{{ a.codigo }}</h1>

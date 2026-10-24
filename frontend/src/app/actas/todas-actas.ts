@@ -5,6 +5,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../compartido/listado';
+import { Indicador, TonoIndicador } from '../compartido/indicador';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
@@ -15,7 +16,7 @@ const API = '/api/inventario/actas/todas';
 /** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
 @Component({
   selector: 'nx-todas-actas',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -25,10 +26,7 @@ const API = '/api/inventario/actas/todas';
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         @for (tarjeta of tarjetas; track tarjeta.clave) {
-          <div class="rounded-xl border bg-card p-5 shadow-xs">
-            <p class="text-2xl font-bold tabular-nums" [class]="tarjeta.clase">{{ conteos()?.[tarjeta.clave] ?? '—' }}</p>
-            <p class="text-xs text-muted-foreground">{{ tarjeta.nombre }}</p>
-          </div>
+          <nx-indicador [valor]="conteos()?.[tarjeta.clave]" [etiqueta]="tarjeta.nombre" [icono]="tarjeta.icono" [tono]="tarjeta.tono" />
         }
       </div>
 
@@ -117,11 +115,11 @@ export class TodasActas implements OnInit {
   protected readonly estados = ESTADOS_ACTA;
   protected readonly listaTipos = Object.entries(TIPOS_ACTA);
   protected readonly listaEstados = Object.entries(ESTADOS_ACTA);
-  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; clase: string }[] = [
-    { clave: 'pendientes', nombre: 'Pendientes', clase: 'text-amber-600 dark:text-amber-400' },
-    { clave: 'aprobadas', nombre: 'Aprobadas', clase: 'text-emerald-600 dark:text-emerald-400' },
-    { clave: 'rechazadas', nombre: 'Rechazadas', clase: 'text-red-600 dark:text-red-400' },
-    { clave: 'total', nombre: 'Total', clase: '' },
+  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; icono: string; tono: TonoIndicador }[] = [
+    { clave: 'pendientes', nombre: 'Pendientes', icono: 'lucideClock', tono: 'aviso' },
+    { clave: 'aprobadas', nombre: 'Aprobadas', icono: 'lucideCircleCheck', tono: 'exito' },
+    { clave: 'rechazadas', nombre: 'Rechazadas', icono: 'lucideCircleX', tono: 'peligro' },
+    { clave: 'total', nombre: 'Total', icono: 'lucideFiles', tono: 'neutro' },
   ];
 
   readonly tipo = signal<TipoActa | ''>('');

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../../compartido/listado';
+import { Indicador } from '../../compartido/indicador';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -40,7 +41,7 @@ const ESTADO_ACTA: Record<string, string> = {
 /** Datos del inventario mal cargados (como v1): cada caso enlaza a donde se corrige. */
 @Component({
   selector: 'nx-calidad-datos',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, HlmInputImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, HlmInputImports, HlmTableImports, Indicador, Paginacion],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {

@@ -1,8 +1,8 @@
-<form class="flex flex-col gap-4" (ngSubmit)="guardar()">
+<form class="flex flex-col gap-6 pb-4" (ngSubmit)="guardar()">
   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
-      <a [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'" class="text-sm text-muted-foreground hover:text-foreground">← Volver</a>
-      <h1 class="text-2xl font-bold tracking-tight">{{ editando() ? 'Editar ' + etiqueta() : 'Nuevo equipo' }}</h1>
+      <a [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ng-icon name="lucideArrowLeft" size="14" />Volver</a>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ editando() ? 'Editar ' + etiqueta() : 'Nuevo equipo' }}</h1>
       @if (!editando() && siguienteEtiqueta()?.etiqueta) {
         <p class="text-sm text-muted-foreground">
           Etiqueta: <span class="font-mono font-semibold text-foreground">{{ siguienteEtiqueta()?.etiqueta }}</span>
@@ -12,11 +12,10 @@
         </p>
       }
     </div>
-    <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
   </div>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
-    <h2 class="mb-4 font-semibold">Información básica</h2>
+    <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideBox" class="text-muted-foreground" />Información básica</h2>
     <div class="grid gap-4 md:grid-cols-3">
       <div class="space-y-1.5">
         <label hlmLabel for="empresa">Empresa</label>
@@ -93,7 +92,7 @@
   </section>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
-    <h2 class="mb-4 font-semibold">Red y sistema</h2>
+    <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideNetwork" class="text-muted-foreground" />Red y sistema</h2>
     <div class="grid gap-4 md:grid-cols-3">
       <div class="space-y-1.5">
         <label hlmLabel for="ip">IP</label>
@@ -154,7 +153,7 @@
   </section>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
-    <h2 class="mb-4 font-semibold">Acceso remoto y VPN</h2>
+    <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideScreenShare" class="text-muted-foreground" />Acceso remoto y VPN</h2>
     <div class="flex flex-wrap gap-2">
       @for (herramienta of herramientas(); track herramienta[0]) {
         <button type="button" class="rounded-full border px-3 py-1 text-sm" [class.bg-primary]="herramienta[0] in accesos()" [class.text-primary-foreground]="herramienta[0] in accesos()" (click)="alternarHerramienta(herramienta[0])">
@@ -188,7 +187,7 @@
   </section>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
-    <h2 class="mb-4 font-semibold">Mantenimiento</h2>
+    <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideWrench" class="text-muted-foreground" />Mantenimiento</h2>
     <div class="max-w-xs space-y-1.5">
       <label hlmLabel for="mantenimiento">Último mantenimiento</label>
       <input hlmInput id="mantenimiento" type="date" class="w-full" [value]="ultimoMantenimiento()" (change)="ultimoMantenimiento.set($any($event.target).value)" />
@@ -197,9 +196,18 @@
 
   @if (!editando()) {
     <section class="rounded-xl border bg-card p-5 shadow-xs">
-      <h2 class="mb-1 font-semibold">Fotos del registro inicial (opcional)</h2>
+      <h2 class="mb-1 flex items-center gap-2 font-semibold"><ng-icon name="lucideCamera" class="text-muted-foreground" />Fotos del registro inicial (opcional)</h2>
       <p class="mb-3 text-sm text-muted-foreground">Se suben después de crear el equipo; luego puedes agregar más desde su ficha.</p>
       <nx-fotos-con-categoria [(fotos)]="fotos" />
     </section>
   }
+
+  <!-- Barra de guardado: siempre a la vista al bajar por el formulario -->
+  <div class="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+    <a hlmBtn variant="outline" [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'">Cancelar</a>
+    <button hlmBtn type="submit" [disabled]="guardando()">
+      <ng-icon name="lucideSave" />
+      {{ guardando() ? 'Guardando...' : editando() ? 'Guardar cambios' : 'Crear equipo' }}
+    </button>
+  </div>
 </form>

@@ -2,6 +2,8 @@ import { KeyValuePipe } from '@angular/common';
 import { Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft, lucideBox, lucideCamera, lucideNetwork, lucideSave, lucideScreenShare, lucideWrench } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -19,7 +21,8 @@ const API = '/api/inventario/equipos';
  */
 @Component({
   selector: 'nx-equipo-formulario',
-  imports: [FormsModule, RouterLink, KeyValuePipe, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  imports: [FormsModule, RouterLink, KeyValuePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideNetwork, lucideSave, lucideScreenShare, lucideWrench })],
   templateUrl: './equipo-formulario.html',
 })
 export class EquipoFormulario implements OnInit {

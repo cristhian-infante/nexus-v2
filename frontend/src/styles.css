@@ -100,4 +100,36 @@
   h1 {
     @apply tracking-tight;
   }
+
+  /* Listas desplegables nativas con el mismo aspecto que hlmInput (borde, sombra, foco) y flecha propia */
+  select:not([multiple]):not([size]) {
+    @apply border-input shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed dark:bg-input/30;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1rem;
+  }
+
+  /* Textos largos nativos (los que no usan hlmTextarea) con el mismo foco */
+  textarea:not([hlmTextarea]) {
+    @apply outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
+  }
+}
+
+/* Fuera de las capas para ganarle a px-* de cada select: deja sitio a la flecha */
+select:not([multiple]):not([size]) {
+  padding-right: 2rem;
+}
+
+/* Estado vacío de las tablas (celda única centrada): un ícono de bandeja sobre el mensaje */
+td[colspan].text-center.text-muted-foreground::before {
+  content: '';
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  margin: 0 auto 0.5rem;
+  background-color: currentColor;
+  opacity: 0.45;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 16 12 14 15 10 15 8 12 2 12'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / contain no-repeat;
 }

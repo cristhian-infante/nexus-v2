@@ -71,7 +71,7 @@
         routerLink="/inventario/equipos/revision-mac"
         class="block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
       >
-        <span class="font-semibold">⚠ {{ macPorCorregir() === 1 ? 'Hay 1 equipo con la MAC por corregir.' : 'Hay ' + macPorCorregir() + ' equipos con la MAC por corregir.' }}</span>
+        <span class="font-semibold"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> {{ macPorCorregir() === 1 ? 'Hay 1 equipo con la MAC por corregir.' : 'Hay ' + macPorCorregir() + ' equipos con la MAC por corregir.' }}</span>
         MAC incompletas o repetidas entre equipos. Haz clic para revisarlos y corregirlas.
       </a>
     }

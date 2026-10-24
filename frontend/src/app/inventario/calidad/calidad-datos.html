@@ -7,17 +7,14 @@
   @if (datos(); as d) {
     <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
       @for (tarjeta of resumen(); track tarjeta.id) {
-        <button type="button" class="rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50" (click)="irA(tarjeta.id)">
-          <div class="text-sm text-muted-foreground">{{ tarjeta.titulo }}</div>
-          <p class="mt-1 text-2xl font-bold tabular-nums" [class]="tarjeta.total > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'">
-            {{ tarjeta.total }}
-          </p>
+        <button type="button" class="rounded-xl text-left" (click)="irA(tarjeta.id)">
+          <nx-indicador [valor]="tarjeta.total" [etiqueta]="tarjeta.titulo" [icono]="tarjeta.total > 0 ? 'lucideTriangleAlert' : 'lucideCircleCheck'" [tono]="tarjeta.total > 0 ? 'aviso' : 'exito'" />
         </button>
       }
     </div>
 
     <ng-template #sinProblemas>
-      <p class="px-4 py-4 text-sm text-muted-foreground">✓ No hay nada que corregir aquí.</p>
+      <p class="px-4 py-4 text-sm text-muted-foreground">No hay nada que corregir aquí.</p>
     </ng-template>
 
     <!-- MAC -->
@@ -123,7 +120,7 @@
                     <td hlmTd><a class="font-mono font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a></td>
                     <td hlmTd>{{ fila.persona ?? '—' }}</td>
                     <td hlmTd class="tabular-nums">{{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }}</td>
-                    <td hlmTd class="text-amber-700 dark:text-amber-400">⚠ {{ textoActa(fila) }}</td>
+                    <td hlmTd class="text-amber-700 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> {{ textoActa(fila) }}</td>
                   </tr>
                 } @empty {
                   <tr hlmTr>
