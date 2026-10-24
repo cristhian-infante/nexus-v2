@@ -86,16 +86,22 @@ export interface OpcionesEquipo {
   herramientasRemotas: Record<string, string>;
 }
 
-/** Nombre y colores de cada estado (los mismos de v1) */
-export const ESTADOS: Record<EstadoEquipo, { nombre: string; clase: string }> = {
-  DISPONIBLE: { nombre: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
-  ASIGNADO: { nombre: 'Asignado', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
-  RESERVADO: { nombre: 'Reservado', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
-  INOPERATIVO: { nombre: 'Inoperativo', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
-  EN_MANTENIMIENTO: { nombre: 'En mantenimiento', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-  EN_REPARACION: { nombre: 'En reparación', clase: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300' },
-  INACTIVO: { nombre: 'Inactivo', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+/**
+ * Nombre y colores de cada estado (los mismos de v1). "barra" es el color del estado en el gráfico del
+ * dashboard: validado para daltonismo en el orden de ORDEN_ESTADOS (Inactivo es gris a propósito).
+ */
+export const ESTADOS: Record<EstadoEquipo, { nombre: string; clase: string; barra: string }> = {
+  DISPONIBLE: { nombre: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300', barra: 'bg-emerald-500 dark:bg-emerald-600' },
+  ASIGNADO: { nombre: 'Asignado', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', barra: 'bg-sky-500 dark:bg-sky-600' },
+  RESERVADO: { nombre: 'Reservado', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300', barra: 'bg-violet-500' },
+  INOPERATIVO: { nombre: 'Inoperativo', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300', barra: 'bg-red-600' },
+  EN_MANTENIMIENTO: { nombre: 'En mantenimiento', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300', barra: 'bg-amber-500 dark:bg-amber-600' },
+  EN_REPARACION: { nombre: 'En reparación', clase: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300', barra: 'bg-orange-600' },
+  INACTIVO: { nombre: 'Inactivo', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300', barra: 'bg-zinc-400 dark:bg-zinc-500' },
 };
+
+/** Orden fijo de los estados en el gráfico del dashboard (los colores vecinos se distinguen entre sí) */
+export const ORDEN_ESTADOS: EstadoEquipo[] = ['ASIGNADO', 'DISPONIBLE', 'EN_MANTENIMIENTO', 'RESERVADO', 'EN_REPARACION', 'INACTIVO', 'INOPERATIVO'];
 
 /** Al escribir: solo hexadecimales, en mayúsculas y de dos en dos (como formatearMac de v1) */
 export function formatearMac(valor: string): string {

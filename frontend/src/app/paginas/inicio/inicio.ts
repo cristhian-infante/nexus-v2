@@ -1,11 +1,29 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowRight,
+  lucideBox,
+  lucideCalendarX,
+  lucideChevronRight,
+  lucideClipboardList,
+  lucideClock,
+  lucideHeadset,
+  lucideHourglass,
+  lucideInbox,
+  lucideKeyRound,
+  lucideLaptop,
+  lucideMessageCircle,
+  lucidePlus,
+  lucideTriangleAlert,
+  lucideUserCheck,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
-import { ESTADOS, EstadoEquipo } from '../../inventario/equipos/equipos.modelo';
+import { ESTADOS, EstadoEquipo, ORDEN_ESTADOS } from '../../inventario/equipos/equipos.modelo';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -73,6 +91,9 @@ interface Pendiente {
   total: number;
   ruta: string;
   parametros?: Record<string, string>;
+  icono: string;
+  /** Lo vencido se marca en rojo; lo demás, en ámbar */
+  urgente?: boolean;
 }
 
 /**
@@ -82,7 +103,26 @@ interface Pendiente {
  */
 @Component({
   selector: 'nx-inicio',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, Paginacion],
+  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
+  providers: [
+    provideIcons({
+      lucideArrowRight,
+      lucideBox,
+      lucideCalendarX,
+      lucideChevronRight,
+      lucideClipboardList,
+      lucideClock,
+      lucideHeadset,
+      lucideHourglass,
+      lucideInbox,
+      lucideKeyRound,
+      lucideLaptop,
+      lucideMessageCircle,
+      lucidePlus,
+      lucideTriangleAlert,
+      lucideUserCheck,
+    }),
+  ],
   templateUrl: './inicio.html',
 })
 export class Inicio implements OnInit {
@@ -103,20 +143,40 @@ export class Inicio implements OnInit {
     (this.resumen()?.misEquipos ?? []).filter((e) => !this.filtroTipo() || (e.tipo ?? 'Sin tipo') === this.filtroTipo()),
   );
 
+  /** Primer nombre para el saludo */
+  readonly primerNombre = computed(() => (this.sesion.usuario()?.nombre ?? '').trim().split(/\s+/)[0] ?? '');
+
+  readonly saludo = (() => {
+    const hora = new Date().getHours();
+
+    return hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  })();
+
+  readonly hoy = new Date();
+
+  /** Estados del gráfico en su orden fijo (el color sigue al estado, no a su tamaño) */
+  readonly estadosOrdenados = computed(() => {
+    const estados = this.resumen()?.estadisticas?.estados ?? [];
+
+    return ORDEN_ESTADOS.map((estado) => estados.find((s) => s.estado === estado)).filter((s) => !!s);
+  });
+
+  readonly porTipoDelElegido = computed(() => this.estadosOrdenados().find((s) => s.estado === this.estadoElegido())?.porTipo ?? []);
+
   readonly pendientes = computed<Pendiente[]>(() => {
     const r = this.resumen();
     if (!r) {
       return [];
     }
     const lista: Pendiente[] = [
-      { texto: 'Solicitudes por aprobar', total: r.mios.solicitudesPorAprobar, ruta: '/soporte/solicitudes', parametros: { vista: 'por_aprobar' } },
-      { texto: 'Tickets esperando tu respuesta', total: r.mios.ticketsEsperandoRespuesta, ruta: '/soporte/tickets', parametros: { estado: 'esperando_usuario' } },
-      { texto: 'Tickets resueltos por confirmar', total: r.mios.ticketsPorConfirmar, ruta: '/soporte/tickets', parametros: { estado: 'resuelto' } },
-      { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' } },
-      { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' } },
-      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { estado: 'aprobada' } },
-      { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' } },
-      { texto: 'Licencias por vencer', total: r.licencias?.porVencer ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'por_vencer' } },
+      { texto: 'Solicitudes por aprobar', total: r.mios.solicitudesPorAprobar, ruta: '/soporte/solicitudes', parametros: { vista: 'por_aprobar' }, icono: 'lucideClipboardList' },
+      { texto: 'Tickets esperando tu respuesta', total: r.mios.ticketsEsperandoRespuesta, ruta: '/soporte/tickets', parametros: { estado: 'esperando_usuario' }, icono: 'lucideMessageCircle' },
+      { texto: 'Tickets resueltos por confirmar', total: r.mios.ticketsPorConfirmar, ruta: '/soporte/tickets', parametros: { estado: 'resuelto' }, icono: 'lucideUserCheck' },
+      { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' }, icono: 'lucideInbox' },
+      { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' }, icono: 'lucideTriangleAlert', urgente: true },
+      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { estado: 'aprobada' }, icono: 'lucideHourglass' },
+      { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' }, icono: 'lucideCalendarX', urgente: true },
+      { texto: 'Licencias por vencer', total: r.licencias?.porVencer ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'por_vencer' }, icono: 'lucideKeyRound' },
     ];
 
     return lista.filter((p) => p.total > 0);
