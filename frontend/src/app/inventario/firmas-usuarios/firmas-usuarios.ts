@@ -173,11 +173,11 @@ const API = '/api/inventario/firmas-usuarios';
                   <td hlmTd class="text-sm text-muted-foreground">{{ f.creadoEn ? (f.creadoEn | date: 'dd/MM/yyyy') : '—' }} · {{ f.creadoPor ?? 'Sistema' }}</td>
                   <td hlmTd class="space-x-1 text-right whitespace-nowrap">
                     @if (puede('editar')) {
-                      <button hlmBtn size="sm" variant="ghost" (click)="abrir(f)">Editar</button>
+                      <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(f)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></button>
                       <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(f)">{{ f.activo ? 'Desactivar' : 'Activar' }}</button>
                     }
                     @if (puede('eliminar')) {
-                      <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(f)">Eliminar</button>
+                      <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(f)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
                     }
                   </td>
                 </tr>

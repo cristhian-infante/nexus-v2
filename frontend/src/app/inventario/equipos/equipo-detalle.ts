@@ -45,6 +45,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ConfirmacionService } from '../../compartido/confirmacion';
+import { iniciales } from '../../compartido/iniciales';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -135,6 +136,7 @@ export class EquipoDetalle implements OnInit {
   ];
   readonly pestana = signal<Pestana>('resumen');
   protected readonly iconoDelTipo = iconoDelTipo;
+  protected readonly iniciales = iniciales;
 
   async ngOnInit(): Promise<void> {
     try {
@@ -205,11 +207,6 @@ export class EquipoDetalle implements OnInit {
     return valor && valor in ESTADOS ? ESTADOS[valor as EstadoEquipo] : null;
   }
 
-  iniciales(nombre: string | null): string {
-    const palabras = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
-
-    return ((palabras[0]?.[0] ?? '') + (palabras.length > 1 ? palabras[palabras.length - 1][0] : '')).toUpperCase() || '?';
-  }
 
   /** Especificaciones del modelo como fichas (solo las que tienen dato) */
   especificaciones(s: NonNullable<DetalleEquipo['especificaciones']>): { titulo: string; valor: string; icono: string }[] {

@@ -38,6 +38,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
+import { iniciales } from '../compartido/iniciales';
 import { ApiService } from '../nucleo/api.service';
 import { guardarApariencia } from '../nucleo/apariencia';
 import { SesionService } from '../nucleo/sesion.service';
@@ -132,12 +133,7 @@ export class Diseno {
   });
 
   /** Iniciales del usuario para el avatar del pie del menú */
-  protected readonly iniciales = computed(() => {
-    const palabras = (this.sesion.usuario()?.nombre ?? '').trim().split(/\s+/).filter(Boolean);
-    const iniciales = (palabras[0]?.[0] ?? '') + (palabras.length > 1 ? palabras[palabras.length - 1][0] : '');
-
-    return iniciales.toUpperCase() || '?';
-  });
+  protected readonly iniciales = computed(() => iniciales(this.sesion.usuario()?.nombre));
 
   /** Ruta del ítem del menú que corresponde a la pantalla actual (la más larga que la contiene) y su grupo */
   private readonly ubicacion = computed<{ grupo: string; padre?: string; item: ItemMenu } | null>(() => {

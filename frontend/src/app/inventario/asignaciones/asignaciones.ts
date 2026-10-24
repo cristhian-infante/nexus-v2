@@ -129,12 +129,12 @@ const API = '/api/inventario/asignaciones';
                     }
                   </td>
                   <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                    <a hlmBtn size="sm" variant="ghost" [routerLink]="['/inventario/asignaciones', fila.id]">Ver</a>
+                    <a hlmBtn size="icon-sm" variant="ghost" title="Ver" [routerLink]="['/inventario/asignaciones', fila.id]"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Ver</span></a>
                     @if (!fila.fechaDevolucion && puede('devolver') && fila.tipoAsignacion !== 'VENTA') {
                       <a hlmBtn size="sm" variant="outline" [routerLink]="['/inventario/asignaciones', fila.id, 'devolver']">Devolver</a>
                     }
                     @if (fila.fechaDevolucion && puede('eliminar')) {
-                      <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(fila)">Eliminar</button>
+                      <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(fila)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
                     }
                   </td>
                 </tr>
