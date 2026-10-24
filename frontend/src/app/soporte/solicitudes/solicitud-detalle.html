@@ -419,5 +419,11 @@
     </hlm-dialog-content>
   </hlm-dialog>
 } @else {
-  <p class="py-10 text-center text-muted-foreground">Cargando...</p>
+  <div class="flex flex-col gap-5">
+    <div class="h-44 animate-pulse rounded-xl bg-muted"></div>
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div class="h-80 animate-pulse rounded-xl bg-muted"></div>
+      <div class="h-80 animate-pulse rounded-xl bg-muted"></div>
+    </div>
+  </div>
 }

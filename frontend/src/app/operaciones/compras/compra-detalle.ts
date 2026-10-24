@@ -125,7 +125,16 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
         }
       </div>
     } @else {
-      <p class="mt-4 text-muted-foreground">Cargando...</p>
+      <div class="mt-4 flex flex-col gap-6">
+        <div class="h-24 animate-pulse rounded-xl bg-muted"></div>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
+          <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
+          <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
+          <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
+        </div>
+        <div class="h-48 animate-pulse rounded-xl bg-muted"></div>
+      </div>
     }
   `,
 })
