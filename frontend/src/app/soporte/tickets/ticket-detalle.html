@@ -34,9 +34,13 @@
           <div class="shrink-0">
             <label hlmLabel for="responsable" class="mb-1 block text-xs">Responsable</label>
             <select id="responsable" class="h-9 w-full min-w-52 rounded-md border bg-background px-2 text-sm" [value]="t.asignadoId ?? ''" [disabled]="ocupado()" (change)="asignar($any($event.target).value)">
-              <option value="">Sin asignar</option>
+              <!-- [selected] en cada opción: el [value] del select llega antes de que existan las opciones del @for -->
+              <option value="" [selected]="!t.asignadoId">Sin asignar</option>
+              @if (t.asignadoId && !asignadoEnLaLista()) {
+                <option [value]="t.asignadoId" selected>{{ t.asignado }}</option>
+              }
               @for (tecnico of detalle()!.tecnicos; track tecnico.id) {
-                <option [value]="tecnico.id">{{ tecnico.name }}</option>
+                <option [value]="tecnico.id" [selected]="tecnico.id === t.asignadoId">{{ tecnico.name }}</option>
               }
             </select>
           </div>

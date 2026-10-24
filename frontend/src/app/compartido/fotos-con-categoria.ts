@@ -57,7 +57,7 @@ export function agregarFotos(datos: FormData, fotos: FotoElegida[]): void {
             <div class="min-w-0 flex-1 space-y-1">
               <select class="h-8 w-full rounded-md border bg-background px-1 text-sm" [value]="foto.categoria" (change)="cambiar(i, 'categoria', $any($event.target).value)">
                 @for (c of categorias; track c[0]) {
-                  <option [value]="c[0]">{{ c[1] }}</option>
+                  <option [value]="c[0]" [selected]="c[0] === foto.categoria">{{ c[1] }}</option>
                 }
               </select>
               <input class="h-8 w-full rounded-md border bg-background px-2 text-sm" maxlength="500" placeholder="Nota (opcional)" [value]="foto.nota" (input)="cambiar(i, 'nota', $any($event.target).value)" />

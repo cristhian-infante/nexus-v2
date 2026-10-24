@@ -163,6 +163,11 @@ export class TicketDetalle implements OnDestroy {
 
   readonly ticket = computed(() => this.detalle()?.ticket ?? null);
   readonly puede = computed(() => this.detalle()?.puede ?? null);
+  /** El responsable actual está entre los técnicos que se pueden elegir (si no, se muestra igual en el select) */
+  readonly asignadoEnLaLista = computed(() => {
+    const detalle = this.detalle();
+    return !!detalle && detalle.tecnicos.some((tecnico) => tecnico.id === detalle.ticket.asignadoId);
+  });
   /** El equipo del ticket con sus accesos remotos (AnyDesk, RustDesk…); null si no es de TI o no hay equipo */
   readonly conexionRemota = computed(() => this.detalle()?.conexionRemota ?? null);
   /** El código de acceso remoto recién copiado (para mostrar el check) */

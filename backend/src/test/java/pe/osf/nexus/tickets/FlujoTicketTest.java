@@ -243,6 +243,10 @@ class FlujoTicketTest extends BaseTickets {
         accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico2))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ticket.asignado").value("Usuario de prueba 3"));
         assertThat(avisos(tecnico2, "asignado")).isEqualTo(1);
+        // Al volver a abrir el ticket (recargar la página) sigue asignado
+        mvc.perform(get(API + "/" + ticket).header("Authorization", jefe))
+                .andExpect(jsonPath("$.ticket.asignadoId").value(id(tecnico2)))
+                .andExpect(jsonPath("$.ticket.asignado").value("Usuario de prueba 3"));
         accion(jefe, ticket, "asignar", "{\"asignadoId\":null}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.ticket.asignadoId").doesNotExist());
 

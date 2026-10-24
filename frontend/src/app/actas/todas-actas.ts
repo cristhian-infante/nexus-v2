@@ -40,15 +40,15 @@ const API = '/api/inventario/actas/todas';
           (input)="listado.buscar($any($event.target).value)"
         />
         <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Tipo" [value]="tipo()" (change)="filtrarTipo($any($event.target).value)">
-          <option value="">Todos los tipos</option>
+          <option value="" [selected]="!tipo()">Todos los tipos</option>
           @for (t of listaTipos; track t[0]) {
-            <option [value]="t[0]">{{ t[1].nombre }}</option>
+            <option [value]="t[0]" [selected]="t[0] === tipo()">{{ t[1].nombre }}</option>
           }
         </select>
         <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Estado" [value]="estado()" (change)="filtrarEstado($any($event.target).value)">
-          <option value="">Todos los estados</option>
+          <option value="" [selected]="!estado()">Todos los estados</option>
           @for (e of listaEstados; track e[0]) {
-            <option [value]="e[0]">{{ e[1].nombre }}</option>
+            <option [value]="e[0]" [selected]="e[0] === estado()">{{ e[1].nombre }}</option>
           }
         </select>
         @if (tipo() || estado() || listado.busqueda()) {

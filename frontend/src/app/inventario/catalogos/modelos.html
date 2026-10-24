@@ -104,9 +104,9 @@
         <div class="space-y-1.5">
           <label hlmLabel for="fabricante">Fabricante</label>
           <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
-            <option value="">Seleccionar fabricante...</option>
+            <option value="" [selected]="!fabricanteId()">Seleccionar fabricante...</option>
             @for (fabricante of fabricantes(); track fabricante.id) {
-              <option [value]="fabricante.id">{{ fabricante.nombre }}</option>
+              <option [value]="fabricante.id" [selected]="fabricante.id === fabricanteId()">{{ fabricante.nombre }}</option>
             }
           </select>
           @if (error('fabricanteId')) {
@@ -123,9 +123,9 @@
             [value]="tipoActivoId() ?? ''"
             (change)="tipoActivoId.set($any($event.target).value ? +$any($event.target).value : null)"
           >
-            <option value="">{{ fabricanteId() ? 'Seleccionar tipo...' : 'Primero elige el fabricante' }}</option>
+            <option value="" [selected]="!tipoActivoId()">{{ fabricanteId() ? 'Seleccionar tipo...' : 'Primero elige el fabricante' }}</option>
             @for (tipo of tiposDelFabricante(); track tipo.id) {
-              <option [value]="tipo.id">{{ tipo.nombre }}</option>
+              <option [value]="tipo.id" [selected]="tipo.id === tipoActivoId()">{{ tipo.nombre }}</option>
             }
           </select>
           @if (error('tipoActivoId')) {
@@ -176,9 +176,9 @@
         <div class="space-y-1.5">
           <label hlmLabel for="tipoDisco">Tipo de disco</label>
           <select id="tipoDisco" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="tipoDiscoDuro()" (change)="tipoDiscoDuro.set($any($event.target).value)">
-            <option value="">Sin especificar</option>
+            <option value="" [selected]="!tipoDiscoDuro()">Sin especificar</option>
             @for (tipo of tiposDeDisco; track tipo) {
-              <option [value]="tipo">{{ tipo }}</option>
+              <option [value]="tipo" [selected]="tipo === tipoDiscoDuro()">{{ tipo }}</option>
             }
           </select>
         </div>
