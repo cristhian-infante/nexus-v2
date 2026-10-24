@@ -47,6 +47,7 @@ import {
   revisarArchivos,
   textoEvento,
 } from './tickets.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Un elemento de la conversación: un mensaje o un evento del historial, en orden de fecha */
 type ElementoConversacion = { tipo: 'mensaje'; fecha: string; mensaje: Comentario; continua: boolean } | { tipo: 'evento'; fecha: string; evento: Historial };
@@ -78,6 +79,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
 @Component({
   selector: 'nx-ticket-detalle',
   imports: [
+    SelectorBuscable,
     FormsModule,
     RouterLink,
     NgIcon,

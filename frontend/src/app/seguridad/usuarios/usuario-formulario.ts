@@ -7,6 +7,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_USUARIOS, DatosUsuario, DetalleUsuario, OpcionesUsuario, datosDesde } from './usuarios.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /**
  * Diálogo Nuevo/Editar usuario (como v1), en tres secciones: acceso, persona y roles. No pide
@@ -15,7 +16,7 @@ import { API_USUARIOS, DatosUsuario, DetalleUsuario, OpcionesUsuario, datosDesde
  */
 @Component({
   selector: 'nx-usuario-formulario',
-  imports: [FormsModule, HlmDialogImports, HlmButtonImports, HlmInputImports, HlmLabelImports],
+  imports: [SelectorBuscable, FormsModule, HlmDialogImports, HlmButtonImports, HlmInputImports, HlmLabelImports],
   template: `
     <hlm-dialog [state]="usuario() ? 'open' : 'closed'" (closed)="cerrado.emit()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex max-h-[90vh] flex-col sm:max-w-2xl">

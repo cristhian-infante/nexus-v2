@@ -10,6 +10,7 @@ import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/f
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { ESTADOS_FISICOS, MOTIVOS_DEVOLUCION, ahoraLocal, parteJson } from './asignaciones.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Accesorios que se pueden marcar al devolver (v1 no los pedía y quedaban vacíos) */
 const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Docking', 'Cable de red', 'Audífonos'];
@@ -17,7 +18,7 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
 /** Registrar la devolución (formulario de v1): crea el acta de devolución y libera el equipo. */
 @Component({
   selector: 'nx-devolver',
-  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
   template: `
     <div class="flex max-w-3xl flex-col gap-4">
       <div>

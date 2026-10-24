@@ -16,6 +16,7 @@ import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 export interface FilaFirma {
   id: number;
@@ -59,6 +60,7 @@ const API = '/api/inventario/firmas-usuarios';
 @Component({
   selector: 'nx-firmas-usuarios',
   imports: [
+    SelectorBuscable,
     FormsModule,
     DatePipe,
     HlmTableImports,

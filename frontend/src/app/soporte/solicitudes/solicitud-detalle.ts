@@ -29,6 +29,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { EstadoSolicitudInsignia } from './estado-solicitud';
 import { ACCIONES_HISTORIAL, API_SOLICITUDES, BLOQUES, Bloque, DetalleSolicitud, LISTA_BLOQUES, iniciales } from './solicitudes.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'completar';
 
@@ -45,7 +46,7 @@ interface Paso {
  */
 @Component({
   selector: 'nx-solicitud-detalle',
-  imports: [DatePipe, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports, EstadoSolicitudInsignia],
+  imports: [SelectorBuscable, DatePipe, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports, EstadoSolicitudInsignia],
   providers: [
     provideIcons({
       lucideAppWindowMac,

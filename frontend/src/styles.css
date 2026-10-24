@@ -102,7 +102,8 @@
   }
 
   /* Listas desplegables nativas con el mismo aspecto que hlmInput (borde, sombra, foco) y flecha propia */
-  select:not([multiple]):not([size]) {
+  select:not([multiple]):not([size]),
+  .nx-selector-buscable {
     @apply border-input shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed dark:bg-input/30;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -118,14 +119,28 @@
 }
 
 /* Fuera de las capas para ganarle a px-* y bg-* de cada select: sitio para la flecha y el fondo del tema */
-select:not([multiple]):not([size]) {
+select:not([multiple]):not([size]),
+.nx-selector-buscable {
   padding-right: 2rem;
   background-color: transparent;
+}
+
+select:not([multiple]):not([size]) {
   color: var(--foreground);
 }
 
+/* El selector con buscador sin nada elegido: el texto de "Seleccionar..." más suave */
+.nx-selector-buscable.text-muted-foreground {
+  color: var(--muted-foreground);
+}
+
+.nx-selector-buscable:disabled {
+  opacity: 0.5;
+}
+
 /* En oscuro, el mismo fondo que hlmInput (dark:bg-input/30) y la flecha más clara */
-.dark select:not([multiple]):not([size]) {
+.dark select:not([multiple]):not([size]),
+.dark .nx-selector-buscable {
   background-color: color-mix(in oklch, var(--input) 30%, transparent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
@@ -158,9 +173,12 @@ input[placeholder^='Buscar'] {
   background-size: 1rem;
 }
 
-/* Barras de desplazamiento discretas en tablas y menús */
-[data-slot='table-container'],
-[data-slot='sidebar-content'] {
+/* Barras de desplazamiento delgadas y del color del tema en toda la app (la página, tablas, menús, listas) */
+* {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+html {
+  scrollbar-gutter: stable;
 }

@@ -6,6 +6,7 @@ import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { BarraPorcentaje, BarrasHorizontales, PuntoSerie, SerieTickets, duracion } from './graficos';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const API = '/api/soporte/reportes';
 
@@ -99,7 +100,7 @@ function rango(clave: string): { desde: string; hasta: string } {
 /** Reportes de la mesa de ayuda (soporte.reportes.ver): cuánto se pide, cuánto se resuelve y si se atiende a tiempo. */
 @Component({
   selector: 'nx-reportes-soporte',
-  imports: [HlmButtonImports, HlmInputImports, HlmTableImports, SerieTickets, BarrasHorizontales, BarraPorcentaje],
+  imports: [SelectorBuscable, HlmButtonImports, HlmInputImports, HlmTableImports, SerieTickets, BarrasHorizontales, BarraPorcentaje],
   templateUrl: './reportes-soporte.html',
 })
 export class ReportesSoporte implements OnInit {

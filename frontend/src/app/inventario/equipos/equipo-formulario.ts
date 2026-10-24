@@ -12,6 +12,7 @@ import { FotoElegida, FotosConCategoria } from '../../compartido/fotos-con-categ
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { DetalleEquipo, OpcionesEquipo, formatearMac } from './equipos.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const API = '/api/inventario/equipos';
 
@@ -21,7 +22,7 @@ const API = '/api/inventario/equipos';
  */
 @Component({
   selector: 'nx-equipo-formulario',
-  imports: [FormsModule, RouterLink, KeyValuePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  imports: [SelectorBuscable, FormsModule, RouterLink, KeyValuePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
   providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideNetwork, lucideSave, lucideScreenShare, lucideWrench })],
   templateUrl: './equipo-formulario.html',
 })

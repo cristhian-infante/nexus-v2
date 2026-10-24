@@ -9,6 +9,7 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface Evidencia {
   id: number;
@@ -49,7 +50,7 @@ const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/hei
 /** Fotos de evidencia del equipo en su ficha: galería, subida y borrado. */
 @Component({
   selector: 'nx-evidencias-equipo',
-  imports: [DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <section class="rounded-xl border bg-card p-5 shadow-xs">
       <div class="mb-3 flex items-center justify-between gap-2">

@@ -8,11 +8,12 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService } from '../../nucleo/api.service';
 import { API_CATALOGOS, SedeZona, Zona, ejecutarAccion } from './catalogos-soporte.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Zonas (los técnicos cubren zonas completas) y la zona de cada sede. */
 @Component({
   selector: 'nx-zonas-soporte',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
+  imports: [SelectorBuscable, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   template: `
     <div class="grid lg:grid-cols-[18rem_1fr]">
       <div class="border-b lg:border-r lg:border-b-0">

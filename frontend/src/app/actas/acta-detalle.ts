@@ -30,6 +30,7 @@ import {
   unir,
 } from './actas.modelo';
 import { FirmaCanvas } from './firma-canvas';
+import { SelectorBuscable } from '../compartido/selector-buscable';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'anular';
 
@@ -63,7 +64,7 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [provideIcons({ lucideBan, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX })],
   templateUrl: './acta-detalle.html',
 })

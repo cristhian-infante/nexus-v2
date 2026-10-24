@@ -27,6 +27,7 @@ import { ESTADOS, EstadoEquipo, ORDEN_ESTADOS } from '../../inventario/equipos/e
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface TicketResumido {
   id: number;
@@ -103,7 +104,7 @@ interface Pendiente {
  */
 @Component({
   selector: 'nx-inicio',
-  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
   providers: [
     provideIcons({
       lucideArrowRight,

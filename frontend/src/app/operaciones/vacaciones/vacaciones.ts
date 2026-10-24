@@ -14,11 +14,12 @@ import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion } from './vacaciones.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Vacaciones del personal de TI (index de v1): búsqueda, filtro de estado y registro. */
 @Component({
   selector: 'nx-vacaciones',
-  imports: [RouterLink, DatePipe, KeyValuePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, KeyValuePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

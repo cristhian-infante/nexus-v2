@@ -9,11 +9,12 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService } from '../../nucleo/api.service';
 import { API_CATALOGOS, Aplicacion, OpcionesCatalogo, ejecutarAccion } from './catalogos-soporte.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Aplicaciones web y móviles de la empresa: sus tickets van directo al responsable. */
 @Component({
   selector: 'nx-aplicaciones-internas',
-  imports: [FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
+  imports: [SelectorBuscable, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   template: `
     <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div>

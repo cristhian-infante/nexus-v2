@@ -13,6 +13,7 @@ import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/f
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface AsignacionActiva {
   id: number;
@@ -34,7 +35,7 @@ interface Resultado {
  */
 @Component({
   selector: 'nx-asignar',
-  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr],
+  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr],
   templateUrl: './asignar.html',
 })
 export class Asignar implements OnInit {

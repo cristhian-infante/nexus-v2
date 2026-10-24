@@ -12,6 +12,7 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_SOLICITUDES, AreaConfig, iniciales } from './solicitudes.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface Usuario {
   id: number;
@@ -96,7 +97,7 @@ export class ElegirUsuario {
  */
 @Component({
   selector: 'nx-areas-solicitudes',
-  imports: [FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario],
+  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario],
   providers: [provideIcons({ lucideArrowLeft, lucideArrowRight, lucidePencil, lucidePlus, lucideRefreshCw, lucideTrash2, lucideTriangleAlert })],
   template: `
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-5">

@@ -8,6 +8,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { API_LICENCIAS, FilaLicencia, SoftwareOpcion, TIPOS_LICENCIA } from './software.modelo';
+import { SelectorBuscable } from '../compartido/selector-buscable';
 
 interface DatosLicencia {
   softwareId: number | null;
@@ -31,7 +32,7 @@ interface DatosLicencia {
  */
 @Component({
   selector: 'nx-licencia-formulario',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrado.emit()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

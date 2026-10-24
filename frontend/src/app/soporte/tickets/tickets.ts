@@ -14,6 +14,7 @@ import { TiempoRealService, agrupar } from '../../nucleo/tiempo-real.service';
 import { avisos } from '../../nucleo/avisos';
 import { EstadoTicketInsignia, IconoCategoria, PlazoTicket, PrioridadTicketInsignia } from './piezas';
 import { API_TICKETS, Bandeja, Contadores, ESTADOS, GRUPOS, PRIORIDADES, Tecnico, TicketResumen, fechaHora, haceCuanto } from './tickets.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface TarjetaBandeja {
   clave: string;
@@ -35,7 +36,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
  */
 @Component({
   selector: 'nx-tickets',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria],
+  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria],
   providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare })],
   template: `
     <div class="flex flex-col gap-5">

@@ -10,6 +10,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { Fabricante } from './fabricantes';
 import { PantallaCatalogo } from './pantalla-catalogo';
 import { PapeleraCatalogo } from './papelera-catalogo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 export interface Modelo {
   id: number;
@@ -46,7 +47,7 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 /** Modelos de cada fabricante con sus especificaciones (las heredan los equipos). */
 @Component({
   selector: 'nx-modelos',
-  imports: [FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo],
+  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo],
   templateUrl: './modelos.html',
 })
 export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements OnInit {

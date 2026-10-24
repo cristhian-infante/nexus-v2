@@ -9,6 +9,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_COMPRAS, simboloMoneda } from './compras';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 type CampoPrecio = 'precioCompraSoles' | 'precioCompraDolares' | 'precioAlquilerSoles' | 'precioAlquilerDolares';
 
@@ -43,7 +44,7 @@ export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
 /** Alta y edición de una compra o alquiler (create/edit de v1), con sus equipos, montos y documentos. */
 @Component({
   selector: 'nx-compra-formulario',
-  imports: [DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   templateUrl: './compra-formulario.html',
 })
 export class CompraFormulario implements OnInit {

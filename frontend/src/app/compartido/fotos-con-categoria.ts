@@ -1,5 +1,6 @@
 import { Component, OnDestroy, input, model } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { SelectorBuscable } from './selector-buscable';
 
 /** Una foto elegida para un acta, con su categoría y una nota */
 export interface FotoElegida {
@@ -36,7 +37,7 @@ export function agregarFotos(datos: FormData, fotos: FotoElegida[]): void {
 /** Fotos de evidencia de una asignación o devolución (hasta 16, con categoría y nota cada una). */
 @Component({
   selector: 'nx-fotos-con-categoria',
-  imports: [HlmButtonImports],
+  imports: [SelectorBuscable, HlmButtonImports],
   template: `
     <div class="space-y-3">
       <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">

@@ -10,13 +10,14 @@ import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA, TipoActa } from './actas.modelo';
+import { SelectorBuscable } from '../compartido/selector-buscable';
 
 const API = '/api/inventario/actas/todas';
 
 /** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
 @Component({
   selector: 'nx-todas-actas',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion],
   template: `
     <div class="flex flex-col gap-4">
       <div>

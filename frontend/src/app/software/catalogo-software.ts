@@ -29,6 +29,7 @@ import {
   TIPOS_SOFTWARE,
   etiquetaDe,
 } from './software.modelo';
+import { SelectorBuscable } from '../compartido/selector-buscable';
 
 /** Lo que se envía al guardar */
 interface DatosSoftware {
@@ -77,6 +78,7 @@ const VACIO: DatosSoftware = {
 @Component({
   selector: 'nx-catalogo-software',
   imports: [
+    SelectorBuscable,
     FormsModule,
     DatePipe,
     HlmTableImports,

@@ -25,6 +25,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_SOLICITUDES, BLOQUES, Bloque, FormularioSolicitud, LISTA_BLOQUES } from './solicitudes.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface AccesoSiga {
   moduloSigaId: number | null;
@@ -37,7 +38,7 @@ interface AccesoSiga {
  */
 @Component({
   selector: 'nx-nueva-solicitud',
-  imports: [FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideAppWindowMac,

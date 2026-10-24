@@ -10,11 +10,12 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService } from '../../nucleo/api.service';
 import { API_CATALOGOS, Categoria, ICONOS_CATEGORIA, ICONOS_LUCIDE, OpcionesCatalogo, ejecutarAccion } from './catalogos-soporte.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Lo que el usuario elige al reportar. El tipo decide el prefijo (TK- o SA-) y quién lo atiende. */
 @Component({
   selector: 'nx-categorias-soporte',
-  imports: [FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
+  imports: [SelectorBuscable, FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
   providers: [provideIcons(ICONOS_LUCIDE)],
   template: `
     <div class="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
