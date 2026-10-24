@@ -65,7 +65,9 @@
   </hlm-sidebar>
 
   <main hlmSidebarInset class="p-4 md:p-6">
-    <div class="-mt-2 mb-2 flex justify-end">
+    <div class="-mt-2 mb-2 flex items-center justify-between md:justify-end">
+      <!-- En el celular el menú es un panel: este botón lo abre -->
+      <button hlmSidebarTrigger class="md:hidden" srOnlyText="Abrir menú"></button>
       <nx-campana />
     </div>
     <router-outlet />

@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBox,
@@ -20,7 +21,8 @@ import {
   lucideShoppingCart,
   lucideUser,
 } from '@ng-icons/lucide';
-import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
+import { filter } from 'rxjs';
 import { ApiService } from '../nucleo/api.service';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
@@ -61,6 +63,12 @@ export class Diseno {
   constructor() {
     // Una conexión de tiempo real por pestaña, desde que el usuario entra
     inject(TiempoRealService).conectar();
+
+    // En el celular, el panel del menú se cierra al ir a otra pantalla
+    const menuLateral = inject(HlmSidebarService);
+    inject(Router)
+      .events.pipe(filter((evento) => evento instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => menuLateral.setOpenMobile(false));
   }
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */
