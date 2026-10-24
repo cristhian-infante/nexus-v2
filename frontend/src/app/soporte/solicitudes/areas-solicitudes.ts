@@ -100,22 +100,20 @@ export class ElegirUsuario {
   imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario],
   providers: [provideIcons({ lucideArrowLeft, lucideArrowRight, lucidePencil, lucidePlus, lucideRefreshCw, lucideTrash2, lucideTriangleAlert })],
   template: `
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-5">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex items-start gap-3">
-          <a hlmBtn variant="outline" size="icon" class="mt-1 shrink-0" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
-            <ng-icon name="lucideArrowLeft" />
+    <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div class="min-w-0 max-w-3xl flex-1">
+          <a routerLink="/soporte/solicitudes" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <ng-icon name="lucideArrowLeft" size="14" />
+            Solicitudes
           </a>
-          <div>
-            <p class="text-xs font-semibold tracking-wider text-primary uppercase">Solicitudes</p>
-            <h1 class="text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
-            <p class="text-sm text-muted-foreground">
-              Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al gerente. Las áreas se crean solas con el departamento
-              del AD de cada usuario.
-            </p>
-          </div>
+          <h1 class="mt-1 text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
+          <p class="text-muted-foreground">
+            Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al gerente. Las áreas se crean solas con el departamento
+            del AD de cada usuario.
+          </p>
         </div>
-        <div class="flex shrink-0 gap-2">
+        <div class="flex shrink-0 flex-wrap gap-2">
           <button
             hlmBtn
             variant="outline"
@@ -123,9 +121,9 @@ export class ElegirUsuario {
             title="Crea las áreas que faltan con los departamentos del AD de los usuarios"
             (click)="sincronizar()"
           >
-            <ng-icon name="lucideRefreshCw" class="mr-1.5" [class.animate-spin]="sincronizando()" /> Traer del AD
+            <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Traer del AD
           </button>
-          <button hlmBtn (click)="abrir(null)"><ng-icon name="lucidePlus" class="mr-1.5" /> Nueva área</button>
+          <button hlmBtn (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
         </div>
       </div>
 
@@ -142,7 +140,7 @@ export class ElegirUsuario {
       }
 
       @if (cargado() && areas().length === 0) {
-        <p class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <p class="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
           Aún no hay áreas. Crea la primera para que la gente pueda pedir solicitudes.
         </p>
       } @else {
