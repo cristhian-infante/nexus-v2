@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { INICIAR_SESION } from '../../nucleo/guardias';
 
-/** Empresas del grupo (las del ingreso de v1) */
+/** Empresas del grupo */
 const EMPRESAS = [
   { nombre: 'Oceano Seafood', logo: '/images/logos/osf.svg' },
   { nombre: 'Pesquera Altair', logo: '/images/logos/pesquera_altair.png' },
@@ -12,77 +12,115 @@ const EMPRESAS = [
 ];
 
 /**
- * Portada de ingreso: la marca del grupo y un solo botón, "Ingresar con Microsoft" (en v2 no hay
- * contraseñas propias). Reemplaza el salto directo a Microsoft y la imagen externa del login de v1.
+ * Portada de ingreso: la foto del muelle a pantalla completa, la marca del grupo y un solo botón,
+ * "Ingresar con Microsoft" (en v2 no hay contraseñas propias).
  */
 @Component({
   selector: 'nx-ingresar',
   template: `
-    <div class="grid min-h-svh lg:grid-cols-[1.1fr_1fr]">
-      <!-- Marca: océano dibujado en SVG (sin imágenes externas) -->
-      <div class="relative hidden overflow-hidden bg-[oklch(0.22_0.05_255)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <svg class="absolute inset-0 h-full w-full" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="oklch(0.24 0.06 255)" />
-              <stop offset="1" stop-color="oklch(0.34 0.09 235)" />
-            </linearGradient>
-          </defs>
-          <rect width="800" height="900" fill="url(#cielo)" />
-          <path d="M0 560 C 160 520 280 610 420 570 S 680 520 800 560 V 900 H 0 Z" fill="oklch(0.42 0.1 225)" opacity="0.55" />
-          <path d="M0 640 C 140 600 300 690 460 650 S 700 610 800 640 V 900 H 0 Z" fill="oklch(0.55 0.11 210)" opacity="0.45" />
-          <path d="M0 730 C 180 690 320 770 500 735 S 720 700 800 725 V 900 H 0 Z" fill="oklch(0.7 0.12 200)" opacity="0.35" />
-          <circle cx="640" cy="170" r="110" fill="oklch(0.75 0.12 205)" opacity="0.12" />
-        </svg>
-        <img src="/images/logos/oceanocorp.png" alt="Oceano Corp" class="relative h-11 w-auto self-start object-contain brightness-0 invert" />
-        <div class="relative max-w-md">
-          <p class="mb-3 text-sm font-medium tracking-[0.2em] text-[oklch(0.8_0.1_205)] uppercase">Tecnología de la información</p>
-          <h1 class="text-5xl leading-tight font-bold">Nexus</h1>
-          <p class="mt-4 text-lg text-white/75">Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.</p>
+    <div class="relative isolate flex min-h-svh overflow-hidden bg-[oklch(0.2_0.05_250)] text-white">
+      <!-- Fondo: el muelle visto desde arriba, oscurecido hacia la izquierda para que se lea el texto -->
+      <img
+        src="/images/fondos/muelle.jpg"
+        alt=""
+        class="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_50%]"
+        fetchpriority="high"
+        decoding="async"
+      />
+      <div
+        class="absolute inset-0 -z-10 bg-[linear-gradient(100deg,oklch(0.17_0.05_250/0.96)_0%,oklch(0.19_0.05_250/0.88)_42%,oklch(0.22_0.05_240/0.4)_72%,oklch(0.22_0.05_240/0.55)_100%)]"
+      ></div>
+      <div class="absolute inset-x-0 bottom-0 -z-10 h-1/3 bg-gradient-to-t from-[oklch(0.16_0.05_250/0.85)] to-transparent"></div>
+
+      <div class="mx-auto grid w-full max-w-7xl gap-10 px-6 py-8 sm:px-10 lg:grid-cols-[1.15fr_minmax(0,26rem)] lg:items-center lg:px-14 lg:py-12">
+        <!-- Marca -->
+        <div class="flex flex-col justify-between gap-12 lg:min-h-[calc(100svh-6rem)]">
+          <img src="/images/logos/oceanocorp.png" alt="Oceano Corp" class="h-10 w-auto self-start object-contain brightness-0 invert lg:h-12" />
+
+          <div class="hidden max-w-xl lg:block">
+            <p
+              class="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold tracking-[0.18em] text-[oklch(0.85_0.1_200)] uppercase backdrop-blur"
+            >
+              <span class="size-1.5 rounded-full bg-[oklch(0.8_0.13_190)]"></span>
+              Tecnología de la información
+            </p>
+            <h1 class="text-6xl leading-[1.05] font-bold tracking-tight">Nexus</h1>
+            <p class="mt-5 text-lg leading-relaxed text-white/80">Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.</p>
+          </div>
+
+          <div class="hidden lg:block">
+            <p class="mb-4 text-xs font-medium tracking-wider text-white/50 uppercase">Empresas del grupo</p>
+            <div class="flex flex-wrap items-center gap-x-9 gap-y-4">
+              @for (empresa of empresas; track empresa.nombre) {
+                <img
+                  [src]="empresa.logo"
+                  [alt]="empresa.nombre"
+                  [title]="empresa.nombre"
+                  class="h-7 w-auto object-contain opacity-70 brightness-0 invert transition-opacity hover:opacity-100"
+                />
+              }
+            </div>
+          </div>
         </div>
-        <div class="relative flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-white/10 pt-6">
-          @for (empresa of empresas; track empresa.nombre) {
-            <img [src]="empresa.logo" [alt]="empresa.nombre" class="h-6 w-auto object-contain opacity-60 brightness-0 invert transition-opacity hover:opacity-100" />
-          }
+
+        <!-- Ingreso -->
+        <div class="flex items-center justify-center lg:justify-end">
+          <div class="w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-8 shadow-2xl ring-1 ring-black/5 backdrop-blur-xl sm:p-10">
+            <div class="mb-8 lg:hidden">
+              <p class="text-xs font-semibold tracking-[0.18em] text-[oklch(0.85_0.1_200)] uppercase">Tecnología de la información</p>
+              <p class="mt-1 text-3xl font-bold tracking-tight">Nexus</p>
+            </div>
+
+            <h2 class="text-2xl font-bold tracking-tight">Bienvenido</h2>
+            <p class="mt-1.5 text-sm text-white/75">Ingresa con tu cuenta corporativa de Microsoft.</p>
+
+            @if (motivo()) {
+              <p class="mt-6 rounded-xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2.5 text-sm text-amber-50">{{ motivo() }}</p>
+            }
+
+            <a
+              [href]="iniciar"
+              class="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 font-semibold text-[oklch(0.25_0.04_250)] shadow-lg transition hover:bg-white/90 focus-visible:ring-4 focus-visible:ring-white/40 focus-visible:outline-none active:scale-[0.99]"
+            >
+              <svg viewBox="0 0 21 21" class="size-5" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+              </svg>
+              Ingresar con Microsoft
+            </a>
+
+            <div class="mt-8 flex items-start gap-2.5 border-t border-white/10 pt-6 text-xs leading-relaxed text-white/65">
+              <svg
+                class="mt-0.5 size-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+                />
+              </svg>
+              <span>Solo pueden ingresar las cuentas registradas en Nexus. Si no tienes acceso, pídelo a TI.</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Ingreso -->
-      <div class="flex flex-col items-center justify-center bg-background px-6 py-12">
-        <div class="w-full max-w-sm">
-          <img src="/images/logos/oceanocorp.png" alt="Oceano Corp" class="mb-10 h-10 w-auto object-contain lg:hidden dark:brightness-0 dark:invert" />
-          <h2 class="text-2xl font-bold tracking-tight">Bienvenido</h2>
-          <p class="mt-1 text-muted-foreground">Ingresa con tu cuenta corporativa de Microsoft.</p>
-
-          @if (motivo()) {
-            <p class="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ motivo() }}</p>
-          }
-
-          <a
-            [href]="iniciar"
-            class="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-lg border bg-card px-4 font-medium shadow-sm transition hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <svg viewBox="0 0 21 21" class="size-5" aria-hidden="true">
-              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-            </svg>
-            Ingresar con Microsoft
-          </a>
-
-          <p class="mt-6 text-xs leading-relaxed text-muted-foreground">
-            Solo pueden ingresar las cuentas registradas en Nexus. Si no tienes acceso, pídelo a TI.
-          </p>
-        </div>
-      </div>
+      <p class="absolute right-6 bottom-4 hidden text-xs text-white/45 lg:block">© {{ anio }} Oceano Corp · TI</p>
     </div>
   `,
 })
 export class Ingresar {
-  /** Por qué falló el ingreso (?motivo=), si volvió de Microsoft con error */
+  /** Por qué falló el ingreso o se cerró la sesión (?motivo=) */
   readonly motivo = input<string>();
 
   protected readonly empresas = EMPRESAS;
   protected readonly iniciar = INICIAR_SESION;
+  protected readonly anio = new Date().getFullYear();
 }
