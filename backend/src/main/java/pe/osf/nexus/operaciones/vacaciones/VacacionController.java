@@ -96,6 +96,7 @@ public class VacacionController {
     @PreAuthorize("hasAuthority('operaciones.vacaciones.ver')")
     public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) List<String> estado,
                                @RequestParam(defaultValue = "1") int pagina) {
+        vacaciones.ponerAlDia();
         String texto = busqueda == null ? "" : busqueda.trim();
         List<String> estados = estado == null ? List.of() : estado.stream().flatMap(e -> Arrays.stream(e.split(","))).filter(ESTADOS::containsKey).toList();
         var p = new MapSqlParameterSource("buscar", texto).addValue("patron", "%" + texto + "%").addValue("estados", estados.isEmpty() ? List.of("-") : estados)
@@ -118,6 +119,8 @@ public class VacacionController {
     @GetMapping("/por-revisar")
     @PreAuthorize("hasAuthority('operaciones.vacaciones.ver')")
     public Map<String, Long> porRevisar() {
+        vacaciones.ponerAlDia();
+
         return Map.of("total", bd.getJdbcTemplate().queryForObject(
                 "SELECT COUNT(*) FROM vacaciones WHERE estado = 'por_revisar' AND deleted_at IS NULL", Long.class));
     }
@@ -125,6 +128,8 @@ public class VacacionController {
     /** Las del usuario, sin paginar. */
     @GetMapping("/mias")
     public List<Fila> mias(Authentication autenticacion) {
+        vacaciones.ponerAlDia();
+
         return bd.query(SELECCION + " WHERE v.deleted_at IS NULL AND v.user_id = :usuario ORDER BY v.fecha_inicio DESC, v.id DESC",
                 new MapSqlParameterSource("usuario", UsuarioActual.de(autenticacion).id()), (r, n) -> fila(r));
     }

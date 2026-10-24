@@ -230,8 +230,17 @@ public class Vacaciones {
     }
 
     /**
+     * Pone al día los estados por la fecha (pendiente → gozando → gozado) antes de mostrar o cambiar
+     * vacaciones. Así el estado es correcto aunque no corra ninguna tarea programada (ni la de v1 ni la de
+     * v2). Es la misma actualización de la tarea diaria: solo toca las atrasadas y repetirla no cambia nada.
+     */
+    public void ponerAlDia() {
+        actualizarEstados(LocalDate.now());
+    }
+
+    /**
      * Cada día a las 00:05 (vacaciones:actualizar-estados de v1): las que terminaron pasan a gozado y las
-     * que empezaron a gozando. Solo corre con NEXUS_TAREAS_ACTIVAS=true.
+     * que empezaron a gozando. Solo corre con NEXUS_TAREAS_ACTIVAS=true; sin ella, ponerAlDia lo cubre.
      */
     @Scheduled(cron = "0 5 0 * * *", zone = "America/Lima")
     @Transactional
@@ -272,6 +281,8 @@ public class Vacaciones {
     // ── Utilidades ─────────────────────────────────────────────────────────────
 
     Vacacion buscar(long id) {
+        ponerAlDia();
+
         return bd.query("""
                 SELECT v.id, v.codigo, v.user_id, v.fecha_inicio, v.fecha_fin, v.dias, v.estado, u.name, v.creado_por, v.formato_ruta,
                        v.formato_firmado_ruta, v.motivo

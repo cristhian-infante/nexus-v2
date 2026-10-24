@@ -197,6 +197,19 @@ class VacacionTest extends PruebaIntegracion {
     }
 
     @Test
+    void sinTareaProgramadaElEstadoSePoneAlDiaAlConsultar() throws Exception {
+        // De un solo día, hace 8 días, que se quedaron en "gozando" porque nadie corrió la tarea diaria
+        LocalDate hace8 = LocalDate.now().minusDays(8);
+        registrar(anaId, hace8.toString(), hace8.toString()).andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        bd.update("UPDATE vacaciones SET estado = 'gozando' WHERE id = ?", id);
+
+        mvc.perform(get(API + "/" + id).header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("gozado"));
+        // Ya gozadas, se pueden liquidar (es otro paso: lo marca RR.HH. cuando se procesan en planilla)
+        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
+    }
+
+    @Test
     void elCodigoEsLaSemanaIso() {
         assertThat(Vacaciones.codigo(LocalDate.of(2027, 1, 1))).isEqualTo("2026-53");
         assertThat(Vacaciones.dias(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 8))).isEqualTo(7);
