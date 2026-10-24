@@ -38,3 +38,6 @@ build/
 # Archivos subidos por defecto en desarrollo
 /archivos/
 target-*/
+
+# Angular compilado que se mete en el jar al empaquetar (Dockerfile)
+/src/main/resources/static/

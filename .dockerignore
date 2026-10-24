@@ -1,0 +1,10 @@
+# Nada local ni secreto entra a la imagen
+**/.env
+**/node_modules
+**/dist
+**/dist-*
+**/.angular
+backend/target
+backend/target-*
+backend/archivos
+.git

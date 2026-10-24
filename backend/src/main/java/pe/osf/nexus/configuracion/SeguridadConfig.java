@@ -3,6 +3,7 @@ package pe.osf.nexus.configuracion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -37,6 +38,8 @@ public class SeguridadConfig {
                 .authorizeHttpRequests(rutas -> rutas
                         .requestMatchers("/actuator/health", "/api/docs/**", "/oauth2/**", RETORNO_DE_MICROSOFT).permitAll()
                         .requestMatchers("/api/**").authenticated()
+                        // La aplicación Angular (archivos estáticos y sus rutas): no lleva datos; los datos piden sesión en /api
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().denyAll())
                 .oauth2Login(login -> login
                         .redirectionEndpoint(retorno -> retorno.baseUri(RETORNO_DE_MICROSOFT))

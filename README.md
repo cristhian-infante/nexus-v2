@@ -5,8 +5,8 @@ funcionalidades y **la misma base de datos PostgreSQL**.
 
 | Parte | Tecnología |
 |---|---|
-| `backend/` | Java 25 · Spring Boot 4.1 · Spring Data JPA · Flyway · Spring Security (tokens de Microsoft Entra) |
-| `frontend/` | Angular 22 · Tailwind v4 · Spartan UI (equivalente de shadcn) · MSAL (login con Microsoft) |
+| `backend/` | Java 25 · Spring Boot 4.1 · JdbcTemplate/JPA · Flyway · Spring Security (login con Microsoft Entra) · POI (Excel) · openhtmltopdf (PDF) |
+| `frontend/` | Angular 22 · Tailwind v4 · Spartan UI (equivalente de shadcn) |
 | `docs/inventario-nexus-v1.md` | Checklist de paridad: cada ruta, permiso y regla de v1 que la v2 debe cubrir |
 
 ## Cómo se comparte la base con v1
@@ -79,10 +79,40 @@ cd backend && ./mvnw test        # usa la base vacía nexus_v2_test (Flyway la c
 cd frontend && npx ng test --watch=false
 ```
 
+## Producción
+
+Una sola imagen Docker con Angular dentro del jar: la aplicación y la API comparten dominio y
+cookie de sesión (sin CORS).
+
+```bash
+docker build -t nexus-v2 .
+docker run --env-file backend/.env -p 8080:8080 -v /ruta/archivos:/archivos -e ARCHIVOS_PATH=/archivos nexus-v2
+```
+
+- `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de
+  retorno debe estar registrada en la app de Entra).
+- `ARCHIVOS_PATH` es la **misma carpeta** de archivos que usa v1 (`publico/` y `privado/`):
+  evidencias, firmas, adjuntos de tickets y formatos de vacaciones.
+- Variables nuevas respecto a v1: `NEXUS_V1_APP_KEY` (el `APP_KEY` de v1, para leer las claves de
+  licencias cifradas) y `NEXUS_TAREAS_ACTIVAS`.
+
+### Convivencia con v1
+
+v1 y v2 pueden usarse a la vez sobre la misma base mientras dura la migración:
+
+- Las notificaciones se guardan en el mismo formato: la campana de cualquiera de las dos las muestra.
+- Los códigos (actas, tickets, solicitudes) se generan con bloqueo, así que no chocan entre versiones
+  si se crean a la vez desde la v2; v1 no bloquea, por eso conviene usar cada módulo en una sola versión.
+- **Tareas programadas**: déjalas en `NEXUS_TAREAS_ACTIVAS=false` mientras v1 siga corriendo su
+  scheduler (si no, los avisos y cierres automáticos se harían dos veces). Al apagar v1, ponlas en `true`.
+
 ## Avance
 
 - [x] Fase 0: base del proyecto, login con Microsoft, usuario y permisos (`/api/yo`), menú lateral por permisos
-- [ ] Fase 1: Inventario (equipos, catálogos, revisión de MAC, calidad de datos, exportar a Excel)
-- [ ] Fase 2: Asignaciones y actas (firma, PDF, ventas)
-- [ ] Fase 3: Mesa de ayuda (tickets, solicitudes, reportes)
-- [ ] Fase 4: Operaciones (vacaciones, compras, licencias, sincronización con Microsoft)
+- [x] Fase 1: Inventario (equipos, catálogos, evidencias, etiquetas con QR, revisión de MAC, calidad de datos, Excel)
+- [x] Fase 2: Asignaciones, actas (firma, hash compatible con v1, PDF) y ventas
+- [x] Fase 3: Mesa de ayuda (tickets, catálogos, reportes), solicitudes, notificaciones (campana, correo, Teams)
+- [x] Fase 4 (parte): dashboard, perfil, compras, vacaciones
+- [ ] Fase 4 (resto): software y licencias, usuarios y roles, firmas de usuarios, sincronización con Microsoft, tiempo real
+
+El detalle por ruta y regla está en `docs/inventario-nexus-v1.md`.
