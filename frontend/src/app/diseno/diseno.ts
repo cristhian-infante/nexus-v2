@@ -40,7 +40,7 @@ import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
 import { iniciales } from '../compartido/iniciales';
 import { ApiService } from '../nucleo/api.service';
-import { guardarApariencia } from '../nucleo/apariencia';
+import { guardarApariencia, temaOscuro } from '../nucleo/apariencia';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { Campana } from './campana';
@@ -96,7 +96,7 @@ export class Diseno {
   /** Submenús que el usuario abrió o cerró a mano (por título); los demás se abren solos si contienen la pantalla actual */
   private readonly submenusElegidos = signal<Record<string, boolean>>({});
 
-  protected readonly oscuro = signal(document.documentElement.classList.contains('dark'));
+  protected readonly oscuro = temaOscuro;
 
   /** URL actual sin parámetros: decide qué ítem se marca y qué migas se muestran */
   private readonly url = toSignal(
@@ -199,9 +199,7 @@ export class Diseno {
   }
 
   protected alternarTema(): void {
-    const oscuro = !this.oscuro();
-    guardarApariencia(oscuro ? 'dark' : 'light');
-    this.oscuro.set(oscuro);
+    guardarApariencia(this.oscuro() ? 'light' : 'dark');
   }
 
   /** Cierra la sesión de Nexus y la de Microsoft (si no, al volver entraría solo con la misma cuenta). */

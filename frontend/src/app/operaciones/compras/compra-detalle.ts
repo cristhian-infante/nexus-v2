@@ -57,7 +57,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
     @if (noEncontrada()) {
       <p class="mt-4 rounded-lg border p-6 text-center">La compra no existe.</p>
     } @else if (compra(); as c) {
-      <div class="mt-1 flex flex-col gap-4">
+      <div class="mt-2 flex flex-col gap-6">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h1 class="text-2xl font-bold tracking-tight">{{ c.tipoCompra === 'ALQUILER' ? 'Alquiler' : 'Compra' }} {{ c.numeroDocumento }}</h1>
@@ -68,10 +68,10 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           }
         </div>
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Tipo de cambio</p><p class="font-semibold">{{ c.tipoCambio ?? '—' }}</p></div>
-          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Subtotal</p><p class="font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.subtotal ?? 0 | number: '1.2-2' }}</p></div>
-          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">IGV</p><p class="font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.igv ?? 0 | number: '1.2-2' }}</p></div>
-          <div class="rounded-lg border p-3"><p class="text-xs text-muted-foreground">Total</p><p class="text-lg font-bold tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Tipo de cambio</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ c.tipoCambio ?? '—' }}</p></div>
+          <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Subtotal</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.subtotal ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">IGV</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.igv ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-xl bg-primary p-4 text-primary-foreground shadow-sm"><p class="text-xs opacity-80">Total</p><p class="mt-1 text-2xl font-bold tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
@@ -84,9 +84,9 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
             <p class="whitespace-pre-line">{{ c.condicionesGarantia ?? 'Sin condiciones registradas.' }}</p>
           </section>
         </div>
-        <section class="overflow-x-auto rounded-lg border">
+        <section class="overflow-x-auto rounded-xl border bg-card shadow-xs">
           <table class="w-full text-sm">
-            <thead class="bg-muted text-xs text-muted-foreground">
+            <thead class="border-b bg-muted/40 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               <tr>
                 <th class="px-3 py-2 text-left">Equipo</th><th class="px-3 py-2 text-left">Empresa</th>
                 @for (col of columnas(); track col.campo) {
