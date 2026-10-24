@@ -6,6 +6,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { FotoElegida, FotosConCategoria } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { DetalleEquipo, OpcionesEquipo, formatearMac } from './equipos.modelo';
@@ -18,7 +19,7 @@ const API = '/api/inventario/equipos';
  */
 @Component({
   selector: 'nx-equipo-formulario',
-  imports: [FormsModule, RouterLink, KeyValuePipe, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [FormsModule, RouterLink, KeyValuePipe, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
   templateUrl: './equipo-formulario.html',
 })
 export class EquipoFormulario implements OnInit {
@@ -146,6 +147,30 @@ export class EquipoFormulario implements OnInit {
     return this.errores()[campo];
   }
 
+  /** Fotos del registro inicial: en v1 también se subían con un segundo pedido tras crear el equipo */
+  readonly fotos = signal<FotoElegida[]>([]);
+
+  private async subirFotos(etiqueta: string): Promise<void> {
+    let fallidas = 0;
+    for (const foto of this.fotos()) {
+      const datos = new FormData();
+      datos.append('archivo', foto.archivo);
+      datos.append('categoria', foto.categoria);
+      datos.append('tipoEvento', 'REGISTRO_INICIAL');
+      if (foto.nota.trim()) {
+        datos.append('notas', foto.nota.trim());
+      }
+      try {
+        await this.http.post(`${API}/${encodeURIComponent(etiqueta)}/evidencias`, datos);
+      } catch {
+        fallidas++;
+      }
+    }
+    if (fallidas > 0) {
+      avisos.error(`${fallidas} foto(s) no se pudieron subir (máximo 2 por categoría). Agrégalas desde la ficha del equipo.`);
+    }
+  }
+
   async guardar(): Promise<void> {
     this.guardando.set(true);
     this.errores.set({});
@@ -179,6 +204,9 @@ export class EquipoFormulario implements OnInit {
         : await this.http.post<DetalleEquipo>(API, datos);
 
       avisos.exito(this.editando() ? 'Equipo actualizado exitosamente.' : `Equipo ${guardado.etiqueta} creado exitosamente.`);
+      if (!this.editando()) {
+        await this.subirFotos(guardado.etiqueta);
+      }
       this.router.navigate(['/inventario/equipos', guardado.etiqueta]);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);

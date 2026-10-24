@@ -194,4 +194,12 @@
       <input hlmInput id="mantenimiento" type="date" class="w-full" [value]="ultimoMantenimiento()" (change)="ultimoMantenimiento.set($any($event.target).value)" />
     </div>
   </section>
+
+  @if (!editando()) {
+    <section class="rounded-lg border p-4">
+      <h2 class="mb-1 font-semibold">Fotos del registro inicial (opcional)</h2>
+      <p class="mb-3 text-sm text-muted-foreground">Se suben después de crear el equipo; luego puedes agregar más desde su ficha.</p>
+      <nx-fotos-con-categoria [(fotos)]="fotos" />
+    </section>
+  }
 </form>
