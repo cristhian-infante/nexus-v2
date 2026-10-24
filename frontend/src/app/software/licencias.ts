@@ -1,0 +1,382 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, WritableSignal, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ConfirmacionService } from '../compartido/confirmacion';
+import { FiltroMultiple } from '../compartido/filtro-multiple';
+import { ListadoServidor } from '../compartido/listado';
+import { Paginacion } from '../compartido/paginacion';
+import { ApiService, ErrorApi, Pagina } from '../nucleo/api.service';
+import { avisos } from '../nucleo/avisos';
+import { SesionService } from '../nucleo/sesion.service';
+import { LicenciaDetalle } from './licencia-detalle';
+import { LicenciaFormulario } from './licencia-formulario';
+import {
+  API_LICENCIAS,
+  DIAS_POR_VENCER,
+  FilaLicencia,
+  OPCIONES_VIGENCIA,
+  TIPOS_LICENCIA,
+  TIPOS_SOFTWARE_FILTRO,
+  VIGENCIAS,
+  Vigencia,
+  etiquetaTipoLicencia,
+  textoCosto,
+  textoVencimiento,
+  valoresConocidos,
+} from './software.modelo';
+
+/** Tarjetas de arriba: licencias activas por vigencia */
+const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
+  { vigencia: 'vigente', etiqueta: 'Vigentes', clase: 'text-emerald-600' },
+  { vigencia: 'por_vencer', etiqueta: 'Por vencer', clase: 'text-amber-600' },
+  { vigencia: 'vencida', etiqueta: 'Vencidas', clase: 'text-red-600' },
+  { vigencia: 'sin_vencimiento', etiqueta: 'Perpetuas', clase: 'text-slate-500' },
+];
+
+/**
+ * Licencias de software: tarjetas por vigencia, filtros (tipo, vigencia, tipo de software) y
+ * búsqueda por proveedor, documento o software. Acepta ?vigencia=vencida,por_vencer y ?busqueda=
+ * (enlaces del panel y de Calidad de datos). La clave se pide aparte con ver-clave.
+ */
+@Component({
+  selector: 'nx-licencias',
+  imports: [
+    DatePipe,
+    HlmBadgeImports,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmTableImports,
+    FiltroMultiple,
+    Paginacion,
+    LicenciaFormulario,
+    LicenciaDetalle,
+  ],
+  template: `
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de licencias' : 'Licencias' }}</h1>
+          <p class="text-muted-foreground">Compras y contratos de software, sus puestos y vencimientos.</p>
+        </div>
+        <div class="flex gap-2">
+          @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
+            <button hlmBtn variant="outline" (click)="alternarPapelera()">{{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}</button>
+          }
+          @if (puede('crear') && !verPapelera()) {
+            <button hlmBtn (click)="abrirFormulario(null)">Nueva licencia</button>
+          }
+        </div>
+      </div>
+
+      @if (!verPapelera()) {
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+          @for (r of resumenTarjetas; track r.vigencia) {
+            <button
+              type="button"
+              class="flex flex-col items-start rounded-lg border bg-card p-3 text-left hover:bg-muted/50"
+              [class.border-primary]="vigencias().length === 1 && vigencias()[0] === r.vigencia"
+              (click)="filtrarVigencia(r.vigencia)"
+            >
+              <span class="text-xl leading-none font-bold" [class]="r.clase">{{ resumen()[r.vigencia] ?? 0 }}</span>
+              <span class="text-xs text-muted-foreground">{{ r.etiqueta }}{{ r.vigencia === 'por_vencer' ? ' (≤ ' + diasPorVencer + ' días)' : '' }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input hlmInput class="w-full max-w-sm" placeholder="Buscar por proveedor, documento o software..." [value]="actual().busqueda()" (input)="actual().buscar($any($event.target).value)" />
+        @if (!verPapelera()) {
+          <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipo" [seleccion]="tiposLicencia()" (seleccionChange)="filtrar(tiposLicencia, $event)" />
+          <nx-filtro-multiple titulo="Vigencia" [opciones]="opcionesVigencia" [seleccion]="vigencias()" (seleccionChange)="filtrar(vigencias, $event)" />
+          <nx-filtro-multiple titulo="Software" [opciones]="opcionesTipoSoftware" [seleccion]="tiposSoftware()" (seleccionChange)="filtrar(tiposSoftware, $event)" />
+        }
+      </div>
+
+      <div hlmTableContainer class="rounded-lg border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Software</th>
+              <th hlmTh>Puestos</th>
+              <th hlmTh>Vigencia</th>
+              <th hlmTh>Adquisición</th>
+              <th hlmTh>{{ verPapelera() ? 'Eliminada' : 'Estado' }}</th>
+              <th hlmTh class="text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (l of actual().filas(); track l.id) {
+              <tr hlmTr>
+                <td hlmTd class="max-w-64">
+                  <div class="truncate font-medium" [title]="l.software">{{ l.software }}</div>
+                  <div class="text-xs text-muted-foreground">{{ tipoLicencia(l.tipoLicencia) }}{{ l.tieneClave ? ' · con clave' : '' }}</div>
+                </td>
+                <td hlmTd>
+                  <div class="w-24">
+                    <div class="text-xs font-medium tabular-nums">{{ l.enUso }} / {{ l.cantidadPuestos }}</div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div class="h-full rounded-full" [class]="l.enUso >= l.cantidadPuestos ? 'bg-red-500' : 'bg-primary'" [style.width.%]="ocupacion(l)"></div>
+                    </div>
+                  </div>
+                  @if (l.sinLicencia > 0) {
+                    <div class="mt-1 text-xs text-amber-600" title="Equipos con este software instalado y sin licencia">{{ l.sinLicencia }} sin licencia</div>
+                  }
+                </td>
+                <td hlmTd>
+                  <span class="rounded-md px-1.5 py-0.5 text-xs font-medium" [class]="estiloVigencia[l.vigencia].clase">{{ estiloVigencia[l.vigencia].etiqueta }}</span>
+                  @if (l.fechaVencimiento) {
+                    <div class="mt-1 text-xs text-muted-foreground" [title]="l.fechaVencimiento | date: 'dd/MM/yyyy'">{{ vencimiento(l.diasParaVencer) }}</div>
+                  }
+                </td>
+                <td hlmTd class="max-w-48 text-xs">
+                  <div class="truncate font-medium">{{ l.proveedor ?? 'Sin proveedor' }}</div>
+                  <div class="truncate text-muted-foreground">{{ adquisicion(l) }}</div>
+                </td>
+                <td hlmTd>
+                  @if (verPapelera()) {
+                    <div class="text-xs">{{ l.eliminadoEn | date: 'dd/MM/yyyy HH:mm' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ l.eliminadoPor ?? '—' }}</div>
+                  } @else {
+                    <span hlmBadge [variant]="l.estado ? 'default' : 'destructive'">{{ l.estado ? 'Activa' : 'Inactiva' }}</span>
+                  }
+                </td>
+                <td hlmTd class="space-x-1 text-right whitespace-nowrap">
+                  @if (verPapelera()) {
+                    @if (puede('restaurar')) {
+                      <button hlmBtn size="sm" variant="outline" (click)="restaurar(l)">Restaurar</button>
+                    }
+                    @if (puede('eliminar-definitivo')) {
+                      <button hlmBtn size="sm" variant="destructive" (click)="eliminarDefinitivo(l)">Eliminar para siempre</button>
+                    }
+                  } @else {
+                    <button hlmBtn size="sm" variant="ghost" (click)="detalle.set(l)">Ver</button>
+                    @if (l.tieneClave && puede('ver-clave')) {
+                      <button hlmBtn size="sm" variant="ghost" (click)="verClave(l)">Ver clave</button>
+                    }
+                    @if (puede('editar')) {
+                      <button hlmBtn size="sm" variant="ghost" (click)="abrirFormulario(l)">Editar</button>
+                    }
+                    @if (puede('cambiar-estado')) {
+                      <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(l)">{{ l.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
+                    @if (puede('eliminar')) {
+                      <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(l)">Eliminar</button>
+                    }
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr hlmTr>
+                <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">
+                  {{ actual().cargando() ? 'Cargando...' : verPapelera() ? 'La papelera está vacía.' : 'No se encontraron licencias.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nx-paginacion [pagina]="actual().pagina()" [ultimaPagina]="actual().ultimaPagina()" [total]="actual().total()" (cambiar)="actual().irA($event)" />
+    </div>
+
+    <nx-licencia-formulario [abierto]="formularioAbierto()" [licencia]="editando()" (guardado)="alGuardar()" (cerrado)="formularioAbierto.set(false)" />
+    <nx-licencia-detalle [licencia]="detalle()" (cerrado)="detalle.set(null)" (cambio)="alCambiarEquipos()" />
+
+    <hlm-dialog [state]="clave() ? 'open' : 'closed'" (closed)="clave.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+        @if (clave(); as c) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>Clave de la licencia</h3>
+            <p hlmDialogDescription>{{ c.software }}. La consulta queda registrada.</p>
+          </hlm-dialog-header>
+          @if (c.cargando) {
+            <p class="text-sm text-muted-foreground">Cargando...</p>
+          } @else if (c.error) {
+            <p class="text-sm text-destructive">{{ c.error }}</p>
+          } @else {
+            <div class="flex items-center gap-2">
+              <code class="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm break-all">{{ c.valor ?? 'Sin clave' }}</code>
+              @if (c.valor) {
+                <button hlmBtn size="sm" variant="outline" (click)="copiar(c.valor)">{{ copiada() ? 'Copiada' : 'Copiar' }}</button>
+              }
+            </div>
+          }
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" (click)="clave.set(null)">Cerrar</button>
+          </hlm-dialog-footer>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
+  `,
+})
+export class Licencias implements OnInit {
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly http = inject(ApiService);
+  private readonly sesion = inject(SesionService);
+  private readonly confirmacion = inject(ConfirmacionService);
+
+  readonly resumenTarjetas = RESUMEN;
+  readonly diasPorVencer = DIAS_POR_VENCER;
+  readonly opcionesTipo = TIPOS_LICENCIA;
+  readonly opcionesVigencia = OPCIONES_VIGENCIA;
+  readonly opcionesTipoSoftware = TIPOS_SOFTWARE_FILTRO;
+  readonly estiloVigencia = VIGENCIAS;
+  readonly tipoLicencia = etiquetaTipoLicencia;
+  readonly vencimiento = textoVencimiento;
+
+  readonly tiposLicencia = signal<string[]>([]);
+  readonly vigencias = signal<string[]>([]);
+  readonly tiposSoftware = signal<string[]>([]);
+  readonly resumen = signal<Partial<Record<Vigencia, number>>>({});
+
+  readonly listado = new ListadoServidor<FilaLicencia>((busqueda, pagina) =>
+    this.http.get<Pagina<FilaLicencia>>(API_LICENCIAS, {
+      busqueda,
+      pagina,
+      tipoLicencia: this.tiposLicencia().join(','),
+      vigencia: this.vigencias().join(','),
+      tipoSoftware: this.tiposSoftware().join(','),
+    }),
+  );
+  readonly papelera = new ListadoServidor<FilaLicencia>((busqueda, pagina) => this.http.get<Pagina<FilaLicencia>>(`${API_LICENCIAS}/papelera`, { busqueda, pagina }));
+  readonly verPapelera = signal(false);
+  readonly enPapelera = signal(0);
+
+  readonly formularioAbierto = signal(false);
+  readonly editando = signal<FilaLicencia | null>(null);
+  readonly detalle = signal<FilaLicencia | null>(null);
+  readonly clave = signal<{ software: string; cargando: boolean; valor: string | null; error: string | null } | null>(null);
+  readonly copiada = signal(false);
+
+  ngOnInit(): void {
+    const parametros = this.ruta.snapshot.queryParamMap;
+    this.listado.busqueda.set(parametros.get('busqueda') ?? '');
+    this.vigencias.set(valoresConocidos(parametros.get('vigencia'), OPCIONES_VIGENCIA));
+    this.tiposLicencia.set(valoresConocidos(parametros.get('tipoLicencia'), TIPOS_LICENCIA));
+    this.tiposSoftware.set(valoresConocidos(parametros.get('tipoSoftware'), TIPOS_SOFTWARE_FILTRO));
+    this.listado.cargar(1);
+    this.cargarResumen();
+    this.contarPapelera();
+  }
+
+  puede(accion: string): boolean {
+    return this.sesion.puede(`inventario.licencias.${accion}`);
+  }
+
+  actual(): ListadoServidor<FilaLicencia> {
+    return this.verPapelera() ? this.papelera : this.listado;
+  }
+
+  alternarPapelera(): void {
+    this.verPapelera.update((ver) => !ver);
+    this.actual().cargar(1);
+  }
+
+  filtrar(filtro: WritableSignal<string[]>, valores: string[]): void {
+    filtro.set(valores);
+    this.listado.cargar(1);
+  }
+
+  /** Clic en una tarjeta: filtra solo esa vigencia (otro clic lo quita) */
+  filtrarVigencia(vigencia: Vigencia): void {
+    const actual = this.vigencias();
+    this.filtrar(this.vigencias, actual.length === 1 && actual[0] === vigencia ? [] : [vigencia]);
+  }
+
+  ocupacion(l: FilaLicencia): number {
+    return l.cantidadPuestos > 0 ? Math.min(100, Math.round((l.enUso / l.cantidadPuestos) * 100)) : 0;
+  }
+
+  adquisicion(l: FilaLicencia): string {
+    return [l.numeroDocumento, textoCosto(l.costo, l.moneda)].filter(Boolean).join(' · ') || '—';
+  }
+
+  abrirFormulario(licencia: FilaLicencia | null): void {
+    this.editando.set(licencia);
+    this.formularioAbierto.set(true);
+  }
+
+  async alGuardar(): Promise<void> {
+    this.formularioAbierto.set(false);
+    await Promise.all([this.listado.cargar(), this.cargarResumen()]);
+  }
+
+  /** Se asignaron o liberaron equipos: la fila del detalle y el listado se actualizan */
+  async alCambiarEquipos(): Promise<void> {
+    await this.listado.cargar();
+  }
+
+  async verClave(l: FilaLicencia): Promise<void> {
+    this.copiada.set(false);
+    this.clave.set({ software: l.software, cargando: true, valor: null, error: null });
+    try {
+      const { clave } = await this.http.get<{ clave: string | null }>(`${API_LICENCIAS}/${l.id}/clave`);
+      this.clave.set({ software: l.software, cargando: false, valor: clave, error: null });
+    } catch (error) {
+      this.clave.set({ software: l.software, cargando: false, valor: null, error: ErrorApi.desde(error).message });
+    }
+  }
+
+  async copiar(valor: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(valor);
+      this.copiada.set(true);
+      setTimeout(() => this.copiada.set(false), 2000);
+    } catch {
+      avisos.info('No se pudo copiar; selecciona la clave y cópiala a mano.');
+    }
+  }
+
+  async cambiarEstado(l: FilaLicencia): Promise<void> {
+    await this.ejecutar(() => this.http.patch(`${API_LICENCIAS}/${l.id}/estado`), l.estado ? 'Licencia desactivada.' : 'Licencia activada.');
+  }
+
+  async eliminar(l: FilaLicencia): Promise<void> {
+    if (await this.confirmacion.pedir({ titulo: 'Eliminar licencia', mensaje: `La licencia de "${l.software}" irá a la papelera.`, textoConfirmar: 'Eliminar', peligroso: true })) {
+      await this.ejecutar(() => this.http.delete(`${API_LICENCIAS}/${l.id}`), 'Licencia enviada a la papelera.');
+    }
+  }
+
+  async restaurar(l: FilaLicencia): Promise<void> {
+    await this.ejecutar(() => this.http.patch(`${API_LICENCIAS}/${l.id}/restaurar`), 'Licencia restaurada correctamente.');
+  }
+
+  async eliminarDefinitivo(l: FilaLicencia): Promise<void> {
+    if (
+      await this.confirmacion.pedir({
+        titulo: 'Eliminar para siempre',
+        mensaje: `La licencia de "${l.software}" se borrará definitivamente. No se puede deshacer.`,
+        textoConfirmar: 'Eliminar para siempre',
+        peligroso: true,
+      })
+    ) {
+      await this.ejecutar(() => this.http.delete(`${API_LICENCIAS}/${l.id}/definitivo`), 'Licencia eliminada permanentemente.');
+    }
+  }
+
+  private async ejecutar(accion: () => Promise<unknown>, mensaje: string): Promise<void> {
+    try {
+      await accion();
+      avisos.exito(mensaje);
+      await Promise.all([this.actual().cargar(), this.contarPapelera(), this.cargarResumen()]);
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  private async cargarResumen(): Promise<void> {
+    this.resumen.set(await this.http.get<Partial<Record<Vigencia, number>>>(`${API_LICENCIAS}/resumen`));
+  }
+
+  private async contarPapelera(): Promise<void> {
+    if (this.puede('ver-papelera')) {
+      this.enPapelera.set((await this.http.get<{ total: number }>(`${API_LICENCIAS}/papelera/total`)).total);
+    }
+  }
+}

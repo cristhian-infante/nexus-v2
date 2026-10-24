@@ -1,0 +1,244 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de ' + tipo.plural.toLowerCase() : tipo.plural }}</h1>
+      <p class="text-muted-foreground">{{ tipo.descripcion }}</p>
+    </div>
+    <div class="flex gap-2">
+      @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
+        <button hlmBtn variant="outline" (click)="alternarPapelera()">
+          {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
+        </button>
+      }
+      @if (puede('crear') && !verPapelera()) {
+        <button hlmBtn (click)="abrir(null)">Nuevo {{ tipo.singular }}</button>
+      }
+    </div>
+  </div>
+
+  <input
+    hlmInput
+    class="w-full max-w-sm"
+    [placeholder]="esAplicacion ? 'Buscar por nombre, versión, fabricante o stack...' : 'Buscar por nombre, versión o fabricante...'"
+    [value]="actual().busqueda()"
+    (input)="actual().buscar($any($event.target).value)"
+  />
+
+  @if (verPapelera()) {
+    <nx-papelera-catalogo
+      [listado]="papelera"
+      [puedeRestaurar]="puede('restaurar')"
+      [puedeEliminar]="puede('eliminar-definitivo')"
+      (restaurar)="restaurar($event)"
+      (eliminar)="eliminarDefinitivo($event)"
+    />
+  } @else {
+    <div hlmTableContainer class="rounded-lg border">
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Nombre</th>
+            <th hlmTh>Fabricante</th>
+            <th hlmTh>Arquitectura</th>
+            <th hlmTh>Licencia</th>
+            @if (esAplicacion) {
+              <th hlmTh>Criticidad</th>
+              <th hlmTh>Tipo</th>
+              <th hlmTh>Ciclo de vida</th>
+            }
+            <th hlmTh>Estado</th>
+            <th hlmTh>Actualizado</th>
+            <th hlmTh class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (s of listado.filas(); track s.id) {
+            <tr hlmTr>
+              <td hlmTd>
+                <div class="font-medium">{{ s.nombreMostrar }}</div>
+                <div class="text-xs text-muted-foreground">
+                  {{ s.instalaciones }} {{ s.instalaciones === 1 ? 'equipo' : 'equipos' }}
+                  @if (s.esAntivirus) {
+                    · <span hlmBadge variant="outline" class="text-[10px]">Antivirus</span>
+                  }
+                </div>
+              </td>
+              <td hlmTd>{{ s.fabricante ?? '—' }}</td>
+              <td hlmTd>{{ s.arquitectura ?? '—' }}</td>
+              <td hlmTd>
+                @if (s.requiereLicencia) {
+                  <span hlmBadge variant="outline">Requiere</span>
+                } @else {
+                  <span class="text-muted-foreground">No requiere</span>
+                }
+                @if (s.licencias > 0) {
+                  <div class="text-xs text-muted-foreground">{{ s.licencias }} {{ s.licencias === 1 ? 'licencia' : 'licencias' }}</div>
+                }
+              </td>
+              @if (esAplicacion) {
+                <td hlmTd>{{ s.criticidad ? etiqueta(criticidades, s.criticidad) : '—' }}</td>
+                <td hlmTd>{{ s.tipoAplicacion ? etiqueta(tiposAplicacion, s.tipoAplicacion) : '—' }}</td>
+                <td hlmTd>{{ s.cicloVida ? etiqueta(ciclosVida, s.cicloVida) : '—' }}</td>
+              }
+              <td hlmTd>
+                <span hlmBadge [variant]="s.estado ? 'default' : 'secondary'">{{ s.estado ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td hlmTd class="text-muted-foreground" [title]="s.actualizadoPor ?? ''">{{ s.actualizadoEn | date: 'dd/MM/yyyy' }}</td>
+              <td hlmTd class="space-x-1 text-right whitespace-nowrap">
+                @if (puede('editar')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="abrir(s)">Editar</button>
+                }
+                @if (puede('cambiar-estado')) {
+                  <button hlmBtn size="sm" variant="ghost" (click)="cambiarEstado(s)">{{ s.estado ? 'Desactivar' : 'Activar' }}</button>
+                }
+                @if (puede('eliminar')) {
+                  <button hlmBtn size="sm" variant="ghost" class="text-destructive" (click)="eliminar(s)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr hlmTr>
+              <td hlmTd [attr.colspan]="esAplicacion ? 10 : 7" class="py-8 text-center text-muted-foreground">
+                {{ listado.cargando() ? 'Cargando...' : 'No se encontraron registros.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+  }
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+        @if (nombreMostrar()) {
+          <p hlmDialogDescription>Se mostrará como "{{ nombreMostrar() }}".</p>
+        }
+      </hlm-dialog-header>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombre">Nombre</label>
+          <input hlmInput id="nombre" name="nombre" class="w-full" maxlength="100" [ngModel]="datos().nombre" (ngModelChange)="cambiar('nombre', $event)" [placeholder]="esAplicacion ? 'Microsoft Office' : 'Microsoft Windows'" />
+          @if (error('nombre')) { <p class="text-sm text-destructive">{{ error('nombre') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="version">Versión</label>
+          <input hlmInput id="version" name="version" class="w-full" maxlength="50" [ngModel]="datos().version" (ngModelChange)="cambiar('version', $event)" placeholder="11 Pro" />
+          @if (error('version')) { <p class="text-sm text-destructive">{{ error('version') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="fabricante">Fabricante</label>
+          <input hlmInput id="fabricante" name="fabricante" class="w-full" maxlength="100" [ngModel]="datos().fabricante" (ngModelChange)="cambiar('fabricante', $event)" placeholder="Microsoft" />
+          @if (error('fabricante')) { <p class="text-sm text-destructive">{{ error('fabricante') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="arquitectura">Arquitectura</label>
+          <select id="arquitectura" name="arquitectura" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().arquitectura" (ngModelChange)="cambiar('arquitectura', $event)">
+            <option value="">Sin especificar</option>
+            @for (a of arquitecturas; track a) {
+              <option [value]="a">{{ a }}</option>
+            }
+          </select>
+          @if (error('arquitectura')) { <p class="text-sm text-destructive">{{ error('arquitectura') }}</p> }
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="descripcion">Descripción</label>
+        <textarea hlmTextarea id="descripcion" name="descripcion" rows="2" class="w-full" maxlength="2000" [ngModel]="datos().descripcion" (ngModelChange)="cambiar('descripcion', $event)"></textarea>
+        @if (error('descripcion')) { <p class="text-sm text-destructive">{{ error('descripcion') }}</p> }
+      </div>
+
+      <div class="flex flex-wrap gap-6">
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="requiereLicencia" class="size-4 accent-primary" [ngModel]="datos().requiereLicencia" (ngModelChange)="cambiar('requiereLicencia', $event)" />
+          Requiere licencia
+        </label>
+        @if (esAplicacion) {
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="esAntivirus" class="size-4 accent-primary" [ngModel]="datos().esAntivirus" (ngModelChange)="cambiar('esAntivirus', $event)" />
+            Es antivirus (se elige como antivirus del equipo)
+          </label>
+        }
+      </div>
+
+      @if (esAplicacion) {
+        <fieldset class="space-y-3 rounded-md border p-3">
+          <legend class="px-1 text-sm font-semibold">Ficha de la aplicación</legend>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div class="space-y-1.5">
+              <label hlmLabel for="criticidad">Criticidad</label>
+              <select id="criticidad" name="criticidad" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().criticidad" (ngModelChange)="cambiar('criticidad', $event)">
+                <option value="">—</option>
+                @for (o of criticidades; track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+              </select>
+              @if (error('criticidad')) { <p class="text-sm text-destructive">{{ error('criticidad') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="tipoAplicacion">Tipo</label>
+              <select id="tipoAplicacion" name="tipoAplicacion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().tipoAplicacion" (ngModelChange)="cambiar('tipoAplicacion', $event)">
+                <option value="">—</option>
+                @for (o of tiposAplicacion; track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+              </select>
+              @if (error('tipoAplicacion')) { <p class="text-sm text-destructive">{{ error('tipoAplicacion') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="cicloVida">Ciclo de vida</label>
+              <select id="cicloVida" name="cicloVida" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().cicloVida" (ngModelChange)="cambiar('cicloVida', $event)">
+                <option value="">—</option>
+                @for (o of ciclosVida; track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+              </select>
+              @if (error('cicloVida')) { <p class="text-sm text-destructive">{{ error('cicloVida') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="stackFront">Frontend</label>
+              <input hlmInput id="stackFront" name="stackFront" class="w-full" maxlength="150" [ngModel]="datos().stackFront" (ngModelChange)="cambiar('stackFront', $event)" placeholder="React" />
+              @if (error('stackFront')) { <p class="text-sm text-destructive">{{ error('stackFront') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="stackBack">Backend</label>
+              <input hlmInput id="stackBack" name="stackBack" class="w-full" maxlength="150" [ngModel]="datos().stackBack" (ngModelChange)="cambiar('stackBack', $event)" placeholder="Laravel" />
+              @if (error('stackBack')) { <p class="text-sm text-destructive">{{ error('stackBack') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="stackDb">Base de datos</label>
+              <input hlmInput id="stackDb" name="stackDb" class="w-full" maxlength="150" [ngModel]="datos().stackDb" (ngModelChange)="cambiar('stackDb', $event)" placeholder="PostgreSQL" />
+              @if (error('stackDb')) { <p class="text-sm text-destructive">{{ error('stackDb') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="infraestructura">Infraestructura</label>
+              <select id="infraestructura" name="infraestructura" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().infraestructura" (ngModelChange)="cambiar('infraestructura', $event)">
+                <option value="">—</option>
+                @for (o of infraestructuras; track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+              </select>
+              @if (error('infraestructura')) { <p class="text-sm text-destructive">{{ error('infraestructura') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="mecanismoDespliegue">Despliegue</label>
+              <select id="mecanismoDespliegue" name="mecanismoDespliegue" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="datos().mecanismoDespliegue" (ngModelChange)="cambiar('mecanismoDespliegue', $event)">
+                <option value="">—</option>
+                @for (o of despliegues; track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+              </select>
+              @if (error('mecanismoDespliegue')) { <p class="text-sm text-destructive">{{ error('mecanismoDespliegue') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="repositorioUrl">Repositorio</label>
+              <input hlmInput id="repositorioUrl" name="repositorioUrl" type="url" class="w-full" maxlength="255" [ngModel]="datos().repositorioUrl" (ngModelChange)="cambiar('repositorioUrl', $event)" placeholder="https://gitlab.com/..." />
+              @if (error('repositorioUrl')) { <p class="text-sm text-destructive">{{ error('repositorioUrl') }}</p> }
+            </div>
+          </div>
+        </fieldset>
+      }
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

@@ -37,6 +37,7 @@ import pe.osf.nexus.organizacion.EmpresaRepository;
 import pe.osf.nexus.organizacion.Sede;
 import pe.osf.nexus.organizacion.SedeRepository;
 import pe.osf.nexus.software.Software;
+import pe.osf.nexus.software.AsignacionLicencias;
 import pe.osf.nexus.software.SoftwareRepository;
 
 /**
@@ -64,6 +65,7 @@ public class EquipoService {
     private final EmpresaRepository empresas;
     private final SedeRepository sedes;
     private final SoftwareRepository software;
+    private final AsignacionLicencias licencias;
     private final Papelera papelera;
     private final JdbcTemplate bd;
 
@@ -113,6 +115,8 @@ public class EquipoService {
         aplicar(equipo, datos, referencias);
         equipos.save(equipo);
         sincronizarSoftware(equipo.getId(), datos);
+        // Como v1: el software instalado toma una licencia libre, si hay
+        licencias.asignarAEquipo(equipo.getId());
 
         return detalle(equipo);
     }
@@ -126,6 +130,8 @@ public class EquipoService {
 
         aplicar(equipo, datos, referencias);
         sincronizarSoftware(equipo.getId(), datos);
+        // Como v1: el software instalado toma una licencia libre, si hay
+        licencias.asignarAEquipo(equipo.getId());
 
         return detalle(equipo);
     }
