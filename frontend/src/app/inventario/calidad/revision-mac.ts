@@ -58,7 +58,7 @@ const NOMBRES: Record<CampoMac, string> = { macWifi: 'MAC WiFi', macEthernet: 'M
             (input)="escribir(campo, entrada)"
           />
           @for (problema of problemasDe(campo); track problema.tipo) {
-            <p class="text-xs text-amber-700 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> {{ textoProblema(problema) }}</p>
+            <p class="text-xs text-amber-700 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> <span>{{ textoProblema(problema) }}</span></p>
           }
           @if (errores()[campo]) {
             <p class="text-xs text-destructive">{{ errores()[campo] }}</p>
@@ -141,7 +141,7 @@ export class FilaRevisionMac {
         <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
       } @else if (equipos()!.length === 0) {
         <div class="flex flex-col items-center gap-2 rounded-lg border bg-card p-10 text-center">
-          <p class="font-semibold"><svg class="inline size-4 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Todas las MAC están correctas</p>
+          <p class="font-semibold"><svg class="inline size-4 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> <span>Todas las MAC están correctas</span></p>
           <p class="text-sm text-muted-foreground">No hay MAC incompletas ni repetidas entre equipos.</p>
           <a hlmBtn variant="outline" class="mt-2" routerLink="/inventario/equipos">Volver a equipos</a>
         </div>

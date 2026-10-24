@@ -23,7 +23,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
         <h2 class="text-sm font-semibold">Categorías</h2>
         <p class="text-xs text-muted-foreground">Lo que el usuario elige al reportar. El tipo decide el prefijo (TK- o SA-) y quién lo atiende.</p>
       </div>
-      <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva categoría</button>
+      <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva categoría</span></button>
     </div>
     <div hlmTableContainer>
       <table hlmTable>
@@ -65,7 +65,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 <span hlmBadge [variant]="c.estado ? 'default' : 'secondary'">{{ c.estado ? 'Activa' : 'Inactiva' }}</span>
               </td>
               <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(c)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></button>
+                <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(c)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span><span class="sr-only">Editar</span></span></button>
                 <button hlmBtn (click)="cambiarEstado(c)" size="icon-sm" variant="ghost" [title]="c.estado ? 'Desactivar' : 'Activar'"><span class="contents" [class]="c.estado ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span><span class="sr-only">{{ c.estado ? 'Desactivar' : 'Activar' }}</span></button>
                 <button
                   hlmBtn

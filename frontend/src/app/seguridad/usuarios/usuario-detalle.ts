@@ -19,7 +19,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
   selector: 'nx-usuario-detalle',
   imports: [RouterLink, DatePipe, FormsModule, HlmBadgeImports, HlmButtonImports, HlmInputImports, UsuarioFormulario],
   template: `
-    <a routerLink="/seguridad/usuarios" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Usuarios</a>
+    <a routerLink="/seguridad/usuarios" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Usuarios</span></a>
     @if (noEncontrado()) {
       <p class="mt-4 rounded-lg border p-6 text-center">El usuario no existe.</p>
     } @else if (usuario(); as u) {

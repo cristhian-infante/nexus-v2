@@ -37,7 +37,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
           }
           <a hlmBtn variant="outline" routerLink="/operaciones/vacaciones/mias">Mis vacaciones</a>
           @if (sesion.puede('operaciones.vacaciones.crear')) {
-            <button hlmBtn class="nx-fab" (click)="abrirRegistro()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Registrar vacaciones</button>
+            <button hlmBtn class="nx-fab" (click)="abrirRegistro()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Registrar vacaciones</span></button>
           }
         </div>
       </div>

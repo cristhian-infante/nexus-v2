@@ -40,7 +40,7 @@ import { API_CATALOGOS, Categoria, TecnicoCobertura, Zona, ejecutarAccion } from
               <td hlmTd>
                 <p class="font-medium">{{ t.nombre }}</p>
                 @if (!t.configurado) {
-                  <p class="text-xs text-amber-600 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Sin cobertura: no recibe tickets automáticos</p>
+                  <p class="text-xs text-amber-600 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> <span>Sin cobertura: no recibe tickets automáticos</span></p>
                 } @else if (!t.disponible) {
                   <p class="text-xs text-muted-foreground">No disponible</p>
                 } @else {
