@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin } from '@ng-icons/lucide';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { AplicacionesTab } from './aplicaciones-tab';
@@ -18,7 +20,8 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
  */
 @Component({
   selector: 'nx-catalogos-soporte',
-  imports: [CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab, OpcionesSolicitudTab],
+  imports: [NgIcon, CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab, OpcionesSolicitudTab],
+  providers: [provideIcons({ lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin })],
   template: `
     <div class="flex flex-col gap-5">
       <div>
@@ -27,17 +30,18 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
         <p class="text-muted-foreground">Qué elige el usuario al reportar, cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.</p>
       </div>
 
-      <div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" role="tablist">
+      <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none] max-md:-mx-4 max-md:rounded-none max-md:px-4 md:w-fit md:flex-wrap" role="tablist">
         @for (p of pestanas(); track p.valor) {
           <button
             type="button"
             role="tab"
-            class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+            class="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors"
             [class]="pestana() === p.valor ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'"
             [attr.aria-selected]="pestana() === p.valor"
             (click)="pestana.set(p.valor)"
           >
-            {{ p.titulo }}
+            <ng-icon [name]="p.icono" size="15" />
+            <span>{{ p.titulo }}</span>
             @if (p.extra !== null) {
               <span
                 class="rounded-full px-1.5 text-[11px] tabular-nums"
@@ -51,7 +55,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
       </div>
 
       @if (datos(); as d) {
-        <div class="overflow-hidden rounded-lg border bg-card">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
           @switch (pestana()) {
             @case ('categorias') {
               <nx-categorias-soporte [categorias]="d.categorias" [opciones]="d.opciones" (cambio)="cargar()" />
@@ -77,7 +81,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
           }
         </div>
       } @else {
-        <div class="h-64 animate-pulse rounded-lg border bg-muted/40"></div>
+        <div class="h-64 animate-pulse rounded-xl bg-muted"></div>
       }
     </div>
   `,
@@ -96,18 +100,19 @@ export class CatalogosSoporte implements OnInit {
     const sinCobertura = d ? d.tecnicos.filter((t) => !t.configurado).length : 0;
 
     return [
-      { valor: 'categorias' as Pestana, titulo: 'Categorías', extra: d ? d.categorias.length : null, alerta: false },
-      { valor: 'modulos' as Pestana, titulo: 'Módulos SIGA', extra: d ? d.modulos.length : null, alerta: false },
-      { valor: 'aplicaciones' as Pestana, titulo: 'Aplicaciones', extra: d ? d.aplicaciones.length : null, alerta: false },
-      { valor: 'zonas' as Pestana, titulo: 'Zonas y sedes', extra: d ? d.zonas.length : null, alerta: false },
+      { valor: 'categorias' as Pestana, titulo: 'Categorías', icono: 'lucideFolderTree', extra: d ? d.categorias.length : null, alerta: false },
+      { valor: 'modulos' as Pestana, titulo: 'Módulos SIGA', icono: 'lucideBlocks', extra: d ? d.modulos.length : null, alerta: false },
+      { valor: 'aplicaciones' as Pestana, titulo: 'Aplicaciones', icono: 'lucideAppWindow', extra: d ? d.aplicaciones.length : null, alerta: false },
+      { valor: 'zonas' as Pestana, titulo: 'Zonas y sedes', icono: 'lucideMapPin', extra: d ? d.zonas.length : null, alerta: false },
       {
         valor: 'tecnicos' as Pestana,
         titulo: 'Técnicos',
+        icono: 'lucideHeadset',
         extra: d ? (sinCobertura ? `${sinCobertura} sin cobertura` : d.tecnicos.length) : null,
         alerta: sinCobertura > 0,
       },
-      { valor: 'tiempos' as Pestana, titulo: 'Tiempos', extra: null, alerta: false },
-      { valor: 'solicitudes' as Pestana, titulo: 'Opciones de solicitudes', extra: this.opcionesSolicitud(), alerta: false },
+      { valor: 'tiempos' as Pestana, titulo: 'Tiempos', icono: 'lucideClock', extra: null, alerta: false },
+      { valor: 'solicitudes' as Pestana, titulo: 'Opciones de solicitudes', icono: 'lucideListChecks', extra: this.opcionesSolicitud(), alerta: false },
     ];
   });
 

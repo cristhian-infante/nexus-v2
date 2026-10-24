@@ -1,6 +1,8 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronRight, lucideCircleCheck, lucideTriangleAlert } from '@ng-icons/lucide';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../../compartido/listado';
@@ -41,7 +43,8 @@ const ESTADO_ACTA: Record<string, string> = {
 /** Datos del inventario mal cargados (como v1): cada caso enlaza a donde se corrige. */
 @Component({
   selector: 'nx-calidad-datos',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, HlmInputImports, HlmTableImports, Indicador, Paginacion],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, NgIcon, HlmInputImports, HlmTableImports, Indicador, Paginacion],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideTriangleAlert })],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {

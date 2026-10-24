@@ -1,11 +1,12 @@
 <div class="flex flex-col gap-4">
   <div>
+    <p class="text-xs font-semibold tracking-wider text-primary uppercase">Inventario</p>
     <h1 class="text-2xl font-bold tracking-tight">Calidad de datos</h1>
     <p class="text-muted-foreground">Datos del inventario que están mal cargados. Cada caso enlaza a la pantalla donde se corrige.</p>
   </div>
 
   @if (datos(); as d) {
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
       @for (tarjeta of resumen(); track tarjeta.id) {
         <button type="button" class="rounded-xl text-left" (click)="irA(tarjeta.id)">
           <nx-indicador [valor]="tarjeta.total" [etiqueta]="tarjeta.titulo" [icono]="tarjeta.total > 0 ? 'lucideTriangleAlert' : 'lucideCircleCheck'" [tono]="tarjeta.total > 0 ? 'aviso' : 'exito'" />
@@ -14,16 +15,18 @@
     </div>
 
     <ng-template #sinProblemas>
-      <p class="px-4 py-4 text-sm text-muted-foreground">No hay nada que corregir aquí.</p>
+      <p class="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground">
+        <ng-icon name="lucideCircleCheck" size="16" class="text-emerald-600 dark:text-emerald-400" /><span>No hay nada que corregir aquí.</span>
+      </p>
     </ng-template>
 
     <!-- MAC -->
-    <section id="macs" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+    <section id="macs" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container *ngTemplateOutlet="encabezado; context: { titulo: 'MAC incompletas o repetidas', descripcion: 'Equipos con una MAC que no tiene 12 caracteres o que está en otro equipo.', total: d.macs }" />
       @if (d.macs > 0) {
         <a routerLink="/inventario/equipos/revision-mac" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-muted/50">
           <span><span class="font-semibold">{{ d.macs }}</span> {{ d.macs === 1 ? 'equipo' : 'equipos' }} para revisar en la revisión de MAC</span>
-          <span aria-hidden="true">›</span>
+          <ng-icon name="lucideChevronRight" size="16" class="text-muted-foreground" />
         </a>
       } @else {
         <ng-container *ngTemplateOutlet="sinProblemas" />
@@ -31,7 +34,7 @@
     </section>
 
     <!-- Series -->
-    <section id="series" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+    <section id="series" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Números de serie repetidos', descripcion: 'El mismo número de serie en más de un equipo: uno de ellos está mal escrito o el equipo se registró dos veces.', total: d.series.length }"
       />
@@ -63,7 +66,7 @@
     </section>
 
     <!-- Licencias -->
-    <section id="licencias" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+    <section id="licencias" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Licencias con más instalaciones que puestos', descripcion: 'Software instalado en más equipos que los puestos que suman sus licencias activas: falta registrar licencias o sobran instalaciones.', total: d.licencias.length }"
       />
@@ -96,7 +99,7 @@
     </section>
 
     <!-- Actas -->
-    <section id="actas" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+    <section id="actas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Equipos asignados sin acta firmada', descripcion: 'Asignaciones vigentes de hace más de ' + d.diasParaFirmar + ' días sin acta de entrega aprobada.', total: d.totalSinActa }"
       />
@@ -120,7 +123,7 @@
                     <td hlmTd><a class="font-mono font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a></td>
                     <td hlmTd>{{ fila.persona ?? '—' }}</td>
                     <td hlmTd class="tabular-nums">{{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }}</td>
-                    <td hlmTd class="text-amber-700 dark:text-amber-400"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> <span>{{ textoActa(fila) }}</span></td>
+                    <td hlmTd class="text-amber-700 dark:text-amber-400"><span class="inline-flex items-center gap-1.5"><ng-icon name="lucideTriangleAlert" size="14" /><span>{{ textoActa(fila) }}</span></span></td>
                   </tr>
                 } @empty {
                   <tr hlmTr>
@@ -138,7 +141,7 @@
     </section>
 
     <!-- Software -->
-    <section id="software" class="scroll-mt-4 overflow-hidden rounded-lg border bg-card">
+    <section id="software" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Software registrado dos veces', descripcion: 'El mismo software y versión escrito distinto (con o sin tildes, mayúsculas o espacios). Conviene dejar uno y pasar sus instalaciones.', total: d.software.length }"
       />
@@ -159,9 +162,9 @@
       }
     </section>
   } @else {
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
       @for (i of [1, 2, 3, 4, 5]; track i) {
-        <div class="h-20 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
       }
     </div>
   }
@@ -169,7 +172,13 @@
 
 <ng-template #encabezado let-titulo="titulo" let-descripcion="descripcion" let-total="total">
   <div class="flex items-start gap-3 border-b px-4 py-3">
-    <div class="flex-1">
+    <span
+      class="grid size-9 shrink-0 place-items-center rounded-lg"
+      [class]="total > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'"
+    >
+      <ng-icon [name]="total > 0 ? 'lucideTriangleAlert' : 'lucideCircleCheck'" size="18" />
+    </span>
+    <div class="min-w-0 flex-1">
       <h2 class="font-semibold">{{ titulo }}</h2>
       <p class="text-sm text-muted-foreground">{{ descripcion }}</p>
     </div>
