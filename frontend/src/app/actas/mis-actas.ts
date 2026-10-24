@@ -48,7 +48,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
       </div>
 
       @if (!listado.cargando() && listado.filas().length === 0) {
-        <div class="flex flex-col items-center justify-center rounded-lg border px-4 py-12 text-center">
+        <div class="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-4 py-12 text-center">
           <h3 class="mb-1 text-lg font-semibold">{{ vacio[estado()].titulo }}</h3>
           <p class="max-w-sm text-sm text-muted-foreground">{{ vacio[estado()].descripcion }}</p>
         </div>
@@ -56,7 +56,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
         <!-- En el celular (donde se suele firmar): tarjetas; desde md, la tabla -->
         <div class="space-y-2 md:hidden">
           @for (acta of listado.filas(); track acta.id) {
-            <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/actas', acta.id]">
+            <a class="block rounded-xl border bg-card p-3.5 shadow-xs active:bg-muted" [routerLink]="['/inventario/actas', acta.id]">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono font-semibold">{{ acta.codigo }}</span>
                 <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>

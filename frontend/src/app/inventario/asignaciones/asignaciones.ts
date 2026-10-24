@@ -79,7 +79,7 @@ const API = '/api/inventario/asignaciones';
         <!-- En el celular: tarjetas; desde md, la tabla -->
         <div class="space-y-2 md:hidden">
           @for (fila of listado.filas(); track fila.id) {
-            <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/asignaciones', fila.id]">
+            <a class="block rounded-xl border bg-card p-3.5 shadow-xs active:bg-muted" [routerLink]="['/inventario/asignaciones', fila.id]">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono font-semibold">{{ fila.etiqueta ?? '—' }}</span>
                 <span class="text-xs" [class]="fila.fechaDevolucion ? 'text-muted-foreground' : 'font-semibold text-blue-700 dark:text-blue-400'">

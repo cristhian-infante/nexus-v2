@@ -97,20 +97,28 @@ const ACTUALIZAR_CADA_MS = 60_000;
       <!-- En el celular: tarjetas; desde md, la tabla -->
       <div class="space-y-2 md:hidden">
         @for (t of listado.filas(); track t.id) {
-          <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/soporte/tickets', t.id]">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs text-muted-foreground">{{ t.codigo }}</span>
-              <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
-            </div>
-            <p class="mt-1 font-medium">{{ t.titulo }}</p>
-            <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" />
-              <span>{{ t.categoria ?? 'Sin categoría' }}</span>
-              <nx-plazo-ticket [sla]="t.sla" />
-            </div>
+          <a class="flex gap-3 rounded-xl border bg-card p-3.5 shadow-xs active:bg-muted" [routerLink]="['/soporte/tickets', t.id]">
+            <span class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <nx-icono-categoria [icono]="t.categoriaIcono" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs text-muted-foreground">{{ t.codigo }}</span>
+                <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
+              </span>
+              <span class="mt-1 line-clamp-2 block font-medium">{{ t.titulo }}</span>
+              <span class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" />
+                <span>{{ t.categoria ?? 'Sin categoría' }}</span>
+                <nx-plazo-ticket [sla]="t.sla" />
+              </span>
+            </span>
           </a>
         } @empty {
-          <p class="py-8 text-center text-muted-foreground">No hay tickets.</p>
+          <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-card py-10 text-center text-sm text-muted-foreground">
+            <ng-icon name="lucideInbox" size="28" class="opacity-40" />
+            No hay tickets.
+          </div>
         }
       </div>
 
