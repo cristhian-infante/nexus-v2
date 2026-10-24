@@ -69,7 +69,8 @@ export const MENU: GrupoMenu[] = [
     items: [
       { titulo: 'Asignaciones', ruta: '/inventario/asignaciones', icono: 'lucideArrowLeftRight', permiso: 'inventario.asignaciones.ver' },
       { titulo: 'Vacaciones', ruta: '/operaciones/vacaciones', icono: 'lucideCalendarCheck', permiso: 'operaciones.vacaciones.ver' },
-      { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays' },
+      // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
+      { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays', permiso: 'operaciones.vacaciones.colaborador' },
       { titulo: 'Compra / Alquiler', ruta: '/operaciones/compras', icono: 'lucideShoppingCart', permiso: 'operaciones.compras.ver' },
     ],
   },

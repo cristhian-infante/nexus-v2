@@ -163,6 +163,8 @@ const migradas: Routes = [
   {
     path: 'operaciones/vacaciones/mias',
     loadComponent: () => import('./operaciones/vacaciones/mis-vacaciones').then((m) => m.MisVacaciones),
+    canActivate: [conPermiso],
+    data: { permiso: 'operaciones.vacaciones.colaborador' },
     title: 'Mis vacaciones · Nexus',
   },
   {

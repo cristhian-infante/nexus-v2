@@ -125,8 +125,9 @@ public class VacacionController {
                 "SELECT COUNT(*) FROM vacaciones WHERE estado = 'por_revisar' AND deleted_at IS NULL", Long.class));
     }
 
-    /** Las del usuario, sin paginar. */
+    /** Las del usuario, sin paginar: solo el personal al que se le registran vacaciones (el de TI). */
     @GetMapping("/mias")
+    @PreAuthorize("hasAuthority('" + Vacaciones.COLABORADOR + "')")
     public List<Fila> mias(Authentication autenticacion) {
         vacaciones.ponerAlDia();
 

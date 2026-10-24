@@ -45,7 +45,7 @@ describe('rutasDelMenu', () => {
     const rutas = rutasDelMenu();
 
     expect(rutas).toContainEqual({ ruta: 'inventario/equipos', titulo: 'Equipos', permiso: 'inventario.equipos.ver' });
-    expect(rutas).toContainEqual({ ruta: 'operaciones/vacaciones/mias', titulo: 'Mis vacaciones', permiso: undefined });
+    expect(rutas).toContainEqual({ ruta: 'operaciones/vacaciones/mias', titulo: 'Mis vacaciones', permiso: 'operaciones.vacaciones.colaborador' });
     expect(rutas.some((r) => r.ruta === '')).toBe(false);
   });
 });

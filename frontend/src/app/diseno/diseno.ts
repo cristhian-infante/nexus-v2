@@ -64,7 +64,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
   { tipo: 'ruta', titulo: 'Tickets', ruta: '/soporte/tickets', icono: 'lucideHeadset', permiso: 'soporte.tickets.crear' },
   { tipo: 'ruta', titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
   { tipo: 'ruta', titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
-  { tipo: 'ruta', titulo: 'Vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays' },
+  { tipo: 'ruta', titulo: 'Vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays', permiso: 'operaciones.vacaciones.colaborador' },
 ];
 
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */

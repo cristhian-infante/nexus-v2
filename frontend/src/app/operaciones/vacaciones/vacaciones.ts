@@ -35,7 +35,9 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
               por revisar
             </button>
           }
-          <a hlmBtn variant="outline" routerLink="/operaciones/vacaciones/mias">Mis vacaciones</a>
+          @if (sesion.puede('operaciones.vacaciones.colaborador')) {
+            <a hlmBtn variant="outline" routerLink="/operaciones/vacaciones/mias">Mis vacaciones</a>
+          }
           @if (sesion.puede('operaciones.vacaciones.crear')) {
             <button hlmBtn class="nx-fab" (click)="abrirRegistro()"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Registrar vacaciones</span></button>
           }
@@ -187,11 +189,7 @@ export class Vacaciones implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    // Sin permiso de ver todo, cada uno va a las suyas (como v1)
-    if (!this.sesion.puede('operaciones.vacaciones.ver')) {
-      this.router.navigate(['/operaciones/vacaciones/mias']);
-      return;
-    }
+    // Sin operaciones.vacaciones.ver no se llega aquí: la ruta lo frena (app.routes.ts)
     this.porRevisar.set((await this.http.get<{ total: number }>(`${API_VACACIONES}/por-revisar`)).total);
   }
 

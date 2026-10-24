@@ -210,6 +210,12 @@ class VacacionTest extends PruebaIntegracion {
     }
 
     @Test
+    void misVacacionesSoloLasVeElPersonalAlQueSeLeRegistran() throws Exception {
+        mvc.perform(get(API + "/mias").header("Authorization", ana)).andExpect(status().isOk());
+        mvc.perform(get(API + "/mias").header("Authorization", usuarioCon("soporte.tickets.crear"))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void elCodigoEsLaSemanaIso() {
         assertThat(Vacaciones.codigo(LocalDate.of(2027, 1, 1))).isEqualTo("2026-53");
         assertThat(Vacaciones.dias(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 8))).isEqualTo(7);
