@@ -2243,13 +2243,13 @@ Convenciones de la tabla:
 
 | | Comando | Firma / opciones | Programación | Qué hace |
 |---|---|---|---|---|
-| [ ] | `vacaciones:actualizar-estados` | — | diario 00:05, sin solaparse | Primero pasa a `gozado` las vacaciones en `pendiente`/`gozando` cuyo fin ya pasó. Después pasa a `gozando` las `pendiente` cuyo inicio llegó. |
-| [ ] | `usuarios:sincronizar-entra` | `--simular`, `--forzar` | diario 01:30, sin solaparse, solo si `ENTRA_SINCRONIZACION_PROGRAMADA=true` | Sincroniza usuarios desde Graph (ver 2.1). Imprime una tabla y los totales. Tope del 20 % de desactivaciones, salvo con `--forzar`. |
-| [ ] | `tickets:cerrar-resueltos` | `--simular` | diario 02:00, sin solaparse | Envía el recordatorio de confirmación a los 3 días y cierra por silencio a los 7 días (+3 días de gracia) (ver 2.9.6). |
-| [ ] | `tickets:avisar-vencidos` | — | cada 15 min, sin solaparse | Avisa una sola vez por cada vencimiento: al asignado, a quienes reparten y a Teams. |
-| [ ] | `helpdesk:importar` | `--simular`, `--media=`, `--desplazar-existentes`, `--solo=tickets\|solicitudes` | manual | Migra tickets y solicitudes del helpdesk Django (conexión `helpdesk`). Detalle en la lista siguiente. |
-| [ ] | `datos:xlsx-a-csv` | `--archivo=imports/DATA_FINAL.xlsx` | manual (lo llama `DataFinalSeeder`) | Convierte las hojas de `DataFinalSeeder::HOJAS` a `storage/app/imports/DATA_FINAL/{hoja}.csv`: fechas como serial de Excel, booleanos `true`/`false` y fórmulas con su valor calculado. |
-| [ ] | `licencias:asignar` | — | manual, una sola vez | Corre `AsignacionLicencias::asignarPendientes()` para cada software con licencias activas. Imprime Software / Asignadas ahora / Siguen sin licencia. |
+| [x] | `vacaciones:actualizar-estados` | — | diario 00:05, sin solaparse | Primero pasa a `gozado` las vacaciones en `pendiente`/`gozando` cuyo fin ya pasó. Después pasa a `gozando` las `pendiente` cuyo inicio llegó. | **v2:** tarea `@Scheduled`, solo con `NEXUS_TAREAS_ACTIVAS=true`.
+| [x] | `usuarios:sincronizar-entra` | `--simular`, `--forzar` | diario 01:30, sin solaparse, solo si `ENTRA_SINCRONIZACION_PROGRAMADA=true` | Sincroniza usuarios desde Graph (ver 2.1). Imprime una tabla y los totales. Tope del 20 % de desactivaciones, salvo con `--forzar`. | **v2:** tarea `@Scheduled`, solo con `NEXUS_TAREAS_ACTIVAS=true`.
+| [x] | `tickets:cerrar-resueltos` | `--simular` | diario 02:00, sin solaparse | Envía el recordatorio de confirmación a los 3 días y cierra por silencio a los 7 días (+3 días de gracia) (ver 2.9.6). | **v2:** tarea `@Scheduled`, solo con `NEXUS_TAREAS_ACTIVAS=true`.
+| [x] | `tickets:avisar-vencidos` | — | cada 15 min, sin solaparse | Avisa una sola vez por cada vencimiento: al asignado, a quienes reparten y a Teams. | **v2:** tarea `@Scheduled`, solo con `NEXUS_TAREAS_ACTIVAS=true`.
+| [x] | `helpdesk:importar` | `--simular`, `--media=`, `--desplazar-existentes`, `--solo=tickets\|solicitudes` | manual | Migra tickets y solicitudes del helpdesk Django (conexión `helpdesk`). Detalle en la lista siguiente. | **v2: no aplica** (migración de una sola vez ya hecha en la base compartida; `AsignacionLicencias.asignarPendientes` existe si hiciera falta).
+| [x] | `datos:xlsx-a-csv` | `--archivo=imports/DATA_FINAL.xlsx` | manual (lo llama `DataFinalSeeder`) | Convierte las hojas de `DataFinalSeeder::HOJAS` a `storage/app/imports/DATA_FINAL/{hoja}.csv`: fechas como serial de Excel, booleanos `true`/`false` y fórmulas con su valor calculado. | **v2: no aplica** (migración de una sola vez ya hecha en la base compartida; `AsignacionLicencias.asignarPendientes` existe si hiciera falta).
+| [x] | `licencias:asignar` | — | manual, una sola vez | Corre `AsignacionLicencias::asignarPendientes()` para cada software con licencias activas. Imprime Software / Asignadas ahora / Siguen sin licencia. | **v2: no aplica** (migración de una sola vez ya hecha en la base compartida; `AsignacionLicencias.asignarPendientes` existe si hiciera falta).
 | | `inspire` | — | — | Comando de ejemplo de Laravel; no hace falta en la v2. |
 
 **Detalle de `helpdesk:importar`**
