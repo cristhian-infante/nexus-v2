@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -51,7 +52,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
 /** Ficha de una compra: montos, proveedor, equipos (solo las columnas de precio con datos) y documentos. */
 @Component({
   selector: 'nx-compra-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports],
+  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmTableImports],
   template: `
     <a routerLink="/operaciones/compras" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Compras</span></a>
     @if (noEncontrada()) {
@@ -71,7 +72,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Tipo de cambio</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ c.tipoCambio ?? '—' }}</p></div>
           <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Subtotal</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.subtotal ?? 0 | number: '1.2-2' }}</p></div>
           <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">IGV</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.igv ?? 0 | number: '1.2-2' }}</p></div>
-          <div class="rounded-xl bg-primary p-4 text-primary-foreground shadow-sm"><p class="text-xs opacity-80">Total</p><p class="mt-1 text-2xl font-bold tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
+          <div class="rounded-xl bg-primary p-4 text-primary-foreground shadow-sm"><p class="text-xs opacity-80">Total</p><p class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
@@ -84,35 +85,37 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
             <p class="whitespace-pre-line">{{ c.condicionesGarantia ?? 'Sin condiciones registradas.' }}</p>
           </section>
         </div>
-        <section class="overflow-x-auto rounded-xl border bg-card shadow-xs">
-          <table class="w-full text-sm">
-            <thead class="border-b bg-muted/40 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-              <tr>
-                <th class="px-3 py-2 text-left">Equipo</th><th class="px-3 py-2 text-left">Empresa</th>
+        <div hlmTableContainer class="rounded-xl border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Equipo</th><th hlmTh>Empresa</th>
                 @for (col of columnas(); track col.campo) {
-                  <th class="px-3 py-2 text-right">{{ col.nombre }}</th>
+                  <th hlmTh class="text-right">{{ col.nombre }}</th>
                 }
-                <th class="px-3 py-2 text-right">Garantía</th><th class="px-3 py-2 text-left">Observaciones</th>
+                <th hlmTh class="text-right">Garantía</th><th hlmTh>Observaciones</th>
               </tr>
             </thead>
-            <tbody class="divide-y">
+            <tbody hlmTBody>
               @for (i of c.items; track $index) {
-                <tr>
-                  <td class="px-3 py-2">
-                    @if (i.etiqueta) { <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a> }
+                <tr hlmTr>
+                  <td hlmTd>
+                    @if (i.etiqueta) {
+                      <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
+                    }
                     <div class="text-xs text-muted-foreground">{{ i.equipo }} · {{ i.numeroSerie ?? 'sin serie' }}</div>
                   </td>
-                  <td class="px-3 py-2">{{ i.empresa ?? '—' }}</td>
+                  <td hlmTd>{{ i.empresa ?? '—' }}</td>
                   @for (col of columnas(); track col.campo) {
-                    <td class="px-3 py-2 text-right tabular-nums">{{ i[col.campo] === null ? '—' : ($any(i[col.campo]) | number: '1.2-2') }}</td>
+                    <td hlmTd class="text-right tabular-nums">{{ i[col.campo] === null ? '—' : ($any(i[col.campo]) | number: '1.2-2') }}</td>
                   }
-                  <td class="px-3 py-2 text-right">{{ i.garantiaMeses !== null ? i.garantiaMeses + ' meses' : '—' }}</td>
-                  <td class="px-3 py-2">{{ i.observaciones ?? '' }}</td>
+                  <td hlmTd class="text-right">{{ i.garantiaMeses !== null ? i.garantiaMeses + ' meses' : '—' }}</td>
+                  <td hlmTd class="whitespace-normal">{{ i.observaciones ?? '' }}</td>
                 </tr>
               }
             </tbody>
           </table>
-        </section>
+        </div>
         @if (c.documentos.length > 0) {
           <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-2 font-semibold">Documentos</h2>

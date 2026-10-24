@@ -206,10 +206,12 @@ interface DetalleAsignacion {
                   <a class="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/30 hover:bg-muted/40" [routerLink]="['/inventario/actas', acta.id]">
                     <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon name="lucideFileText" /></span>
                     <span class="min-w-0 flex-1">
-                      <span class="block font-mono text-sm font-semibold">{{ acta.codigo }}</span>
-                      <span class="block text-xs text-muted-foreground">{{ acta.tipo }} · versión {{ acta.version }} · {{ acta.creadaEn | date: 'dd/MM/yyyy' }}</span>
+                      <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span class="font-mono text-sm font-semibold">{{ acta.codigo }}</span>
+                        <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estadosActa[acta.estado]?.clase">{{ estadosActa[acta.estado]?.nombre ?? acta.estado }}</span>
+                      </span>
+                      <span class="mt-0.5 block text-xs text-muted-foreground">{{ acta.tipo }} · versión {{ acta.version }} · {{ acta.creadaEn | date: 'dd/MM/yyyy' }}</span>
                     </span>
-                    <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estadosActa[acta.estado]?.clase">{{ estadosActa[acta.estado]?.nombre ?? acta.estado }}</span>
                   </a>
                 </li>
               } @empty {
