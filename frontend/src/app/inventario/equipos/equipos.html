@@ -20,7 +20,7 @@
         <button hlmBtn variant="outline" title="Escanear el QR de un equipo" (click)="escaneando.set(true)"><ng-icon name="lucideScanLine" /><span class="hidden xl:inline">Escanear QR</span></button>
       }
       @if (puede('crear') && !verPapelera()) {
-        <a hlmBtn routerLink="/inventario/equipos/nuevo"><ng-icon name="lucidePlus" />Nuevo equipo</a>
+        <a hlmBtn class="nx-fab" routerLink="/inventario/equipos/nuevo"><ng-icon name="lucidePlus" />Nuevo equipo</a>
       }
     </div>
   </div>

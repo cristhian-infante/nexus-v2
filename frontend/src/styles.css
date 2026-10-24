@@ -300,6 +300,32 @@ body {
     flex-direction: column;
   }
 
+  /* La acción principal de cada listado ("Nuevo …") flota sobre la barra de pestañas, como en Android */
+  .nx-fab {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    z-index: 35;
+    height: 3.5rem;
+    padding: 0 1.25rem;
+    border-radius: 1.1rem;
+    font-size: 0.95rem;
+    box-shadow:
+      0 10px 25px -5px rgb(0 0 0 / 0.3),
+      0 4px 10px -4px rgb(0 0 0 / 0.2);
+  }
+
+  /* Con botón flotante, el final del contenido queda por encima de él */
+  main:has(.nx-fab) > div:last-child {
+    padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+
+  /* Buscadores a todo el ancho; los filtros quedan debajo */
+  .flex-wrap > input[placeholder^='Buscar'] {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
   /* Diálogos como hojas que suben desde abajo */
   .cdk-global-overlay-wrapper:has([data-slot='dialog-content']) {
     align-items: flex-end !important;

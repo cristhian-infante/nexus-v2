@@ -54,7 +54,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
             <button hlmBtn variant="ghost" size="sm" (click)="elegir(null)">Ver todos</button>
           }
           @if (puedeCrear()) {
-            <a hlmBtn routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" class="mr-1.5" />Nuevo ticket</a>
+            <a hlmBtn class="nx-fab" routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" />Nuevo ticket</a>
           }
         </div>
       </div>

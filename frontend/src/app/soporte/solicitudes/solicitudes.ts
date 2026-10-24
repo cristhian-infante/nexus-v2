@@ -43,7 +43,7 @@ interface Tarjeta {
             <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/areas"><ng-icon name="lucideSettings2" class="mr-1.5" /> Áreas y aprobadores</a>
           }
           @if (sesion.puede('soporte.solicitudes.crear')) {
-            <a hlmBtn routerLink="/soporte/solicitudes/nueva"><ng-icon name="lucidePlus" class="mr-1.5" /> Nueva solicitud</a>
+            <a hlmBtn class="nx-fab" routerLink="/soporte/solicitudes/nueva"><ng-icon name="lucidePlus" />Nueva solicitud</a>
           }
         </div>
       </div>

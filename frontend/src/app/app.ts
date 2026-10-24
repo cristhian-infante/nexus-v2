@@ -7,9 +7,12 @@ import { aplicarApariencia } from './nucleo/apariencia';
 @Component({
   imports: [RouterOutlet, HlmToaster, Confirmacion],
   selector: 'app-root',
-  template: '<router-outlet /><hlm-toaster richColors position="top-right" /><nx-confirmacion />',
+  template: '<router-outlet /><hlm-toaster richColors [position]="posicionAvisos" /><nx-confirmacion />',
 })
 export class App {
+  /** En el celular los avisos salen arriba al centro, como en las apps; en la computadora, en la esquina */
+  protected readonly posicionAvisos = window.matchMedia?.('(max-width: 767px)').matches ? 'top-center' : 'top-right';
+
   constructor() {
     aplicarApariencia();
 

@@ -123,7 +123,7 @@ export class ElegirUsuario {
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Traer del AD
           </button>
-          <button hlmBtn (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
+          <button hlmBtn class="nx-fab" (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
         </div>
       </div>
 

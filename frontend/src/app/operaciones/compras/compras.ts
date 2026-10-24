@@ -48,7 +48,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
             <button hlmBtn variant="outline" (click)="alternarPapelera()">{{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}</button>
           }
           @if (puede('crear') && !verPapelera()) {
-            <a hlmBtn routerLink="/operaciones/compras/nueva">Registrar compra</a>
+            <a hlmBtn class="nx-fab" routerLink="/operaciones/compras/nueva"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Registrar compra</a>
           }
         </div>
       </div>
