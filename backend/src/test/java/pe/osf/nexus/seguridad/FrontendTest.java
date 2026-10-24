@@ -3,6 +3,7 @@ package pe.osf.nexus.seguridad;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.hamcrest.Matchers;
@@ -20,5 +21,11 @@ class FrontendTest extends PruebaIntegracion {
                 .andExpect(content().string(Matchers.containsString("Nexus de prueba")));
         mvc.perform(get("/no-existe.js")).andExpect(status().isNotFound());
         mvc.perform(get("/api/inventario/equipos")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void laPaginaNoSeGuardaEnCacheParaQueAtrasNoMuestreElSistemaTrasCerrarSesion() throws Exception {
+        mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(get("/inventario/equipos/OSFLAP0001")).andExpect(header().string("Cache-Control", "no-store"));
     }
 }

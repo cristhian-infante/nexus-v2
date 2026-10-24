@@ -12,5 +12,13 @@ import { aplicarApariencia } from './nucleo/apariencia';
 export class App {
   constructor() {
     aplicarApariencia();
+
+    // Al volver con Atrás (por ejemplo, tras cerrar sesión) el navegador puede mostrar la página
+    // guardada en memoria sin preguntar al servidor: se recarga para que la sesión se vuelva a revisar
+    window.addEventListener('pageshow', (evento) => {
+      if (evento.persisted) {
+        window.location.reload();
+      }
+    });
   }
 }

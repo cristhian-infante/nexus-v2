@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -41,6 +41,7 @@ import { filter, map } from 'rxjs';
 import { iniciales } from '../compartido/iniciales';
 import { ApiService } from '../nucleo/api.service';
 import { guardarApariencia, temaOscuro } from '../nucleo/apariencia';
+import { InactividadService } from '../nucleo/inactividad';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { Campana } from './campana';
@@ -110,6 +111,9 @@ export class Diseno {
   constructor() {
     // Una conexión de tiempo real por pestaña, desde que el usuario entra
     inject(TiempoRealService).conectar();
+
+    // Tras 20 minutos sin usar Nexus se cierra la sesión
+    inject(InactividadService).vigilar(inject(DestroyRef));
 
     // En el celular, el panel del menú se cierra al ir a otra pantalla
     const menuLateral = inject(HlmSidebarService);

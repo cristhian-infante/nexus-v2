@@ -73,7 +73,7 @@ server:
     context-path: /
     session:
       # Como la sesión de v1 (SESSION_LIFETIME 120 min)
-      timeout: ${SESION_MINUTOS:120}m
+      timeout: ${SESION_MINUTOS:20}m
       cookie:
         http-only: true
         same-site: lax
