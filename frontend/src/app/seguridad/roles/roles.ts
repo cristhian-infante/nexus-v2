@@ -41,7 +41,7 @@ const API = '/api/seguridad/roles';
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">Roles y permisos</h1>
+          <h1 class="text-2xl font-bold tracking-tight">Roles y permisos</h1>
           <p class="text-muted-foreground">Qué puede hacer cada rol en Nexus. Los cambios se aplican en el siguiente pedido de cada usuario.</p>
         </div>
         @if (puede('crear')) {
@@ -51,7 +51,7 @@ const API = '/api/seguridad/roles';
 
       <input hlmInput class="w-full max-w-sm" placeholder="Buscar roles..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
 
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

@@ -113,7 +113,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
         }
       </div>
 
-      <div hlmTableContainer class="hidden rounded-lg border md:block">
+      <div hlmTableContainer class="hidden rounded-xl border md:block">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

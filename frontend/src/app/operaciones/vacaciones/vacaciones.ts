@@ -23,7 +23,7 @@ import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion } from '.
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">Vacaciones</h1>
+          <h1 class="text-2xl font-bold tracking-tight">Vacaciones</h1>
           <p class="text-muted-foreground">Vacaciones del personal de TI y sus formatos firmados</p>
         </div>
         <div class="flex gap-2">
@@ -46,7 +46,7 @@ import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion } from '.
         </select>
       </div>
 
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr><th hlmTh>Código</th><th hlmTh>Estado</th><th hlmTh>Colaborador</th><th hlmTh>Inicio</th><th hlmTh>Fin</th><th hlmTh class="text-right">Días</th><th hlmTh>Formato</th><th hlmTh>Registrado por</th></tr>

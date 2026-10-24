@@ -61,7 +61,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de licencias' : 'Licencias' }}</h1>
+          <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de licencias' : 'Licencias' }}</h1>
           <p class="text-muted-foreground">Compras y contratos de software, sus puestos y vencimientos.</p>
         </div>
         <div class="flex gap-2">
@@ -99,7 +99,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; clase: string }[] = [
         }
       </div>
 
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

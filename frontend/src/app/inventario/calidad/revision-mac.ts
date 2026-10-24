@@ -133,7 +133,7 @@ export class FilaRevisionMac {
   template: `
     <div class="flex flex-col gap-4">
       <div>
-        <h1 class="text-2xl font-bold">Revisión de MAC</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Revisión de MAC</h1>
         <p class="text-muted-foreground">Equipos con la MAC incompleta o repetida en otro equipo. Al guardar una corrección, el equipo sale de la lista.</p>
       </div>
 

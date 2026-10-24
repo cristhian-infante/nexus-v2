@@ -25,7 +25,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
   template: `
     <div class="flex flex-col gap-4">
       <div>
-        <h1 class="text-2xl font-bold">Mis actas</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Mis actas</h1>
         <p class="text-muted-foreground">Revisa y aprueba las actas de tus equipos asignados</p>
       </div>
 
@@ -70,7 +70,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
           }
         </div>
 
-        <div hlmTableContainer class="hidden rounded-lg border md:block">
+        <div hlmTableContainer class="hidden rounded-xl border md:block">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>

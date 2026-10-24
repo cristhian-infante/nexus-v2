@@ -22,7 +22,7 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
     <div class="flex max-w-3xl flex-col gap-4">
       <div>
         <a [routerLink]="['/inventario/asignaciones', id()]" class="text-sm text-muted-foreground hover:text-foreground">← Asignación</a>
-        <h1 class="mt-1 text-2xl font-bold">Registrar devolución</h1>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight">Registrar devolución</h1>
         <p class="text-muted-foreground">
           {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
         </p>

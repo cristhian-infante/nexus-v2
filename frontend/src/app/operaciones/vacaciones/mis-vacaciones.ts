@@ -12,7 +12,7 @@ import { API_VACACIONES, CLASES_ESTADO, FilaVacacion } from './vacaciones.modelo
   template: `
     <div class="flex flex-col gap-4">
       <div>
-        <h1 class="text-2xl font-bold">Mis vacaciones</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Mis vacaciones</h1>
         <p class="text-muted-foreground">Cuando TI registra tus vacaciones, entra aquí para subir tu formato en Excel.</p>
       </div>
       <ul class="divide-y rounded-lg border">

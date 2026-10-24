@@ -26,7 +26,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de usuarios' : 'Usuarios' }}</h1>
+          <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de usuarios' : 'Usuarios' }}</h1>
           <p class="text-muted-foreground">Cuentas de Nexus: entran con Microsoft y sus roles definen qué pueden hacer.</p>
           @if (!verPapelera()) {
             <nx-panel-sincronizacion-microsoft (sincronizado)="listado.cargar()" />
@@ -51,7 +51,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
       />
 
       @if (verPapelera()) {
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -86,7 +86,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
         </div>
         <nx-paginacion [pagina]="papelera.pagina()" [ultimaPagina]="papelera.ultimaPagina()" [total]="papelera.total()" (cambiar)="papelera.irA($event)" />
       } @else {
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>

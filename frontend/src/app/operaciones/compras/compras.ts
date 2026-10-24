@@ -40,7 +40,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de compras' : 'Compra / Alquiler' }}</h1>
+          <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de compras' : 'Compra / Alquiler' }}</h1>
           <p class="text-muted-foreground">Documentos de compra y alquiler de equipos</p>
         </div>
         <div class="flex gap-2">
@@ -54,7 +54,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
       </div>
 
       <input hlmInput class="w-full max-w-sm" placeholder="Buscar por documento o proveedor..." [value]="actual().busqueda()" (input)="actual().buscar($any($event.target).value)" />
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

@@ -19,7 +19,7 @@ const API = '/api/inventario/actas/todas';
   template: `
     <div class="flex flex-col gap-4">
       <div>
-        <h1 class="text-2xl font-bold">Todas las actas</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Todas las actas</h1>
         <p class="text-muted-foreground">Supervisa todas las actas de entrega, devolución y venta del sistema</p>
       </div>
 
@@ -57,7 +57,7 @@ const API = '/api/inventario/actas/todas';
         }
       </div>
 
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

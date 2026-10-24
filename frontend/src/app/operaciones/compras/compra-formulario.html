@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-4">
   <div>
     <a routerLink="/operaciones/compras" class="text-sm text-muted-foreground hover:text-foreground">← Compras</a>
-    <h1 class="mt-1 text-2xl font-bold">{{ id() ? 'Editar compra' : 'Registrar compra o alquiler' }}</h1>
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ id() ? 'Editar compra' : 'Registrar compra o alquiler' }}</h1>
   </div>
 
   <form class="grid gap-4 lg:grid-cols-2" (ngSubmit)="guardar()">

@@ -75,7 +75,7 @@ const API = '/api/inventario/firmas-usuarios';
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de firmas' : 'Firmas de usuarios' }}</h1>
+          <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de firmas' : 'Firmas de usuarios' }}</h1>
           <p class="text-muted-foreground">Firmas del personal de TI para las actas de entrega.</p>
         </div>
         <div class="flex gap-2">
@@ -106,7 +106,7 @@ const API = '/api/inventario/firmas-usuarios';
       </div>
 
       @if (verPapelera()) {
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -141,7 +141,7 @@ const API = '/api/inventario/firmas-usuarios';
         </div>
         <nx-paginacion [pagina]="papelera.pagina()" [ultimaPagina]="papelera.ultimaPagina()" [total]="papelera.total()" (cambiar)="papelera.irA($event)" />
       } @else {
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>

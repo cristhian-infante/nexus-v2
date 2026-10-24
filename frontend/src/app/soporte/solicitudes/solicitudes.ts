@@ -80,7 +80,7 @@ interface Tarjeta {
         <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
       </div>
 
-      <div hlmTableContainer class="rounded-lg border">
+      <div hlmTableContainer class="rounded-xl border">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

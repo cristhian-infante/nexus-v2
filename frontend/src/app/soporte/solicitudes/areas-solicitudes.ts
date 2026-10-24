@@ -145,7 +145,7 @@ export class ElegirUsuario {
           Aún no hay áreas. Crea la primera para que la gente pueda pedir solicitudes.
         </p>
       } @else {
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>

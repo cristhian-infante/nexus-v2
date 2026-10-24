@@ -8,7 +8,7 @@ import { classes } from '@spartan-ng/helm/utils';
 })
 export class HlmTableContainer {
   constructor() {
-    classes(() => 'relative w-full overflow-x-auto');
+    classes(() => 'relative w-full overflow-x-auto bg-card shadow-xs');
   }
 }
 
@@ -37,7 +37,7 @@ export class HlmTable {
 })
 export class HlmTHead {
   constructor() {
-    classes(() => '[&_tr]:border-b');
+    classes(() => 'bg-muted/40 [&_tr]:border-b [&_tr]:hover:bg-transparent');
   }
 }
 
@@ -102,7 +102,7 @@ export class HlmTh {
   constructor() {
     classes(
       () =>
-        'text-foreground h-10 px-2 text-start align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pe-0',
+        'text-muted-foreground h-10 px-3 text-start align-middle text-xs font-semibold tracking-wide uppercase whitespace-nowrap [&:has([role=checkbox])]:pe-0',
     );
   }
 }
@@ -118,7 +118,7 @@ export class HlmTh {
 })
 export class HlmTd {
   constructor() {
-    classes(() => 'p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0');
+    classes(() => 'px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0');
   }
 }
 

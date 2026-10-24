@@ -31,7 +31,7 @@ const API = '/api/inventario/asignaciones';
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 class="text-2xl font-bold">{{ verPapelera() ? 'Papelera de asignaciones' : 'Asignaciones' }}</h1>
+          <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de asignaciones' : 'Asignaciones' }}</h1>
           <p class="text-muted-foreground">Equipos entregados al personal y sus devoluciones</p>
         </div>
         <div class="flex gap-2">
@@ -46,7 +46,7 @@ const API = '/api/inventario/asignaciones';
 
       @if (verPapelera()) {
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por equipo o persona..." [value]="papelera.busqueda()" (input)="papelera.buscar($any($event.target).value)" />
-        <div hlmTableContainer class="rounded-lg border">
+        <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr><th hlmTh>Equipo</th><th hlmTh>Persona</th><th hlmTh>Eliminada</th><th hlmTh>Por</th><th hlmTh class="text-right">Acciones</th></tr>
@@ -94,7 +94,7 @@ const API = '/api/inventario/asignaciones';
           }
         </div>
 
-        <div hlmTableContainer class="hidden rounded-lg border md:block">
+        <div hlmTableContainer class="hidden rounded-xl border md:block">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr><th hlmTh>Equipo</th><th hlmTh>Asignado a</th><th hlmTh>Desde</th><th hlmTh>Estado</th><th hlmTh>Acta</th><th hlmTh class="text-right">Acciones</th></tr>

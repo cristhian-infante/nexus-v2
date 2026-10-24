@@ -28,7 +28,7 @@ interface Perfil {
   imports: [DatePipe, HlmButtonImports],
   template: `
     <div class="flex max-w-3xl flex-col gap-4">
-      <h1 class="text-2xl font-bold">Mi perfil</h1>
+      <h1 class="text-2xl font-bold tracking-tight">Mi perfil</h1>
       @if (perfil(); as p) {
         <section class="rounded-lg border p-4">
           <p class="text-lg font-semibold">{{ p.nombre }}</p>

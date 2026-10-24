@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'nx-en-construccion',
   template: `
-    <h1 class="text-2xl font-bold">{{ titulo }}</h1>
+    <h1 class="text-2xl font-bold tracking-tight">{{ titulo }}</h1>
     <p class="mt-2 text-muted-foreground">Este módulo todavía se está migrando desde Nexus v1.</p>
   `,
 })

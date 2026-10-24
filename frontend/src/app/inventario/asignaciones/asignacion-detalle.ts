@@ -40,7 +40,7 @@ interface DetalleAsignacion {
         <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
             <a routerLink="/inventario/asignaciones" class="text-sm text-muted-foreground hover:text-foreground">← Asignaciones</a>
-            <h1 class="mt-1 text-2xl font-bold">
+            <h1 class="mt-1 text-2xl font-bold tracking-tight">
               <span class="font-mono">{{ a.equipo.etiqueta ?? 'Equipo eliminado' }}</span> → {{ a.persona.nombre ?? 'Persona eliminada' }}
             </h1>
             <p class="text-muted-foreground">

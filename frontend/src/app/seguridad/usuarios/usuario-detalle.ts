@@ -28,7 +28,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
           <div class="flex items-center gap-4">
             <div class="flex size-14 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">{{ iniciales(u.nombre) }}</div>
             <div>
-              <h1 class="text-2xl font-bold">{{ u.nombre }}</h1>
+              <h1 class="text-2xl font-bold tracking-tight">{{ u.nombre }}</h1>
               <p class="text-muted-foreground">{{ u.correo ?? 'Sin correo' }}</p>
               <div class="mt-1 flex flex-wrap gap-1">
                 <span hlmBadge [variant]="u.activo ? 'default' : 'secondary'">{{ u.activo ? 'Activo' : 'Inactivo' }}</span>

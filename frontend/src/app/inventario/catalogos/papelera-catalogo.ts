@@ -11,7 +11,7 @@ import { FilaPapelera } from './pantalla-catalogo';
   selector: 'nx-papelera-catalogo',
   imports: [HlmTableImports, HlmButtonImports, Paginacion, DatePipe],
   template: `
-    <div hlmTableContainer class="rounded-lg border">
+    <div hlmTableContainer class="rounded-xl border">
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>

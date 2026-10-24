@@ -22,7 +22,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
     <div class="flex flex-col gap-5">
       <div>
         <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
-        <h1 class="text-2xl font-bold">Catálogos de soporte</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Catálogos de soporte</h1>
         <p class="text-muted-foreground">Qué elige el usuario al reportar, cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.</p>
       </div>
 
