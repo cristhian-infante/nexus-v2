@@ -348,7 +348,7 @@ public class Vacaciones {
         if (destinatario == null) {
             return;
         }
-        String quien = actor == null ? "RR.HH." : actor;
+        String quien = actor == null ? "TI" : actor;
         String periodo = v.inicio().format(DIA) + " al " + v.fin().format(DIA);
         String mensaje = switch (tipo) {
             case "cargar_formato" -> quien + " registró tus vacaciones del " + periodo + " (" + v.dias() + " días). Sube tu formato de vacaciones en Excel para continuar.";

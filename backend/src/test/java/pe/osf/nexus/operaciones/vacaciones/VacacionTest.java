@@ -39,25 +39,25 @@ class VacacionTest extends PruebaIntegracion {
     @Value("${nexus.archivos.privados}")
     String privados;
 
-    String rrhh;
+    String gestor;
     String ana;
     long anaId;
-    long rrhhId;
+    long gestorId;
 
     @BeforeEach
     void datos() throws Exception {
-        rrhh = usuarioCon("operaciones.vacaciones.ver", "operaciones.vacaciones.crear", "operaciones.vacaciones.editar");
+        gestor = usuarioCon("operaciones.vacaciones.ver", "operaciones.vacaciones.crear", "operaciones.vacaciones.editar");
         ana = usuarioCon(Vacaciones.COLABORADOR);
-        rrhhId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        gestorId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
         anaId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba2@osf.pe'", Long.class);
         // Firma registrada de quien aprueba
         Files.createDirectories(Path.of(publicos, "firmas_usuarios"));
-        Files.write(Path.of(publicos, "firmas_usuarios", "rrhh.png"), PNG);
-        bd.update("INSERT INTO firmas_usuarios (user_id, ruta_imagen, nombre_mostrar, activo) VALUES (?, 'firmas_usuarios/rrhh.png', 'RR.HH.', true)", rrhhId);
+        Files.write(Path.of(publicos, "firmas_usuarios", "gestor.png"), PNG);
+        bd.update("INSERT INTO firmas_usuarios (user_id, ruta_imagen, nombre_mostrar, activo) VALUES (?, 'firmas_usuarios/gestor.png', 'Jefe de TI', true)", gestorId);
     }
 
     private ResultActions registrar(long usuario, String inicio, String fin) throws Exception {
-        return mvc.perform(post(API).header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post(API).header("Authorization", gestor).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"userId\":%d,\"fechaInicio\":\"%s\",\"fechaFin\":\"%s\"}".formatted(usuario, inicio, fin)));
     }
 
@@ -93,8 +93,8 @@ class VacacionTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.vacacion.estado").value("por_revisar"))
                 .andExpect(jsonPath("$.formatoNombre").value("mis vacaciones.xlsx"));
 
-        // RR.HH. aprueba sin subir archivo: se pega su firma encima de la celda del jefe
-        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", rrhh))
+        // Quien gestiona las vacaciones (TI) aprueba sin subir archivo: se pega su firma encima de la celda del jefe
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", gestor))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.vacacion.estado").value("gozado"))
                 .andExpect(jsonPath("$.vacacion.firmado").value(true));
@@ -108,7 +108,7 @@ class VacacionTest extends PruebaIntegracion {
         mvc.perform(get(API + "/" + id + "/formato").header("Authorization", ana))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("Vacaciones 2025-21 (firmado).xlsx")));
-        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
+        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", gestor)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
     }
 
     @Test
@@ -128,11 +128,11 @@ class VacacionTest extends PruebaIntegracion {
         mvc.perform(multipart(API + "/" + id + "/formato").file(new MockMultipartFile("archivo", "f.xlsx", "x", formatoConCeldaDelJefe()))
                 .header("Authorization", ana));
 
-        mvc.perform(post(API + "/" + id + "/observar").header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(API + "/" + id + "/observar").header("Authorization", gestor).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motivo\":\"Falta la firma del colaborador\"}"))
                 .andExpect(jsonPath("$.vacacion.estado").value("creado"))
                 .andExpect(jsonPath("$.motivo").value("Falta la firma del colaborador"));
-        mvc.perform(post(API + "/" + id + "/anular").header("Authorization", rrhh).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"\"}"))
+        mvc.perform(post(API + "/" + id + "/anular").header("Authorization", gestor).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"\"}"))
                 .andExpect(jsonPath("$.errors.motivo[0]").value("Escribe el motivo."));
 
         bd.update("UPDATE vacaciones SET estado = 'pendiente' WHERE id = ?", id);
@@ -164,7 +164,7 @@ class VacacionTest extends PruebaIntegracion {
         Files.createDirectories(Path.of(privados, "vacaciones", String.valueOf(id)));
         Files.write(Path.of(privados, "vacaciones", String.valueOf(id), "danado.xlsx"), zip);
         bd.update("UPDATE vacaciones SET estado = 'por_revisar', formato_ruta = ? WHERE id = ?", "vacaciones/" + id + "/danado.xlsx", id);
-        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", rrhh))
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", gestor))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.firmado[0]").value(org.hamcrest.Matchers.startsWith("No se pudo abrir el formato del colaborador")));
         assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("por_revisar");
@@ -177,7 +177,7 @@ class VacacionTest extends PruebaIntegracion {
                 """, Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, anaId);
 
-        mvc.perform(get(API + "/colaboradores").header("Authorization", rrhh))
+        mvc.perform(get(API + "/colaboradores").header("Authorization", gestor))
                 .andExpect(jsonPath("$[0].nombre").value("Ruiz Paz Ana María"))
                 .andExpect(jsonPath("$[0].documento").value("44556677"));
     }
@@ -192,7 +192,7 @@ class VacacionTest extends PruebaIntegracion {
             hoja.createRow(30).createCell(2).setCellStyle(libro.createCellStyle());
 
             assertThat(FirmaFormato.ultimaFilaConDatos(hoja)).isEqualTo(4);
-            assertThat(FirmaFormato.celdaDeFirma(hoja, "RR.HH.")).containsExactly(6, 1);
+            assertThat(FirmaFormato.celdaDeFirma(hoja, "Jefe de TI")).containsExactly(6, 1);
         }
     }
 
@@ -204,9 +204,9 @@ class VacacionTest extends PruebaIntegracion {
         long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
         bd.update("UPDATE vacaciones SET estado = 'gozando' WHERE id = ?", id);
 
-        mvc.perform(get(API + "/" + id).header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("gozado"));
-        // Ya gozadas, se pueden liquidar (es otro paso: lo marca RR.HH. cuando se procesan en planilla)
-        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", rrhh)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
+        mvc.perform(get(API + "/" + id).header("Authorization", gestor)).andExpect(jsonPath("$.vacacion.estado").value("gozado"));
+        // Ya gozadas, se pueden liquidar (es otro paso: lo marca quien gestiona las vacaciones cuando se procesan en planilla)
+        mvc.perform(post(API + "/" + id + "/liquidar").header("Authorization", gestor)).andExpect(jsonPath("$.vacacion.estado").value("liquidado"));
     }
 
     @Test
