@@ -29,8 +29,21 @@ import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoL
             </p>
           </hlm-dialog-header>
 
+          <!-- Ocupación de puestos: barra con la cifra al lado (nunca solo color) -->
+          <div class="rounded-xl bg-muted/50 p-4">
+            <div class="mb-2 flex items-baseline justify-between gap-2 text-sm">
+              <span class="font-medium">Puestos en uso</span>
+              <span class="tabular-nums"><span class="text-lg font-bold">{{ usados() }}</span> <span class="text-muted-foreground">de {{ l.cantidadPuestos }}</span></span>
+            </div>
+            <div class="h-2.5 overflow-hidden rounded-full bg-background" role="meter" [attr.aria-valuenow]="usados()" aria-valuemin="0" [attr.aria-valuemax]="l.cantidadPuestos" aria-label="Puestos en uso">
+              <div class="h-full rounded-full transition-all" [class]="ocupacionClase()" [style.width.%]="ocupacion()"></div>
+            </div>
+            <p class="mt-1.5 text-xs text-muted-foreground">
+              {{ libres() === 0 ? 'No quedan puestos libres.' : libres() === 1 ? 'Queda 1 puesto libre.' : 'Quedan ' + libres() + ' puestos libres.' }}
+            </p>
+          </div>
+
           <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-            <div><dt class="text-xs text-muted-foreground">Puestos usados</dt><dd>{{ usados() }} de {{ l.cantidadPuestos }}</dd></div>
             <div><dt class="text-xs text-muted-foreground">Proveedor</dt><dd>{{ l.proveedor ?? '—' }}</dd></div>
             <div>
               <dt class="text-xs text-muted-foreground">N° factura / orden</dt>
@@ -156,6 +169,14 @@ export class LicenciaDetalle {
 
   readonly usados = computed(() => this.equipos()?.length ?? this.licencia()?.enUso ?? 0);
   readonly libres = computed(() => Math.max(0, (this.licencia()?.cantidadPuestos ?? 0) - this.usados()));
+  /** Porcentaje de puestos en uso (0 a 100) */
+  readonly ocupacion = computed(() => {
+    const total = this.licencia()?.cantidadPuestos ?? 0;
+
+    return total > 0 ? Math.min(100, Math.round((this.usados() * 100) / total)) : 0;
+  });
+  /** Llena: rojo; casi llena (80 % o más): ámbar; si no, el color de la marca */
+  readonly ocupacionClase = computed(() => (this.ocupacion() >= 100 ? 'bg-red-500' : this.ocupacion() >= 80 ? 'bg-amber-500' : 'bg-primary'));
   readonly puedeEditar = computed(() => this.sesion.puede('inventario.licencias.editar'));
 
   private espera?: ReturnType<typeof setTimeout>;
