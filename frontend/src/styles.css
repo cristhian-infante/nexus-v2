@@ -117,9 +117,24 @@
   }
 }
 
-/* Fuera de las capas para ganarle a px-* de cada select: deja sitio a la flecha */
+/* Fuera de las capas para ganarle a px-* y bg-* de cada select: sitio para la flecha y el fondo del tema */
 select:not([multiple]):not([size]) {
   padding-right: 2rem;
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+/* En oscuro, el mismo fondo que hlmInput (dark:bg-input/30) y la flecha más clara */
+.dark select:not([multiple]):not([size]) {
+  background-color: color-mix(in oklch, var(--input) 30%, transparent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* La lista que se despliega: colores del tema en lugar de los del sistema */
+select option,
+select optgroup {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
 }
 
 /* Estado vacío de las tablas (celda única centrada): un ícono de bandeja sobre el mensaje */
