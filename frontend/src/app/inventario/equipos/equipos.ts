@@ -2,6 +2,26 @@ import { EscanerQr } from '../../compartido/escaner-qr';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideBox,
+  lucideEye,
+  lucideFileSpreadsheet,
+  lucideHeadphones,
+  lucideKeyboard,
+  lucideLaptop,
+  lucideMonitor,
+  lucideMouse,
+  lucidePencil,
+  lucidePlus,
+  lucidePrinter,
+  lucideRouter,
+  lucideScanLine,
+  lucideServer,
+  lucideSmartphone,
+  lucideTablet,
+  lucideTv,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -13,7 +33,7 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
-import { ESTADOS, EstadoEquipo, FilaEquipo, OpcionesEquipo } from './equipos.modelo';
+import { ESTADOS, EstadoEquipo, FilaEquipo, OpcionesEquipo, iconoDelTipo } from './equipos.modelo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 
 interface FilaPapeleraEquipo {
@@ -30,7 +50,28 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr],
+  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr],
+  providers: [
+    provideIcons({
+      lucideBox,
+      lucideEye,
+      lucideFileSpreadsheet,
+      lucideHeadphones,
+      lucideKeyboard,
+      lucideLaptop,
+      lucideMonitor,
+      lucideMouse,
+      lucidePencil,
+      lucidePlus,
+      lucidePrinter,
+      lucideRouter,
+      lucideScanLine,
+      lucideServer,
+      lucideSmartphone,
+      lucideTablet,
+      lucideTv,
+    }),
+  ],
   templateUrl: './equipos.html',
 })
 export class Equipos implements OnInit {
@@ -40,6 +81,7 @@ export class Equipos implements OnInit {
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   protected readonly estados = ESTADOS;
+  protected readonly iconoDelTipo = iconoDelTipo;
   readonly opciones = signal<OpcionesEquipo | null>(null);
 
   // Filtros (ids como texto, igual que los manda la URL)

@@ -4,7 +4,7 @@
       <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de equipos' : 'Equipos' }}</h1>
       <p class="text-muted-foreground">Administra los equipos de tu inventario</p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
         <button hlmBtn variant="outline" (click)="alternarPapelera()">
           {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
@@ -12,13 +12,15 @@
       }
       @if (!verPapelera()) {
         @if (puede('ver-detalle')) {
-          <button hlmBtn variant="outline" (click)="imprimiendoEtiquetas.set(true)">Imprimir etiquetas ({{ listado.total() }})</button>
+          <button hlmBtn variant="outline" [title]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" (click)="imprimiendoEtiquetas.set(true)">
+            <ng-icon name="lucidePrinter" /><span class="hidden xl:inline">Etiquetas ({{ listado.total() }})</span>
+          </button>
         }
-        <a hlmBtn variant="outline" [href]="urlExcel()" download>Exportar Excel</a>
-        <button hlmBtn variant="outline" (click)="escaneando.set(true)">Escanear QR</button>
+        <a hlmBtn variant="outline" title="Exportar a Excel" [href]="urlExcel()" download><ng-icon name="lucideFileSpreadsheet" /><span class="hidden xl:inline">Excel</span></a>
+        <button hlmBtn variant="outline" title="Escanear el QR de un equipo" (click)="escaneando.set(true)"><ng-icon name="lucideScanLine" /><span class="hidden xl:inline">Escanear QR</span></button>
       }
       @if (puede('crear') && !verPapelera()) {
-        <a hlmBtn routerLink="/inventario/equipos/nuevo">Nuevo equipo</a>
+        <a hlmBtn routerLink="/inventario/equipos/nuevo"><ng-icon name="lucidePlus" />Nuevo equipo</a>
       }
     </div>
   </div>
@@ -92,9 +94,9 @@
     <!-- En el celular: tarjetas (EquipoCard de v1); desde md, la tabla -->
     <div class="space-y-2 md:hidden">
       @for (equipo of listado.filas(); track equipo.id) {
-        <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/equipos', equipo.etiqueta]">
+        <a class="block rounded-xl border bg-card p-3 shadow-xs active:bg-muted" [routerLink]="['/inventario/equipos', equipo.etiqueta]">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-mono font-semibold">{{ equipo.etiqueta }}</span>
+            <span class="flex items-center gap-2 font-mono font-semibold"><ng-icon [name]="iconoDelTipo(equipo.tipoActivo)" class="text-primary" />{{ equipo.etiqueta }}</span>
             <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[equipo.estado].clase">{{ estados[equipo.estado].nombre }}</span>
           </div>
           <p class="text-sm">{{ [equipo.fabricante, equipo.modelo].join(' ').trim() || '—' }} <span class="text-muted-foreground">· {{ equipo.tipoActivo ?? '' }}</span></p>
@@ -121,8 +123,13 @@
           @for (equipo of listado.filas(); track equipo.id) {
             <tr hlmTr>
               <td hlmTd>
-                <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', equipo.etiqueta]">{{ equipo.etiqueta }}</a>
-                <div class="text-xs text-muted-foreground">{{ equipo.numeroSerie ? 'SN: ' + equipo.numeroSerie : 'Sin serie' }}</div>
+                <div class="flex items-center gap-3">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="iconoDelTipo(equipo.tipoActivo)" /></span>
+                  <div>
+                    <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', equipo.etiqueta]">{{ equipo.etiqueta }}</a>
+                    <div class="text-xs text-muted-foreground">{{ equipo.numeroSerie ? 'SN: ' + equipo.numeroSerie : 'Sin serie' }}</div>
+                  </div>
+                </div>
               </td>
               <td hlmTd>
                 <div>{{ [equipo.fabricante, equipo.modelo].join(' ').trim() || '—' }}</div>
@@ -147,10 +154,10 @@
               </td>
               <td hlmTd class="space-x-1 text-right whitespace-nowrap">
                 @if (puede('ver-detalle')) {
-                  <a hlmBtn size="sm" variant="ghost" [routerLink]="['/inventario/equipos', equipo.etiqueta]">Ver</a>
+                  <a hlmBtn size="icon-sm" variant="ghost" title="Ver ficha" [routerLink]="['/inventario/equipos', equipo.etiqueta]"><ng-icon name="lucideEye" /><span class="sr-only">Ver ficha</span></a>
                 }
                 @if (puede('editar')) {
-                  <a hlmBtn size="sm" variant="ghost" [routerLink]="['/inventario/equipos', equipo.etiqueta, 'editar']">Editar</a>
+                  <a hlmBtn size="icon-sm" variant="ghost" title="Editar" [routerLink]="['/inventario/equipos', equipo.etiqueta, 'editar']"><ng-icon name="lucidePencil" /><span class="sr-only">Editar</span></a>
                 }
               </td>
             </tr>
