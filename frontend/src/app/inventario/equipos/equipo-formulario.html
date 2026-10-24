@@ -1,7 +1,7 @@
 <form class="flex flex-col gap-6 pb-4" (ngSubmit)="guardar()">
   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
-      <a [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ng-icon name="lucideArrowLeft" size="14" />Volver</a>
+      <a [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><ng-icon name="lucideArrowLeft" size="14" />Volver</a>
       <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ editando() ? 'Editar ' + etiqueta() : 'Nuevo equipo' }}</h1>
       @if (!editando() && siguienteEtiqueta()?.etiqueta) {
         <p class="text-sm text-muted-foreground">
@@ -203,7 +203,7 @@
   }
 
   <!-- Barra de guardado: siempre a la vista al bajar por el formulario -->
-  <div class="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+  <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
     <a hlmBtn variant="outline" [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'">Cancelar</a>
     <button hlmBtn type="submit" [disabled]="guardando()">
       <ng-icon name="lucideSave" />

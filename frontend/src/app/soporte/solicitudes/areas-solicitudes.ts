@@ -103,7 +103,7 @@ export class ElegirUsuario {
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div class="min-w-0 max-w-3xl flex-1">
-          <a routerLink="/soporte/solicitudes" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <a routerLink="/soporte/solicitudes" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
             <ng-icon name="lucideArrowLeft" size="14" />
             Solicitudes
           </a>

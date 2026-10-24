@@ -82,7 +82,7 @@ interface DetalleAsignacion {
       </div>
     } @else if (asignacion(); as a) {
       <div class="flex flex-col gap-6">
-        <a routerLink="/inventario/asignaciones" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <a routerLink="/inventario/asignaciones" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
           <ng-icon name="lucideArrowLeft" size="14" />
           Asignaciones
         </a>

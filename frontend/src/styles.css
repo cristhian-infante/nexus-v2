@@ -182,3 +182,171 @@ input[placeholder^='Buscar'] {
 html {
   scrollbar-gutter: stable;
 }
+
+/* ─── Celular: que se sienta como una aplicación nativa ──────────────────────────────────────── */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overscroll-behavior-y: none;
+}
+
+@media (max-width: 767px) {
+  /* Nada se sale del ancho de la pantalla: los hijos de las grillas pueden encogerse (si no, un texto
+     largo ensancha la columna) */
+  main .grid > * {
+    min-width: 0;
+  }
+
+  /* Campos a 16 px: con menos, el iPhone hace zoom al tocarlos */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea,
+  .nx-selector-buscable {
+    font-size: 16px !important;
+  }
+
+  /* Botones y enlaces con área táctil cómoda */
+  [data-slot='button'],
+  button[hlmBtn],
+  a[hlmBtn] {
+    min-height: 2.5rem;
+  }
+
+  /* Tablas → tarjetas: cada fila es una tarjeta y cada dato lleva el título de su columna */
+  [data-slot='table-container'] {
+    overflow: visible;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  table[data-slot='table'] thead {
+    display: none;
+  }
+
+  table[data-slot='table'],
+  table[data-slot='table'] tbody {
+    display: block;
+  }
+
+  table[data-slot='table'] tbody tr {
+    display: block;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--card);
+    padding: 0.35rem 1rem;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  }
+
+  table[data-slot='table'] tbody tr:hover {
+    background: var(--card);
+  }
+
+  table[data-slot='table'] tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0;
+    white-space: normal;
+    text-align: right;
+    border-bottom: 1px dashed color-mix(in oklch, var(--border) 70%, transparent);
+  }
+
+  table[data-slot='table'] tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  table[data-slot='table'] tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+
+  /* El primer dato es el título de la tarjeta: sin etiqueta, a todo el ancho y alineado a la izquierda */
+  table[data-slot='table'] tbody td:first-child {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 0.95rem;
+  }
+
+  table[data-slot='table'] tbody td:first-child::before,
+  table[data-slot='table'] tbody td[data-label='']::before {
+    display: none;
+  }
+
+  /* Las acciones, al pie de la tarjeta y alineadas a la derecha */
+  table[data-slot='table'] tbody td:last-child:not(:first-child):has(button, a[hlmBtn]) {
+    justify-content: flex-end;
+    border-top: 1px solid var(--border);
+    margin-top: 0.15rem;
+  }
+
+  table[data-slot='table'] tbody td:last-child:not(:first-child):has(button, a[hlmBtn])::before {
+    display: none;
+  }
+
+  /* Fila de "sin resultados" y similares (una sola celda que ocupa todas las columnas) */
+  table[data-slot='table'] tbody td[colspan] {
+    justify-content: center;
+    text-align: center;
+    flex-direction: column;
+  }
+
+  /* Diálogos como hojas que suben desde abajo */
+  .cdk-global-overlay-wrapper:has([data-slot='dialog-content']) {
+    align-items: flex-end !important;
+  }
+
+  .cdk-overlay-pane:has(> [data-slot='dialog-content']),
+  .cdk-overlay-pane:has([data-slot='dialog-content']) {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  [data-slot='dialog-content'] {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    max-height: 92svh;
+    overflow-y: auto;
+    border-radius: 1.5rem 1.5rem 0 0 !important;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)) !important;
+    animation: nx-hoja-sube 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* El tirador de la hoja */
+  [data-slot='dialog-content']::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes nx-hoja-sube {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* App instalada (sin barra del navegador): el menú lateral respeta el notch */
+[data-slot='sidebar'] {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -10,6 +10,7 @@ import {
   lucideCalendarDays,
   lucideChartColumn,
   lucideChevronDown,
+  lucideChevronLeft,
   lucideChevronRight,
   lucideClipboardCheck,
   lucideClipboardList,
@@ -24,9 +25,11 @@ import {
   lucideLayers,
   lucideLayoutGrid,
   lucideLogOut,
+  lucideMenu,
   lucideMonitor,
   lucideMoon,
   lucidePackage,
+  lucideScanLine,
   lucideSettings2,
   lucideShieldCheck,
   lucideShoppingCart,
@@ -38,6 +41,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
+import { EscanerQr } from '../compartido/escaner-qr';
 import { iniciales } from '../compartido/iniciales';
 import { ApiService } from '../nucleo/api.service';
 import { guardarApariencia, temaOscuro } from '../nucleo/apariencia';
@@ -47,10 +51,26 @@ import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
 
+interface PestanaMovil {
+  tipo: 'ruta' | 'escanear' | 'menu';
+  titulo: string;
+  ruta?: string;
+  icono?: string;
+  permiso?: string;
+}
+
+/** Accesos de la barra de abajo en el celular, en orden de preferencia; se muestran los que el usuario puede ver */
+const PESTANAS_POSIBLES: PestanaMovil[] = [
+  { tipo: 'ruta', titulo: 'Tickets', ruta: '/soporte/tickets', icono: 'lucideHeadset', permiso: 'soporte.tickets.crear' },
+  { tipo: 'ruta', titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
+  { tipo: 'ruta', titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
+  { tipo: 'ruta', titulo: 'Vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays' },
+];
+
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, Campana],
+  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, Campana, EscanerQr],
   providers: [
     provideIcons({
       lucideArrowLeftRight,
@@ -60,6 +80,7 @@ import { GrupoMenu, ItemMenu, MENU } from './menu';
       lucideCalendarDays,
       lucideChartColumn,
       lucideChevronDown,
+      lucideChevronLeft,
       lucideChevronRight,
       lucideClipboardCheck,
       lucideClipboardList,
@@ -74,9 +95,11 @@ import { GrupoMenu, ItemMenu, MENU } from './menu';
       lucideLayers,
       lucideLayoutGrid,
       lucideLogOut,
+      lucideMenu,
       lucideMonitor,
       lucideMoon,
       lucidePackage,
+      lucideScanLine,
       lucideSettings2,
       lucideShieldCheck,
       lucideShoppingCart,
@@ -98,6 +121,13 @@ export class Diseno {
   private readonly submenusElegidos = signal<Record<string, boolean>>({});
 
   protected readonly oscuro = temaOscuro;
+  private readonly menuLateral = inject(HlmSidebarService);
+
+  /** El lector de QR que abre el botón central de la barra de abajo (celular) */
+  readonly escaneando = signal(false);
+
+  /** Si se bajó por la pantalla: en el celular muestra el título en la barra de arriba */
+  readonly desplazado = signal(false);
 
   /** URL actual sin parámetros: decide qué ítem se marca y qué migas se muestran */
   private readonly url = toSignal(
@@ -112,17 +142,21 @@ export class Diseno {
     // Una conexión de tiempo real por pestaña, desde que el usuario entra
     inject(TiempoRealService).conectar();
 
+    // Al bajar por la pantalla, el título pasa a la barra de arriba (celular)
+    const alDesplazar = (): void => this.desplazado.set(window.scrollY > 48);
+    window.addEventListener('scroll', alDesplazar, { passive: true });
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('scroll', alDesplazar));
+
     // Tras 20 minutos sin usar Nexus se cierra la sesión
     inject(InactividadService).vigilar(inject(DestroyRef));
 
     // En el celular, el panel del menú se cierra al ir a otra pantalla
-    const menuLateral = inject(HlmSidebarService);
     this.router.events
       .pipe(
         filter((evento) => evento instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => menuLateral.setOpenMobile(false));
+      .subscribe(() => this.menuLateral.setOpenMobile(false));
   }
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */
@@ -181,6 +215,50 @@ export class Diseno {
 
     return migas;
   });
+
+  /**
+   * Pestañas de la barra de abajo en el celular: Inicio y hasta tres accesos según los permisos, el
+   * botón de escanear en el centro (si puede ver equipos) y "Menú", que abre el menú completo.
+   */
+  protected readonly pestanasMoviles = computed<PestanaMovil[]>(() => {
+    this.sesion.usuario();
+    const accesos: PestanaMovil[] = [
+      { tipo: 'ruta', titulo: 'Inicio', ruta: '/', icono: 'lucideLayoutGrid' } as PestanaMovil,
+      ...PESTANAS_POSIBLES.filter((p) => this.sesion.puede(p.permiso)),
+    ].slice(0, 3);
+    const pestanas: PestanaMovil[] = [...accesos];
+    if (this.sesion.puede('inventario.equipos.ver')) {
+      pestanas.splice(Math.min(2, pestanas.length), 0, { tipo: 'escanear', titulo: 'Escanear' });
+    }
+
+    return [...pestanas, { tipo: 'menu', titulo: 'Menú' }];
+  });
+
+  protected pestanaActiva(ruta: string | undefined): boolean {
+    return !!ruta && this.contiene(ruta, this.url());
+  }
+
+  /** Título de la pantalla en la barra de arriba del celular (la última miga) */
+  protected readonly tituloActual = computed(() => (this.url() === '/' ? 'Inicio' : (this.migas().at(-1)?.titulo ?? 'Nexus')));
+
+  /** En una ficha (no en una pantalla del menú), adónde vuelve la flecha de la barra de arriba del celular */
+  protected readonly volverA = computed<string | null>(() => {
+    const ruta = this.ubicacion()?.item.ruta;
+    if (ruta) {
+      return ruta !== this.url() ? ruta : null;
+    }
+
+    // Pantallas fuera del menú (mi perfil, mi equipo): vuelven al inicio
+    return this.url() !== '/' ? '/' : null;
+  });
+
+  protected abrirMenu(): void {
+    this.menuLateral.setOpenMobile(true);
+  }
+
+  protected abrirEquipo(etiqueta: string): void {
+    this.router.navigate(['/inventario/equipos', etiqueta]);
+  }
 
   protected submenuAbierto(item: ItemMenu): boolean {
     return this.submenusElegidos()[item.titulo] ?? this.contieneActual(item);
