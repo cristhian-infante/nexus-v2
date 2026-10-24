@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
  * de prueba (32 veces "k"), no con el APP_KEY real:
  * {@code (new Encrypter(str_repeat('k', 32), 'AES-256-CBC'))->encryptString(...)}.
  */
-class CifradoV1Test {
+class CifradoDeClavesTest {
 
     /** base64 de 32 veces "k" */
     static final String LLAVE_DE_PRUEBA = "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=";
@@ -23,7 +23,7 @@ class CifradoV1Test {
     /** encrypt("XYZ"): con serialize(), como Crypt::encrypt */
     private static final String SERIALIZADO_DE_PHP = "eyJpdiI6IjhvRXdyT0QwUXZZRGZhYjM1UzkxL2c9PSIsInZhbHVlIjoiZFNzcXVsenlwVWIwNUZoT0RmQVNyZz09IiwibWFjIjoiOWQyM2E2ZGVmNjNmYTIyYjVlOTc4OWIzZWI1YTVhMWY3OGU0ZDQwNTZjYjUwZGZhNzQ3ODc1ZjVhZTU2MDI3YiIsInRhZyI6IiJ9";
 
-    private final CifradoV1 cifrado = new CifradoV1(LLAVE_DE_PRUEBA);
+    private final CifradoDeClaves cifrado = new CifradoDeClaves(LLAVE_DE_PRUEBA);
 
     @Test
     void descifraLoQueGuardoV1() {
@@ -44,19 +44,19 @@ class CifradoV1Test {
 
     @Test
     void rechazaOtraLlaveODatosAlterados() {
-        var otra = new CifradoV1("base64:" + Base64.getEncoder().encodeToString("z".repeat(32).getBytes(StandardCharsets.UTF_8)));
+        var otra = new CifradoDeClaves("base64:" + Base64.getEncoder().encodeToString("z".repeat(32).getBytes(StandardCharsets.UTF_8)));
 
-        assertThatThrownBy(() -> otra.descifrar(DE_PHP)).isInstanceOf(CifradoV1.ErrorDeCifrado.class).hasMessageContaining("firma");
-        assertThatThrownBy(() -> cifrado.descifrar("no-es-base64-json")).isInstanceOf(CifradoV1.ErrorDeCifrado.class);
+        assertThatThrownBy(() -> otra.descifrar(DE_PHP)).isInstanceOf(CifradoDeClaves.ErrorDeCifrado.class).hasMessageContaining("firma");
+        assertThatThrownBy(() -> cifrado.descifrar("no-es-base64-json")).isInstanceOf(CifradoDeClaves.ErrorDeCifrado.class);
     }
 
     @Test
     void sinLlaveONoValidaNoCifra() {
         for (String llave : new String[] {"", null, "base64:corta"}) {
-            var sinLlave = new CifradoV1(llave);
+            var sinLlave = new CifradoDeClaves(llave);
 
             assertThat(sinLlave.configurado()).isFalse();
-            assertThatThrownBy(() -> sinLlave.descifrar(DE_PHP)).isInstanceOf(CifradoV1.ErrorDeCifrado.class).hasMessageContaining("NEXUS_V1_APP_KEY");
+            assertThatThrownBy(() -> sinLlave.descifrar(DE_PHP)).isInstanceOf(CifradoDeClaves.ErrorDeCifrado.class).hasMessageContaining("NEXUS_LLAVE_CIFRADO");
         }
     }
 }

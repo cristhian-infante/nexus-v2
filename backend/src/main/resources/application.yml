@@ -148,6 +148,6 @@ nexus:
     # Cómo se busca a la persona en RR.HH.: dni (fax de la cuenta) o codigo_empleado (employeeId)
     clave-rrhh: ${ENTRA_CLAVE_RRHH:dni}
 
-  # Datos cifrados por v1 (claves de licencias, Crypt de Laravel): el APP_KEY de v1, "base64:..."
-  v1:
-    app-key: ${NEXUS_V1_APP_KEY:}
+  # Llave AES-256 ("base64:...") con la que se cifran las claves de licencias en la base
+  cifrado:
+    llave: ${NEXUS_LLAVE_CIFRADO:}

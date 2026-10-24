@@ -19,18 +19,16 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Cifrado compatible con el {@code Crypt} de Laravel (cast "encrypted" de v1), para leer y guardar
- * licencias.clave sin romper v1: AES-256-CBC con el APP_KEY de v1, y el resultado es el base64 de
- * un JSON {iv, value, mac, tag} donde iv y value van en base64, mac = HMAC-SHA256 en hexadecimal de
- * (iv + value) con la misma llave, y tag va vacío (CBC no usa tag).
+ * Cifrado de licencias.clave en la base: AES-256-CBC con la llave NEXUS_LLAVE_CIFRADO. Se guarda el
+ * base64 de un JSON {iv, value, mac, tag} donde iv y value van en base64, mac = HMAC-SHA256 en
+ * hexadecimal de (iv + value) con la misma llave, y tag va vacío (CBC no usa tag). Es el formato de
+ * las claves que ya están en la base, así que se leen sin migrarlas.
  *
- * El cast "encrypted" usa encryptString/decryptString: guarda el texto tal cual, sin serialize().
- * Si se encuentra un valor guardado con Crypt::encrypt (serializado, "s:5:"hola";"), se devuelve el
- * texto de adentro.
+ * Si un valor está serializado ("s:5:"hola";"), se devuelve el texto de adentro.
  */
 @Slf4j
 @Component
-public class CifradoV1 {
+public class CifradoDeClaves {
 
     private static final int LARGO_LLAVE = 32;
     private static final int LARGO_IV = 16;
@@ -47,8 +45,8 @@ public class CifradoV1 {
         }
     }
 
-    /** @param appKey el APP_KEY de v1 ("base64:..."); vacío si no está configurado */
-    public CifradoV1(@Value("${nexus.v1.app-key:}") String appKey) {
+    /** @param appKey la llave ("base64:..."); vacío si no está configurada */
+    public CifradoDeClaves(@Value("${nexus.cifrado.llave:}") String appKey) {
         this.llave = leerLlave(appKey);
     }
 
@@ -136,7 +134,7 @@ public class CifradoV1 {
 
     private void exigirLlave() {
         if (llave == null) {
-            throw new ErrorDeCifrado("No está configurada la llave de cifrado de v1 (NEXUS_V1_APP_KEY).");
+            throw new ErrorDeCifrado("No está configurada la llave de cifrado de claves (NEXUS_LLAVE_CIFRADO).");
         }
     }
 
@@ -157,7 +155,7 @@ public class CifradoV1 {
         }
 
         // Una llave mal escrita no impide arrancar: las claves de licencias simplemente no se leen ni se guardan
-        log.warn("nexus.v1.app-key no es una llave AES-256 válida (32 bytes, \"base64:...\"): las claves de licencias no estarán disponibles.");
+        log.warn("nexus.cifrado.llave no es una llave AES-256 válida (32 bytes, \"base64:...\"): las claves de licencias no estarán disponibles.");
 
         return null;
     }

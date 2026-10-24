@@ -100,7 +100,7 @@ public class LicenciaController {
             respuesta.put("clave", licencias.clave(id));
 
             return ResponseEntity.ok(respuesta);
-        } catch (CifradoV1.ErrorDeCifrado e) {
+        } catch (CifradoDeClaves.ErrorDeCifrado e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "No se puede mostrar la clave. " + e.getMessage()));
         }
     }

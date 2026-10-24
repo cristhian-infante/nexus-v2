@@ -25,7 +25,7 @@ import pe.osf.nexus.comun.UsuarioActual;
 /**
  * Licencias de software (LicenciaController + LicenciaService de v1). Una licencia es una compra o
  * contrato: una clave con cierta cantidad de puestos. La clave se guarda cifrada como la guarda v1
- * ({@link CifradoV1}), nunca viaja en los listados y al editar una clave vacía conserva la actual.
+ * ({@link CifradoDeClaves}), nunca viaja en los listados y al editar una clave vacía conserva la actual.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,7 +38,7 @@ public class Licencias {
 
     private final NamedParameterJdbcTemplate bd;
     private final AsignacionLicencias asignacion;
-    private final CifradoV1 cifrado;
+    private final CifradoDeClaves cifrado;
 
     public record Datos(Long softwareId, String tipoLicencia, String clave, Integer cantidadPuestos, String proveedor, String numeroDocumento,
                         String documentoUrl, BigDecimal costo, String moneda, LocalDate fechaAdquisicion, LocalDate fechaInicio,
@@ -127,7 +127,7 @@ public class Licencias {
 
     /**
      * La clave descifrada (null si no tiene). Si falta la llave de v1 o no coincide, lanza
-     * {@link CifradoV1.ErrorDeCifrado} con el motivo.
+     * {@link CifradoDeClaves.ErrorDeCifrado} con el motivo.
      */
     @Transactional(readOnly = true)
     public String clave(long id) {
@@ -280,7 +280,7 @@ public class Licencias {
         if (Textos.excede(clave, 2000)) {
             errores.put("clave", "La clave no puede superar los 2000 caracteres.");
         } else if (clave != null && !cifrado.configurado()) {
-            errores.put("clave", "No se puede guardar la clave: falta configurar la llave de cifrado de v1 (NEXUS_V1_APP_KEY).");
+            errores.put("clave", "No se puede guardar la clave: falta configurar la llave de cifrado de claves (NEXUS_LLAVE_CIFRADO).");
         }
 
         Integer puestos = datos.cantidadPuestos();

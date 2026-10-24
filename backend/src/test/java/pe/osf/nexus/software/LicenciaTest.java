@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 /** Con una llave de prueba (nunca el APP_KEY real) para poder guardar y leer claves. */
-@TestPropertySource(properties = "nexus.v1.app-key=" + CifradoV1Test.LLAVE_DE_PRUEBA)
+@TestPropertySource(properties = "nexus.cifrado.llave=" + CifradoDeClavesTest.LLAVE_DE_PRUEBA)
 class LicenciaTest extends PruebaIntegracion {
 
     private static final String API = "/api/software/licencias";
@@ -92,7 +92,7 @@ class LicenciaTest extends PruebaIntegracion {
         long id = bd.queryForObject("SELECT id FROM licencias", Long.class);
         String guardada = bd.queryForObject("SELECT clave FROM licencias", String.class);
         assertThat(guardada).doesNotContain("AAAAA");
-        assertThat(new CifradoV1(CifradoV1Test.LLAVE_DE_PRUEBA).descifrar(guardada)).isEqualTo("AAAAA-BBBBB");
+        assertThat(new CifradoDeClaves(CifradoDeClavesTest.LLAVE_DE_PRUEBA).descifrar(guardada)).isEqualTo("AAAAA-BBBBB");
 
         mvc.perform(get(API).header("Authorization", admin))
                 .andExpect(jsonPath("$.datos[0].software").value("Office 2021"))

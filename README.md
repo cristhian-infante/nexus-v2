@@ -93,8 +93,9 @@ docker run --env-file backend/.env -p 8080:8080 -v /ruta/archivos:/archivos -e A
   retorno debe estar registrada en la app de Entra).
 - `ARCHIVOS_PATH` es la **misma carpeta** de archivos que usa v1 (`publico/` y `privado/`):
   evidencias, firmas, adjuntos de tickets y formatos de vacaciones.
-- Variables nuevas respecto a v1: `NEXUS_V1_APP_KEY` (el `APP_KEY` de v1, para leer las claves de
-  licencias cifradas) y `NEXUS_TAREAS_ACTIVAS`.
+- `NEXUS_LLAVE_CIFRADO`: llave AES-256 (`base64:...`) de las claves de licencias guardadas en la base.
+  Debe ser la misma con la que se cifraron; sin ella no se pueden mostrar ni guardar claves.
+- `NEXUS_TAREAS_ACTIVAS`: activa las tareas programadas.
 
 ### Convivencia con v1
 
