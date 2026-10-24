@@ -33,7 +33,7 @@ const NOMBRES: Record<CampoMac, string> = { macWifi: 'MAC WiFi', macEthernet: 'M
   selector: 'nx-fila-revision-mac',
   imports: [RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports],
   template: `
-    <form class="grid gap-4 rounded-lg border bg-card p-4 lg:grid-cols-[minmax(0,14rem)_1fr_1fr_auto] lg:items-start" (submit)="$event.preventDefault(); guardar()">
+    <form class="grid gap-4 rounded-xl border bg-card shadow-xs p-4 lg:grid-cols-[minmax(0,14rem)_1fr_1fr_auto] lg:items-start" (submit)="$event.preventDefault(); guardar()">
       <div class="space-y-1">
         <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', equipo().etiqueta]">{{ equipo().etiqueta }}</a>
         <p class="text-xs text-muted-foreground">{{ descripcion() }}</p>
@@ -140,7 +140,7 @@ export class FilaRevisionMac {
       @if (equipos() === null) {
         <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
       } @else if (equipos()!.length === 0) {
-        <div class="flex flex-col items-center gap-2 rounded-lg border bg-card p-10 text-center">
+        <div class="flex flex-col items-center gap-2 rounded-xl border bg-card shadow-xs p-10 text-center">
           <p class="font-semibold"><svg class="inline size-4 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> <span>Todas las MAC están correctas</span></p>
           <p class="text-sm text-muted-foreground">No hay MAC incompletas ni repetidas entre equipos.</p>
           <a hlmBtn variant="outline" class="mt-2" routerLink="/inventario/equipos">Volver a equipos</a>

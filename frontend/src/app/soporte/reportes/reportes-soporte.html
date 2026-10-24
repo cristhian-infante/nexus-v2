@@ -9,7 +9,7 @@
   </div>
 
   <!-- Filtros: una sola fila sobre los gráficos -->
-  <div class="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+  <div class="flex flex-wrap items-center gap-2 rounded-xl border bg-card shadow-xs p-3">
     <div class="flex flex-wrap gap-1">
       @for (r of rangos; track r.clave) {
         <button
@@ -73,7 +73,7 @@
       }
     </div>
 
-    <section class="overflow-hidden rounded-lg border bg-card">
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Tickets creados y resueltos</h2>
       <div class="p-4">
         <nx-serie-tickets [puntos]="r.reporte.serie.puntos" [agrupacion]="r.reporte.serie.agrupacion" />
@@ -86,7 +86,7 @@
         { titulo: 'Por zona', datos: r.reporte.porZona },
         { titulo: 'Por prioridad', datos: r.reporte.porPrioridad }
       ]; track g.titulo) {
-        <section class="overflow-hidden rounded-lg border bg-card">
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
           <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">{{ g.titulo }}</h2>
           <div class="p-4">
             <nx-barras-horizontales [datos]="g.datos" />
@@ -96,7 +96,7 @@
     </div>
 
     <!-- Técnicos -->
-    <section class="overflow-hidden rounded-lg border bg-card">
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Carga y desempeño por técnico</h2>
       <div hlmTableContainer>
         <table hlmTable>
@@ -148,7 +148,7 @@
           </div>
         }
       </div>
-      <section class="overflow-hidden rounded-lg border bg-card">
+      <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
         <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Qué se pide en las solicitudes</h2>
         <div class="p-4">
           <nx-barras-horizontales [datos]="r.reporte.solicitudes.porBloque" vacio="Sin solicitudes en el período" />
