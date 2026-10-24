@@ -53,7 +53,24 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
           <p class="max-w-sm text-sm text-muted-foreground">{{ vacio[estado()].descripcion }}</p>
         </div>
       } @else {
-        <div hlmTableContainer class="rounded-lg border">
+        <!-- En el celular (donde se suele firmar): tarjetas; desde md, la tabla -->
+        <div class="space-y-2 md:hidden">
+          @for (acta of listado.filas(); track acta.id) {
+            <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/actas', acta.id]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono font-semibold">{{ acta.codigo }}</span>
+                <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>
+              </div>
+              <p class="text-sm">{{ tipos[acta.tipo].nombre }} · <span class="font-mono">{{ acta.etiqueta ?? '—' }}</span></p>
+              <p class="text-xs text-muted-foreground">{{ acta.equipo ?? '' }} · {{ acta.creadaEn | date: 'dd/MM/yyyy' }}</p>
+              @if (acta.estado === 'PENDIENTE') {
+                <span class="mt-2 inline-block rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Revisar y firmar</span>
+              }
+            </a>
+          }
+        </div>
+
+        <div hlmTableContainer class="hidden rounded-lg border md:block">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>

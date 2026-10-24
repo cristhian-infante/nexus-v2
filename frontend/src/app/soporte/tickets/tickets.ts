@@ -93,7 +93,27 @@ const ACTUALIZAR_CADA_MS = 60_000;
         }
       </div>
 
-      <div hlmTableContainer class="rounded-lg border">
+      <!-- En el celular: tarjetas; desde md, la tabla -->
+      <div class="space-y-2 md:hidden">
+        @for (t of listado.filas(); track t.id) {
+          <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/soporte/tickets', t.id]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs text-muted-foreground">{{ t.codigo }}</span>
+              <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
+            </div>
+            <p class="mt-1 font-medium">{{ t.titulo }}</p>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" />
+              <span>{{ t.categoria ?? 'Sin categoría' }}</span>
+              <nx-plazo-ticket [sla]="t.sla" />
+            </div>
+          </a>
+        } @empty {
+          <p class="py-8 text-center text-muted-foreground">No hay tickets.</p>
+        }
+      </div>
+
+      <div hlmTableContainer class="hidden rounded-lg border md:block">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>

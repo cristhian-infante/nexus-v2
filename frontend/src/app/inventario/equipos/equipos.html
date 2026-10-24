@@ -89,7 +89,23 @@
       }
     </div>
 
-    <div hlmTableContainer class="rounded-lg border">
+    <!-- En el celular: tarjetas (EquipoCard de v1); desde md, la tabla -->
+    <div class="space-y-2 md:hidden">
+      @for (equipo of listado.filas(); track equipo.id) {
+        <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/equipos', equipo.etiqueta]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-semibold">{{ equipo.etiqueta }}</span>
+            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[equipo.estado].clase">{{ estados[equipo.estado].nombre }}</span>
+          </div>
+          <p class="text-sm">{{ [equipo.fabricante, equipo.modelo].join(' ').trim() || '—' }} <span class="text-muted-foreground">· {{ equipo.tipoActivo ?? '' }}</span></p>
+          <p class="text-xs text-muted-foreground">{{ equipo.asignadoA ?? 'Sin asignar' }} · {{ equipo.sede ?? 'Sin sede' }}</p>
+        </a>
+      } @empty {
+        <p class="py-8 text-center text-muted-foreground">No hay equipos.</p>
+      }
+    </div>
+
+    <div hlmTableContainer class="hidden rounded-lg border md:block">
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>

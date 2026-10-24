@@ -76,7 +76,25 @@ const API = '/api/inventario/asignaciones';
         <nx-paginacion [pagina]="papelera.pagina()" [ultimaPagina]="papelera.ultimaPagina()" [total]="papelera.total()" (cambiar)="papelera.irA($event)" />
       } @else {
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por etiqueta, persona o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
-        <div hlmTableContainer class="rounded-lg border">
+        <!-- En el celular: tarjetas; desde md, la tabla -->
+        <div class="space-y-2 md:hidden">
+          @for (fila of listado.filas(); track fila.id) {
+            <a class="block rounded-lg border p-3 active:bg-muted" [routerLink]="['/inventario/asignaciones', fila.id]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono font-semibold">{{ fila.etiqueta ?? '—' }}</span>
+                <span class="text-xs" [class]="fila.fechaDevolucion ? 'text-muted-foreground' : 'font-semibold text-blue-700 dark:text-blue-400'">
+                  {{ fila.fechaDevolucion ? 'Devuelta' : 'Vigente' }}
+                </span>
+              </div>
+              <p class="text-sm">{{ fila.persona ?? '—' }} <span class="text-muted-foreground">· {{ fila.dni ?? '' }}</span></p>
+              <p class="text-xs text-muted-foreground">Desde {{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }} · {{ fila.equipo ?? fila.tipoActivo ?? '' }}</p>
+            </a>
+          } @empty {
+            <p class="py-8 text-center text-muted-foreground">No hay asignaciones.</p>
+          }
+        </div>
+
+        <div hlmTableContainer class="hidden rounded-lg border md:block">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr><th hlmTh>Equipo</th><th hlmTh>Asignado a</th><th hlmTh>Desde</th><th hlmTh>Estado</th><th hlmTh>Acta</th><th hlmTh class="text-right">Acciones</th></tr>
