@@ -18,7 +18,10 @@
           <button hlmBtn type="button" size="sm" variant="ghost" (click)="equipoId.set(null)">Cambiar</button>
         </div>
       } @else {
-        <input hlmInput class="w-full" name="filtroEquipo" placeholder="Buscar por etiqueta o modelo..." [(ngModel)]="filtroEquipo" />
+        <div class="flex gap-2">
+          <input hlmInput class="w-full" name="filtroEquipo" placeholder="Buscar por etiqueta o modelo..." [(ngModel)]="filtroEquipo" />
+          <button hlmBtn type="button" variant="outline" (click)="escaneando.set(true)">Escanear QR</button>
+        </div>
         <ul class="max-h-64 divide-y overflow-auto rounded-md border">
           @for (e of equiposFiltrados(); track e.id) {
             <li>
@@ -143,3 +146,5 @@
     </hlm-dialog-footer>
   </hlm-dialog-content>
 </hlm-dialog>
+
+<nx-escaner-qr [(abierto)]="escaneando" (leido)="elegirEscaneado($event)" />

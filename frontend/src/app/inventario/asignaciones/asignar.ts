@@ -1,3 +1,4 @@
+import { EscanerQr } from '../../compartido/escaner-qr';
 import { KeyValuePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -33,7 +34,7 @@ interface Resultado {
  */
 @Component({
   selector: 'nx-asignar',
-  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria],
+  imports: [KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr],
   templateUrl: './asignar.html',
 })
 export class Asignar implements OnInit {
@@ -64,6 +65,18 @@ export class Asignar implements OnInit {
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   readonly activa = signal<AsignacionActiva | null>(null);
+  readonly escaneando = signal(false);
+
+  /** El QR trae la etiqueta: si el equipo se puede asignar, queda elegido (como v1) */
+  elegirEscaneado(etiqueta: string): void {
+    const equipo = this.equipos().find((e) => e.etiqueta === etiqueta);
+    if (equipo) {
+      this.elegirEquipo(equipo.id);
+      avisos.exito(`Equipo ${equipo.etiqueta} encontrado.`);
+    } else {
+      avisos.error(`El equipo ${etiqueta} no existe o no se puede asignar.`);
+    }
+  }
 
   readonly elegido = computed(() => this.equipos().find((e) => e.id === this.equipoId()) ?? null);
 

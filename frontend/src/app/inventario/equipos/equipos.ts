@@ -1,6 +1,7 @@
+import { EscanerQr } from '../../compartido/escaner-qr';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -29,7 +30,7 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas],
+  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr],
   templateUrl: './equipos.html',
 })
 export class Equipos implements OnInit {
@@ -80,6 +81,13 @@ export class Equipos implements OnInit {
     return `${this.apiUrl}${API}/exportar${consulta ? '?' + consulta : ''}`;
   });
   readonly imprimiendoEtiquetas = signal(false);
+  readonly escaneando = signal(false);
+  private readonly router = inject(Router);
+
+  /** La etiqueta leída del QR abre la ficha del equipo (como v1) */
+  abrirEscaneado(etiqueta: string): void {
+    this.router.navigate(['/inventario/equipos', etiqueta]);
+  }
   readonly papelera = new ListadoServidor<FilaPapeleraEquipo>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraEquipo>>(`${API}/papelera`, { busqueda, pagina }),
   );

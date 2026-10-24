@@ -15,6 +15,7 @@
           <button hlmBtn variant="outline" (click)="imprimiendoEtiquetas.set(true)">Imprimir etiquetas ({{ listado.total() }})</button>
         }
         <a hlmBtn variant="outline" [href]="urlExcel()" download>Exportar Excel</a>
+        <button hlmBtn variant="outline" (click)="escaneando.set(true)">Escanear QR</button>
       }
       @if (puede('crear') && !verPapelera()) {
         <a hlmBtn routerLink="/inventario/equipos/nuevo">Nuevo equipo</a>
@@ -150,3 +151,4 @@
 </div>
 
 <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="filtros()" />
+<nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEscaneado($event)" />
