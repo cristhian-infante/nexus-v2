@@ -69,15 +69,13 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 <button hlmBtn (click)="cambiarEstado(c)" size="icon-sm" variant="ghost" [title]="c.estado ? 'Desactivar' : 'Activar'"><span class="contents" [class]="c.estado ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span><span class="sr-only">{{ c.estado ? 'Desactivar' : 'Activar' }}</span></button>
                 <button
                   hlmBtn
-                  size="sm"
+                  size="icon-sm"
                   variant="ghost"
-                  class="text-destructive"
+                  class="text-destructive hover:text-destructive"
                   [disabled]="c.ticketsCount > 0"
                   [title]="c.ticketsCount > 0 ? 'Tiene ' + c.ticketsCount + ' tickets: desactívala en lugar de eliminarla' : 'Eliminar'"
                   (click)="eliminar(c)"
-                >
-                  Eliminar
-                </button>
+                ><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
               </td>
             </tr>
           } @empty {
