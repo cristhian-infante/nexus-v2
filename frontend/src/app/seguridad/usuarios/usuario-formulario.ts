@@ -22,7 +22,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex max-h-[90vh] flex-col sm:max-w-2xl">
         <form class="flex min-h-0 flex-col gap-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
-            <h3 hlmDialogTitle>{{ usuario() === 'nuevo' ? 'Nuevo usuario' : 'Editar usuario' }}</h3>
+            <h3 hlmDialogTitle>Editar usuario</h3>
             <p hlmDialogDescription>El usuario entra con su cuenta de Microsoft (el mismo correo); no tiene contraseña en Nexus.</p>
           </hlm-dialog-header>
 
@@ -169,8 +169,8 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 export class UsuarioFormulario {
   private readonly http = inject(ApiService);
 
-  /** null cerrado, 'nuevo' o el usuario que se edita */
-  readonly usuario = input<DetalleUsuario | 'nuevo' | null>(null);
+  /** null cerrado o el usuario que se edita (no hay alta manual: se crean al entrar con Microsoft) */
+  readonly usuario = input<DetalleUsuario | null>(null);
   readonly cerrado = output<void>();
   /** Se guardó: el id del usuario */
   readonly guardado = output<number>();
@@ -194,7 +194,7 @@ export class UsuarioFormulario {
       if (!usuario) {
         return;
       }
-      this.datos = datosDesde(usuario === 'nuevo' ? null : usuario);
+      this.datos = datosDesde(usuario);
       this.rolesElegidos.set(new Set(this.datos.roles));
       this.buscarRol.set('');
       this.errores.set({});
@@ -230,15 +230,9 @@ export class UsuarioFormulario {
     const datos: DatosUsuario = { ...this.datos, roles: [...this.rolesElegidos()] };
 
     try {
-      if (usuario === 'nuevo') {
-        const { id } = await this.http.post<{ id: number }>(API_USUARIOS, datos);
-        avisos.exito('Usuario creado correctamente.');
-        this.guardado.emit(id);
-      } else {
-        await this.http.put(`${API_USUARIOS}/${usuario.id}`, datos);
-        avisos.exito('Usuario actualizado correctamente.');
-        this.guardado.emit(usuario.id);
-      }
+      await this.http.put(`${API_USUARIOS}/${usuario.id}`, datos);
+      avisos.exito('Usuario actualizado correctamente.');
+      this.guardado.emit(usuario.id);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.estado === 422) {

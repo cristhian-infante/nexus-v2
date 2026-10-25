@@ -49,7 +49,7 @@ public class ReconocedorDeUsuario {
 
         Usuario usuario = (objectId != null ? usuarios.findByEntraObjectId(objectId) : Optional.<Usuario>empty())
                 .or(() -> vincularPorCorreo ? usuarios.findFirstByCorreoIgnoreCase(correoNormalizado) : Optional.empty())
-                .orElseThrow(() -> new BadCredentialsException(SIN_USUARIO));
+                .orElseThrow(() -> new UsuarioNoRegistrado(SIN_USUARIO));
 
         // Por correo solo se toma un usuario que aún no tiene cuenta de Microsoft: uno ya vinculado a otra no se reasigna
         if (usuario.getEntraObjectId() != null && !usuario.getEntraObjectId().equals(objectId)) {
@@ -67,6 +67,14 @@ public class ReconocedorDeUsuario {
         usuario.setEntraUltimoLoginAt(LocalDateTime.now().withNano(0));
 
         return cargar(usuario);
+    }
+
+    /**
+     * ¿Se puede dar de alta a quien entra sin usuario? Solo si se sabe de qué organización viene la
+     * cuenta (MICROSOFT_TENANT_ID): reconocer() ya rechazó a las de otras.
+     */
+    public boolean daDeAltaAlIngresar() {
+        return !tenant.isEmpty();
     }
 
     /** El usuario con sus roles y permisos actuales (se relee en cada /api/yo). */

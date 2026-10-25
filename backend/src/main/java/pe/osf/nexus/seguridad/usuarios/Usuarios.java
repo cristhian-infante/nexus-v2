@@ -23,7 +23,9 @@ import pe.osf.nexus.seguridad.roles.Privilegios;
 
 /**
  * Usuarios de Nexus con su persona y sus roles (UsuariosController + UsuarioService de v1). Se entra
- * solo con Microsoft: no hay contraseña local, y las columnas de contraseña de v1 no se tocan.
+ * solo con Microsoft: no hay contraseña local, y las columnas de contraseña de v1 no se tocan. Nadie
+ * crea usuarios a mano: se dan de alta al entrar por primera vez con su cuenta de la organización
+ * (o con la sincronización con Microsoft) y RR.HH. completa sus datos.
  *
  * Correcciones respecto de v1:
  * <ul>
@@ -54,31 +56,6 @@ public class Usuarios {
     public record Datos(String nombre, String correo, Boolean activo, List<Long> roles, String tipoDocumento, String numeroDocumento,
                         String nombres, String apellidos, Long empresaId, Long sedeId, Long cargoId, String departamento, String ciudad,
                         String pais) {
-    }
-
-    @Transactional
-    public long crear(Datos datos) {
-        String correo = correo(datos.correo());
-        Long personaId = Filas.primeraONula(bd.queryForList(
-                "SELECT id FROM personas WHERE LOWER(correo) = :correo AND deleted_at IS NULL ORDER BY id LIMIT 1",
-                new MapSqlParameterSource("correo", correo), Long.class));
-        Set<Long> roles = validar(datos, null, personaId);
-        boolean activo = !Boolean.FALSE.equals(datos.activo());
-        validarRoles(null, Set.of(), roles);
-
-        Long actor = UsuarioActual.id();
-        personaId = guardarPersona(personaId, datos, correo, actor);
-        long id = bd.queryForObject("""
-                INSERT INTO users (name, email, estado, persona_id, must_change_password, email_verified_at, creado_por, actualizado_por,
-                                   created_at, updated_at)
-                VALUES (:nombre, :correo, :activo, :persona, false, date_trunc('second', now()), :actor, :actor,
-                        date_trunc('second', now()), date_trunc('second', now()))
-                RETURNING id
-                """, new MapSqlParameterSource("nombre", datos.nombre().trim()).addValue("correo", correo).addValue("activo", activo)
-                .addValue("persona", personaId).addValue("actor", actor), Long.class);
-        guardarRoles(id, roles);
-
-        return id;
     }
 
     @Transactional

@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -169,6 +171,68 @@ public class SincronizadorUsuariosEntra {
         } finally {
             enCurso.set(false);
         }
+    }
+
+    /**
+     * Primer ingreso de una cuenta de la organización que aún no tiene usuario en Nexus: se le da de
+     * alta con los datos de Entra (nombre, correo, área y jefe) y su persona por DNI o desde RR.HH.;
+     * el rol lo pone el login. Los datos salen de Graph y, si no está configurado o falla, del token.
+     *
+     * @return el id del usuario creado
+     * @throws DisabledException       si la cuenta está deshabilitada en Microsoft
+     * @throws BadCredentialsException si es un invitado, no tiene buzón o su correo ya es de otro usuario
+     *                                 (eliminado, desactivado o vinculado a otra cuenta)
+     */
+    public long altaAlIngresar(String objectId, String correo, String nombre) {
+        // Graph se lee antes de abrir la transacción, como en la sincronización
+        CuentaEntra cuenta = cuentaParaAlta(objectId, correo, nombre);
+        if (!cuenta.habilitada()) {
+            throw new DisabledException("Tu cuenta de Microsoft está deshabilitada. Contacta a TI.");
+        }
+        if (cuenta.invitado() || !cuenta.tieneBuzon() || cuenta.correo().isEmpty()) {
+            throw new BadCredentialsException("Solo entran las cuentas con correo corporativo de la organización.");
+        }
+
+        Long id = enTransaccion.execute(transaccion -> {
+            if (buscar(cuenta) != null) {
+                log.warn("Alta al ingresar rechazada: el correo {} ya es de otro usuario de Nexus.", cuenta.correo());
+                throw new BadCredentialsException("Tu cuenta de Microsoft no tiene un usuario en Nexus. Contacta a TI.");
+            }
+            long nuevo = crear(cuenta);
+            // Sin persona no se impide el ingreso: RR.HH. la completa después
+            bd.execute("SAVEPOINT alta_al_ingresar_persona");
+            try {
+                personas.vincular(nuevo, cuenta);
+                bd.execute("RELEASE SAVEPOINT alta_al_ingresar_persona");
+            } catch (RuntimeException e) {
+                bd.execute("ROLLBACK TO SAVEPOINT alta_al_ingresar_persona");
+                log.warn("Alta al ingresar: no se pudo vincular la persona del usuario {}: {}", nuevo, e.getMessage());
+            }
+            return nuevo;
+        });
+        log.info("Alta al ingresar: {} ({}) entró por primera vez y se creó su usuario {}.", cuenta.nombreCompleto(), cuenta.correo(), id);
+
+        return id;
+    }
+
+    /** La cuenta desde Graph; sin Graph, con lo que trae el token (nombre y correo). */
+    private CuentaEntra cuentaParaAlta(String objectId, String correo, String nombre) {
+        if (directorio.configurado()) {
+            try {
+                Map<String, Object> datos = directorio.cuenta(objectId);
+                if (datos != null && objectId.equals(String.valueOf(datos.get("id")))) {
+                    return CuentaEntra.desdeGraph(datos);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Alta al ingresar: no se pudo leer la cuenta {} en Microsoft Graph; se usan los datos del token: {}", correo, e.getMessage());
+            }
+        }
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("id", objectId);
+        datos.put("mail", correo);
+        datos.put("displayName", nombre);
+
+        return CuentaEntra.desdeGraph(datos);
     }
 
     /** Una cuenta en su propio punto de guardado: un error se anota y no detiene a las demás. */

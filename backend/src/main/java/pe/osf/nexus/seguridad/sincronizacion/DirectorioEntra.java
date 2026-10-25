@@ -15,6 +15,9 @@ public interface DirectorioEntra {
     /** Todas las cuentas del directorio (todas las páginas), cada una con su jefe en "manager". */
     List<Map<String, Object>> cuentas();
 
+    /** Una cuenta por su Object ID, con su jefe en "manager" (alta al primer ingreso). */
+    Map<String, Object> cuenta(String objectId);
+
     /** Object ID y nombre de los grupos de una cuenta, para traducirlos a roles. */
     List<String> grupos(String objectId);
 }

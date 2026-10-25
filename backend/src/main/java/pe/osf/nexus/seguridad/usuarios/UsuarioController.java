@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,8 +24,8 @@ import pe.osf.nexus.seguridad.usuarios.UsuarioConsultas.Opciones;
 import pe.osf.nexus.seguridad.usuarios.Usuarios.Datos;
 
 /**
- * Usuarios (seguridad.usuarios.*, los mismos permisos que UsuariosController de v1). La
- * sincronización con Microsoft va aparte. Los permisos directos (nuevo en v2) piden además
+ * Usuarios (seguridad.usuarios.*, los mismos permisos que UsuariosController de v1), sin alta
+ * manual: se crean al entrar por primera vez con Microsoft. La sincronización con Microsoft va aparte. Los permisos directos (nuevo en v2) piden además
  * seguridad.permisos.asignar.
  */
 @RestController
@@ -72,13 +71,6 @@ public class UsuarioController {
     @PreAuthorize("hasAuthority('seguridad.usuarios.ver-detalle')")
     public Detalle detalle(@PathVariable long id) {
         return consultas.detalle(id);
-    }
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('seguridad.usuarios.crear')")
-    public Map<String, Long> crear(@RequestBody Datos datos) {
-        return Map.of("id", usuarios.crear(datos));
     }
 
     @PutMapping("/{id}")

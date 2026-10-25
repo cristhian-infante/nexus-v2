@@ -80,34 +80,24 @@ class UsuarioTest extends PruebaIntegracion {
     }
 
     @Test
-    void creaElUsuarioConSuPersonaYSusRolesSinContrasena() throws Exception {
+    void nadieCreaUsuariosAManoYAlEditarseValidanCorreoDocumentoYRoles() throws Exception {
         String admin = usuarioCon(todoY(Privilegios.OTORGAR_A_USUARIOS));
-        long tecnico = rol("Técnico", "inventario.equipos.ver");
+        String correoDelAdmin = bd.queryForObject("SELECT email FROM users WHERE id = ?", String.class, ultimoUsuario());
+        long id = otroUsuario();
+        bd.update("INSERT INTO personas (tipo_documento, numero_documento, nombres, correo) VALUES ('DNI', '44556677', 'Luis', 'luis@osf.pe')");
 
-        enviar(admin, "POST", API, usuario(" Ana.Ruiz@OSF.pe ", "44556677", String.valueOf(tecnico))).andExpect(status().isCreated());
+        // Los usuarios se dan de alta al entrar con Microsoft (o con la sincronización): no hay alta manual
+        enviar(admin, "POST", API, usuario("ana.ruiz@osf.pe", null, "")).andExpect(status().isMethodNotAllowed());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM users WHERE email = 'ana.ruiz@osf.pe'", Integer.class)).isZero();
 
-        Map<String, Object> fila = bd.queryForMap("SELECT id, email, password, must_change_password, estado, persona_id FROM users WHERE email = 'ana.ruiz@osf.pe'");
-        assertThat(fila.get("password")).isNull();
-        assertThat(fila.get("must_change_password")).isEqualTo(false);
-        assertThat(fila.get("estado")).isEqualTo(true);
-        long id = (Long) fila.get("id");
-
-        mvc.perform(get(API + "/" + id).header("Authorization", admin))
-                .andExpect(jsonPath("$.correo").value("ana.ruiz@osf.pe"))
-                .andExpect(jsonPath("$.persona.numeroDocumento").value("44556677"))
-                .andExpect(jsonPath("$.persona.correo").value("ana.ruiz@osf.pe"))
-                .andExpect(jsonPath("$.roles[0].nombre").value("Técnico"))
-                .andExpect(jsonPath("$.permisos[0]").value("inventario.equipos.ver"))
-                .andExpect(jsonPath("$.creadoPor").value("Usuario de prueba 1"));
-
-        // Correo repetido (sin importar mayúsculas), documento de otra persona y nombres vacíos
-        enviar(admin, "POST", API, usuario("ANA.RUIZ@osf.pe", null, "").replace("\"nombres\":\"Ana\"", "\"nombres\":\"\""))
+        // Correo de otro usuario (sin importar mayúsculas), documento de otra persona y nombres vacíos
+        enviar(admin, "PUT", API + "/" + id, usuario(correoDelAdmin.toUpperCase(), null, "").replace("\"nombres\":\"Ana\"", "\"nombres\":\"\""))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.correo[0]").value("Ya existe un usuario con este correo."))
                 .andExpect(jsonPath("$.errors.nombres[0]").value("El nombre de la persona es obligatorio."));
-        enviar(admin, "POST", API, usuario("otra@osf.pe", "44556677", ""))
+        enviar(admin, "PUT", API + "/" + id, usuario("otra@osf.pe", "44556677", ""))
                 .andExpect(jsonPath("$.errors.numeroDocumento[0]").value("Ya hay otra persona con ese número de documento."));
-        enviar(admin, "POST", API, usuario("no-es-correo", null, "999999"))
+        enviar(admin, "PUT", API + "/" + id, usuario("no-es-correo", null, "999999"))
                 .andExpect(jsonPath("$.errors.correo[0]").value("El correo no es válido."))
                 .andExpect(jsonPath("$.errors.roles[0]").value("Alguno de los roles elegidos no existe."));
     }
@@ -243,6 +233,6 @@ class UsuarioTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.datos[0].microsoft").value(true))
                 .andExpect(jsonPath("$.porPagina").value(10));
         mvc.perform(get(API).header("Authorization", sinPermiso)).andExpect(status().isForbidden());
-        enviar(sinPermiso, "POST", API, usuario("x@osf.pe", null, "")).andExpect(status().isForbidden());
+        enviar(sinPermiso, "PUT", API + "/" + ultimoUsuario(), usuario("x@osf.pe", null, "")).andExpect(status().isForbidden());
     }
 }

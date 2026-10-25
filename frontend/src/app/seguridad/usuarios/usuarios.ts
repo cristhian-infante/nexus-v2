@@ -1,7 +1,7 @@
 import { PanelSincronizacionMicrosoft } from '../sincronizacion/sincronizar-microsoft';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -35,9 +35,6 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
         <div class="flex gap-2">
           @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
             <button hlmBtn variant="outline" (click)="alternarPapelera()">{{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}</button>
-          }
-          @if (puede('crear') && !verPapelera()) {
-            <button hlmBtn class="nx-fab" (click)="editando.set('nuevo')"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo usuario</span></button>
           }
         </div>
       </div>
@@ -148,14 +145,13 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
       }
     </div>
 
-    <nx-usuario-formulario [usuario]="editando()" (cerrado)="editando.set(null)" (guardado)="guardado($event)" />
+    <nx-usuario-formulario [usuario]="editando()" (cerrado)="editando.set(null)" (guardado)="guardado()" />
   `,
 })
 export class Usuarios implements OnInit {
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
-  private readonly router = inject(Router);
 
   readonly listado = new ListadoServidor<FilaUsuario>((busqueda, pagina) => this.http.get<Pagina<FilaUsuario>>(API_USUARIOS, { busqueda, pagina }));
   readonly papelera = new ListadoServidor<FilaPapeleraUsuario>((busqueda, pagina) =>
@@ -163,7 +159,7 @@ export class Usuarios implements OnInit {
   );
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);
-  readonly editando = signal<DetalleUsuario | 'nuevo' | null>(null);
+  readonly editando = signal<DetalleUsuario | null>(null);
 
   ngOnInit(): void {
     this.listado.cargar(1);
@@ -188,14 +184,9 @@ export class Usuarios implements OnInit {
     }
   }
 
-  async guardado(id: number): Promise<void> {
-    const eraNuevo = this.editando() === 'nuevo';
+  async guardado(): Promise<void> {
     this.editando.set(null);
-    if (eraNuevo && this.puede('ver-detalle')) {
-      await this.router.navigate(['/seguridad/usuarios', id]);
-    } else {
-      await this.listado.cargar();
-    }
+    await this.listado.cargar();
   }
 
   async cambiarEstado(u: FilaUsuario): Promise<void> {

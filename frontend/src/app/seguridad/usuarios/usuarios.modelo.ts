@@ -80,7 +80,7 @@ export interface OpcionesUsuario {
   permisos: Referencia[];
 }
 
-/** Lo que se envía al crear o editar. */
+/** Lo que se envía al editar. */
 export interface DatosUsuario {
   nombre: string;
   correo: string;

@@ -113,6 +113,16 @@ public class DirectorioGraph implements DirectorioEntra {
     }
 
     @Override
+    public Map<String, Object> cuenta(String objectId) {
+        URI url = UriComponentsBuilder.fromUriString(propiedades.graphUrl() + "/v1.0/users/{id}")
+                .queryParam("$select", CAMPOS)
+                .queryParam("$expand", JEFE)
+                .encode().buildAndExpand(objectId).toUri();
+
+        return pedir(url);
+    }
+
+    @Override
     public List<String> grupos(String objectId) {
         URI url = UriComponentsBuilder.fromUriString(propiedades.graphUrl() + "/v1.0/users/{id}/memberOf")
                 .queryParam("$select", "id,displayName")
