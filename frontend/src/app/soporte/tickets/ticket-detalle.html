@@ -167,49 +167,52 @@
         <!-- Conversación -->
         <section class="rounded-xl border bg-card p-4 shadow-xs">
           <h2 class="mb-2 text-sm font-semibold">Conversación</h2>
-          @for (elemento of conversacion(); track elemento.tipo + (elemento.tipo === 'mensaje' ? elemento.mensaje.id : elemento.evento.id)) {
-            @if (elemento.tipo === 'evento') {
-              <div class="flex justify-center py-1">
-                <span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-[11px] text-muted-foreground" [title]="fecha(elemento.evento.creadoEn)">
-                  <ng-icon [name]="iconosEvento[elemento.evento.campo] ?? 'lucideCircleDot'" size="12" class="shrink-0" />
-                  <span class="truncate"><span class="font-medium text-foreground/80">{{ elemento.evento.usuario }}</span> {{ textoEvento(elemento.evento) }}</span>
-                  <span class="shrink-0 opacity-70">· {{ hace(elemento.evento.creadoEn) }}</span>
-                </span>
-              </div>
-            } @else {
-              @let m = elemento.mensaje;
-              <div class="flex items-end gap-2" [class.flex-row-reverse]="m.esMio" [class]="elemento.continua ? 'mt-1' : 'mt-4'">
-                @if (elemento.continua) {
-                  <span class="w-8 shrink-0"></span>
-                } @else {
-                  <nx-avatar-ticket [nombre]="m.autor" [tono]="m.esInterno ? 'interno' : !m.esDeQuienReporto ? 'ti' : 'neutro'" />
-                }
-                <div class="flex max-w-[min(34rem,80%)] min-w-0 flex-col gap-1" [class]="m.esMio ? 'items-end' : 'items-start'">
-                  @if (!elemento.continua) {
-                    <div class="flex items-center gap-1.5 px-1 text-xs" [class.flex-row-reverse]="m.esMio">
-                      <span class="font-semibold">{{ m.esMio ? 'Tú' : m.autor }}</span>
-                      @if (!m.esDeQuienReporto && !m.esMio) {
-                        <span class="rounded bg-primary/10 px-1 py-px text-[9px] font-bold tracking-wide text-primary uppercase">TI</span>
-                      }
-                      @if (m.esInterno) {
-                        <span class="inline-flex items-center gap-0.5 font-medium text-amber-700 dark:text-amber-400"><ng-icon name="lucideLock" size="12" /> Nota interna</span>
-                      }
-                      <span class="text-muted-foreground" [title]="fecha(m.creadoEn)">{{ hace(m.creadoEn) }}</span>
-                    </div>
-                  }
-                  @if (m.cuerpo) {
-                    <div
-                      class="rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-line shadow-xs"
-                      [class]="m.esInterno ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100' : m.esMio ? 'bg-primary text-primary-foreground' : 'border bg-card'"
-                    >{{ m.cuerpo }}</div>
-                  }
-                  <nx-lista-adjuntos [ticketId]="t.id" [adjuntos]="m.adjuntos" />
+          <!-- Los mensajes se desplazan dentro de su caja (como un chat); la de escribir queda fija debajo -->
+          <div #mensajes class="-mx-2 max-h-[min(60vh,34rem)] overflow-y-auto overscroll-contain px-2">
+            @for (elemento of conversacion(); track elemento.tipo + (elemento.tipo === 'mensaje' ? elemento.mensaje.id : elemento.evento.id)) {
+              @if (elemento.tipo === 'evento') {
+                <div class="flex justify-center py-1">
+                  <span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-[11px] text-muted-foreground" [title]="fecha(elemento.evento.creadoEn)">
+                    <ng-icon [name]="iconosEvento[elemento.evento.campo] ?? 'lucideCircleDot'" size="12" class="shrink-0" />
+                    <span class="truncate"><span class="font-medium text-foreground/80">{{ elemento.evento.usuario }}</span> {{ textoEvento(elemento.evento) }}</span>
+                    <span class="shrink-0 opacity-70">· {{ hace(elemento.evento.creadoEn) }}</span>
+                  </span>
                 </div>
-              </div>
+              } @else {
+                @let m = elemento.mensaje;
+                <div class="flex items-end gap-2" [class.flex-row-reverse]="m.esMio" [class]="elemento.continua ? 'mt-1' : 'mt-4'">
+                  @if (elemento.continua) {
+                    <span class="w-8 shrink-0"></span>
+                  } @else {
+                    <nx-avatar-ticket [nombre]="m.autor" [tono]="m.esInterno ? 'interno' : !m.esDeQuienReporto ? 'ti' : 'neutro'" />
+                  }
+                  <div class="flex max-w-[min(34rem,80%)] min-w-0 flex-col gap-1" [class]="m.esMio ? 'items-end' : 'items-start'">
+                    @if (!elemento.continua) {
+                      <div class="flex items-center gap-1.5 px-1 text-xs" [class.flex-row-reverse]="m.esMio">
+                        <span class="font-semibold">{{ m.esMio ? 'Tú' : m.autor }}</span>
+                        @if (!m.esDeQuienReporto && !m.esMio) {
+                          <span class="rounded bg-primary/10 px-1 py-px text-[9px] font-bold tracking-wide text-primary uppercase">TI</span>
+                        }
+                        @if (m.esInterno) {
+                          <span class="inline-flex items-center gap-0.5 font-medium text-amber-700 dark:text-amber-400"><ng-icon name="lucideLock" size="12" /> Nota interna</span>
+                        }
+                        <span class="text-muted-foreground" [title]="fecha(m.creadoEn)">{{ hace(m.creadoEn) }}</span>
+                      </div>
+                    }
+                    @if (m.cuerpo) {
+                      <div
+                        class="rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-line shadow-xs"
+                        [class]="m.esInterno ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100' : m.esMio ? 'bg-primary text-primary-foreground' : 'border bg-card'"
+                      >{{ m.cuerpo }}</div>
+                    }
+                    <nx-lista-adjuntos [ticketId]="t.id" [adjuntos]="m.adjuntos" />
+                  </div>
+                </div>
+              }
+            } @empty {
+              <p class="py-6 text-center text-sm text-muted-foreground">Aún no hay mensajes en este ticket.</p>
             }
-          } @empty {
-            <p class="py-6 text-center text-sm text-muted-foreground">Aún no hay mensajes en este ticket.</p>
-          }
+          </div>
 
           <!-- Responder -->
           @if (puede()?.comentar) {

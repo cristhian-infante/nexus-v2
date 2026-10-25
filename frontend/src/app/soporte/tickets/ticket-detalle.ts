@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -188,6 +188,12 @@ export class TicketDetalle implements OnDestroy {
     return estado === 'esperando_usuario' ? 1 : PASOS.findIndex((p) => p.estado === estado);
   });
 
+  /** La caja con scroll de la conversación */
+  private readonly cajaMensajes = viewChild<ElementRef<HTMLElement>>('mensajes');
+  private readonly inyector = inject(Injector);
+  /** Quien envía su propio mensaje siempre lo ve: se baja al final aunque estuviera leyendo arriba */
+  private bajarAlFinal = false;
+
   readonly conversacion = computed<ElementoConversacion[]>(() => {
     const detalle = this.detalle();
     if (!detalle) {
@@ -248,6 +254,24 @@ export class TicketDetalle implements OnDestroy {
     effect(() => {
       this.id();
       untracked(() => this.cargar(true));
+    });
+
+    // Como un chat: al abrir baja al último mensaje; si llega uno nuevo, baja solo si ya estaba
+    // abajo (no interrumpe a quien subió a leer algo anterior)
+    let mensajesAntes = 0;
+    effect(() => {
+      const total = this.conversacion().length;
+      const caja = this.cajaMensajes()?.nativeElement;
+      if (!caja || total === mensajesAntes) {
+        return;
+      }
+      const estabaAbajo = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 120;
+      const esLaPrimeraCarga = mensajesAntes === 0;
+      mensajesAntes = total;
+      if (esLaPrimeraCarga || estabaAbajo || this.bajarAlFinal) {
+        this.bajarAlFinal = false;
+        afterNextRender(() => caja.scrollTo({ top: caja.scrollHeight, behavior: esLaPrimeraCarga ? 'instant' : 'smooth' }), { injector: this.inyector });
+      }
     });
   }
 
@@ -389,12 +413,14 @@ export class TicketDetalle implements OnDestroy {
     this.ocupado.set(true);
     this.erroresComentario.set({});
     try {
+      this.bajarAlFinal = true;
       this.aplicar(await this.http.post<DetalleTicket>(`${API_TICKETS}/${this.id()}/comentarios`, envio));
       this.cuerpo = '';
       this.adjuntos.set([]);
       // Sin aviso: el mensaje ya aparece en la conversación, como en un chat
       this.esInterno.set(false);
     } catch (error) {
+      this.bajarAlFinal = false;
       const errorApi = ErrorApi.desde(error);
       this.erroresComentario.set(errorApi.errores);
       avisos.error(errorApi);
