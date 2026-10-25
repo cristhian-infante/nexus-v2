@@ -65,6 +65,48 @@ class FlujoTicketTest extends BaseTickets {
     }
 
     @Test
+    void flujoCompletoAsignarIniciarConversarResolverYCerrarDejaConstanciaEnElEquipo() throws Exception {
+        long laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0007', 'ASIGNADO') RETURNING id", Long.class);
+        long ticket = ticketDe(reportante);
+        bd.update("UPDATE tickets SET equipo_id = ? WHERE id = ?", laptop, ticket);
+
+        // Nuevo: todavía no hay conversación, ni para quien reportó ni para TI
+        mvc.perform(get(API + "/" + ticket).header("Authorization", reportante)).andExpect(jsonPath("$.puede.comentar").value(false));
+        comentar(reportante, ticket, "{\"cuerpo\":\"¿Alguien lo ve?\"}").andExpect(status().isForbidden());
+
+        // El jefe lo asigna: sigue Nuevo hasta que el técnico inicia la atención
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("nuevo"));
+        accion(tecnico2, ticket, "tomar", "{}").andExpect(status().isForbidden());
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.puede.tomar").value(true))
+                .andExpect(jsonPath("$.puede.comentar").value(false));
+        accion(tecnico1, ticket, "tomar", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("en_progreso"))
+                .andExpect(jsonPath("$.puede.comentar").value(true))
+                .andExpect(jsonPath("$.puede.tomar").value(false));
+
+        // En atención: conversan
+        comentar(reportante, ticket, "{\"cuerpo\":\"Se apaga sola\"}").andExpect(status().isOk());
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"Voy a revisarla\"}").andExpect(status().isOk());
+
+        // Resuelto con el problema y la solución; quien reportó confirma y se cierra
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"problema\":\"Ventilador obstruido, se apagaba por temperatura\",\"solucion\":\"Limpieza interna y cambio de pasta térmica\"}")
+                .andExpect(status().isOk());
+        accion(reportante, ticket, "confirmar", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.ticket.estado").value("cerrado"));
+
+        // Queda en el historial de soporte del equipo
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0007/atenciones").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].codigo").value(org.hamcrest.Matchers.startsWith("TK-")))
+                .andExpect(jsonPath("$[0].estado").value("cerrado"))
+                .andExpect(jsonPath("$[0].problema").value("Ventilador obstruido, se apagaba por temperatura"))
+                .andExpect(jsonPath("$[0].solucion").value("Limpieza interna y cambio de pasta térmica"))
+                .andExpect(jsonPath("$[0].tecnico").value("Usuario de prueba 2"));
+    }
+
+    @Test
     void tomarAsignaYPasaAEnProgresoSoloSiNadieLoTiene() throws Exception {
         long ticket = ticketDe(reportante);
 
@@ -92,9 +134,18 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.errors.estado[0]").value("El ticket lo cierra quien lo reportó al confirmar la solución. Márcalo como Resuelto."));
         gestionar(tecnico1, ticket, "{\"estado\":\"volando\"}").andExpect(status().isUnprocessableContent());
 
-        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"solucion\":\"Se cambió la batería\"}").andExpect(status().isOk())
+        // Resolver pide también cuál fue el problema: queda como constancia de la atención
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"solucion\":\"Se cambió la batería\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.problema[0]").value("Describe cuál fue el problema: queda como constancia de la atención."));
+
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"problema\":\"Batería hinchada\",\"solucion\":\"Se cambió la batería\"}")
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ticket.estado").value("resuelto"))
+                .andExpect(jsonPath("$.ticket.problema").value("Batería hinchada"))
                 .andExpect(jsonPath("$.ticket.cierreAutomaticoEn").isString());
+        assertThat(bd.queryForMap("SELECT problema, solucion, tecnico_id FROM ticket_atenciones WHERE ticket_id = ?", ticket))
+                .containsEntry("problema", "Batería hinchada").containsEntry("solucion", "Se cambió la batería")
+                .containsEntry("tecnico_id", id(tecnico1));
         var fila = bd.queryForMap("SELECT resuelto_at, primera_respuesta_at, pausado_desde FROM tickets WHERE id = ?", ticket);
         assertThat(fila.get("resuelto_at")).isNotNull();
         assertThat(fila.get("primera_respuesta_at")).as("resolver cuenta como primera respuesta").isNotNull();
@@ -209,7 +260,7 @@ class FlujoTicketTest extends BaseTickets {
     void quienReportoConfirmaOReabreConMotivo() throws Exception {
         long ticket = ticketDe(reportante);
         accion(tecnico1, ticket, "tomar", "{}");
-        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"solucion\":\"Se cambió la batería\"}");
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"problema\":\"Batería hinchada\",\"solucion\":\"Se cambió la batería\"}");
 
         // Resuelto: quien reportó ya no comenta; confirma o reabre
         comentar(reportante, ticket, "{\"cuerpo\":\"Gracias\"}").andExpect(status().isForbidden());
@@ -224,7 +275,10 @@ class FlujoTicketTest extends BaseTickets {
         assertThat(bd.queryForObject("SELECT resuelto_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket)).isNull();
         assertThat(avisos(tecnico1, "reabierto")).isEqualTo(1);
 
-        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\"}").andExpect(status().isOk());
+        // Cada resolución es una atención nueva, con su propio problema y solución
+        gestionar(tecnico1, ticket, "{\"estado\":\"resuelto\",\"problema\":\"Cargador dañado\",\"solucion\":\"Se cambió el cargador\"}")
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM ticket_atenciones WHERE ticket_id = ?", Integer.class, ticket)).isEqualTo(2);
         accion(reportante, ticket, "confirmar", "{}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.ticket.estado").value("cerrado"))
                 .andExpect(jsonPath("$.puede.reabrir").value(true));

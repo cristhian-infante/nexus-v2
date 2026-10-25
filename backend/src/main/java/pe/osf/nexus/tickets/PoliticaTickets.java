@@ -8,6 +8,9 @@ import org.springframework.security.access.AccessDeniedException;
  * Quién hace qué con un ticket (TicketPolicy de v1). Los permisos dependen del ticket (quién lo
  * reportó, a quién está asignado), por eso no bastan las anotaciones del controlador.
  *
+ * - Flujo: Nuevo → un técnico lo toma (o el asignado inicia la atención) → En atención, con la
+ *   conversación abierta → Resuelto, con el problema y la solución → quien reportó confirma y se
+ *   cierra (o lo reabre).
  * - Quien reporta ve y comenta los suyos; cuando está resuelto, confirma o lo reabre.
  * - TI (ver-todos) abre cualquiera, pero abrir no es gestionar.
  * - Gestionar (estado, prioridad, solución, notas internas) es de quien lo tiene asignado
@@ -35,9 +38,16 @@ public final class PoliticaTickets {
         return quien.puede(Quien.REPARTIR) || (quien.puede(Quien.ATENDER) && Long.valueOf(quien.id()).equals(ticket.asignadoId));
     }
 
-    /** Un técnico toma un ticket que aún nadie atiende. */
+    /**
+     * Un técnico toma un ticket que aún nadie atiende, o el que le asignaron y todavía no empezó
+     * (Nuevo): al tomarlo pasa a En atención y se abre la conversación.
+     */
     static boolean tomar(Quien quien, FichaTicket ticket) {
-        return quien.puede(Quien.ATENDER) && ticket.asignadoId == null && ticket.estado.esActivo();
+        if (!quien.puede(Quien.ATENDER) || !ticket.estado.esActivo()) {
+            return false;
+        }
+
+        return ticket.asignadoId == null || (ticket.asignadoId == quien.id() && ticket.estado == EstadoTicket.NUEVO);
     }
 
     static boolean asignar(Quien quien, FichaTicket ticket) {
@@ -54,11 +64,11 @@ public final class PoliticaTickets {
     }
 
     /**
-     * Nadie comenta un ticket cerrado; en uno resuelto, quien reportó ya no comenta: confirma o
-     * reabre con el motivo.
+     * La conversación se abre cuando un técnico toma el ticket (deja de estar Nuevo). Nadie comenta
+     * un ticket cerrado; en uno resuelto, quien reportó ya no comenta: confirma o reabre con el motivo.
      */
     static boolean comentar(Quien quien, FichaTicket ticket) {
-        if (ticket.estado == EstadoTicket.CERRADO) {
+        if (ticket.estado == EstadoTicket.NUEVO || ticket.estado == EstadoTicket.CERRADO) {
             return false;
         }
         if (gestionar(quien, ticket)) {

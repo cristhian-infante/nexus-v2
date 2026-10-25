@@ -44,9 +44,10 @@
               }
             </select>
           </div>
-        } @else if (puede()?.tomar) {
-          <button hlmBtn class="w-full shrink-0 shadow-sm md:w-auto" [disabled]="ocupado()" (click)="tomar()">
-            <ng-icon name="lucideHand" size="16" class="mr-1.5" /> Tomar ticket
+        }
+        @if (puede()?.tomar) {
+          <button hlmBtn class="w-full shrink-0 shadow-sm md:w-auto md:self-end" [disabled]="ocupado()" (click)="tomar()">
+            <ng-icon name="lucideHand" size="16" class="mr-1.5" /> {{ textoTomar() }}
           </button>
         }
       </div>
@@ -90,7 +91,7 @@
             <p class="font-semibold">{{ puede()?.confirmar ? '¿Se solucionó tu problema?' : 'Este ticket está cerrado' }}</p>
             <p class="text-sm text-muted-foreground">
               @if (puede()?.confirmar) {
-                TI lo marcó como resuelto. Confírmalo para cerrarlo, o cuéntanos qué sigue fallando.
+                TI solucionó tu problema. Si todo funciona, cierra el ticket; si no, cuéntanos qué sigue fallando.
               } @else if (t.cerradoPorSilencio) {
                 Se cerró automáticamente porque no se confirmó a tiempo. Si el problema sigue, reábrelo y seguimos en este mismo hilo.
               } @else {
@@ -110,7 +111,7 @@
           }
           @if (puede()?.confirmar) {
             <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="ocupado()" (click)="confirmar()">
-              <ng-icon name="lucideCircleCheckBig" size="16" class="mr-1.5" /> Sí, quedó solucionado
+              <ng-icon name="lucideCircleCheckBig" size="16" class="mr-1.5" /> Sí, cerrar ticket
             </button>
           }
         </div>
@@ -123,12 +124,23 @@
         @if (t.solucion) {
           <div class="rounded-xl border border-emerald-300 bg-card shadow-xs dark:border-emerald-900">
             <div class="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400">
-              <ng-icon name="lucideCircleCheckBig" size="16" /> Solución aplicada
+              <ng-icon name="lucideCircleCheckBig" size="16" /> Atención realizada
               @if (t.asignado) {
                 <span class="font-normal text-muted-foreground">· por {{ t.asignado }}</span>
               }
             </div>
-            <p class="px-4 py-3 text-sm leading-relaxed whitespace-pre-line">{{ t.solucion }}</p>
+            <div class="space-y-3 px-4 py-3 text-sm leading-relaxed">
+              @if (t.problema) {
+                <div>
+                  <p class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Problema</p>
+                  <p class="whitespace-pre-line">{{ t.problema }}</p>
+                </div>
+              }
+              <div>
+                <p class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Solución</p>
+                <p class="whitespace-pre-line">{{ t.solucion }}</p>
+              </div>
+            </div>
           </div>
         }
 
@@ -228,6 +240,19 @@
                 </button>
               </div>
             </form>
+          } @else if (t.estado === 'nuevo') {
+            <div class="mt-5 flex flex-col items-center gap-3 border-t pt-4 text-center">
+              <p class="text-sm text-muted-foreground">
+                @if (puede()?.tomar) {
+                  La conversación se abre cuando inicias la atención del ticket.
+                } @else {
+                  La conversación se abre cuando un técnico toma el ticket.
+                }
+              </p>
+              @if (puede()?.tomar) {
+                <button hlmBtn [disabled]="ocupado()" (click)="tomar()"><ng-icon name="lucideHand" size="16" class="mr-1.5" /> {{ textoTomar() }}</button>
+              }
+            </div>
           } @else if (t.estado === 'cerrado') {
             <p class="mt-5 border-t pt-4 text-center text-sm text-muted-foreground">El ticket está cerrado: ya no recibe mensajes.</p>
           }
@@ -333,6 +358,15 @@
                   <p class="text-sm text-destructive">{{ erroresGestion()['equipoId'] }}</p>
                 }
               </div>
+              @if (pideProblema()) {
+                <div class="grid gap-1.5">
+                  <label hlmLabel for="problema" class="text-xs">¿Cuál fue el problema?</label>
+                  <textarea hlmTextarea id="problema" name="problema" rows="3" maxlength="10000" class="w-full text-sm" placeholder="Lo que encontraste al revisar: la causa del problema." [(ngModel)]="problema"></textarea>
+                  @if (erroresGestion()['problema']) {
+                    <p class="text-sm text-destructive">{{ erroresGestion()['problema'] }}</p>
+                  }
+                </div>
+              }
               @if (pideSolucion()) {
                 <div class="grid gap-1.5">
                   <label hlmLabel for="solucion" class="text-xs">Solución aplicada</label>
@@ -341,6 +375,15 @@
                     <p class="text-sm text-destructive">{{ erroresGestion()['solucion'] }}</p>
                   }
                 </div>
+              }
+              @if (pideProblema()) {
+                <p class="text-xs text-muted-foreground">
+                  @if (equipo(); as e) {
+                    El problema y la solución quedan como constancia en el historial de <span class="font-mono font-medium text-foreground">{{ e.etiqueta }}</span>.
+                  } @else {
+                    Sin equipo relacionado, la atención no queda en el historial de ningún equipo.
+                  }
+                </p>
               }
               <button hlmBtn type="submit" class="w-full" [disabled]="ocupado()">Guardar cambios</button>
             </form>

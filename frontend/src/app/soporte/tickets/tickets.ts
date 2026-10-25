@@ -174,9 +174,13 @@ const ACTUALIZAR_CADA_MS = 60_000;
                       [attr.aria-label]="'Responsable de ' + t.codigo"
                       (change)="asignar(t, $any($event.target).value)"
                     >
-                      <option value="">Sin asignar</option>
+                      <!-- [selected] en cada opción: el [value] del select llega antes de que existan las opciones del @for -->
+                      <option value="" [selected]="!t.asignadoId">Sin asignar</option>
+                      @if (t.asignadoId && !esTecnico(t.asignadoId)) {
+                        <option [value]="t.asignadoId" selected>{{ t.asignado }}</option>
+                      }
                       @for (tecnico of tecnicos(); track tecnico.id) {
-                        <option [value]="tecnico.id">{{ tecnico.name }}</option>
+                        <option [value]="tecnico.id" [selected]="tecnico.id === t.asignadoId">{{ tecnico.name }}</option>
                       }
                     </select>
                   } @else {
@@ -344,6 +348,11 @@ export class Tickets implements OnInit, OnDestroy {
   elegir(tarjeta: TarjetaBandeja | null): void {
     this.vista.set(tarjeta?.vista ?? null);
     this.estados.set(tarjeta ? [...tarjeta.estados] : []);
+  }
+
+  /** El responsable está entre los técnicos que se pueden elegir (si no, se muestra igual en el select) */
+  esTecnico(id: number): boolean {
+    return this.tecnicos().some((tecnico) => tecnico.id === id);
   }
 
   async asignar(ticket: TicketResumen, valor: string): Promise<void> {

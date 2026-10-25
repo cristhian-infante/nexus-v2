@@ -143,6 +143,7 @@ export class TicketDetalle implements OnDestroy {
   // Gestión (se reinicia cuando el ticket cambia de estado, prioridad o equipo)
   readonly estadoElegido = signal<EstadoTicket>('nuevo');
   prioridadElegida = 'media';
+  problema = '';
   solucion = '';
   readonly equipo = signal<EquipoElegible | null>(null);
   readonly busquedaEquipo = signal('');
@@ -176,6 +177,10 @@ export class TicketDetalle implements OnDestroy {
   /** El técnico llega hasta "Resuelto"; cerrar es de quien reportó (o de quien reparte) */
   readonly opcionesEstado = computed(() => ESTADOS.filter((e) => e.valor !== 'cerrado' || this.puede()?.cerrar || this.ticket()?.estado === 'cerrado'));
   readonly pideSolucion = computed(() => this.estadoElegido() === 'resuelto' || this.estadoElegido() === 'cerrado' || !!this.ticket()?.solucion);
+  /** Al marcarlo Resuelto se describe también cuál fue el problema: queda como constancia en el equipo */
+  readonly pideProblema = computed(() => this.estadoElegido() === 'resuelto' && this.ticket()?.estado !== 'resuelto');
+  /** El técnico asignado "inicia la atención"; los demás "toman" el ticket */
+  readonly textoTomar = computed(() => (this.ticket()?.asignadoId && this.ticket()?.asignadoId === this.sesion.usuario()?.id ? 'Iniciar atención' : 'Tomar ticket'));
 
   readonly indicePaso = computed(() => {
     const estado = this.ticket()?.estado;
@@ -316,6 +321,9 @@ export class TicketDetalle implements OnDestroy {
       return;
     }
     const cambios: Record<string, unknown> = { estado: this.estadoElegido(), prioridad: this.prioridadElegida, solucion: this.solucion };
+    if (this.pideProblema()) {
+      cambios['problema'] = this.problema;
+    }
     if ((this.equipo()?.id ?? null) !== (t.equipo?.id ?? null)) {
       cambios['equipoId'] = this.equipo()?.id ?? null;
     }
@@ -449,6 +457,7 @@ export class TicketDetalle implements OnDestroy {
       this.claveGestion = clave;
       this.estadoElegido.set(t.estado);
       this.prioridadElegida = t.prioridad;
+      this.problema = '';
       this.solucion = t.solucion ?? '';
       this.equipo.set(t.equipo ? { id: t.equipo.id, etiqueta: t.equipo.etiqueta, descripcion: [t.equipo.tipo, t.equipo.modelo].filter(Boolean).join(' · ') } : null);
     }

@@ -39,6 +39,7 @@ import {
   lucideUserPlus,
   lucideUserRound,
   lucideLayers,
+  lucideWrench,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -53,10 +54,11 @@ import { AdquisicionEquipo } from './adquisicion-equipo';
 import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
+import { SoporteEquipo } from './soporte-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
 
-type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'historial';
+type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'historial';
 
 /** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
 const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'EN_MANTENIMIENTO', 'EN_REPARACION'];
@@ -64,7 +66,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -102,6 +104,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
       lucideUndo2,
       lucideUserPlus,
       lucideUserRound,
+      lucideWrench,
     }),
   ],
   templateUrl: './equipo-detalle.html',
@@ -132,6 +135,7 @@ export class EquipoDetalle implements OnInit {
     { id: 'software', titulo: 'Software y configuración', icono: 'lucideLayers' },
     { id: 'evidencias', titulo: 'Evidencias', icono: 'lucideCamera' },
     { id: 'compra', titulo: 'Compra y licencias', icono: 'lucideReceipt' },
+    { id: 'soporte', titulo: 'Soporte', icono: 'lucideWrench' },
     { id: 'historial', titulo: 'Historial', icono: 'lucideHistory' },
   ];
   readonly pestana = signal<Pestana>('resumen');

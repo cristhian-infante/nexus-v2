@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.tickets.EstadoTicket;
+import pe.osf.nexus.tickets.GrupoTicket;
 
 /**
  * Listado de equipos con la búsqueda y los filtros de v1 (EquipoService::buildIndexQuery). Se
@@ -56,6 +58,41 @@ public class EquipoConsultas {
                      ORDER BY a.fecha_asignacion DESC, a.id DESC
                      LIMIT 1) actual ON true
             """;
+
+    /** Una atención de soporte del equipo: el problema que tuvo, la solución aplicada, el ticket y quién la hizo. */
+    public record Atencion(long ticketId, String codigo, String titulo, String estado, String estadoEtiqueta, String problema,
+                           String solucion, String tecnico, LocalDateTime fecha) {
+    }
+
+    /**
+     * Historial de soporte del equipo, de lo más reciente a lo más antiguo: cada resolución de un
+     * ticket (ticket_atenciones). Los tickets resueltos antes de existir esa constancia (también los de
+     * v1) se muestran con su título como problema y la solución que guardaron.
+     */
+    public List<Atencion> atenciones(String etiqueta) {
+        return bd.query("""
+                SELECT t.id, t.grupo, t.numero, t.titulo, t.estado, COALESCE(a.problema, t.titulo) AS problema,
+                       COALESCE(a.solucion, t.solucion) AS solucion, u.name AS tecnico, COALESCE(a.created_at, t.resuelto_at) AS fecha
+                  FROM equipos e
+                  JOIN (SELECT at.ticket_id, at.equipo_id, at.problema, at.solucion, at.tecnico_id, at.created_at
+                          FROM ticket_atenciones at
+                        UNION ALL
+                        SELECT tk.id, tk.equipo_id, NULL, NULL, tk.asignado_id, NULL
+                          FROM tickets tk
+                         WHERE tk.estado IN ('resuelto', 'cerrado') AND tk.solucion IS NOT NULL
+                           AND NOT EXISTS (SELECT 1 FROM ticket_atenciones x WHERE x.ticket_id = tk.id)) a ON a.equipo_id = e.id
+                  JOIN tickets t ON t.id = a.ticket_id
+                  LEFT JOIN users u ON u.id = a.tecnico_id
+                 WHERE e.etiqueta = :etiqueta
+                 ORDER BY fecha DESC NULLS LAST, t.id DESC
+                """, new MapSqlParameterSource("etiqueta", etiqueta), (r, n) -> {
+            var estado = EstadoTicket.de(r.getString("estado"));
+            return new Atencion(r.getLong("id"), GrupoTicket.de(r.getString("grupo")).codigo(r.getInt("numero")), r.getString("titulo"),
+                    r.getString("estado"), estado == null ? r.getString("estado") : estado.etiqueta(), r.getString("problema"),
+                    r.getString("solucion"), r.getString("tecnico"),
+                    r.getTimestamp("fecha") == null ? null : r.getTimestamp("fecha").toLocalDateTime());
+        });
+    }
 
     public Pagina<FilaEquipo> listar(Filtros filtros, int pagina) {
         var parametros = new MapSqlParameterSource();

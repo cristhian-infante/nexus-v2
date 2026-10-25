@@ -51,7 +51,7 @@ public class NotificadorTickets {
             Map.entry("respuesta", new Tipo("Nueva respuesta", "message-square", true)),
             Map.entry("nota_interna", new Tipo("Nueva nota interna", "lock", false)),
             Map.entry("esperando", new Tipo("TI necesita tu respuesta", "message-circle-question", true)),
-            Map.entry("resuelto", new Tipo("Tu ticket fue resuelto", "circle-check", true)),
+            Map.entry("resuelto", new Tipo("Tu problema fue solucionado", "circle-check", true)),
             Map.entry("confirmado", new Tipo("Solución confirmada", "circle-check", false)),
             Map.entry("reabierto", new Tipo("Ticket reabierto", "rotate-ccw", true)),
             Map.entry("recordatorio", new Tipo("¿Se solucionó tu problema?", "bell-ring", true)),
@@ -160,7 +160,7 @@ public class NotificadorTickets {
             case "respuesta" -> quien + " respondió en el ticket " + codigo + ".";
             case "nota_interna" -> quien + " agregó una nota interna en " + codigo + ".";
             case "esperando" -> quien + " necesita más información para continuar con tu ticket " + codigo + ".";
-            case "resuelto" -> quien + " marcó tu ticket " + codigo + " como resuelto. Confírmalo o, si sigue fallando, reábrelo.";
+            case "resuelto" -> quien + " solucionó tu ticket " + codigo + ". Si todo funciona, ciérralo; si sigue fallando, reábrelo.";
             case "confirmado" -> quien + " confirmó que el ticket " + codigo + " quedó solucionado.";
             case "reabierto" -> quien + " reabrió el ticket " + codigo + ": el problema sigue.";
             case "recordatorio" -> "Tu ticket " + codigo + " está resuelto y espera tu confirmación. Si no respondes, se cerrará automáticamente.";

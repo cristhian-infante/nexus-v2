@@ -176,6 +176,14 @@ public class EquipoController {
         return servicio.detalle(etiqueta);
     }
 
+    /** Historial de soporte: los problemas que tuvo el equipo y cómo se solucionaron (tickets resueltos). */
+    @GetMapping("/{etiqueta}/atenciones")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    @Transactional(readOnly = true)
+    public List<EquipoConsultas.Atencion> atenciones(@PathVariable String etiqueta) {
+        return consultas.atenciones(etiqueta);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('inventario.equipos.crear')")

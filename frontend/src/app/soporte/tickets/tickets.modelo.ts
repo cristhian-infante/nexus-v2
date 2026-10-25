@@ -89,6 +89,8 @@ export interface TicketDetalleDatos {
   creadoEn: string;
   actualizadoEn: string;
   descripcion: string;
+  /** Cuál fue el problema, según el técnico al resolver (la última atención) */
+  problema: string | null;
   solucion: string | null;
   moduloSiga: string | null;
   actualizacionSiga: string | null;

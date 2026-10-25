@@ -69,7 +69,7 @@ public class TicketConsultas {
     public record Ticket(long id, String codigo, String titulo, String grupo, String grupoEtiqueta, String estado, String estadoEtiqueta,
                          String prioridad, String prioridadEtiqueta, String categoria, String categoriaIcono, String creador, String creadorCorreo,
                          String asignado, Long asignadoId, String sede, LocalDateTime creadoEn, LocalDateTime actualizadoEn, String descripcion,
-                         String solucion, String moduloSiga, String actualizacionSiga, String aplicacion, Equipo equipo, LocalDateTime resueltoEn,
+                         String problema, String solucion, String moduloSiga, String actualizacionSiga, String aplicacion, Equipo equipo, LocalDateTime resueltoEn,
                          LocalDateTime cerradoEn, boolean cerradoPorSilencio, LocalDateTime cierreAutomaticoEn, Sla.Estado sla,
                          List<Adjunto> adjuntos) {
     }
@@ -263,7 +263,8 @@ public class TicketConsultas {
         Ticket ticket = bd.queryForObject("""
                 SELECT c.nombre AS categoria, c.icono, cr.name AS creador, cr.email AS creador_correo, a.name AS asignado, s.nombre AS sede,
                        t.descripcion, ms.nombre AS modulo_siga, t.actualizacion_siga, ai.nombre AS aplicacion,
-                       e.id AS equipo_id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo
+                       e.id AS equipo_id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo,
+                       (SELECT at.problema FROM ticket_atenciones at WHERE at.ticket_id = t.id ORDER BY at.id DESC LIMIT 1) AS problema
                   FROM tickets t
                   LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
                   LEFT JOIN users cr ON cr.id = t.creador_id
@@ -279,7 +280,8 @@ public class TicketConsultas {
                 """, parametros, (r, n) -> new Ticket(ficha.id, ficha.codigo(), ficha.titulo, ficha.grupo.valor(), ficha.grupo.etiqueta(),
                 ficha.estado.valor(), ficha.estado.etiqueta(), ficha.prioridad.valor(), ficha.prioridad.etiqueta(), r.getString("categoria"),
                 r.getString("icono"), r.getString("creador"), r.getString("creador_correo"), r.getString("asignado"), ficha.asignadoId,
-                r.getString("sede"), ficha.creadoEn, ficha.actualizadoEn, r.getString("descripcion"), ficha.solucion, r.getString("modulo_siga"),
+                r.getString("sede"), ficha.creadoEn, ficha.actualizadoEn, r.getString("descripcion"), r.getString("problema"), ficha.solucion,
+                r.getString("modulo_siga"),
                 etiquetaActualizacion(r.getString("actualizacion_siga")), r.getString("aplicacion"),
                 r.getObject("equipo_id") == null ? null : new Equipo(r.getLong("equipo_id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("modelo")),
                 ficha.resueltoAt, ficha.cerradoAt, ficha.cerradoPorSilencio, configuracion.cierreAutomatico(ficha), Sla.estado(ficha, ahora),

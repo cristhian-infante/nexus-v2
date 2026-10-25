@@ -184,6 +184,10 @@ public class Tickets {
         if (solucion.length() > 10000) {
             errores.put("solucion", "La solución no debe tener más de 10000 caracteres.");
         }
+        String problema = datos.get("problema") == null ? "" : String.valueOf(datos.get("problema")).trim();
+        if (problema.length() > 10000) {
+            errores.put("problema", "El problema no debe tener más de 10000 caracteres.");
+        }
         boolean cambiaAsignado = datos.containsKey("asignadoId");
         Long asignadoId = numero(datos, "asignadoId", errores);
         if (asignadoId != null && !fichas.esTecnicoActivo(asignadoId)) {
@@ -212,6 +216,20 @@ public class Tickets {
         if ((nuevoEstado == EstadoTicket.RESUELTO || nuevoEstado == EstadoTicket.CERRADO) && sinSolucion) {
             throw new ErrorDeValidacion("solucion", "Registra la solución aplicada para marcar el ticket como resuelto.");
         }
+        // Cada resolución deja constancia de cuál fue el problema y qué se hizo (historial del equipo)
+        boolean seResuelve = nuevoEstado == EstadoTicket.RESUELTO && ticket.estado != EstadoTicket.RESUELTO;
+        if (seResuelve) {
+            var faltan = new LinkedHashMap<String, String>();
+            if (problema.isEmpty()) {
+                faltan.put("problema", "Describe cuál fue el problema: queda como constancia de la atención.");
+            }
+            if (solucion.isEmpty()) {
+                faltan.put("solucion", "Describe la solución que aplicaste en esta atención.");
+            }
+            if (!faltan.isEmpty()) {
+                throw new ErrorDeValidacion(faltan);
+            }
+        }
 
         if (!solucion.isEmpty() && !solucion.equals(ticket.solucion)) {
             fichas.registrar(id, quien.id(), "solucion", null, ticket.solucion == null || ticket.solucion.isBlank() ? "Registrada" : "Actualizada", ahora);
@@ -232,6 +250,12 @@ public class Tickets {
         }
         cambiarEstado(ticket, nuevoEstado, quien.id(), ahora);
         fichas.guardar(ticket, ahora);
+        if (seResuelve) {
+            bd.update("""
+                    INSERT INTO ticket_atenciones (ticket_id, equipo_id, problema, solucion, tecnico_id, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, id, ticket.equipoId, problema, solucion, quien.id(), ahora);
+        }
 
         if (ticket.asignadoId != null && !ticket.asignadoId.equals(asignadoAntes)) {
             notificador.asignado(ticket, quien);
@@ -268,7 +292,10 @@ public class Tickets {
         }
     }
 
-    /** El técnico toma un ticket sin asignar y empieza a atenderlo. */
+    /**
+     * El técnico toma un ticket sin asignar, o el asignado inicia su atención: pasa a En atención
+     * y se abre la conversación.
+     */
     @Transactional
     public void tomar(long id) {
         Quien quien = Quien.actual();
