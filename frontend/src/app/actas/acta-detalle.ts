@@ -181,7 +181,11 @@ export class ActaDetalle {
       hechos.push({
         etiqueta: 'Precio de venta',
         valor: formatoMoneda(acta.precioVenta, acta.monedaVenta ?? 'PEN'),
-        detalle: cuotas ? `En ${cuotas} ${cuotas === 1 ? 'cuota' : 'cuotas'} por planilla` : undefined,
+        detalle: acta.snapshot?.venta?.modalidad === 'ABONO'
+          ? 'Abono en cuenta'
+          : cuotas
+            ? `En ${cuotas} ${cuotas === 1 ? 'cuota' : 'cuotas'} por planilla`
+            : undefined,
         aviso: true,
       });
     } else if (acta.tipo === 'DEVOLUCION') {
@@ -221,6 +225,8 @@ export class ActaDetalle {
     return checklist ? CLAVES_CHECKLIST.filter((clave) => checklist[clave]).length : 0;
   });
 
+  /** Venta pagada por abono en cuenta (sin cuotas ni autorización de descuento) */
+  readonly esAbono = computed(() => this.acta()?.snapshot?.venta?.modalidad === 'ABONO');
   readonly totalCronograma = computed(() => (this.acta()?.cronograma ?? []).reduce((total, cuota) => total + Number(cuota.monto), 0));
 
   /** Línea de tiempo (ActaTimeline de v1) */

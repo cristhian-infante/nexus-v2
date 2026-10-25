@@ -201,6 +201,49 @@ class AsignacionYActaTest extends PruebaIntegracion {
     }
 
     @Test
+    void laVentaPorAbonoNoLlevaCuotasYGuardaLaModalidadLaMonedaYLosDatosDelFormato() throws Exception {
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"personaId":%d,"modalidad":"ABONO","moneda":"USD","precio":127.44,"estadoEquipo":"Usada",
+                                 "numero":"987654321","imei":"356789012345678","accesorios":"Cargador"}""".formatted(ana)))
+                .andExpect(status().isCreated());
+
+        var acta = bd.queryForMap("SELECT moneda_venta, cronograma_venta::text AS cronograma, snapshot_datos::jsonb -> 'venta' ->> 'modalidad' AS modalidad, "
+                + "snapshot_datos::jsonb -> 'venta' ->> 'imei' AS imei FROM actas WHERE codigo_documento = 'OSFVEN0001'");
+        assertThat(acta).containsEntry("moneda_venta", "USD").containsEntry("modalidad", "ABONO").containsEntry("imei", "356789012345678");
+        assertThat(acta.get("cronograma")).isNull();
+        assertThat(bd.queryForObject("SELECT moneda_reposicion FROM asignaciones WHERE equipo_id = ?", String.class, laptop)).isEqualTo("USD");
+    }
+
+    @Test
+    void laVentaPorPlanillaValidaLasCuotasYSinMesEmpiezaPorElCierreDel22() throws Exception {
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":%d,\"modalidad\":\"PLANILLA\",\"precio\":1000,\"cuotas\":25}".formatted(ana)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.cuotas[0]").value("Las cuotas deben estar entre 1 y 24."));
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":%d,\"modalidad\":\"OTRA\",\"moneda\":\"EUR\",\"precio\":1000,\"cuotas\":2}".formatted(ana)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.modalidad").exists())
+                .andExpect(jsonPath("$.errors.moneda").exists());
+
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":%d,\"precio\":1000,\"cuotas\":2}".formatted(ana)))
+                .andExpect(status().isCreated());
+        String primerPeriodo = bd.queryForObject("SELECT cronograma_venta::jsonb -> 0 ->> 'periodo' FROM actas WHERE codigo_documento = 'OSFVEN0001'", String.class);
+        assertThat(primerPeriodo).isEqualTo(pe.osf.nexus.inventario.ventas.Ventas.inicioAutomatico(java.time.LocalDate.now()).toString());
+        assertThat(bd.queryForObject("SELECT snapshot_datos::jsonb -> 'venta' ->> 'ciudad' FROM actas WHERE codigo_documento = 'OSFVEN0001'", String.class))
+                .isEqualTo("Lima");
+    }
+
+    @Test
+    void elPrimerDescuentoAutomaticoRespetaElCierreDeLaPlanillaEl22() {
+        assertThat(pe.osf.nexus.inventario.ventas.Ventas.inicioAutomatico(java.time.LocalDate.of(2026, 10, 21))).hasToString("2026-10");
+        assertThat(pe.osf.nexus.inventario.ventas.Ventas.inicioAutomatico(java.time.LocalDate.of(2026, 10, 22))).hasToString("2026-11");
+        assertThat(pe.osf.nexus.inventario.ventas.Ventas.inicioAutomatico(java.time.LocalDate.of(2026, 12, 25))).hasToString("2027-01");
+    }
+
+    @Test
     void anularUnaVentaDevuelveElEquipoADisponible() throws Exception {
         mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"personaId\":%d,\"precio\":500,\"cuotas\":1,\"mesInicio\":\"2026-11\"}".formatted(ana)));

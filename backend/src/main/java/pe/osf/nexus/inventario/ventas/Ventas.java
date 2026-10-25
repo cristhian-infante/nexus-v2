@@ -2,12 +2,15 @@ package pe.osf.nexus.inventario.ventas;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -19,21 +22,43 @@ import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 
 /**
- * Venta de un equipo a un colaborador (VentaService de v1, formato OSFC-TI-FT-06): DISPONIBLE →
- * RESERVADO con el acta de venta pendiente → el comprador firma → INACTIVO. La venta es una
- * asignación de tipo VENTA, así el acta sigue el mismo flujo que las demás.
+ * Venta de un equipo a un colaborador: DISPONIBLE → RESERVADO con el acta de venta pendiente → el
+ * comprador firma → INACTIVO. La venta es una asignación de tipo VENTA, así el acta sigue el mismo
+ * flujo que las demás. Dos modalidades, como los formatos de TI:
+ * <ul>
+ *   <li>{@link #PLANILLA}: descuento en cuotas mensuales (OSFC-TI-FT-06, con autorización de descuento).
+ *       La planilla cierra el 22: antes, la primera cuota es ese mes; desde el 22, el siguiente.</li>
+ *   <li>{@link #ABONO}: el colaborador deposita y adjunta el voucher (OSF-TI-FT-06), sin cuotas.</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
 public class Ventas {
 
-    public static final int MAX_CUOTAS = 36;
+    public static final int MAX_CUOTAS = 24;
+    public static final String PLANILLA = "PLANILLA";
+    public static final String ABONO = "ABONO";
+    /** Día en que cierra la planilla: desde ese día la primera cuota pasa al mes siguiente */
+    public static final int CIERRE_PLANILLA = 22;
+
+    private static final Set<String> MONEDAS = Set.of("PEN", "USD");
 
     private final JdbcTemplate bd;
     private final Actas actas;
     private final EstadoDelEquipo estados;
 
-    public record DatosVenta(Long personaId, BigDecimal precio, Integer cuotas, String mesInicio, String observaciones) {
+    /**
+     * @param modalidad    PLANILLA (por defecto) o ABONO
+     * @param moneda       PEN o USD (por defecto PEN)
+     * @param mesInicio    "2026-11": mes de la primera cuota; vacío = automático por el cierre del 22
+     * @param ciudad       ciudad donde se firma la autorización (planilla); vacía = Lima
+     * @param cargo        cargo en la autorización (planilla); vacío = el de su ficha
+     * @param estadoEquipo estado del equipo en el formato ("Usado", "Usada"…); vacío = Usado
+     * @param capacidad    capacidad del equipo; vacía = la del modelo (SSD / HDD)
+     */
+    public record DatosVenta(Long personaId, String modalidad, String moneda, BigDecimal precio, Integer cuotas, String mesInicio,
+                             String ciudad, String cargo, String estadoEquipo, String capacidad, String numero, String imei,
+                             String accesorios, String observaciones) {
     }
 
     /** @return el id del acta de venta */
@@ -58,41 +83,89 @@ public class Ventas {
         if (comprador == null) {
             errores.put("personaId", "Elige al comprador.");
         }
+        String modalidad = datos.modalidad() == null || datos.modalidad().isBlank() ? PLANILLA : datos.modalidad().trim().toUpperCase();
+        if (!PLANILLA.equals(modalidad) && !ABONO.equals(modalidad)) {
+            errores.put("modalidad", "Elige si se paga por descuento en planilla o por abono en cuenta.");
+        }
+        String moneda = datos.moneda() == null || datos.moneda().isBlank() ? "PEN" : datos.moneda().trim().toUpperCase();
+        if (!MONEDAS.contains(moneda)) {
+            errores.put("moneda", "La moneda debe ser soles (PEN) o dólares (USD).");
+        }
         if (datos.precio() == null || datos.precio().compareTo(BigDecimal.ONE) < 0 || datos.precio().compareTo(new BigDecimal("999999.99")) > 0) {
             errores.put("precio", "El precio debe estar entre 1 y 999999.99.");
         }
-        if (datos.cuotas() == null || datos.cuotas() < 1 || datos.cuotas() > MAX_CUOTAS) {
-            errores.put("cuotas", "Las cuotas deben estar entre 1 y " + MAX_CUOTAS + ".");
-        }
+        boolean planilla = PLANILLA.equals(modalidad);
         YearMonth inicio = null;
-        try {
-            inicio = datos.mesInicio() == null ? null : YearMonth.parse(datos.mesInicio());
-        } catch (DateTimeParseException e) {
-            // se informa abajo
+        if (planilla) {
+            if (datos.cuotas() == null || datos.cuotas() < 1 || datos.cuotas() > MAX_CUOTAS) {
+                errores.put("cuotas", "Las cuotas deben estar entre 1 y " + MAX_CUOTAS + ".");
+            }
+            if (datos.mesInicio() == null || datos.mesInicio().isBlank()) {
+                inicio = inicioAutomatico(LocalDate.now());
+            } else {
+                try {
+                    inicio = YearMonth.parse(datos.mesInicio().trim());
+                } catch (DateTimeParseException e) {
+                    errores.put("mesInicio", "El mes del primer descuento no es válido.");
+                }
+            }
         }
-        if (inicio == null) {
-            errores.put("mesInicio", "Elige el mes del primer descuento.");
-        }
-        if (datos.observaciones() != null && datos.observaciones().length() > 2000) {
-            errores.put("observaciones", "Las observaciones no deben ser mayores que 2000 caracteres.");
-        }
+        largo(errores, "observaciones", datos.observaciones(), 2000);
+        largo(errores, "ciudad", datos.ciudad(), 80);
+        largo(errores, "cargo", datos.cargo(), 150);
+        largo(errores, "estadoEquipo", datos.estadoEquipo(), 40);
+        largo(errores, "capacidad", datos.capacidad(), 60);
+        largo(errores, "numero", datos.numero(), 20);
+        largo(errores, "imei", datos.imei(), 20);
+        largo(errores, "accesorios", datos.accesorios(), 200);
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);
         }
 
         BigDecimal precio = datos.precio().setScale(2, RoundingMode.HALF_UP);
-        String observaciones = datos.observaciones() == null || datos.observaciones().isBlank() ? null : datos.observaciones().trim();
+        String observaciones = vacioANulo(datos.observaciones());
         Long usuario = UsuarioActual.id();
         long asignacionId = bd.queryForObject("""
                 INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, motivo_asignacion, observaciones,
                                           precio_reposicion, moneda_reposicion, entregado_por, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, date_trunc('second', now()), 'VENTA', 'VENTA', ?, ?, 'PEN', ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                VALUES (?, ?, date_trunc('second', now()), 'VENTA', 'VENTA', ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
-                """, Long.class, equipoId, datos.personaId(), observaciones, precio, usuario, usuario, usuario);
+                """, Long.class, equipoId, datos.personaId(), observaciones, precio, moneda, usuario, usuario, usuario);
 
         estados.cambiar(equipoId, "RESERVADO", "Reservado por venta a " + comprador + " (pendiente de firma)");
 
-        return actas.crearVenta(asignacionId, precio, cronograma(precio, datos.cuotas(), inicio), observaciones);
+        // Lo que pide el formato y no está en la ficha del equipo ni de la persona: queda en el acta
+        var venta = new LinkedHashMap<String, Object>();
+        venta.put("modalidad", modalidad);
+        venta.put("ciudad", planilla ? Objects.requireNonNullElse(vacioANulo(datos.ciudad()), "Lima") : null);
+        venta.put("cargo", planilla ? vacioANulo(datos.cargo()) : null);
+        venta.put("estado", vacioANulo(datos.estadoEquipo()));
+        venta.put("capacidad", vacioANulo(datos.capacidad()));
+        venta.put("numero", vacioANulo(datos.numero()));
+        venta.put("imei", vacioANulo(datos.imei()));
+        venta.put("accesorios", vacioANulo(datos.accesorios()));
+
+        return actas.crearVenta(asignacionId, precio, moneda, planilla ? cronograma(precio, datos.cuotas(), inicio) : null, observaciones, venta);
+    }
+
+    /**
+     * Mes de la primera cuota si no se elige otro: la planilla cierra el 22, así que antes de ese día
+     * es el mes en curso y desde el 22, el siguiente.
+     */
+    public static YearMonth inicioAutomatico(LocalDate fecha) {
+        YearMonth mes = YearMonth.from(fecha);
+
+        return fecha.getDayOfMonth() >= CIERRE_PLANILLA ? mes.plusMonths(1) : mes;
+    }
+
+    private static void largo(Map<String, String> errores, String campo, String valor, int maximo) {
+        if (valor != null && valor.length() > maximo) {
+            errores.put(campo, "No debe tener más de " + maximo + " caracteres.");
+        }
+    }
+
+    private static String vacioANulo(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
     /**

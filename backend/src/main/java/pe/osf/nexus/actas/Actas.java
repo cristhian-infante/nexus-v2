@@ -82,13 +82,21 @@ public class Actas {
     }
 
     @Transactional
-    public long crearVenta(long asignacionId, BigDecimal precio, List<Map<String, Object>> cronograma, String observaciones) {
+    /**
+     * @param cronograma las cuotas (descuento por planilla) o null (abono en cuenta)
+     * @param venta      modalidad y datos del formato que no están en las fichas (ciudad, cargo, estado,
+     *                   IMEI, accesorios…): quedan en el snapshot, bajo "venta"
+     */
+    public long crearVenta(long asignacionId, BigDecimal precio, String moneda, List<Map<String, Object>> cronograma, String observaciones,
+                           Map<String, Object> venta) {
         var columnas = new LinkedHashMap<String, Object>();
         columnas.put("precio_venta", precio);
-        columnas.put("moneda_venta", "PEN");
-        columnas.put("cronograma_venta", json.writeValueAsString(cronograma));
+        columnas.put("moneda_venta", moneda);
+        if (cronograma != null) {
+            columnas.put("cronograma_venta", json.writeValueAsString(cronograma));
+        }
 
-        return insertar(asignacionId, VENTA, columnas, observaciones);
+        return insertar(asignacionId, VENTA, columnas, observaciones, Map.of("venta", venta));
     }
 
     private void sinOtraActiva(long asignacionId, String tipo, String mensaje) {
@@ -102,10 +110,17 @@ public class Actas {
     }
 
     private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin) {
+        return insertar(asignacionId, tipo, columnas, observacionesAdmin, Map.of());
+    }
+
+    /** @param extraSnapshot partes que se agregan al snapshot (la venta guarda ahí los datos de su formato) */
+    private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin, Map<String, Object> extraSnapshot) {
         Long empresaId = Filas.primeraONula(bd.query("SELECT p.empresa_id FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id WHERE a.id = ?",
                 (r, n) -> r.getObject(1, Long.class), asignacionId));
         String codigo = codigos.generar(empresaId, tipo);
-        String snapshot = json.writeValueAsString(snapshots.construir(asignacionId));
+        var datosSnapshot = new LinkedHashMap<String, Object>(snapshots.construir(asignacionId));
+        datosSnapshot.putAll(extraSnapshot);
+        String snapshot = json.writeValueAsString(datosSnapshot);
 
         var nombres = new StringBuilder("asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion, snapshot_datos, observaciones_admin, creado_por, created_at, updated_at");
         var marcas = new StringBuilder("?, ?, ?, 1, 'PENDIENTE', CAST(? AS json), ?, ?, date_trunc('second', now()), date_trunc('second', now())");

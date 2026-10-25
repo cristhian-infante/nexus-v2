@@ -71,7 +71,7 @@ public class ActaPdf {
         Map<String, Object> acta = Filas.primeraONula(bd.queryForList("""
                 SELECT tipo_documento, codigo_documento, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
                        observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, costo_reparacion, moneda_reparacion,
-                       precio_venta, cronograma_venta::text AS cronograma, creado_por, created_at
+                       precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, created_at
                   FROM actas WHERE id = ? AND deleted_at IS NULL
                 """, actaId));
         if (acta == null) {
@@ -130,7 +130,9 @@ public class ActaPdf {
                 (BigDecimal) acta.get("costo_reparacion"),
                 (String) acta.get("moneda_reparacion"),
                 (BigDecimal) acta.get("precio_venta"),
+                (String) acta.get("moneda_venta"),
                 cronograma instanceof List<?> cuotas ? new ArrayList<>(cuotas) : List.of(),
+                mapa(snapshot.get("venta")),
                 logo,
                 firmaTi == null ? null : imagen(firmaTi.get("ruta_imagen").toString()),
                 nombreTi,

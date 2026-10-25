@@ -170,6 +170,11 @@
               @if (a.precioEnLetras) {
                 <p class="text-xs text-muted-foreground">Son: <span class="font-medium text-foreground">{{ a.precioEnLetras }}</span></p>
               }
+              @if (esAbono()) {
+                <p class="text-xs text-muted-foreground">
+                  Abono en cuenta: el comprador deposita en las cuentas de la empresa y adjunta el voucher del depósito.
+                </p>
+              } @else {
               <p class="text-xs text-muted-foreground">
                 Descuento en planilla en {{ a.cronograma?.length ?? 0 }} {{ a.cronograma?.length === 1 ? 'cuota' : 'cuotas' }}, según la autorización que firma
                 el comprador.
@@ -200,6 +205,7 @@
                   </tfoot>
                 </table>
               </div>
+              }
             </div>
           </section>
         }

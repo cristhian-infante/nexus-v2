@@ -52,6 +52,8 @@ export interface SnapshotActa {
   asignacion?: Record<string, unknown> | null;
   valor_penalidad?: number | string | null;
   moneda_penalidad?: string | null;
+  /** Venta: modalidad (PLANILLA o ABONO) y los datos del formato que no están en las fichas */
+  venta?: { modalidad?: 'PLANILLA' | 'ABONO'; ciudad?: string | null; cargo?: string | null } | null;
 }
 
 export interface DetalleActa {
@@ -147,7 +149,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 /** 1250.5 → "S/ 1,250.50" (como Intl es-PE, pero igual en cualquier navegador). USD → "$ 1,250.50". */
 export function formatoMoneda(monto: number | string | null | undefined, moneda: string | null = 'PEN'): string {
   const numero = Number(monto ?? 0);
-  const simbolo = moneda === 'USD' ? '$' : 'S/';
+  const simbolo = moneda === 'USD' ? 'US$' : 'S/';
   const [entero, decimales] = Math.abs(numero).toFixed(2).split('.');
   const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 

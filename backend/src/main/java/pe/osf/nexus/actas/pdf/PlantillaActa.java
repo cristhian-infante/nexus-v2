@@ -25,12 +25,13 @@ final class PlantillaActa {
 
     private static final Locale ES = Locale.forLanguageTag("es");
 
-    private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+    private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre",
             "octubre", "noviembre", "diciembre"};
 
     private static final Map<String, String> FORMATO_ENTREGA = Map.of("codigo", "OSFC-TI-FT-04", "version", "06", "aprobacion", "17.05.2022");
     private static final Map<String, String> FORMATO_CONSTANCIA = Map.of("codigo", "OSFC-TI-FT-05", "version", "03", "aprobacion", "30.03.2022");
     private static final Map<String, String> FORMATO_VENTA = Map.of("codigo", "OSFC-TI-FT-06", "version", "03", "aprobacion", "12.05.2026");
+    private static final Map<String, String> FORMATO_VENTA_ABONO = Map.of("codigo", "OSF-TI-FT-06", "version", "01", "aprobacion", "24.02.2021");
 
     private static final Map<String, String> MOTIVOS = Map.of(
             "ASIGNACION_DIRECTA", "Asignación directa",
@@ -61,8 +62,8 @@ final class PlantillaActa {
     record Datos(String tipo, String codigo, LocalDate fecha, Map<String, Object> equipo, Map<String, Object> persona,
                  Map<String, Object> empresa, Map<String, Object> sede, Map<String, Object> asignacion, Map<String, Object> checklist,
                  String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria,
-                 BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, List<Object> cronograma,
-                 String logo, String firmaTi, String nombreTi, String firmaReceptor) {
+                 BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
+                 Map<String, Object> venta, String logo, String firmaTi, String nombreTi, String firmaReceptor) {
     }
 
     private record Firma(String titulo, String nombre, String imagen) {
@@ -245,22 +246,28 @@ final class PlantillaActa {
         html.append("</div>");
     }
 
-    // ── Venta (OSFC-TI-FT-06) ──────────────────────────────────────────────────────
+    // ── Venta: descuento por planilla (OSFC-TI-FT-06) o abono en cuenta (OSF-TI-FT-06) ─────
 
     private void venta() {
         Map<String, Object> eq = d.equipo();
         Map<String, Object> per = d.persona();
+        Map<String, Object> v = d.venta();
+        boolean abono = "ABONO".equals(valor(v, "modalidad", "PLANILLA"));
         BigDecimal precio = d.precioVenta() == null ? BigDecimal.ZERO : d.precioVenta();
-        String precioTexto = "S/ " + numero(precio) + " (" + MontoEnLetras.convertir(precio) + " SOLES)";
+        boolean dolares = "USD".equals(d.monedaVenta());
+        String simbolo = dolares ? "US$" : "S/";
+        // "S/ 1,250.50 (Mil doscientos cincuenta con 50/100 soles)", como los formatos de TI
+        String precioTexto = simbolo + " " + numero(precio) + " (" + primeraMayuscula(MontoEnLetras.convertir(precio).toLowerCase(ES))
+                + " " + (dolares ? "dólares" : "soles") + ")";
         String dni = valor(per, "numero_documento", "________");
         String empresa = valor(d.empresa(), "razon_social", "________");
         String ruc = valor(d.empresa(), "ruc", "________");
-        String cargo = valor(per, "cargo", "________");
-        String ciudad = valor(d.sede(), "localidad", valor(d.sede(), "nombre", "Paita"));
-        String capacidad = unir(" / ",
+        String cargo = valor(v, "cargo", valor(per, "cargo", "________"));
+        String ciudad = valor(v, "ciudad", valor(d.sede(), "localidad", "Lima"));
+        String capacidad = valor(v, "capacidad", unir(" / ",
                 vacio(eq.get("ssd_gb")) ? null : texto(eq.get("ssd_gb")) + " GB SSD",
-                vacio(eq.get("disco_duro_gb")) ? null : texto(eq.get("disco_duro_gb")) + " GB HDD");
-        String fechaLarga = dia + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio;
+                vacio(eq.get("disco_duro_gb")) ? null : texto(eq.get("disco_duro_gb")) + " GB HDD"));
+        String fechaLarga = d.fecha().getDayOfMonth() + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio;
 
         var filas = new LinkedHashMap<String, String>();
         filas.put("DESCRIPCIÓN:", valor(eq, "tipo", ""));
@@ -268,21 +275,23 @@ final class PlantillaActa {
         filas.put("MODELO:", valor(eq, "modelo", ""));
         filas.put("SERIE:", valor(eq, "numero_serie", ""));
         filas.put("CAPACIDAD:", capacidad);
-        filas.put("ESTADO:", "USADO");
-        filas.put("NÚMERO:", "");
-        filas.put("IMEI TELÉFONO:", "");
+        filas.put("ESTADO:", valor(v, "estado", "Usado"));
+        filas.put("NÚMERO:", valor(v, "numero", ""));
+        filas.put("IMEI TELÉFONO:", valor(v, "imei", ""));
         filas.put("PROCESADOR:", valor(eq, "cpu", ""));
         filas.put("MEMORIA RAM Y HDD:", memoria);
         filas.put("SISTEMA OPERATIVO:", valor(eq, "sistema_operativo", ""));
-        filas.put("ACCESORIOS:", "");
+        filas.put("ACCESORIOS:", valor(v, "accesorios", ""));
 
-        encabezado("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", FORMATO_VENTA);
+        encabezado("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", abono ? FORMATO_VENTA_ABONO : FORMATO_VENTA);
         html.append("<div class=\"fecha\">Fecha: ").append(dia).append(" / ").append(mes).append(" / ").append(anio).append("</div>");
         html.append("<div class=\"titulo-constancia\">FORMATO DE VENTA DE EQUIPO TECNOLÓGICO</div>");
         html.append("<div class=\"parrafo\">Mediante el presente documento se deja constancia que el colaborador <strong>").append(e(nombreReceptor))
                 .append("</strong> identificado con DNI: <strong>").append(e(dni)).append("</strong> de la empresa <strong>").append(e(empresa))
                 .append("</strong> desea adquirir el equipo tecnológico descrito en la tabla 1, el precio pactado para la venta es de <strong>")
-                .append(e(precioTexto)).append("</strong>. Así mismo el cual será descontado en planilla de acuerdo a la autorización de descuento.</div>");
+                .append(e(precioTexto)).append("</strong>")
+                .append(abono ? ", el cual deberá abonar en las cuentas de la empresa adjuntando el voucher de dicho depósito.</div>"
+                        : ". Así mismo, el cual será descontado en planilla de acuerdo a la autorización de descuento.</div>");
 
         html.append("<div style=\"font-weight: bold; font-size: 10pt; margin-bottom: 4px;\">TABLA 1: DATOS DEL EQUIPO</div>")
                 .append("<table class=\"tabla\" style=\"width: 75%; margin: 0 auto 12px auto;\"><thead><tr><th colspan=\"2\">Datos del Equipo</th></tr></thead><tbody>");
@@ -293,7 +302,7 @@ final class PlantillaActa {
             html.append("<div class=\"parrafo\" style=\"font-size: 9.5pt;\"><strong>Observaciones:</strong> ").append(e(d.observacionesAdmin())).append("</div>");
         }
 
-        // Firma del comprador y V°B° de TI
+        // Firma del comprador y la de TI (V°B° TI en planilla, Gerencia de TI en abono)
         html.append("<table class=\"firmas\" style=\"margin-top: 14mm;\"><tbody><tr><td class=\"firma-col\"><table class=\"bloque-firma\"><tbody>")
                 .append("<tr><td class=\"firma-imagen\">");
         imagen(d.firmaReceptor(), "Firma", null);
@@ -301,8 +310,16 @@ final class PlantillaActa {
                 .append(e(dni)).append("</td></tr></tbody></table></td><td class=\"firma-sep\"></td><td class=\"firma-col\"><table class=\"bloque-firma\"><tbody>")
                 .append("<tr><td class=\"firma-imagen\">");
         imagen(d.firmaTi(), "Firma", null);
-        html.append("</td></tr><tr><td class=\"firma-pie\"><strong>V°B° TI</strong> ").append(e(d.nombreTi()))
+        html.append("</td></tr><tr><td class=\"firma-pie\"><strong>").append(abono ? "Gerencia de TI" : "V°B° TI").append("</strong> ").append(e(d.nombreTi()))
                 .append("</td></tr></tbody></table></td></tr></tbody></table>");
+
+        if (abono) {
+            // El abono lleva además la firma de Gerencia General (en blanco: se firma a mano)
+            html.append("<table class=\"firmas\" style=\"margin-top: 12mm;\"><tbody><tr><td class=\"firma-sep\"></td><td class=\"firma-col\">")
+                    .append("<table class=\"bloque-firma\"><tbody><tr><td class=\"firma-imagen\"></td></tr><tr><td class=\"firma-pie\"><strong>Gerencia General</strong>")
+                    .append("</td></tr></tbody></table></td><td class=\"firma-sep\"></td></tr></tbody></table>");
+            return;
+        }
 
         // Autorización de descuento
         html.append("<div class=\"pagina-2\"><div class=\"titulo-constancia\">AUTORIZACIÓN DE DESCUENTO</div>");
@@ -310,7 +327,7 @@ final class PlantillaActa {
                 .append("</strong>, trabajador de la empresa <strong>").append(e(empresa)).append("</strong> con RUC <strong>").append(e(ruc))
                 .append("</strong>, y con el cargo de <strong>").append(e(cargo))
                 .append("</strong>, acepto y autorizo a mi empleador se me descuente el monto de <strong>").append(e(precioTexto))
-                .append("</strong> de acuerdo a cronograma;</div>");
+                .append("</strong> de acuerdo al siguiente cronograma:</div>");
 
         html.append("<table class=\"tabla\" style=\"width: 70%; margin: 4px auto 14px auto;\"><thead><tr><th style=\"width: 15%;\">Item</th><th>Periodo</th>")
                 .append("<th style=\"width: 30%;\">Monto</th></tr></thead><tbody>");
@@ -320,11 +337,11 @@ final class PlantillaActa {
             BigDecimal monto = decimal(cuota.get("monto"));
             total = total.add(monto);
             html.append("<tr><td style=\"text-align: center;\">").append(e(texto(cuota.get("item")))).append("</td><td>")
-                    .append(e(periodo(texto(cuota.get("periodo"))))).append("</td><td style=\"text-align: right;\">S/ ").append(numero(monto))
-                    .append("</td></tr>");
+                    .append(e(periodo(texto(cuota.get("periodo"))))).append("</td><td style=\"text-align: right;\">").append(simbolo).append(" ")
+                    .append(numero(monto)).append("</td></tr>");
         }
-        html.append("<tr><td colspan=\"2\" style=\"text-align: right; font-weight: bold;\">Total</td><td style=\"text-align: right; font-weight: bold;\">S/ ")
-                .append(numero(total)).append("</td></tr></tbody></table>");
+        html.append("<tr><td colspan=\"2\" style=\"text-align: right; font-weight: bold;\">Total</td><td style=\"text-align: right; font-weight: bold;\">")
+                .append(simbolo).append(" ").append(numero(total)).append("</td></tr></tbody></table>");
 
         html.append("<div class=\"parrafo\">Autorizo de manera expresa a mi empleador a descontar el íntegro del pago a razón de compra, de cualquier concepto "
                 + "que me corresponda percibir, ya sea de mi liquidación de beneficios sociales, utilidades, suma graciosa y/o de los importes que la empresa "

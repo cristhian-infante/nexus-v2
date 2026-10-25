@@ -6,7 +6,7 @@ describe('actas.modelo', () => {
     expect(formatoMoneda(1250.5)).toBe('S/ 1,250.50');
     expect(formatoMoneda('1234567.891')).toBe('S/ 1,234,567.89');
     expect(formatoMoneda(0)).toBe('S/ 0.00');
-    expect(formatoMoneda(99.9, 'USD')).toBe('$ 99.90');
+    expect(formatoMoneda(99.9, 'USD')).toBe('US$ 99.90');
     expect(formatoMoneda(null)).toBe('S/ 0.00');
   });
 

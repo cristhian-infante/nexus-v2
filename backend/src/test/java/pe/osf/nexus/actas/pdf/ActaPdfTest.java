@@ -117,9 +117,31 @@ class ActaPdfTest extends PruebaIntegracion {
             String texto = texto(documento);
 
             assertThat(documento.getNumberOfPages()).isEqualTo(2);
-            assertThat(texto).contains("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", "OSFC-TI-FT-06", "S/ 1,250.50 (MIL DOSCIENTOS CINCUENTA CON 50/100 SOLES)",
-                    "AUTORIZACIÓN DE DESCUENTO", "Noviembre 2026", "Diciembre 2026", "S/ 625.25", "Oceano Seafood S.A.", "20123456789",
-                    "Analista", "Callao", "05 de noviembre de 2026", "V°B° TI");
+            // Los textos del formato OSFC-TI-FT-06 (Formatos de venta de equipo tecnológico)
+            assertThat(texto).contains("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", "OSFC-TI-FT-06", "S/ 1,250.50 (Mil doscientos cincuenta con 50/100 soles)",
+                    "Así mismo, el cual será descontado en planilla", "AUTORIZACIÓN DE DESCUENTO", "siguiente cronograma:", "Noviembre 2026",
+                    "Diciembre 2026", "S/ 625.25", "Oceano Seafood S.A.", "20123456789", "Analista", "Callao", "5 de noviembre de 2026", "V°B° TI",
+                    "ESTADO: Usado");
+        }
+    }
+
+    @Test
+    void laVentaPorAbonoEnDolaresLlevaElVoucherYLasFirmasDeGerenciaSinAutorizacion() throws IOException {
+        String venta = """
+                , "venta": {"modalidad": "ABONO", "estado": "Usada", "numero": "987654321", "imei": "356789012345678", "accesorios": "Cargador y funda"}}""";
+        String snapshot = snapshot("{\"nombre\": \"Sede Central\"}").stripTrailing();
+        long id = acta("VENTA", "VEN-2026-0002", snapshot.substring(0, snapshot.length() - 1) + venta);
+        bd.update("UPDATE actas SET precio_venta = ?, moneda_venta = 'USD' WHERE id = ?", new BigDecimal("127.44"), id);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            String texto = texto(documento);
+
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            // (el lector de PDF separa lo que va en negrita: "dólares)" queda al final del renglón)
+            assertThat(texto).contains("OSF-TI-FT-06", "Versión: 01", "24.02.2021", "US$ 127.44 (Ciento veintisiete con 44/100", "dólares)",
+                    "abonar en las cuentas de la empresa adjuntando el voucher", "ESTADO: Usada", "987654321", "356789012345678", "Cargador y funda",
+                    "Gerencia de TI", "Gerencia General");
+            assertThat(texto).doesNotContain("AUTORIZACIÓN DE DESCUENTO", "OSFC-TI-FT-06");
         }
     }
 
