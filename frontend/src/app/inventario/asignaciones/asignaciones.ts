@@ -68,7 +68,7 @@ const API = '/api/inventario/asignaciones';
                   </td>
                 </tr>
               } @empty {
-                <tr hlmTr><td hlmTd colspan="5" class="py-8 text-center text-muted-foreground">La papelera está vacía.</td></tr>
+                <tr hlmTr><td hlmTd colspan="5" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="papelera.cargando()">{{ papelera.cargando() ? 'Cargando...' : 'La papelera está vacía.' }}</td></tr>
               }
             </tbody>
           </table>
@@ -90,7 +90,7 @@ const API = '/api/inventario/asignaciones';
               <p class="text-xs text-muted-foreground">Desde {{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }} · {{ fila.equipo ?? fila.tipoActivo ?? '' }}</p>
             </a>
           } @empty {
-            <p class="py-8 text-center text-muted-foreground">No hay asignaciones.</p>
+            <p class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay asignaciones.' }}</p>
           }
         </div>
 
@@ -139,7 +139,7 @@ const API = '/api/inventario/asignaciones';
                   </td>
                 </tr>
               } @empty {
-                <tr hlmTr><td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">No hay asignaciones.</td></tr>
+                <tr hlmTr><td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No hay asignaciones.' }}</td></tr>
               }
             </tbody>
           </table>

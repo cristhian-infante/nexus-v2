@@ -103,7 +103,7 @@
           <p class="text-xs text-muted-foreground">{{ equipo.asignadoA ?? 'Sin asignar' }} · {{ equipo.sede ?? 'Sin sede' }}</p>
         </a>
       } @empty {
-        <p class="py-8 text-center text-muted-foreground">No hay equipos.</p>
+        <p class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay equipos.' }}</p>
       }
     </div>
 

@@ -96,7 +96,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
                 </td>
               </tr>
             } @empty {
-              <tr hlmTr><td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">{{ verPapelera() ? 'La papelera está vacía.' : 'No hay compras registradas.' }}</td></tr>
+              <tr hlmTr><td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="actual().cargando()">{{ actual().cargando() ? 'Cargando...' : verPapelera() ? 'La papelera está vacía.' : 'No hay compras registradas.' }}</td></tr>
             }
           </tbody>
         </table>

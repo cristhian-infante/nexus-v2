@@ -38,7 +38,7 @@ import { FilaPapelera } from './pantalla-catalogo';
             </tr>
           } @empty {
             <tr hlmTr>
-              <td hlmTd colspan="4" class="py-8 text-center text-muted-foreground">La papelera está vacía.</td>
+              <td hlmTd colspan="4" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado().cargando()">{{ listado().cargando() ? 'Cargando...' : 'La papelera está vacía.' }}</td>
             </tr>
           }
         </tbody>

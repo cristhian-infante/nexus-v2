@@ -100,7 +100,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 <td hlmTd class="text-xs">{{ v.registradoPor ?? '—' }}</td>
               </tr>
             } @empty {
-              <tr hlmTr><td hlmTd colspan="9" class="py-8 text-center text-muted-foreground">No hay vacaciones.</td></tr>
+              <tr hlmTr><td hlmTd colspan="9" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No hay vacaciones.' }}</td></tr>
             }
           </tbody>
         </table>

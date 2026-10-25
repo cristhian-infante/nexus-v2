@@ -117,7 +117,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
         } @empty {
           <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-card py-10 text-center text-sm text-muted-foreground">
             <ng-icon name="lucideInbox" size="28" class="opacity-40" />
-            No hay tickets.
+            <span>{{ listado.cargando() ? 'Cargando...' : 'No hay tickets.' }}</span>
           </div>
         }
       </div>
@@ -191,7 +191,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd [attr.colspan]="esTi() ? 6 : 5" class="py-10 text-center text-muted-foreground">
+                <td hlmTd [attr.colspan]="esTi() ? 6 : 5" class="py-10 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
                   {{ listado.cargando() ? 'Cargando…' : esTi() ? 'No hay tickets con estos filtros' : 'Aún no has reportado ningún problema' }}
                 </td>
               </tr>
