@@ -241,6 +241,83 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.opciones.telefonia[2].etiqueta").value("Línea móvil + celular"));
     }
 
+    /**
+     * El cuerpo tal como lo arma la pantalla Nueva solicitud (nueva-solicitud.ts): todos los campos,
+     * con null y textos vacíos, y los bloques con sus valores iniciales.
+     */
+    private String cuerpoDelFormulario(String paraQuien, String datosPersona, Long areaId, String bloques) {
+        return """
+                {"paraQuien":"%s",%s,"areaId":%s,"contacto":"","canalNotificacion":"teams",%s}
+                """.formatted(paraQuien, datosPersona, areaId, bloques);
+    }
+
+    private static final String SIN_DATOS_DE_PERSONA = """
+            "personaNombre":null,"fechaIngreso":null,"documento":null,"cargo":null,"empresaId":null,"sedeId":null,"supervisor":null""";
+
+    @Test
+    void creaLaSolicitudConLoQueEnviaLaPantallaConTodosLosBloques() throws Exception {
+        String bloques = """
+                "correo":{"tipo":"personal","licencias":[],"detalle":""},
+                "siga":{"empresas":[%d],"accesos":[{"moduloSigaId":%d,"permiso":"lectura"}],"detalle":""},
+                "sap":{"empresas":[%d],"modo":"lectura","detalle":""},
+                "ia":{"herramientas":["claude"],"detalle":""},
+                "equipo":{"equipos":["laptop"],"telefonia":"ninguna","detalle":""}
+                """.formatted(empresaSiga, modulo, empresaSiga);
+
+        pedir(solicitante, cuerpoDelFormulario("para_mi", SIN_DATOS_DE_PERSONA, area, bloques))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.codigo").value("RQ-00001"));
+
+        var s = bd.queryForMap("SELECT id, estado, area_id, persona_nombre, contacto FROM solicitudes");
+        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(((Number) s.get("area_id")).longValue()).isEqualTo(area);
+        assertThat(s.get("persona_nombre")).isEqualTo("Ana Ruiz");
+        long id = ((Number) s.get("id")).longValue();
+        for (String tabla : List.of("solicitud_correos", "solicitud_sigas", "solicitud_saps", "solicitud_ias", "solicitud_equipos")) {
+            assertThat(bd.queryForObject("SELECT COUNT(*) FROM " + tabla + " WHERE solicitud_id = ?", Integer.class, id)).as(tabla).isEqualTo(1);
+        }
+
+        // Y quien la pidió la ve en su detalle
+        mvc.perform(get(API + "/" + id).header("Authorization", solicitante)).andExpect(status().isOk());
+    }
+
+    @Test
+    void sinFichaNiAreaEnElAdElGerenteEligeSuAreaYLaSolicitudPasaDirectoATi() throws Exception {
+        // Como en producción: el gerente del área entra con Microsoft, sin persona y sin departamento en el AD
+        mvc.perform(get(API + "/formulario").header("Authorization", gerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.areaSugerida").doesNotExist())
+                .andExpect(jsonPath("$.yo.documento").doesNotExist());
+
+        pedir(gerente, cuerpoDelFormulario("para_mi", SIN_DATOS_DE_PERSONA, area,
+                "\"correo\":{\"tipo\":\"personal\",\"licencias\":[\"power_bi\"],\"detalle\":\"\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.autoaprobada").value(true));
+
+        var s = bd.queryForMap("SELECT estado, area_id, persona_nombre FROM solicitudes");
+        assertThat(s.get("estado")).isEqualTo("aprobada");
+        assertThat(((Number) s.get("area_id")).longValue()).isEqualTo(area);
+        assertThat(s.get("persona_nombre")).isEqualTo("Gina Gerente");
+        assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
+    }
+
+    @Test
+    void unIngresoNuevoConLoQueEnviaLaPantalla() throws Exception {
+        String persona = ("\"personaNombre\":\"Pedro Nuevo\",\"fechaIngreso\":\"2026-11-02\",\"documento\":\"70000001\","
+                + "\"cargo\":\"Asistente\",\"empresaId\":%d,\"sedeId\":null,\"supervisor\":\"\"").formatted(empresaSiga);
+
+        pedir(solicitante, cuerpoDelFormulario("ingreso_nuevo", persona, area,
+                "\"equipo\":{\"equipos\":[],\"telefonia\":\"solo_linea\",\"detalle\":\"\"}"))
+                .andExpect(status().isCreated());
+
+        var s = bd.queryForMap("SELECT estado, persona_nombre, documento, cargo FROM solicitudes");
+        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(s.get("persona_nombre")).isEqualTo("Pedro Nuevo");
+        assertThat(s.get("documento")).isEqualTo("70000001");
+        assertThat(s.get("cargo")).isEqualTo("Asistente");
+    }
+
     // ── Aprobación ─────────────────────────────────────────────────────────────
 
     @Test
