@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { dondeMostrar } from './avisos-en-pantalla';
+
+describe('dondeMostrar', () => {
+  it('no muestra nada si ya está viendo esa pantalla (el chat del ticket se actualiza solo)', () => {
+    expect(dondeMostrar('http://nexus.osf.pe/soporte/tickets/7', '/soporte/tickets/7', true, true)).toBe('nada');
+    expect(dondeMostrar('/soporte/tickets/7', '/soporte/tickets/7', true, false)).toBe('nada');
+  });
+
+  it('en Nexus muestra el aviso en la pantalla', () => {
+    expect(dondeMostrar('/soporte/tickets/7', '/soporte/tickets', true, true)).toBe('pantalla');
+    expect(dondeMostrar(null, '/', true, true)).toBe('pantalla');
+  });
+
+  it('en otra pestaña o aplicación usa la notificación del sistema si dio permiso', () => {
+    expect(dondeMostrar('/soporte/tickets/7', '/soporte/tickets/7', false, true)).toBe('escritorio');
+    expect(dondeMostrar('/soporte/tickets/7', '/', false, false)).toBe('pantalla');
+  });
+});

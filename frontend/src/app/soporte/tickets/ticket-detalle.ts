@@ -392,8 +392,8 @@ export class TicketDetalle implements OnDestroy {
       this.aplicar(await this.http.post<DetalleTicket>(`${API_TICKETS}/${this.id()}/comentarios`, envio));
       this.cuerpo = '';
       this.adjuntos.set([]);
+      // Sin aviso: el mensaje ya aparece en la conversación, como en un chat
       this.esInterno.set(false);
-      avisos.exito(interno ? 'Nota interna agregada.' : 'Comentario enviado.');
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       this.erroresComentario.set(errorApi.errores);

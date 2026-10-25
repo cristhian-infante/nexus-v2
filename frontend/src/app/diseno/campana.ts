@@ -17,15 +17,18 @@ import {
   lucideLock,
   lucideMessageCircleQuestion,
   lucideMessageSquare,
+  lucideMonitorSmartphone,
   lucidePartyPopper,
   lucideRotateCcw,
   lucideTicket,
   lucideTriangleAlert,
   lucideUserCheck,
   lucideUserX,
+  lucideVolume2,
+  lucideVolumeX,
 } from '@ng-icons/lucide';
 import { ApiService } from '../nucleo/api.service';
-import { avisos } from '../nucleo/avisos';
+import { AvisosEnPantalla } from '../nucleo/avisos-en-pantalla';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
 
 interface Notificacion {
@@ -115,12 +118,15 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
       lucideLock,
       lucideMessageCircleQuestion,
       lucideMessageSquare,
+      lucideMonitorSmartphone,
       lucidePartyPopper,
       lucideRotateCcw,
       lucideTicket,
       lucideTriangleAlert,
       lucideUserCheck,
       lucideUserX,
+      lucideVolume2,
+      lucideVolumeX,
     }),
   ],
   template: `
@@ -152,12 +158,29 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
                 <span class="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary tabular-nums">{{ sinLeer() }} nuevas</span>
               }
             </div>
-            @if (sinLeer() > 0) {
-              <button type="button" class="flex items-center gap-1 text-xs font-medium text-primary hover:underline" (click)="leerTodas()">
-                <ng-icon name="lucideCheckCheck" size="14" /><span>Marcar todas</span>
+            <div class="flex items-center gap-3">
+              @if (sinLeer() > 0) {
+                <button type="button" class="flex items-center gap-1 text-xs font-medium text-primary hover:underline" (click)="leerTodas()">
+                  <ng-icon name="lucideCheckCheck" size="14" /><span>Marcar todas</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                [title]="enPantalla.sonidoActivo() ? 'Silenciar el sonido de los avisos' : 'Activar el sonido de los avisos'"
+                (click)="enPantalla.alternarSonido()"
+              >
+                <ng-icon [name]="enPantalla.sonidoActivo() ? 'lucideVolume2' : 'lucideVolumeX'" size="16" />
+                <span class="sr-only">{{ enPantalla.sonidoActivo() ? 'Silenciar el sonido de los avisos' : 'Activar el sonido de los avisos' }}</span>
               </button>
-            }
+            </div>
           </div>
+          @if (enPantalla.permisoEscritorio() === 'default') {
+            <button type="button" class="flex w-full items-center gap-3 border-b bg-primary/5 px-4 py-2.5 text-left text-xs hover:bg-primary/10" (click)="enPantalla.activarEscritorio()">
+              <ng-icon name="lucideMonitorSmartphone" size="18" class="shrink-0 text-primary" />
+              <span><span class="font-semibold">Activa los avisos en tu escritorio</span><span class="block text-muted-foreground">Te llegan aunque estés en otra ventana, como en WhatsApp.</span></span>
+            </button>
+          }
           <ul class="max-h-[min(28rem,70vh)] overflow-auto p-1.5">
             @for (n of notificaciones(); track n.id) {
               <li>
@@ -197,6 +220,7 @@ export class Campana implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly elemento = inject(ElementRef);
   private readonly tiempoReal = inject(TiempoRealService);
+  protected readonly enPantalla = inject(AvisosEnPantalla);
 
   readonly sinLeer = signal(0);
   readonly notificaciones = signal<Notificacion[]>([]);
@@ -212,7 +236,11 @@ export class Campana implements OnInit, OnDestroy {
     this.dejarDeEscuchar = this.tiempoReal.escuchar((evento) => {
       if (evento.tipo === 'notificacion') {
         this.cargar();
-        avisos.info(String(evento.datos['titulo'] || 'Nueva notificación'));
+        this.enPantalla.mostrar({
+          titulo: String(evento.datos['titulo'] || 'Nueva notificación'),
+          mensaje: String(evento.datos['mensaje'] ?? ''),
+          url: evento.datos['url'] ? String(evento.datos['url']) : null,
+        });
       }
     });
   }
