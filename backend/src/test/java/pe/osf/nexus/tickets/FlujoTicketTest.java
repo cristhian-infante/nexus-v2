@@ -157,9 +157,15 @@ class FlujoTicketTest extends BaseTickets {
         // El jefe sí puede cerrar a mano
         gestionar(jefe, ticket, "{\"estado\":\"cerrado\"}").andExpect(status().isOk());
         assertThat(estado(ticket)).isEqualTo("cerrado");
-        // Cerrado: nadie comenta ni se asigna
+        // Cerrado: queda como constancia; nadie comenta, se asigna ni modifica (estado, solución, equipo…)
         comentar(jefe, ticket, "{\"cuerpo\":\"Hola\"}").andExpect(status().isForbidden());
         accion(jefe, ticket, "asignar", "{\"asignadoId\":null}").andExpect(status().isForbidden());
+        gestionar(jefe, ticket, "{\"solucion\":\"Otra cosa\"}").andExpect(status().isForbidden());
+        gestionar(tecnico1, ticket, "{\"estado\":\"en_progreso\"}").andExpect(status().isForbidden());
+        mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.puede.gestionar").value(false))
+                .andExpect(jsonPath("$.puede.verNotasInternas").value(true))
+                .andExpect(jsonPath("$.ticket.solucion").value("Se cambió la batería"));
     }
 
     @Test

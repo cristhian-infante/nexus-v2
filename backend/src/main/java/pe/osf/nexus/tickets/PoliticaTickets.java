@@ -34,7 +34,16 @@ public final class PoliticaTickets {
         return ticket.creadorId == quien.id() || quien.puede(Quien.VER_TODOS);
     }
 
+    /**
+     * Cambiar estado, prioridad, equipo o solución. Un ticket cerrado queda como constancia: nadie lo
+     * modifica (si el problema vuelve, quien reportó lo reabre).
+     */
     static boolean gestionar(Quien quien, FichaTicket ticket) {
+        return ticket.estado != EstadoTicket.CERRADO && esResponsable(quien, ticket);
+    }
+
+    /** Quien reparte, o el técnico asignado */
+    private static boolean esResponsable(Quien quien, FichaTicket ticket) {
         return quien.puede(Quien.REPARTIR) || (quien.puede(Quien.ATENDER) && Long.valueOf(quien.id()).equals(ticket.asignadoId));
     }
 
@@ -60,7 +69,7 @@ public final class PoliticaTickets {
 
     /** Las notas internas: todo TI, nunca quien solo reporta. */
     static boolean verNotasInternas(Quien quien, FichaTicket ticket) {
-        return quien.puede(Quien.VER_TODOS) || gestionar(quien, ticket);
+        return quien.puede(Quien.VER_TODOS) || esResponsable(quien, ticket);
     }
 
     /**
