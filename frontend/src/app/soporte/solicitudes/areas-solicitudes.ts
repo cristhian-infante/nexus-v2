@@ -20,6 +20,12 @@ interface Usuario {
   correo: string | null;
 }
 
+/** Usuario cuyo departamento del AD es el área */
+interface PersonaDelArea extends Usuario {
+  jefe: string | null;
+  cargo: string | null;
+}
+
 const API = `${API_SOLICITUDES}/areas`;
 
 /** Elige a una persona entre los usuarios activos, con búsqueda por nombre o correo (hay cientos). */
@@ -192,7 +198,20 @@ export class ElegirUsuario {
                       }
                     </div>
                   </td>
-                  <td hlmTd class="text-right tabular-nums" [class.text-muted-foreground]="!a.personas">{{ a.personas }}</td>
+                  <td hlmTd class="text-right tabular-nums">
+                    @if (a.personas > 0) {
+                      <button
+                        type="button"
+                        class="rounded-md px-2 py-1 font-medium text-primary underline-offset-4 hover:bg-primary/10 hover:underline"
+                        [title]="'Ver las personas de ' + a.nombre"
+                        (click)="verPersonas(a)"
+                      >
+                        {{ a.personas }}
+                      </button>
+                    } @else {
+                      <span class="px-2 text-muted-foreground">0</span>
+                    }
+                  </td>
                   <td hlmTd class="text-right tabular-nums">{{ a.solicitudes }}</td>
                   <td hlmTd>
                     <div class="flex justify-end gap-1">
@@ -224,6 +243,48 @@ export class ElegirUsuario {
         </div>
       }
     </div>
+
+    <hlm-dialog [state]="personasDe() ? 'open' : 'closed'" (closed)="personasDe.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex max-h-[85vh] flex-col sm:max-w-2xl">
+        @if (personasDe(); as area) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>{{ area.nombre }}</h3>
+            <p hlmDialogDescription>
+              {{ area.personas === 1 ? '1 persona tiene' : area.personas + ' personas tienen' }} esta área como departamento en Microsoft. Puedes ponerlas
+              de jefe o gerente desde aquí.
+            </p>
+          </hlm-dialog-header>
+          @if (personas().length > 8) {
+            <input hlmInput class="w-full" placeholder="Buscar por nombre, correo o jefe..." [ngModel]="buscarPersona()" (ngModelChange)="buscarPersona.set($event)" />
+          }
+          <ul class="-mx-1 min-h-0 flex-1 divide-y overflow-y-auto">
+            @for (p of personasVisibles(); track p.id) {
+              <li class="flex items-center gap-3 px-1 py-2.5">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{{ iniciales(p.nombre) }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium">
+                    {{ p.nombre }}
+                    @if (p.id === area.gerenteId) {
+                      <span class="ml-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">Gerente</span>
+                    } @else if (p.id === area.jefeId) {
+                      <span class="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold">Jefe</span>
+                    }
+                  </p>
+                  <p class="truncate text-xs text-muted-foreground">{{ p.cargo ? p.cargo + ' · ' : '' }}{{ p.correo }}</p>
+                  <p class="truncate text-xs text-muted-foreground">Jefe en Microsoft: {{ p.jefe ?? '—' }}</p>
+                </div>
+                <div class="flex shrink-0 gap-1">
+                  <button hlmBtn size="sm" variant="outline" [disabled]="asignando() || p.id === area.jefeId" (click)="asignar(area, 'jefeId', p)">Jefe</button>
+                  <button hlmBtn size="sm" variant="outline" [disabled]="asignando() || p.id === area.gerenteId" (click)="asignar(area, 'gerenteId', p)">Gerente</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="py-8 text-center text-sm text-muted-foreground">{{ cargandoPersonas() ? 'Cargando...' : 'Nadie coincide.' }}</li>
+            }
+          </ul>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
 
     <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="editando.set(null)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
@@ -305,6 +366,17 @@ export class AreasSolicitudes implements OnInit {
     );
   });
 
+  /** El área cuyas personas se están viendo */
+  readonly personasDe = signal<AreaConfig | null>(null);
+  readonly personas = signal<PersonaDelArea[]>([]);
+  readonly cargandoPersonas = signal(false);
+  readonly buscarPersona = signal('');
+  readonly asignando = signal(false);
+  readonly personasVisibles = computed(() => {
+    const texto = this.buscarPersona().trim().toLowerCase();
+    return this.personas().filter((p) => !texto || [p.nombre, p.correo, p.jefe, p.cargo].some((valor) => valor?.toLowerCase().includes(texto)));
+  });
+
   datos = { nombre: '', padreId: null as number | null, jefeId: null as number | null, gerenteId: null as number | null, estado: true };
 
   async ngOnInit(): Promise<void> {
@@ -363,6 +435,36 @@ export class AreasSolicitudes implements OnInit {
       await this.cargar();
     } catch (error) {
       avisos.error(error);
+    }
+  }
+
+  async verPersonas(area: AreaConfig): Promise<void> {
+    this.personas.set([]);
+    this.buscarPersona.set('');
+    this.personasDe.set(area);
+    this.cargandoPersonas.set(true);
+    try {
+      this.personas.set(await this.http.get<PersonaDelArea[]>(`${API}/${area.id}/personas`));
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.cargandoPersonas.set(false);
+    }
+  }
+
+  /** Pone a la persona de jefe o gerente del área (el resto del área queda igual). */
+  async asignar(area: AreaConfig, campo: 'jefeId' | 'gerenteId', persona: PersonaDelArea): Promise<void> {
+    const datos = { nombre: area.nombre, padreId: area.padreId, jefeId: area.jefeId, gerenteId: area.gerenteId, estado: area.estado, [campo]: persona.id };
+    this.asignando.set(true);
+    try {
+      await this.http.put(`${API}/${area.id}`, datos);
+      avisos.exito(`${persona.nombre} es ahora ${campo === 'jefeId' ? 'jefe' : 'gerente'} de ${area.nombre}.`);
+      await this.cargar();
+      this.personasDe.set(this.areas().find((a) => a.id === area.id) ?? null);
+    } catch (error) {
+      avisos.error(ErrorApi.desde(error));
+    } finally {
+      this.asignando.set(false);
     }
   }
 

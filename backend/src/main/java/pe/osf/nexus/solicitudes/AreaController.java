@@ -1,5 +1,6 @@
 package pe.osf.nexus.solicitudes;
 
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.solicitudes.Areas.Configuracion;
 import pe.osf.nexus.solicitudes.Areas.DatosArea;
+import pe.osf.nexus.solicitudes.Areas.PersonaDelArea;
 import pe.osf.nexus.solicitudes.Areas.Sincronizacion;
 
 /** Áreas y aprobadores de solicitudes (AreaController de v1): todo pide soporte.solicitudes.configurar. */
@@ -30,6 +32,12 @@ public class AreaController {
     @GetMapping
     public Configuracion listar() {
         return areas.configuracion();
+    }
+
+    /** Quiénes tienen esta área como departamento en el AD. */
+    @GetMapping("/{id}/personas")
+    public List<PersonaDelArea> personas(@PathVariable long id) {
+        return areas.personas(id);
     }
 
     @PostMapping

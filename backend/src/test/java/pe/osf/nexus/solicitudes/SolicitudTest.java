@@ -551,6 +551,12 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(get(API + "/areas").header("Authorization", configurador))
                 .andExpect(jsonPath("$.areas[?(@.nombre == 'Tecnología de la Información')].personas").value(3))
                 .andExpect(jsonPath("$.areas[?(@.nombre == 'Finanzas')].personas").value(2));
+        // Y al pedirlas, quiénes son (sin importar cómo se escribió el departamento en el AD)
+        mvc.perform(get(API + "/areas/" + area + "/personas").header("Authorization", configurador))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.nombre == 'Ana Ruiz')].cargo").value("Analista"))
+                .andExpect(jsonPath("$[?(@.nombre == 'Ana Ruiz')].correo").value("prueba1@osf.pe"));
+        mvc.perform(get(API + "/areas/999999/personas").header("Authorization", configurador)).andExpect(status().isNotFound());
 
         // Un gerente puesto a mano no se cambia
         bd.update("UPDATE areas SET gerente_id = ? WHERE id = ?", idTi, area);

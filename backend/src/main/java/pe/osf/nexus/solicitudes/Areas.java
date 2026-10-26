@@ -34,6 +34,10 @@ public class Areas {
     public record UsuarioActivo(long id, String nombre, String correo) {
     }
 
+    /** Persona del área según el AD, con su jefe del AD y su cargo de RR.HH. (si tiene persona vinculada). */
+    public record PersonaDelArea(long id, String nombre, String correo, String jefe, String cargo) {
+    }
+
     public record Configuracion(List<FilaArea> areas, List<UsuarioActivo> usuarios) {
     }
 
@@ -64,6 +68,22 @@ public class Areas {
                 (r, n) -> new UsuarioActivo(r.getLong(1), r.getString(2), r.getString(3)));
 
         return new Configuracion(areas, usuarios);
+    }
+
+    /** Usuarios activos cuyo departamento del AD es esta área (comparando como al crearla: sin mayúsculas ni tildes). */
+    public List<PersonaDelArea> personas(long id) {
+        String area = OpcionesSolicitud.normalizar(existente(id));
+
+        return bd.query("""
+                SELECT u.id, u.name, u.email, u.jefe_ad_nombre, u.area_ad, c.nombre AS cargo
+                  FROM users u
+                  LEFT JOIN personas p ON p.id = u.persona_id
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                 WHERE u.estado AND u.deleted_at IS NULL AND u.area_ad IS NOT NULL
+                 ORDER BY u.name
+                """, (r, n) -> OpcionesSolicitud.normalizar(r.getString("area_ad")).equals(area)
+                ? new PersonaDelArea(r.getLong("id"), r.getString("name"), r.getString("email"), r.getString("jefe_ad_nombre"), r.getString("cargo"))
+                : null).stream().filter(Objects::nonNull).toList();
     }
 
     @Transactional
@@ -225,9 +245,9 @@ public class Areas {
         return Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND estado AND deleted_at IS NULL)", Boolean.class, id));
     }
 
-    private void existente(long id) {
-        if (!Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM areas WHERE id = ?)", Boolean.class, id))) {
-            throw new NoEncontrado("El área no existe.");
-        }
+    /** @return el nombre del área */
+    private String existente(long id) {
+        return bd.queryForList("SELECT nombre FROM areas WHERE id = ?", String.class, id).stream().findFirst()
+                .orElseThrow(() -> new NoEncontrado("El área no existe."));
     }
 }
