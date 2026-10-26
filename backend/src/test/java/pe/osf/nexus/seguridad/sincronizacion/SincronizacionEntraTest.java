@@ -22,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import pe.osf.nexus.rrhh.ClienteRrhh;
+import pe.osf.nexus.rrhh.RrhhNoDisponible;
 import pe.osf.nexus.rrhh.Trabajador;
 import pe.osf.nexus.seguridad.dominio.Usuario;
 import pe.osf.nexus.soporte.PruebaIntegracion;
@@ -239,6 +240,45 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         // Sin licencia no se crea; la cuenta genérica (buzón compartido sin licencia) y la que tiene licencia sí
         assertThat(bd.queryForList("SELECT email FROM users WHERE entra_object_id IN ('id-nuevo', 'id-buzon', 'id-con') ORDER BY email", String.class))
                 .containsExactly("luis@osf.pe", "planillas@osf.pe");
+    }
+
+    @Test
+    void elResumenDiceCuantasCuentasQuedaronSinPersonaYPorQue() {
+        when(rrhh.obtenerActivo("44556677")).thenThrow(new RrhhNoDisponible("La API de RR.HH. no respondió."));
+        graph(cuenta("id-sin-dni", "Luis", "Soto"),
+                cuenta("id-otro-sin-dni", "Rosa", "Vera"),
+                cuenta("id-falla", "Ana", "Paz", "faxNumber", "44556677"),
+                cuenta("id-no-esta", "Eva", "Luna", "faxNumber", "70000001"));
+
+        var resultado = sincronizador.sincronizar(true, false);
+
+        assertThat(resultado.personas()).containsEntry("Sin persona: Sin DNI en el AD", 2)
+                .containsEntry("Sin persona: RR.HH. falló: La API de RR.HH. no respondió.", 1)
+                .containsEntry("Sin persona: RR.HH. no tiene un trabajador activo con ese DNI", 1);
+    }
+
+    @Test
+    void laPersonaYaVinculadaSeActualizaConLoQueDiceRrhh() {
+        long cargoViejo = bd.queryForObject("INSERT INTO cargos (nombre) VALUES ('Practicante') RETURNING id", Long.class);
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, cargo_id, departamento)
+                VALUES ('DNI', '44556677', 'Ana', 'Paz', ?, 'Sistemas') RETURNING id
+                """, Long.class, cargoViejo);
+        long ana = usuario("Ana Paz Rojas", "ana.paz@osf.pe", "id-ana", true);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, ana);
+        when(rrhh.obtenerActivo("44556677")).thenReturn(Optional.of(trabajador("44556677", "ANA", "PAZ", "ROJAS", "Analista de Infraestructura")));
+        graph(cuenta("id-ana", "Ana", "Paz Rojas"));
+
+        var resultado = sincronizador.sincronizar(false, false);
+
+        var fila = bd.queryForMap("SELECT p.nombres, p.apellidos, p.departamento, c.nombre AS cargo FROM personas p JOIN cargos c ON c.id = p.cargo_id WHERE p.id = ?",
+                persona);
+        assertThat(fila).containsEntry("nombres", "ANA").containsEntry("apellidos", "PAZ ROJAS").containsEntry("cargo", "Analista de Infraestructura")
+                .containsEntry("departamento", "TECNOLOGIA DE LA INFORMACION");
+        assertThat(resultado.personas()).containsEntry("Personas actualizadas desde RR.HH.", 1);
+
+        // La siguiente vez ya no hay nada que actualizar
+        assertThat(sincronizador.sincronizar(false, false).personas()).doesNotContainKey("Personas actualizadas desde RR.HH.");
     }
 
     @Test

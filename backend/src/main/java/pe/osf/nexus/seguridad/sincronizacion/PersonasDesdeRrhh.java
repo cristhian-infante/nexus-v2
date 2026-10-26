@@ -35,45 +35,99 @@ public class PersonasDesdeRrhh {
     }
 
     /**
-     * Fija users.persona_id si encuentra (o crea) la persona y su nombre coincide con el de la cuenta.
+     * Resultado de vincular una cuenta.
      *
-     * @return el id de la persona vinculada, o null
+     * @param personaId la persona vinculada, o null
+     * @param motivo    por qué quedó sin persona (para el resumen de la sincronización); null si se vinculó
+     *                  o si es una cuenta genérica, que nunca lleva persona
      */
-    public Long vincular(long usuarioId, CuentaEntra cuenta) {
+    public record Vinculo(Long personaId, String motivo) {
+
+        static Vinculo sin(String motivo) {
+            return new Vinculo(null, motivo);
+        }
+    }
+
+    /** Resultado de buscar en RR.HH.: la persona, o por qué no se encontró. */
+    private record DeRrhh(Persona persona, String motivo) {
+    }
+
+    /** Fija users.persona_id si encuentra (o crea) la persona y su nombre coincide con el de la cuenta. */
+    public Vinculo vincular(long usuarioId, CuentaEntra cuenta) {
         if (propiedades.esCuentaGenerica(cuenta.tipoEmpleado(), cuenta.correo())) {
-            return null;
+            return Vinculo.sin(null);
         }
 
         Persona persona = cuenta.documento() != null ? porDocumento(cuenta.documento()) : null;
         if (persona == null) {
-            persona = desdeRrhh(cuenta);
-        }
-        if (persona == null) {
-            return null;
+            DeRrhh deRrhh = desdeRrhh(cuenta);
+            if (deRrhh.persona() == null) {
+                return Vinculo.sin(deRrhh.motivo());
+            }
+            persona = deRrhh.persona();
         }
 
         // Una persona en la papelera no se vincula ni se vuelve a crear (su DNI sigue ocupado)
         if (persona.eliminada()) {
             log.warn("Entra: la persona {} del usuario {} está en la papelera; no se vincula.", persona.id(), usuarioId);
-            return null;
+            return Vinculo.sin("Su persona está en la papelera de Nexus");
         }
 
         // Una cuenta genérica sin marcar puede tener el DNI de su responsable en el fax
         if (!nombreCoincide(cuenta, persona)) {
             log.warn("Entra: el nombre de la cuenta del usuario {} no coincide con la persona {}; no se vincula.", usuarioId, persona.id());
-            return null;
+            return Vinculo.sin("El nombre de la cuenta no coincide con el de RR.HH.");
         }
 
         bd.update("UPDATE users SET persona_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", persona.id(), usuarioId);
 
-        return persona.id();
+        return new Vinculo(persona.id(), null);
+    }
+
+    /**
+     * Actualiza la persona ya vinculada con lo que hoy dice RR.HH. (nombres, tipo de documento, cargo,
+     * sede y área): RR.HH. manda sobre lo que vino de Microsoft. Un dato vacío en RR.HH. no borra el que hay.
+     *
+     * @return true si cambió algún dato
+     * @throws RrhhNoDisponible si RR.HH. falla
+     */
+    public boolean actualizarDesdeRrhh(long personaId) {
+        if (!rrhh.configurado()) {
+            return false;
+        }
+        String documento = Filas.primeraONula(bd.queryForList("SELECT numero_documento FROM personas WHERE id = ? AND deleted_at IS NULL",
+                String.class, personaId));
+        Trabajador t = documento == null ? null : rrhh.obtenerActivo(documento).orElse(null);
+        if (t == null) {
+            return false;
+        }
+        Long actor = UsuarioActual.id();
+        String apellidos = t.apellidos().isEmpty() ? null : t.apellidos();
+        Long cargo = cargo(t.cargo(), actor);
+        Long sede = sede(t.sede());
+
+        return bd.update("""
+                UPDATE personas
+                   SET nombres = COALESCE(?, nombres), apellidos = COALESCE(?, apellidos), tipo_documento = COALESCE(?, tipo_documento),
+                       cargo_id = COALESCE(?, cargo_id), sede_id = COALESCE(?, sede_id), departamento = COALESCE(?, departamento),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                   AND (nombres IS DISTINCT FROM COALESCE(?, nombres) OR apellidos IS DISTINCT FROM COALESCE(?, apellidos)
+                        OR tipo_documento IS DISTINCT FROM COALESCE(?, tipo_documento) OR cargo_id IS DISTINCT FROM COALESCE(?, cargo_id)
+                        OR sede_id IS DISTINCT FROM COALESCE(?, sede_id) OR departamento IS DISTINCT FROM COALESCE(?, departamento))
+                """, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), actor, personaId,
+                t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area()) > 0;
     }
 
     /** RR.HH. con la clave elegida ({@link ClaveTrabajadorRrhh}); una falla de RR.HH. no detiene nada. */
-    private Persona desdeRrhh(CuentaEntra cuenta) {
+    private DeRrhh desdeRrhh(CuentaEntra cuenta) {
         String clave = propiedades.claveRrhh().de(cuenta);
-        if (clave == null || !rrhh.configurado()) {
-            return null;
+        if (clave == null) {
+            String sinClave = propiedades.claveRrhh().sinClave();
+            return new DeRrhh(null, Character.toUpperCase(sinClave.charAt(0)) + sinClave.substring(1));
+        }
+        if (!rrhh.configurado()) {
+            return new DeRrhh(null, "La API de RR.HH. no está configurada");
         }
 
         Trabajador trabajador;
@@ -81,15 +135,16 @@ public class PersonasDesdeRrhh {
             trabajador = rrhh.obtenerActivo(clave).orElse(null);
         } catch (RrhhNoDisponible e) {
             log.warn("Entra: no se pudo consultar a RR.HH. por {}: {}", cuenta.correo(), e.getMessage());
-            return null;
+            return new DeRrhh(null, "RR.HH. falló: " + e.getMessage());
         }
         if (trabajador == null || trabajador.numeroDocumento() == null) {
-            return null;
+            return new DeRrhh(null, "RR.HH. no tiene un trabajador activo con ese "
+                    + (propiedades.claveRrhh() == ClaveTrabajadorRrhh.DNI ? "DNI" : "código de empleado"));
         }
 
         Persona existente = porDocumento(trabajador.numeroDocumento());
 
-        return existente != null ? existente : crear(trabajador, cuenta);
+        return new DeRrhh(existente != null ? existente : crear(trabajador, cuenta), null);
     }
 
     /** Incluye las de la papelera: numero_documento es único también para ellas. */

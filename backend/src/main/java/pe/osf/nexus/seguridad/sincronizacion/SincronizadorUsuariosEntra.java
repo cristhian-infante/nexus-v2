@@ -25,6 +25,7 @@ import pe.osf.nexus.seguridad.sincronizacion.ResultadoSincronizacion.Cambio;
 import pe.osf.nexus.seguridad.sincronizacion.ResultadoSincronizacion.Estado;
 import pe.osf.nexus.seguridad.sincronizacion.ResultadoSincronizacion.Totales;
 import pe.osf.nexus.seguridad.sincronizacion.ResultadoSincronizacion.Ultima;
+import pe.osf.nexus.rrhh.RrhhNoDisponible;
 import pe.osf.nexus.solicitudes.Areas;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -92,6 +93,8 @@ public class SincronizadorUsuariosEntra {
     /** Los cambios de una corrida. */
     private static final class Corrida {
         final List<Cambio> cambios = new ArrayList<>();
+        /** Resumen de RR.HH.: "Sin persona: motivo" o "Persona actualizada desde RR.HH." → cuántas cuentas */
+        final Map<String, Integer> personas = new java.util.TreeMap<>();
         int sinCambios;
 
         void anotar(String accion, String nombre, String correo, String detalle) {
@@ -168,7 +171,7 @@ public class SincronizadorUsuariosEntra {
                 throw error;
             }
 
-            return new ResultadoSincronizacion(simular, fecha, corrida.totales(), List.copyOf(corrida.cambios));
+            return new ResultadoSincronizacion(simular, fecha, corrida.totales(), List.copyOf(corrida.cambios), new java.util.TreeMap<>(corrida.personas));
         } finally {
             enCurso.set(false);
         }
@@ -302,7 +305,12 @@ public class SincronizadorUsuariosEntra {
         long id = existente == null ? crear(cuenta) : actualizar(existente.id(), cuenta);
 
         if (existente == null || existente.personaId() == null) {
-            personas.vincular(id, cuenta);
+            String motivo = personas.vincular(id, cuenta).motivo();
+            if (motivo != null) {
+                corrida.personas.merge("Sin persona: " + motivo, 1, Integer::sum);
+            }
+        } else {
+            actualizarPersona(existente.personaId(), corrida);
         }
         roles.aplicar(id, roles.sincronizaRoles() ? directorio.grupos(cuenta.objectId()) : List.of());
 
@@ -321,6 +329,17 @@ public class SincronizadorUsuariosEntra {
             } else {
                 corrida.anotar("actualizado", nombre, correo, diferencias);
             }
+        }
+    }
+
+    /** La persona ya vinculada se refresca con RR.HH. en cada sincronización; si RR.HH. falla, se anota y se sigue. */
+    private void actualizarPersona(long personaId, Corrida corrida) {
+        try {
+            if (personas.actualizarDesdeRrhh(personaId)) {
+                corrida.personas.merge("Personas actualizadas desde RR.HH.", 1, Integer::sum);
+            }
+        } catch (RrhhNoDisponible e) {
+            corrida.personas.merge("No se pudo actualizar desde RR.HH.: " + e.getMessage(), 1, Integer::sum);
         }
     }
 
