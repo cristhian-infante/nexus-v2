@@ -528,6 +528,37 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Áreas ──────────────────────────────────────────────────────────────────
 
     @Test
+    void alTraerDelAdProponeComoGerenteAQuienReportaLaMayoriaDelArea() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        bd.update("UPDATE users SET email = 'gina@osf.pe' WHERE id = ?", idGerente);
+        bd.update("UPDATE users SET email = 'jorge@osf.pe' WHERE id = ?", idJefe);
+        // TI (el área ya existe sin gerente): dos reportan a Gina, uno a Jorge
+        bd.update("UPDATE areas SET gerente_id = NULL, jefe_id = NULL WHERE id = ?", area);
+        bd.update("UPDATE users SET area_ad = 'TECNOLOGIA DE LA INFORMACION', jefe_ad_correo = 'Gina@osf.pe' WHERE id IN (?, ?)", idSolicitante, idTecnico);
+        bd.update("UPDATE users SET area_ad = 'Tecnología de la Información', jefe_ad_correo = 'jorge@osf.pe' WHERE id = ?", idTi);
+        // Finanzas (nueva): empate, uno a cada uno → sin gerente
+        bd.update("UPDATE users SET area_ad = 'Finanzas', jefe_ad_correo = 'gina@osf.pe' WHERE id = ?", idJefe);
+        bd.update("UPDATE users SET area_ad = 'Finanzas', jefe_ad_correo = 'jorge@osf.pe' WHERE id = ?", idGerente);
+
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador))
+                .andExpect(jsonPath("$.creadas").value(1))
+                .andExpect(jsonPath("$.gerentes").value(1))
+                .andExpect(jsonPath("$.mensaje").value("Se creó 1 área desde el AD. Se propuso el gerente de 1 área según los jefes del AD: revísalos."));
+
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE id = ?", Long.class, area)).isEqualTo(idGerente);
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'Finanzas'", Long.class)).isNull();
+        // La tabla muestra cuántas personas tiene cada área en el AD
+        mvc.perform(get(API + "/areas").header("Authorization", configurador))
+                .andExpect(jsonPath("$.areas[?(@.nombre == 'Tecnología de la Información')].personas").value(3))
+                .andExpect(jsonPath("$.areas[?(@.nombre == 'Finanzas')].personas").value(2));
+
+        // Un gerente puesto a mano no se cambia
+        bd.update("UPDATE areas SET gerente_id = ? WHERE id = ?", idTi, area);
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.gerentes").value(0));
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE id = ?", Long.class, area)).isEqualTo(idTi);
+    }
+
+    @Test
     void configuraAreasYSincronizaLosDepartamentosDelAd() throws Exception {
         String configurador = usuarioCon("soporte.solicitudes.configurar");
         String areas = API + "/areas";

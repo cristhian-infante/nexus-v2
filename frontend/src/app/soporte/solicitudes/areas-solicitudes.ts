@@ -118,7 +118,7 @@ export class ElegirUsuario {
             hlmBtn
             variant="outline"
             [disabled]="sincronizando()"
-            title="Crea las áreas que faltan con los departamentos del AD de los usuarios"
+            title="Crea las áreas que faltan con los departamentos del AD y propone el gerente de las que no lo tienen"
             (click)="sincronizar()"
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Traer del AD
@@ -139,6 +139,17 @@ export class ElegirUsuario {
         </div>
       }
 
+      @if (areas().length > 0) {
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input hlmInput class="w-full sm:max-w-sm" placeholder="Buscar área, jefe o gerente..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" class="size-4 accent-primary" [ngModel]="soloSinGerente()" (ngModelChange)="soloSinGerente.set($event)" />
+            Solo sin gerente
+          </label>
+          <span class="text-sm text-muted-foreground sm:ml-auto">{{ visibles().length }} de {{ areas().length }} áreas</span>
+        </div>
+      }
+
       @if (cargado() && areas().length === 0) {
         <p class="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
           Aún no hay áreas. Crea la primera para que la gente pueda pedir solicitudes.
@@ -150,12 +161,13 @@ export class ElegirUsuario {
               <tr hlmTr>
                 <th hlmTh>Área</th>
                 <th hlmTh>Recorrido de aprobación</th>
+                <th hlmTh class="text-right" title="Usuarios activos con este departamento en el AD">Personas</th>
                 <th hlmTh class="text-right">Solicitudes</th>
                 <th hlmTh class="w-24"></th>
               </tr>
             </thead>
             <tbody hlmTBody>
-              @for (a of areas(); track a.id) {
+              @for (a of visibles(); track a.id) {
                 <tr hlmTr [class.opacity-60]="!a.estado">
                   <td hlmTd>
                     <p class="font-medium">{{ a.nombre }}</p>
@@ -180,6 +192,7 @@ export class ElegirUsuario {
                       }
                     </div>
                   </td>
+                  <td hlmTd class="text-right tabular-nums" [class.text-muted-foreground]="!a.personas">{{ a.personas }}</td>
                   <td hlmTd class="text-right tabular-nums">{{ a.solicitudes }}</td>
                   <td hlmTd>
                     <div class="flex justify-end gap-1">
@@ -200,7 +213,11 @@ export class ElegirUsuario {
                   </td>
                 </tr>
               } @empty {
-                <tr hlmTr><td hlmTd colspan="4" class="py-8 text-center text-muted-foreground" aria-busy="true">Cargando...</td></tr>
+                <tr hlmTr>
+                  <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="!cargado()">
+                    {{ cargado() ? 'Ninguna área coincide.' : 'Cargando...' }}
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -276,6 +293,17 @@ export class AreasSolicitudes implements OnInit {
   readonly errores = signal<Record<string, string>>({});
   readonly editando = signal<AreaConfig | 'nueva' | null>(null);
   readonly sinGerente = computed(() => this.areas().filter((a) => a.estado && !a.gerenteId).length);
+  readonly busqueda = signal('');
+  readonly soloSinGerente = signal(false);
+  /** Las áreas que coinciden con la búsqueda (nombre, jefe o gerente) y el filtro */
+  readonly visibles = computed(() => {
+    const texto = this.busqueda().trim().toLowerCase();
+    return this.areas().filter(
+      (a) =>
+        (!this.soloSinGerente() || (a.estado && !a.gerenteId)) &&
+        (!texto || [a.nombre, a.jefe, a.gerente, a.padre].some((valor) => valor?.toLowerCase().includes(texto))),
+    );
+  });
 
   datos = { nombre: '', padreId: null as number | null, jefeId: null as number | null, gerenteId: null as number | null, estado: true };
 
@@ -341,7 +369,7 @@ export class AreasSolicitudes implements OnInit {
   async sincronizar(): Promise<void> {
     this.sincronizando.set(true);
     try {
-      const { mensaje } = await this.http.post<{ creadas: number; mensaje: string }>(`${API}/sincronizar-ad`);
+      const { mensaje } = await this.http.post<{ creadas: number; gerentes: number; mensaje: string }>(`${API}/sincronizar-ad`);
       avisos.exito(mensaje);
       await this.cargar();
     } catch (error) {

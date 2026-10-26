@@ -131,6 +131,8 @@ export interface AreaConfig {
   gerente: string | null;
   estado: boolean;
   solicitudes: number;
+  /** Usuarios activos con ese departamento en el AD */
+  personas: number;
 }
 
 /** Colores de cada estado (EstadoSolicitudBadge de v1) */

@@ -1,8 +1,10 @@
 package pe.osf.nexus.solicitudes;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -24,8 +26,9 @@ public class Areas {
 
     private final JdbcTemplate bd;
 
+    /** @param personas usuarios activos con ese departamento en el AD */
     public record FilaArea(long id, String nombre, Long padreId, String padre, Long jefeId, String jefe, Long gerenteId, String gerente,
-                           boolean estado, long solicitudes) {
+                           boolean estado, long solicitudes, long personas) {
     }
 
     public record UsuarioActivo(long id, String nombre, String correo) {
@@ -37,10 +40,15 @@ public class Areas {
     public record DatosArea(String nombre, Long padreId, Long jefeId, Long gerenteId, Boolean estado) {
     }
 
-    public record Sincronizacion(int creadas, String mensaje) {
+    /** @param gerentes áreas que recibieron un gerente propuesto según los jefes del AD */
+    public record Sincronizacion(int creadas, int gerentes, String mensaje) {
     }
 
     public Configuracion configuracion() {
+        // Personas por departamento del AD, comparando como al crear las áreas (sin mayúsculas ni tildes)
+        var personas = new HashMap<String, Long>();
+        bd.query("SELECT area_ad FROM users WHERE estado AND deleted_at IS NULL AND area_ad IS NOT NULL",
+                r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString(1)), 1L, Long::sum); });
         List<FilaArea> areas = bd.query("""
                 SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.jefe_id, uj.name AS jefe, a.gerente_id, ug.name AS gerente, a.estado,
                        (SELECT COUNT(*) FROM solicitudes s WHERE s.area_id = a.id) AS solicitudes
@@ -51,7 +59,7 @@ public class Areas {
                  ORDER BY a.nombre
                 """, (r, n) -> new FilaArea(r.getLong("id"), r.getString("nombre"), r.getObject("padre_id", Long.class), r.getString("padre"),
                 r.getObject("jefe_id", Long.class), r.getString("jefe"), r.getObject("gerente_id", Long.class), r.getString("gerente"),
-                r.getBoolean("estado"), r.getLong("solicitudes")));
+                r.getBoolean("estado"), r.getLong("solicitudes"), personas.getOrDefault(OpcionesSolicitud.normalizar(r.getString("nombre")), 0L)));
         List<UsuarioActivo> usuarios = bd.query("SELECT id, name, email FROM users WHERE estado AND deleted_at IS NULL ORDER BY name",
                 (r, n) -> new UsuarioActivo(r.getLong(1), r.getString(2), r.getString(3)));
 
@@ -91,8 +99,9 @@ public class Areas {
     }
 
     /**
-     * Crea, sin aprobadores, un área por cada departamento del AD de los usuarios que todavía no
-     * existe (comparando sin mayúsculas, tildes ni signos). Una desactivada no se vuelve a crear.
+     * Crea un área por cada departamento del AD de los usuarios que todavía no existe (comparando sin
+     * mayúsculas, tildes ni signos; una desactivada no se vuelve a crear) y propone el gerente de las
+     * áreas que no lo tienen ({@link #proponerGerentes}).
      */
     @Transactional
     public Sincronizacion sincronizarConAd() {
@@ -112,12 +121,54 @@ public class Areas {
                     nombre);
             creadas++;
         }
+        int gerentes = proponerGerentes();
 
-        return new Sincronizacion(creadas, switch (creadas) {
+        String mensaje = switch (creadas) {
             case 0 -> "Todos los departamentos del AD ya tienen su área.";
-            case 1 -> "Se creó 1 área desde el AD. Ponle su jefe y gerente.";
-            default -> "Se crearon " + creadas + " áreas desde el AD. Ponles su jefe y gerente.";
+            case 1 -> "Se creó 1 área desde el AD.";
+            default -> "Se crearon " + creadas + " áreas desde el AD.";
+        };
+        if (gerentes > 0) {
+            mensaje += " Se propuso el gerente de " + (gerentes == 1 ? "1 área" : gerentes + " áreas") + " según los jefes del AD: revísalos.";
+        } else if (creadas > 0) {
+            mensaje += " Ponles su jefe y gerente.";
+        }
+
+        return new Sincronizacion(creadas, gerentes, mensaje);
+    }
+
+    /**
+     * Gerente de las áreas activas que no lo tienen: la persona a quien reporta en el AD la mayoría de
+     * la gente del área (al menos 2 personas y sin empate), si es un usuario activo. Nunca cambia un
+     * gerente ya puesto. En v1 todos se ponían a mano.
+     *
+     * @return cuántas áreas recibieron gerente
+     */
+    int proponerGerentes() {
+        // área normalizada → correo del jefe → cuántas personas del área le reportan
+        var reportes = new HashMap<String, Map<String, Integer>>();
+        bd.query("""
+                SELECT area_ad, lower(jefe_ad_correo) AS jefe FROM users
+                 WHERE estado AND deleted_at IS NULL AND area_ad IS NOT NULL AND jefe_ad_correo IS NOT NULL
+                """, r -> {
+            reportes.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area_ad")), a -> new HashMap<>()).merge(r.getString("jefe"), 1, Integer::sum);
         });
+
+        int propuestos = 0;
+        for (var area : bd.queryForList("SELECT id, nombre FROM areas WHERE estado AND gerente_id IS NULL")) {
+            var jefes = reportes.getOrDefault(OpcionesSolicitud.normalizar((String) area.get("nombre")), Map.of()).entrySet().stream()
+                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).toList();
+            if (jefes.isEmpty() || jefes.getFirst().getValue() < 2 || (jefes.size() > 1 && jefes.get(1).getValue().equals(jefes.getFirst().getValue()))) {
+                continue;
+            }
+            propuestos += bd.update("""
+                    UPDATE areas SET gerente_id = u.id, updated_at = date_trunc('second', now())
+                      FROM (SELECT id FROM users WHERE lower(email) = ? AND estado AND deleted_at IS NULL ORDER BY id LIMIT 1) u
+                     WHERE areas.id = ? AND areas.gerente_id IS NULL
+                    """, jefes.getFirst().getKey(), area.get("id"));
+        }
+
+        return propuestos;
     }
 
     // ── Validación ─────────────────────────────────────────────────────────────
