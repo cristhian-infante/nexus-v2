@@ -12,6 +12,7 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_SOLICITUDES, AreaConfig, iniciales } from './solicitudes.modelo';
+import { Paginacion } from '../../compartido/paginacion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface Usuario {
@@ -27,6 +28,7 @@ interface PersonaDelArea extends Usuario {
 }
 
 const API = `${API_SOLICITUDES}/areas`;
+const POR_PAGINA = 10;
 
 /** Elige a una persona entre los usuarios activos, con búsqueda por nombre o correo (hay cientos). */
 @Component({
@@ -103,7 +105,7 @@ export class ElegirUsuario {
  */
 @Component({
   selector: 'nx-areas-solicitudes',
-  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario],
+  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, ElegirUsuario, Paginacion],
   providers: [provideIcons({ lucideArrowLeft, lucideArrowRight, lucidePencil, lucidePlus, lucideRefreshCw, lucideTrash2, lucideTriangleAlert })],
   template: `
     <div class="flex flex-col gap-6">
@@ -147,9 +149,9 @@ export class ElegirUsuario {
 
       @if (areas().length > 0) {
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <input hlmInput class="w-full sm:max-w-sm" placeholder="Buscar área, jefe o gerente..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+          <input hlmInput class="w-full sm:max-w-sm" placeholder="Buscar área, jefe o gerente..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event); pagina.set(1)" />
           <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" class="size-4 accent-primary" [ngModel]="soloSinGerente()" (ngModelChange)="soloSinGerente.set($event)" />
+            <input type="checkbox" class="size-4 accent-primary" [ngModel]="soloSinGerente()" (ngModelChange)="soloSinGerente.set($event); pagina.set(1)" />
             Solo sin gerente
           </label>
           <span class="text-sm text-muted-foreground sm:ml-auto">{{ visibles().length }} de {{ areas().length }} áreas</span>
@@ -173,7 +175,7 @@ export class ElegirUsuario {
               </tr>
             </thead>
             <tbody hlmTBody>
-              @for (a of visibles(); track a.id) {
+              @for (a of enPagina(); track a.id) {
                 <tr hlmTr [class.opacity-60]="!a.estado">
                   <td hlmTd>
                     <p class="font-medium">{{ a.nombre }}</p>
@@ -241,6 +243,7 @@ export class ElegirUsuario {
             </tbody>
           </table>
         </div>
+        <nx-paginacion [pagina]="pagina()" [ultimaPagina]="ultimaPagina()" [total]="visibles().length" (cambiar)="pagina.set($event)" />
       }
     </div>
 
@@ -375,6 +378,14 @@ export class AreasSolicitudes implements OnInit {
   readonly personasVisibles = computed(() => {
     const texto = this.buscarPersona().trim().toLowerCase();
     return this.personas().filter((p) => !texto || [p.nombre, p.correo, p.jefe, p.cargo].some((valor) => valor?.toLowerCase().includes(texto)));
+  });
+
+  /** Paginación en el navegador (ya están todas cargadas): como las demás tablas */
+  readonly pagina = signal(1);
+  readonly ultimaPagina = computed(() => Math.max(1, Math.ceil(this.visibles().length / POR_PAGINA)));
+  readonly enPagina = computed(() => {
+    const pagina = Math.min(this.pagina(), this.ultimaPagina());
+    return this.visibles().slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   });
 
   datos = { nombre: '', padreId: null as number | null, jefeId: null as number | null, gerenteId: null as number | null, estado: true };
