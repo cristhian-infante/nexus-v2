@@ -208,6 +208,13 @@ const migradas: Routes = [
     title: 'Usuario · Nexus',
   },
   {
+    path: 'sistema/carga-inicial',
+    loadComponent: () => import('./sistema/carga-inicial').then((m) => m.CargaInicial),
+    canActivate: [conPermiso],
+    data: { permiso: 'sistema.carga-inicial' },
+    title: 'Carga inicial · Nexus',
+  },
+  {
     path: 'seguridad/roles',
     loadComponent: () => import('./seguridad/roles/roles').then((m) => m.Roles),
     canActivate: [conPermiso],

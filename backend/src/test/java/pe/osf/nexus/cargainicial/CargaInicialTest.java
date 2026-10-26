@@ -1,0 +1,200 @@
+package pe.osf.nexus.cargainicial;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Carga inicial desde la plantilla de Excel en una base nueva (sin personas ni equipos). */
+@TestPropertySource(properties = "nexus.cifrado.llave=base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
+class CargaInicialTest extends PruebaIntegracion {
+
+    private static final String API = "/api/sistema/carga-inicial";
+
+    String admin;
+
+    @BeforeEach
+    void datos() {
+        admin = usuarioCon("sistema.carga-inicial");
+        bd.update("INSERT INTO roles (name, guard_name) VALUES ('Empleado', 'web'), ('Jefe TI', 'web')");
+    }
+
+    /** Un libro con estas hojas: la primera fila de cada una son los encabezados. */
+    private static byte[] libro(Map<String, List<List<Object>>> hojas) throws IOException {
+        try (var libro = new XSSFWorkbook(); var salida = new ByteArrayOutputStream()) {
+            hojas.forEach((nombre, filas) -> {
+                Sheet hoja = libro.createSheet(nombre);
+                for (int i = 0; i < filas.size(); i++) {
+                    Row fila = hoja.createRow(i);
+                    for (int c = 0; c < filas.get(i).size(); c++) {
+                        Object valor = filas.get(i).get(c);
+                        if (valor instanceof Number numero) {
+                            fila.createCell(c).setCellValue(numero.doubleValue());
+                        } else if (valor != null) {
+                            fila.createCell(c).setCellValue(valor.toString());
+                        }
+                    }
+                }
+            });
+            libro.write(salida);
+
+            return salida.toByteArray();
+        }
+    }
+
+    /** Una plantilla completa y correcta, con una fila (o dos) por hoja. */
+    private static Map<String, List<List<Object>>> plantilla() {
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        hojas.put("empresas", List.of(List.of("id", "ruc", "razon_social", "abreviatura", "aplica_sap"), List.of(10, "20600581768", "OCEANO SEAFOOD S.A.", "OSF", "SI")));
+        hojas.put("zonas", List.of(List.of("id", "nombre"), List.of(1, "Norte")));
+        hojas.put("sedes", List.of(List.of("id", "nombre", "zona_id"), List.of(5, "Paita", 1)));
+        hojas.put("empresa_sede", List.of(List.of("id", "empresa_id", "sede_id"), List.of(1, 10, 5)));
+        hojas.put("cargos", List.of(List.of("id", "nombre"), List.of(3, "Analista")));
+        hojas.put("personas", List.of(List.of("id", "tipo_documento", "numero_documento", "nombres", "apellidos", "correo", "empresa_id", "sede_id", "cargo_id"),
+                List.of(7, "DNI", "04455667", "Ana", "Paz", "Ana.Paz@osf.pe", 10, 5, 3)));
+        hojas.put("users", List.of(List.of("id", "name", "email", "persona_id", "rol"), List.of(2, "Luis TI", "luis.ti@osf.pe", "", "Jefe TI")));
+        hojas.put("areas", List.of(List.of("id", "nombre", "padre_id", "jefe_correo", "gerente_correo"),
+                List.of(2, "Infraestructura", 1, "", "luis.ti@osf.pe"), List.of(1, "Tecnología de la Información", "", "", "luis.ti@osf.pe")));
+        hojas.put("tipo_activos", List.of(List.of("id", "abreviatura", "nombre"), List.of(1, "lap", "Laptop")));
+        hojas.put("fabricantes", List.of(List.of("id", "nombre"), List.of(4, "Lenovo")));
+        hojas.put("fabricante_tipo_activo", List.of(List.of("id", "fabricante_id", "tipo_activo_id"), List.of(1, 4, 1)));
+        hojas.put("modelos", List.of(List.of("id", "tipo_activo_id", "fabricante_id", "nombre", "ram_gb"), List.of(9, 1, 4, "ThinkPad T14", 16)));
+        hojas.put("equipos", List.of(List.of("id", "etiqueta", "estado", "tipo_activo_id", "fabricante_id", "modelo_id", "empresa_id", "sede_id",
+                        "tipo_acceso_remoto", "codigo_acceso_remoto", "tipo_acceso_remoto_2", "codigo_acceso_remoto_2", "ultimo_mantenimiento"),
+                List.of(100, "LAP-0001", "EN USO", 1, 4, 9, 10, 5, "anydesk", "123 456 789", "Rustdesk", "abc", "15/03/2026")));
+        hojas.put("asignaciones", List.of(List.of("id", "equipo_id", "persona_id", "fecha_asignacion", "entregado_por", "motivo_asignacion", "precio_reposicion",
+                "moneda_reposicion"), List.of(1, 100, 7, "2026-01-10", 2, "ASIGNACION", "1250.50", "USD")));
+        hojas.put("software", List.of(List.of("id", "tipo", "nombre", "version", "requiere_licencia"),
+                List.of(1, "Sistema Operativo", "Windows 11 Pro", "23H2", "SI"), List.of(2, "antivirus", "ESET", "N/A", "NO")));
+        hojas.put("licencias", List.of(List.of("id", "software_id", "tipo_licencia", "clave", "cantidad_puestos"), List.of(1, 1, "OEM", "AAAA-BBBB", 1)));
+        hojas.put("equipo_software", List.of(List.of("id", "equipo_id", "software_id", "licencia_id"), List.of(1, 100, 1, 1), List.of(2, 100, 2, "")));
+        hojas.put("aplicaciones_internas", List.of(List.of("id", "nombre", "plataforma", "responsable_correo"), List.of(1, "Portal de proveedores", "Web", "luis.ti@osf.pe")));
+
+        return hojas;
+    }
+
+    private ResultActions enviar(String ruta, byte[] contenido) throws Exception {
+        return mvc.perform(multipart(ruta).file(new MockMultipartFile("archivo", "PLANTILLA_NEXUS_V2.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contenido)).header("Authorization", admin));
+    }
+
+    private int contar(String tabla) {
+        return bd.queryForObject("SELECT COUNT(*) FROM " + tabla, Integer.class);
+    }
+
+    @Test
+    void revisarNoGuardaNadaYCargarRelacionaTodasLasHojas() throws Exception {
+        byte[] contenido = libro(plantilla());
+
+        enviar(API + "/revisar", contenido)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guardado").value(false))
+                .andExpect(jsonPath("$.totalProblemas").value(0))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'equipos')].cargadas").value(1));
+        assertThat(contar("equipos") + contar("personas") + contar("zonas")).isZero();
+
+        enviar(API, contenido).andExpect(jsonPath("$.guardado").value(true));
+
+        // Los id de la plantilla solo relacionan las hojas: la asignación apunta al equipo y la persona creados
+        var asignacion = bd.queryForMap("""
+                SELECT e.etiqueta, e.estado, e.accesos_remotos::text AS accesos, e.ultimo_mantenimiento::text AS mantenimiento, p.correo, p.numero_documento,
+                       a.motivo_asignacion, a.tipo_asignacion, a.precio_reposicion::text AS precio, a.moneda_reposicion, u.email AS entregado_por,
+                       s.nombre AS sede, z.nombre AS zona, m.nombre AS modelo
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id JOIN personas p ON p.id = a.persona_id JOIN users u ON u.id = a.entregado_por
+                  JOIN sedes s ON s.id = e.sede_id JOIN zonas z ON z.id = s.zona_id JOIN modelos m ON m.id = e.modelo_id
+                """);
+        assertThat(asignacion).containsEntry("etiqueta", "LAP-0001").containsEntry("estado", "ASIGNADO").containsEntry("mantenimiento", "2026-03-15")
+                .containsEntry("correo", "ana.paz@osf.pe").containsEntry("numero_documento", "04455667")
+                .containsEntry("motivo_asignacion", "ASIGNACION_DIRECTA").containsEntry("tipo_asignacion", "ASIGNACION_DIRECTA")
+                .containsEntry("precio", "1250.50").containsEntry("moneda_reposicion", "USD").containsEntry("entregado_por", "luis.ti@osf.pe")
+                .containsEntry("sede", "Paita").containsEntry("zona", "Norte").containsEntry("modelo", "ThinkPad T14");
+        assertThat((String) asignacion.get("accesos")).isEqualTo("[{\"herramienta\":\"Anydesk\",\"codigo\":\"123 456 789\"},{\"herramienta\":\"Rustdesk\",\"codigo\":\"abc\"}]");
+
+        assertThat(bd.queryForObject("SELECT aplica_sap FROM empresas", Boolean.class)).isTrue();
+        assertThat(bd.queryForObject("SELECT abreviatura FROM tipo_activos", String.class)).isEqualTo("LAP");
+        assertThat(bd.queryForList("""
+                SELECT r.name FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id JOIN users u ON u.id = mr.model_id WHERE u.email = 'luis.ti@osf.pe'
+                """, String.class)).containsExactly("Jefe TI");
+        // La subárea queda bajo su área aunque esté antes en la hoja; el gerente se busca por correo
+        assertThat(bd.queryForObject("""
+                SELECT padre.nombre FROM areas a JOIN areas padre ON padre.id = a.padre_id JOIN users g ON g.id = a.gerente_id
+                 WHERE a.nombre = 'Infraestructura' AND g.email = 'luis.ti@osf.pe'
+                """, String.class)).isEqualTo("Tecnología de la Información");
+        assertThat(bd.queryForList("SELECT tipo || ':' || nombre_mostrar || ':' || es_antivirus FROM software ORDER BY nombre", String.class))
+                .containsExactly("aplicacion:ESET:true", "sistema_operativo:Windows 11 Pro 23H2:false");
+        // La clave de la licencia se guarda cifrada, como desde Licencias
+        assertThat(bd.queryForObject("SELECT clave FROM licencias", String.class)).isNotBlank().isNotEqualTo("AAAA-BBBB");
+        assertThat(bd.queryForObject("SELECT tipo_licencia FROM licencias", String.class)).isEqualTo("oem");
+        assertThat(contar("equipo_software")).isEqualTo(2);
+        assertThat(bd.queryForObject("SELECT plataforma FROM aplicaciones_internas", String.class)).isEqualTo("web");
+
+        // Con datos ya no se puede volver a cargar
+        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.disponible").value(false));
+        enviar(API, contenido).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void conUnSoloErrorNoGuardaNadaYSeñalaHojaFilaYColumnaDeCadaUno() throws Exception {
+        var hojas = plantilla();
+        hojas.put("personas", List.of(hojas.get("personas").get(0), List.of(7, "DNI", "04455667", "", "Paz", "no-es-correo", 99, 5, 3)));
+        hojas.put("equipos", List.of(hojas.get("equipos").get(0),
+                List.of(100, "LAP-0001", "PERDIDO", 1, 4, 9, 10, 5, "Chrome", "", "", "", "ayer"),
+                List.of(101, "LAP-0001", "DISPONIBLE", 1, 4, 9, 10, 5)));
+
+        enviar(API, libro(hojas))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guardado").value(false))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'personas' && @.fila == 2 && @.columna == 'nombres')].mensaje").value("Es obligatorio."))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'personas' && @.columna == 'correo')].mensaje").value("\"no-es-correo\" no es un correo válido."))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'personas' && @.columna == 'empresa_id')].mensaje").value("No hay una fila con id 99 en la hoja empresas."))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos' && @.fila == 2 && @.columna == 'estado')]").exists())
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos' && @.columna == 'tipo_acceso_remoto')]").exists())
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos' && @.columna == 'ultimo_mantenimiento')].mensaje")
+                        .value("\"ayer\" no es una fecha (usa dd/mm/aaaa)."))
+                // La asignación apunta a una persona y un equipo con errores
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'asignaciones' && @.columna == 'persona_id')]").exists());
+
+        assertThat(contar("empresas") + contar("personas") + contar("equipos")).isZero();
+    }
+
+    @Test
+    void unaEtiquetaRepetidaLaRechazaLaBaseYSeSigueRevisando() throws Exception {
+        var hojas = plantilla();
+        hojas.put("equipos", List.of(hojas.get("equipos").get(0),
+                List.of(100, "LAP-0001", "DISPONIBLE", 1, 4, 9, 10, 5),
+                List.of(101, "LAP-0001", "DISPONIBLE", 1, 4, 9, 10, 5),
+                List.of(101, "LAP-0002", "DISPONIBLE", 1, 4, 9, 10, 5)));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos' && @.fila == 3)].mensaje").value("Ya hay otra fila con etiqueta = LAP-0001."))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos' && @.fila == 4)].mensaje").value("El id 101 ya está en la fila 3 de esta hoja."))
+                .andExpect(jsonPath("$.totalProblemas").value(2));
+    }
+
+    @Test
+    void soloElSuperAdministradorYSoloConLaPlantilla() throws Exception {
+        mvc.perform(get(API).header("Authorization", usuarioCon("seguridad.usuarios.ver"))).andExpect(status().isForbidden());
+        mvc.perform(multipart(API + "/revisar").file(new MockMultipartFile("archivo", "datos.csv", "text/csv", "a,b".getBytes()))
+                        .header("Authorization", admin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.archivo[0]").value("El archivo debe ser .xlsx (la plantilla de Excel)."));
+        enviar(API + "/revisar", libro(Map.of("otra", List.of(List.of("a")))))
+                .andExpect(jsonPath("$.errors.archivo[0]").value("El archivo no tiene ninguna hoja de la plantilla (empresas, personas, equipos...)."));
+    }
+}

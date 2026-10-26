@@ -1,0 +1,225 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ConfirmacionService } from '../compartido/confirmacion';
+import { ApiService, ErrorApi } from '../nucleo/api.service';
+import { avisos } from '../nucleo/avisos';
+
+const API = '/api/sistema/carga-inicial';
+
+interface Estado {
+  disponible: boolean;
+  motivo: string | null;
+}
+
+interface Resultado {
+  guardado: boolean;
+  hojas: { hoja: string; filas: number; cargadas: number }[];
+  problemas: { hoja: string; fila: number; columna: string | null; mensaje: string }[];
+  totalProblemas: number;
+}
+
+/**
+ * Carga inicial de una base nueva desde la plantilla de Excel (sistema.carga-inicial). Primero se
+ * revisa (no guarda nada y muestra todos los errores por hoja, fila y columna); solo con la revisión
+ * sin errores se puede cargar.
+ */
+@Component({
+  selector: 'nx-carga-inicial',
+  imports: [HlmBadgeImports, HlmButtonImports, HlmTableImports],
+  template: `
+    <div class="flex flex-col gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
+        <p class="text-muted-foreground">Llena una base nueva desde la plantilla de Excel: empresas, sedes, personas, equipos, asignaciones y software.</p>
+      </div>
+
+      @if (estado(); as e) {
+        @if (!e.disponible && !resultado()?.guardado) {
+          <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {{ e.motivo }}
+          </div>
+        } @else {
+          <div class="grid gap-4 md:grid-cols-3">
+            <div class="rounded-xl border bg-card p-4">
+              <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
+              <h2 class="font-semibold">Llena la plantilla</h2>
+              <p class="mt-1 text-sm text-muted-foreground">Cada hoja explica sus columnas al pasar el mouse por el encabezado.</p>
+              <a hlmBtn variant="outline" size="sm" class="mt-3" href="/plantillas/PLANTILLA_NEXUS_V2.xlsx" download>
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+                <span>Descargar plantilla</span>
+              </a>
+            </div>
+            <div class="rounded-xl border bg-card p-4">
+              <p class="text-xs font-semibold text-muted-foreground">Paso 2</p>
+              <h2 class="font-semibold">Revísala</h2>
+              <p class="mt-1 text-sm text-muted-foreground">Se prueba la carga completa sin guardar nada y se listan todos los errores.</p>
+              <label class="mt-3 flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
+                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                <span class="truncate">{{ archivo()?.name ?? 'Elegir archivo .xlsx' }}</span>
+                <input type="file" accept=".xlsx" class="sr-only" (change)="elegir($event)" />
+              </label>
+              <button hlmBtn size="sm" class="mt-3" [disabled]="!archivo() || procesando()" (click)="revisar()">
+                {{ procesando() === 'revisar' ? 'Revisando...' : 'Revisar' }}
+              </button>
+            </div>
+            <div class="rounded-xl border bg-card p-4">
+              <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
+              <h2 class="font-semibold">Cárgala</h2>
+              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Solo se puede hacer una vez, en una base vacía.</p>
+              <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
+                {{ procesando() === 'cargar' ? 'Cargando...' : 'Cargar datos' }}
+              </button>
+            </div>
+          </div>
+        }
+      } @else {
+        <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
+      }
+
+      @if (resultado(); as r) {
+        @if (r.guardado) {
+          <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+            Datos cargados: {{ totalCargadas() }} filas en {{ r.hojas.length }} hojas.
+          </div>
+        } @else if (r.totalProblemas === 0) {
+          <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+            La plantilla no tiene errores: {{ totalCargadas() }} filas listas para cargar. No se guardó nada todavía.
+          </div>
+        }
+
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <div hlmTableContainer class="rounded-xl border">
+            <table hlmTable>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>Hoja</th>
+                  <th hlmTh class="text-right">Filas</th>
+                  <th hlmTh class="text-right">Correctas</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (h of r.hojas; track h.hoja) {
+                  <tr hlmTr>
+                    <td hlmTd class="font-mono text-xs">{{ h.hoja }}</td>
+                    <td hlmTd class="text-right tabular-nums">{{ h.filas }}</td>
+                    <td hlmTd class="text-right tabular-nums" [class.text-destructive]="h.cargadas < h.filas">{{ h.cargadas }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (r.totalProblemas > 0) {
+            <div class="flex flex-col gap-2 max-lg:order-first">
+              <p class="text-sm">
+                <span hlmBadge variant="destructive">{{ r.totalProblemas }} {{ r.totalProblemas === 1 ? 'error' : 'errores' }}</span>
+                <span class="ml-2 text-muted-foreground">No se guardó nada. Corrige la plantilla y vuelve a revisarla.</span>
+              </p>
+              <div hlmTableContainer class="max-h-[60vh] overflow-y-auto rounded-xl border">
+                <table hlmTable>
+                  <thead hlmTHead>
+                    <tr hlmTr>
+                      <th hlmTh>Hoja</th>
+                      <th hlmTh class="text-right">Fila</th>
+                      <th hlmTh>Columna</th>
+                      <th hlmTh>Problema</th>
+                    </tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (p of r.problemas; track $index) {
+                      <tr hlmTr>
+                        <td hlmTd class="font-mono text-xs">{{ p.hoja }}</td>
+                        <td hlmTd class="text-right tabular-nums">{{ p.fila }}</td>
+                        <td hlmTd class="font-mono text-xs">{{ p.columna ?? '—' }}</td>
+                        <td hlmTd class="min-w-64 text-sm whitespace-normal">{{ p.mensaje }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (r.totalProblemas > r.problemas.length) {
+                <p class="text-xs text-muted-foreground">Se muestran los primeros {{ r.problemas.length }}: corrígelos y vuelve a revisar para ver el resto.</p>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class CargaInicial implements OnInit {
+  private readonly http = inject(ApiService);
+  private readonly confirmacion = inject(ConfirmacionService);
+
+  readonly estado = signal<Estado | null>(null);
+  readonly archivo = signal<File | null>(null);
+  readonly resultado = signal<Resultado | null>(null);
+  readonly procesando = signal<'revisar' | 'cargar' | null>(null);
+  /** El archivo que pasó la revisión sin errores: solo ese se puede cargar */
+  private readonly revisado = signal<File | null>(null);
+
+  readonly listaParaCargar = computed(() => !!this.archivo() && this.revisado() === this.archivo());
+  readonly totalCargadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0));
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.estado.set(await this.http.get<Estado>(API));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  elegir(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    this.archivo.set(entrada.files?.[0] ?? null);
+    this.resultado.set(null);
+    entrada.value = '';
+  }
+
+  async revisar(): Promise<void> {
+    const archivo = this.archivo();
+    if (!archivo) {
+      return;
+    }
+    const resultado = await this.enviar(`${API}/revisar`, archivo, 'revisar');
+    this.revisado.set(resultado && resultado.totalProblemas === 0 ? archivo : null);
+  }
+
+  async cargar(): Promise<void> {
+    const archivo = this.archivo();
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Cargar datos',
+      mensaje: `Se cargarán ${this.totalCargadas()} filas en la base. Solo se puede hacer una vez.`,
+      textoConfirmar: 'Cargar',
+    });
+    if (!archivo || !confirmado) {
+      return;
+    }
+    const resultado = await this.enviar(API, archivo, 'cargar');
+    if (resultado?.guardado) {
+      avisos.exito('Datos cargados.');
+      this.revisado.set(null);
+      this.estado.set(await this.http.get<Estado>(API));
+    }
+  }
+
+  private async enviar(ruta: string, archivo: File, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
+    const envio = new FormData();
+    envio.append('archivo', archivo);
+    this.procesando.set(accion);
+    try {
+      const resultado = await this.http.post<Resultado>(ruta, envio);
+      this.resultado.set(resultado);
+
+      return resultado;
+    } catch (error) {
+      avisos.error(ErrorApi.desde(error));
+
+      return null;
+    } finally {
+      this.procesando.set(null);
+    }
+  }
+}

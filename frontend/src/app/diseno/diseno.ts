@@ -38,6 +38,7 @@ import {
   lucideTag,
   lucideUser,
   lucideUsers,
+  lucideFileUp,
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
@@ -108,6 +109,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
       lucideTag,
       lucideUser,
       lucideUsers,
+      lucideFileUp,
     }),
   ],
   templateUrl: './diseno.html',
