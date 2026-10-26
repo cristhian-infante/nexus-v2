@@ -843,13 +843,6 @@ BEGIN
         JOIN roles r ON r.name = rp.rol AND r.guard_name = 'web'
         JOIN permissions p ON p.name = rp.permiso AND p.guard_name = 'web'
         ON CONFLICT DO NOTHING;
-        -- Nuevo en la v2: la carga inicial desde la plantilla de Excel, solo para el Super Administrador
-        INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ('sistema.carga-inicial', 'web', now(), now())
-        ON CONFLICT DO NOTHING;
-        INSERT INTO role_has_permissions (permission_id, role_id)
-        SELECT p.id, r.id FROM permissions p JOIN roles r ON r.name = 'Super Administrador' AND r.guard_name = 'web'
-         WHERE p.name = 'sistema.carga-inicial' AND p.guard_name = 'web'
-        ON CONFLICT DO NOTHING;
     END IF;
 END
 $$;
