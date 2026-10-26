@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static pe.osf.nexus.seguridad.sincronizacion.SincronizacionEntraTest.cuenta;
 import static pe.osf.nexus.seguridad.sincronizacion.SincronizacionEntraTest.trabajador;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,6 +107,7 @@ class AltaAlIngresarTest extends PruebaIntegracion {
     void noSeCreaUnaCuentaDeshabilitadaInvitadaDeOtraOrganizacionNiConElCorreoDeUnUsuarioEliminado() {
         when(directorio.cuenta("id-baja")).thenReturn(cuenta("id-baja", "Rosa", "Baja", "accountEnabled", false));
         when(directorio.cuenta("id-invitado")).thenReturn(cuenta("id-invitado", "Pedro", "Externo", "userType", "Guest"));
+        when(directorio.cuenta("id-sin-licencia")).thenReturn(cuenta("id-sin-licencia", "Andres", "Sialer", "assignedLicenses", List.of()));
         when(directorio.cuenta("id-nuevo")).thenReturn(cuenta("id-nuevo", "Eva", "Luna"));
         bd.update("""
                 INSERT INTO users (name, email, estado, must_change_password, created_at, updated_at, deleted_at)
@@ -114,6 +116,8 @@ class AltaAlIngresarTest extends PruebaIntegracion {
 
         assertThatThrownBy(() -> ingreso.reconocerODarDeAlta("id-baja", "rosa.baja@osf.pe", TENANT, "Rosa Baja"))
                 .isInstanceOf(DisabledException.class);
+        assertThatThrownBy(() -> ingreso.reconocerODarDeAlta("id-sin-licencia", "andres.sialer@osf.pe", TENANT, "Andres Sialer"))
+                .isInstanceOf(DisabledException.class).hasMessage("Tu cuenta de Microsoft no tiene una licencia activa. Contacta a TI.");
         assertThatThrownBy(() -> ingreso.reconocerODarDeAlta("id-invitado", "pedro.externo@osf.pe", TENANT, "Pedro Externo"))
                 .isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> ingreso.reconocerODarDeAlta("id-ajeno", "ajeno@otra.com", "otro-tenant", "Ajeno"))
@@ -121,7 +125,7 @@ class AltaAlIngresarTest extends PruebaIntegracion {
         assertThatThrownBy(() -> ingreso.reconocerODarDeAlta("id-nuevo", "eva.luna@osf.pe", TENANT, "Eva Luna"))
                 .isInstanceOf(BadCredentialsException.class);
 
-        assertThat(contarUsuarios("rosa.baja@osf.pe") + contarUsuarios("pedro.externo@osf.pe") + contarUsuarios("ajeno@otra.com")).isZero();
+        assertThat(contarUsuarios("andres.sialer@osf.pe") + contarUsuarios("rosa.baja@osf.pe") + contarUsuarios("pedro.externo@osf.pe") + contarUsuarios("ajeno@otra.com")).isZero();
         assertThat(contarUsuarios("eva.luna@osf.pe")).isEqualTo(1);
     }
 }

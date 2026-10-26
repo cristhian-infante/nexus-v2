@@ -42,7 +42,7 @@ public class DirectorioGraph implements DirectorioEntra {
 
     /** Campos de /users que usa Nexus: los del login (DNI en el fax) más el código de empleado y la empresa */
     static final String CAMPOS = "id,displayName,givenName,surname,mail,userPrincipalName,department,jobTitle,faxNumber,"
-            + "employeeId,employeeType,companyName,accountEnabled,userType";
+            + "employeeId,employeeType,companyName,accountEnabled,userType,assignedLicenses";
 
     static final String JEFE = "manager($select=displayName,mail,userPrincipalName)";
 

@@ -1,5 +1,6 @@
 package pe.osf.nexus.seguridad.sincronizacion;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -17,6 +18,8 @@ import java.util.regex.Pattern;
  * @param empresa        empresa del sufijo del displayName: "OSF" en "Ana Paz (OSF-SUR)"
  * @param nombreEmpresa  companyName del AD
  * @param tieneBuzon     Graph trae mail (las cuentas sin buzón no se sincronizan)
+ * @param conLicencia    tiene alguna licencia asignada (assignedLicenses): a quien deja la empresa se le
+ *                       quita la licencia aunque su cuenta siga habilitada
  * @param jefe           jefe inmediato del AD ($expand=manager), o null si no tiene
  */
 public record CuentaEntra(
@@ -34,7 +37,8 @@ public record CuentaEntra(
         boolean habilitada,
         boolean invitado,
         boolean tieneBuzon,
-        JefeAd jefe) {
+        JefeAd jefe,
+        boolean conLicencia) {
 
     private static final Pattern SUFIJO = Pattern.compile("\\s*\\(([A-Z0-9]+)-[A-Z0-9]+\\)\\s*$");
     private static final Pattern DOCUMENTO = Pattern.compile("^\\d{8,12}$");
@@ -65,7 +69,9 @@ public record CuentaEntra(
                 !Boolean.FALSE.equals(datos.get("accountEnabled")),
                 "Guest".equalsIgnoreCase(texto(datos.get("userType"))),
                 mail != null,
-                datos.get("manager") instanceof Map<?, ?> jefe ? jefe(jefe) : null);
+                datos.get("manager") instanceof Map<?, ?> jefe ? jefe(jefe) : null,
+                // Si Graph no envía el campo (o no se pudo leer) se asume con licencia
+                !(datos.get("assignedLicenses") instanceof List<?> licencias) || !licencias.isEmpty());
     }
 
     /**

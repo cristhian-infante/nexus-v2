@@ -222,6 +222,26 @@ class SincronizacionEntraTest extends PruebaIntegracion {
     }
 
     @Test
+    void unaCuentaHabilitadaPeroSinLicenciaCuentaComoInactivaSalvoLasGenericas() {
+        long sialer = usuario("Andres Sialer", "andres.sialer@osf.pe", "id-sialer", true);
+        graph(cuenta("id-sialer", "Andres", "Sialer", "mail", "andres.sialer@osf.pe", "assignedLicenses", List.of()),
+                cuenta("id-nuevo", "Rosa", "Sin Licencia", "mail", "rosa@osf.pe", "assignedLicenses", List.of()),
+                cuenta("id-buzon", "Buzón", "Planillas", "mail", "planillas@osf.pe", "employeeType", "Genérica", "assignedLicenses", List.of()),
+                cuenta("id-con", "Luis", "Con Licencia", "mail", "luis@osf.pe", "assignedLicenses", List.of(Map.of("skuId", "sku-e3"))));
+
+        var resultado = sincronizador.sincronizar(false, false);
+
+        assertThat(activo(sialer)).isFalse();
+        assertThat(resultado.cambios()).anySatisfy(c -> {
+            assertThat(c.correo()).isEqualTo("andres.sialer@osf.pe");
+            assertThat(c.detalle()).isEqualTo("Sin licencia de Microsoft 365");
+        });
+        // Sin licencia no se crea; la cuenta genérica (buzón compartido sin licencia) y la que tiene licencia sí
+        assertThat(bd.queryForList("SELECT email FROM users WHERE entra_object_id IN ('id-nuevo', 'id-buzon', 'id-con') ORDER BY email", String.class))
+                .containsExactly("luis@osf.pe", "planillas@osf.pe");
+    }
+
+    @Test
     void seDetieneSiFueraADesactivarADemasiadosUsuariosSalvoQueSeFuerce() {
         var ids = new ArrayList<Long>();
         for (int i = 0; i < 5; i++) {

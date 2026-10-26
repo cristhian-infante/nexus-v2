@@ -34,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>Cuenta nueva → usuario sin contraseña, con su persona (por DNI o desde RR.HH.) y sus roles.</li>
  *   <li>Cuenta que ya existe → se actualizan nombre, correo, área, jefe y roles.</li>
- *   <li>Cuenta deshabilitada en Microsoft o que ya no está → el usuario se desactiva. Nunca se borra a
+ *   <li>Cuenta deshabilitada en Microsoft, sin licencia (a quien deja la empresa se le quita aunque la cuenta
+ *       siga habilitada) o que ya no está → el usuario se desactiva. Nunca se borra a
  *       nadie (conserva sus actas, asignaciones y tickets), ni se desactiva una cuenta genérica o excluida.</li>
  *   <li>Invitados externos y cuentas sin buzón → no se sincronizan.</li>
  *   <li>Usuarios desactivados o eliminados a mano en Nexus → se respetan.</li>
@@ -189,6 +190,9 @@ public class SincronizadorUsuariosEntra {
         if (!cuenta.habilitada()) {
             throw new DisabledException("Tu cuenta de Microsoft está deshabilitada. Contacta a TI.");
         }
+        if (sinLicencia(cuenta)) {
+            throw new DisabledException("Tu cuenta de Microsoft no tiene una licencia activa. Contacta a TI.");
+        }
         if (cuenta.invitado() || !cuenta.tieneBuzon() || cuenta.correo().isEmpty()) {
             throw new BadCredentialsException("Solo entran las cuentas con correo corporativo de la organización.");
         }
@@ -235,6 +239,14 @@ public class SincronizadorUsuariosEntra {
         return CuentaEntra.desdeGraph(datos);
     }
 
+    /**
+     * Sin licencia de Microsoft 365 cuenta como inactiva (se la quitan a quien deja la empresa), salvo las
+     * cuentas genéricas o excluidas, que suelen ser buzones compartidos sin licencia.
+     */
+    private boolean sinLicencia(CuentaEntra cuenta) {
+        return !cuenta.conLicencia() && !propiedades.esCuentaGenerica(cuenta.tipoEmpleado(), cuenta.correo());
+    }
+
     /** Una cuenta en su propio punto de guardado: un error se anota y no detiene a las demás. */
     private void procesarAislado(CuentaEntra cuenta, Corrida corrida) {
         bd.execute("SAVEPOINT sincronizacion_entra_cuenta");
@@ -262,13 +274,14 @@ public class SincronizadorUsuariosEntra {
         // Mismo correo, pero vinculado a otra cuenta de Microsoft: no se reasigna ni se desactiva
         boolean deOtraCuenta = existente != null && existente.entraObjectId() != null && !existente.entraObjectId().equals(cuenta.objectId());
 
-        if (!cuenta.habilitada()) {
+        if (!cuenta.habilitada() || sinLicencia(cuenta)) {
             if (existente != null && !deOtraCuenta && !existente.eliminado() && existente.activo()) {
                 if (propiedades.esCuentaGenerica(cuenta.tipoEmpleado(), cuenta.correo())) {
                     corrida.anotar("omitido", existente.nombre(), existente.correo(), "Cuenta genérica o excluida: no se desactiva");
                 } else {
                     desactivar(existente.id());
-                    corrida.anotar("desactivado", existente.nombre(), existente.correo(), "Cuenta deshabilitada en Microsoft");
+                    corrida.anotar("desactivado", existente.nombre(), existente.correo(),
+                            cuenta.habilitada() ? "Sin licencia de Microsoft 365" : "Cuenta deshabilitada en Microsoft");
                 }
             } else {
                 corrida.sinCambios++;
