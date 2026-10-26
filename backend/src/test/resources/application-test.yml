@@ -4,6 +4,8 @@ spring:
     url: ${DB_TEST_URL:jdbc:postgresql://127.0.0.1:5432/nexus_v2_test}
   flyway:
     clean-disabled: false
+    # Sin db/datos: cada prueba crea sus roles y catálogos (DatosBaseTest prueba ese script aparte)
+    locations: classpath:db/migration
   # App de Microsoft de prueba: los tests no dependen del .env local
   security:
     oauth2:

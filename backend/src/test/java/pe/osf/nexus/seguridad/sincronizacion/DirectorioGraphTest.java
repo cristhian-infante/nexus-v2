@@ -42,7 +42,7 @@ class DirectorioGraphTest {
     void preparar() {
         var constructor = RestClient.builder();
         servidor = MockRestServiceServer.bindTo(constructor).build();
-        var propiedades = new EntraPropiedades(GRAPH + "/", LOGIN, false, null, null, null, null, false, null);
+        var propiedades = new EntraPropiedades(GRAPH + "/", LOGIN, false, null, null, null, null, false, null, null);
         directorio = new DirectorioGraph(propiedades, new DirectorioGraph.Credenciales("app", "secreto", "tenant"), constructor.build());
         directorio.esperaReintento = 0;
     }
@@ -152,7 +152,7 @@ class DirectorioGraphTest {
 
     @Test
     void sinClienteSecretoOTenantNoEstaConfigurado() {
-        var propiedades = new EntraPropiedades(null, null, false, null, null, null, null, false, null);
+        var propiedades = new EntraPropiedades(null, null, false, null, null, null, null, false, null, null);
         var builder = RestClient.builder();
 
         assertThat(new DirectorioGraph(propiedades, new DirectorioGraph.Credenciales("sin-configurar", "s", "t"), builder.build()).configurado()).isFalse();
@@ -182,7 +182,7 @@ class DirectorioGraphTest {
         assertThat(invitado.documento()).isNull();
         assertThat(invitado.habilitada()).isTrue();
 
-        var propiedades = new EntraPropiedades(null, null, false, null, null, List.of("Generica", " genérica"), List.of("Garita@osf.pe"), false, null);
+        var propiedades = new EntraPropiedades(null, null, false, null, null, List.of("Generica", " genérica"), List.of("Garita@osf.pe"), false, null, null);
         assertThat(propiedades.esCuentaGenerica("GENERICA", "x@osf.pe")).isTrue();
         assertThat(propiedades.esCuentaGenerica("Empleado", "garita@osf.pe")).isTrue();
         assertThat(propiedades.esCuentaGenerica("Empleado", "ana@osf.pe")).isFalse();

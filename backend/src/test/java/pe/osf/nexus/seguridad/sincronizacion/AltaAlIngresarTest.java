@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import pe.osf.nexus.rrhh.ClienteRrhh;
 import pe.osf.nexus.seguridad.servicio.ServicioCuentaMicrosoft;
@@ -22,6 +23,7 @@ import pe.osf.nexus.soporte.PruebaIntegracion;
  * Primer ingreso con Microsoft de alguien de la organización que aún no tiene usuario: Nexus lo da
  * de alta con sus datos de Entra (Graph de mentira) y su persona de RR.HH.
  */
+@TestPropertySource(properties = "nexus.entra.super-administradores=Ana.Paz@osf.pe, otro@osf.pe")
 class AltaAlIngresarTest extends PruebaIntegracion {
 
     @MockitoBean
@@ -32,6 +34,9 @@ class AltaAlIngresarTest extends PruebaIntegracion {
 
     @Autowired
     ServicioCuentaMicrosoft ingreso;
+
+    @Autowired
+    RolesDesdeEntra roles;
 
     @BeforeEach
     void datos() {
@@ -65,6 +70,26 @@ class AltaAlIngresarTest extends PruebaIntegracion {
         // En su siguiente ingreso ya se le reconoce: no se crea otro
         ingreso.reconocerODarDeAlta("id-ana", "ana.paz@osf.pe", TENANT, "Ana Paz Rojas");
         assertThat(contarUsuarios("ana.paz@osf.pe")).isEqualTo(1);
+    }
+
+    @Test
+    void enUnaBaseNuevaElCorreoConfiguradoEntraComoSuperAdministradorYLosDemasComoEmpleados() {
+        bd.update("INSERT INTO roles (name, guard_name) VALUES ('Empleado', 'web'), ('Super Administrador', 'web')");
+        when(directorio.cuenta("id-ana")).thenReturn(cuenta("id-ana", "Ana", "Paz Rojas"));
+        when(directorio.cuenta("id-luis")).thenReturn(cuenta("id-luis", "Luis", "Soto"));
+
+        var ana = ingreso.reconocerODarDeAlta("id-ana", "ana.paz@osf.pe", TENANT, "Ana Paz Rojas");
+        roles.aplicarAlIngresar(ana.id(), null, null);
+        var luis = ingreso.reconocerODarDeAlta("id-luis", "luis.soto@osf.pe", TENANT, "Luis Soto");
+        roles.aplicarAlIngresar(luis.id(), null, null);
+
+        assertThat(rolesDe(ana.id())).containsExactly("Empleado", "Super Administrador");
+        assertThat(rolesDe(luis.id())).containsExactly("Empleado");
+    }
+
+    private java.util.List<String> rolesDe(long usuarioId) {
+        return bd.queryForList("SELECT r.name FROM roles r JOIN model_has_roles m ON m.role_id = r.id WHERE m.model_id = ? ORDER BY r.name",
+                String.class, usuarioId);
     }
 
     @Test

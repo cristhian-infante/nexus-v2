@@ -41,6 +41,9 @@ spring:
     baseline-version: 1
     baseline-description: Esquema de Nexus v1 (Laravel)
     table: flyway_schema_history
+    # db/datos: datos base de una base nueva (roles, permisos, categorías de tickets...). Las pruebas no
+    # los cargan: cada una crea los suyos.
+    locations: classpath:db/migration,classpath:db/datos
 
   security:
     oauth2:
@@ -152,6 +155,9 @@ nexus:
     tenant: ${MICROSOFT_TENANT_ID:}
     # Cómo se busca a la persona en RR.HH.: dni (fax de la cuenta) o codigo_empleado (employeeId)
     clave-rrhh: ${ENTRA_CLAVE_RRHH:dni}
+    # Correos que siempre tienen el rol Super Administrador al entrar (separados por coma). En una base
+    # nueva es como se crea el primer administrador.
+    super-administradores: ${NEXUS_SUPER_ADMINISTRADORES:}
 
   # Llave AES-256 ("base64:...") con la que se cifran las claves de licencias en la base
   cifrado:

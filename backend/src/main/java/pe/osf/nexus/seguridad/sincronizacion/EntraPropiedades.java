@@ -29,7 +29,8 @@ public record EntraPropiedades(
         List<String> tiposCuentaGenerica,
         List<String> cuentasExcluidas,
         boolean sincronizacionProgramada,
-        ClaveTrabajadorRrhh claveRrhh) {
+        ClaveTrabajadorRrhh claveRrhh,
+        List<String> superAdministradores) {
 
     public EntraPropiedades {
         graphUrl = sinBarraFinal(graphUrl == null || graphUrl.isBlank() ? "https://graph.microsoft.com" : graphUrl);
@@ -38,6 +39,12 @@ public record EntraPropiedades(
         tiposCuentaGenerica = enMinusculas(tiposCuentaGenerica == null ? List.of("generica", "genérica") : tiposCuentaGenerica);
         cuentasExcluidas = enMinusculas(cuentasExcluidas == null ? List.of() : cuentasExcluidas);
         claveRrhh = claveRrhh == null ? ClaveTrabajadorRrhh.DNI : claveRrhh;
+        superAdministradores = enMinusculas(superAdministradores == null ? List.of() : superAdministradores);
+    }
+
+    /** NEXUS_SUPER_ADMINISTRADORES: correos que siempre tienen el rol Super Administrador (el primero en una base nueva). */
+    public boolean esSuperAdministrador(String correo) {
+        return correo != null && superAdministradores.contains(correo.trim().toLowerCase(Locale.ROOT));
     }
 
     /**

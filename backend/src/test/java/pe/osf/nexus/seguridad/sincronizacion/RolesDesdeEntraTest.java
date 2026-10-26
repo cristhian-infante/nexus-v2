@@ -16,6 +16,7 @@ import pe.osf.nexus.soporte.PruebaIntegracion;
 /** Con ENTRA_SINCRONIZAR_ROLES=true los grupos y roles de aplicación de Entra definen los roles de Nexus. */
 @TestPropertySource(properties = {
         "nexus.entra.sincronizar-roles=true",
+        "nexus.entra.super-administradores=Admin@osf.pe",
         "nexus.entra.grupos-roles={\"Nexus - Jefe TI\":\"Jefe TI\",\"Nexus.Desarrollador\":\"Desarrollador\",\"Nexus - Fantasma\":\"Rol que no existe\"}"})
 class RolesDesdeEntraTest extends PruebaIntegracion {
 
@@ -50,6 +51,25 @@ class RolesDesdeEntraTest extends PruebaIntegracion {
     List<String> rolesDe(long usuarioId) {
         return bd.queryForList("SELECT r.name FROM roles r JOIN model_has_roles m ON m.role_id = r.id WHERE m.model_type = ? AND m.model_id = ? ORDER BY r.name",
                 String.class, Usuario.MODELO_V1, usuarioId);
+    }
+
+    @Test
+    void elSuperAdministradorConfiguradoConservaSuRolAunqueSusGruposNoLoDen() {
+        long superAdministrador = bd.queryForObject("INSERT INTO roles (name, guard_name) VALUES ('Super Administrador', 'web') RETURNING id", Long.class);
+        long admin = usuario("admin@osf.pe");
+
+        roles.aplicar(admin, List.of("Nexus - Jefe TI"));
+        assertThat(rolesDe(admin)).containsExactly("Jefe TI", "Super Administrador");
+
+        // Sin grupos mapeados no recibe además el rol por defecto
+        roles.aplicar(admin, List.of());
+        assertThat(rolesDe(admin)).containsExactly("Super Administrador");
+
+        // A otro correo nunca se le da
+        long otro = usuario("otro@osf.pe");
+        roles.aplicar(otro, List.of());
+        assertThat(rolesDe(otro)).containsExactly("Empleado");
+        assertThat(superAdministrador).isPositive();
     }
 
     @Test

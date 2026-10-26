@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.seguridad.dominio.Usuario;
+import pe.osf.nexus.seguridad.roles.Privilegios;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -76,21 +77,28 @@ public class RolesDesdeEntra {
     public boolean aplicar(long usuarioId, Collection<String> gruposYRoles) {
         Set<Long> actuales = new LinkedHashSet<>(bd.queryForList(
                 "SELECT role_id FROM model_has_roles WHERE model_type = ? AND model_id = ?", Long.class, Usuario.MODELO_V1, usuarioId));
+        Long superAdministrador = rolSuperAdministradorPara(usuarioId);
 
         if (!propiedades.sincronizarRoles()) {
-            if (!actuales.isEmpty()) {
-                return false;
+            var faltan = new LinkedHashSet<Long>();
+            if (actuales.isEmpty()) {
+                Long porDefecto = rolPorDefecto();
+                if (porDefecto != null) {
+                    faltan.add(porDefecto);
+                }
             }
-            Long porDefecto = rolPorDefecto();
-            if (porDefecto == null) {
-                return false;
+            if (superAdministrador != null && !actuales.contains(superAdministrador)) {
+                faltan.add(superAdministrador);
             }
-            asignar(usuarioId, List.of(porDefecto));
+            asignar(usuarioId, faltan);
 
-            return true;
+            return !faltan.isEmpty();
         }
 
         Set<Long> nuevos = new TreeSet<>(rolesMapeados(gruposYRoles));
+        if (superAdministrador != null) {
+            nuevos.add(superAdministrador);
+        }
         if (nuevos.isEmpty()) {
             Long porDefecto = rolPorDefecto();
             if (porDefecto != null) {
@@ -122,6 +130,17 @@ public class RolesDesdeEntra {
 
         return bd.queryForList("SELECT id FROM roles WHERE guard_name = 'web' AND name = ANY (?) ORDER BY id", Long.class,
                 (Object) nombres.toArray(String[]::new));
+    }
+
+    /** El rol Super Administrador si el correo del usuario está en NEXUS_SUPER_ADMINISTRADORES (y el rol existe). */
+    private Long rolSuperAdministradorPara(long usuarioId) {
+        String correo = bd.queryForList("SELECT email FROM users WHERE id = ?", String.class, usuarioId).stream().findFirst().orElse(null);
+        if (!propiedades.esSuperAdministrador(correo)) {
+            return null;
+        }
+
+        return bd.queryForList("SELECT id FROM roles WHERE guard_name = 'web' AND name = ?", Long.class, Privilegios.ROL_PROTEGIDO)
+                .stream().findFirst().orElse(null);
     }
 
     /** El rol por defecto, solo si existe (no se crea). */
