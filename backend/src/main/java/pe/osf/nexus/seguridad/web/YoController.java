@@ -34,7 +34,8 @@ public class YoController {
     @GetMapping("/perfil")
     public Perfil perfil(Authentication autenticacion) {
         return bd.queryForObject("""
-                SELECT u.name, u.email, u.entra_ultimo_login_at, u.area_ad, u.jefe_ad_nombre, p.tipo_documento, p.numero_documento,
+                SELECT u.name, u.email, u.entra_ultimo_login_at, COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad),
+                       COALESCE(p.supervisor_nombre, u.jefe_ad_nombre), p.tipo_documento, p.numero_documento,
                        c.nombre, em.razon_social, s.nombre
                   FROM users u
                   LEFT JOIN personas p ON p.id = u.persona_id

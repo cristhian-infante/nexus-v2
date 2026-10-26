@@ -21,9 +21,12 @@ interface Usuario {
   correo: string | null;
 }
 
-/** Usuario cuyo departamento del AD es el área */
+/** Usuario de esta área (según RR.HH. o Microsoft) */
 interface PersonaDelArea extends Usuario {
+  /** Supervisor de RR.HH. (o el jefe de Microsoft si RR.HH. no lo tiene) */
   jefe: string | null;
+  /** Gerente de RR.HH. */
+  gerente: string | null;
   cargo: string | null;
 }
 
@@ -117,8 +120,8 @@ export class ElegirUsuario {
           </a>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
           <p class="text-muted-foreground">
-            Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al gerente. Las áreas se crean solas con el departamento
-            del AD de cada usuario.
+            Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al gerente. Las áreas, su jefe y su gerente salen de
+            RR.HH. (y de Microsoft cuando RR.HH. no los tiene).
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
@@ -126,10 +129,10 @@ export class ElegirUsuario {
             hlmBtn
             variant="outline"
             [disabled]="sincronizando()"
-            title="Crea las áreas que faltan con los departamentos del AD y propone el gerente de las que no lo tienen"
+            title="Crea las áreas que faltan y propone el jefe y el gerente de las que no los tienen, según RR.HH. y Microsoft"
             (click)="sincronizar()"
           >
-            <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Traer del AD
+            <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Actualizar áreas
           </button>
           <button hlmBtn class="nx-fab" (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
         </div>
@@ -169,7 +172,7 @@ export class ElegirUsuario {
               <tr hlmTr>
                 <th hlmTh>Área</th>
                 <th hlmTh>Recorrido de aprobación</th>
-                <th hlmTh class="text-right" title="Usuarios activos con este departamento en el AD">Personas</th>
+                <th hlmTh class="text-right" title="Usuarios activos de esta área según RR.HH. (o Microsoft)">Personas</th>
                 <th hlmTh class="text-right">Solicitudes</th>
                 <th hlmTh class="w-24"></th>
               </tr>
@@ -253,8 +256,8 @@ export class ElegirUsuario {
           <hlm-dialog-header>
             <h3 hlmDialogTitle>{{ area.nombre }}</h3>
             <p hlmDialogDescription>
-              {{ area.personas === 1 ? '1 persona tiene' : area.personas + ' personas tienen' }} esta área como departamento en Microsoft. Puedes ponerlas
-              de jefe o gerente desde aquí.
+              {{ area.personas === 1 ? '1 persona es' : area.personas + ' personas son' }} de esta área según RR.HH. (o Microsoft, si RR.HH. no
+              las tiene). Puedes ponerlas de jefe o gerente desde aquí.
             </p>
           </hlm-dialog-header>
           @if (personas().length > 8) {
@@ -274,7 +277,7 @@ export class ElegirUsuario {
                     }
                   </p>
                   <p class="truncate text-xs text-muted-foreground">{{ p.cargo ? p.cargo + ' · ' : '' }}{{ p.correo }}</p>
-                  <p class="truncate text-xs text-muted-foreground">Jefe en Microsoft: {{ p.jefe ?? '—' }}</p>
+                  <p class="truncate text-xs text-muted-foreground">Jefe: {{ p.jefe ?? '—' }} · Gerente: {{ p.gerente ?? '—' }}</p>
                 </div>
                 <div class="flex shrink-0 gap-1">
                   <button hlmBtn size="sm" variant="outline" [disabled]="asignando() || p.id === area.jefeId" (click)="asignar(area, 'jefeId', p)">Jefe</button>
@@ -301,7 +304,7 @@ export class ElegirUsuario {
             <div class="grid gap-1.5">
               <label hlmLabel for="nombre">Nombre</label>
               <input hlmInput id="nombre" name="nombre" maxlength="150" [(ngModel)]="datos.nombre" />
-              <p class="text-xs text-muted-foreground">Escríbelo como en el campo Departamento del AD: así se sugiere solo al pedir.</p>
+              <p class="text-xs text-muted-foreground">Escríbelo como el área en RR.HH. (o el Departamento en Microsoft): así se sugiere solo al pedir.</p>
               @if (errores()['nombre']) { <p class="text-sm text-destructive">{{ errores()['nombre'] }}</p> }
             </div>
             <div class="grid gap-1.5">

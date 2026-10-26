@@ -155,8 +155,8 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         assertThat(usuarioPorOid("id-luis").get("persona_id")).isNull();
         assertThat(resultado.cambios()).extracting(c -> c.detalle())
                 .containsExactly("Con persona · rol Empleado", "Sin DNI en el AD, sin persona · rol Empleado");
-        // El departamento del AD queda como área para las solicitudes
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM areas WHERE nombre = 'Tecnología de la Información'", Integer.class)).isEqualTo(1);
+        // El área de RR.HH. (o, sin persona, el departamento del AD) queda como área para las solicitudes: una sola, aunque se escriban distinto
+        assertThat(bd.queryForList("SELECT nombre FROM areas", String.class)).containsExactly("TECNOLOGIA DE LA INFORMACION");
         // La última sincronización aplicada queda para la pantalla de Usuarios
         assertThat(sincronizador.estado().ultima().totales().creados()).isEqualTo(2);
     }

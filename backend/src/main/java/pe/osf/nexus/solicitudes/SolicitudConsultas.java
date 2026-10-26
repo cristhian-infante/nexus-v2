@@ -308,7 +308,8 @@ public class SolicitudConsultas {
     public Formulario formulario(Actor actor) {
         var parametros = new MapSqlParameterSource("usuario", actor.id());
         Yo yo = Filas.primeraONula(bd.query("""
-                SELECT u.name, u.area_ad, u.jefe_ad_nombre, p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id
+                SELECT u.name, COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad) AS area_ad, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe_ad_nombre,
+                       p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id
                   FROM users u
                   LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
                   LEFT JOIN cargos c ON c.id = p.cargo_id

@@ -216,7 +216,7 @@ class SolicitudTest extends PruebaIntegracion {
         // El AD no coincide con ningún área y no eligió una
         bd.update("UPDATE users SET area_ad = 'Marketing' WHERE id = ?", idSolicitante);
         pedir(solicitante, PARA_MI_CORREO)
-                .andExpect(jsonPath("$.errors.areaId[0]").value("Tu departamento en el AD (Marketing) no coincide con ningún área de Nexus. Elige tu área."));
+                .andExpect(jsonPath("$.errors.areaId[0]").value("Tu área (Marketing) no coincide con ningún área de Nexus. Elige tu área."));
 
         // Eligió un área sin gerente
         long sinGerente = bd.queryForObject("INSERT INTO areas (nombre) VALUES ('Marketing digital') RETURNING id", Long.class);
@@ -528,6 +528,41 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Áreas ──────────────────────────────────────────────────────────────────
 
     @Test
+    void elAreaElJefeYElGerenteSalenDeRrhhAntesQueDeMicrosoft() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        // Gerente y jefe con persona (DNI) en RR.HH.
+        long personaGina = bd.queryForObject("INSERT INTO personas (nombres, numero_documento) VALUES ('Gina', '43662377') RETURNING id", Long.class);
+        long personaJorge = bd.queryForObject("INSERT INTO personas (nombres, numero_documento) VALUES ('Jorge', '43684461') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", personaGina, idGerente);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", personaJorge, idJefe);
+        // Ana: en Microsoft es de "TECNOLOGIA DE LA INFORMACION", pero RR.HH. dice "TI PAITA", con Jorge de supervisor y Gina de gerente
+        bd.update("""
+                UPDATE personas SET departamento = 'TI PAITA', supervisor_documento = '43684461', supervisor_nombre = 'JORGE JEFE',
+                                    gerente_documento = '43662377', gerente_nombre = 'GINA GERENTE'
+                 WHERE id = (SELECT persona_id FROM users WHERE id = ?)
+                """, idSolicitante);
+
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador))
+                .andExpect(jsonPath("$.gerentes").value(1))
+                .andExpect(jsonPath("$.jefes").value(1));
+
+        var tiPaita = bd.queryForMap("SELECT id, jefe_id, gerente_id FROM areas WHERE nombre = 'TI PAITA'");
+        assertThat(((Number) tiPaita.get("gerente_id")).longValue()).isEqualTo(idGerente);
+        assertThat(((Number) tiPaita.get("jefe_id")).longValue()).isEqualTo(idJefe);
+        mvc.perform(get(API + "/areas/" + tiPaita.get("id") + "/personas").header("Authorization", configurador))
+                .andExpect(jsonPath("$[0].nombre").value("Ana Ruiz"))
+                .andExpect(jsonPath("$[0].jefe").value("JORGE JEFE"))
+                .andExpect(jsonPath("$[0].gerente").value("GINA GERENTE"));
+
+        // Al pedir para sí misma, su área es la de RR.HH. y el supervisor el de RR.HH.
+        crear(solicitante, PARA_MI_CORREO);
+        var solicitud = bd.queryForMap("SELECT area_id, supervisor, estado FROM solicitudes");
+        assertThat(((Number) solicitud.get("area_id")).longValue()).isEqualTo(((Number) tiPaita.get("id")).longValue());
+        assertThat(solicitud.get("supervisor")).isEqualTo("JORGE JEFE");
+        assertThat(solicitud.get("estado")).isEqualTo("pend_jefe");
+    }
+
+    @Test
     void alTraerDelAdProponeComoGerenteAQuienReportaLaMayoriaDelArea() throws Exception {
         String configurador = usuarioCon("soporte.solicitudes.configurar");
         bd.update("UPDATE users SET email = 'gina@osf.pe' WHERE id = ?", idGerente);
@@ -543,7 +578,7 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador))
                 .andExpect(jsonPath("$.creadas").value(1))
                 .andExpect(jsonPath("$.gerentes").value(1))
-                .andExpect(jsonPath("$.mensaje").value("Se creó 1 área desde el AD. Se propuso el gerente de 1 área según los jefes del AD: revísalos."));
+                .andExpect(jsonPath("$.mensaje").value("Se creó 1 área. Se propuso el gerente de 1 área y el jefe de 0 áreas según RR.HH. y Microsoft: revísalos."));
 
         assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE id = ?", Long.class, area)).isEqualTo(idGerente);
         assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'Finanzas'", Long.class)).isNull();
@@ -607,10 +642,10 @@ class SolicitudTest extends PruebaIntegracion {
         bd.update("UPDATE users SET area_ad = 'Recursos  Humanos' WHERE id = ?", idTi);
         mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador))
                 .andExpect(jsonPath("$.creadas").value(2))
-                .andExpect(jsonPath("$.mensaje").value("Se crearon 2 áreas desde el AD. Ponles su jefe y gerente."));
+                .andExpect(jsonPath("$.mensaje").value("Se crearon 2 áreas. Ponles su jefe y gerente."));
         assertThat(bd.queryForList("SELECT lower(nombre) FROM areas ORDER BY 1", String.class))
                 .containsExactly("finanzas", "recursos humanos", "tecnología de la información");
         mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador))
-                .andExpect(jsonPath("$.mensaje").value("Todos los departamentos del AD ya tienen su área."));
+                .andExpect(jsonPath("$.mensaje").value("Todas las áreas de RR.HH. y Microsoft ya existen."));
     }
 }

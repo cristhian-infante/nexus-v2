@@ -105,18 +105,26 @@ public class PersonasDesdeRrhh {
         String apellidos = t.apellidos().isEmpty() ? null : t.apellidos();
         Long cargo = cargo(t.cargo(), actor);
         Long sede = sede(t.sede());
+        String supervisor = documento(t.codigoSupervisor());
+        String supervisorNombre = supervisor == null ? null : recortar(t.supervisor());
+        String gerente = documento(t.codigoGerente());
+        String gerenteNombre = gerente == null ? null : recortar(t.gerente());
 
         return bd.update("""
                 UPDATE personas
                    SET nombres = COALESCE(?, nombres), apellidos = COALESCE(?, apellidos), tipo_documento = COALESCE(?, tipo_documento),
                        cargo_id = COALESCE(?, cargo_id), sede_id = COALESCE(?, sede_id), departamento = COALESCE(?, departamento),
+                       supervisor_documento = ?, supervisor_nombre = ?, gerente_documento = ?, gerente_nombre = ?,
                        actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                    AND (nombres IS DISTINCT FROM COALESCE(?, nombres) OR apellidos IS DISTINCT FROM COALESCE(?, apellidos)
                         OR tipo_documento IS DISTINCT FROM COALESCE(?, tipo_documento) OR cargo_id IS DISTINCT FROM COALESCE(?, cargo_id)
-                        OR sede_id IS DISTINCT FROM COALESCE(?, sede_id) OR departamento IS DISTINCT FROM COALESCE(?, departamento))
-                """, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), actor, personaId,
-                t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area()) > 0;
+                        OR sede_id IS DISTINCT FROM COALESCE(?, sede_id) OR departamento IS DISTINCT FROM COALESCE(?, departamento)
+                        OR supervisor_documento IS DISTINCT FROM ? OR supervisor_nombre IS DISTINCT FROM ?
+                        OR gerente_documento IS DISTINCT FROM ? OR gerente_nombre IS DISTINCT FROM ?)
+                """, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente, gerenteNombre,
+                actor, personaId, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente,
+                gerenteNombre) > 0;
     }
 
     /** RR.HH. con la clave elegida ({@link ClaveTrabajadorRrhh}); una falla de RR.HH. no detiene nada. */
@@ -147,6 +155,18 @@ public class PersonasDesdeRrhh {
         return new DeRrhh(existente != null ? existente : crear(trabajador, cuenta), null);
     }
 
+    /** DNI del supervisor o gerente: sin espacios; vacío = null */
+    private static String documento(String valor) {
+        String documento = valor == null ? "" : valor.replaceAll("\\s+", "");
+
+        return documento.isEmpty() || documento.length() > 20 ? null : documento;
+    }
+
+    /** "MUÑOZ ALEMAN JONATHAN SEGUNDO" tal como viene, hasta 150 caracteres */
+    private static String recortar(String nombre) {
+        return CuentaEntra.recortar(nombre == null || nombre.isBlank() ? null : nombre.trim(), 150);
+    }
+
     /** Incluye las de la papelera: numero_documento es único también para ellas. */
     private Persona porDocumento(String documento) {
         return Filas.primeraONula(bd.query(
@@ -169,10 +189,12 @@ public class PersonasDesdeRrhh {
 
         long id = bd.queryForObject("""
                 INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento,
+                                      supervisor_documento, supervisor_nombre, gerente_documento, gerente_nombre,
                                       estado, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
                 """, Long.class, t.tipoDocumento(), t.numeroDocumento(), nombres, apellidos, correoLibre ? correo : null,
-                empresa(cuenta), sede(t.sede()), cargo(t.cargo(), actor), t.area(), t.activo(), actor, actor);
+                empresa(cuenta), sede(t.sede()), cargo(t.cargo(), actor), t.area(), documento(t.codigoSupervisor()), recortar(t.supervisor()),
+                documento(t.codigoGerente()), recortar(t.gerente()), t.activo(), actor, actor);
 
         return new Persona(id, apellidos, nombres, false);
     }

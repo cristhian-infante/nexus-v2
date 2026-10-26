@@ -131,7 +131,7 @@ export interface AreaConfig {
   gerente: string | null;
   estado: boolean;
   solicitudes: number;
-  /** Usuarios activos con ese departamento en el AD */
+  /** Usuarios activos de esta área según RR.HH. (o Microsoft) */
   personas: number;
 }
 

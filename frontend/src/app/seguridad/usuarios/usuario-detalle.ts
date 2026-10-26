@@ -73,11 +73,11 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
               <dd class="mt-1 truncate font-medium">{{ u.ultimoLoginMicrosoft ? (u.ultimoLoginMicrosoft | date: 'd MMM yyyy, HH:mm') : 'Nunca' }}</dd>
             </div>
             <div class="border-b p-4 md:border-r md:border-b-0">
-              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideNetwork" size="12" />Área (Microsoft)</dt>
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideNetwork" size="12" />Área</dt>
               <dd class="mt-1 truncate font-medium" [title]="u.areaAd ?? ''">{{ u.areaAd ?? '—' }}</dd>
             </div>
             <div class="border-r p-4">
-              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideUserRound" size="12" />Jefe (Microsoft)</dt>
+              <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideUserRound" size="12" />Jefe inmediato</dt>
               <dd class="mt-1 truncate font-medium" [title]="u.jefeAdCorreo ?? ''">{{ u.jefeAdNombre ?? '—' }}</dd>
             </div>
             <div class="p-4">

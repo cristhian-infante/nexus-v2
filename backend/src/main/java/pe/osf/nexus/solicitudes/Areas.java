@@ -26,7 +26,20 @@ public class Areas {
 
     private final JdbcTemplate bd;
 
-    /** @param personas usuarios activos con ese departamento en el AD */
+    /**
+     * El área de cada usuario: la de RR.HH. (departamento de su persona) y, si no tiene, el departamento
+     * de Microsoft. RR.HH. está más al día. Va con {@link #CON_PERSONA}.
+     */
+    static final String AREA_DEL_USUARIO = "COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad)";
+
+    /** Los usuarios activos con su persona (si tienen) */
+    private static final String CON_PERSONA = """
+            FROM users u
+            LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
+           WHERE u.estado AND u.deleted_at IS NULL
+            """;
+
+    /** @param personas usuarios activos de esta área (según RR.HH. o, si no, Microsoft) */
     public record FilaArea(long id, String nombre, Long padreId, String padre, Long jefeId, String jefe, Long gerenteId, String gerente,
                            boolean estado, long solicitudes, long personas) {
     }
@@ -34,8 +47,8 @@ public class Areas {
     public record UsuarioActivo(long id, String nombre, String correo) {
     }
 
-    /** Persona del área según el AD, con su jefe del AD y su cargo de RR.HH. (si tiene persona vinculada). */
-    public record PersonaDelArea(long id, String nombre, String correo, String jefe, String cargo) {
+    /** Persona del área con su cargo, su supervisor y su gerente (de RR.HH.; el jefe de Microsoft si RR.HH. no lo tiene). */
+    public record PersonaDelArea(long id, String nombre, String correo, String jefe, String gerente, String cargo) {
     }
 
     public record Configuracion(List<FilaArea> areas, List<UsuarioActivo> usuarios) {
@@ -44,15 +57,18 @@ public class Areas {
     public record DatosArea(String nombre, Long padreId, Long jefeId, Long gerenteId, Boolean estado) {
     }
 
-    /** @param gerentes áreas que recibieron un gerente propuesto según los jefes del AD */
-    public record Sincronizacion(int creadas, int gerentes, String mensaje) {
+    /**
+     * @param gerentes áreas que recibieron un gerente propuesto
+     * @param jefes    áreas que recibieron un jefe propuesto
+     */
+    public record Sincronizacion(int creadas, int gerentes, int jefes, String mensaje) {
     }
 
     public Configuracion configuracion() {
-        // Personas por departamento del AD, comparando como al crear las áreas (sin mayúsculas ni tildes)
+        // Personas por área, comparando como al crear las áreas (sin mayúsculas ni tildes)
         var personas = new HashMap<String, Long>();
-        bd.query("SELECT area_ad FROM users WHERE estado AND deleted_at IS NULL AND area_ad IS NOT NULL",
-                r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString(1)), 1L, Long::sum); });
+        bd.query("SELECT " + AREA_DEL_USUARIO + " AS area " + CON_PERSONA,
+                r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString("area")), 1L, Long::sum); });
         List<FilaArea> areas = bd.query("""
                 SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.jefe_id, uj.name AS jefe, a.gerente_id, ug.name AS gerente, a.estado,
                        (SELECT COUNT(*) FROM solicitudes s WHERE s.area_id = a.id) AS solicitudes
@@ -70,20 +86,19 @@ public class Areas {
         return new Configuracion(areas, usuarios);
     }
 
-    /** Usuarios activos cuyo departamento del AD es esta área (comparando como al crearla: sin mayúsculas ni tildes). */
+    /** Usuarios activos de esta área (comparando como al crearla: sin mayúsculas ni tildes). */
     public List<PersonaDelArea> personas(long id) {
         String area = OpcionesSolicitud.normalizar(existente(id));
 
-        return bd.query("""
-                SELECT u.id, u.name, u.email, u.jefe_ad_nombre, u.area_ad, c.nombre AS cargo
-                  FROM users u
-                  LEFT JOIN personas p ON p.id = u.persona_id
-                  LEFT JOIN cargos c ON c.id = p.cargo_id
-                 WHERE u.estado AND u.deleted_at IS NULL AND u.area_ad IS NOT NULL
-                 ORDER BY u.name
-                """, (r, n) -> OpcionesSolicitud.normalizar(r.getString("area_ad")).equals(area)
-                ? new PersonaDelArea(r.getLong("id"), r.getString("name"), r.getString("email"), r.getString("jefe_ad_nombre"), r.getString("cargo"))
-                : null).stream().filter(Objects::nonNull).toList();
+        return bd.query("SELECT u.id, u.name, u.email, " + AREA_DEL_USUARIO + " AS area, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe, "
+                        + "p.gerente_nombre AS gerente, c.nombre AS cargo "
+                        + CON_PERSONA.replace("LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL",
+                                "LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL LEFT JOIN cargos c ON c.id = p.cargo_id")
+                        + " ORDER BY u.name",
+                (r, n) -> OpcionesSolicitud.normalizar(r.getString("area")).equals(area)
+                        ? new PersonaDelArea(r.getLong("id"), r.getString("name"), r.getString("email"), r.getString("jefe"), r.getString("gerente"),
+                        r.getString("cargo"))
+                        : null).stream().filter(Objects::nonNull).toList();
     }
 
     @Transactional
@@ -119,9 +134,9 @@ public class Areas {
     }
 
     /**
-     * Crea un área por cada departamento del AD de los usuarios que todavía no existe (comparando sin
-     * mayúsculas, tildes ni signos; una desactivada no se vuelve a crear) y propone el gerente de las
-     * áreas que no lo tienen ({@link #proponerGerentes}).
+     * Crea un área por cada área de los usuarios (la de RR.HH. o, si no tiene, la de Microsoft) que
+     * todavía no existe, comparando sin mayúsculas, tildes ni signos (una desactivada no se vuelve a
+     * crear), y propone el gerente y el jefe de las que no los tienen ({@link #proponerAprobadores}).
      */
     @Transactional
     public Sincronizacion sincronizarConAd() {
@@ -129,8 +144,8 @@ public class Areas {
         bd.queryForList("SELECT nombre FROM areas", String.class).forEach(nombre -> existentes.add(OpcionesSolicitud.normalizar(nombre)));
 
         int creadas = 0;
-        for (String departamento : bd.queryForList(
-                "SELECT DISTINCT area_ad FROM users WHERE area_ad IS NOT NULL AND deleted_at IS NULL ORDER BY area_ad", String.class)) {
+        for (String departamento : bd.queryForList("SELECT DISTINCT " + AREA_DEL_USUARIO + " AS area " + CON_PERSONA + " AND "
+                + AREA_DEL_USUARIO + " IS NOT NULL ORDER BY area", String.class)) {
             String nombre = departamento.trim().replaceAll("\\s+", " ");
             nombre = nombre.length() > 150 ? nombre.substring(0, 150) : nombre;
             String clave = OpcionesSolicitud.normalizar(nombre);
@@ -141,54 +156,112 @@ public class Areas {
                     nombre);
             creadas++;
         }
-        int gerentes = proponerGerentes();
+        int[] propuestos = proponerAprobadores();
 
         String mensaje = switch (creadas) {
-            case 0 -> "Todos los departamentos del AD ya tienen su área.";
-            case 1 -> "Se creó 1 área desde el AD.";
-            default -> "Se crearon " + creadas + " áreas desde el AD.";
+            case 0 -> "Todas las áreas de RR.HH. y Microsoft ya existen.";
+            case 1 -> "Se creó 1 área.";
+            default -> "Se crearon " + creadas + " áreas.";
         };
-        if (gerentes > 0) {
-            mensaje += " Se propuso el gerente de " + (gerentes == 1 ? "1 área" : gerentes + " áreas") + " según los jefes del AD: revísalos.";
+        if (propuestos[0] > 0 || propuestos[1] > 0) {
+            mensaje += " Se propuso el gerente de " + cantidad(propuestos[0]) + " y el jefe de " + cantidad(propuestos[1])
+                    + " según RR.HH. y Microsoft: revísalos.";
         } else if (creadas > 0) {
             mensaje += " Ponles su jefe y gerente.";
         }
 
-        return new Sincronizacion(creadas, gerentes, mensaje);
+        return new Sincronizacion(creadas, propuestos[0], propuestos[1], mensaje);
+    }
+
+    private static String cantidad(int areas) {
+        return areas == 1 ? "1 área" : areas + " áreas";
+    }
+
+    /** Quién es quién en un área: cuántas personas del área tienen a cada uno como gerente o jefe. */
+    private static final class Votos {
+        final Map<String, Integer> gerentesRrhh = new HashMap<>();
+        final Map<String, Integer> supervisoresRrhh = new HashMap<>();
+        final Map<String, Integer> jefesAd = new HashMap<>();
     }
 
     /**
-     * Gerente de las áreas activas que no lo tienen: la persona a quien reporta en el AD la mayoría de
-     * la gente del área (al menos 2 personas y sin empate), si es un usuario activo. Nunca cambia un
-     * gerente ya puesto. En v1 todos se ponían a mano.
+     * Gerente y jefe de las áreas activas que no los tienen (nunca cambia uno puesto a mano):
+     * <ol>
+     *   <li>Gerente: el gerente de RR.HH. de la mayoría de la gente del área. Si RR.HH. no lo tiene, la
+     *       persona a quien reporta en Microsoft la mayoría (al menos 2 y sin empate). En v1 se ponían a mano.</li>
+     *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente.</li>
+     * </ol>
+     * Sin empates, y solo si es un usuario activo de Nexus (por su DNI en RR.HH. o su correo en Microsoft).
      *
-     * @return cuántas áreas recibieron gerente
+     * @return {áreas que recibieron gerente, áreas que recibieron jefe}
      */
-    int proponerGerentes() {
-        // área normalizada → correo del jefe → cuántas personas del área le reportan
-        var reportes = new HashMap<String, Map<String, Integer>>();
-        bd.query("""
-                SELECT area_ad, lower(jefe_ad_correo) AS jefe FROM users
-                 WHERE estado AND deleted_at IS NULL AND area_ad IS NOT NULL AND jefe_ad_correo IS NOT NULL
-                """, r -> {
-            reportes.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area_ad")), a -> new HashMap<>()).merge(r.getString("jefe"), 1, Integer::sum);
+    int[] proponerAprobadores() {
+        var porArea = new HashMap<String, Votos>();
+        bd.query("SELECT " + AREA_DEL_USUARIO + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
+                + CON_PERSONA + " AND " + AREA_DEL_USUARIO + " IS NOT NULL", r -> {
+            var votos = porArea.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area")), a -> new Votos());
+            sumar(votos.gerentesRrhh, r.getString("gerente_documento"));
+            sumar(votos.supervisoresRrhh, r.getString("supervisor_documento"));
+            sumar(votos.jefesAd, r.getString("jefe_ad"));
         });
 
-        int propuestos = 0;
-        for (var area : bd.queryForList("SELECT id, nombre FROM areas WHERE estado AND gerente_id IS NULL")) {
-            var jefes = reportes.getOrDefault(OpcionesSolicitud.normalizar((String) area.get("nombre")), Map.of()).entrySet().stream()
-                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).toList();
-            if (jefes.isEmpty() || jefes.getFirst().getValue() < 2 || (jefes.size() > 1 && jefes.get(1).getValue().equals(jefes.getFirst().getValue()))) {
+        int gerentes = 0;
+        int jefes = 0;
+        for (var area : bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE estado")) {
+            var votos = porArea.get(OpcionesSolicitud.normalizar((String) area.get("nombre")));
+            if (votos == null) {
                 continue;
             }
-            propuestos += bd.update("""
-                    UPDATE areas SET gerente_id = u.id, updated_at = date_trunc('second', now())
-                      FROM (SELECT id FROM users WHERE lower(email) = ? AND estado AND deleted_at IS NULL ORDER BY id LIMIT 1) u
-                     WHERE areas.id = ? AND areas.gerente_id IS NULL
-                    """, jefes.getFirst().getKey(), area.get("id"));
+            Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
+            if (gerente == null) {
+                gerente = usuarioPorDocumento(ganador(votos.gerentesRrhh, 1));
+                if (gerente == null) {
+                    gerente = usuarioPorCorreo(ganador(votos.jefesAd, 2));
+                }
+                if (gerente != null) {
+                    gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ? AND gerente_id IS NULL",
+                            gerente, area.get("id"));
+                }
+            }
+            if (area.get("jefe_id") == null) {
+                Long jefe = usuarioPorDocumento(ganador(votos.supervisoresRrhh, 1));
+                if (jefe != null && !jefe.equals(gerente)) {
+                    jefes += bd.update("UPDATE areas SET jefe_id = ?, updated_at = date_trunc('second', now()) WHERE id = ? AND jefe_id IS NULL",
+                            jefe, area.get("id"));
+                }
+            }
         }
 
-        return propuestos;
+        return new int[] {gerentes, jefes};
+    }
+
+    private static void sumar(Map<String, Integer> votos, String quien) {
+        if (quien != null && !quien.isBlank()) {
+            votos.merge(quien.trim(), 1, Integer::sum);
+        }
+    }
+
+    /** El más votado, si tiene al menos {@code minimo} votos y no empata con el segundo; si no, null. */
+    private static String ganador(Map<String, Integer> votos, int minimo) {
+        var orden = votos.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).toList();
+        if (orden.isEmpty() || orden.getFirst().getValue() < minimo || (orden.size() > 1 && orden.get(1).getValue().equals(orden.getFirst().getValue()))) {
+            return null;
+        }
+
+        return orden.getFirst().getKey();
+    }
+
+    /** El usuario activo vinculado a la persona con ese DNI. */
+    private Long usuarioPorDocumento(String documento) {
+        return documento == null ? null : Filas.primeraONula(bd.queryForList("""
+                SELECT u.id FROM users u JOIN personas p ON p.id = u.persona_id
+                 WHERE p.numero_documento = ? AND u.estado AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1
+                """, Long.class, documento));
+    }
+
+    private Long usuarioPorCorreo(String correo) {
+        return correo == null ? null : Filas.primeraONula(bd.queryForList(
+                "SELECT id FROM users WHERE lower(email) = ? AND estado AND deleted_at IS NULL ORDER BY id LIMIT 1", Long.class, correo));
     }
 
     // ── Validación ─────────────────────────────────────────────────────────────

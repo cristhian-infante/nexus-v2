@@ -305,9 +305,12 @@ public class SincronizadorUsuariosEntra {
         long id = existente == null ? crear(cuenta) : actualizar(existente.id(), cuenta);
 
         if (existente == null || existente.personaId() == null) {
-            String motivo = personas.vincular(id, cuenta).motivo();
-            if (motivo != null) {
-                corrida.personas.merge("Sin persona: " + motivo, 1, Integer::sum);
+            var vinculo = personas.vincular(id, cuenta);
+            if (vinculo.motivo() != null) {
+                corrida.personas.merge("Sin persona: " + vinculo.motivo(), 1, Integer::sum);
+            } else if (vinculo.personaId() != null) {
+                // Una persona que ya estaba en Nexus (p. ej. de la carga inicial) toma de una vez los datos de RR.HH.
+                actualizarPersona(vinculo.personaId(), corrida);
             }
         } else {
             actualizarPersona(existente.personaId(), corrida);

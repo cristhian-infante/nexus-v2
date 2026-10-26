@@ -114,6 +114,8 @@ public class UsuarioConsultas {
 
         return bd.query("""
                 SELECT u.*, c.name AS creador, a.name AS actualizador,
+                       COALESCE(NULLIF(trim(pe.departamento), ''), u.area_ad) AS area_efectiva,
+                       COALESCE(pe.supervisor_nombre, u.jefe_ad_nombre) AS jefe_efectivo, pe.gerente_nombre,
                        pe.id AS p_id, pe.tipo_documento, pe.numero_documento, pe.nombres, pe.apellidos, pe.correo AS p_correo,
                        pe.empresa_id, em.razon_social, pe.sede_id, se.nombre AS sede, pe.cargo_id, ca.nombre AS cargo,
                        pe.departamento, pe.ciudad, pe.pais
@@ -127,7 +129,7 @@ public class UsuarioConsultas {
                  WHERE u.id = :id AND u.deleted_at IS NULL
                 """, p, (r, n) -> new Detalle(r.getLong("id"), r.getString("name"), r.getString("email"), r.getBoolean("estado"),
                 r.getString("entra_object_id") != null, fecha(r.getTimestamp("entra_ultimo_login_at")), fecha(r.getTimestamp("email_verified_at")),
-                r.getString("area_ad"), r.getString("jefe_ad_nombre"), r.getString("jefe_ad_correo"),
+                r.getString("area_efectiva"), r.getString("jefe_efectivo"), r.getString("jefe_ad_correo"),
                 r.getObject("p_id") == null ? null : new Persona(r.getLong("p_id"), r.getString("tipo_documento"), r.getString("numero_documento"),
                         r.getString("nombres"), r.getString("apellidos"), r.getString("p_correo"), r.getObject("empresa_id", Long.class),
                         r.getString("razon_social"), r.getObject("sede_id", Long.class), r.getString("sede"), r.getObject("cargo_id", Long.class),
