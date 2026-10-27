@@ -134,6 +134,18 @@ export class ElegirUsuario {
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Actualizar áreas
           </button>
+          @if (vacias() > 0) {
+            <button
+              hlmBtn
+              variant="outline"
+              class="text-destructive hover:text-destructive"
+              [disabled]="limpiando()"
+              title="Elimina las áreas sin personas, sin solicitudes y sin subáreas"
+              (click)="quitarVacias()"
+            >
+              <ng-icon name="lucideTrash2" />Quitar áreas vacías ({{ vacias() }})
+            </button>
+          }
           <button hlmBtn class="nx-fab" (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
         </div>
       </div>
@@ -362,6 +374,9 @@ export class AreasSolicitudes implements OnInit {
   readonly sinGerente = computed(() => this.areas().filter((a) => a.estado && !a.gerenteId).length);
   readonly busqueda = signal('');
   readonly soloSinGerente = signal(false);
+  readonly limpiando = signal(false);
+  /** Áreas sin personas ni solicitudes (las que tienen subáreas se conservan al quitar) */
+  readonly vacias = computed(() => this.areas().filter((a) => a.personas === 0 && a.solicitudes === 0).length);
   /** Las áreas que coinciden con la búsqueda (nombre, jefe o gerente) y el filtro */
   readonly visibles = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
@@ -479,6 +494,28 @@ export class AreasSolicitudes implements OnInit {
       avisos.error(ErrorApi.desde(error));
     } finally {
       this.asignando.set(false);
+    }
+  }
+
+  async quitarVacias(): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Quitar áreas vacías',
+      mensaje: `Se eliminarán las áreas sin personas en RR.HH., sin solicitudes y sin subáreas (hasta ${this.vacias()}). Esta acción no se puede deshacer.`,
+      textoConfirmar: 'Quitar',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    this.limpiando.set(true);
+    try {
+      const { mensaje } = await this.http.delete<{ eliminadas: number; mensaje: string }>(`${API}/vacias`);
+      avisos.exito(mensaje);
+      await this.cargar();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.limpiando.set(false);
     }
   }
 

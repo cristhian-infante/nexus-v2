@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.rrhh.ClienteRrhh;
 
 /**
  * Áreas y sus aprobadores de solicitudes: primero el jefe, luego el gerente (AreaController y el
@@ -25,12 +26,21 @@ import pe.osf.nexus.comun.NoEncontrado;
 public class Areas {
 
     private final JdbcTemplate bd;
+    private final ClienteRrhh rrhh;
+
+    /** La expresión del área de cada usuario: solo RR.HH. si está configurada; si no, RR.HH. o Microsoft. */
+    private String areaDelUsuario() {
+        return rrhh.configurado() ? AREA_SOLO_RRHH : AREA_DEL_USUARIO;
+    }
 
     /**
      * El área de cada usuario: la de RR.HH. (departamento de su persona) y, si no tiene, el departamento
-     * de Microsoft. RR.HH. está más al día. Va con {@link #CON_PERSONA}.
+     * de Microsoft. Va con {@link #CON_PERSONA}.
      */
     static final String AREA_DEL_USUARIO = "COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad)";
+
+    /** Con la API de RR.HH. configurada, las áreas salen solo de RR.HH.: Microsoft no las tiene al día. */
+    private static final String AREA_SOLO_RRHH = "NULLIF(trim(p.departamento), '')";
 
     /** Los usuarios activos con su persona (si tienen) */
     private static final String CON_PERSONA = """
@@ -64,10 +74,13 @@ public class Areas {
     public record Sincronizacion(int creadas, int gerentes, int jefes, String mensaje) {
     }
 
+    public record Limpieza(int eliminadas, String mensaje) {
+    }
+
     public Configuracion configuracion() {
         // Personas por área, comparando como al crear las áreas (sin mayúsculas ni tildes)
         var personas = new HashMap<String, Long>();
-        bd.query("SELECT " + AREA_DEL_USUARIO + " AS area " + CON_PERSONA,
+        bd.query("SELECT " + areaDelUsuario() + " AS area " + CON_PERSONA,
                 r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString("area")), 1L, Long::sum); });
         List<FilaArea> areas = bd.query("""
                 SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.jefe_id, uj.name AS jefe, a.gerente_id, ug.name AS gerente, a.estado,
@@ -90,7 +103,7 @@ public class Areas {
     public List<PersonaDelArea> personas(long id) {
         String area = OpcionesSolicitud.normalizar(existente(id));
 
-        return bd.query("SELECT u.id, u.name, u.email, " + AREA_DEL_USUARIO + " AS area, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe, "
+        return bd.query("SELECT u.id, u.name, u.email, " + areaDelUsuario() + " AS area, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe, "
                         + "p.gerente_nombre AS gerente, c.nombre AS cargo "
                         + CON_PERSONA.replace("LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL",
                                 "LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL LEFT JOIN cargos c ON c.id = p.cargo_id")
@@ -144,8 +157,9 @@ public class Areas {
         bd.queryForList("SELECT nombre FROM areas", String.class).forEach(nombre -> existentes.add(OpcionesSolicitud.normalizar(nombre)));
 
         int creadas = 0;
-        for (String departamento : bd.queryForList("SELECT DISTINCT " + AREA_DEL_USUARIO + " AS area " + CON_PERSONA + " AND "
-                + AREA_DEL_USUARIO + " IS NOT NULL ORDER BY area", String.class)) {
+        String expresion = areaDelUsuario();
+        for (String departamento : bd.queryForList("SELECT DISTINCT " + expresion + " AS area " + CON_PERSONA + " AND " + expresion + " IS NOT NULL ORDER BY area",
+                String.class)) {
             String nombre = departamento.trim().replaceAll("\\s+", " ");
             nombre = nombre.length() > 150 ? nombre.substring(0, 150) : nombre;
             String clave = OpcionesSolicitud.normalizar(nombre);
@@ -173,6 +187,34 @@ public class Areas {
         return new Sincronizacion(creadas, propuestos[0], propuestos[1], mensaje);
     }
 
+    /**
+     * Elimina las áreas sin personas, sin solicitudes y sin subáreas: las que quedaron de departamentos
+     * de Microsoft que RR.HH. no tiene. Las que tienen historial se conservan (se pueden desactivar).
+     */
+    @Transactional
+    public Limpieza quitarVacias() {
+        var personas = new HashMap<String, Long>();
+        bd.query("SELECT " + areaDelUsuario() + " AS area " + CON_PERSONA,
+                r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString("area")), 1L, Long::sum); });
+
+        int eliminadas = 0;
+        for (var area : bd.queryForList("""
+                SELECT a.id, a.nombre FROM areas a
+                 WHERE NOT EXISTS (SELECT 1 FROM solicitudes s WHERE s.area_id = a.id)
+                   AND NOT EXISTS (SELECT 1 FROM areas h WHERE h.padre_id = a.id)
+                """)) {
+            if (personas.getOrDefault(OpcionesSolicitud.normalizar((String) area.get("nombre")), 0L) == 0) {
+                eliminadas += bd.update("DELETE FROM areas WHERE id = ?", area.get("id"));
+            }
+        }
+
+        return new Limpieza(eliminadas, switch (eliminadas) {
+            case 0 -> "No hay áreas vacías.";
+            case 1 -> "Se eliminó 1 área sin personas ni solicitudes.";
+            default -> "Se eliminaron " + eliminadas + " áreas sin personas ni solicitudes.";
+        });
+    }
+
     private static String cantidad(int areas) {
         return areas == 1 ? "1 área" : areas + " áreas";
     }
@@ -197,8 +239,9 @@ public class Areas {
      */
     int[] proponerAprobadores() {
         var porArea = new HashMap<String, Votos>();
-        bd.query("SELECT " + AREA_DEL_USUARIO + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
-                + CON_PERSONA + " AND " + AREA_DEL_USUARIO + " IS NOT NULL", r -> {
+        String expresion = areaDelUsuario();
+        bd.query("SELECT " + expresion + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
+                + CON_PERSONA + " AND " + expresion + " IS NOT NULL", r -> {
             var votos = porArea.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area")), a -> new Votos());
             sumar(votos.gerentesRrhh, r.getString("gerente_documento"));
             sumar(votos.supervisoresRrhh, r.getString("supervisor_documento"));

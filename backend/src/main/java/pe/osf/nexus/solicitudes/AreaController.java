@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.solicitudes.Areas.Configuracion;
 import pe.osf.nexus.solicitudes.Areas.DatosArea;
+import pe.osf.nexus.solicitudes.Areas.Limpieza;
 import pe.osf.nexus.solicitudes.Areas.PersonaDelArea;
 import pe.osf.nexus.solicitudes.Areas.Sincronizacion;
 
@@ -50,6 +51,12 @@ public class AreaController {
     @PostMapping("/sincronizar-ad")
     public Sincronizacion sincronizarAd() {
         return areas.sincronizarConAd();
+    }
+
+    /** Elimina las áreas sin personas, sin solicitudes y sin subáreas. */
+    @DeleteMapping("/vacias")
+    public Limpieza quitarVacias() {
+        return areas.quitarVacias();
     }
 
     @PutMapping("/{id}")

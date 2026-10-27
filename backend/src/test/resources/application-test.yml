@@ -21,6 +21,13 @@ nexus:
   # La organización de las pruebas: los tokens de prueba traen este tid (PruebaIntegracion.TENANT)
   entra:
     tenant: tenant-de-prueba
+  # Sin la API de RR.HH. del .env local: las pruebas que la usan la simulan
+  rrhh:
+    url: ""
+    client-id: ""
+    client-secret: ""
+    usuario: ""
+    token-usuario: ""
   # Los permisos se releen en cada pedido, sin caché, para probar los cambios al instante
   seguridad:
     releer-permisos-segundos: 0

@@ -1,5 +1,8 @@
 package pe.osf.nexus.solicitudes;
 
+import static org.mockito.Mockito.when;
+import pe.osf.nexus.rrhh.ClienteRrhh;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -21,6 +24,9 @@ import pe.osf.nexus.soporte.PruebaIntegracion;
  * transiciones y quién puede hacerlas, atención de TI, visibilidad y avisos.
  */
 class SolicitudTest extends PruebaIntegracion {
+
+    @MockitoBean
+    ClienteRrhh rrhh;
 
     private static final String API = "/api/soporte/solicitudes";
 
@@ -526,6 +532,31 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     // ── Áreas ──────────────────────────────────────────────────────────────────
+
+    @Test
+    void conRrhhConfiguradaLasAreasSalenSoloDeRrhhYSePuedenQuitarLasVacias() throws Exception {
+        when(rrhh.configurado()).thenReturn(true);
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        // Ana es de "TI PAITA" en RR.HH.; Jorge solo tiene el departamento "Marketing" en Microsoft
+        bd.update("UPDATE personas SET departamento = 'TI PAITA' WHERE id = (SELECT persona_id FROM users WHERE id = ?)", idSolicitante);
+        bd.update("UPDATE users SET area_ad = 'Marketing' WHERE id = ?", idJefe);
+        long vacia = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Almacén Muelle', ?) RETURNING id", Long.class, idGerente);
+        long padre = bd.queryForObject("INSERT INTO areas (nombre) VALUES ('Operaciones') RETURNING id", Long.class);
+        bd.update("INSERT INTO areas (nombre, padre_id) VALUES ('Operaciones Callao', ?)", padre);
+
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.creadas").value(1));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM areas WHERE nombre IN ('TI PAITA', 'Marketing')", Integer.class)).isEqualTo(1);
+
+        // Las que tienen solicitudes o subáreas se conservan aunque no tengan personas
+        bd.update("INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, area_id, created_at) VALUES (1, ?, 'Ana', 'completada', ?, now())",
+                idSolicitante, area);
+        mvc.perform(delete(API + "/areas/vacias").header("Authorization", configurador))
+                .andExpect(jsonPath("$.eliminadas").value(2))
+                .andExpect(jsonPath("$.mensaje").value("Se eliminaron 2 áreas sin personas ni solicitudes."));
+        assertThat(bd.queryForList("SELECT nombre FROM areas ORDER BY nombre", String.class))
+                .containsExactlyInAnyOrder("Operaciones", "TI PAITA", "Tecnología de la Información");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM areas WHERE id = ?", Integer.class, vacia)).isZero();
+    }
 
     @Test
     void elAreaElJefeYElGerenteSalenDeRrhhAntesQueDeMicrosoft() throws Exception {
