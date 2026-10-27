@@ -34,7 +34,8 @@ public record Trabajador(
         String codigoSupervisor,
         String supervisor,
         String codigoGerente,
-        String gerente) {
+        String gerente,
+        String direccion) {
 
     /** "PEREZ GOMEZ": paterno y materno, sin espacios de más */
     public String apellidos() {

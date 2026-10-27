@@ -165,7 +165,7 @@ public class ClienteRrhh {
                 texto(d, "codigoCargo"), texto(d, "cargo"), texto(d, "codSucursal"), texto(d, "desSucursal"),
                 texto(d, "codigoSede"), texto(d, "sede"), texto(d, "codigoArea"), texto(d, "area"),
                 texto(d, "centroCosto"), texto(d, "ccostoNombre"), texto(d, "codigoSupervisor"), texto(d, "nombresSupervisor"),
-                texto(d, "codigoGerente"), texto(d, "nombresGerente"));
+                texto(d, "codigoGerente"), texto(d, "nombresGerente"), texto(d, "direccion"));
     }
 
     /** La guía: todo llega como texto, y lo que no está registrado puede venir vacío o null */

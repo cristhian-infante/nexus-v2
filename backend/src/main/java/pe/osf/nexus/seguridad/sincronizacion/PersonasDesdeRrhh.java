@@ -104,7 +104,9 @@ public class PersonasDesdeRrhh {
         Long actor = UsuarioActual.id();
         String apellidos = t.apellidos().isEmpty() ? null : t.apellidos();
         Long cargo = cargo(t.cargo(), actor);
-        Long sede = sede(t.sede());
+        Long sede = sede(t.sede(), actor);
+        Long empresa = empresa(t.sucursal(), null, actor);
+        String direccion = direccion(t.direccion());
         String supervisor = documento(t.codigoSupervisor());
         String supervisorNombre = supervisor == null ? null : recortar(t.supervisor());
         String gerente = documento(t.codigoGerente());
@@ -115,16 +117,20 @@ public class PersonasDesdeRrhh {
                    SET nombres = COALESCE(?, nombres), apellidos = COALESCE(?, apellidos), tipo_documento = COALESCE(?, tipo_documento),
                        cargo_id = COALESCE(?, cargo_id), sede_id = COALESCE(?, sede_id), departamento = COALESCE(?, departamento),
                        supervisor_documento = ?, supervisor_nombre = ?, gerente_documento = ?, gerente_nombre = ?,
+                       empresa_id = COALESCE(?, empresa_id), fecha_ingreso = COALESCE(?, fecha_ingreso), direccion = COALESCE(?, direccion),
                        actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                    AND (nombres IS DISTINCT FROM COALESCE(?, nombres) OR apellidos IS DISTINCT FROM COALESCE(?, apellidos)
                         OR tipo_documento IS DISTINCT FROM COALESCE(?, tipo_documento) OR cargo_id IS DISTINCT FROM COALESCE(?, cargo_id)
                         OR sede_id IS DISTINCT FROM COALESCE(?, sede_id) OR departamento IS DISTINCT FROM COALESCE(?, departamento)
                         OR supervisor_documento IS DISTINCT FROM ? OR supervisor_nombre IS DISTINCT FROM ?
-                        OR gerente_documento IS DISTINCT FROM ? OR gerente_nombre IS DISTINCT FROM ?)
+                        OR gerente_documento IS DISTINCT FROM ? OR gerente_nombre IS DISTINCT FROM ?
+                        OR empresa_id IS DISTINCT FROM COALESCE(?, empresa_id) OR fecha_ingreso IS DISTINCT FROM COALESCE(?, fecha_ingreso)
+                        OR direccion IS DISTINCT FROM COALESCE(?, direccion))
                 """, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente, gerenteNombre,
-                actor, personaId, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente,
-                gerenteNombre) > 0;
+                empresa, t.fechaInicioContrato(), direccion, actor, personaId,
+                t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente, gerenteNombre,
+                empresa, t.fechaInicioContrato(), direccion) > 0;
     }
 
     /** RR.HH. con la clave elegida ({@link ClaveTrabajadorRrhh}); una falla de RR.HH. no detiene nada. */
@@ -189,14 +195,35 @@ public class PersonasDesdeRrhh {
 
         long id = bd.queryForObject("""
                 INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento,
-                                      supervisor_documento, supervisor_nombre, gerente_documento, gerente_nombre,
+                                      supervisor_documento, supervisor_nombre, gerente_documento, gerente_nombre, fecha_ingreso, direccion,
                                       estado, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
                 """, Long.class, t.tipoDocumento(), t.numeroDocumento(), nombres, apellidos, correoLibre ? correo : null,
-                empresa(cuenta), sede(t.sede()), cargo(t.cargo(), actor), t.area(), documento(t.codigoSupervisor()), recortar(t.supervisor()),
-                documento(t.codigoGerente()), recortar(t.gerente()), t.activo(), actor, actor);
+                empresa(t.sucursal(), cuenta, actor), sede(t.sede(), actor), cargo(t.cargo(), actor), t.area(), documento(t.codigoSupervisor()),
+                recortar(t.supervisor()), documento(t.codigoGerente()), recortar(t.gerente()), t.fechaInicioContrato(), direccion(t.direccion()),
+                t.activo(), actor, actor);
 
         return new Persona(id, apellidos, nombres, false);
+    }
+
+    /**
+     * La empresa de RR.HH. (desSucursal, p. ej. "OCEANO SEAFOOD S.A."): la que tenga esa razón social o,
+     * si no hay, una nueva. Sin empresa en RR.HH., la del sufijo del nombre de la cuenta ("(OSF-SUR)").
+     */
+    private Long empresa(String deRrhh, CuentaEntra cuenta, Long actor) {
+        String razonSocial = deRrhh == null || deRrhh.isBlank() ? null : deRrhh.trim().replaceAll("\\s+", " ");
+        if (razonSocial == null) {
+            return cuenta == null ? null : empresa(cuenta);
+        }
+        Long existente = Filas.primeraONula(bd.queryForList("""
+                SELECT id FROM empresas WHERE lower(razon_social) = lower(?) OR lower(abreviatura) = lower(?)
+                 ORDER BY deleted_at NULLS FIRST, (lower(razon_social) = lower(?)) DESC, id
+                """, Long.class, razonSocial, razonSocial, razonSocial));
+
+        return existente != null ? existente : bd.queryForObject("""
+                INSERT INTO empresas (razon_social, estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, true, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                """, Long.class, CuentaEntra.recortar(razonSocial, 255), actor, actor);
     }
 
     private Long empresa(CuentaEntra cuenta) {
@@ -211,9 +238,23 @@ public class PersonasDesdeRrhh {
                 """, Long.class, cuenta.empresa(), cuenta.nombreEmpresa(), cuenta.empresa()));
     }
 
-    private Long sede(String nombre) {
-        return nombre == null ? null : Filas.primeraONula(bd.queryForList(
-                "SELECT id FROM sedes WHERE deleted_at IS NULL AND lower(nombre) = lower(?) ORDER BY id", Long.class, nombre));
+    /** La sede de RR.HH. con ese nombre (sin distinguir mayúsculas) o una nueva, como los cargos. */
+    private Long sede(String nombre, Long actor) {
+        if (nombre == null || nombre.isBlank()) {
+            return null;
+        }
+        // El nombre es único también entre las de la papelera
+        Long existente = Filas.primeraONula(bd.queryForList(
+                "SELECT id FROM sedes WHERE lower(nombre) = lower(?) ORDER BY deleted_at NULLS FIRST, id", Long.class, nombre.trim()));
+
+        return existente != null ? existente : bd.queryForObject("""
+                INSERT INTO sedes (nombre, estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, true, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                """, Long.class, CuentaEntra.recortar(nombre.trim(), 255), actor, actor);
+    }
+
+    private static String direccion(String direccion) {
+        return direccion == null || direccion.isBlank() ? null : CuentaEntra.recortar(direccion.trim().replaceAll("\\s+", " "), 500);
     }
 
     /** El cargo con ese nombre (sin distinguir mayúsculas) o uno nuevo. */

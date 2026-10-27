@@ -114,7 +114,7 @@ class SincronizacionEntraTest extends PruebaIntegracion {
 
     static Trabajador trabajador(String dni, String nombres, String paterno, String materno, String cargo) {
         return new Trabajador("DNI", dni, nombres, paterno, materno, null, null, "EMPLEADO", "ACTIVO", null, LocalDate.of(2024, 3, 1),
-                null, cargo, null, null, null, "SEDE SUR", null, "TECNOLOGIA DE LA INFORMACION", null, null, null, null, null, null);
+                null, cargo, null, null, null, "SEDE SUR", null, "TECNOLOGIA DE LA INFORMACION", null, null, null, null, null, null, null);
     }
 
     // ── Pruebas ──────────────────────────────────────────────────────────────
@@ -279,6 +279,34 @@ class SincronizacionEntraTest extends PruebaIntegracion {
 
         // La siguiente vez ya no hay nada que actualizar
         assertThat(sincronizador.sincronizar(false, false).personas()).doesNotContainKey("Personas actualizadas desde RR.HH.");
+    }
+
+    @Test
+    void deRrhhTomaEmpresaSedeIngresoDireccionSupervisorYGerenteYCreaLaEmpresaYLaSedeSiFaltan() {
+        long persona = bd.queryForObject("INSERT INTO personas (tipo_documento, numero_documento, nombres) VALUES ('DNI', '70382140', 'Cristhian') RETURNING id",
+                Long.class);
+        long cristhian = usuario("Cristhian Infante", "cristhian.infante@osf.pe", "id-ci", true);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, cristhian);
+        when(rrhh.obtenerActivo("70382140")).thenReturn(Optional.of(new Trabajador("DNI", "70382140", "CRISTHIAN GUILBERTO", "INFANTE", "BURE", null,
+                null, "EMPLEADOS NORTE", "ACTIVO O SUBSIDIADO", null, LocalDate.of(2024, 11, 18), "565", "ASISTENTE DE INFRAESTRUCTURA TI", "008",
+                "OCEANO SEAFOOD S.A.", "04", "PLANTA PAITA", "1038", "TI PAITA", null, null, "43684461", "MUÑOZ ALEMAN JONATHAN SEGUNDO", "43662377",
+                "ZAVALAGA ZAVALAGA CARLA LUCIANA", "A.H. LUIS PAREDES MACEDA MZ. A10 LT. 11 - DISTRITO PIURA")));
+        graph(cuenta("id-ci", "Cristhian", "Infante", "mail", "cristhian.infante@osf.pe"));
+
+        sincronizador.sincronizar(false, false);
+
+        var fila = bd.queryForMap("""
+                SELECT e.razon_social, s.nombre AS sede, p.fecha_ingreso::text AS ingreso, p.direccion, p.departamento, p.supervisor_nombre, p.gerente_nombre
+                  FROM personas p JOIN empresas e ON e.id = p.empresa_id JOIN sedes s ON s.id = p.sede_id WHERE p.id = ?
+                """, persona);
+        assertThat(fila).containsEntry("razon_social", "OCEANO SEAFOOD S.A.").containsEntry("sede", "PLANTA PAITA").containsEntry("ingreso", "2024-11-18")
+                .containsEntry("direccion", "A.H. LUIS PAREDES MACEDA MZ. A10 LT. 11 - DISTRITO PIURA").containsEntry("departamento", "TI PAITA")
+                .containsEntry("supervisor_nombre", "MUÑOZ ALEMAN JONATHAN SEGUNDO").containsEntry("gerente_nombre", "ZAVALAGA ZAVALAGA CARLA LUCIANA");
+
+        // La empresa y la sede no se duplican en la siguiente sincronización
+        sincronizador.sincronizar(false, false);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresas WHERE razon_social = 'OCEANO SEAFOOD S.A.'", Integer.class)).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM sedes WHERE nombre = 'PLANTA PAITA'", Integer.class)).isEqualTo(1);
     }
 
     @Test

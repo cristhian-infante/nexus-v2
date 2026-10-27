@@ -4,13 +4,16 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBriefcase,
   lucideBuilding,
+  lucideCalendarDays,
   lucideClock,
+  lucideHouse,
   lucideIdCard,
   lucideMail,
   lucideMapPin,
   lucideNetwork,
   lucideShieldCheck,
   lucideUserRound,
+  lucideUserRoundCheck,
 } from '@ng-icons/lucide';
 import { iniciales } from '../../compartido/iniciales';
 import { ApiService } from '../../nucleo/api.service';
@@ -28,6 +31,10 @@ interface Perfil {
   cargo: string | null;
   empresa: string | null;
   sede: string | null;
+  /** De RR.HH. */
+  gerente: string | null;
+  fechaIngreso: string | null;
+  direccion: string | null;
 }
 
 /** Un dato de la ficha: título, valor y su ícono */
@@ -45,7 +52,20 @@ interface Dato {
   selector: 'nx-perfil',
   imports: [NgIcon],
   providers: [
-    provideIcons({ lucideBriefcase, lucideBuilding, lucideClock, lucideIdCard, lucideMail, lucideMapPin, lucideNetwork, lucideShieldCheck, lucideUserRound }),
+    provideIcons({
+      lucideBriefcase,
+      lucideBuilding,
+      lucideCalendarDays,
+      lucideClock,
+      lucideHouse,
+      lucideIdCard,
+      lucideMail,
+      lucideMapPin,
+      lucideNetwork,
+      lucideShieldCheck,
+      lucideUserRound,
+      lucideUserRoundCheck,
+    }),
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -132,6 +152,7 @@ export class PerfilUsuario implements OnInit {
           { titulo: 'Nombre', valor: this.nombre() || '—', icono: 'lucideUserRound' },
           { titulo: 'Documento', valor: `${p?.tipoDocumento ?? 'DNI'} ${p?.numeroDocumento ?? '—'}`, icono: 'lucideIdCard' },
           { titulo: 'Correo', valor: p?.correo ?? this.sesion.usuario()?.correo ?? '—', icono: 'lucideMail' },
+          { titulo: 'Dirección', valor: p?.direccion ?? '—', icono: 'lucideHouse' },
           { titulo: 'Último ingreso', valor: p?.ultimoIngreso ? (this.fecha.transform(p.ultimoIngreso, "d MMM yyyy, HH:mm") ?? '—') : '—', icono: 'lucideClock' },
         ],
       },
@@ -143,6 +164,8 @@ export class PerfilUsuario implements OnInit {
           { titulo: 'Sede', valor: p?.sede ?? '—', icono: 'lucideMapPin' },
           { titulo: 'Área', valor: p?.areaAd ?? '—', icono: 'lucideNetwork' },
           { titulo: 'Jefe inmediato', valor: p?.jefeAd ?? '—', icono: 'lucideUserRound' },
+          { titulo: 'Gerente', valor: p?.gerente ?? '—', icono: 'lucideUserRoundCheck' },
+          { titulo: 'Fecha de ingreso', valor: p?.fechaIngreso ? (this.fecha.transform(p.fechaIngreso + 'T00:00:00', 'd MMM yyyy') ?? '—') : '—', icono: 'lucideCalendarDays' },
         ],
       },
     ];

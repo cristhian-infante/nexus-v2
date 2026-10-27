@@ -1,6 +1,7 @@
 package pe.osf.nexus.seguridad.usuarios;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -36,8 +37,10 @@ public class UsuarioConsultas {
     public record Referencia(long id, String nombre) {
     }
 
+    /** Con lo que trae RR.HH.: supervisor, gerente, fecha de ingreso y dirección (solo lectura). */
     public record Persona(long id, String tipoDocumento, String numeroDocumento, String nombres, String apellidos, String correo, Long empresaId,
-                          String empresa, Long sedeId, String sede, Long cargoId, String cargo, String departamento, String ciudad, String pais) {
+                          String empresa, Long sedeId, String sede, Long cargoId, String cargo, String departamento, String ciudad, String pais,
+                          String supervisor, String gerente, LocalDate fechaIngreso, String direccion) {
     }
 
     /**
@@ -118,7 +121,7 @@ public class UsuarioConsultas {
                        COALESCE(pe.supervisor_nombre, u.jefe_ad_nombre) AS jefe_efectivo, pe.gerente_nombre,
                        pe.id AS p_id, pe.tipo_documento, pe.numero_documento, pe.nombres, pe.apellidos, pe.correo AS p_correo,
                        pe.empresa_id, em.razon_social, pe.sede_id, se.nombre AS sede, pe.cargo_id, ca.nombre AS cargo,
-                       pe.departamento, pe.ciudad, pe.pais
+                       pe.departamento, pe.ciudad, pe.pais, pe.supervisor_nombre, pe.fecha_ingreso, pe.direccion
                   FROM users u
                   LEFT JOIN users c ON c.id = u.creado_por
                   LEFT JOIN users a ON a.id = u.actualizado_por
@@ -133,7 +136,8 @@ public class UsuarioConsultas {
                 r.getObject("p_id") == null ? null : new Persona(r.getLong("p_id"), r.getString("tipo_documento"), r.getString("numero_documento"),
                         r.getString("nombres"), r.getString("apellidos"), r.getString("p_correo"), r.getObject("empresa_id", Long.class),
                         r.getString("razon_social"), r.getObject("sede_id", Long.class), r.getString("sede"), r.getObject("cargo_id", Long.class),
-                        r.getString("cargo"), r.getString("departamento"), r.getString("ciudad"), r.getString("pais")),
+                        r.getString("cargo"), r.getString("departamento"), r.getString("ciudad"), r.getString("pais"), r.getString("supervisor_nombre"),
+                        r.getString("gerente_nombre"), r.getObject("fecha_ingreso", LocalDate.class), r.getString("direccion")),
                 roles, directos, privilegios.permisosDe(id).stream().sorted().toList(), r.getString("creador"), fecha(r.getTimestamp("created_at")),
                 r.getString("actualizador"), fecha(r.getTimestamp("updated_at"))))
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("El usuario no existe."));

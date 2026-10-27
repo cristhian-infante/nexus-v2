@@ -42,6 +42,11 @@ export interface PersonaUsuario {
   departamento: string | null;
   ciudad: string | null;
   pais: string | null;
+  /** De RR.HH. (solo lectura) */
+  supervisor?: string | null;
+  gerente?: string | null;
+  fechaIngreso?: string | null;
+  direccion?: string | null;
 }
 
 export interface DetalleUsuario {

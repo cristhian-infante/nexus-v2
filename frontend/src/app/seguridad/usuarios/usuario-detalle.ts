@@ -96,8 +96,12 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
                 <div><dt class="text-xs text-muted-foreground">Empresa</dt><dd class="mt-0.5">{{ p.empresa ?? '—' }}</dd></div>
                 <div><dt class="text-xs text-muted-foreground">Sede</dt><dd class="mt-0.5">{{ p.sede ?? '—' }}</dd></div>
                 <div><dt class="text-xs text-muted-foreground">Cargo</dt><dd class="mt-0.5">{{ p.cargo ?? '—' }}</dd></div>
-                <div><dt class="text-xs text-muted-foreground">Departamento</dt><dd class="mt-0.5">{{ p.departamento ?? '—' }}</dd></div>
-                <div class="col-span-2"><dt class="text-xs text-muted-foreground">Ubicación</dt><dd class="mt-0.5">{{ ubicacion(p.ciudad, p.pais) }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Área</dt><dd class="mt-0.5">{{ p.departamento ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Supervisor</dt><dd class="mt-0.5">{{ p.supervisor ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Gerente</dt><dd class="mt-0.5">{{ p.gerente ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Fecha de ingreso</dt><dd class="mt-0.5">{{ p.fechaIngreso ? (p.fechaIngreso + 'T00:00:00' | date: 'd MMM yyyy') : '—' }}</dd></div>
+                <div><dt class="text-xs text-muted-foreground">Ubicación</dt><dd class="mt-0.5">{{ ubicacion(p.ciudad, p.pais) }}</dd></div>
+                <div class="col-span-2"><dt class="text-xs text-muted-foreground">Dirección</dt><dd class="mt-0.5">{{ p.direccion ?? '—' }}</dd></div>
               </dl>
             } @else {
               <p class="text-muted-foreground">No tiene una persona vinculada.</p>
