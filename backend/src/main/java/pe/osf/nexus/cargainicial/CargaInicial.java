@@ -67,6 +67,35 @@ public class CargaInicial {
     static final Set<String> TIPOS_LICENCIA = Set.of("perpetua", "suscripcion", "oem", "volumen", "gratuita");
     static final Set<String> PLATAFORMAS = Set.of("web", "movil", "ambas");
 
+    /**
+     * Cómo se reconoce una fila que ya está en Nexus (las grises de la plantilla descargada): su id es el
+     * de la base y su clave coincide. Columnas de la base → columnas de la hoja, en el mismo orden.
+     */
+    private record Clave(String tabla, List<String> enLaBase, List<String> enLaHoja) {
+    }
+
+    private static final Map<String, Clave> CLAVES = Map.ofEntries(
+            Map.entry("empresas", new Clave("empresas", List.of("razon_social"), List.of("razon_social"))),
+            Map.entry("zonas", new Clave("zonas", List.of("nombre"), List.of("nombre"))),
+            Map.entry("sedes", new Clave("sedes", List.of("nombre"), List.of("nombre"))),
+            Map.entry("empresa_sede", new Clave("empresa_sede", List.of("empresa_id", "sede_id"), List.of("empresa_id", "sede_id"))),
+            Map.entry("cargos", new Clave("cargos", List.of("nombre"), List.of("nombre"))),
+            Map.entry("personas", new Clave("personas", List.of("COALESCE(numero_documento, nombres)"), List.of("numero_documento|nombres"))),
+            Map.entry("users", new Clave("users", List.of("email"), List.of("email"))),
+            Map.entry("areas", new Clave("areas", List.of("nombre"), List.of("nombre"))),
+            Map.entry("tipo_activos", new Clave("tipo_activos", List.of("nombre"), List.of("nombre"))),
+            Map.entry("fabricantes", new Clave("fabricantes", List.of("nombre"), List.of("nombre"))),
+            Map.entry("fabricante_tipo_activo", new Clave("fabricante_tipo_activo", List.of("fabricante_id", "tipo_activo_id"),
+                    List.of("fabricante_id", "tipo_activo_id"))),
+            Map.entry("modelos", new Clave("modelos", List.of("nombre"), List.of("nombre"))),
+            Map.entry("equipos", new Clave("equipos", List.of("etiqueta"), List.of("etiqueta"))),
+            Map.entry("asignaciones", new Clave("asignaciones", List.of("equipo_id", "CAST(fecha_asignacion AS date)"),
+                    List.of("equipo_id", "fecha_asignacion"))),
+            Map.entry("software", new Clave("software", List.of("nombre"), List.of("nombre"))),
+            Map.entry("licencias", new Clave("licencias", List.of("software_id"), List.of("software_id"))),
+            Map.entry("equipo_software", new Clave("equipo_software", List.of("equipo_id", "software_id"), List.of("equipo_id", "software_id"))),
+            Map.entry("aplicaciones_internas", new Clave("aplicaciones_internas", List.of("nombre"), List.of("nombre"))));
+
     private static final Pattern CLAVE_REPETIDA = Pattern.compile("Key \\((.+?)\\)=\\((.*?)\\) already exists");
     private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
@@ -565,6 +594,18 @@ public class CargaInicial {
                     problema("id", "El id " + id + " ya está en la fila " + idsVistos.get(id) + " de esta hoja.");
                     continue;
                 }
+                // Una fila que ya está en Nexus (las grises de la plantilla descargada) se usa tal cual: nunca se modifica
+                if (contar) {
+                    Long enLaBase = yaEnLaBase(nombre, id);
+                    if (enLaBase != null) {
+                        if (enLaBase > 0) {
+                            registrar(enLaBase);
+                            cargadas++;
+                            existentes++;
+                        }
+                        continue;
+                    }
+                }
                 bd.execute("SAVEPOINT carga_inicial_fila");
                 try {
                     Long creado = porFila.apply(actual);
@@ -587,6 +628,38 @@ public class CargaInicial {
         private int inicioDeFila;
         /** Filas de la hoja actual que ya estaban en la base y se reutilizaron */
         private int existentes;
+
+        /**
+         * Si la fila tiene el id de un registro de Nexus: su id (si la clave coincide: es una fila gris de la
+         * plantilla descargada), o -1 si no coincide (se anota el error: un id nuevo que choca, o una fila
+         * existente que se cambió). null si el id no existe en la base: es una fila nueva.
+         */
+        private Long yaEnLaBase(String hoja, String id) {
+            Clave clave = CLAVES.get(hoja);
+            if (clave == null || id == null || !id.matches("\\d{1,18}")) {
+                return null;
+            }
+            long numero = Long.parseLong(id);
+            var enLaBase = bd.queryForList("SELECT " + String.join(" || '|' || ", clave.enLaBase().stream()
+                    .map(c -> "COALESCE(CAST(" + c + " AS text), '')").toList()) + " AS clave FROM " + clave.tabla() + " WHERE id = ?", String.class, numero);
+            if (enLaBase.isEmpty()) {
+                return null;
+            }
+            String enLaHoja = String.join("|", clave.enLaHoja().stream().map(columna -> {
+                String valor = null;
+                for (String alternativa : columna.split("\\|")) {
+                    valor = valor != null ? valor : fila.valor(alternativa);
+                }
+                return valor == null ? "" : valor;
+            }).toList());
+            if (comparable(enLaBase.getFirst()).equals(comparable(enLaHoja))) {
+                return numero;
+            }
+            problema("id", "El id " + id + " ya es de \"" + enLaBase.getFirst().replace("|", " / ") + "\" en Nexus. Las filas grises no se cambian; las "
+                    + "nuevas usan un id desde " + bd.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM " + clave.tabla(), Long.class) + ".");
+
+            return -1L;
+        }
 
         /** Reutiliza lo que ya está en la base (p. ej. lo que trajo RR.HH.) o inserta uno nuevo. */
         private Long existenteOInsertar(Long existente, java.util.function.Supplier<Long> insertar) {
@@ -811,6 +884,15 @@ public class CargaInicial {
 
             return id;
         }
+    }
+
+    /** Para comparar claves: sin mayúsculas, tildes ni espacios de más, y "12.0" igual a "12". */
+    private static String comparable(String clave) {
+        return String.join("|", java.util.Arrays.stream(clave.split("\\|", -1))
+                .map(parte -> {
+                    String id = normalizarId(parte);
+                    return id == null ? "" : sinTildes(id).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+                }).toList());
     }
 
     private static String normalizarId(String valor) {

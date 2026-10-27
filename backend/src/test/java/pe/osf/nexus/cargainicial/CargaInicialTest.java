@@ -193,6 +193,76 @@ class CargaInicialTest extends PruebaIntegracion {
                         .value("No hay una persona con DNI 99999999 (ni de RR.HH. ni en la hoja personas)."));
     }
 
+    /** Escribe una fila en la hoja (los números como número, el resto como texto). */
+    private static void fila(XSSFWorkbook libro, String hoja, int numero, Object... valores) {
+        Sheet sheet = libro.getSheet(hoja);
+        Row fila = sheet.getRow(numero - 1) == null ? sheet.createRow(numero - 1) : sheet.getRow(numero - 1);
+        for (int c = 0; c < valores.length; c++) {
+            if (valores[c] instanceof Number n) {
+                fila.createCell(c).setCellValue(n.doubleValue());
+            } else if (valores[c] != null) {
+                fila.createCell(c).setCellValue(valores[c].toString());
+            }
+        }
+    }
+
+    @Test
+    void laPlantillaDescargadaTraeLoQueHayBloqueadoYLasFilasNuevasSeAgreganDebajo() throws Exception {
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PLANTA PAITA') RETURNING id", Long.class);
+        long persona = bd.queryForObject("INSERT INTO personas (numero_documento, nombres, estado) VALUES ('70382140', 'CRISTHIAN', true) RETURNING id",
+                Long.class);
+        long siguienteSede = bd.queryForObject("SELECT MAX(id) + 1 FROM sedes", Long.class);
+
+        byte[] descargada = mvc.perform(get(API + "/plantilla").header("Authorization", admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+
+        try (var libro = new XSSFWorkbook(new java.io.ByteArrayInputStream(descargada))) {
+            Sheet sedes = libro.getSheet("sedes");
+            // La fila de la base: con su id, bloqueada; la siguiente, libre; la hoja protegida
+            assertThat(sedes.getRow(1).getCell(0).getNumericCellValue()).isEqualTo(sede);
+            assertThat(sedes.getRow(1).getCell(1).getStringCellValue()).isEqualTo("PLANTA PAITA");
+            assertThat(sedes.getRow(1).getCell(1).getCellStyle().getLocked()).isTrue();
+            assertThat(sedes.getRow(2).getCell(1).getCellStyle().getLocked()).isFalse();
+            assertThat(sedes.getProtect()).isTrue();
+            assertThat(libro.getSheet("personas").getRow(1).getCell(2).getStringCellValue()).isEqualTo("70382140");
+
+            // Debajo: una sede nueva y una empresa, tipo y equipo que usan la sede de la base (por su id)
+            fila(libro, "sedes", 3, siguienteSede, "Chimbote");
+            fila(libro, "empresas", 2, 1, "", "OCEANO SEAFOOD S.A.");
+            fila(libro, "tipo_activos", 2, 1, "LAP", "Laptop");
+            Sheet equipos = libro.getSheet("equipos");
+            fila(libro, "equipos", 2, 1, "LAP-0001", "DISPONIBLE", 1, null, null, 1, sede);
+            fila(libro, "asignaciones", 2, 1, 1, persona, null, "2026-01-10");
+            assertThat(equipos).isNotNull();
+            var salida = new java.io.ByteArrayOutputStream();
+            libro.write(salida);
+            descargada = salida.toByteArray();
+        }
+
+        enviar(API, descargada)
+                .andExpect(jsonPath("$.guardado").value(true))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'sedes')].existentes").value(1))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'sedes')].cargadas").value(2));
+
+        assertThat(bd.queryForList("SELECT nombre FROM sedes ORDER BY id", String.class)).containsExactly("PLANTA PAITA", "Chimbote");
+        assertThat(bd.queryForObject("SELECT sede_id FROM equipos WHERE etiqueta = 'LAP-0001'", Long.class)).isEqualTo(sede);
+        assertThat(bd.queryForObject("SELECT persona_id FROM asignaciones", Long.class)).isEqualTo(persona);
+        assertThat(contar("personas")).isEqualTo(1);
+    }
+
+    @Test
+    void unaFilaGrisCambiadaOUnIdNuevoQueChocaSeRechazan() throws Exception {
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PLANTA PAITA') RETURNING id", Long.class);
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        hojas.put("sedes", List.of(List.of("id", "nombre"), List.of(sede, "Paita cambiada")));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[0].columna").value("id"))
+                .andExpect(jsonPath("$.problemas[0].mensaje").value("El id " + sede + " ya es de \"PLANTA PAITA\" en Nexus. Las filas grises no se cambian; "
+                        + "las nuevas usan un id desde " + (sede + 1) + "."));
+        assertThat(bd.queryForObject("SELECT nombre FROM sedes WHERE id = ?", String.class, sede)).isEqualTo("PLANTA PAITA");
+    }
+
     @Test
     void conUnSoloErrorNoGuardaNadaYSeñalaHojaFilaYColumnaDeCadaUno() throws Exception {
         var hojas = plantilla();

@@ -1,0 +1,186 @@
+package pe.osf.nexus.cargainicial;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import pe.osf.nexus.seguridad.dominio.Usuario;
+
+/**
+ * La plantilla de carga inicial con lo que ya hay en Nexus: cada hoja trae sus filas actuales (con el
+ * id de la base), bloqueadas y en gris, y debajo quedan filas libres para agregar. La hoja se protege
+ * para no cambiar lo existente por error; la carga además ignora (o rechaza) cualquier cambio a esas filas.
+ */
+@Component
+public class PlantillaConDatos {
+
+    /** Filas libres, con sus listas desplegables, debajo de las existentes */
+    static final int FILAS_LIBRES = 1000;
+
+    private static String si(String columna) {
+        return "CASE WHEN " + columna + " THEN 'SI' ELSE 'NO' END AS ";
+    }
+
+    /** Lo que sale en cada hoja: los nombres de las columnas son los encabezados de la plantilla. */
+    private static final Map<String, String> CONSULTAS = new LinkedHashMap<>();
+
+    static {
+        CONSULTAS.put("empresas", "SELECT id, ruc, razon_social, abreviatura, " + si("es_matriz") + "es_matriz, " + si("estado") + "estado, "
+                + si("aplica_siga") + "aplica_siga, " + si("aplica_sap") + "aplica_sap FROM empresas WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("zonas", "SELECT id, nombre FROM zonas ORDER BY id");
+        CONSULTAS.put("sedes", "SELECT id, nombre, localidad, pais, " + si("estado") + "estado, zona_id FROM sedes WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("empresa_sede", "SELECT id, empresa_id, sede_id, " + si("estado") + "estado FROM empresa_sede WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("cargos", "SELECT id, nombre, descripcion, " + si("estado") + "estado FROM cargos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("personas", "SELECT id, tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento, "
+                + "ciudad, pais, " + si("estado") + "estado FROM personas WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("users", "SELECT u.id, u.name, u.email, " + si("u.estado") + "estado, u.persona_id, "
+                + "(SELECT r.name FROM model_has_roles m JOIN roles r ON r.id = m.role_id WHERE m.model_type = '"
+                + Usuario.MODELO_V1 + "' AND m.model_id = u.id ORDER BY r.name = 'Empleado', r.name LIMIT 1) AS rol "
+                + "FROM users u WHERE u.deleted_at IS NULL ORDER BY u.id");
+        CONSULTAS.put("areas", "SELECT a.id, a.nombre, a.padre_id, uj.email AS jefe_correo, ug.email AS gerente_correo, " + si("a.estado") + "estado "
+                + "FROM areas a LEFT JOIN users uj ON uj.id = a.jefe_id LEFT JOIN users ug ON ug.id = a.gerente_id ORDER BY a.id");
+        CONSULTAS.put("tipo_activos", "SELECT id, abreviatura, nombre, descripcion, " + si("estado") + "estado FROM tipo_activos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("fabricantes", "SELECT id, nombre, " + si("estado") + "estado FROM fabricantes WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("fabricante_tipo_activo", "SELECT id, fabricante_id, tipo_activo_id FROM fabricante_tipo_activo WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("modelos", "SELECT id, tipo_activo_id, fabricante_id, nombre, cpu, ram_gb, tipo_disco_duro, disco_duro_gb, ssd_gb, gpu, motherboard, "
+                + si("estado") + "estado FROM modelos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("equipos", "SELECT id, etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, color, ip, mac_wifi, "
+                + "mac_ethernet, nombre_pc, nombre_usuario_pc, dominio, " + si("os_licenciado") + "os_licenciado, vpn, ultimo_mantenimiento, notas_condicion, "
+                + "motivo_baja FROM equipos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("asignaciones", "SELECT a.id, a.equipo_id, a.persona_id, p.numero_documento AS persona_dni, CAST(a.fecha_asignacion AS date) AS fecha_asignacion, "
+                + "a.entregado_por, a.motivo_asignacion, CAST(a.fecha_devolucion AS date) AS fecha_devolucion, "
+                + "CAST(a.fecha_devolucion_estimada AS date) AS fecha_devolucion_estimada, a.recibido_por, a.motivo_devolucion, a.observaciones, "
+                + "a.precio_reposicion, a.moneda_reposicion, a.tipo_asignacion FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id "
+                + "WHERE a.deleted_at IS NULL ORDER BY a.id");
+        CONSULTAS.put("software", "SELECT id, CASE WHEN es_antivirus THEN 'antivirus' ELSE tipo END AS tipo, nombre, version, fabricante, arquitectura, descripcion, "
+                + si("requiere_licencia") + "requiere_licencia, " + si("estado") + "estado, criticidad, tipo_aplicacion, ciclo_vida, stack_front, stack_back, "
+                + "stack_db, infraestructura, mecanismo_despliegue, repositorio_url FROM software WHERE deleted_at IS NULL ORDER BY id");
+        // Sin la clave: va cifrada y no se muestra
+        CONSULTAS.put("licencias", "SELECT id, software_id, tipo_licencia, cantidad_puestos, proveedor, numero_documento, costo, moneda, fecha_adquisicion, "
+                + "fecha_inicio, fecha_vencimiento, observaciones, " + si("estado") + "estado FROM licencias WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("equipo_software", "SELECT id, equipo_id, software_id, licencia_id, fecha_instalacion FROM equipo_software WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("aplicaciones_internas", "SELECT a.id, a.nombre, a.descripcion, a.plataforma, u.email AS responsable_correo, a.orden, "
+                + si("a.estado") + "estado FROM aplicaciones_internas a LEFT JOIN users u ON u.id = a.responsable_id ORDER BY a.id");
+    }
+
+    private final JdbcTemplate bd;
+
+    public PlantillaConDatos(JdbcTemplate bd) {
+        this.bd = bd;
+    }
+
+    /** El .xlsx con los datos actuales de Nexus. */
+    public byte[] generar() throws IOException {
+        try (InputStream base = new ClassPathResource("plantillas/carga-inicial.xlsx").getInputStream();
+             var libro = new XSSFWorkbook(base);
+             var salida = new ByteArrayOutputStream()) {
+            var siguientes = new LinkedHashMap<String, Long>();
+            var bloqueados = new HashMap<Short, CellStyle>();
+            var libres = new HashMap<Short, CellStyle>();
+
+            CONSULTAS.forEach((hoja, sql) -> {
+                Sheet sheet = libro.getSheet(hoja);
+                if (sheet == null) {
+                    return;
+                }
+                Map<String, Integer> columnas = columnas(sheet);
+                List<Map<String, Object>> filas = bd.queryForList(sql);
+                for (int i = 0; i < filas.size(); i++) {
+                    Row fila = sheet.getRow(i + 1) == null ? sheet.createRow(i + 1) : sheet.getRow(i + 1);
+                    for (var columna : columnas.entrySet()) {
+                        Cell celda = fila.getCell(columna.getValue()) == null ? fila.createCell(columna.getValue()) : fila.getCell(columna.getValue());
+                        escribir(celda, filas.get(i).get(columna.getKey()));
+                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), true, bloqueados));
+                    }
+                }
+                // Debajo, filas libres (con el formato y las listas de la plantilla)
+                for (int r = filas.size() + 1; r <= filas.size() + FILAS_LIBRES; r++) {
+                    Row fila = sheet.getRow(r) == null ? sheet.createRow(r) : sheet.getRow(r);
+                    for (int c : columnas.values()) {
+                        Cell celda = fila.getCell(c) == null ? fila.createCell(c) : fila.getCell(c);
+                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), false, libres));
+                    }
+                }
+                sheet.protectSheet("");
+                siguientes.put(hoja, siguienteId(hoja));
+            });
+
+            indicarSiguientesIds(libro, siguientes);
+            libro.write(salida);
+
+            return salida.toByteArray();
+        }
+    }
+
+    /** El id desde el que van las filas nuevas de la hoja: uno más que el mayor de la base (incluidos los eliminados). */
+    long siguienteId(String hoja) {
+        return bd.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM " + hoja, Long.class);
+    }
+
+    private static Map<String, Integer> columnas(Sheet hoja) {
+        var columnas = new LinkedHashMap<String, Integer>();
+        Row cabecera = hoja.getRow(0);
+        if (cabecera != null) {
+            cabecera.forEach(celda -> columnas.put(celda.getStringCellValue().trim().toLowerCase(Locale.ROOT), celda.getColumnIndex()));
+        }
+
+        return columnas;
+    }
+
+    private static void escribir(Cell celda, Object valor) {
+        switch (valor) {
+            case null -> celda.setBlank();
+            case Number numero when !(numero instanceof BigDecimal) -> celda.setCellValue(numero.doubleValue());
+            case BigDecimal monto -> celda.setCellValue(monto.doubleValue());
+            case Date fecha -> celda.setCellValue(fecha.toLocalDate());
+            case java.sql.Timestamp momento -> celda.setCellValue(momento.toLocalDateTime().toLocalDate());
+            default -> celda.setCellValue(valor.toString());
+        }
+    }
+
+    /** Copia del estilo de la celda (formato de número) bloqueada y en gris, o desbloqueada; una por estilo original. */
+    private static CellStyle estilo(XSSFWorkbook libro, CellStyle original, boolean bloqueada, Map<Short, CellStyle> cache) {
+        return cache.computeIfAbsent(original.getIndex(), indice -> {
+            CellStyle nuevo = libro.createCellStyle();
+            nuevo.cloneStyleFrom(original);
+            nuevo.setLocked(bloqueada);
+            if (bloqueada) {
+                nuevo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+                nuevo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            }
+            return nuevo;
+        });
+    }
+
+    /** En INSTRUCCIONES: qué son las filas grises y desde qué id van las nuevas de cada hoja. */
+    private static void indicarSiguientesIds(XSSFWorkbook libro, Map<String, Long> siguientes) {
+        Sheet instrucciones = libro.getSheet("INSTRUCCIONES");
+        if (instrucciones == null) {
+            return;
+        }
+        int r = instrucciones.getLastRowNum() + 2;
+        instrucciones.createRow(r++).createCell(0).setCellValue("Datos que ya están en Nexus");
+        instrucciones.createRow(r++).createCell(0).setCellValue("Las filas en gris son lo que ya hay en Nexus (de RR.HH., Microsoft o cargado antes): no se pueden "
+                + "cambiar. Agrega las nuevas debajo. Para relacionarlas, usa los id de las filas grises (p. ej. la sede o la empresa de un equipo).");
+        instrucciones.createRow(r++).createCell(0).setCellValue("Las filas nuevas de cada hoja usan un id desde:");
+        for (var siguiente : siguientes.entrySet()) {
+            instrucciones.createRow(r++).createCell(0).setCellValue("   " + siguiente.getKey() + ": desde " + siguiente.getValue());
+        }
+    }
+}

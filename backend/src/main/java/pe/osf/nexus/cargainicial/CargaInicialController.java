@@ -3,6 +3,10 @@ package pe.osf.nexus.cargainicial;
 import java.io.IOException;
 import java.io.InputStream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,10 +29,20 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 public class CargaInicialController {
 
     private final CargaInicial carga;
+    private final PlantillaConDatos plantilla;
 
     @GetMapping
     public Estado estado() {
         return carga.estado();
+    }
+
+    /** La plantilla con lo que ya hay en Nexus (filas grises, bloqueadas) y filas libres debajo. */
+    @GetMapping("/plantilla")
+    public ResponseEntity<byte[]> plantilla() throws IOException {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("PLANTILLA_NEXUS_V2.xlsx").build().toString())
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(plantilla.generar());
     }
 
     @PostMapping("/revisar")

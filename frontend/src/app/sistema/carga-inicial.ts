@@ -49,8 +49,10 @@ interface Resultado {
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
               <h2 class="font-semibold">Llena la plantilla</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Cada hoja explica sus columnas al pasar el mouse por el encabezado.</p>
-              <a hlmBtn variant="outline" size="sm" class="mt-3" href="/plantillas/PLANTILLA_NEXUS_V2.xlsx" download>
+              <p class="mt-1 text-sm text-muted-foreground">
+                Trae en gris lo que ya hay en Nexus (no se puede cambiar): agrega lo nuevo debajo. Cada columna se explica al pasar el mouse por su encabezado.
+              </p>
+              <a hlmBtn variant="outline" size="sm" class="mt-3" href="/api/sistema/carga-inicial/plantilla" download>
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
                 <span>Descargar plantilla</span>
               </a>
