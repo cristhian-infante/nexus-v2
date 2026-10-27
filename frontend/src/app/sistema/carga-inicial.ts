@@ -73,7 +73,7 @@ interface Resultado {
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
               <h2 class="font-semibold">Cárgala</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Se hace una sola vez: mientras no haya equipos.</p>
+              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Lo que ya está en Nexus no se toca: solo se agrega lo nuevo.</p>
               <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
                 {{ procesando() === 'cargar' ? 'Cargando...' : 'Cargar datos' }}
               </button>
@@ -199,7 +199,7 @@ export class CargaInicial implements OnInit {
     const archivo = this.archivo();
     const confirmado = await this.confirmacion.pedir({
       titulo: 'Cargar datos',
-      mensaje: `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan). Solo se puede hacer una vez.`,
+      mensaje: `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan sin cambios).`,
       textoConfirmar: 'Cargar',
     });
     if (!archivo || !confirmado) {

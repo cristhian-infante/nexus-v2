@@ -63,6 +63,11 @@ public class PlantillaConDatos {
         CONSULTAS.put("equipos", "SELECT id, etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, color, ip, mac_wifi, "
                 + "mac_ethernet, nombre_pc, nombre_usuario_pc, dominio, " + si("os_licenciado") + "os_licenciado, vpn, ultimo_mantenimiento, notas_condicion, "
                 + "motivo_baja FROM equipos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("compras", "SELECT c.id, c.numero_documento, c.tipo_compra, c.fecha_compra, c.proveedor, c.proveedor_contacto, c.proveedor_telefono, "
+                + "c.moneda, c.subtotal, c.igv, c.total, c.condiciones_garantia, (SELECT d.url FROM compra_documentos d WHERE d.compra_id = c.id "
+                + "ORDER BY d.id LIMIT 1) AS documento_url FROM compras c WHERE c.deleted_at IS NULL ORDER BY c.id");
+        CONSULTAS.put("compra_items", "SELECT id, compra_id, equipo_id, empresa_id, precio_compra_soles, precio_compra_dolares, precio_alquiler_soles, "
+                + "precio_alquiler_dolares, garantia_meses, observaciones FROM compra_items ORDER BY id");
         CONSULTAS.put("asignaciones", "SELECT a.id, a.equipo_id, a.persona_id, p.numero_documento AS persona_dni, CAST(a.fecha_asignacion AS date) AS fecha_asignacion, "
                 + "a.entregado_por, a.motivo_asignacion, CAST(a.fecha_devolucion AS date) AS fecha_devolucion, "
                 + "CAST(a.fecha_devolucion_estimada AS date) AS fecha_devolucion_estimada, a.recibido_por, a.motivo_devolucion, a.observaciones, "

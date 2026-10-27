@@ -144,9 +144,12 @@ class CargaInicialTest extends PruebaIntegracion {
         assertThat(contar("equipo_software")).isEqualTo(2);
         assertThat(bd.queryForObject("SELECT plataforma FROM aplicaciones_internas", String.class)).isEqualTo("web");
 
-        // Con datos ya no se puede volver a cargar
-        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.disponible").value(false));
-        enviar(API, contenido).andExpect(status().isUnprocessableContent());
+        // Volver a subir el mismo archivo no duplica nada: el equipo repetido se rechaza y no se guarda nada
+        enviar(API, contenido)
+                .andExpect(jsonPath("$.guardado").value(false))
+                .andExpect(jsonPath("$.problemas[?(@.hoja == 'equipos')].mensaje").value("Ya hay otra fila con etiqueta = LAP-0001."));
+        assertThat(contar("equipos")).isEqualTo(1);
+        assertThat(contar("asignaciones")).isEqualTo(1);
     }
 
     @Test
@@ -261,6 +264,41 @@ class CargaInicialTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.problemas[0].mensaje").value("El id " + sede + " ya es de \"PLANTA PAITA\" en Nexus. Las filas grises no se cambian; "
                         + "las nuevas usan un id desde " + (sede + 1) + "."));
         assertThat(bd.queryForObject("SELECT nombre FROM sedes WHERE id = ?", String.class, sede)).isEqualTo("PLANTA PAITA");
+    }
+
+    @Test
+    void losMontosSeLeenConComaOPuntoDecimal() {
+        assertThat(CargaInicial.monto("S/ 699,00")).isEqualTo("699.00");
+        assertThat(CargaInicial.monto("$3.006,64")).isEqualTo("3006.64");
+        assertThat(CargaInicial.monto("S/ 1,250.50")).isEqualTo("1250.50");
+        assertThat(CargaInicial.monto("44.31")).isEqualTo("44.31");
+        assertThat(CargaInicial.monto("2.356")).isEqualTo("2356");
+        assertThat(CargaInicial.monto("1,500")).isEqualTo("1500");
+    }
+
+    @Test
+    void cargaLasComprasYAlquileresConSusEquiposYElEnlaceDeLaOrdenDeCompra() throws Exception {
+        var hojas = plantilla();
+        hojas.put("compras", List.of(List.of("id", "numero_documento", "tipo_compra", "fecha_compra", "proveedor", "moneda", "total", "documento_url"),
+                List.of(1, "OC-0602-3-22-08", "COMPRA", "15/02/2022", "POR COMPLETAR", "PEN", "699", "https://apps.osf.pe/documentos/OC-0602-3-22-08.pdf"),
+                List.of(2, "ALQ-FT-LEASING", "ALQUILER", "01/03/2023", "FT LEASING", "USD", "", "")));
+        hojas.put("compra_items", List.of(List.of("id", "compra_id", "equipo_id", "empresa_id", "precio_compra_soles", "precio_alquiler_dolares"),
+                List.of(1, 1, 100, "", "699,00", ""), List.of(2, 2, 100, "", "", "44.31")));
+
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+
+        var compra = bd.queryForMap("SELECT c.tipo_compra, c.proveedor, c.fecha_compra::text AS fecha, d.url FROM compras c JOIN compra_documentos d ON d.compra_id = c.id "
+                + "WHERE c.numero_documento = 'OC-0602-3-22-08'");
+        assertThat(compra).containsEntry("tipo_compra", "COMPRA").containsEntry("proveedor", "POR COMPLETAR").containsEntry("fecha", "2022-02-15")
+                .containsEntry("url", "https://apps.osf.pe/documentos/OC-0602-3-22-08.pdf");
+        // Sin empresa en la fila, la del equipo; los precios en soles y el alquiler en dólares
+        var items = bd.queryForList("""
+                SELECT c.tipo_compra, e.razon_social, i.precio_compra_soles::text AS soles, i.precio_alquiler_dolares::text AS alquiler
+                  FROM compra_items i JOIN compras c ON c.id = i.compra_id JOIN empresas e ON e.id = i.empresa_id ORDER BY c.tipo_compra
+                """);
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0)).containsEntry("tipo_compra", "ALQUILER").containsEntry("alquiler", "44.31").containsEntry("razon_social", "OCEANO SEAFOOD S.A.");
+        assertThat(items.get(1)).containsEntry("tipo_compra", "COMPRA").containsEntry("soles", "699.00");
     }
 
     @Test

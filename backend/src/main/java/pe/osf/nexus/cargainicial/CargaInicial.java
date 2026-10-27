@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * DATA_FINAL.xlsx). Cada hoja se lee por el nombre de sus columnas y los id de la plantilla solo sirven
  * para relacionar las hojas: la base asigna los suyos.
  * <ul>
- *   <li>Solo mientras no haya equipos. Lo que ya existe (personas, empresas, sedes y cargos que trajo
+ *   <li>Se puede usar las veces que haga falta. Lo que ya existe (personas, empresas, sedes y cargos que trajo
  *       RR.HH., usuarios que ya entraron) se reutiliza en vez de duplicarse: las personas por DNI, las
  *       empresas por RUC o razón social y los catálogos por nombre.</li>
  *   <li>Todo va en una transacción: con un solo error no se guarda nada, y se informan todos los
@@ -47,7 +47,7 @@ public class CargaInicial {
 
     /** Hojas en el orden de carga: cada una usa los id de las anteriores */
     public static final List<String> HOJAS = List.of("empresas", "zonas", "sedes", "empresa_sede", "cargos", "personas", "users", "areas",
-            "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "asignaciones", "software", "licencias",
+            "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "compras", "compra_items", "asignaciones", "software", "licencias",
             "equipo_software", "aplicaciones_internas");
 
     /** Más errores no ayudan: se corrigen estos y se vuelve a revisar */
@@ -56,6 +56,7 @@ public class CargaInicial {
     static final Set<String> TIPOS_ASIGNACION = Set.of("ASIGNACION_DIRECTA", "PRESTAMO_TEMPORAL", "CAMBIO_EQUIPO", "VENTA");
     static final Set<String> MOTIVOS_DEVOLUCION = Set.of("AVERIA", "CESE", "ACTUALIZACION", "PRESTAMO", "OTRO");
     static final Set<String> MONEDAS = Set.of("PEN", "USD");
+    static final Set<String> TIPOS_COMPRA = Set.of("COMPRA", "ALQUILER");
     static final Set<String> VPN = Set.of("Wireguard", "Otro");
     static final Set<String> HERRAMIENTAS = Set.of("Anydesk", "Rustdesk", "Teamviewer", "Otro");
     static final Set<String> ARQUITECTURAS = Set.of("x64", "x86", "arm64");
@@ -89,6 +90,8 @@ public class CargaInicial {
                     List.of("fabricante_id", "tipo_activo_id"))),
             Map.entry("modelos", new Clave("modelos", List.of("nombre"), List.of("nombre"))),
             Map.entry("equipos", new Clave("equipos", List.of("etiqueta"), List.of("etiqueta"))),
+            Map.entry("compras", new Clave("compras", List.of("numero_documento"), List.of("numero_documento"))),
+            Map.entry("compra_items", new Clave("compra_items", List.of("compra_id", "equipo_id"), List.of("compra_id", "equipo_id"))),
             Map.entry("asignaciones", new Clave("asignaciones", List.of("equipo_id", "CAST(fecha_asignacion AS date)"),
                     List.of("equipo_id", "fecha_asignacion"))),
             Map.entry("software", new Clave("software", List.of("nombre"), List.of("nombre"))),
@@ -129,16 +132,11 @@ public class CargaInicial {
     }
 
     /**
-     * Se puede cargar mientras no haya equipos: el inventario se carga una sola vez. Las personas que ya
-     * trajo RR.HH. no lo impiden: se reutilizan.
+     * Siempre se puede cargar: lo que ya está en Nexus se reconoce (las filas grises de la plantilla, por
+     * su id y su clave) y no se toca, y lo repetido se rechaza (una etiqueta de equipo es única). Así sirve
+     * para la carga inicial y para agregar después (p. ej. las compras de los equipos ya cargados).
      */
     public Estado estado() {
-        long equipos = bd.queryForObject("SELECT COUNT(*) FROM equipos", Long.class);
-        if (equipos > 0) {
-            return new Estado(false, "La base ya tiene " + equipos
-                    + " equipos: la carga inicial del inventario se hace una sola vez, para no mezclar ni duplicar datos.");
-        }
-
         return new Estado(true, null);
     }
 
@@ -382,6 +380,50 @@ public class CargaInicial {
                     texto("mac_ethernet", 255), texto("nombre_pc", 255), texto("nombre_usuario_pc", 255), texto("dominio", 255), siNo("os_licenciado", true),
                     lista("vpn", VPN, null), accesosRemotos(), fecha("ultimo_mantenimiento", false), texto("notas_condicion", 5000),
                     texto("motivo_baja", 255), actor, actor)));
+
+            // Compras y alquileres de los equipos (módulo Compra / Alquiler): la compra y sus equipos con su precio
+            cargar("compras", f -> {
+                String numero = obligatorio("numero_documento", 255);
+                String url = texto("documento_url", 2000);
+                Long existente = numero == null ? null
+                        : buscar("SELECT id FROM compras WHERE lower(numero_documento) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1", numero);
+                Long id = existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO compras (numero_documento, tipo_compra, fecha_compra, proveedor, proveedor_contacto, proveedor_telefono, moneda,
+                                             subtotal, igv, total, condiciones_garantia, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, numero, lista("tipo_compra", TIPOS_COMPRA, "COMPRA"), fecha("fecha_compra", true), obligatorio("proveedor", 255),
+                        texto("proveedor_contacto", 255), texto("proveedor_telefono", 255), lista("moneda", MONEDAS, "PEN"), decimal("subtotal"),
+                        decimal("igv"), decimal("total"), texto("condiciones_garantia", 5000), actor, actor));
+                // El documento (p. ej. el PDF de la orden de compra) queda como enlace de la compra
+                if (url != null && id != null && existente == null && sinProblemasEnLaFila()) {
+                    bd.update("INSERT INTO compra_documentos (compra_id, url) VALUES (?, ?)", id, url);
+                }
+
+                return registrar(id);
+            });
+
+            cargar("compra_items", f -> {
+                Long compra = referencia("compra_id", "compras", true);
+                Long equipo = referencia("equipo_id", "equipos", true);
+                // Sin empresa en la fila, la del equipo
+                Long empresa = referencia("empresa_id", "empresas", false);
+                if (empresa == null && equipo != null && fila.valor("empresa_id") == null) {
+                    empresa = buscar("SELECT empresa_id FROM equipos WHERE id = ?", equipo);
+                    if (empresa == null) {
+                        problema("empresa_id", "Es obligatorio (el equipo tampoco tiene empresa).");
+                    }
+                }
+                Long empresaFinal = empresa;
+                Long existente = compra == null || equipo == null ? null
+                        : buscar("SELECT id FROM compra_items WHERE compra_id = ? AND equipo_id = ? LIMIT 1", compra, equipo);
+
+                return existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles, precio_compra_dolares, precio_alquiler_soles,
+                                                  precio_alquiler_dolares, garantia_meses, observaciones, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, compra, equipo, empresaFinal, decimal("precio_compra_soles"), decimal("precio_compra_dolares"), decimal("precio_alquiler_soles"),
+                        decimal("precio_alquiler_dolares"), entero("garantia_meses"), texto("observaciones", 5000), actor, actor));
+            });
 
             cargar("asignaciones", f -> {
                 String tipo = lista("tipo_asignacion", TIPOS_ASIGNACION, "ASIGNACION_DIRECTA");
@@ -802,7 +844,7 @@ public class CargaInicial {
                 return null;
             }
             try {
-                return new BigDecimal(valor.replace(",", "").replace("S/", "").replace("$", "").trim());
+                return new BigDecimal(monto(valor));
             } catch (NumberFormatException e) {
                 problema(columna, "\"" + valor + "\" no es un monto.");
                 return null;
@@ -893,6 +935,24 @@ public class CargaInicial {
                     String id = normalizarId(parte);
                     return id == null ? "" : sinTildes(id).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
                 }).toList());
+    }
+
+    /**
+     * "S/ 1,250.50", "$3.006,64" o "699,00" → "1250.50", "3006.64", "699.00": el último separador seguido
+     * de 1 o 2 cifras es el decimal; el otro, de miles.
+     */
+    static String monto(String valor) {
+        String limpio = valor.replace("US$", "").replace("S/", "").replace("$", "").replaceAll("\\s+", "");
+        int coma = limpio.lastIndexOf(',');
+        int punto = limpio.lastIndexOf('.');
+        if (coma >= 0 && punto >= 0) {
+            return coma > punto ? limpio.replace(".", "").replace(',', '.') : limpio.replace(",", "");
+        }
+        if (coma >= 0) {
+            return limpio.matches("-?\\d+,\\d{1,2}") ?limpio.replace(',', '.') : limpio.replace(",", "");
+        }
+        // "3.006" (miles con punto, sin decimales) y no 3,006
+        return limpio.matches("-?\\d{1,3}(\\.\\d{3})+") ?limpio.replace(".", "") : limpio;
     }
 
     private static String normalizarId(String valor) {
