@@ -150,6 +150,50 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void reutilizaLoQueTrajoRrhhYLaAsignacionPuedeIndicarLaPersonaPorDni() throws Exception {
+        // Lo que ya creó la sincronización con RR.HH.
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('Oceano Seafood S.A.') RETURNING id", Long.class);
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PAITA') RETURNING id", Long.class);
+        long ana = bd.queryForObject("INSERT INTO personas (numero_documento, nombres, departamento, estado) VALUES ('04455667', 'ANA', 'TI PAITA', true) RETURNING id",
+                Long.class);
+        bd.update("INSERT INTO personas (numero_documento, nombres, estado) VALUES ('70382140', 'CRISTHIAN', true)");
+
+        var hojas = plantilla();
+        // La plantilla trae otro ex trabajador que RR.HH. no tiene
+        hojas.put("personas", List.of(hojas.get("personas").get(0),
+                List.of(7, "DNI", "04455667", "Ana", "Paz", "Ana.Paz@osf.pe", 10, 5, 3),
+                List.of(8, "DNI", "11111111", "Pedro", "Cesado", "", 10, 5, 3)));
+        hojas.put("asignaciones", List.of(List.of("id", "equipo_id", "persona_dni", "fecha_asignacion"), List.of(1, 100, "70382140", "2026-01-10")));
+
+        enviar(API, libro(hojas))
+                .andExpect(jsonPath("$.guardado").value(true))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'personas')].existentes").value(1))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'empresas')].existentes").value(1))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'sedes')].existentes").value(1));
+
+        // No se duplica nada: la empresa recibe lo que RR.HH. no trae, y la persona de RR.HH. queda tal cual
+        assertThat(contar("empresas")).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT aplica_sap FROM empresas WHERE id = ?", Boolean.class, empresa)).isTrue();
+        assertThat(bd.queryForObject("SELECT zona_id IS NOT NULL FROM sedes WHERE id = ?", Boolean.class, sede)).isTrue();
+        assertThat(bd.queryForObject("SELECT departamento FROM personas WHERE id = ?", String.class, ana)).isEqualTo("TI PAITA");
+        assertThat(bd.queryForObject("SELECT estado FROM personas WHERE numero_documento = '11111111'", Boolean.class)).isFalse();
+        assertThat(bd.queryForObject("""
+                SELECT p.numero_documento FROM asignaciones a JOIN personas p ON p.id = a.persona_id JOIN equipos e ON e.id = a.equipo_id
+                 WHERE e.etiqueta = 'LAP-0001'
+                """, String.class)).isEqualTo("70382140");
+        assertThat(bd.queryForObject("SELECT sede_id FROM equipos WHERE etiqueta = 'LAP-0001'", Long.class)).isEqualTo(sede);
+
+        // Un DNI que no está en ninguna parte se informa
+        hojas.put("asignaciones", List.of(List.of("id", "equipo_id", "persona_dni", "fecha_asignacion"), List.of(1, 100, "99999999", "2026-01-10")));
+        bd.update("DELETE FROM asignaciones");
+        bd.update("DELETE FROM equipo_software");
+        bd.update("DELETE FROM equipos");
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[?(@.columna == 'persona_dni')].mensaje")
+                        .value("No hay una persona con DNI 99999999 (ni de RR.HH. ni en la hoja personas)."));
+    }
+
+    @Test
     void conUnSoloErrorNoGuardaNadaYSeñalaHojaFilaYColumnaDeCadaUno() throws Exception {
         var hojas = plantilla();
         hojas.put("personas", List.of(hojas.get("personas").get(0), List.of(7, "DNI", "04455667", "", "Paz", "no-es-correo", 99, 5, 3)));

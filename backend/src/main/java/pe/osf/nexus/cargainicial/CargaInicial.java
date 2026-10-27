@@ -32,7 +32,9 @@ import tools.jackson.databind.json.JsonMapper;
  * DATA_FINAL.xlsx). Cada hoja se lee por el nombre de sus columnas y los id de la plantilla solo sirven
  * para relacionar las hojas: la base asigna los suyos.
  * <ul>
- *   <li>Solo en una base sin personas ni equipos: nunca mezcla ni pisa datos.</li>
+ *   <li>Solo mientras no haya equipos. Lo que ya existe (personas, empresas, sedes y cargos que trajo
+ *       RR.HH., usuarios que ya entraron) se reutiliza en vez de duplicarse: las personas por DNI, las
+ *       empresas por RUC o razón social y los catálogos por nombre.</li>
  *   <li>Todo va en una transacción: con un solo error no se guarda nada, y se informan todos los
  *       errores (hoja, fila y columna) para corregirlos de una vez. Revisar hace lo mismo y deshace al final.</li>
  *   <li>Cada fila va en su propio punto de guardado: un error de la base (un valor repetido) se anota y
@@ -71,7 +73,8 @@ public class CargaInicial {
     public record Problema(String hoja, int fila, String columna, String mensaje) {
     }
 
-    public record ResumenHoja(String hoja, int filas, int cargadas) {
+    /** @param existentes de las cargadas, cuántas ya estaban en la base y se reutilizaron */
+    public record ResumenHoja(String hoja, int filas, int cargadas, int existentes) {
     }
 
     /**
@@ -96,13 +99,15 @@ public class CargaInicial {
         this.enTransaccion = new TransactionTemplate(transacciones);
     }
 
-    /** Solo se puede cargar en una base sin personas ni equipos. */
+    /**
+     * Se puede cargar mientras no haya equipos: el inventario se carga una sola vez. Las personas que ya
+     * trajo RR.HH. no lo impiden: se reutilizan.
+     */
     public Estado estado() {
-        long personas = bd.queryForObject("SELECT COUNT(*) FROM personas", Long.class);
         long equipos = bd.queryForObject("SELECT COUNT(*) FROM equipos", Long.class);
-        if (personas > 0 || equipos > 0) {
-            return new Estado(false, "La base ya tiene " + personas + " personas y " + equipos
-                    + " equipos: la carga inicial solo se hace en una base nueva, para no mezclar ni duplicar datos.");
+        if (equipos > 0) {
+            return new Estado(false, "La base ya tiene " + equipos
+                    + " equipos: la carga inicial del inventario se hace una sola vez, para no mezclar ni duplicar datos.");
         }
 
         return new Estado(true, null);
@@ -169,47 +174,112 @@ public class CargaInicial {
         }
 
         void ejecutar() {
-            cargar("empresas", f -> registrar(insertar("""
-                    INSERT INTO empresas (ruc, razon_social, abreviatura, es_matriz, estado, aplica_siga, aplica_sap, creado_por, actualizado_por,
-                                          created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, texto("ruc", 20), obligatorio("razon_social", 255), texto("abreviatura", 20), siNo("es_matriz", false), siNo("estado", true),
-                    siNo("aplica_siga", true), siNo("aplica_sap", false), actor, actor)));
+            cargar("empresas", f -> {
+                String ruc = texto("ruc", 20);
+                String razonSocial = obligatorio("razon_social", 255);
+                String abreviatura = texto("abreviatura", 20);
+                boolean aplicaSiga = siNo("aplica_siga", true);
+                boolean aplicaSap = siNo("aplica_sap", false);
+                Long existente = razonSocial == null ? null : buscar("""
+                        SELECT id FROM empresas WHERE (CAST(? AS text) IS NOT NULL AND ruc = ?) OR lower(razon_social) = lower(?)
+                         ORDER BY deleted_at NULLS FIRST, id LIMIT 1
+                        """, ruc, ruc, razonSocial);
+                if (existente != null && sinProblemasEnLaFila()) {
+                    // La de RR.HH. no trae RUC, abreviatura ni si usa SIGA o SAP: los completa la plantilla
+                    bd.update("""
+                            UPDATE empresas SET ruc = COALESCE(ruc, ?), abreviatura = COALESCE(abreviatura, ?), aplica_siga = ?, aplica_sap = ?,
+                                   actualizado_por = ?, updated_at = date_trunc('second', now())
+                             WHERE id = ?
+                            """, ruc, abreviatura, aplicaSiga, aplicaSap, actor, existente);
+                }
 
-            cargar("zonas", f -> registrar(insertar("""
-                    INSERT INTO zonas (nombre, created_at, updated_at) VALUES (?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, obligatorio("nombre", 50))));
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO empresas (ruc, razon_social, abreviatura, es_matriz, estado, aplica_siga, aplica_sap, creado_por, actualizado_por,
+                                              created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, ruc, razonSocial, abreviatura, siNo("es_matriz", false), siNo("estado", true), aplicaSiga, aplicaSap, actor, actor)));
+            });
 
-            cargar("sedes", f -> registrar(insertar("""
-                    INSERT INTO sedes (nombre, localidad, pais, estado, zona_id, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, obligatorio("nombre", 255), texto("localidad", 255), texto("pais", 255), siNo("estado", true), referencia("zona_id", "zonas", false),
-                    actor, actor)));
+            cargar("zonas", f -> {
+                String nombre = obligatorio("nombre", 50);
 
-            cargar("empresa_sede", f -> insertar("""
-                    INSERT INTO empresa_sede (empresa_id, sede_id, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, referencia("empresa_id", "empresas", true), referencia("sede_id", "sedes", true), siNo("estado", true), actor, actor));
+                return registrar(existenteOInsertar(porNombre("zonas", nombre), () -> insertar("""
+                        INSERT INTO zonas (nombre, created_at, updated_at) VALUES (?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, nombre)));
+            });
 
-            cargar("cargos", f -> registrar(insertar("""
-                    INSERT INTO cargos (nombre, descripcion, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, obligatorio("nombre", 255), texto("descripcion", 5000), siNo("estado", true), actor, actor)));
+            cargar("sedes", f -> {
+                String nombre = obligatorio("nombre", 255);
+                Long zona = referencia("zona_id", "zonas", false);
+                Long existente = porNombre("sedes", nombre);
+                if (existente != null && sinProblemasEnLaFila()) {
+                    bd.update("""
+                            UPDATE sedes SET zona_id = COALESCE(zona_id, ?), localidad = COALESCE(localidad, ?), pais = COALESCE(pais, ?),
+                                   actualizado_por = ?, updated_at = date_trunc('second', now())
+                             WHERE id = ?
+                            """, zona, texto("localidad", 255), texto("pais", 255), actor, existente);
+                }
 
-            cargar("personas", f -> registrar(insertar("""
-                    INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento,
-                                          ciudad, pais, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, mayusculas(texto("tipo_documento", 255)), texto("numero_documento", 255), obligatorio("nombres", 255), texto("apellidos", 255),
-                    correo("correo", false), referencia("empresa_id", "empresas", false), referencia("sede_id", "sedes", false),
-                    referencia("cargo_id", "cargos", false), texto("departamento", 255), texto("ciudad", 255), texto("pais", 255), siNo("estado", true),
-                    actor, actor)));
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO sedes (nombre, localidad, pais, estado, zona_id, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, nombre, texto("localidad", 255), texto("pais", 255), siNo("estado", true), zona, actor, actor)));
+            });
+
+            cargar("empresa_sede", f -> {
+                Long empresa = referencia("empresa_id", "empresas", true);
+                Long sede = referencia("sede_id", "sedes", true);
+                Long existente = empresa == null || sede == null ? null
+                        : buscar("SELECT id FROM empresa_sede WHERE empresa_id = ? AND sede_id = ? LIMIT 1", empresa, sede);
+
+                return existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO empresa_sede (empresa_id, sede_id, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, empresa, sede, siNo("estado", true), actor, actor));
+            });
+
+            cargar("cargos", f -> {
+                String nombre = obligatorio("nombre", 255);
+
+                return registrar(existenteOInsertar(porNombre("cargos", nombre), () -> insertar("""
+                        INSERT INTO cargos (nombre, descripcion, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, nombre, texto("descripcion", 5000), siNo("estado", true), actor, actor)));
+            });
+
+            // RR.HH. manda: la persona que ya existe con ese DNI se usa tal cual. Las que no están (ex
+            // trabajadores, para el historial de asignaciones) se crean inactivas, salvo que la hoja diga lo contrario.
+            cargar("personas", f -> {
+                String documento = texto("numero_documento", 255);
+                Long existente = documento == null ? null : buscar("SELECT id FROM personas WHERE numero_documento = ? ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        documento);
+
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento,
+                                              ciudad, pais, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, mayusculas(texto("tipo_documento", 255)), documento, obligatorio("nombres", 255), texto("apellidos", 255),
+                        correoLibre(correo("correo", false)), referencia("empresa_id", "empresas", false), referencia("sede_id", "sedes", false),
+                        referencia("cargo_id", "cargos", false), texto("departamento", 255), texto("ciudad", 255), texto("pais", 255), siNo("estado", false),
+                        actor, actor)));
+            });
 
             cargar("users", f -> usuario());
-            cargar("areas", f -> registrar(insertar("""
-                    INSERT INTO areas (nombre, jefe_id, gerente_id, estado, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, obligatorio("nombre", 150), usuarioPorCorreo("jefe_correo"), usuarioPorCorreo("gerente_correo"), siNo("estado", true))));
+            cargar("areas", f -> {
+                String nombre = obligatorio("nombre", 150);
+                Long jefe = usuarioPorCorreo("jefe_correo");
+                Long gerente = usuarioPorCorreo("gerente_correo");
+                Long existente = porNombre("areas", nombre);
+                if (existente != null && sinProblemasEnLaFila()) {
+                    // Un jefe o gerente ya puesto (a mano o desde RR.HH.) no se cambia
+                    bd.update("UPDATE areas SET jefe_id = COALESCE(jefe_id, ?), gerente_id = COALESCE(gerente_id, ?) WHERE id = ?", jefe, gerente, existente);
+                }
+
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO areas (nombre, jefe_id, gerente_id, estado, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, nombre, jefe, gerente, siNo("estado", true))));
+            });
             // La subárea puede estar antes que su área en la hoja: el padre se fija al final
             cargar("areas", f -> {
                 Long padre = referencia("padre_id", "areas", false);
@@ -220,28 +290,56 @@ public class CargaInicial {
                 return id;
             }, false);
 
-            cargar("tipo_activos", f -> registrar(insertar("""
-                    INSERT INTO tipo_activos (abreviatura, nombre, descripcion, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, mayusculas(texto("abreviatura", 255)), obligatorio("nombre", 100), texto("descripcion", 5000), siNo("estado", true), actor, actor)));
+            cargar("tipo_activos", f -> {
+                String abreviatura = mayusculas(texto("abreviatura", 255));
+                String nombre = obligatorio("nombre", 100);
+                Long existente = nombre == null ? null : buscar("""
+                        SELECT id FROM tipo_activos WHERE (CAST(? AS text) IS NOT NULL AND upper(abreviatura) = ?) OR lower(nombre) = lower(?)
+                         ORDER BY deleted_at NULLS FIRST, id LIMIT 1
+                        """, abreviatura, abreviatura, nombre);
 
-            cargar("fabricantes", f -> registrar(insertar("""
-                    INSERT INTO fabricantes (nombre, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, obligatorio("nombre", 100), siNo("estado", true), actor, actor)));
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO tipo_activos (abreviatura, nombre, descripcion, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, abreviatura, nombre, texto("descripcion", 5000), siNo("estado", true), actor, actor)));
+            });
 
-            cargar("fabricante_tipo_activo", f -> insertar("""
-                    INSERT INTO fabricante_tipo_activo (fabricante_id, tipo_activo_id, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, referencia("fabricante_id", "fabricantes", true), referencia("tipo_activo_id", "tipo_activos", true), actor, actor));
+            cargar("fabricantes", f -> {
+                String nombre = obligatorio("nombre", 100);
 
-            cargar("modelos", f -> registrar(insertar("""
-                    INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre, cpu, ram_gb, tipo_disco_duro, disco_duro_gb, ssd_gb, gpu, motherboard,
-                                         estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                    """, referencia("tipo_activo_id", "tipo_activos", true), referencia("fabricante_id", "fabricantes", true), obligatorio("nombre", 150),
-                    texto("cpu", 255), entero("ram_gb"), texto("tipo_disco_duro", 255), entero("disco_duro_gb"), entero("ssd_gb"), texto("gpu", 255),
-                    texto("motherboard", 255), siNo("estado", true), actor, actor)));
+                return registrar(existenteOInsertar(porNombre("fabricantes", nombre), () -> insertar("""
+                        INSERT INTO fabricantes (nombre, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, nombre, siNo("estado", true), actor, actor)));
+            });
+
+            cargar("fabricante_tipo_activo", f -> {
+                Long fabricante = referencia("fabricante_id", "fabricantes", true);
+                Long tipo = referencia("tipo_activo_id", "tipo_activos", true);
+                Long existente = fabricante == null || tipo == null ? null
+                        : buscar("SELECT id FROM fabricante_tipo_activo WHERE fabricante_id = ? AND tipo_activo_id = ? LIMIT 1", fabricante, tipo);
+
+                return existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO fabricante_tipo_activo (fabricante_id, tipo_activo_id, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, fabricante, tipo, actor, actor));
+            });
+
+            cargar("modelos", f -> {
+                Long fabricante = referencia("fabricante_id", "fabricantes", true);
+                String nombre = obligatorio("nombre", 150);
+                Long existente = fabricante == null || nombre == null ? null
+                        : buscar("SELECT id FROM modelos WHERE fabricante_id = ? AND lower(nombre) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        fabricante, nombre);
+
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre, cpu, ram_gb, tipo_disco_duro, disco_duro_gb, ssd_gb, gpu, motherboard,
+                                             estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, referencia("tipo_activo_id", "tipo_activos", true), fabricante, nombre, texto("cpu", 255), entero("ram_gb"),
+                        texto("tipo_disco_duro", 255), entero("disco_duro_gb"), entero("ssd_gb"), texto("gpu", 255), texto("motherboard", 255),
+                        siNo("estado", true), actor, actor)));
+            });
 
             cargar("equipos", f -> registrar(insertar("""
                     INSERT INTO equipos (etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, color, ip,
@@ -266,7 +364,7 @@ public class CargaInicial {
                                                   fecha_devolucion_estimada, recibido_por, motivo_devolucion, observaciones, precio_reposicion,
                                                   moneda_reposicion, tipo_asignacion, creado_por, actualizado_por, created_at, updated_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, referencia("equipo_id", "equipos", true), referencia("persona_id", "personas", false),
+                        """, referencia("equipo_id", "equipos", true), personaDeLaAsignacion(),
                         asignado == null ? null : asignado.atStartOfDay(), referencia("entregado_por", "users", false), motivo,
                         alInicioDelDia(fecha("fecha_devolucion", false)), alInicioDelDia(fecha("fecha_devolucion_estimada", false)),
                         referencia("recibido_por", "users", false), lista("motivo_devolucion", MOTIVOS_DEVOLUCION, null), texto("observaciones", 5000),
@@ -301,12 +399,13 @@ public class CargaInicial {
 
             cargar("aplicaciones_internas", f -> {
                 Integer orden = entero("orden");
+                String nombre = obligatorio("nombre", 100);
 
-                return insertar("""
+                return existenteOInsertar(porNombre("aplicaciones_internas", nombre), () -> insertar("""
                         INSERT INTO aplicaciones_internas (nombre, descripcion, plataforma, responsable_id, orden, estado, created_at, updated_at)
                         VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, obligatorio("nombre", 100), texto("descripcion", 200), lista("plataforma", PLATAFORMAS, "web"), usuarioPorCorreo("responsable_correo"),
-                        orden == null ? 0 : orden, siNo("estado", true));
+                        """, nombre, texto("descripcion", 200), lista("plataforma", PLATAFORMAS, "web"), usuarioPorCorreo("responsable_correo"),
+                        orden == null ? 0 : orden, siNo("estado", true)));
             });
         }
 
@@ -371,14 +470,25 @@ public class CargaInicial {
                 version = "";
             }
 
+            String arquitectura = lista("arquitectura", ARQUITECTURAS, null);
+            String versionFinal = version;
+            Long existente = tipo == null || nombre == null ? null : buscar("""
+                    SELECT id FROM software WHERE tipo = ? AND lower(nombre) = lower(?) AND version = ? AND arquitectura IS NOT DISTINCT FROM ?
+                     ORDER BY deleted_at NULLS FIRST, id LIMIT 1
+                    """, tipo, nombre, version, arquitectura);
+            if (existente != null) {
+                existentes++;
+                return registrar(existente);
+            }
+
             return registrar(insertar("""
                     INSERT INTO software (tipo, nombre, nombre_mostrar, version, fabricante, arquitectura, descripcion, requiere_licencia, estado,
                                           es_antivirus, criticidad, tipo_aplicacion, ciclo_vida, stack_front, stack_back, stack_db, infraestructura,
                                           mecanismo_despliegue, repositorio_url, creado_por, actualizado_por, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                     RETURNING id
-                    """, tipo, nombre, nombre == null ? null : CatalogoSoftware.nombreParaMostrar(nombre, version), version, texto("fabricante", 100),
-                    lista("arquitectura", ARQUITECTURAS, null), texto("descripcion", 5000), siNo("requiere_licencia", false), siNo("estado", true),
+                    """, tipo, nombre, nombre == null ? null : CatalogoSoftware.nombreParaMostrar(nombre, versionFinal), versionFinal, texto("fabricante", 100),
+                    arquitectura, texto("descripcion", 5000), siNo("requiere_licencia", false), siNo("estado", true),
                     tipoHoja.contains("antivirus"), lista("criticidad", CRITICIDADES, null), lista("tipo_aplicacion", TIPOS_APLICACION, null),
                     lista("ciclo_vida", CICLOS_VIDA, null), texto("stack_front", 150), texto("stack_back", 150), texto("stack_db", 150),
                     lista("infraestructura", INFRAESTRUCTURAS, null), lista("mecanismo_despliegue", DESPLIEGUES, null), texto("repositorio_url", 255),
@@ -445,6 +555,7 @@ public class CargaInicial {
             List<Fila> filas = hojas.getOrDefault(nombre, List.of());
             hoja = nombre;
             int cargadas = 0;
+            existentes = 0;
             var idsVistos = new HashMap<String, Integer>();
             for (Fila actual : filas) {
                 fila = actual;
@@ -469,11 +580,62 @@ public class CargaInicial {
                 }
             }
             if (contar) {
-                resumen.add(new ResumenHoja(nombre, filas.size(), cargadas));
+                resumen.add(new ResumenHoja(nombre, filas.size(), cargadas, existentes));
             }
         }
 
         private int inicioDeFila;
+        /** Filas de la hoja actual que ya estaban en la base y se reutilizaron */
+        private int existentes;
+
+        /** Reutiliza lo que ya está en la base (p. ej. lo que trajo RR.HH.) o inserta uno nuevo. */
+        private Long existenteOInsertar(Long existente, java.util.function.Supplier<Long> insertar) {
+            if (existente != null) {
+                if (sinProblemasEnLaFila()) {
+                    existentes++;
+                }
+                return existente;
+            }
+
+            return insertar.get();
+        }
+
+        private Long buscar(String sql, Object... parametros) {
+            return bd.queryForList(sql, Long.class, parametros).stream().findFirst().orElse(null);
+        }
+
+        /** El registro de esa tabla con ese nombre, sin distinguir mayúsculas (incluidos los de la papelera, si la tabla la tiene). */
+        private Long porNombre(String tabla, String nombre) {
+            if (nombre == null) {
+                return null;
+            }
+            boolean conPapelera = !Set.of("zonas", "areas", "aplicaciones_internas").contains(tabla);
+
+            return buscar("SELECT id FROM " + tabla + " WHERE lower(trim(nombre)) = lower(trim(?)) ORDER BY "
+                    + (conPapelera ? "deleted_at NULLS FIRST, " : "") + "id LIMIT 1", nombre);
+        }
+
+        /** Un correo de persona que ya usa otra persona (es único) se deja vacío en vez de fallar. */
+        private String correoLibre(String correo) {
+            return correo == null || buscar("SELECT id FROM personas WHERE lower(correo) = ? LIMIT 1", correo) == null ? correo : null;
+        }
+
+        /**
+         * La persona de una asignación: por DNI (columna persona_dni, entre las que trajo RR.HH. y las de la
+         * hoja personas) o por el id de la hoja personas.
+         */
+        private Long personaDeLaAsignacion() {
+            String dni = texto("persona_dni", 20);
+            if (dni == null) {
+                return referencia("persona_id", "personas", false);
+            }
+            Long persona = buscar("SELECT id FROM personas WHERE numero_documento = ? AND deleted_at IS NULL ORDER BY id LIMIT 1", dni);
+            if (persona == null) {
+                problema("persona_dni", "No hay una persona con DNI " + dni + " (ni de RR.HH. ni en la hoja personas).");
+            }
+
+            return persona;
+        }
 
         private boolean sinProblemasEnLaFila() {
             return problemas.size() == inicioDeFila;

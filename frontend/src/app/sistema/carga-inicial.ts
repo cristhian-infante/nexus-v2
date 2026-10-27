@@ -15,7 +15,8 @@ interface Estado {
 
 interface Resultado {
   guardado: boolean;
-  hojas: { hoja: string; filas: number; cargadas: number }[];
+  /** existentes: de las cargadas, las que ya estaban en la base (p. ej. desde RR.HH.) y se reutilizan */
+  hojas: { hoja: string; filas: number; cargadas: number; existentes: number }[];
   problemas: { hoja: string; fila: number; columna: string | null; mensaje: string }[];
   totalProblemas: number;
 }
@@ -32,7 +33,10 @@ interface Resultado {
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
-        <p class="text-muted-foreground">Llena una base nueva desde la plantilla de Excel: empresas, sedes, personas, equipos, asignaciones y software.</p>
+        <p class="text-muted-foreground">
+          Carga el inventario desde la plantilla de Excel: equipos, asignaciones y software. Lo que ya trajo RR.HH. (personas, empresas, sedes y cargos) se
+          reutiliza, sin duplicarse.
+        </p>
       </div>
 
       @if (estado(); as e) {
@@ -67,7 +71,7 @@ interface Resultado {
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
               <h2 class="font-semibold">Cárgala</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Solo se puede hacer una vez, en una base vacía.</p>
+              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Se hace una sola vez: mientras no haya equipos.</p>
               <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
                 {{ procesando() === 'cargar' ? 'Cargando...' : 'Cargar datos' }}
               </button>
@@ -89,7 +93,7 @@ interface Resultado {
           </div>
         }
 
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div hlmTableContainer class="rounded-xl border">
             <table hlmTable>
               <thead hlmTHead>
@@ -97,6 +101,7 @@ interface Resultado {
                   <th hlmTh>Hoja</th>
                   <th hlmTh class="text-right">Filas</th>
                   <th hlmTh class="text-right">Correctas</th>
+                  <th hlmTh class="text-right" title="Ya estaban en Nexus (p. ej. desde RR.HH.) y se reutilizan">Ya existían</th>
                 </tr>
               </thead>
               <tbody hlmTBody>
@@ -105,6 +110,7 @@ interface Resultado {
                     <td hlmTd class="font-mono text-xs">{{ h.hoja }}</td>
                     <td hlmTd class="text-right tabular-nums">{{ h.filas }}</td>
                     <td hlmTd class="text-right tabular-nums" [class.text-destructive]="h.cargadas < h.filas">{{ h.cargadas }}</td>
+                    <td hlmTd class="text-right tabular-nums text-muted-foreground">{{ h.existentes }}</td>
                   </tr>
                 }
               </tbody>
@@ -191,7 +197,7 @@ export class CargaInicial implements OnInit {
     const archivo = this.archivo();
     const confirmado = await this.confirmacion.pedir({
       titulo: 'Cargar datos',
-      mensaje: `Se cargarán ${this.totalCargadas()} filas en la base. Solo se puede hacer una vez.`,
+      mensaje: `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan). Solo se puede hacer una vez.`,
       textoConfirmar: 'Cargar',
     });
     if (!archivo || !confirmado) {
