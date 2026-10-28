@@ -58,7 +58,7 @@ public class TareaSincronizacionEntra {
             datos.put("titulo", "Sincronización con Microsoft detenida");
             datos.put("mensaje", e.getMessage());
             datos.put("icono", "alerta");
-            datos.put("url", frontendUrl + "/seguridad/usuarios");
+            datos.put("url", Notificaciones.enlace(frontendUrl, "/seguridad/usuarios"));
             notificaciones.enviar(new Aviso(CLASE_V1, datos, null), notificaciones.conPermiso(PERMISO), null);
 
             return null;

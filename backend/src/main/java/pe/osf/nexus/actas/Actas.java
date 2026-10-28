@@ -156,38 +156,51 @@ public class Actas {
         });
 
         long actaId = bd.queryForObject("INSERT INTO actas (" + nombres + ") VALUES (" + marcas + ") RETURNING id", Long.class, valores.toArray());
-        avisarParaFirmar(actaId, asignacionId, tipo, codigo, firmanteTi.nombre());
+        var aviso = datosDelAviso(actaId);
+        // Firmar es una tarea pendiente: llega también si TI se generó el acta a sí mismo
+        avisar(aviso, "por_firmar", "Tienes un acta por firmar", "clipboard-list",
+                firmanteTi.nombre() + " generó el acta de " + aviso.tipo() + " " + codigo + aviso.equipo() + ". Revísala y fírmala.", null,
+                "Revisar y firmar", aviso.beneficiarios(), null);
 
         return actaId;
     }
 
-    /**
-     * Avisa al beneficiario (los usuarios de su persona) que tiene un acta por firmar. También si TI
-     * se la generó a sí mismo: es una tarea pendiente, no un aviso de lo que hizo.
-     */
-    private void avisarParaFirmar(long actaId, long asignacionId, String tipo, String codigo, String generadaPor) {
-        Map<String, Object> asignacion = bd.queryForMap("""
-                SELECT a.persona_id, e.etiqueta FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id WHERE a.id = ?
-                """, asignacionId);
-        if (asignacion.get("persona_id") == null) {
-            return;
-        }
-        List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class,
-                ((Number) asignacion.get("persona_id")).longValue());
+    /** Lo que llevan los avisos de un acta: tipo ("entrega"), código, " del equipo X", sus usuarios y quién la creó. */
+    private record DatosDelAviso(long actaId, String codigo, String tipo, String equipo, String beneficiario, List<Long> beneficiarios,
+                                 Long creadoPor) {
+    }
 
-        String equipo = asignacion.get("etiqueta") == null ? "" : " del equipo " + asignacion.get("etiqueta");
-        String mensaje = generadaPor + " generó el acta de " + NOMBRE_DEL_TIPO.get(tipo) + " " + codigo + equipo + ". Revísala y fírmala.";
-        String url = frontendUrl + "/inventario/actas/" + actaId;
+    private DatosDelAviso datosDelAviso(long actaId) {
+        Map<String, Object> fila = bd.queryForMap("""
+                SELECT ac.codigo_documento, ac.tipo_documento, ac.creado_por, a.persona_id, e.etiqueta,
+                       NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS beneficiario
+                  FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                  LEFT JOIN equipos e ON e.id = a.equipo_id LEFT JOIN personas p ON p.id = a.persona_id
+                 WHERE ac.id = ?
+                """, actaId);
+        List<Long> usuarios = fila.get("persona_id") == null ? List.of()
+                : bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class, ((Number) fila.get("persona_id")).longValue());
+
+        return new DatosDelAviso(actaId, fila.get("codigo_documento").toString(), NOMBRE_DEL_TIPO.get(fila.get("tipo_documento").toString()),
+                fila.get("etiqueta") == null ? "" : " del equipo " + fila.get("etiqueta"),
+                fila.get("beneficiario") == null ? "El colaborador" : fila.get("beneficiario").toString(), usuarios,
+                fila.get("creado_por") == null ? null : ((Number) fila.get("creado_por")).longValue());
+    }
+
+    /** Aviso de un acta en la campana y por correo, con enlace al acta. */
+    private void avisar(DatosDelAviso acta, String tipoAviso, String titulo, String icono, String mensaje, String detalle, String boton,
+                        List<Long> usuarios, Long excluido) {
+        String url = Notificaciones.enlace(frontendUrl, "/inventario/actas/" + acta.actaId());
         var datos = new LinkedHashMap<String, Object>();
-        datos.put("tipo", "por_firmar");
-        datos.put("titulo", "Tienes un acta por firmar");
+        datos.put("tipo", tipoAviso);
+        datos.put("titulo", titulo);
         datos.put("mensaje", mensaje);
-        datos.put("icono", "clipboard-list");
-        datos.put("codigo", "Acta " + codigo);
+        datos.put("icono", icono);
+        datos.put("codigo", "Acta " + acta.codigo());
         datos.put("url", url);
-        var correo = new Correo("[Acta " + codigo + "] Tienes un acta por firmar", mensaje, null, null, "Revisar y firmar", url, null);
+        var correo = new Correo("[Acta " + acta.codigo() + "] " + titulo, mensaje, null, detalle, boton, url, null);
 
-        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, correo), usuarios, null);
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, correo), usuarios, excluido);
     }
 
     // ── Firma ──────────────────────────────────────────────────────────────────
@@ -226,6 +239,11 @@ public class Actas {
             ventas.completar(actaId);
         }
 
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "firmada", "Acta firmada", "circle-check",
+                aviso.beneficiario() + " firmó el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ".", vacioANulo(observaciones),
+                "Ver el acta", nulaComoVacia(aviso.creadoPor()), usuario);
+
         archivos.guardar(ruta, imagen);
     }
 
@@ -244,6 +262,11 @@ public class Actas {
         if (VENTA.equals(acta.tipo())) {
             ventas.revertir(acta.id(), texto);
         }
+
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "rechazada", "Acta rechazada", "circle-x",
+                aviso.beneficiario() + " rechazó el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ". Motivo: " + texto, texto,
+                "Ver el acta", nulaComoVacia(aviso.creadoPor()), UsuarioActual.id());
     }
 
     /** Rechazo hecho por TI (anular una venta): no pide que lo haga el beneficiario. */
@@ -262,6 +285,16 @@ public class Actas {
 
         cerrarComoRechazada(actaId, "Venta anulada por TI: " + motivo.trim());
         ventas.revertir(actaId, "Venta anulada por TI: " + motivo.trim());
+
+        // Al beneficiario le había llegado "tienes un acta por firmar": ya no hay nada que firmar
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "venta_anulada", "Venta anulada", "circle-x",
+                "TI anuló la venta" + aviso.equipo() + " (acta " + aviso.codigo() + "): ya no tienes que firmarla. Motivo: " + motivo.trim(), motivo.trim(),
+                "Ver el acta", aviso.beneficiarios(), UsuarioActual.id());
+    }
+
+    private static List<Long> nulaComoVacia(Long usuario) {
+        return usuario == null ? List.of() : List.of(usuario);
     }
 
     private void cerrarComoRechazada(long actaId, String motivo) {

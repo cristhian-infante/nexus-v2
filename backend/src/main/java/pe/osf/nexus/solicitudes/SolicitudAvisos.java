@@ -109,7 +109,7 @@ public class SolicitudAvisos {
     private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir) {
         Tipo datosTipo = TIPOS.get(tipo);
         String mensaje = mensaje(tipo, s, quien == null ? "TI" : quien);
-        String url = frontendUrl + "/soporte/solicitudes/" + s.id();
+        String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id());
 
         var datos = new LinkedHashMap<String, Object>();
         datos.put("tipo", tipo);

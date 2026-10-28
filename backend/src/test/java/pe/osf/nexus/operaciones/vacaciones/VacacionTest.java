@@ -72,6 +72,19 @@ class VacacionTest extends PruebaIntegracion {
     }
 
     @Test
+    void quienSeRegistraSusPropiasVacacionesRecibeElAvisoDeSubirSuFormato() throws Exception {
+        String jefe = usuarioCon("operaciones.vacaciones.crear", Vacaciones.COLABORADOR);
+        long jefeId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba3@osf.pe'", Long.class);
+
+        mvc.perform(post(API).header("Authorization", jefe).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":%d,\"fechaInicio\":\"2025-05-19\",\"fechaFin\":\"2025-05-25\"}".formatted(jefeId)))
+                .andExpect(status().isCreated());
+
+        // Es una tarea pendiente: le llega aunque la registró él mismo (como en v1)
+        assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, jefeId)).contains("cargar_formato");
+    }
+
+    @Test
     void elFlujoCompletoConFirmaAutomatica() throws Exception {
         registrar(anaId, "2025-05-19", "2025-05-25").andExpect(status().isCreated());
         long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
@@ -213,6 +226,16 @@ class VacacionTest extends PruebaIntegracion {
     void misVacacionesSoloLasVeElPersonalAlQueSeLeRegistran() throws Exception {
         mvc.perform(get(API + "/mias").header("Authorization", ana)).andExpect(status().isOk());
         mvc.perform(get(API + "/mias").header("Authorization", usuarioCon("soporte.tickets.crear"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedida() throws Exception {
+        registrar(anaId, "2025-05-19", "2025-05-25").andExpect(status().isCreated());
+        registrar(anaId, "2025-06-02", "2025-06-04").andExpect(status().isCreated());
+
+        // Por defecto, la que empieza más tarde; por días descendente, la más larga
+        mvc.perform(get(API).header("Authorization", gestor)).andExpect(jsonPath("$.datos[0].dias").value(3));
+        mvc.perform(get(API).param("orden", "-dias").header("Authorization", gestor)).andExpect(jsonPath("$.datos[0].dias").value(7));
     }
 
     @Test

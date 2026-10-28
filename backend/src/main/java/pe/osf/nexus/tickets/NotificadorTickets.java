@@ -172,7 +172,7 @@ public class NotificadorTickets {
 
     /** Enlace a la pantalla del ticket (las rutas de Angular conservan las de v1). */
     String url(long ticketId) {
-        return frontendUrl.replaceAll("/+$", "") + "/soporte/tickets/" + ticketId;
+        return Notificaciones.enlace(frontendUrl, "/soporte/tickets/" + ticketId);
     }
 
     // ── Envío ─────────────────────────────────────────────────────────────────

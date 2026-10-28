@@ -358,7 +358,7 @@ public class Vacaciones {
             case "anulada" -> quien + " anuló tus vacaciones del " + periodo + ".";
             default -> "Hay novedades en tus vacaciones del " + periodo + ".";
         };
-        String url = frontendUrl + "/operaciones/vacaciones/" + v.id();
+        String url = Notificaciones.enlace(frontendUrl, "/operaciones/vacaciones/" + v.id());
         var datos = new LinkedHashMap<String, Object>();
         datos.put("tipo", tipo);
         datos.put("titulo", TIPOS.get(tipo)[0]);
@@ -370,7 +370,9 @@ public class Vacaciones {
         var correo = new Correo("[Vacaciones " + v.codigo() + "] " + TIPOS.get(tipo)[0], mensaje, null,
                 "observada".equals(tipo) ? v.motivo() : null, boton, url, null);
 
-        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), List.of(destinatario), UsuarioActual.id());
+        // Subir o revisar el formato es una tarea pendiente: llega aunque la persona se registre sus propias vacaciones (como v1)
+        boolean tarea = "cargar_formato".equals(tipo) || "formato_subido".equals(tipo);
+        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), List.of(destinatario), tarea ? null : UsuarioActual.id());
     }
 
     private String nombre(Long usuario) {

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlarmClock,
+  lucideArchive,
   lucideBell,
   lucideBellRing,
   lucideCheckCheck,
@@ -13,6 +14,7 @@ import {
   lucideFileCheck,
   lucideFileUp,
   lucideFileWarning,
+  lucideHand,
   lucideInbox,
   lucideLock,
   lucideMessageCircleQuestion,
@@ -46,6 +48,7 @@ interface Notificacion {
 /** Íconos que pueden traer los avisos (los registrados en este componente) */
 const ICONOS_CONOCIDOS = new Set([
   'lucideAlarmClock',
+  'lucideArchive',
   'lucideBell',
   'lucideBellRing',
   'lucideCheckCheck',
@@ -56,6 +59,7 @@ const ICONOS_CONOCIDOS = new Set([
   'lucideFileCheck',
   'lucideFileUp',
   'lucideFileWarning',
+  'lucideHand',
   'lucideInbox',
   'lucideLock',
   'lucideMessageCircleQuestion',
@@ -104,6 +108,7 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
   providers: [
     provideIcons({
       lucideAlarmClock,
+      lucideArchive,
       lucideBell,
       lucideBellRing,
       lucideCheckCheck,
@@ -114,6 +119,7 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
       lucideFileCheck,
       lucideFileUp,
       lucideFileWarning,
+      lucideHand,
       lucideInbox,
       lucideLock,
       lucideMessageCircleQuestion,

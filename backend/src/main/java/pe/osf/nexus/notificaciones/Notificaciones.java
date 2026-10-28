@@ -106,6 +106,11 @@ public class Notificaciones {
         }
     }
 
+    /** Enlace a una pantalla de Nexus: la URL del frontend (con o sin "/" final) + la ruta ("/soporte/tickets/5"). */
+    public static String enlace(String frontendUrl, String ruta) {
+        return frontendUrl.replaceAll("/+$", "") + ruta;
+    }
+
     private static String texto(Object valor) {
         return valor == null ? null : valor.toString();
     }

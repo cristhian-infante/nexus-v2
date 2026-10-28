@@ -67,6 +67,14 @@ class AsignacionYActaTest extends PruebaIntegracion {
         return mvc.perform(pedido.param("categorias", "FRONTAL").header("Authorization", ti));
     }
 
+    /** Título del último aviso de la campana de un usuario de prueba (por su correo). */
+    private String ultimoAviso(String correo) {
+        return bd.queryForObject("""
+                SELECT data::json->>'titulo' FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = ? ORDER BY n.created_at DESC, n.ctid DESC LIMIT 1
+                """, String.class, correo);
+    }
+
     @Test
     void asignaCreaElActaDeEntregaYElBeneficiarioLaFirma() throws Exception {
         asignar(laptop, "", new MockMultipartFile("fotos", "frente.png", "image/png", PNG))
@@ -105,6 +113,8 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.estado").value("APROBADO"))
                 .andExpect(jsonPath("$.firmas[0].firmante").value("Ana Ruiz"))
                 .andExpect(jsonPath("$.hash").isString());
+        // TI, que la creó, recibe el aviso de que se firmó
+        assertThat(ultimoAviso("prueba1@osf.pe")).isEqualTo("Acta firmada");
 
         String ruta = bd.queryForObject("SELECT ruta_imagen_firma FROM firmas WHERE acta_id = ?", String.class, acta);
         assertThat(ruta).startsWith("firmas/OSFCMP0001_");
@@ -119,6 +129,21 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_PDF));
         mvc.perform(get("/api/inventario/actas/" + acta + "/pdf").header("Authorization", tokenAna)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void lasActasSeOrdenanPorLaColumnaPedida() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        asignar(celular, "").andExpect(status().isCreated());
+
+        // Por defecto, la más reciente primero (la del celular); por etiqueta descendente, la de la laptop
+        mvc.perform(get("/api/inventario/actas").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFCEL0001"));
+        mvc.perform(get("/api/inventario/actas").param("orden", "-equipo").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
+        mvc.perform(get("/api/inventario/actas/todas").param("orden", "-equipo").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.datos[1].etiqueta").value("OSFCEL0001"));
     }
 
     @Test
@@ -166,6 +191,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/actas/" + devolucion + "/rechazar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motivo\":\"La pantalla ya estaba rota al recibirla\"}"))
                 .andExpect(jsonPath("$.estado").value("RECHAZADO"));
+        assertThat(ultimoAviso("prueba1@osf.pe")).isEqualTo("Acta rechazada");
 
         mvc.perform(post("/api/inventario/actas/" + devolucion + "/regenerar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"estadoFisico\":\"REGULAR\"}"))
@@ -259,8 +285,20 @@ class AsignacionYActaTest extends PruebaIntegracion {
                         .content("{\"motivo\":\"El colaborador desistió\"}"))
                 .andExpect(jsonPath("$.estado").value("RECHAZADO"))
                 .andExpect(jsonPath("$.motivoRechazo").value("Venta anulada por TI: El colaborador desistió"));
+        assertThat(ultimoAviso("prueba2@osf.pe")).isEqualTo("Venta anulada");
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("DISPONIBLE");
         mvc.perform(post("/api/inventario/actas/" + acta + "/regenerar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(jsonPath("$.message").value("Una venta rechazada no se regenera: registra una venta nueva desde Equipos."));
+    }
+
+    @Test
+    void elListadoDeAsignacionesSeOrdenaPorLaColumnaPedida() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        asignar(celular, "").andExpect(status().isCreated());
+
+        // Por defecto la más reciente (el celular); pedida por equipo descendente, la laptop
+        mvc.perform(get(API).header("Authorization", ti)).andExpect(jsonPath("$.datos[0].etiqueta").value("OSFCEL0001"));
+        mvc.perform(get(API).param("orden", "-etiqueta").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
     }
 }
