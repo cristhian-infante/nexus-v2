@@ -32,8 +32,9 @@ public class ModeloController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.modelos.ver')")
-    public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return servicio.listar(busqueda, pagina);
+    public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                              @RequestParam(required = false) String orden) {
+        return servicio.listar(busqueda, pagina, orden);
     }
 
     @GetMapping("/activos")

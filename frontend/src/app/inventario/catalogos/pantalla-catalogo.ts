@@ -31,7 +31,7 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
   protected readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
 
-  readonly listado = new ListadoServidor<Fila>((busqueda, pagina) => this.http.get<Pagina<Fila>>(this.api, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<Fila>((busqueda, pagina, orden) => this.http.get<Pagina<Fila>>(this.api, { busqueda, pagina, orden }));
   readonly papelera = new ListadoServidor<FilaPapelera>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapelera>>(`${this.api}/papelera`, { busqueda, pagina }),
   );

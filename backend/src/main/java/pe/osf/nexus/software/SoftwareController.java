@@ -35,8 +35,8 @@ public class SoftwareController {
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.' + #slug + '.ver')")
     public Pagina<Fila> listar(@PathVariable String slug, @RequestParam(required = false) String busqueda,
-                               @RequestParam(defaultValue = "1") int pagina) {
-        return catalogo.listar(TipoSoftware.desdeSlug(slug), busqueda, pagina);
+                               @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
+        return catalogo.listar(TipoSoftware.desdeSlug(slug), busqueda, pagina, orden);
     }
 
     @PostMapping

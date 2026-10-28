@@ -11,6 +11,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FirmaCanvas } from '../../actas/firma-canvas';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -72,6 +73,7 @@ const API = '/api/inventario/firmas-usuarios';
     HlmTextareaImports,
     Paginacion,
     FirmaCanvas,
+    OrdenColumna,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -147,11 +149,11 @@ const API = '/api/inventario/firmas-usuarios';
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
-                <th hlmTh>Nombre</th>
-                <th hlmTh>Usuario</th>
+                <th hlmTh nxOrden="nombre" [listado]="listado">Nombre</th>
+                <th hlmTh nxOrden="usuario" [listado]="listado">Usuario</th>
                 <th hlmTh>Firma</th>
-                <th hlmTh>Estado</th>
-                <th hlmTh>Creada</th>
+                <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+                <th hlmTh nxOrden="creada" [listado]="listado">Creada</th>
                 <th hlmTh class="text-right">Acciones</th>
               </tr>
             </thead>
@@ -304,8 +306,8 @@ export class FirmasUsuarios implements OnInit {
 
   /** Filtro de estado: '' todos, 'true' activas, 'false' inactivas */
   readonly activo = signal('');
-  readonly listado = new ListadoServidor<FilaFirma>((busqueda, pagina) =>
-    this.http.get<Pagina<FilaFirma>>(API, { busqueda, pagina, activo: this.activo() }),
+  readonly listado = new ListadoServidor<FilaFirma>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaFirma>>(API, { busqueda, pagina, orden, activo: this.activo() }),
   );
   readonly papelera = new ListadoServidor<FilaPapeleraFirma>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraFirma>>(`${API}/papelera`, { busqueda, pagina }),

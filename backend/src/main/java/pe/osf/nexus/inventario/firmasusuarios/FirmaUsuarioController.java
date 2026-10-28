@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.firmasusuarios.FirmasUsuarios.Datos;
@@ -56,10 +57,17 @@ public class FirmaUsuarioController {
     public record UsuarioSinFirma(long id, String nombre, String correo, String numeroDocumento, String nombres, String apellidos) {
     }
 
+    /** Columnas por las que se puede ordenar la tabla de firmas */
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "f.nombre_mostrar",
+            "usuario", "u.name",
+            "estado", "f.activo",
+            "creada", "f.created_at");
+
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.firmas-usuarios.ver')")
     public Pagina<FilaFirma> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) Boolean activo,
-                                    @RequestParam(defaultValue = "1") int pagina) {
+                                    @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
         var p = filtro(busqueda).addValue("activo", activo);
         String donde = """
                  WHERE f.deleted_at IS NULL AND (CAST(:activo AS boolean) IS NULL OR f.activo = :activo)
@@ -72,7 +80,7 @@ public class FirmaUsuarioController {
         List<FilaFirma> filas = bd.query("""
                 SELECT f.id, f.user_id, u.name, u.email, f.nombre_mostrar, f.cargo, f.email_contacto, f.notas, f.activo, c.name AS creador, f.created_at
                   FROM firmas_usuarios f LEFT JOIN users u ON u.id = f.user_id LEFT JOIN users c ON c.id = f.creado_por
-                """ + donde + " ORDER BY f.created_at DESC NULLS LAST, f.id DESC LIMIT :limite OFFSET :desde", p,
+                """ + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "f.created_at DESC NULLS LAST, f.id DESC") + " LIMIT :limite OFFSET :desde", p,
                 (r, n) -> new FilaFirma(r.getLong(1), r.getLong(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6), r.getString(7),
                         r.getString(8), r.getBoolean(9), r.getString(10), r.getTimestamp(11) == null ? null : r.getTimestamp(11).toLocalDateTime()));
 

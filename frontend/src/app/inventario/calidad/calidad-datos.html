@@ -110,10 +110,10 @@
             <table hlmTable>
               <thead hlmTHead>
                 <tr hlmTr>
-                  <th hlmTh>Equipo</th>
-                  <th hlmTh>Asignado a</th>
-                  <th hlmTh>Desde</th>
-                  <th hlmTh>Acta</th>
+                  <th hlmTh nxOrden="equipo" [listado]="sinActa">Equipo</th>
+                  <th hlmTh nxOrden="persona" [listado]="sinActa">Asignado a</th>
+                  <th hlmTh nxOrden="fechaAsignacion" [listado]="sinActa">Desde</th>
+                  <th hlmTh nxOrden="acta" [listado]="sinActa">Acta</th>
                 </tr>
               </thead>
               <tbody hlmTBody>

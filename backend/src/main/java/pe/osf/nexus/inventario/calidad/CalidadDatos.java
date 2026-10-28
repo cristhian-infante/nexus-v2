@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.software.Software;
 
@@ -106,12 +107,19 @@ public class CalidadDatos {
         });
     }
 
+    /** Columnas por las que se puede ordenar la tabla de asignaciones sin acta firmada ("acta": su estado; sin acta, al final) */
+    private static final Map<String, String> ORDEN_SIN_ACTA = Map.of(
+            "equipo", "e.etiqueta",
+            "persona", "NULLIF(TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))), '')",
+            "fechaAsignacion", "a.fecha_asignacion",
+            "acta", "ultima.estado_aprobacion");
+
     /**
      * Asignaciones vigentes de hace más de DIAS_PARA_FIRMAR días cuya acta de entrega o venta no
-     * está aprobada (no hay, sigue pendiente o fue rechazada), las más recientes primero. La
-     * búsqueda filtra por etiqueta, nombre o DNI.
+     * está aprobada (no hay, sigue pendiente o fue rechazada), por defecto las más recientes primero.
+     * La búsqueda filtra por etiqueta, nombre o DNI.
      */
-    public Pagina<SinActaFirmada> asignacionesSinActaFirmada(String busqueda, int pagina) {
+    public Pagina<SinActaFirmada> asignacionesSinActaFirmada(String busqueda, int pagina, String orden) {
         String texto = busqueda == null ? "" : busqueda.trim();
         var parametros = new MapSqlParameterSource("limite", LocalDateTime.now().minusDays(DIAS_PARA_FIRMAR))
                 .addValue("busqueda", texto);
@@ -128,10 +136,8 @@ public class CalidadDatos {
         List<SinActaFirmada> filas = bd.query("""
                 SELECT a.id, e.etiqueta, TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))) AS persona, a.fecha_asignacion,
                        ultima.estado_aprobacion, ultima.codigo_documento
-                """ + DESDE_SIN_ACTA + filtro + """
-                 ORDER BY a.fecha_asignacion DESC, a.id DESC
-                 LIMIT :limite_filas OFFSET :desde
-                """, parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
+                """ + DESDE_SIN_ACTA + filtro + " ORDER BY " + Orden.sql(orden, ORDEN_SIN_ACTA, "a.fecha_asignacion DESC, a.id DESC")
+                + " LIMIT :limite_filas OFFSET :desde", parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
                 r.getString("persona") == null || r.getString("persona").isEmpty() ? null : r.getString("persona"),
                 r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento")));
 

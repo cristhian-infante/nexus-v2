@@ -11,6 +11,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -38,7 +39,7 @@ const API = '/api/seguridad/roles';
 /** Roles y permisos (como v1): tabla con búsqueda y diálogo con la matriz de permisos. */
 @Component({
   selector: 'nx-roles',
-  imports: [FormsModule, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion],
+  imports: [FormsModule, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, OrdenColumna],
   providers: [provideIcons({ lucideCrown, lucideShieldCheck, lucideUsers })],
   template: `
     <div class="flex flex-col gap-4">
@@ -58,10 +59,10 @@ const API = '/api/seguridad/roles';
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Rol</th>
-              <th hlmTh>Permisos</th>
-              <th hlmTh class="text-right">Usuarios</th>
-              <th hlmTh>Creado</th>
+              <th hlmTh nxOrden="nombre" [listado]="listado">Rol</th>
+              <th hlmTh nxOrden="permisos" [listado]="listado">Permisos</th>
+              <th hlmTh class="text-right" nxOrden="usuarios" [listado]="listado">Usuarios</th>
+              <th hlmTh nxOrden="creado" [listado]="listado">Creado</th>
               <th hlmTh class="text-right">Acciones</th>
             </tr>
           </thead>
@@ -211,7 +212,7 @@ export class Roles implements OnInit {
     return `${ids.filter((id) => marcados.has(id)).length} de ${ids.length}`;
   }
 
-  readonly listado = new ListadoServidor<FilaRol>((busqueda, pagina) => this.http.get<Pagina<FilaRol>>(API, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<FilaRol>((busqueda, pagina, orden) => this.http.get<Pagina<FilaRol>>(API, { busqueda, pagina, orden }));
 
   readonly editando = signal<FilaRol | 'nuevo' | null>(null);
   readonly nombre = signal('');

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
 import pe.osf.nexus.comun.UsuarioActual;
@@ -35,9 +36,15 @@ public class FabricanteService {
     private final Papelera papelera;
     private final JdbcTemplate bd;
 
+    /** Columnas por las que se puede ordenar la tabla de fabricantes (columna → propiedad de la entidad) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "nombre",
+            "estado", "estado",
+            "actualizado", "actualizadoEn");
+
     @Transactional(readOnly = true)
-    public Pagina<Fila> listar(String busqueda, int pagina) {
-        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Sort.by("nombre", "id"));
+    public Pagina<Fila> listar(String busqueda, int pagina, String orden) {
+        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Orden.sort(orden, ORDEN, Sort.by("nombre", "id")));
 
         return conTipos(fabricantes.buscar(limpiar(busqueda), pedido));
     }

@@ -37,11 +37,11 @@
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
-            <th hlmTh>Abreviatura</th>
-            <th hlmTh>Nombre</th>
-            <th hlmTh>Descripción</th>
-            <th hlmTh>Estado</th>
-            <th hlmTh>Actualizado</th>
+            <th hlmTh nxOrden="abreviatura" [listado]="listado">Abreviatura</th>
+            <th hlmTh nxOrden="nombre" [listado]="listado">Nombre</th>
+            <th hlmTh nxOrden="descripcion" [listado]="listado">Descripción</th>
+            <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+            <th hlmTh nxOrden="actualizado" [listado]="listado">Actualizado</th>
             <th hlmTh class="text-right">Acciones</th>
           </tr>
         </thead>

@@ -6,6 +6,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -35,7 +36,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
 /** Compras y alquileres de equipos, con búsqueda por documento o proveedor y papelera (como v1). */
 @Component({
   selector: 'nx-compras',
-  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -58,7 +59,16 @@ export function simboloMoneda(moneda: string | null | undefined): string {
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Documento</th><th hlmTh>Proveedor</th><th hlmTh>Fecha</th><th hlmTh class="text-right">Total</th><th hlmTh class="text-right">Equipos</th>
+              <!-- Solo el listado se ordena por columna; la papelera queda con su orden -->
+              @if (verPapelera()) {
+                <th hlmTh>Documento</th><th hlmTh>Proveedor</th><th hlmTh>Fecha</th><th hlmTh class="text-right">Total</th><th hlmTh class="text-right">Equipos</th>
+              } @else {
+                <th hlmTh nxOrden="documento" [listado]="listado">Documento</th>
+                <th hlmTh nxOrden="proveedor" [listado]="listado">Proveedor</th>
+                <th hlmTh nxOrden="fecha" [listado]="listado">Fecha</th>
+                <th hlmTh nxOrden="total" [listado]="listado" class="text-right">Total</th>
+                <th hlmTh nxOrden="items" [listado]="listado" class="text-right">Equipos</th>
+              }
               <th hlmTh class="text-right">Acciones</th>
             </tr>
           </thead>
@@ -111,7 +121,9 @@ export class Compras implements OnInit {
   private readonly confirmacion = inject(ConfirmacionService);
 
   protected readonly simbolo = simboloMoneda;
-  readonly listado = new ListadoServidor<FilaCompra>((busqueda, pagina) => this.http.get<Pagina<FilaCompra>>(API_COMPRAS, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<FilaCompra>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaCompra>>(API_COMPRAS, { busqueda, pagina, orden }),
+  );
   readonly papelera = new ListadoServidor<FilaCompra>((busqueda, pagina) => this.http.get<Pagina<FilaCompra>>(`${API_COMPRAS}/papelera`, { busqueda, pagina }));
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);

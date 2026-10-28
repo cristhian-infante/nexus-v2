@@ -44,8 +44,9 @@ public class UsuarioController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('seguridad.usuarios.ver')")
-    public Pagina<FilaUsuario> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return consultas.listado(busqueda, pagina);
+    public Pagina<FilaUsuario> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                                      @RequestParam(required = false) String orden) {
+        return consultas.listado(busqueda, pagina, orden);
     }
 
     @GetMapping("/papelera")

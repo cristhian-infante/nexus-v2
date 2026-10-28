@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 
@@ -59,14 +60,31 @@ public class CatalogoSoftware {
     //  LECTURA
     // =========================================================
 
+    /**
+     * Columnas por las que se puede ordenar la tabla (las de la ficha solo se ven en aplicaciones).
+     * Criticidad y ciclo de vida siguen su orden natural, no el alfabético.
+     */
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), CONCAT(s.nombre, ' ', s.version))",
+            "fabricante", "s.fabricante",
+            "arquitectura", "s.arquitectura",
+            "licencia", "s.requiere_licencia",
+            "criticidad", "CASE s.criticidad WHEN 'baja' THEN 1 WHEN 'media' THEN 2 WHEN 'alta' THEN 3 WHEN 'mision_critica' THEN 4 END",
+            "tipo", "s.tipo_aplicacion",
+            "cicloVida", "CASE s.ciclo_vida WHEN 'en_desarrollo' THEN 1 WHEN 'en_produccion' THEN 2 WHEN 'en_mantenimiento' THEN 3"
+                    + " WHEN 'deprecada' THEN 4 WHEN 'en_retiro' THEN 5 END",
+            "estado", "s.estado",
+            "actualizado", "s.updated_at");
+
     @Transactional(readOnly = true)
-    public Pagina<Fila> listar(TipoSoftware tipo, String busqueda, int pagina) {
+    public Pagina<Fila> listar(TipoSoftware tipo, String busqueda, int pagina, String orden) {
         var p = parametros(tipo, busqueda);
         String donde = " WHERE s.tipo = :tipo AND s.deleted_at IS NULL" + FILTRO_BUSQUEDA;
         long total = bd.queryForObject("SELECT COUNT(*) FROM software s" + donde, p, Long.class);
         int actual = paginar(p, total, pagina);
 
-        List<Fila> filas = bd.query(SELECT_FILA + donde + " ORDER BY s.nombre, s.version, s.id LIMIT :limite OFFSET :desde", p, CatalogoSoftware::fila);
+        List<Fila> filas = bd.query(SELECT_FILA + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "s.nombre, s.version, s.id")
+                + " LIMIT :limite OFFSET :desde", p, CatalogoSoftware::fila);
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultimaPagina(total));
     }

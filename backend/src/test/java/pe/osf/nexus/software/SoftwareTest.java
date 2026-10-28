@@ -137,4 +137,16 @@ class SoftwareTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT deleted_at IS NULL AND eliminado_por IS NULL FROM software WHERE id = ?", Boolean.class, windows)).isTrue();
         mvc.perform(patch(SO + "/" + windows + "/restaurar").header("Authorization", ti)).andExpect(status().isNotFound());
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        crear(SO, ti, "{\"nombre\":\"Ubuntu\",\"version\":\"24.04\",\"arquitectura\":\"arm64\"}").andExpect(status().isCreated());
+        crear(SO, ti, "{\"nombre\":\"Windows\",\"version\":\"11\",\"arquitectura\":\"x64\"}").andExpect(status().isCreated());
+
+        mvc.perform(get(SO).param("orden", "-arquitectura").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].nombreMostrar").value("Windows 11"));
+        mvc.perform(get(SO).param("orden", "nombre; DROP TABLE software").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].nombreMostrar").value("Ubuntu 24.04"));
+    }
 }

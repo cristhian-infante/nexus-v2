@@ -53,8 +53,8 @@ public class ActaController {
 
     @GetMapping
     public Pagina<FilaActa> mias(@RequestParam(defaultValue = "PENDIENTE") String estado, @RequestParam(defaultValue = "1") int pagina,
-                                 Authentication autenticacion) {
-        return consultas.mias(lector(autenticacion), estado, pagina);
+                                 @RequestParam(required = false) String orden, Authentication autenticacion) {
+        return consultas.mias(lector(autenticacion), estado, pagina, orden);
     }
 
     @GetMapping("/conteos")
@@ -65,8 +65,9 @@ public class ActaController {
     @GetMapping("/todas")
     @PreAuthorize("hasAuthority('inventario.actas.ver-todas')")
     public Pagina<FilaActa> todas(@RequestParam(required = false) String tipo, @RequestParam(required = false) String estado,
-                                  @RequestParam(required = false) String buscar, @RequestParam(defaultValue = "1") int pagina) {
-        return consultas.todas(tipo, estado, buscar, pagina);
+                                  @RequestParam(required = false) String buscar, @RequestParam(defaultValue = "1") int pagina,
+                                  @RequestParam(required = false) String orden) {
+        return consultas.todas(tipo, estado, buscar, pagina, orden);
     }
 
     @GetMapping("/todas/conteos")

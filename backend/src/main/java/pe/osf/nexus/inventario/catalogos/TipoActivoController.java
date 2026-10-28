@@ -32,8 +32,9 @@ public class TipoActivoController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.tipo-activos.ver')")
-    public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return servicio.listar(busqueda, pagina);
+    public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                              @RequestParam(required = false) String orden) {
+        return servicio.listar(busqueda, pagina, orden);
     }
 
     /** Para los selects de otros formularios: solo los activos. */

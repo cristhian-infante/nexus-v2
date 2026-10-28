@@ -8,6 +8,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { PantallaCatalogo } from './pantalla-catalogo';
 import { PapeleraCatalogo } from './papelera-catalogo';
@@ -37,6 +38,7 @@ export interface TipoActivo {
     HlmTextareaImports,
     Paginacion,
     PapeleraCatalogo,
+    OrdenColumna,
   ],
   templateUrl: './tipo-activos.html',
 })

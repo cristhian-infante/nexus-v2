@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../compartido/listado';
+import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
@@ -21,7 +22,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
 /** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */
 @Component({
   selector: 'nx-mis-actas',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -74,11 +75,11 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
-                <th hlmTh>Código</th>
-                <th hlmTh>Tipo</th>
-                <th hlmTh>Equipo</th>
-                <th hlmTh>Estado</th>
-                <th hlmTh>Fecha</th>
+                <th hlmTh nxOrden="codigo" [listado]="listado">Código</th>
+                <th hlmTh nxOrden="tipo" [listado]="listado">Tipo</th>
+                <th hlmTh nxOrden="equipo" [listado]="listado">Equipo</th>
+                <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+                <th hlmTh nxOrden="fecha" [listado]="listado">Fecha</th>
                 <th hlmTh class="text-right">Acciones</th>
               </tr>
             </thead>
@@ -135,7 +136,9 @@ export class MisActas implements OnInit {
 
   readonly estado = signal<EstadoActa>('PENDIENTE');
   readonly conteos = signal<ConteosActas | null>(null);
-  readonly listado = new ListadoServidor<FilaActa>((_busqueda, pagina) => this.http.get<Pagina<FilaActa>>(API, { estado: this.estado(), pagina }));
+  readonly listado = new ListadoServidor<FilaActa>((_busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaActa>>(API, { estado: this.estado(), pagina, orden }),
+  );
 
   ngOnInit(): void {
     this.listado.cargar(1).catch(avisos.error);

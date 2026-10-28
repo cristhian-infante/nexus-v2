@@ -8,6 +8,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -21,7 +22,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
  */
 @Component({
   selector: 'nx-usuarios',
-  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmInputImports, Paginacion, UsuarioFormulario, PanelSincronizacionMicrosoft],
+  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmInputImports, Paginacion, UsuarioFormulario, PanelSincronizacionMicrosoft, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -87,11 +88,11 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
-                <th hlmTh>Nombre</th>
-                <th hlmTh>Correo</th>
+                <th hlmTh nxOrden="nombre" [listado]="listado">Nombre</th>
+                <th hlmTh nxOrden="correo" [listado]="listado">Correo</th>
                 <th hlmTh>Roles</th>
-                <th hlmTh>Estado</th>
-                <th hlmTh>Creado</th>
+                <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+                <th hlmTh nxOrden="creado" [listado]="listado">Creado</th>
                 <th hlmTh class="text-right">Acciones</th>
               </tr>
             </thead>
@@ -153,7 +154,9 @@ export class Usuarios implements OnInit {
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
 
-  readonly listado = new ListadoServidor<FilaUsuario>((busqueda, pagina) => this.http.get<Pagina<FilaUsuario>>(API_USUARIOS, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<FilaUsuario>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaUsuario>>(API_USUARIOS, { busqueda, pagina, orden }),
+  );
   readonly papelera = new ListadoServidor<FilaPapeleraUsuario>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraUsuario>>(`${API_USUARIOS}/papelera`, { busqueda, pagina }),
   );

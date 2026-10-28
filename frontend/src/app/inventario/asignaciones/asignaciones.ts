@@ -6,6 +6,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -26,7 +27,7 @@ const API = '/api/inventario/asignaciones';
 /** Listado de asignaciones (vigentes y devueltas), con búsqueda y papelera, como v1. */
 @Component({
   selector: 'nx-asignaciones',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -97,7 +98,14 @@ const API = '/api/inventario/asignaciones';
         <div hlmTableContainer class="hidden rounded-xl border md:block">
           <table hlmTable>
             <thead hlmTHead>
-              <tr hlmTr><th hlmTh>Equipo</th><th hlmTh>Asignado a</th><th hlmTh>Desde</th><th hlmTh>Estado</th><th hlmTh>Acta</th><th hlmTh class="text-right">Acciones</th></tr>
+              <tr hlmTr>
+                <th hlmTh nxOrden="etiqueta" [listado]="listado">Equipo</th>
+                <th hlmTh nxOrden="persona" [listado]="listado">Asignado a</th>
+                <th hlmTh nxOrden="fechaAsignacion" [listado]="listado">Desde</th>
+                <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+                <th hlmTh nxOrden="acta" [listado]="listado">Acta</th>
+                <th hlmTh class="text-right">Acciones</th>
+              </tr>
             </thead>
             <tbody hlmTBody>
               @for (fila of listado.filas(); track fila.id) {
@@ -157,7 +165,9 @@ export class Asignaciones implements OnInit {
   protected readonly tipos = TIPOS_ASIGNACION;
   protected readonly estadosActa = ESTADOS_ACTA;
 
-  readonly listado = new ListadoServidor<FilaAsignacion>((busqueda, pagina) => this.http.get<Pagina<FilaAsignacion>>(API, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<FilaAsignacion>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaAsignacion>>(API, { busqueda, pagina, orden }),
+  );
   readonly papelera = new ListadoServidor<FilaPapelera>((busqueda, pagina) => this.http.get<Pagina<FilaPapelera>>(`${API}/papelera`, { busqueda, pagina }));
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);

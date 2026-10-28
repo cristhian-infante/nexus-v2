@@ -52,8 +52,8 @@ public class LicenciaController {
     @PreAuthorize("hasAuthority('inventario.licencias.ver')")
     public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) List<String> tipoLicencia,
                                @RequestParam(required = false) List<String> vigencia, @RequestParam(required = false) List<String> tipoSoftware,
-                               @RequestParam(defaultValue = "1") int pagina) {
-        return licencias.listar(new Filtros(busqueda, tipoLicencia, vigencia, tipoSoftware), pagina);
+                               @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
+        return licencias.listar(new Filtros(busqueda, tipoLicencia, vigencia, tipoSoftware), pagina, orden);
     }
 
     /** Licencias activas por vigencia (tarjetas de arriba) */

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.seguridad.dominio.Usuario;
 import pe.osf.nexus.seguridad.roles.Privilegios;
@@ -62,8 +64,15 @@ public class UsuarioConsultas {
                            boolean puedeAsignarPermisos, List<Referencia> permisos) {
     }
 
+    /** Columnas por las que se puede ordenar la tabla de usuarios (Roles no: es una lista) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "u.name",
+            "correo", "u.email",
+            "estado", "u.estado",
+            "creado", "u.created_at");
+
     @Transactional(readOnly = true)
-    public Pagina<FilaUsuario> listado(String busqueda, int pagina) {
+    public Pagina<FilaUsuario> listado(String busqueda, int pagina, String orden) {
         var p = filtro(busqueda);
         String donde = " WHERE u.deleted_at IS NULL AND (:buscar = '' OR u.name ILIKE :patron OR u.email ILIKE :patron)";
         long total = bd.queryForObject("SELECT COUNT(*) FROM users u" + donde, p, Long.class);
@@ -75,7 +84,8 @@ public class UsuarioConsultas {
                        ARRAY(SELECT r.name FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id
                               WHERE mr.model_type = :modelo AND mr.model_id = u.id ORDER BY r.name) AS roles
                   FROM users u LEFT JOIN users c ON c.id = u.creado_por
-                """ + donde + " ORDER BY u.created_at DESC NULLS LAST, u.id DESC LIMIT :limite OFFSET :desde", p,
+                """ + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "u.created_at DESC NULLS LAST, u.id DESC")
+                        + " LIMIT :limite OFFSET :desde", p,
                 (r, n) -> new FilaUsuario(r.getLong("id"), r.getString("name"), r.getString("email"), r.getBoolean("estado"),
                         Arrays.asList((String[]) r.getArray("roles").getArray()), r.getBoolean("microsoft"), r.getString("creador"),
                         fecha(r.getTimestamp("created_at"))));

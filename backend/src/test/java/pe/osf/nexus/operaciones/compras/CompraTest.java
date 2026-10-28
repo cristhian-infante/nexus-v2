@@ -103,4 +103,17 @@ class CompraTest extends PruebaIntegracion {
                         .content("{\"fecha\":\"2026-10-01\",\"compra\":3.75,\"venta\":3.78}"))
                 .andExpect(jsonPath("$.errors.fecha[0]").value("Ya existe un tipo de cambio activo para esta fecha."));
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedida() throws Exception {
+        crear(compra("F001-1", "COMPRA", "PEN", "3000", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":2500}".formatted(laptop, empresa)))
+                .andExpect(status().isCreated());
+        crear(compra("F001-2", "COMPRA", "PEN", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":50}".formatted(laptop2, empresa)))
+                .andExpect(status().isCreated());
+
+        // Misma fecha: por defecto la última registrada; por total descendente, la de 3000
+        mvc.perform(get(API).header("Authorization", ti)).andExpect(jsonPath("$.datos[0].numeroDocumento").value("F001-2"));
+        mvc.perform(get(API).param("orden", "-total").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].numeroDocumento").value("F001-1"));
+    }
 }

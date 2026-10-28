@@ -10,6 +10,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -20,7 +21,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 /** Vacaciones del personal de TI (index de v1): búsqueda, filtro de estado y registro. */
 @Component({
   selector: 'nx-vacaciones',
-  imports: [SelectorBuscable, FiltroMultiple, RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
+  imports: [SelectorBuscable, FiltroMultiple, RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -76,7 +77,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
       <div hlmTableContainer class="hidden rounded-xl border md:block">
         <table hlmTable>
           <thead hlmTHead>
-            <tr hlmTr><th hlmTh>Código</th><th hlmTh>Estado</th><th hlmTh>Colaborador</th><th hlmTh>Inicio</th><th hlmTh>Fin</th><th hlmTh class="text-right">Días</th><th hlmTh>Formato</th><th hlmTh>Observaciones</th><th hlmTh>Registrado por</th></tr>
+            <tr hlmTr><th hlmTh nxOrden="codigo" [listado]="listado">Código</th><th hlmTh nxOrden="estado" [listado]="listado">Estado</th><th hlmTh nxOrden="colaborador" [listado]="listado">Colaborador</th><th hlmTh nxOrden="inicio" [listado]="listado">Inicio</th><th hlmTh nxOrden="fin" [listado]="listado">Fin</th><th hlmTh class="text-right" nxOrden="dias" [listado]="listado">Días</th><th hlmTh>Formato</th><th hlmTh>Observaciones</th><th hlmTh nxOrden="registradoPor" [listado]="listado">Registrado por</th></tr>
           </thead>
           <tbody hlmTBody>
             @for (v of listado.filas(); track v.id) {
@@ -164,8 +165,8 @@ export class Vacaciones implements OnInit {
   /** Estados elegidos en el filtro (varios a la vez, como v1) */
   readonly estados = signal<string[]>([]);
   readonly porRevisar = signal(0);
-  readonly listado = new ListadoServidor<FilaVacacion>((busqueda, pagina) =>
-    this.http.get<Pagina<FilaVacacion>>(API_VACACIONES, { busqueda, pagina, estado: this.estados().join(',') }),
+  readonly listado = new ListadoServidor<FilaVacacion>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaVacacion>>(API_VACACIONES, { busqueda, pagina, orden, estado: this.estados().join(',') }),
   );
 
   readonly registrando = signal(false);

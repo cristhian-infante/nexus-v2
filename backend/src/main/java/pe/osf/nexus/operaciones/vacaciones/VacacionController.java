@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.notificaciones.Notificaciones;
@@ -92,10 +93,20 @@ public class VacacionController {
               LEFT JOIN users uc ON uc.id = v.creado_por
             """;
 
+    /** Columnas por las que se puede ordenar la tabla de vacaciones */
+    private static final Map<String, String> ORDEN = Map.of(
+            "codigo", "v.codigo",
+            "estado", "v.estado",
+            "colaborador", "COALESCE(NULLIF(trim(concat_ws(' ', p.apellidos, p.nombres)), ''), u.name)",
+            "inicio", "v.fecha_inicio",
+            "fin", "v.fecha_fin",
+            "dias", "v.dias",
+            "registradoPor", "uc.name");
+
     @GetMapping
     @PreAuthorize("hasAuthority('operaciones.vacaciones.ver')")
     public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) List<String> estado,
-                               @RequestParam(defaultValue = "1") int pagina) {
+                               @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
         vacaciones.ponerAlDia();
         String texto = busqueda == null ? "" : busqueda.trim();
         List<String> estados = estado == null ? List.of() : estado.stream().flatMap(e -> Arrays.stream(e.split(","))).filter(ESTADOS::containsKey).toList();
@@ -112,7 +123,8 @@ public class VacacionController {
         int actual = Math.min(Math.max(pagina, 1), ultima);
         p.addValue("limite", POR_PAGINA).addValue("desde", (actual - 1) * POR_PAGINA);
 
-        return new Pagina<>(bd.query(SELECCION + donde + " ORDER BY v.fecha_inicio DESC, v.id DESC LIMIT :limite OFFSET :desde", p, (r, n) -> fila(r)),
+        return new Pagina<>(bd.query(SELECCION + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "v.fecha_inicio DESC, v.id DESC")
+                        + " LIMIT :limite OFFSET :desde", p, (r, n) -> fila(r)),
                 actual, POR_PAGINA, total, ultima);
     }
 

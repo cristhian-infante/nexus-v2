@@ -1,6 +1,7 @@
 package pe.osf.nexus.inventario.catalogos;
 
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
 import pe.osf.nexus.comun.UsuarioActual;
@@ -28,9 +30,16 @@ public class ModeloService {
     private final FabricanteRepository fabricantes;
     private final Papelera papelera;
 
+    /** Columnas por las que se puede ordenar la tabla de modelos (columna → propiedad de la entidad) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "tipo", "tipoActivo.nombre",
+            "fabricante", "fabricante.nombre",
+            "nombre", "nombre",
+            "estado", "estado");
+
     @Transactional(readOnly = true)
-    public Pagina<Fila> listar(String busqueda, int pagina) {
-        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Sort.by("nombre", "id"));
+    public Pagina<Fila> listar(String busqueda, int pagina, String orden) {
+        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Orden.sort(orden, ORDEN, Sort.by("nombre", "id")));
 
         return Pagina.de(modelos.buscar(limpiar(busqueda), pedido), Fila::de);
     }

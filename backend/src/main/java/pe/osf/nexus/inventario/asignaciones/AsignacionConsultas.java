@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 
 /** Listado, papelera y ficha de asignaciones (AsignacionService::listar y show de v1). */
@@ -60,7 +62,15 @@ public class AsignacionConsultas {
                   OR p.numero_documento ILIKE :patron)
             """;
 
-    public Pagina<FilaAsignacion> listar(String busqueda, int pagina) {
+    /** Columnas por las que se puede ordenar la tabla de asignaciones ("estado": primero las vigentes, luego las devueltas) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "etiqueta", "e.etiqueta",
+            "persona", "NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '')",
+            "fechaAsignacion", "a.fecha_asignacion",
+            "estado", "(a.fecha_devolucion IS NOT NULL)",
+            "acta", "acta");
+
+    public Pagina<FilaAsignacion> listar(String busqueda, int pagina, String orden) {
         var parametros = parametrosDeBusqueda(busqueda);
         String donde = " WHERE a.deleted_at IS NULL" + BUSQUEDA;
         long total = bd.queryForObject("SELECT COUNT(*) " + DESDE + donde, parametros, Long.class);
@@ -74,7 +84,8 @@ public class AsignacionConsultas {
                        a.fecha_devolucion, a.tipo_asignacion, u.name AS creado_por,
                        (SELECT ac.estado_aprobacion FROM actas ac WHERE ac.asignacion_id = a.id AND ac.deleted_at IS NULL
                            AND ac.tipo_documento IN ('ENTREGA', 'VENTA') ORDER BY ac.id DESC LIMIT 1) AS acta
-                """ + DESDE + " LEFT JOIN users u ON u.id = a.creado_por" + donde + " ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT :limite OFFSET :desde",
+                """ + DESDE + " LEFT JOIN users u ON u.id = a.creado_por" + donde
+                        + " ORDER BY " + Orden.sql(orden, ORDEN, "a.fecha_asignacion DESC, a.id DESC") + " LIMIT :limite OFFSET :desde",
                 parametros, (r, n) -> new FilaAsignacion(r.getLong("id"), r.getString("etiqueta"), r.getString("equipo"), r.getString("tipo"),
                         r.getString("persona"), r.getString("numero_documento"), fecha(r.getTimestamp("fecha_asignacion")),
                         fecha(r.getTimestamp("fecha_devolucion")), r.getString("tipo_asignacion"), r.getString("creado_por"), r.getString("acta")));

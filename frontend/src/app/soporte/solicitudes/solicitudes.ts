@@ -7,8 +7,10 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { FiltroMultiple } from '../../compartido/filtro-multiple';
+import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
-import { ApiService } from '../../nucleo/api.service';
+import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { EstadoSolicitudInsignia } from './estado-solicitud';
@@ -28,7 +30,7 @@ interface Tarjeta {
  */
 @Component({
   selector: 'nx-solicitudes',
-  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoSolicitudInsignia],
+  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoSolicitudInsignia, OrdenColumna],
   providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 })],
   template: `
     <div class="flex flex-col gap-5">
@@ -74,8 +76,8 @@ interface Tarjeta {
           hlmInput
           class="w-full sm:max-w-md"
           placeholder="Buscar por código (RQ-12), persona o quién la pidió..."
-          [value]="busqueda()"
-          (input)="buscar($any($event.target).value)"
+          [value]="listado.busqueda()"
+          (input)="listado.buscar($any($event.target).value)"
         />
         <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
       </div>
@@ -84,13 +86,13 @@ interface Tarjeta {
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Solicitud</th>
-              <th hlmTh>Estado</th>
-              <th hlmTh>Siguiente paso</th>
+              <th hlmTh nxOrden="persona" [listado]="listado">Solicitud</th>
+              <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+              <th hlmTh nxOrden="siguiente" [listado]="listado">Siguiente paso</th>
               @if (bandeja()?.esTi) {
-                <th hlmTh>Pidió</th>
+                <th hlmTh nxOrden="solicitante" [listado]="listado">Pidió</th>
               }
-              <th hlmTh>Enviada</th>
+              <th hlmTh nxOrden="enviada" [listado]="listado">Enviada</th>
             </tr>
           </thead>
           <tbody hlmTBody>
@@ -140,16 +142,16 @@ interface Tarjeta {
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="cargando()">
-                  {{ cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
+                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+                  {{ listado.cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-      @if (bandeja(); as b) {
-        <nx-paginacion [pagina]="b.solicitudes.pagina" [ultimaPagina]="b.solicitudes.ultimaPagina" [total]="b.solicitudes.total" (cambiar)="cargar($event)" />
+      @if (bandeja()) {
+        <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
       }
     </div>
   `,
@@ -163,11 +165,11 @@ export class Solicitudes {
   protected readonly iniciales = iniciales;
 
   readonly bandeja = signal<Bandeja | null>(null);
-  readonly cargando = signal(false);
-  readonly busqueda = signal('');
   readonly estados = signal<string[]>([]);
 
-  readonly filas = computed<FilaSolicitud[]>(() => this.bandeja()?.solicitudes.datos ?? []);
+  /** Búsqueda, página y orden; la bandeja completa (vista, contadores, estados) queda en bandeja() */
+  readonly listado: ListadoServidor<FilaSolicitud> = new ListadoServidor<FilaSolicitud>((busqueda, pagina, orden) => this.traer(busqueda, pagina, orden));
+  readonly filas = this.listado.filas;
   readonly opcionesEstado = computed(() => this.bandeja()?.estados ?? []);
   readonly tarjetas = computed<Tarjeta[]>(() => {
     const b = this.bandeja();
@@ -188,14 +190,13 @@ export class Solicitudes {
     return tarjetas;
   });
 
-  private espera?: ReturnType<typeof setTimeout>;
   private pedidoActual = 0;
 
   constructor() {
     // Al cambiar de bandeja (?vista=) se vuelve a la página 1
     effect(() => {
       this.vista();
-      untracked(() => this.cargar(1));
+      untracked(() => this.listado.cargar(1));
     });
   }
 
@@ -203,20 +204,17 @@ export class Solicitudes {
     return s.estado === 'pend_jefe' ? 'Aprueba (jefe)' : s.estado === 'pend_gerencia' ? 'Aprueba (gerente)' : 'Atiende (TI)';
   }
 
-  buscar(texto: string): void {
-    this.busqueda.set(texto);
-    clearTimeout(this.espera);
-    this.espera = setTimeout(() => this.cargar(1), 300);
-  }
-
   filtrarEstados(estados: string[]): void {
     this.estados.set(estados);
-    this.cargar(1);
+    this.listado.cargar(1);
   }
 
-  async cargar(pagina: number): Promise<void> {
+  /**
+   * Trae la bandeja y guarda vista, contadores y estados; al listado le devuelve su página. Si falla,
+   * avisa y la tabla se queda con lo último que tenía.
+   */
+  private async traer(busqueda: string, pagina: number, orden: string): Promise<Pagina<FilaSolicitud>> {
     const pedido = ++this.pedidoActual;
-    this.cargando.set(true);
     try {
       // Varios estados: se repite el parámetro (?estado=a&estado=b)
       const estados = this.estados();
@@ -225,16 +223,17 @@ export class Solicitudes {
         consulta.append('estado', estado);
       }
       const ruta = estados.length ? `${API_SOLICITUDES}?${consulta}` : API_SOLICITUDES;
-      const bandeja = await this.http.get<Bandeja>(ruta, { vista: this.vista() ?? this.bandeja()?.vista, busqueda: this.busqueda(), pagina });
+      const bandeja = await this.http.get<Bandeja>(ruta, { vista: this.vista() ?? this.bandeja()?.vista, busqueda, pagina, orden });
+      // Si llegó otro pedido mientras tanto, la bandeja de este ya no vale (el listado también lo descarta)
       if (pedido === this.pedidoActual) {
         this.bandeja.set(bandeja);
       }
+
+      return bandeja.solicitudes;
     } catch (error) {
       avisos.error(error);
-    } finally {
-      if (pedido === this.pedidoActual) {
-        this.cargando.set(false);
-      }
+
+      return this.bandeja()?.solicitudes ?? { datos: [], pagina: 1, porPagina: 0, total: 0, ultimaPagina: 1 };
     }
   }
 }

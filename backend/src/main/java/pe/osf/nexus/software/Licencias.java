@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 
@@ -70,10 +71,18 @@ public class Licencias {
     //  LECTURA
     // =========================================================
 
-    /** Primero lo que requiere atención: las que vencen antes; las perpetuas al final. */
+    /** Columnas por las que se puede ordenar la tabla de licencias (la vigencia es la fecha de vencimiento) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "software", "COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), CONCAT(s.nombre, ' ', s.version))",
+            "puestos", "l.cantidad_puestos",
+            "vigencia", "l.fecha_vencimiento",
+            "proveedor", "l.proveedor",
+            "estado", "l.estado");
+
+    /** Por defecto, primero lo que requiere atención: las que vencen antes; las perpetuas al final. */
     @Transactional(readOnly = true)
-    public Pagina<Fila> listar(Filtros filtros, int pagina) {
-        return pagina(" WHERE l.deleted_at IS NULL", "l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.id", filtros, pagina);
+    public Pagina<Fila> listar(Filtros filtros, int pagina, String orden) {
+        return pagina(" WHERE l.deleted_at IS NULL", Orden.sql(orden, ORDEN, "l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.id"), filtros, pagina);
     }
 
     @Transactional(readOnly = true)

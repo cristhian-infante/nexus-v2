@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.equipos.AccesoRemoto;
 import pe.osf.nexus.tickets.AdjuntosTickets.Limites;
@@ -117,8 +118,25 @@ public class TicketConsultas {
 
     // ── Bandeja ────────────────────────────────────────────────────────────────
 
+    /**
+     * Columnas por las que se puede ordenar la tabla de la bandeja. Estado y prioridad siguen su
+     * orden natural (nuevo → cerrado, crítica → baja), no el alfabético.
+     */
+    private static final Map<String, String> ORDEN = Map.of(
+            "titulo", "t.titulo",
+            "estado", "CASE t.estado WHEN 'nuevo' THEN 0 WHEN 'en_progreso' THEN 1 WHEN 'esperando_usuario' THEN 2 WHEN 'resuelto' THEN 3 ELSE 4 END",
+            "prioridad", "CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END",
+            "solicitante", "cr.name",
+            "responsable", "a.name",
+            "actividad", "t.updated_at");
+
+    /** Por defecto: primero lo que sigue abierto, por prioridad y lo más nuevo arriba. */
+    private static final String ORDEN_POR_DEFECTO = "CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 1 ELSE 0 END, "
+            + "CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, t.created_at DESC, t.id DESC";
+
     @Transactional(readOnly = true)
-    public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina) {
+    public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina,
+                           String orden) {
         Quien quien = Quien.actual();
         PoliticaTickets.exigir(PoliticaTickets.verBandeja(quien));
         boolean esTi = quien.puede(Quien.VER_TODOS);
@@ -191,12 +209,8 @@ public class TicketConsultas {
                   LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
                   LEFT JOIN users a ON a.id = t.asignado_id
                   LEFT JOIN sedes s ON s.id = t.sede_id
-                """ + donde + """
-                 ORDER BY CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 1 ELSE 0 END,
-                          CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END,
-                          t.created_at DESC, t.id DESC
-                 LIMIT :limite OFFSET :desplazamiento
-                """, parametros, (r, n) -> resumen(r, ahora));
+                """ + donde + " ORDER BY " + Orden.sql(orden, ORDEN, ORDEN_POR_DEFECTO) + " LIMIT :limite OFFSET :desplazamiento",
+                parametros, (r, n) -> resumen(r, ahora));
 
         return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), filtros, esTi, puedeRepartir, PoliticaTickets.crear(quien),
                 puedeRepartir ? fichas.tecnicos() : List.of(), contadores(quien, esTi, ahora));

@@ -235,4 +235,16 @@ class UsuarioTest extends PruebaIntegracion {
         mvc.perform(get(API).header("Authorization", sinPermiso)).andExpect(status().isForbidden());
         enviar(sinPermiso, "PUT", API + "/" + ultimoUsuario(), usuario("x@osf.pe", null, "")).andExpect(status().isForbidden());
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        String admin = usuarioCon(TODO);
+        bd.update("UPDATE users SET email = 'zzz.ultimo@osf.pe' WHERE id = ?", otroUsuario());
+
+        mvc.perform(get(API).param("orden", "-correo").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].correo").value("zzz.ultimo@osf.pe"));
+        mvc.perform(get(API).param("orden", "correo; DROP TABLE users").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].correo").value("zzz.ultimo@osf.pe"));
+    }
 }

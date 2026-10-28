@@ -167,4 +167,16 @@ class FirmaUsuarioTest extends PruebaIntegracion {
         mvc.perform(get(API + "/buscar-usuarios").param("q", "4040").header("Authorization", usuarioCon("inventario.firmas-usuarios.ver")))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedida() throws Exception {
+        long usuarioTi = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        enviar("POST", API, firma(tecnico, dataUri("png", PNG))).andExpect(status().isCreated());
+        enviar("POST", API, firma(usuarioTi, dataUri("png", PNG))).andExpect(status().isCreated());
+
+        // Por defecto la última creada; por usuario descendente, la del usuario 2
+        mvc.perform(get(API).header("Authorization", ti)).andExpect(jsonPath("$.datos[0].usuario").value("Usuario de prueba 1"));
+        mvc.perform(get(API).param("orden", "-usuario").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].usuario").value("Usuario de prueba 2"));
+    }
 }

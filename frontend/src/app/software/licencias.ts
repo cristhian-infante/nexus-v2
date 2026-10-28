@@ -9,6 +9,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../compartido/confirmacion';
 import { FiltroMultiple } from '../compartido/filtro-multiple';
 import { ListadoServidor } from '../compartido/listado';
+import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
@@ -56,6 +57,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
     HlmTableImports,
     FiltroMultiple,
     Paginacion,
+    OrdenColumna,
     LicenciaFormulario,
     LicenciaDetalle,
   ],
@@ -105,11 +107,19 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Software</th>
-              <th hlmTh>Puestos</th>
-              <th hlmTh>Vigencia</th>
-              <th hlmTh>Adquisición</th>
-              <th hlmTh>{{ verPapelera() ? 'Eliminada' : 'Estado' }}</th>
+              @if (verPapelera()) {
+                <th hlmTh>Software</th>
+                <th hlmTh>Puestos</th>
+                <th hlmTh>Vigencia</th>
+                <th hlmTh>Adquisición</th>
+                <th hlmTh>Eliminada</th>
+              } @else {
+                <th hlmTh nxOrden="software" [listado]="listado">Software</th>
+                <th hlmTh nxOrden="puestos" [listado]="listado">Puestos</th>
+                <th hlmTh nxOrden="vigencia" [listado]="listado">Vigencia</th>
+                <th hlmTh nxOrden="proveedor" [listado]="listado">Adquisición</th>
+                <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+              }
               <th hlmTh class="text-right">Acciones</th>
             </tr>
           </thead>
@@ -237,10 +247,11 @@ export class Licencias implements OnInit {
   readonly tiposSoftware = signal<string[]>([]);
   readonly resumen = signal<Partial<Record<Vigencia, number>>>({});
 
-  readonly listado = new ListadoServidor<FilaLicencia>((busqueda, pagina) =>
+  readonly listado = new ListadoServidor<FilaLicencia>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaLicencia>>(API_LICENCIAS, {
       busqueda,
       pagina,
+      orden,
       tipoLicencia: this.tiposLicencia().join(','),
       vigencia: this.vigencias().join(','),
       tipoSoftware: this.tiposSoftware().join(','),

@@ -115,6 +115,19 @@ class CalidadDatosTest extends PruebaIntegracion {
     }
 
     @Test
+    void lasAsignacionesSinActaSeOrdenanPorLaColumnaPedida() throws Exception {
+        long juan = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Juan', 'Pérez', '12345678') RETURNING id", Long.class);
+        asignar(equipo("OSFLAP0001", null, null, null), juan, "now() - interval '20 days'");
+        asignar(equipo("OSFLAP0002", null, null, null), juan, "now() - interval '30 days'");
+
+        // Por defecto la más reciente; por equipo descendente, la OSFLAP0002
+        mvc.perform(get("/api/inventario/calidad-datos/sin-acta").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].equipo").value("OSFLAP0001"));
+        mvc.perform(get("/api/inventario/calidad-datos/sin-acta").param("orden", "-equipo").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].equipo").value("OSFLAP0002"));
+    }
+
+    @Test
     void sinPermisoDeEditarNoVeLaRevision() throws Exception {
         mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", usuarioCon("inventario.equipos.ver")))
                 .andExpect(status().isForbidden());

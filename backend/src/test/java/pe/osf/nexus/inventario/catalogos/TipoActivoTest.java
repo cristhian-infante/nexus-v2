@@ -100,4 +100,17 @@ class TipoActivoTest extends PruebaIntegracion {
         mvc.perform(get(API + "/papelera").header("Authorization", soloVer)).andExpect(status().isForbidden());
         mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        String admin = usuarioCon("inventario.tipo-activos.ver", "inventario.tipo-activos.crear");
+        crearTipo(admin, "Laptop", "LAP");
+        crearTipo(admin, "Monitor", "MON");
+
+        mvc.perform(get(API).param("orden", "-abreviatura").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].abreviatura").value("MON"));
+        mvc.perform(get(API).param("orden", "nombre; DROP TABLE tipo_activos").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].nombre").value("Laptop"));
+    }
 }

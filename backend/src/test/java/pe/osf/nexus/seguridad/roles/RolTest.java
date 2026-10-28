@@ -154,4 +154,15 @@ class RolTest extends PruebaIntegracion {
         enviar(soloVer, "POST", API, "{\"nombre\":\"X\"}").andExpect(status().isForbidden());
         mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        String soloVer = usuarioCon("seguridad.roles.ver");
+        rol("zzzz rol de prueba");
+
+        mvc.perform(get(API).param("orden", "-nombre").header("Authorization", soloVer))
+                .andExpect(jsonPath("$.datos[0].nombre").value("zzzz rol de prueba"));
+        mvc.perform(get(API).param("orden", "nombre; DROP TABLE roles").header("Authorization", soloVer))
+                .andExpect(status().isOk());
+    }
 }

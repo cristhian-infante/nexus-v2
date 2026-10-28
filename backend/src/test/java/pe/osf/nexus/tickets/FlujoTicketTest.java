@@ -356,4 +356,16 @@ class FlujoTicketTest extends BaseTickets {
 
         mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
     }
+
+    @Test
+    void laBandejaSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        long mio = ticketDe(reportante);
+        crear(reportante, "{\"categoriaId\":%d,\"titulo\":\"Error en guía\",\"descripcion\":\"No genera la guía de remisión.\"}".formatted(siga));
+
+        mvc.perform(get(API).param("orden", "-titulo").header("Authorization", reportante))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(mio));
+        mvc.perform(get(API).param("orden", "titulo; DROP TABLE tickets").header("Authorization", reportante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("SA-00001"));
+    }
 }

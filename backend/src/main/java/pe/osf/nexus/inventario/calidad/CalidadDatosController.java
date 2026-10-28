@@ -44,8 +44,9 @@ public class CalidadDatosController {
 
     @GetMapping("/calidad-datos/sin-acta")
     @Transactional(readOnly = true)
-    public Pagina<SinActaFirmada> sinActaFirmada(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return calidad.asignacionesSinActaFirmada(busqueda, pagina);
+    public Pagina<SinActaFirmada> sinActaFirmada(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                                                 @RequestParam(required = false) String orden) {
+        return calidad.asignacionesSinActaFirmada(busqueda, pagina, orden);
     }
 
     @GetMapping("/equipos/revision-mac")

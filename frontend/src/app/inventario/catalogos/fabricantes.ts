@@ -7,6 +7,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { PantallaCatalogo } from './pantalla-catalogo';
 import { PapeleraCatalogo } from './papelera-catalogo';
@@ -24,7 +25,7 @@ export interface Fabricante {
 /** Fabricantes y los tipos de activo que fabrican (filtran los tipos en equipos y modelos). */
 @Component({
   selector: 'nx-fabricantes',
-  imports: [FormsModule, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo],
+  imports: [FormsModule, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna],
   templateUrl: './fabricantes.html',
 })
 export class Fabricantes extends PantallaCatalogo<Fabricante, { nombre: string; tipoActivos: number[] }> implements OnInit {

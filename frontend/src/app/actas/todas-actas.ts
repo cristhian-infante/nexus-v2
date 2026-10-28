@@ -6,6 +6,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../compartido/listado';
 import { Indicador, TonoIndicador } from '../compartido/indicador';
+import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
@@ -17,7 +18,7 @@ const API = '/api/inventario/actas/todas';
 /** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
 @Component({
   selector: 'nx-todas-actas',
-  imports: [SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -60,12 +61,12 @@ const API = '/api/inventario/actas/todas';
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Código</th>
-              <th hlmTh>Tipo</th>
-              <th hlmTh>Equipo</th>
-              <th hlmTh>Beneficiario</th>
-              <th hlmTh>Estado</th>
-              <th hlmTh>Fecha</th>
+              <th hlmTh nxOrden="codigo" [listado]="listado">Código</th>
+              <th hlmTh nxOrden="tipo" [listado]="listado">Tipo</th>
+              <th hlmTh nxOrden="equipo" [listado]="listado">Equipo</th>
+              <th hlmTh nxOrden="persona" [listado]="listado">Beneficiario</th>
+              <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+              <th hlmTh nxOrden="fecha" [listado]="listado">Fecha</th>
               <th hlmTh class="text-right">Acciones</th>
             </tr>
           </thead>
@@ -126,8 +127,8 @@ export class TodasActas implements OnInit {
   readonly tipo = signal<TipoActa | ''>('');
   readonly estado = signal<EstadoActa | ''>('');
   readonly conteos = signal<ConteosActas | null>(null);
-  readonly listado = new ListadoServidor<FilaActa>((buscar, pagina) =>
-    this.http.get<Pagina<FilaActa>>(API, { tipo: this.tipo(), estado: this.estado(), buscar, pagina }),
+  readonly listado = new ListadoServidor<FilaActa>((buscar, pagina, orden) =>
+    this.http.get<Pagina<FilaActa>>(API, { tipo: this.tipo(), estado: this.estado(), buscar, pagina, orden }),
   );
 
   ngOnInit(): void {

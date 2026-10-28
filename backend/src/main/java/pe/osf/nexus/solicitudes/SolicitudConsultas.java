@@ -16,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.solicitudes.OpcionesSolicitud.Opcion;
@@ -153,7 +154,20 @@ public class SolicitudConsultas {
 
     // ── Bandeja ────────────────────────────────────────────────────────────────
 
-    public Bandeja listar(Actor actor, String vistaPedida, String busqueda, List<String> estadosPedidos, int pagina) {
+    /**
+     * Columnas por las que se puede ordenar la tabla de la bandeja. El estado sigue el recorrido
+     * (jefe → gerencia → TI → cierre) y "siguiente" es quien la tiene ahora: el aprobador
+     * pendiente o el técnico.
+     */
+    private static final Map<String, String> ORDEN = Map.of(
+            "persona", "s.persona_nombre",
+            "estado", "CASE s.estado WHEN 'pend_jefe' THEN 0 WHEN 'pend_gerencia' THEN 1 WHEN 'aprobada' THEN 2 WHEN 'en_atencion' THEN 3"
+                    + " WHEN 'completada' THEN 4 WHEN 'rechazada' THEN 5 ELSE 6 END",
+            "siguiente", "CASE s.estado WHEN 'pend_jefe' THEN uj.name WHEN 'pend_gerencia' THEN ug.name ELSE ut.name END",
+            "solicitante", "us.name",
+            "enviada", "s.created_at");
+
+    public Bandeja listar(Actor actor, String vistaPedida, String busqueda, List<String> estadosPedidos, int pagina, String orden) {
         var parametros = new MapSqlParameterSource("usuario", actor.id());
         boolean esTi = actor.verTodas();
 
@@ -204,7 +218,8 @@ public class SolicitudConsultas {
         parametros.addValue("limite", POR_PAGINA).addValue("desde", (actual - 1) * POR_PAGINA);
 
         List<Fila> filas = bd.query("SELECT " + COLUMNAS_FILA + DESDE + JOIN_BLOQUES + donde
-                + " ORDER BY s.created_at DESC NULLS LAST, s.id DESC LIMIT :limite OFFSET :desde", parametros, (r, n) -> fila(r));
+                + " ORDER BY " + Orden.sql(orden, ORDEN, "s.created_at DESC NULLS LAST, s.id DESC") + " LIMIT :limite OFFSET :desde",
+                parametros, (r, n) -> fila(r));
 
         var soloUsuario = new MapSqlParameterSource("usuario", actor.id());
         var resumen = new Resumen(

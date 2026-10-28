@@ -531,6 +531,19 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.solicitudes.datos[0].estadoEtiqueta").value("Pendiente del jefe"));
     }
 
+    @Test
+    void laBandejaSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        long primera = crear(solicitante, PARA_MI_CORREO);
+        long segunda = crear(solicitante, PARA_MI_CORREO);
+        bd.update("UPDATE solicitudes SET persona_nombre = 'Zoila Zapata' WHERE id = ?", primera);
+
+        mvc.perform(get(API).param("vista", "todas").param("orden", "-persona").header("Authorization", ti))
+                .andExpect(jsonPath("$.solicitudes.datos[0].id").value(primera));
+        mvc.perform(get(API).param("vista", "todas").param("orden", "persona; DROP TABLE solicitudes").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solicitudes.datos[0].id").value(segunda));
+    }
+
     // ── Áreas ──────────────────────────────────────────────────────────────────
 
     @Test

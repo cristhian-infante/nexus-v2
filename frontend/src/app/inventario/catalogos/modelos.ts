@@ -6,6 +6,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { Fabricante } from './fabricantes';
 import { PantallaCatalogo } from './pantalla-catalogo';
@@ -47,7 +48,7 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 /** Modelos de cada fabricante con sus especificaciones (las heredan los equipos). */
 @Component({
   selector: 'nx-modelos',
-  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo],
+  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna],
   templateUrl: './modelos.html',
 })
 export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements OnInit {

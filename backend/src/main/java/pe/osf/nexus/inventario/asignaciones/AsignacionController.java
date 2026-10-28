@@ -55,8 +55,9 @@ public class AsignacionController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
-    public Pagina<FilaAsignacion> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return consultas.listar(busqueda, pagina);
+    public Pagina<FilaAsignacion> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                                         @RequestParam(required = false) String orden) {
+        return consultas.listar(busqueda, pagina, orden);
     }
 
     @GetMapping("/papelera")

@@ -12,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -80,15 +81,24 @@ public class ActaConsultas {
               LEFT JOIN users ur ON ur.id = ac.rechazado_por
             """;
 
+    /** Columnas por las que se pueden ordenar las tablas de actas (la de equipo, por su etiqueta) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "codigo", "ac.codigo_documento",
+            "tipo", "ac.tipo_documento",
+            "equipo", "e.etiqueta",
+            "persona", "CONCAT(p.nombres, ' ', p.apellidos)",
+            "estado", "ac.estado_aprobacion",
+            "fecha", "ac.created_at");
+
     /** "Mis actas": las de asignaciones a la persona del usuario, por estado (PENDIENTE por defecto). */
-    public Pagina<FilaActa> mias(Lector lector, String estado, int pagina) {
+    public Pagina<FilaActa> mias(Lector lector, String estado, int pagina, String orden) {
         if (lector.personaId() == null) {
             return new Pagina<>(List.of(), 1, POR_PAGINA_MIAS, 0, 1);
         }
         var parametros = new MapSqlParameterSource("persona", lector.personaId()).addValue("estado", estado == null ? "" : estado);
 
         return pagina(" WHERE ac.deleted_at IS NULL AND a.persona_id = :persona AND (:estado = '' OR ac.estado_aprobacion = :estado)",
-                parametros, pagina, POR_PAGINA_MIAS);
+                parametros, pagina, POR_PAGINA_MIAS, orden);
     }
 
     public Conteos conteosMias(Lector lector) {
@@ -100,7 +110,7 @@ public class ActaConsultas {
     }
 
     /** Todas las actas (panel de TI), con filtros por tipo, estado y búsqueda en código, etiqueta o nombre. */
-    public Pagina<FilaActa> todas(String tipo, String estado, String buscar, int pagina) {
+    public Pagina<FilaActa> todas(String tipo, String estado, String buscar, int pagina, String orden) {
         String texto = buscar == null ? "" : buscar.trim();
         var parametros = new MapSqlParameterSource("tipo", tipo == null ? "" : tipo).addValue("estado", estado == null ? "" : estado)
                 .addValue("buscar", texto).addValue("patron", "%" + texto + "%");
@@ -109,20 +119,21 @@ public class ActaConsultas {
                  WHERE ac.deleted_at IS NULL AND (:tipo = '' OR ac.tipo_documento = :tipo) AND (:estado = '' OR ac.estado_aprobacion = :estado)
                    AND (:buscar = '' OR ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR p.nombres ILIKE :patron
                         OR p.apellidos ILIKE :patron)
-                """, parametros, pagina, POR_PAGINA_TODAS);
+                """, parametros, pagina, POR_PAGINA_TODAS, orden);
     }
 
     public Conteos conteosTodas() {
         return conteos("", new MapSqlParameterSource());
     }
 
-    private Pagina<FilaActa> pagina(String donde, MapSqlParameterSource parametros, int pagina, int porPagina) {
+    private Pagina<FilaActa> pagina(String donde, MapSqlParameterSource parametros, int pagina, int porPagina, String orden) {
         long total = bd.queryForObject("SELECT COUNT(*) " + DESDE + donde, parametros, Long.class);
         int ultima = (int) Math.max(1, (total + porPagina - 1) / porPagina);
         int actual = Math.min(Math.max(pagina, 1), ultima);
         parametros.addValue("limite", porPagina).addValue("desde", (actual - 1) * porPagina);
 
-        List<FilaActa> filas = bd.query(COLUMNAS_FILA + DESDE + donde + " ORDER BY ac.created_at DESC, ac.id DESC LIMIT :limite OFFSET :desde",
+        List<FilaActa> filas = bd.query(COLUMNAS_FILA + DESDE + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "ac.created_at DESC, ac.id DESC")
+                        + " LIMIT :limite OFFSET :desde",
                 parametros, (r, n) -> new FilaActa(r.getLong("id"), r.getString("codigo_documento"), r.getString("tipo_documento"),
                         r.getString("estado_aprobacion"), r.getInt("version"), r.getString("etiqueta"), r.getString("equipo"), r.getString("persona"),
                         fecha(r.getTimestamp("created_at")), fecha(r.getTimestamp("fecha_aprobacion")), r.getString("aprobada_por"),

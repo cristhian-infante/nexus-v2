@@ -271,4 +271,18 @@ class LicenciaTest extends PruebaIntegracion {
         mvc.perform(delete(API + "/" + licencia + "/definitivo").header("Authorization", admin)).andExpect(status().isNoContent());
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM licencias", Integer.class)).isZero();
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        long deOffice = licencia(office, "perpetua", 5, null, true);
+        long deWindows = licencia(windows, "perpetua", 10, null, true);
+
+        mvc.perform(get(API).param("orden", "-puestos").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].id").value(deWindows));
+        mvc.perform(get(API).param("orden", "-software").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].software").value("Windows 11"));
+        mvc.perform(get(API).param("orden", "puestos; DROP TABLE licencias").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].id").value(deOffice));
+    }
 }

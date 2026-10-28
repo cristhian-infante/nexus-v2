@@ -56,8 +56,9 @@ public class TicketController {
                            @RequestParam(required = false) List<String> prioridad,
                            @RequestParam(required = false) List<String> grupo,
                            @RequestParam(required = false) String vista,
-                           @RequestParam(defaultValue = "1") int pagina) {
-        return consultas.bandeja(busqueda, estado, prioridad, grupo, vista, pagina);
+                           @RequestParam(defaultValue = "1") int pagina,
+                           @RequestParam(required = false) String orden) {
+        return consultas.bandeja(busqueda, estado, prioridad, grupo, vista, pagina, orden);
     }
 
     /** Opciones del formulario de nuevo ticket. */

@@ -100,4 +100,23 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         mvc.perform(put("/api/inventario/modelos/" + e15).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                 .content(modelo.formatted("E15"))).andExpect(status().isOk());
     }
+
+    @Test
+    void losListadosSeOrdenanPorLaColumnaPedidaTambienPorLaDeOtraTabla() throws Exception {
+        long dell = crearFabricante("{\"nombre\":\"Dell\",\"tipoActivos\":[" + laptop + "]}");
+        long lenovo = crearFabricante("{\"nombre\":\"Lenovo\",\"tipoActivos\":[" + laptop + "]}");
+        String modelo = "{\"tipoActivoId\":" + laptop + ",\"fabricanteId\":%d,\"nombre\":\"%s\",\"cpu\":\"Core i5\"}";
+        mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(modelo.formatted(lenovo, "ThinkPad"))).andExpect(status().isCreated());
+        mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(modelo.formatted(dell, "Latitude"))).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/inventario/fabricantes").param("orden", "-nombre").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].nombre").value("Lenovo"));
+        mvc.perform(get("/api/inventario/modelos").param("orden", "-fabricante").header("Authorization", admin))
+                .andExpect(jsonPath("$.datos[0].nombre").value("ThinkPad"));
+        mvc.perform(get("/api/inventario/modelos").param("orden", "inventada").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].nombre").value("Latitude"));
+    }
 }

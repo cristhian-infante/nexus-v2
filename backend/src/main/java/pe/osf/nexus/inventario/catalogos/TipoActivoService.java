@@ -1,6 +1,7 @@
 package pe.osf.nexus.inventario.catalogos;
 
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
 import pe.osf.nexus.comun.UsuarioActual;
@@ -26,10 +28,18 @@ public class TipoActivoService {
     private final TipoActivoRepository tipos;
     private final Papelera papelera;
 
+    /** Columnas por las que se puede ordenar la tabla de tipos de activo (columna → propiedad de la entidad) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "abreviatura", "abreviatura",
+            "nombre", "nombre",
+            "descripcion", "descripcion",
+            "estado", "estado",
+            "actualizado", "actualizadoEn");
+
     @Transactional(readOnly = true)
-    public Pagina<Fila> listar(String busqueda, int pagina) {
+    public Pagina<Fila> listar(String busqueda, int pagina, String orden) {
         // Orden fijo: sin él, la base puede repetir o saltar filas entre páginas (pasaba en v1)
-        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Sort.by("nombre", "id"));
+        var pedido = PageRequest.of(Math.max(pagina, 1) - 1, POR_PAGINA, Orden.sort(orden, ORDEN, Sort.by("nombre", "id")));
 
         return Pagina.de(tipos.buscar(limpiar(busqueda), pedido), Fila::de);
     }

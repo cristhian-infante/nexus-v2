@@ -7,6 +7,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -36,7 +37,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
  */
 @Component({
   selector: 'nx-tickets',
-  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria],
+  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria, OrdenColumna],
   providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare })],
   template: `
     <div class="flex flex-col gap-5">
@@ -126,14 +127,14 @@ const ACTUALIZAR_CADA_MS = 60_000;
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh>Ticket</th>
-              <th hlmTh>Estado</th>
-              <th hlmTh>Prioridad</th>
+              <th hlmTh nxOrden="titulo" [listado]="listado">Ticket</th>
+              <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+              <th hlmTh nxOrden="prioridad" [listado]="listado">Prioridad</th>
               @if (esTi()) {
-                <th hlmTh>Solicitante</th>
+                <th hlmTh nxOrden="solicitante" [listado]="listado">Solicitante</th>
               }
-              <th hlmTh>Responsable</th>
-              <th hlmTh>Última actividad</th>
+              <th hlmTh nxOrden="responsable" [listado]="listado">Responsable</th>
+              <th hlmTh nxOrden="actividad" [listado]="listado">Última actividad</th>
             </tr>
           </thead>
           <tbody hlmTBody>
@@ -225,10 +226,11 @@ export class Tickets implements OnInit, OnDestroy {
   readonly opcionesGrupo: OpcionFiltro[] = GRUPOS.map((g) => ({ valor: g.valor, etiqueta: g.etiqueta }));
   protected readonly fecha = fechaHora;
 
-  readonly listado: ListadoServidor<TicketResumen> = new ListadoServidor<TicketResumen>(async (busqueda, pagina) => {
+  readonly listado: ListadoServidor<TicketResumen> = new ListadoServidor<TicketResumen>(async (busqueda, pagina, orden) => {
     const bandeja = await this.http.get<Bandeja>(API_TICKETS, {
       busqueda,
       pagina,
+      orden,
       estado: this.estados().join(','),
       prioridad: this.prioridades().join(','),
       grupo: this.grupos().join(','),

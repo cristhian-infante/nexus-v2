@@ -11,6 +11,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ConfirmacionService } from '../compartido/confirmacion';
 import { ListadoServidor } from '../compartido/listado';
+import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { FilaPapelera } from '../inventario/catalogos/pantalla-catalogo';
 import { PapeleraCatalogo } from '../inventario/catalogos/papelera-catalogo';
@@ -90,6 +91,7 @@ const VACIO: DatosSoftware = {
     HlmTextareaImports,
     Paginacion,
     PapeleraCatalogo,
+    OrdenColumna,
   ],
   templateUrl: './catalogo-software.html',
 })
@@ -112,7 +114,7 @@ export class CatalogoSoftware implements OnInit {
   readonly despliegues = MECANISMOS_DESPLIEGUE;
   readonly etiqueta = etiquetaDe;
 
-  readonly listado = new ListadoServidor<FilaSoftware>((busqueda, pagina) => this.http.get<Pagina<FilaSoftware>>(this.api, { busqueda, pagina }));
+  readonly listado = new ListadoServidor<FilaSoftware>((busqueda, pagina, orden) => this.http.get<Pagina<FilaSoftware>>(this.api, { busqueda, pagina, orden }));
   readonly papelera = new ListadoServidor<FilaPapelera>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapelera>>(`${this.api}/papelera`, { busqueda, pagina }),
   );

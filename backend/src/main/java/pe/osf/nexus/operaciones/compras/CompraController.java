@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.operaciones.compras.Compras.Datos;
 
@@ -63,10 +64,19 @@ public class CompraController {
     public record NuevoTipoCambio(LocalDate fecha, BigDecimal compra, BigDecimal venta) {
     }
 
+    /** Columnas por las que se puede ordenar la tabla de compras (el total no convierte la moneda) */
+    private static final Map<String, String> ORDEN = Map.of(
+            "documento", "c.numero_documento",
+            "proveedor", "c.proveedor",
+            "fecha", "c.fecha_compra",
+            "total", "c.total",
+            "items", "items");
+
     @GetMapping
     @PreAuthorize("hasAuthority('operaciones.compras.ver')")
-    public Pagina<FilaCompra> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {
-        return pagina(" WHERE c.deleted_at IS NULL", "c.fecha_compra DESC, c.id DESC", busqueda, pagina);
+    public Pagina<FilaCompra> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                                     @RequestParam(required = false) String orden) {
+        return pagina(" WHERE c.deleted_at IS NULL", Orden.sql(orden, ORDEN, "c.fecha_compra DESC, c.id DESC"), busqueda, pagina);
     }
 
     @GetMapping("/papelera")
