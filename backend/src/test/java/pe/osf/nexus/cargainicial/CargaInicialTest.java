@@ -267,6 +267,32 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void laConfiguracionDelEquipoVaASuChecklistDeSeguridad() throws Exception {
+        var hojas = plantilla();
+        hojas.put("checklist_seguridad", List.of(List.of("id", "equipo_id", "bloqueo_usb", "controles_basc", "onedrive", "siga", "disco_x", "bartender",
+                "fecha_verificacion"), List.of(1, 100, "SI", "SI", "NO", "SI", "", "NO", "20/11/2023")));
+
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+
+        var checklist = bd.queryForMap("""
+                SELECT c.bloqueo_usb, c.controles_basc, c.onedrive, c.siga, c.disco_x, c.bartender, CAST(c.fecha_verificacion AS date)::text AS fecha
+                  FROM checklist_seguridad c JOIN equipos e ON e.id = c.equipo_id WHERE e.etiqueta = 'LAP-0001'
+                """);
+        assertThat(checklist).containsEntry("bloqueo_usb", true).containsEntry("controles_basc", true).containsEntry("onedrive", false)
+                .containsEntry("siga", true).containsEntry("disco_x", false).containsEntry("fecha", "2023-11-20");
+    }
+
+    @Test
+    void losTextosConservanSusSaltosDeLineaYPierdenLosEspaciosDeMas() throws Exception {
+        byte[] contenido = libro(Map.of("equipos", List.of(List.of("etiqueta", "notas_condicion"),
+                List.of("LAP-1", "  Pantalla   rota \r\nUsuario anterior:  Ana\n\n\n\nFoto: x.jpg  "))));
+
+        var hojas = PlantillaExcel.leer(new java.io.ByteArrayInputStream(contenido), List.of("equipos"));
+
+        assertThat(hojas.get("equipos").getFirst().valor("notas_condicion")).isEqualTo("Pantalla rota\nUsuario anterior: Ana\n\nFoto: x.jpg");
+    }
+
+    @Test
     void losMontosSeLeenConComaOPuntoDecimal() {
         assertThat(CargaInicial.monto("S/ 699,00")).isEqualTo("699.00");
         assertThat(CargaInicial.monto("$3.006,64")).isEqualTo("3006.64");

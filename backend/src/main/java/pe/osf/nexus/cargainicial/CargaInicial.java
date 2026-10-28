@@ -47,7 +47,7 @@ public class CargaInicial {
 
     /** Hojas en el orden de carga: cada una usa los id de las anteriores */
     public static final List<String> HOJAS = List.of("empresas", "zonas", "sedes", "empresa_sede", "cargos", "personas", "users", "areas",
-            "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "compras", "compra_items", "asignaciones", "software", "licencias",
+            "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "checklist_seguridad", "compras", "compra_items", "asignaciones", "software", "licencias",
             "equipo_software", "aplicaciones_internas");
 
     /** Más errores no ayudan: se corrigen estos y se vuelve a revisar */
@@ -90,6 +90,7 @@ public class CargaInicial {
                     List.of("fabricante_id", "tipo_activo_id"))),
             Map.entry("modelos", new Clave("modelos", List.of("nombre"), List.of("nombre"))),
             Map.entry("equipos", new Clave("equipos", List.of("etiqueta"), List.of("etiqueta"))),
+            Map.entry("checklist_seguridad", new Clave("checklist_seguridad", List.of("equipo_id"), List.of("equipo_id"))),
             Map.entry("compras", new Clave("compras", List.of("numero_documento"), List.of("numero_documento"))),
             Map.entry("compra_items", new Clave("compra_items", List.of("compra_id", "equipo_id"), List.of("compra_id", "equipo_id"))),
             Map.entry("asignaciones", new Clave("asignaciones", List.of("equipo_id", "CAST(fecha_asignacion AS date)"),
@@ -380,6 +381,20 @@ public class CargaInicial {
                     texto("mac_ethernet", 255), texto("nombre_pc", 255), texto("nombre_usuario_pc", 255), texto("dominio", 255), siNo("os_licenciado", true),
                     lista("vpn", VPN, null), accesosRemotos(), fecha("ultimo_mantenimiento", false), texto("notas_condicion", 5000),
                     texto("motivo_baja", 255), actor, actor)));
+
+            // Configuraciones del equipo (checklist de seguridad): una fila por equipo
+            cargar("checklist_seguridad", f -> {
+                Long equipo = referencia("equipo_id", "equipos", true);
+                Long existente = equipo == null ? null : buscar("SELECT id FROM checklist_seguridad WHERE equipo_id = ? LIMIT 1", equipo);
+                LocalDate verificado = fecha("fecha_verificacion", false);
+
+                return existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO checklist_seguridad (equipo_id, bloqueo_usb, controles_basc, onedrive, siga, disco_x, bartender, fecha_verificacion,
+                                                         creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, equipo, siNo("bloqueo_usb", false), siNo("controles_basc", false), siNo("onedrive", false), siNo("siga", false),
+                        siNo("disco_x", false), siNo("bartender", false), alInicioDelDia(verificado), actor, actor));
+            });
 
             // Compras y alquileres de los equipos (módulo Compra / Alquiler): la compra y sus equipos con su precio
             cargar("compras", f -> {

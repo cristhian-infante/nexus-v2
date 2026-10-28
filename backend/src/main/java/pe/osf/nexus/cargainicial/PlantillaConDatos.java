@@ -63,6 +63,9 @@ public class PlantillaConDatos {
         CONSULTAS.put("equipos", "SELECT id, etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, color, ip, mac_wifi, "
                 + "mac_ethernet, nombre_pc, nombre_usuario_pc, dominio, " + si("os_licenciado") + "os_licenciado, vpn, ultimo_mantenimiento, notas_condicion, "
                 + "motivo_baja FROM equipos WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("checklist_seguridad", "SELECT id, equipo_id, " + si("bloqueo_usb") + "bloqueo_usb, " + si("controles_basc") + "controles_basc, "
+                + si("onedrive") + "onedrive, " + si("siga") + "siga, " + si("disco_x") + "disco_x, " + si("bartender") + "bartender, "
+                + "CAST(fecha_verificacion AS date) AS fecha_verificacion FROM checklist_seguridad WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("compras", "SELECT c.id, c.numero_documento, c.tipo_compra, c.fecha_compra, c.proveedor, c.proveedor_contacto, c.proveedor_telefono, "
                 + "c.moneda, c.subtotal, c.igv, c.total, c.condiciones_garantia, (SELECT d.url FROM compra_documentos d WHERE d.compra_id = c.id "
                 + "ORDER BY d.id LIMIT 1) AS documento_url FROM compras c WHERE c.deleted_at IS NULL ORDER BY c.id");

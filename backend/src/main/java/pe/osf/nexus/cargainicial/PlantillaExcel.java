@@ -103,7 +103,11 @@ public final class PlantillaExcel {
         if (valor == null) {
             return null;
         }
-        valor = valor.trim().replaceAll("\\s+", " ");
+        // Espacios de más fuera, pero los saltos de línea se respetan (notas, observaciones, direcciones)
+        valor = valor.replace("\r\n", "\n").replace('\r', '\n').lines()
+                .map(linea -> linea.replaceAll("[\\s&&[^\\n]]+", " ").trim())
+                .collect(java.util.stream.Collectors.joining("\n"))
+                .replaceAll("\n{3,}", "\n\n").trim();
 
         return valor.isEmpty() ? null : valor;
     }
