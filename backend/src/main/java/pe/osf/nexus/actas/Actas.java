@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,9 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.ventas.CierreDeVenta;
+import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
+import pe.osf.nexus.notificaciones.Notificaciones.Correo;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -35,6 +39,11 @@ public class Actas {
     public static final String APROBADO = "APROBADO";
     public static final String RECHAZADO = "RECHAZADO";
 
+    /** type de la notificación (en la campana, como las de v1) */
+    private static final String CLASE_AVISO = "App\\Notifications\\ActaNotificacion";
+
+    private static final Map<String, String> NOMBRE_DEL_TIPO = Map.of(ENTREGA, "entrega", DEVOLUCION, "devolución", VENTA, "venta");
+
     private static final Pattern FIRMA = Pattern.compile("^data:image/(png|jpeg|jpg);base64,");
 
     /** Tope de la firma (la del lienzo pesa decenas de KB): 2 MB, como las firmas de usuarios */
@@ -48,6 +57,10 @@ public class Actas {
     private final Archivos archivos;
     private final CierreDeVenta ventas;
     private final FirmanteTi firmantes;
+    private final Notificaciones notificaciones;
+
+    @Value("${nexus.frontend-url}")
+    private String frontendUrl;
 
     /** Datos propios de un acta de devolución. */
     public record DatosDevolucion(String motivoDevolucion, String estadoFisico, List<String> accesorios, String causaAveria,
@@ -142,7 +155,39 @@ public class Actas {
             valores.add(valor);
         });
 
-        return bd.queryForObject("INSERT INTO actas (" + nombres + ") VALUES (" + marcas + ") RETURNING id", Long.class, valores.toArray());
+        long actaId = bd.queryForObject("INSERT INTO actas (" + nombres + ") VALUES (" + marcas + ") RETURNING id", Long.class, valores.toArray());
+        avisarParaFirmar(actaId, asignacionId, tipo, codigo, firmanteTi.nombre());
+
+        return actaId;
+    }
+
+    /**
+     * Avisa al beneficiario (los usuarios de su persona) que tiene un acta por firmar. También si TI
+     * se la generó a sí mismo: es una tarea pendiente, no un aviso de lo que hizo.
+     */
+    private void avisarParaFirmar(long actaId, long asignacionId, String tipo, String codigo, String generadaPor) {
+        Map<String, Object> asignacion = bd.queryForMap("""
+                SELECT a.persona_id, e.etiqueta FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id WHERE a.id = ?
+                """, asignacionId);
+        if (asignacion.get("persona_id") == null) {
+            return;
+        }
+        List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class,
+                ((Number) asignacion.get("persona_id")).longValue());
+
+        String equipo = asignacion.get("etiqueta") == null ? "" : " del equipo " + asignacion.get("etiqueta");
+        String mensaje = generadaPor + " generó el acta de " + NOMBRE_DEL_TIPO.get(tipo) + " " + codigo + equipo + ". Revísala y fírmala.";
+        String url = frontendUrl + "/inventario/actas/" + actaId;
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("tipo", "por_firmar");
+        datos.put("titulo", "Tienes un acta por firmar");
+        datos.put("mensaje", mensaje);
+        datos.put("icono", "clipboard-list");
+        datos.put("codigo", "Acta " + codigo);
+        datos.put("url", url);
+        var correo = new Correo("[Acta " + codigo + "] Tienes un acta por firmar", mensaje, null, null, "Revisar y firmar", url, null);
+
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, correo), usuarios, null);
     }
 
     // ── Firma ──────────────────────────────────────────────────────────────────
