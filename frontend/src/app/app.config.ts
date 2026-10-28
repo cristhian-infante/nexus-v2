@@ -1,10 +1,11 @@
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import localeEsPe from '@angular/common/locales/es-PE';
-import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { ApplicationConfig, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { NavigationStart, RouteReuseStrategy, Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { CONFIGURACION, ConfiguracionNexus } from './nucleo/configuracion';
+import { ConservarListados, navegacion } from './nucleo/conservar-listados';
 
 /** Fechas en español de Perú ("viernes 23 de octubre"); los números usan los mismos separadores que en-US */
 registerLocaleData(localeEsPe);
@@ -14,6 +15,17 @@ export function crearConfiguracionApp(configuracion: ConfiguracionNexus): Applic
     providers: [
       provideBrowserGlobalErrorListeners(),
       provideRouter(routes, withComponentInputBinding()),
+      // Los listados quedan tal cual al entrar a un registro y volver (data: { conservar: true })
+      { provide: RouteReuseStrategy, useClass: ConservarListados },
+      provideAppInitializer(() => {
+        const router = inject(Router);
+        router.events.subscribe((evento) => {
+          if (evento instanceof NavigationStart) {
+            navegacion.desde = router.url;
+            navegacion.disparador = evento.navigationTrigger ?? '';
+          }
+        });
+      }),
       // La sesión va en cookie (login con Microsoft en el servidor, como v1). El token CSRF que deja
       // Spring en la cookie XSRF-TOKEN se devuelve solo en el encabezado X-XSRF-TOKEN.
       provideHttpClient(withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),

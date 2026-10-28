@@ -74,9 +74,10 @@ public class EquipoController {
                                      @RequestParam(required = false) List<Long> empresaId,
                                      @RequestParam(required = false) List<Long> sedeId,
                                      @RequestParam(required = false) List<String> estado,
-                                     @RequestParam(required = false) List<String> modalidad) {
+                                     @RequestParam(required = false) List<String> modalidad,
+                                     @RequestParam(required = false) String orden) {
         return consultas.listar(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
-                nn(estado), nn(modalidad)), pagina);
+                nn(estado), nn(modalidad)), pagina, orden);
     }
 
     /** Excel con todas las filas del listado y sus filtros (como v1: equipos_{fecha}_{hora}.xlsx, hora de Lima). */

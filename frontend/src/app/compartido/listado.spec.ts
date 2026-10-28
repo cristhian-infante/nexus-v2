@@ -44,6 +44,40 @@ describe('ListadoServidor', () => {
   });
 });
 
+describe('ListadoServidor: orden', () => {
+  it('alterna ascendente, descendente y por defecto, y vuelve a la página 1', async () => {
+    const pedidos: [number, string][] = [];
+    const listado = new ListadoServidor<string>(async (_busqueda, numero, orden) => {
+      pedidos.push([numero, orden]);
+      return pagina(['x'], numero);
+    });
+    await listado.cargar(3);
+
+    listado.ordenarPor('etiqueta');
+    listado.ordenarPor('etiqueta');
+    listado.ordenarPor('etiqueta');
+    listado.ordenarPor('estado');
+    await Promise.resolve();
+
+    expect(pedidos.map(([, orden]) => orden)).toEqual(['', 'etiqueta', '-etiqueta', '', 'estado']);
+    expect(pedidos.slice(1).every(([numero]) => numero === 1)).toBe(true);
+  });
+
+  it('refrescar trae la misma página y orden sin indicador de carga', async () => {
+    const vistos: boolean[] = [];
+    const listado = new ListadoServidor<string>(async (_busqueda, numero) => {
+      vistos.push(listado.cargando());
+      return pagina(['x'], numero);
+    });
+    await listado.cargar(2);
+
+    await listado.refrescar();
+
+    expect(vistos).toEqual([true, false]);
+    expect(listado.pagina()).toBe(2);
+  });
+});
+
 describe('ErrorApi', () => {
   it('toma el primer mensaje de cada campo de un 422', () => {
     const error = ErrorApi.desde(

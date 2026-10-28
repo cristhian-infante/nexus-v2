@@ -111,11 +111,11 @@
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
-            <th hlmTh>Equipo</th>
-            <th hlmTh>Descripción</th>
-            <th hlmTh>Asignado a</th>
-            <th hlmTh>Ubicación</th>
-            <th hlmTh>Estado</th>
+            <th hlmTh nxOrden="etiqueta" [listado]="listado">Equipo</th>
+            <th hlmTh nxOrden="descripcion" [listado]="listado">Descripción</th>
+            <th hlmTh nxOrden="asignado" [listado]="listado">Asignado a</th>
+            <th hlmTh nxOrden="ubicacion" [listado]="listado">Ubicación</th>
+            <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
             <th hlmTh class="text-right">Acciones</th>
           </tr>
         </thead>

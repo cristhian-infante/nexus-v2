@@ -44,8 +44,10 @@ import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
 import { EscanerQr } from '../compartido/escaner-qr';
 import { iniciales } from '../compartido/iniciales';
+import { ListadoServidor } from '../compartido/listado';
 import { ApiService } from '../nucleo/api.service';
 import { guardarApariencia, temaOscuro } from '../nucleo/apariencia';
+import { navegacion } from '../nucleo/conservar-listados';
 import { InactividadService } from '../nucleo/inactividad';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
@@ -159,6 +161,26 @@ export class Diseno {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.menuLateral.setOpenMobile(false));
+  }
+
+  /**
+   * Se volvió a un listado conservado (ConservarListados): queda en el mismo sitio de la pantalla y
+   * sus datos se actualizan en silencio, con la misma búsqueda, filtros, página y orden. Una pantalla
+   * puede decidir qué actualizar con alVolver().
+   */
+  protected alVolverAlListado(pantalla: unknown): void {
+    const conAlVolver = pantalla as { alVolver?: () => void } & object;
+    if (typeof conAlVolver.alVolver === 'function') {
+      conAlVolver.alVolver();
+    } else {
+      Object.values(conAlVolver).filter((valor) => valor instanceof ListadoServidor).forEach((listado) => (listado as ListadoServidor<unknown>).refrescar());
+    }
+
+    const desplazamiento = navegacion.desplazamientoPendiente;
+    navegacion.desplazamientoPendiente = null;
+    if (desplazamiento !== null) {
+      requestAnimationFrame(() => window.scrollTo({ top: desplazamiento }));
+    }
   }
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */

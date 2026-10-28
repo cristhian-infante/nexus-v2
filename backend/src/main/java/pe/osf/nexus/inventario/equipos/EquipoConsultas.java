@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.tickets.EstadoTicket;
 import pe.osf.nexus.tickets.GrupoTicket;
@@ -94,7 +95,15 @@ public class EquipoConsultas {
         });
     }
 
-    public Pagina<FilaEquipo> listar(Filtros filtros, int pagina) {
+    /** Columnas por las que se puede ordenar la tabla de equipos */
+    private static final Map<String, String> ORDEN = Map.of(
+            "etiqueta", "e.etiqueta",
+            "descripcion", "CONCAT(t.nombre, ' ', f.nombre, ' ', m.nombre)",
+            "asignado", "CONCAT(actual.nombres, ' ', actual.apellidos)",
+            "ubicacion", "CONCAT(s.nombre, ' ', em.razon_social)",
+            "estado", "e.estado");
+
+    public Pagina<FilaEquipo> listar(Filtros filtros, int pagina, String orden) {
         var parametros = new MapSqlParameterSource();
         String donde = donde(filtros, parametros);
 
@@ -103,7 +112,8 @@ public class EquipoConsultas {
         int actual = Math.min(Math.max(pagina, 1), ultima);
 
         parametros.addValue("limite", POR_PAGINA).addValue("desplazamiento", (actual - 1) * POR_PAGINA);
-        List<FilaEquipo> filas = bd.query(seleccion() + DESDE + donde + " ORDER BY e.etiqueta, e.id LIMIT :limite OFFSET :desplazamiento",
+        List<FilaEquipo> filas = bd.query(seleccion() + DESDE + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "e.etiqueta, e.id")
+                        + " LIMIT :limite OFFSET :desplazamiento",
                 parametros, (r, n) -> fila(r));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);

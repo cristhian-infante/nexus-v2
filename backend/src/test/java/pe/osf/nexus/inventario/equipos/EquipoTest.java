@@ -303,4 +303,16 @@ class EquipoTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[1].tipo").value("DEVOLUCION"))
                 .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[1].estado").value("PENDIENTE"));
     }
+
+    @Test
+    void elListadoSeOrdenaPorLaColumnaPedidaEIgnoraLasQueNoExisten() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        crear(datosEquipo("S2", "AABBCCDDEE02", "")).andExpect(status().isCreated());
+
+        mvc.perform(get(API).param("orden", "-etiqueta").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0002"));
+        mvc.perform(get(API).param("orden", "etiqueta; DROP TABLE equipos").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
+    }
 }

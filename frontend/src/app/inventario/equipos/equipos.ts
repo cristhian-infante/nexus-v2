@@ -28,6 +28,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { ListadoServidor } from '../../compartido/listado';
+import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -50,7 +51,7 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr],
+  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr, OrdenColumna],
   providers: [
     provideIcons({
       lucideBox,
@@ -111,8 +112,8 @@ export class Equipos implements OnInit {
     modalidad: this.modalidades().join(','),
   }));
 
-  readonly listado: ListadoServidor<FilaEquipo> = new ListadoServidor<FilaEquipo>((busqueda, pagina) =>
-    this.http.get<Pagina<FilaEquipo>>(API, { ...this.filtros(), busqueda, pagina }),
+  readonly listado: ListadoServidor<FilaEquipo> = new ListadoServidor<FilaEquipo>((busqueda, pagina, orden) =>
+    this.http.get<Pagina<FilaEquipo>>(API, { ...this.filtros(), busqueda, pagina, orden }),
   );
 
   /** Descarga directa (GET con la sesión): el navegador guarda el archivo */
