@@ -94,6 +94,26 @@ class ActaPdfTest extends PruebaIntegracion {
     }
 
     @Test
+    void laFirmaDeTiGuardadaEnElActaNoSePierdeSiLuegoSeDesactivaLaFirmaOSeEliminaElUsuario() throws IOException {
+        var firma = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "png", firma);
+        archivos.guardar("firmas_usuarios/prueba-ti.png", firma.toByteArray());
+        long id = acta("DEVOLUCION", "ACT-2026-0003", snapshot("{\"nombre\": null}"));
+        bd.update("UPDATE actas SET firma_ti_ruta = 'firmas_usuarios/prueba-ti.png', firma_ti_nombre = 'LUIS SOTO' WHERE id = ?", id);
+        bd.update("INSERT INTO firmas_usuarios (user_id, ruta_imagen, nombre_mostrar, activo, deleted_at) VALUES (?, 'firmas_usuarios/prueba-ti.png', 'Luis', false, now())",
+                tecnico);
+        bd.update("UPDATE users SET estado = false, deleted_at = now() WHERE id = ?", tecnico);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(texto(documento)).contains("LUIS SOTO").doesNotContain("ADMINISTRADOR");
+            // Logo y firma de TI
+            assertThat(imagenes(documento.getPage(0))).isEqualTo(2);
+        } finally {
+            archivos.borrar("firmas_usuarios/prueba-ti.png");
+        }
+    }
+
+    @Test
     void laDevolucionLlevaElPrecioDeReparacionYUnaSolaPagina() throws IOException {
         long id = acta("DEVOLUCION", "ACT-2026-0002", snapshot("{\"nombre\": \"Lima\"}"));
         bd.update("UPDATE actas SET motivo_devolucion = 'AVERIA', causa_averia = 'ERROR_USUARIO', costo_reparacion = 350, moneda_reparacion = 'PEN' WHERE id = ?", id);

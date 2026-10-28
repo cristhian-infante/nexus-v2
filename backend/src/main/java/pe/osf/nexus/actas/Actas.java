@@ -47,6 +47,7 @@ public class Actas {
     private final HashActa hashes;
     private final Archivos archivos;
     private final CierreDeVenta ventas;
+    private final FirmanteTi firmantes;
 
     /** Datos propios de un acta de devolución. */
     public record DatosDevolucion(String motivoDevolucion, String estadoFisico, List<String> accesorios, String causaAveria,
@@ -122,11 +123,18 @@ public class Actas {
         datosSnapshot.putAll(extraSnapshot);
         String snapshot = json.writeValueAsString(datosSnapshot);
 
-        var nombres = new StringBuilder("asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion, snapshot_datos, observaciones_admin, creado_por, created_at, updated_at");
-        var marcas = new StringBuilder("?, ?, ?, 1, 'PENDIENTE', CAST(? AS json), ?, ?, date_trunc('second', now()), date_trunc('second', now())");
+        // La firma y el nombre de TI quedan en el acta: no cambian aunque luego se desactive la firma o el usuario
+        var firmanteTi = firmantes.de(UsuarioActual.id());
+
+        var nombres = new StringBuilder("""
+                asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion, snapshot_datos, observaciones_admin, creado_por,
+                firma_ti_ruta, firma_ti_nombre, created_at, updated_at""");
+        var marcas = new StringBuilder("?, ?, ?, 1, 'PENDIENTE', CAST(? AS json), ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())");
         var valores = new java.util.ArrayList<Object>(List.of(asignacionId, tipo, codigo, snapshot));
         valores.add(observacionesAdmin);
         valores.add(UsuarioActual.id());
+        valores.add(firmanteTi.rutaFirma());
+        valores.add(firmanteTi.nombre());
         columnas.forEach((columna, valor) -> {
             nombres.append(", ").append(columna);
             boolean esJson = columna.equals("checklist_configuracion") || columna.equals("accesorios_devueltos") || columna.equals("cronograma_venta");

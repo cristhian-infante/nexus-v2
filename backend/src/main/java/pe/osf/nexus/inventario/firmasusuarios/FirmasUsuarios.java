@@ -95,7 +95,10 @@ public class FirmasUsuarios {
             throw new ErrorDeValidacion(errores);
         }
 
-        String ruta = nueva ? guardarArchivo(imagen, datos.nombreMostrar().trim(), rutaAnterior) : rutaAnterior;
+        // La imagen anterior se borra solo si ningún acta la lleva: las actas firmadas conservan su firma
+        boolean enActas = nueva && Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM actas WHERE firma_ti_ruta = :ruta)",
+                new MapSqlParameterSource("ruta", rutaAnterior), Boolean.class));
+        String ruta = nueva ? guardarArchivo(imagen, datos.nombreMostrar().trim(), enActas ? null : rutaAnterior) : rutaAnterior;
         bd.update("""
                 UPDATE firmas_usuarios SET user_id = :usuario, ruta_imagen = :ruta, nombre_mostrar = :nombre, cargo = :cargo, email_contacto = :correo,
                        notas = :notas, activo = :activo, actualizado_por = :actor, updated_at = date_trunc('second', now())

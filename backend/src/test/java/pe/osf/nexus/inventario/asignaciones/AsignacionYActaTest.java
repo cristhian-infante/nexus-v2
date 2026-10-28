@@ -80,6 +80,8 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT checklist_configuracion::text FROM actas WHERE id = ?", String.class, acta))
                 .isEqualTo("{\"usuario_admin\":false,\"vpn\":true,\"office\":true,\"siga\":false,\"antivirus\":false}");
         assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'numero_documento' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("44556677");
+        // Quién firma por TI queda en el acta (no se busca después: la auditoría lo pide)
+        assertThat(bd.queryForObject("SELECT firma_ti_nombre FROM actas WHERE id = ?", String.class, acta)).isEqualTo("USUARIO DE PRUEBA 1");
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE acta_id = ? AND tipo_evento = 'ENTREGA'", Integer.class, acta)).isEqualTo(1);
 
         // Ana la ve en "mis actas"; TI no puede firmar por ella

@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.actas.FirmanteTi;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
@@ -30,22 +31,22 @@ import tools.jackson.databind.json.JsonMapper;
  * - ENTREGA: formato OSFC-TI-FT-04 v06 y, en la página 2, la constancia OSFC-TI-FT-05 v03.
  * - DEVOLUCION: el mismo OSFC-TI-FT-04, con los roles de las firmas al revés y sin constancia.
  * - VENTA: formato OSFC-TI-FT-06 v03 con la autorización de descuento en la página 2.
- * Firma de TI: la activa en firmas_usuarios de quien creó el acta. Firma del colaborador: la que
+ * Firma de TI: la que quedó guardada al crear el acta ({@link FirmanteTi}). Firma del colaborador: la que
  * dejó al aprobar el acta (v1 buscaba primero un tipo RECEPTOR que nunca existe).
  */
 @Component
 public class ActaPdf {
 
-    private static final Locale ES = Locale.forLanguageTag("es");
-
     private final JdbcTemplate bd;
     private final JsonMapper json;
     private final Archivos archivos;
+    private final FirmanteTi firmantes;
     private final String css;
     private final String logo;
 
-    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos) {
+    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes) {
         this.bd = bd;
+        this.firmantes = firmantes;
         this.json = json;
         this.archivos = archivos;
         this.css = new String(recurso("pdf/acta.css"), StandardCharsets.UTF_8);
@@ -71,7 +72,7 @@ public class ActaPdf {
         Map<String, Object> acta = Filas.primeraONula(bd.queryForList("""
                 SELECT tipo_documento, codigo_documento, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
                        observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, costo_reparacion, moneda_reparacion,
-                       precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, created_at
+                       precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, firma_ti_ruta, firma_ti_nombre, created_at
                   FROM actas WHERE id = ? AND deleted_at IS NULL
                 """, actaId));
         if (acta == null) {
@@ -83,29 +84,10 @@ public class ActaPdf {
         LocalDate fecha = acta.get("created_at") instanceof Timestamp creada ? creada.toLocalDateTime().toLocalDate() : LocalDate.now();
         Object cronograma = leer(acta.get("cronograma"));
 
-        Long creadoPor = acta.get("creado_por") == null ? null : ((Number) acta.get("creado_por")).longValue();
-        Map<String, Object> firmaTi = creadoPor == null ? null : Filas.primeraONula(bd.queryForList("""
-                SELECT ruta_imagen, nombre_mostrar FROM firmas_usuarios
-                 WHERE user_id = ? AND activo AND deleted_at IS NULL ORDER BY id LIMIT 1
-                """, creadoPor));
-        Map<String, Object> usuarioTi = creadoPor == null ? null : Filas.primeraONula(bd.queryForList("""
-                SELECT u.name, p.id AS persona_id, p.nombres, p.apellidos
-                  FROM users u LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
-                 WHERE u.id = ? AND u.deleted_at IS NULL
-                """, creadoPor));
-        if (usuarioTi == null) {
-            firmaTi = null;
-        }
-
-        // Nombre de TI: personas.nombres + apellidos; si no, el nombre de la firma o el del usuario
-        String nombreTi = null;
-        if (usuarioTi != null && usuarioTi.get("persona_id") != null) {
-            nombreTi = (PlantillaActa.texto(usuarioTi.get("nombres")) + " " + PlantillaActa.texto(usuarioTi.get("apellidos"))).trim().toUpperCase(ES);
-        }
-        if (nombreTi == null || nombreTi.isEmpty()) {
-            nombreTi = firmaTi != null ? firmaTi.get("nombre_mostrar").toString()
-                    : (usuarioTi == null ? "ADMINISTRADOR" : usuarioTi.get("name").toString().toUpperCase(ES));
-        }
+        // El firmante de TI quedó guardado al crear el acta; las actas anteriores a eso lo buscan hoy
+        var firmanteTi = acta.get("firma_ti_nombre") != null
+                ? new FirmanteTi.Firmante((String) acta.get("firma_ti_ruta"), acta.get("firma_ti_nombre").toString())
+                : firmantes.de(acta.get("creado_por") == null ? null : ((Number) acta.get("creado_por")).longValue());
 
         Object personaId = persona.get("id");
         String rutaFirmaReceptor = Filas.primeraONula(bd.queryForList("""
@@ -134,8 +116,8 @@ public class ActaPdf {
                 cronograma instanceof List<?> cuotas ? new ArrayList<>(cuotas) : List.of(),
                 mapa(snapshot.get("venta")),
                 logo,
-                firmaTi == null ? null : imagen(firmaTi.get("ruta_imagen").toString()),
-                nombreTi,
+                firmanteTi.rutaFirma() == null ? null : imagen(firmanteTi.rutaFirma()),
+                firmanteTi.nombre(),
                 rutaFirmaReceptor == null ? null : imagen(rutaFirmaReceptor));
     }
 
