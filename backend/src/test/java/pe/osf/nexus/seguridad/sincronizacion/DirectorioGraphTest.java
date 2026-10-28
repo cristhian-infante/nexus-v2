@@ -198,4 +198,35 @@ class DirectorioGraphTest {
         assertThat(PersonasDesdeRrhh.nombreCoincide(cuenta, "RAMIREZ", "LUCIA")).isTrue();
         assertThat(PersonasDesdeRrhh.nombreCoincide(cuenta, "TORRES CAMPOS", "LUCIA")).isFalse();
     }
+
+    @Test
+    void enviaElCorreoDesdeElBuzonRemitenteSinGuardarCopia() {
+        esperarToken();
+        servidor.expect(once(), requestTo(GRAPH + "/v1.0/users/nexus@osf.pe/sendMail"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer token-graph"))
+                .andExpect(content().json("""
+                        {"message": {"subject": "[TK-00001] Ticket asignado",
+                                     "body": {"contentType": "HTML", "content": "<p>Hola Ana,</p>"},
+                                     "toRecipients": [{"emailAddress": {"address": "ana.paz@osf.pe", "name": "Ana Paz"}}]},
+                         "saveToSentItems": false}
+                        """))
+                .andRespond(withStatus(HttpStatus.ACCEPTED));
+
+        directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", "Ana Paz", "[TK-00001] Ticket asignado", "<p>Hola Ana,</p>");
+
+        servidor.verify();
+    }
+
+    @Test
+    void sinElPermisoMailSendDaElMensajeDeMicrosoft() {
+        esperarToken();
+        servidor.expect(once(), requestTo(GRAPH + "/v1.0/users/nexus@osf.pe/sendMail"))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":{\"code\":\"ErrorAccessDenied\",\"message\":\"Access is denied.\"}}"));
+
+        assertThatThrownBy(() -> directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", null, "Asunto", "<p>x</p>"))
+                .isInstanceOf(ErrorDeSincronizacion.class)
+                .hasMessageContaining("Access is denied.");
+    }
 }

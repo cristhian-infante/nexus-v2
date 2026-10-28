@@ -31,6 +31,9 @@ import org.springframework.web.util.UriComponentsBuilder;
  * User.Read.All (y GroupMember.Read.All si se sincronizan roles). En pruebas, graph-url y token-url
  * apuntan a la API simulada (nexus-api-simulada).
  * <p>
+ * También envía los correos de Nexus ({@link #enviarCorreo}) desde un buzón de la empresa, con el
+ * permiso de aplicación Mail.Send (limitado a ese buzón con una directiva de acceso de Exchange).
+ * <p>
  * El listado de /users llega por páginas: se sigue {@code @odata.nextLink} tal cual, sin agregarle ni
  * quitarle parámetros (en v1 un arreglo de parámetros vacío borraba la consulta del nextLink, con el
  * $skiptoken, y se volvía a pedir la primera página).
@@ -172,6 +175,51 @@ public class DirectorioGraph implements DirectorioEntra {
         }
 
         return elementos;
+    }
+
+    /**
+     * Envía un correo HTML desde el buzón remitente (POST /users/{remitente}/sendMail). No guarda copia
+     * en Elementos enviados. Ante un 401 pide otro token y reintenta una vez.
+     *
+     * @throws ErrorDeSincronizacion si Microsoft lo rechaza (p. ej. falta el permiso Mail.Send)
+     */
+    public void enviarCorreo(String remitente, String para, String nombre, String asunto, String html) {
+        var destinatario = new java.util.LinkedHashMap<String, Object>();
+        destinatario.put("address", para);
+        if (nombre != null && !nombre.isBlank()) {
+            destinatario.put("name", nombre);
+        }
+        var mensaje = Map.of(
+                "message", Map.of(
+                        "subject", asunto,
+                        "body", Map.of("contentType", "HTML", "content", html),
+                        "toRecipients", List.of(Map.of("emailAddress", destinatario))),
+                "saveToSentItems", false);
+        URI url = UriComponentsBuilder.fromUriString(propiedades.graphUrl() + "/v1.0/users/{remitente}/sendMail").buildAndExpand(remitente).encode().toUri();
+
+        try {
+            publicar(url, mensaje, tokenVigente());
+        } catch (HttpClientErrorException.Unauthorized e) {
+            olvidarToken();
+            try {
+                publicar(url, mensaje, tokenVigente());
+            } catch (HttpStatusCodeException otra) {
+                throw errorDeGraph(otra);
+            }
+        } catch (HttpStatusCodeException e) {
+            throw errorDeGraph(e);
+        } catch (RestClientException e) {
+            throw new ErrorDeSincronizacion("Microsoft Graph no respondió: " + e.getMessage(), e);
+        }
+    }
+
+    private void publicar(URI url, Object cuerpo, String accessToken) {
+        http.post().uri(url)
+                .headers(h -> h.setBearerAuth(accessToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(cuerpo)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     /** GET con el token de la app: ante un 401 se pide otro token, y ante Graph saturado o caído se reintenta una vez. */

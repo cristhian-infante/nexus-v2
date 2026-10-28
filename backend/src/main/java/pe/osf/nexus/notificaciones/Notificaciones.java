@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.HtmlUtils;
+import pe.osf.nexus.seguridad.sincronizacion.DirectorioGraph;
 import pe.osf.nexus.tiemporeal.Eventos;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,7 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Notificaciones a usuarios, compatibles con las de v1 (Laravel): una fila en "notifications" con
  * el mismo type (la clase de v1), notifiable_type y data, así la campana de cualquiera de las dos
  * versiones las muestra. El correo sale después de confirmar la transacción y en otro hilo (en v1,
- * por la cola), y solo si hay servidor de correo configurado (MAIL_HOST).
+ * por la cola), solo si hay remitente (MAIL_FROM_ADDRESS): por Microsoft Graph desde ese buzón
+ * (NEXUS_CORREO_ENVIO=graph, lo normal) o por un servidor SMTP (=smtp, con MAIL_HOST).
  */
 @Service
 @Slf4j
@@ -40,11 +42,17 @@ public class Notificaciones {
     private final String nombreRemitente;
     private final Executor envios = Executors.newVirtualThreadPerTaskExecutor();
     private final Eventos eventos;
+    private final DirectorioGraph graph;
+    /** "graph" o "smtp" */
+    private final String envio;
 
-    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos,
+    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, DirectorioGraph graph,
                           @Value("${nexus.correo.remitente:}") String remitente,
-                          @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente) {
+                          @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente,
+                          @Value("${nexus.correo.envio:graph}") String envio) {
         this.bd = bd;
+        this.graph = graph;
+        this.envio = envio == null ? "graph" : envio.trim().toLowerCase(java.util.Locale.ROOT);
         this.eventos = eventos;
         this.json = json;
         this.correo = correo;
@@ -151,10 +159,23 @@ public class Notificaciones {
         }
     }
 
-    private void enviarCorreo(String email, String nombre, Correo datos) {
+    void enviarCorreo(String email, String nombre, Correo datos) {
+        if (remitente.isBlank()) {
+            log.debug("Sin remitente (MAIL_FROM_ADDRESS): no se envía \"{}\" a {}", datos.asunto(), email);
+            return;
+        }
+        if (!"smtp".equals(envio)) {
+            if (!graph.configurado()) {
+                log.debug("Sin la app de Microsoft configurada: no se envía \"{}\" a {}", datos.asunto(), email);
+                return;
+            }
+            graph.enviarCorreo(remitente, email, nombre, datos.asunto(), html(primerNombre(nombre), datos));
+            return;
+        }
+
         JavaMailSender servidor = correo.getIfAvailable();
-        if (servidor == null || remitente.isBlank()) {
-            log.debug("Sin servidor de correo (MAIL_HOST / MAIL_FROM_ADDRESS): no se envía \"{}\" a {}", datos.asunto(), email);
+        if (servidor == null) {
+            log.debug("Sin servidor de correo (MAIL_HOST): no se envía \"{}\" a {}", datos.asunto(), email);
             return;
         }
 

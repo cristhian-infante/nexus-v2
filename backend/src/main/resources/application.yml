@@ -27,6 +27,9 @@ spring:
     port: ${MAIL_PORT:25}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
 
   servlet:
     multipart:
@@ -117,8 +120,12 @@ nexus:
     # Adjuntos de tickets: el disco "uploads_privados" de v1; solo se entregan validando permisos
     privados: ${UPLOADS_PRIVADOS_PATH:${ARCHIVOS_PATH:archivos}/privado}
 
-  # Correos de las notificaciones (MAIL_* como en v1). Sin MAIL_FROM_ADDRESS no se envían.
+  # Correos de las notificaciones. Sin MAIL_FROM_ADDRESS no se envían.
+  # - graph (lo normal): por Microsoft Graph desde el buzón MAIL_FROM_ADDRESS, con la app de Entra del
+  #   login y su permiso de aplicación Mail.Send (limitado a ese buzón en Exchange). Sale con el nombre del buzón.
+  # - smtp: por el servidor MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD (MAIL_STARTTLS=true si lo pide).
   correo:
+    envio: ${NEXUS_CORREO_ENVIO:graph}
     remitente: ${MAIL_FROM_ADDRESS:}
     nombre: ${MAIL_FROM_NAME:Nexus}
 
