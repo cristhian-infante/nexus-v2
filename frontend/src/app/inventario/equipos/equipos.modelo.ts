@@ -69,7 +69,9 @@ export interface DetalleEquipo {
   } | null;
   asignacionActual: { id: number; persona: string | null; dni: string | null; desde: string } | null;
   historialDeEstados: { estadoAnterior: string | null; estadoNuevo: string; motivo: string | null; fecha: string; usuario: string | null }[];
-  historialDeAsignaciones: { id: number; persona: string | null; dni: string | null; desde: string; hasta: string | null; tipo: string | null; motivoDevolucion: string | null }[];
+  historialDeAsignaciones: { id: number; persona: string | null; dni: string | null; desde: string; hasta: string | null; tipo: string | null; motivoDevolucion: string | null;
+    actas: { id: number; codigo: string; tipo: 'ENTREGA' | 'DEVOLUCION' | 'VENTA'; estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' }[];
+  }[];
   creadoEn: string | null;
   actualizadoEn: string | null;
 }

@@ -12,6 +12,8 @@ import {
   lucideCamera,
   lucideCircuitBoard,
   lucideCpu,
+  lucideDownload,
+  lucideFileText,
   lucideHardDrive,
   lucideHash,
   lucideHeadphones,
@@ -48,6 +50,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { iniciales } from '../../compartido/iniciales';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { AdquisicionEquipo } from './adquisicion-equipo';
@@ -77,6 +80,8 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
       lucideCamera,
       lucideCircuitBoard,
       lucideCpu,
+      lucideDownload,
+      lucideFileText,
       lucideHardDrive,
       lucideHash,
       lucideHeadphones,
@@ -141,6 +146,9 @@ export class EquipoDetalle implements OnInit {
   readonly pestana = signal<Pestana>('resumen');
   protected readonly iconoDelTipo = iconoDelTipo;
   protected readonly iniciales = iniciales;
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  protected readonly tipoDeActa = { ENTREGA: 'Entrega', DEVOLUCION: 'Devolución', VENTA: 'Venta' } as const;
+  protected readonly estadoDeActa = { PENDIENTE: 'Pendiente de firma', APROBADO: 'Firmada', RECHAZADO: 'Rechazada' } as const;
 
   async ngOnInit(): Promise<void> {
     try {
@@ -156,6 +164,11 @@ export class EquipoDetalle implements OnInit {
 
   puede(accion: string): boolean {
     return this.sesion.puede(`inventario.equipos.${accion}`);
+  }
+
+  /** El PDF del acta se genera al pedirlo; el enlace lleva la base de la API (no pasa por ApiService). */
+  urlPdfActa(actaId: number): string {
+    return `${this.apiUrl}/api/inventario/actas/${actaId}/pdf`;
   }
 
   pideMotivo(estado: EstadoEquipo | null): boolean {

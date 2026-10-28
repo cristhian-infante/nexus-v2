@@ -219,6 +219,24 @@
                   @if (a.motivoDevolucion) {
                     <p class="mt-1 text-sm text-muted-foreground">"{{ a.motivoDevolucion }}"</p>
                   }
+                  @if (a.actas.length) {
+                    <div class="mt-2 flex flex-wrap gap-2">
+                      @for (acta of a.actas; track acta.id) {
+                        <span class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
+                          <ng-icon name="lucideFileText" size="13" class="text-muted-foreground" />
+                          <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/actas', acta.id]"
+                            [title]="'Ver el acta de ' + tipoDeActa[acta.tipo]">{{ acta.codigo }}</a>
+                          <span class="text-muted-foreground">· {{ tipoDeActa[acta.tipo] }} · {{ estadoDeActa[acta.estado] }}</span>
+                          @if (sesion.puede('inventario.actas.descargar-pdf')) {
+                            <a class="ml-1 inline-flex items-center gap-1 text-primary hover:underline" [href]="urlPdfActa(acta.id)" target="_blank" rel="noopener"
+                              title="Abrir el PDF del acta">
+                              <ng-icon name="lucideDownload" size="13" />PDF
+                            </a>
+                          }
+                        </span>
+                      }
+                    </div>
+                  }
                 </li>
               } @empty {
                 <li class="ml-5 text-sm text-muted-foreground">Nunca fue asignado.</li>

@@ -289,9 +289,18 @@ public class EquipoConsultas {
                 """, Map.of("equipo", equipoId));
     }
 
-    /** Asignaciones del equipo (vigente y pasadas), de la más reciente a la más antigua. */
+    /** Asignaciones del equipo (vigente y pasadas), de la más reciente a la más antigua, cada una con sus actas (entrega, devolución, venta). */
     public List<Map<String, Object>> historialDeAsignaciones(long equipoId) {
-        return bd.queryForList("""
+        var actas = new java.util.HashMap<Long, List<Map<String, Object>>>();
+        bd.queryForList("""
+                SELECT ac.id, ac.asignacion_id, ac.codigo_documento AS "codigo", ac.tipo_documento AS "tipo", ac.estado_aprobacion AS "estado"
+                  FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE a.equipo_id = :equipo AND ac.deleted_at IS NULL
+                 ORDER BY ac.created_at, ac.id
+                """, Map.of("equipo", equipoId))
+                .forEach(acta -> actas.computeIfAbsent(((Number) acta.remove("asignacion_id")).longValue(), id -> new ArrayList<>()).add(acta));
+
+        var asignaciones = bd.queryForList("""
                 SELECT a.id, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS "persona", p.numero_documento AS "dni",
                        a.fecha_asignacion AS "desde", a.fecha_devolucion AS "hasta", a.tipo_asignacion AS "tipo",
                        a.motivo_devolucion AS "motivoDevolucion"
@@ -299,5 +308,8 @@ public class EquipoConsultas {
                  WHERE a.equipo_id = :equipo AND a.deleted_at IS NULL
                  ORDER BY a.fecha_asignacion DESC, a.id DESC
                 """, Map.of("equipo", equipoId));
+        asignaciones.forEach(a -> a.put("actas", actas.getOrDefault(((Number) a.get("id")).longValue(), List.of())));
+
+        return asignaciones;
     }
 }

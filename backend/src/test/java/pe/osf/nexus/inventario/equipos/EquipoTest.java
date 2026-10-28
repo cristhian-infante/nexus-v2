@@ -278,4 +278,29 @@ class EquipoTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.compra.garantiaVigente").value(true))
                 .andExpect(jsonPath("$.ultimoMantenimiento").value("2026-01-10"));
     }
+
+    @Test
+    void elHistorialDeAsignacionesTraeLasActasDeCadaAsignacion() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        long equipo = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        long persona = bd.queryForObject("INSERT INTO personas (tipo_documento, numero_documento, nombres) VALUES ('DNI', '70382140', 'Ana') RETURNING id",
+                Long.class);
+        long anterior = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion) VALUES (?, ?, now() - interval '9 days', now() - interval '2 days')
+                RETURNING id
+                """, Long.class, equipo, persona);
+        bd.queryForObject("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now() - interval '1 day') RETURNING id",
+                Long.class, equipo, persona);
+        bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, estado_aprobacion, created_at) VALUES (?, 'ENTREGA', 'GENENT0001', 'APROBADO', now() - interval '9 days')",
+                anterior);
+        bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, estado_aprobacion, created_at) VALUES (?, 'DEVOLUCION', 'GENDEV0001', 'PENDIENTE', now())",
+                anterior);
+
+        mvc.perform(get(API + "/OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.historialDeAsignaciones[0].actas.length()").value(0))
+                .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[0].codigo").value("GENENT0001"))
+                .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[1].codigo").value("GENDEV0001"))
+                .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[1].tipo").value("DEVOLUCION"))
+                .andExpect(jsonPath("$.historialDeAsignaciones[1].actas[1].estado").value("PENDIENTE"));
+    }
 }
