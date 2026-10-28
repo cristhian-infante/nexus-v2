@@ -284,12 +284,14 @@ class CargaInicialTest extends PruebaIntegracion {
 
     @Test
     void losTextosConservanSusSaltosDeLineaYPierdenLosEspaciosDeMas() throws Exception {
-        byte[] contenido = libro(Map.of("equipos", List.of(List.of("etiqueta", "notas_condicion"),
-                List.of("LAP-1", "  Pantalla   rota \r\nUsuario anterior:  Ana\n\n\n\nFoto: x.jpg  "))));
+        byte[] contenido = libro(Map.of("equipos", List.of(List.of("etiqueta", "notas_condicion", "numero_serie"),
+                List.of("LAP-1", "  Pantalla   rota \r\nUsuario anterior:  Ana\n\n\n\nFoto: x.jpg  ", "20604093091 "))));
 
         var hojas = PlantillaExcel.leer(new java.io.ByteArrayInputStream(contenido), List.of("equipos"));
 
         assertThat(hojas.get("equipos").getFirst().valor("notas_condicion")).isEqualTo("Pantalla rota\nUsuario anterior: Ana\n\nFoto: x.jpg");
+        // El espacio duro (copiado de la web) también se quita
+        assertThat(hojas.get("equipos").getFirst().valor("numero_serie")).isEqualTo("20604093091");
     }
 
     @Test

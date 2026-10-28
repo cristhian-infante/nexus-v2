@@ -298,9 +298,7 @@ final class PlantillaActa {
         filas.forEach(this::filaDato);
         html.append("</tbody></table>");
 
-        if (lleno(d.observacionesAdmin())) {
-            html.append("<div class=\"parrafo\" style=\"font-size: 9.5pt;\"><strong>Observaciones:</strong> ").append(e(d.observacionesAdmin())).append("</div>");
-        }
+        // El formato de venta no lleva observaciones (quedan en el acta, no en el documento)
 
         // Firma del comprador y la de TI (V°B° TI en planilla, Gerencia de TI en abono)
         html.append("<table class=\"firmas\" style=\"margin-top: 14mm;\"><tbody><tr><td class=\"firma-col\"><table class=\"bloque-firma\"><tbody>")

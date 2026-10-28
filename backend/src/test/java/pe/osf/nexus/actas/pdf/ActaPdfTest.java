@@ -130,7 +130,8 @@ class ActaPdfTest extends PruebaIntegracion {
     @Test
     void laVentaLlevaElPrecioEnLetrasYLaAutorizacionDeDescuento() throws IOException {
         long id = acta("VENTA", "VEN-2026-0001", snapshot("{\"nombre\": \"Sede Central\", \"localidad\": \"Callao\"}"));
-        bd.update("UPDATE actas SET precio_venta = ?, cronograma_venta = CAST(? AS json) WHERE id = ?", new BigDecimal("1250.50"),
+        bd.update("UPDATE actas SET precio_venta = ?, observaciones_admin = 'Nota interna', cronograma_venta = CAST(? AS json) WHERE id = ?",
+                new BigDecimal("1250.50"),
                 "[{\"item\": 1, \"periodo\": \"2026-11\", \"monto\": 625.25}, {\"item\": 2, \"periodo\": \"2026-12\", \"monto\": \"625.25\"}]", id);
 
         try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
@@ -142,6 +143,8 @@ class ActaPdfTest extends PruebaIntegracion {
                     "Así mismo, el cual será descontado en planilla", "AUTORIZACIÓN DE DESCUENTO", "siguiente cronograma:", "Noviembre 2026",
                     "Diciembre 2026", "S/ 625.25", "Oceano Seafood S.A.", "20123456789", "Analista", "Callao", "5 de noviembre de 2026", "V°B° TI",
                     "ESTADO: Usado");
+            // El formato de venta no lleva observaciones
+            assertThat(texto).doesNotContain("Observaciones", "Nota interna");
         }
     }
 
