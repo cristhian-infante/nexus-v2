@@ -283,8 +283,9 @@ class SincronizacionEntraTest extends PruebaIntegracion {
 
     @Test
     void deRrhhTomaEmpresaSedeIngresoDireccionSupervisorYGerenteYCreaLaEmpresaYLaSedeSiFaltan() {
-        long persona = bd.queryForObject("INSERT INTO personas (tipo_documento, numero_documento, nombres) VALUES ('DNI', '70382140', 'Cristhian') RETURNING id",
-                Long.class);
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (tipo_documento, numero_documento, nombres, estado) VALUES ('DNI', '70382140', 'Cristhian', false) RETURNING id
+                """, Long.class);
         long cristhian = usuario("Cristhian Infante", "cristhian.infante@osf.pe", "id-ci", true);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, cristhian);
         when(rrhh.obtenerActivo("70382140")).thenReturn(Optional.of(new Trabajador("DNI", "70382140", "CRISTHIAN GUILBERTO", "INFANTE", "BURE", null,
@@ -296,12 +297,15 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         sincronizador.sincronizar(false, false);
 
         var fila = bd.queryForMap("""
-                SELECT e.razon_social, s.nombre AS sede, p.fecha_ingreso::text AS ingreso, p.direccion, p.departamento, p.supervisor_nombre, p.gerente_nombre
+                SELECT e.razon_social, s.nombre AS sede, p.fecha_ingreso::text AS ingreso, p.direccion, p.departamento, p.supervisor_nombre, p.gerente_nombre,
+                       p.estado
                   FROM personas p JOIN empresas e ON e.id = p.empresa_id JOIN sedes s ON s.id = p.sede_id WHERE p.id = ?
                 """, persona);
         assertThat(fila).containsEntry("razon_social", "OCEANO SEAFOOD S.A.").containsEntry("sede", "PLANTA PAITA").containsEntry("ingreso", "2024-11-18")
                 .containsEntry("direccion", "A.H. LUIS PAREDES MACEDA MZ. A10 LT. 11 - DISTRITO PIURA").containsEntry("departamento", "TI PAITA")
-                .containsEntry("supervisor_nombre", "MUÑOZ ALEMAN JONATHAN SEGUNDO").containsEntry("gerente_nombre", "ZAVALAGA ZAVALAGA CARLA LUCIANA");
+                .containsEntry("supervisor_nombre", "MUÑOZ ALEMAN JONATHAN SEGUNDO").containsEntry("gerente_nombre", "ZAVALAGA ZAVALAGA CARLA LUCIANA")
+                // "ACTIVO O SUBSIDIADO" es un trabajador activo
+                .containsEntry("estado", true);
 
         // La empresa y la sede no se duplican en la siguiente sincronización
         sincronizador.sincronizar(false, false);

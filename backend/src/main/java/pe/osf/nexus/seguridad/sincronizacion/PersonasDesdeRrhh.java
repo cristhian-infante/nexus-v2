@@ -118,7 +118,7 @@ public class PersonasDesdeRrhh {
                        cargo_id = COALESCE(?, cargo_id), sede_id = COALESCE(?, sede_id), departamento = COALESCE(?, departamento),
                        supervisor_documento = ?, supervisor_nombre = ?, gerente_documento = ?, gerente_nombre = ?,
                        empresa_id = COALESCE(?, empresa_id), fecha_ingreso = COALESCE(?, fecha_ingreso), direccion = COALESCE(?, direccion),
-                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                       estado = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                    AND (nombres IS DISTINCT FROM COALESCE(?, nombres) OR apellidos IS DISTINCT FROM COALESCE(?, apellidos)
                         OR tipo_documento IS DISTINCT FROM COALESCE(?, tipo_documento) OR cargo_id IS DISTINCT FROM COALESCE(?, cargo_id)
@@ -126,11 +126,11 @@ public class PersonasDesdeRrhh {
                         OR supervisor_documento IS DISTINCT FROM ? OR supervisor_nombre IS DISTINCT FROM ?
                         OR gerente_documento IS DISTINCT FROM ? OR gerente_nombre IS DISTINCT FROM ?
                         OR empresa_id IS DISTINCT FROM COALESCE(?, empresa_id) OR fecha_ingreso IS DISTINCT FROM COALESCE(?, fecha_ingreso)
-                        OR direccion IS DISTINCT FROM COALESCE(?, direccion))
+                        OR direccion IS DISTINCT FROM COALESCE(?, direccion) OR estado IS DISTINCT FROM ?)
                 """, t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente, gerenteNombre,
-                empresa, t.fechaInicioContrato(), direccion, actor, personaId,
+                empresa, t.fechaInicioContrato(), direccion, t.activo(), actor, personaId,
                 t.nombres(), apellidos, t.tipoDocumento(), cargo, sede, t.area(), supervisor, supervisorNombre, gerente, gerenteNombre,
-                empresa, t.fechaInicioContrato(), direccion) > 0;
+                empresa, t.fechaInicioContrato(), direccion, t.activo()) > 0;
     }
 
     /** RR.HH. con la clave elegida ({@link ClaveTrabajadorRrhh}); una falla de RR.HH. no detiene nada. */

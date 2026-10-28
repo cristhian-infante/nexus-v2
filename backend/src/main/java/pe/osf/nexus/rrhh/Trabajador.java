@@ -42,7 +42,8 @@ public record Trabajador(
         return ((apellidoPaterno == null ? "" : apellidoPaterno) + " " + (apellidoMaterno == null ? "" : apellidoMaterno)).trim().replaceAll("\\s+", " ");
     }
 
+    /** RR.HH. responde "ACTIVO" o "ACTIVO O SUBSIDIADO" (el subsidiado sigue siendo trabajador); sin estado = activo. */
     public boolean activo() {
-        return estado == null || "ACTIVO".equalsIgnoreCase(estado.trim());
+        return estado == null || estado.trim().toUpperCase(java.util.Locale.ROOT).startsWith("ACTIVO");
     }
 }
