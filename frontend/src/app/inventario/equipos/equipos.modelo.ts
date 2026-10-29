@@ -20,6 +20,8 @@ export interface FilaEquipo {
   asignadoA: string | null;
   asignadoDni: string | null;
   asignadoDesde: string | null;
+  /** La asignación vigente (para devolver desde el listado) */
+  asignacionId: number | null;
 }
 
 export interface AccesoRemoto {

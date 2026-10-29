@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBox,
+  lucideEllipsis,
   lucideEye,
   lucideFileSpreadsheet,
   lucideHeadphones,
@@ -15,14 +16,19 @@ import {
   lucidePencil,
   lucidePlus,
   lucidePrinter,
+  lucideRotateCcw,
   lucideRouter,
   lucideScanLine,
   lucideServer,
   lucideSmartphone,
   lucideTablet,
+  lucideTrash2,
   lucideTv,
+  lucideUndo2,
+  lucideUserPlus,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
@@ -51,10 +57,11 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr, OrdenColumna],
+  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, ImprimirEtiquetas, EscanerQr, OrdenColumna, HlmDropdownMenuImports],
   providers: [
     provideIcons({
       lucideBox,
+      lucideEllipsis,
       lucideEye,
       lucideFileSpreadsheet,
       lucideHeadphones,
@@ -65,12 +72,16 @@ const API = '/api/inventario/equipos';
       lucidePencil,
       lucidePlus,
       lucidePrinter,
+      lucideRotateCcw,
       lucideRouter,
       lucideScanLine,
       lucideServer,
       lucideSmartphone,
       lucideTablet,
+      lucideTrash2,
       lucideTv,
+      lucideUndo2,
+      lucideUserPlus,
     }),
   ],
   templateUrl: './equipos.html',
@@ -190,6 +201,35 @@ export class Equipos implements OnInit {
 
   puede(accion: string): boolean {
     return this.sesion.puede(`inventario.equipos.${accion}`);
+  }
+
+  /** Permiso de otro módulo (asignar o devolver desde el menú de la fila) */
+  puedeEn(permiso: string): boolean {
+    return this.sesion.puede(permiso);
+  }
+
+  /** Asignar: solo si está libre (disponible o reservado), como en la ficha */
+  sePuedeAsignar(equipo: FilaEquipo): boolean {
+    return !equipo.asignacionId && (equipo.estado === 'DISPONIBLE' || equipo.estado === 'RESERVADO');
+  }
+
+  async eliminar(equipo: FilaEquipo): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: `Eliminar ${equipo.etiqueta}`,
+      mensaje: 'El equipo se enviará a la papelera. Podrás restaurarlo después.',
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    try {
+      await this.http.delete(`${API}/${encodeURIComponent(equipo.etiqueta)}`);
+      avisos.exito(`Equipo ${equipo.etiqueta} eliminado.`);
+      await Promise.all([this.listado.refrescar(), this.contarPapelera()]);
+    } catch (error) {
+      avisos.error(error);
+    }
   }
 
   limpiarFiltros(): void {

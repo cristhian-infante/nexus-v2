@@ -42,7 +42,7 @@ public class EquipoConsultas {
     /** Una fila del listado de equipos. */
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
-                             LocalDateTime asignadoDesde) {
+                             LocalDateTime asignadoDesde, Long asignacionId) {
     }
 
     private static final String DESDE = """
@@ -53,7 +53,7 @@ public class EquipoConsultas {
               LEFT JOIN empresas em ON em.id = e.empresa_id
               LEFT JOIN sedes s ON s.id = e.sede_id
               LEFT JOIN LATERAL (
-                    SELECT a.fecha_asignacion, p.nombres, p.apellidos, p.numero_documento
+                    SELECT a.id, a.fecha_asignacion, p.nombres, p.apellidos, p.numero_documento
                       FROM asignaciones a JOIN personas p ON p.id = a.persona_id
                      WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
                      ORDER BY a.fecha_asignacion DESC, a.id DESC
@@ -229,7 +229,7 @@ public class EquipoConsultas {
                 SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
                        em.razon_social AS empresa, s.nombre AS sede,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
-                       actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde
+                       actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id
                 """;
     }
 
@@ -238,7 +238,8 @@ public class EquipoConsultas {
 
         return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
-                r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime());
+                r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
+                r.getObject("asignacion_id", Long.class));
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {

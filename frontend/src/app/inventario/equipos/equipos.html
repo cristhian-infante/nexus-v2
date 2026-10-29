@@ -49,12 +49,22 @@
               <td hlmTd>{{ fila.tipo ?? '—' }}</td>
               <td hlmTd>{{ fila.eliminadoEn | date: 'dd/MM/yyyy HH:mm' }}</td>
               <td hlmTd>{{ fila.eliminadoPor ?? '—' }}</td>
-              <td hlmTd class="space-x-2 text-right whitespace-nowrap">
-                @if (puede('restaurar')) {
-                  <button hlmBtn (click)="restaurar(fila)" title="Restaurar" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="sr-only">Restaurar</span></button>
-                }
-                @if (puede('eliminar-definitivo')) {
-                  <button hlmBtn (click)="eliminarDefinitivo(fila)" class="text-destructive hover:text-destructive" title="Eliminar para siempre" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar para siempre</span></button>
+              <td hlmTd class="text-right">
+                @if (puede('restaurar') || puede('eliminar-definitivo')) {
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="accionesPapelera" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #accionesPapelera>
+                    <hlm-dropdown-menu class="w-52">
+                      @if (puede('restaurar')) {
+                        <button hlmDropdownMenuItem (click)="restaurar(fila)"><ng-icon name="lucideRotateCcw" />Restaurar</button>
+                      }
+                      @if (puede('eliminar-definitivo')) {
+                        <hlm-dropdown-menu-separator />
+                        <button hlmDropdownMenuItem variant="destructive" (click)="eliminarDefinitivo(fila)"><ng-icon name="lucideTrash2" />Eliminar para siempre</button>
+                      }
+                    </hlm-dropdown-menu>
+                  </ng-template>
                 }
               </td>
             </tr>
@@ -152,13 +162,30 @@
                   {{ estados[equipo.estado].nombre }}
                 </span>
               </td>
-              <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                @if (puede('ver-detalle')) {
-                  <a hlmBtn size="icon-sm" variant="ghost" title="Ver ficha" [routerLink]="['/inventario/equipos', equipo.etiqueta]"><ng-icon name="lucideEye" /><span class="sr-only">Ver ficha</span></a>
-                }
-                @if (puede('editar')) {
-                  <a hlmBtn size="icon-sm" variant="ghost" title="Editar" [routerLink]="['/inventario/equipos', equipo.etiqueta, 'editar']"><ng-icon name="lucidePencil" /><span class="sr-only">Editar</span></a>
-                }
+              <td hlmTd class="text-right">
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + equipo.etiqueta" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    @if (puede('ver-detalle')) {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]"><ng-icon name="lucideEye" />Ver ficha</a>
+                    }
+                    @if (puede('editar')) {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta, 'editar']"><ng-icon name="lucidePencil" />Editar</a>
+                    }
+                    @if (sePuedeAsignar(equipo) && puedeEn('inventario.asignaciones.asignar')) {
+                      <a hlmDropdownMenuItem routerLink="/inventario/asignaciones/nueva" [queryParams]="{ equipo: equipo.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
+                    }
+                    @if (equipo.asignacionId && puedeEn('inventario.asignaciones.devolver')) {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', equipo.asignacionId, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+                    }
+                    @if (puede('eliminar')) {
+                      <hlm-dropdown-menu-separator />
+                      <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(equipo)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                    }
+                  </hlm-dropdown-menu>
+                </ng-template>
               </td>
             </tr>
           } @empty {
