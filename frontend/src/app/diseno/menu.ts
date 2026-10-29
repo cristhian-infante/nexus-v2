@@ -35,6 +35,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       { titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
       { titulo: 'Calidad de datos', ruta: '/inventario/calidad-datos', icono: 'lucideClipboardCheck', permiso: 'inventario.equipos.editar' },
+      { titulo: 'Mantenimientos', ruta: '/inventario/mantenimientos', icono: 'lucideWrench', permiso: 'inventario.mantenimientos.ver' },
       {
         titulo: 'Software',
         icono: 'lucidePackage',
@@ -50,6 +51,7 @@ export const MENU: GrupoMenu[] = [
         hijos: [
           { titulo: 'Mis Actas', icono: 'lucideFilePen', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
           { titulo: 'Todas las Actas', icono: 'lucideFiles', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
+          { titulo: 'Mis mantenimientos', icono: 'lucideClipboardPen', ruta: '/inventario/mantenimientos/mios', permiso: 'inventario.actas.ver' },
         ],
       },
       {

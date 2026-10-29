@@ -1,0 +1,353 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCamera, lucideCheck, lucidePrinter, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { FirmaCanvas } from '../../actas/firma-canvas';
+import { ConfirmacionService } from '../../compartido/confirmacion';
+import { CATEGORIAS_FOTO } from '../../compartido/fotos-con-categoria';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
+import { SesionService } from '../../nucleo/sesion.service';
+import {
+  API_MANTENIMIENTOS,
+  DetalleInforme,
+  ESTADOS_INFORME,
+  EvidenciaInforme,
+  OpcionesMantenimiento,
+  TIPOS_MANTENIMIENTO,
+  fueEnviado,
+  nombreDeClave,
+} from './mantenimientos.modelo';
+
+type Dialogo = 'firmar' | 'rechazar' | 'subir';
+
+/** Límite del navegador (como las evidencias del equipo): el servidor revisa el contenido */
+const MAXIMO_MB = 8;
+const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
+/**
+ * Informe de mantenimiento de un equipo: el técnico lo llena (tareas, diagnóstico, acciones, fotos)
+ * y lo envía a firma; el cliente lo firma o lo rechaza con motivo. Enviado, tiene PDF y firmas.
+ */
+@Component({
+  selector: 'nx-informe-mantenimiento',
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  providers: [provideIcons({ lucideCamera, lucideCheck, lucidePrinter, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX })],
+  templateUrl: './informe-mantenimiento.html',
+})
+export class InformeMantenimiento {
+  /** De la ruta /inventario/mantenimientos/informes/:id */
+  readonly id = input.required<string>();
+
+  private readonly http = inject(ApiService);
+  protected readonly sesion = inject(SesionService);
+  private readonly confirmacion = inject(ConfirmacionService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+
+  protected readonly estados = ESTADOS_INFORME;
+  protected readonly tipos = TIPOS_MANTENIMIENTO;
+  protected readonly categorias = CATEGORIAS_FOTO;
+  protected readonly listaCategorias = Object.entries(CATEGORIAS_FOTO);
+  protected readonly maximoMb = MAXIMO_MB;
+
+  readonly informe = signal<DetalleInforme | null>(null);
+  readonly error = signal<string | null>(null);
+  /** Catálogo de tareas y tipos */
+  readonly opciones = signal<OpcionesMantenimiento | null>(null);
+
+  // Formulario del técnico (aparte del informe: subir una foto no pisa lo que aún no se guardó)
+  readonly tipo = signal('PREVENTIVO');
+  readonly tareas = signal<Record<string, boolean>>({});
+  readonly descripcion = signal('');
+  readonly accionesRealizadas = signal('');
+  readonly repuestosUtilizados = signal('');
+  readonly proximoMantenimiento = signal('');
+
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+
+  // Diálogos
+  readonly dialogo = signal<Dialogo | null>(null);
+  readonly firma = signal<string | null>(null);
+  observaciones = '';
+  motivo = '';
+  readonly ampliada = signal<EvidenciaInforme | null>(null);
+  readonly elegidas = signal<File[]>([]);
+  categoria = 'FRONTAL';
+  notas = '';
+
+  readonly enviado = computed(() => {
+    const informe = this.informe();
+    return informe ? fueEnviado(informe.estado) : false;
+  });
+
+  /** Las tareas a mostrar: las del catálogo y las que trae el informe, con su nombre */
+  readonly listaTareas = computed(() => {
+    const catalogo = this.opciones()?.tareas ?? [];
+    const conocidas = new Set(catalogo.map((t) => t.clave));
+    const delInforme = Object.keys(this.informe()?.tareas ?? {})
+      .filter((clave) => !conocidas.has(clave))
+      .map((clave) => ({ clave, nombre: nombreDeClave(clave) }));
+
+    return [...catalogo, ...delInforme];
+  });
+
+  readonly tareasHechas = computed(() => this.listaTareas().filter((t) => this.informe()?.tareas[t.clave]));
+
+  readonly tiposDisponibles = computed(() => this.opciones()?.tipos ?? Object.entries(TIPOS_MANTENIMIENTO).map(([valor, nombre]) => ({ valor, nombre })));
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.cargar(id));
+    });
+  }
+
+  // ── Direcciones que no pasan por ApiService (llevan la base de la API a mano)
+
+  urlPdf(): string {
+    return `${this.apiUrl}${this.ruta()}/pdf`;
+  }
+
+  urlEvidencia(evidenciaId: number): string {
+    return `${this.apiUrl}${this.ruta()}/evidencias/${evidenciaId}/imagen`;
+  }
+
+  urlFirma(quien: 'tecnico' | 'cliente'): string {
+    return `${this.apiUrl}${this.ruta()}/firmas/${quien}/imagen`;
+  }
+
+  /** Une los textos que tienen valor: "Lima · OSF" */
+  unir(partes: (string | null | undefined)[]): string {
+    return partes.filter(Boolean).join(' · ');
+  }
+
+  error422(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  alternarTarea(clave: string): void {
+    this.tareas.update((tareas) => ({ ...tareas, [clave]: !tareas[clave] }));
+  }
+
+  // ── Técnico
+
+  async guardar(): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      await this.guardarFormulario();
+      avisos.exito('Informe guardado.');
+    } catch (error) {
+      this.mostrarError(error);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  async enviarAFirma(): Promise<void> {
+    const informe = this.informe()!;
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Enviar a firma',
+      mensaje: informe.cliente
+        ? `Se guardará el informe y se enviará a ${informe.cliente.nombre} para que lo revise y lo firme. Mientras tanto no podrás cambiarlo.`
+        : 'El equipo no tiene un usuario asignado: el informe quedará cerrado solo con tu firma. Ya no podrás cambiarlo.',
+      textoConfirmar: 'Enviar',
+    });
+    if (!confirmado) {
+      return;
+    }
+
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      await this.guardarFormulario();
+      const enviado = await this.http.post<DetalleInforme>(`${this.ruta()}/enviar`, {});
+      this.informe.set(enviado);
+      avisos.exito(enviado.estado === 'SIN_FIRMA' ? `Informe ${enviado.codigo ?? ''} cerrado.` : `Informe ${enviado.codigo ?? ''} enviado a firma.`);
+    } catch (error) {
+      this.mostrarError(error);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private async guardarFormulario(): Promise<void> {
+    const guardado = await this.http.put<DetalleInforme>(this.ruta(), {
+      tipo: this.tipo(),
+      tareas: this.tareas(),
+      descripcion: this.descripcion().trim(),
+      accionesRealizadas: this.accionesRealizadas().trim(),
+      repuestosUtilizados: this.repuestosUtilizados().trim(),
+      proximoMantenimiento: this.proximoMantenimiento() || null,
+    });
+    this.informe.set(guardado);
+  }
+
+  // ── Evidencias
+
+  abrirSubida(): void {
+    this.elegidas.set([]);
+    this.errores.set({});
+    this.categoria = 'FRONTAL';
+    this.notas = '';
+    this.dialogo.set('subir');
+  }
+
+  elegir(entrada: HTMLInputElement): void {
+    const archivos = Array.from(entrada.files ?? []);
+    const invalida = archivos.find((a) => (a.type && !TIPOS_FOTO.includes(a.type)) || a.size > MAXIMO_MB * 1024 * 1024);
+    if (invalida) {
+      this.errores.set({ archivo: `${invalida.name}: debe ser JPG, PNG, WEBP o HEIC de hasta ${MAXIMO_MB} MB.` });
+      this.elegidas.set([]);
+    } else {
+      this.errores.set({});
+      this.elegidas.set(archivos);
+    }
+  }
+
+  async subir(): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    let subidas = 0;
+    try {
+      for (const archivo of this.elegidas()) {
+        const datos = new FormData();
+        datos.append('archivo', archivo);
+        datos.append('categoria', this.categoria);
+        if (this.notas.trim()) {
+          datos.append('notas', this.notas.trim());
+        }
+        // Solo se actualiza el informe (las fotos); el formulario queda como está
+        this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/evidencias`, datos));
+        subidas++;
+      }
+      avisos.exito(subidas === 1 ? 'Foto subida.' : `${subidas} fotos subidas.`);
+      this.guardando.set(false);
+      this.dialogo.set(null);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  async quitarEvidencia(evidencia: EvidenciaInforme): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Quitar foto',
+      mensaje: `Se borrará la foto "${CATEGORIAS_FOTO[evidencia.categoria] ?? evidencia.categoria}" del informe.`,
+      textoConfirmar: 'Quitar',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    try {
+      this.informe.set(await this.http.delete<DetalleInforme>(`${this.ruta()}/evidencias/${evidencia.id}`));
+      avisos.exito('Foto quitada.');
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  // ── Cliente
+
+  abrir(dialogo: 'firmar' | 'rechazar'): void {
+    this.errores.set({});
+    this.firma.set(null);
+    this.observaciones = '';
+    this.motivo = '';
+    this.dialogo.set(dialogo);
+  }
+
+  cerrar(): void {
+    if (!this.guardando()) {
+      this.dialogo.set(null);
+    }
+  }
+
+  async firmar(): Promise<void> {
+    if (!this.firma()) {
+      return;
+    }
+    await this.enviarDialogo(async () => {
+      this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/firmar`, { firma: this.firma(), observaciones: this.observaciones.trim() || null }));
+      avisos.exito('Informe firmado.');
+    });
+  }
+
+  async rechazar(): Promise<void> {
+    await this.enviarDialogo(async () => {
+      this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/rechazar`, { motivo: this.motivo.trim() }));
+      avisos.exito('Informe rechazado. El técnico verá tu motivo.');
+    });
+  }
+
+  /** Envía un diálogo: los errores 422 quedan en el formulario; el resto, en un aviso */
+  private async enviarDialogo(accion: () => Promise<void>): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      await accion();
+      this.guardando.set(false);
+      this.dialogo.set(null);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private mostrarError(error: unknown): void {
+    const errorApi = ErrorApi.desde(error);
+    if (errorApi.estado === 422) {
+      this.errores.set(errorApi.errores);
+    }
+    avisos.error(errorApi);
+  }
+
+  private ruta(): string {
+    return `${API_MANTENIMIENTOS}/informes/${encodeURIComponent(this.id())}`;
+  }
+
+  private async cargar(id: string): Promise<void> {
+    this.informe.set(null);
+    this.error.set(null);
+    this.dialogo.set(null);
+    this.errores.set({});
+    try {
+      const informe = await this.http.get<DetalleInforme>(`${API_MANTENIMIENTOS}/informes/${encodeURIComponent(id)}`);
+      this.informe.set(informe);
+      this.llenarFormulario(informe);
+      // El catálogo de tareas (con sus nombres) lo puede leer cualquiera con sesión, también el cliente
+      if (!this.opciones()) {
+        this.http.get<OpcionesMantenimiento>(`${API_MANTENIMIENTOS}/opciones`).then(
+          (opciones) => this.opciones.set(opciones),
+          () => undefined,
+        );
+      }
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      this.error.set(errorApi.estado === 404 ? 'El informe no existe.' : errorApi.estado === 403 ? 'No tienes permiso para ver este informe.' : errorApi.message);
+    }
+  }
+
+  private llenarFormulario(informe: DetalleInforme): void {
+    this.tipo.set(informe.tipo);
+    this.tareas.set({ ...informe.tareas });
+    this.descripcion.set(informe.descripcion ?? '');
+    this.accionesRealizadas.set(informe.accionesRealizadas ?? '');
+    this.repuestosUtilizados.set(informe.repuestosUtilizados ?? '');
+    this.proximoMantenimiento.set(informe.proximoMantenimiento ?? '');
+  }
+}

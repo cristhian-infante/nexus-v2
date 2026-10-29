@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import pe.osf.nexus.inventario.mantenimientos.MantenimientoConsultas;
 
 /** Lo que entra y sale de la API de equipos. */
 public final class EquipoDtos {
@@ -47,6 +48,7 @@ public final class EquipoDtos {
                           String notasCondicion, List<AccesoRemoto> accesosRemotos, SoftwareInstalado sistemaOperativo,
                           List<SoftwareInstalado> aplicaciones, Especificaciones especificaciones, AsignacionActual asignacionActual,
                           List<Map<String, Object>> historialDeEstados, List<Map<String, Object>> historialDeAsignaciones,
+                          List<MantenimientoConsultas.MantenimientoDelEquipo> historialDeMantenimientos,
                           LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
     }
 

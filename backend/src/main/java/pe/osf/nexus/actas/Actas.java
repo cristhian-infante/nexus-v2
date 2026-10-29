@@ -378,7 +378,8 @@ public class Actas {
     }
 
     /** data:image/png;base64,… → bytes de una imagen PNG o JPEG de verdad */
-    private static byte[] decodificarFirma(String firmaBase64) {
+    /** La firma dibujada (data:image/png;base64,...): PNG o JPEG de hasta 2 MB. */
+    public static byte[] decodificarFirma(String firmaBase64) {
         if (firmaBase64 == null || !FIRMA.matcher(firmaBase64).find()) {
             throw new ErrorDeValidacion("firma", "La firma es obligatoria.");
         }

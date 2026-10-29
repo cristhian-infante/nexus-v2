@@ -1,0 +1,215 @@
+<div class="flex flex-col gap-4">
+  <div>
+    <a routerLink="/inventario/mantenimientos" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Mantenimientos</span></a>
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ id() ? 'Editar ' + (codigo() ?? 'programación') : 'Programar mantenimiento' }}</h1>
+    <p class="text-muted-foreground">Elige los equipos y la fecha de cada uno dentro del periodo. Se avisará a sus usuarios y al técnico.</p>
+  </div>
+
+  @if (bloqueada(); as motivo) {
+    <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
+      <p class="font-semibold">{{ motivo }}</p>
+      <a hlmBtn variant="outline" class="mt-4" [routerLink]="['/inventario/mantenimientos', id()]">Ver la programación</a>
+    </div>
+  } @else {
+    <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="guardar()">
+      <section class="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
+        <h2 class="font-semibold">Datos del mantenimiento</h2>
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombre">Nombre</label>
+          <input hlmInput id="nombre" name="nombre" maxlength="200" class="w-full" placeholder="Ej: Mantenimiento preventivo noviembre 2026" [value]="nombre()" (input)="nombre.set($any($event.target).value)" />
+          @if (error('nombre')) { <p class="text-sm text-destructive">{{ error('nombre') }}</p> }
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="tipo">Tipo</label>
+            <select id="tipo" name="tipo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" (change)="tipo.set($any($event.target).value)">
+              @for (t of tiposDisponibles(); track t.valor) {
+                <option [value]="t.valor" [selected]="t.valor === tipo()">{{ t.nombre }}</option>
+              }
+            </select>
+            @if (error('tipo')) { <p class="text-sm text-destructive">{{ error('tipo') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="tecnico">Técnico responsable</label>
+            <select id="tecnico" name="tecnico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" (change)="tecnicoId.set(+$any($event.target).value || null)">
+              <option value="" [selected]="tecnicoId() === null">Elegir...</option>
+              @for (t of opciones()?.tecnicos ?? []; track t.id) {
+                <option [value]="t.id" [selected]="t.id === tecnicoId()">{{ t.nombre }}</option>
+              }
+            </select>
+            @if (error('tecnicoId')) { <p class="text-sm text-destructive">{{ error('tecnicoId') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="inicio">Desde</label>
+            <input hlmInput id="inicio" name="inicio" type="date" class="w-full" [value]="fechaInicio()" (change)="cambiarInicio($any($event.target).value)" />
+            @if (error('fechaInicio')) { <p class="text-sm text-destructive">{{ error('fechaInicio') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="fin">Hasta</label>
+            <input hlmInput id="fin" name="fin" type="date" class="w-full" [min]="fechaInicio()" [value]="fechaFin()" (change)="cambiarFin($any($event.target).value)" />
+            @if (error('fechaFin')) { <p class="text-sm text-destructive">{{ error('fechaFin') }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
+        <h2 class="font-semibold">Mensaje para los usuarios</h2>
+        <div class="space-y-1.5">
+          <label hlmLabel for="mensaje" class="sr-only">Mensaje general</label>
+          <textarea
+            hlmTextarea
+            id="mensaje"
+            name="mensaje"
+            rows="7"
+            maxlength="2000"
+            class="w-full"
+            placeholder="Ej: Durante el mantenimiento el equipo no estará disponible por unas 2 horas. Por favor guarda tu trabajo y deja el equipo encendido."
+            [value]="mensaje()"
+            (input)="mensaje.set($any($event.target).value)"
+          ></textarea>
+          <p class="text-xs text-muted-foreground">Se enviará a cada usuario que tenga uno de los equipos, junto con la fecha de su equipo.</p>
+          @if (error('mensaje')) { <p class="text-sm text-destructive">{{ error('mensaje') }}</p> }
+        </div>
+      </section>
+
+      <!-- Buscador de equipos -->
+      <section class="space-y-3 rounded-xl border bg-card p-4 shadow-xs lg:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-semibold">Buscar equipos</h2>
+          <button hlmBtn type="button" size="sm" variant="outline" [disabled]="porAgregar().length === 0" (click)="agregarTodos()">
+            <ng-icon name="lucideListPlus" />Agregar los {{ porAgregar().length }} resultados de esta página
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input hlmInput class="w-full max-w-sm" placeholder="Etiqueta, serie, persona o DNI..." [value]="buscador.busqueda()" (input)="buscador.buscar($any($event.target).value)" />
+          <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Sede" (change)="filtrar('sedeId', $any($event.target).value)">
+            <option value="" [selected]="sedeId() === ''">Todas las sedes</option>
+            @for (s of opcionesEquipo()?.sedes ?? []; track s.id) {
+              <option [value]="s.id" [selected]="sedeId() === '' + s.id">{{ s.nombre }}</option>
+            }
+          </select>
+          <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Empresa" (change)="filtrar('empresaId', $any($event.target).value)">
+            <option value="" [selected]="empresaId() === ''">Todas las empresas</option>
+            @for (e of opcionesEquipo()?.empresas ?? []; track e.id) {
+              <option [value]="e.id" [selected]="empresaId() === '' + e.id">{{ e.nombre }}</option>
+            }
+          </select>
+          <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Tipo de activo" (change)="filtrar('tipoActivoId', $any($event.target).value)">
+            <option value="" [selected]="tipoActivoId() === ''">Todos los tipos</option>
+            @for (t of opcionesEquipo()?.tiposActivo ?? []; track t.id) {
+              <option [value]="t.id" [selected]="tipoActivoId() === '' + t.id">{{ t.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Equipo</th>
+                <th hlmTh>Descripción</th>
+                <th hlmTh>Asignado a</th>
+                <th hlmTh>Sede</th>
+                <th hlmTh class="text-right"></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (e of buscador.filas(); track e.id) {
+                <tr hlmTr>
+                  <td hlmTd class="font-mono font-semibold">{{ e.etiqueta }}</td>
+                  <td hlmTd>
+                    <div>{{ [e.fabricante, e.modelo].join(' ').trim() || '—' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ e.tipoActivo ?? '' }}</div>
+                  </td>
+                  <td hlmTd>{{ e.asignadoA ?? '—' }}</td>
+                  <td hlmTd>
+                    <div>{{ e.sede ?? '—' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ e.empresa ?? '' }}</div>
+                  </td>
+                  <td hlmTd class="text-right">
+                    @if (idsElegidos().has(e.id)) {
+                      <span class="text-xs text-muted-foreground">Agregado</span>
+                    } @else {
+                      <button hlmBtn type="button" size="sm" variant="outline" (click)="agregar(e)"><ng-icon name="lucidePlus" />Agregar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd colspan="5" class="py-6 text-center text-muted-foreground" [attr.aria-busy]="buscador.cargando()">{{ buscador.cargando() || cargando() ? 'Cargando...' : 'No se encontraron equipos.' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <nx-paginacion [pagina]="buscador.pagina()" [ultimaPagina]="buscador.ultimaPagina()" [total]="buscador.total()" (cambiar)="buscador.irA($event)" />
+      </section>
+
+      <!-- Equipos elegidos -->
+      <section class="space-y-3 rounded-xl border bg-card p-4 shadow-xs lg:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-semibold">Equipos del mantenimiento <span class="text-muted-foreground tabular-nums">({{ elegidos().length }})</span></h2>
+          @if (elegidos().length > 0) {
+            <button hlmBtn type="button" size="sm" variant="ghost" class="text-destructive" (click)="quitarTodos()">Quitar todos</button>
+          }
+        </div>
+        @if (error('equipos')) { <p class="text-sm text-destructive">{{ error('equipos') }}</p> }
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Equipo</th>
+                <th hlmTh>Persona</th>
+                <th hlmTh>Sede</th>
+                <th hlmTh>Fecha</th>
+                <th hlmTh class="text-right"></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (e of elegidos(); track e.equipoId; let i = $index) {
+                <tr hlmTr>
+                  <td hlmTd>
+                    <div class="font-mono font-semibold">{{ e.etiqueta }}</div>
+                    <div class="text-xs text-muted-foreground">{{ e.descripcion ?? '' }}</div>
+                    @if (error('equipos.' + i + '.equipoId')) { <p class="text-xs text-destructive">{{ error('equipos.' + i + '.equipoId') }}</p> }
+                  </td>
+                  <td hlmTd>{{ e.persona ?? 'Sin asignar' }}</td>
+                  <td hlmTd>{{ e.sede ?? '—' }}</td>
+                  <td hlmTd>
+                    <input
+                      hlmInput
+                      type="date"
+                      class="w-40"
+                      [attr.aria-label]="'Fecha de ' + e.etiqueta"
+                      [min]="fechaInicio()"
+                      [max]="fechaFin()"
+                      [disabled]="e.bloqueado"
+                      [value]="e.fecha"
+                      (change)="cambiarFecha(i, $any($event.target).value)"
+                    />
+                    @if (error('equipos.' + i + '.fecha')) { <p class="text-xs text-destructive">{{ error('equipos.' + i + '.fecha') }}</p> }
+                  </td>
+                  <td hlmTd class="text-right">
+                    @if (e.bloqueado && e.estado) {
+                      <span class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estadosInforme[e.estado].clase" title="Ya tiene informe enviado: no se puede quitar">{{ estadosInforme[e.estado].nombre }}</span>
+                    } @else {
+                      <button hlmBtn type="button" size="icon-sm" variant="ghost" class="text-destructive" [attr.aria-label]="'Quitar ' + e.etiqueta" title="Quitar" (click)="quitar(i)"><ng-icon name="lucideX" /></button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd colspan="5" class="py-6 text-center text-muted-foreground">Busca y agrega los equipos que recibirán mantenimiento.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+        <a hlmBtn variant="outline" [routerLink]="id() ? ['/inventario/mantenimientos', id()] : '/inventario/mantenimientos'">Cancelar</a>
+        <button hlmBtn type="submit" [disabled]="guardando() || cargando()">{{ guardando() ? 'Guardando...' : id() ? 'Guardar cambios' : 'Programar mantenimiento' }}</button>
+      </div>
+    </form>
+  }
+</div>

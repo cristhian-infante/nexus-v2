@@ -16,6 +16,7 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
+import pe.osf.nexus.inventario.mantenimientos.MantenimientoConsultas;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.catalogos.Fabricante;
 import pe.osf.nexus.inventario.catalogos.FabricanteRepository;
@@ -68,6 +69,7 @@ public class EquipoService {
     private final AsignacionLicencias licencias;
     private final Papelera papelera;
     private final JdbcTemplate bd;
+    private final MantenimientoConsultas mantenimientos;
 
     // ── Lectura ────────────────────────────────────────────────────────────────
 
@@ -440,7 +442,8 @@ public class EquipoService {
                 e.getNumeroSerie(), e.getColor(), e.getIp(), e.getMacWifi(), e.getMacEthernet(), e.getNombrePc(), e.getNombreUsuarioPc(),
                 e.getDominio(), e.isOsLicenciado(), e.getVpn(), e.getUltimoMantenimiento(), e.getNotasCondicion(),
                 e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
-                consultas.historialDeEstados(e.getId()), asignaciones, e.getCreadoEn(), e.getActualizadoEn());
+                consultas.historialDeEstados(e.getId()), asignaciones,
+                mantenimientos.deEquipo(e.getId()), e.getCreadoEn(), e.getActualizadoEn());
     }
 
     private static SoftwareInstalado softwareInstalado(Software s) {

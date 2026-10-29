@@ -71,6 +71,44 @@ const migradas: Routes = [
     title: 'Devolver equipo · Nexus',
   },
   {
+    path: 'inventario/mantenimientos',
+    loadComponent: () => import('./inventario/mantenimientos/mantenimientos').then((m) => m.Mantenimientos),
+    canActivate: [conPermiso],
+    data: { conservar: true, permiso: 'inventario.mantenimientos.ver' },
+    title: 'Mantenimientos · Nexus',
+  },
+  {
+    path: 'inventario/mantenimientos/mios',
+    loadComponent: () => import('./inventario/mantenimientos/mis-mantenimientos').then((m) => m.MisMantenimientos),
+    data: { conservar: true },
+    title: 'Mis mantenimientos · Nexus',
+  },
+  {
+    path: 'inventario/mantenimientos/nueva',
+    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-formulario').then((m) => m.MantenimientoFormulario),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.mantenimientos.programar' },
+    title: 'Programar mantenimiento · Nexus',
+  },
+  {
+    path: 'inventario/mantenimientos/informes/:id',
+    loadComponent: () => import('./inventario/mantenimientos/informe-mantenimiento').then((m) => m.InformeMantenimiento),
+    title: 'Informe de mantenimiento · Nexus',
+  },
+  {
+    // Sin guardia: también lo abre el técnico de la programación (sin el permiso "ver"); el backend decide
+    path: 'inventario/mantenimientos/:id',
+    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-detalle').then((m) => m.MantenimientoDetalle),
+    title: 'Mantenimiento · Nexus',
+  },
+  {
+    path: 'inventario/mantenimientos/:id/editar',
+    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-formulario').then((m) => m.MantenimientoFormulario),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.mantenimientos.programar' },
+    title: 'Editar mantenimiento · Nexus',
+  },
+  {
     path: 'operaciones/compras',
     loadComponent: () => import('./operaciones/compras/compras').then((m) => m.Compras),
     canActivate: [conPermiso],

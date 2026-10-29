@@ -60,6 +60,7 @@ import { ImprimirEtiquetas } from './imprimir-etiquetas';
 import { SoporteEquipo } from './soporte-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
+import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
 
 type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'historial';
 
@@ -148,6 +149,8 @@ export class EquipoDetalle implements OnInit {
   protected readonly iniciales = iniciales;
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
   protected readonly tipoDeActa = { ENTREGA: 'Entrega', DEVOLUCION: 'Devolución', VENTA: 'Venta' } as const;
+  protected readonly tiposDeMantenimiento = TIPOS_MANTENIMIENTO;
+  protected readonly estadosDeMantenimiento = ESTADOS_INFORME;
   protected readonly estadoDeActa = { PENDIENTE: 'Pendiente de firma', APROBADO: 'Firmada', RECHAZADO: 'Rechazada' } as const;
 
   async ngOnInit(): Promise<void> {

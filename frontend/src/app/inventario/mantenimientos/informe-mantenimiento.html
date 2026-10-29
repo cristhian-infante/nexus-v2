@@ -1,0 +1,443 @@
+@if (error(); as mensaje) {
+  <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
+    <p class="font-semibold">{{ mensaje }}</p>
+    <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/mantenimientos/mios">Ir a mis mantenimientos</a>
+  </div>
+} @else if (informe(); as i) {
+  <a
+    [routerLink]="i.puedeFirmar || !sesion.puede('inventario.mantenimientos.ver') ? '/inventario/mantenimientos/mios' : ['/inventario/mantenimientos', i.programacionId]"
+    class="mb-4 inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"
+  >
+    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+    <span>{{ i.puedeFirmar || !sesion.puede('inventario.mantenimientos.ver') ? 'Mis mantenimientos' : i.programacion }}</span>
+  </a>
+
+  <div class="flex flex-col gap-6">
+    <!-- Cabecera -->
+    <div class="rounded-2xl border bg-card p-5 shadow-xs md:p-6">
+      <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div class="flex min-w-0 items-start gap-4">
+          <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><ng-icon name="lucideWrench" size="26" /></span>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold tracking-wider text-primary uppercase">Informe de mantenimiento {{ (tipos[i.tipo] ?? i.tipo).toLowerCase() }}</p>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="font-mono text-xl font-bold tracking-tight md:text-2xl">{{ i.codigo ?? i.equipo.etiqueta }}</h1>
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[i.estado].clase">{{ estados[i.estado].nombre }}</span>
+            </div>
+            <p class="mt-0.5 text-sm text-muted-foreground">{{ i.programacion }}</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          @if (enviado()) {
+            <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />Imprimir / PDF</a>
+          }
+          @if (i.puedeFirmar) {
+            <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
+              <ng-icon name="lucideX" />Rechazar
+            </button>
+            <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('firmar')"><ng-icon name="lucideSignature" />Firmar</button>
+          }
+        </div>
+      </div>
+
+      <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt class="text-xs text-muted-foreground">Equipo</dt>
+          <dd>
+            @if (sesion.puede('inventario.equipos.ver-detalle')) {
+              <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', i.equipo.etiqueta]">{{ i.equipo.etiqueta }}</a>
+            } @else {
+              <span class="font-mono font-semibold">{{ i.equipo.etiqueta }}</span>
+            }
+          </dd>
+          <dd class="text-xs text-muted-foreground">{{ i.equipo.descripcion ?? '' }}</dd>
+          @if (i.equipo.numeroSerie) {
+            <dd class="font-mono text-xs text-muted-foreground">SN: {{ i.equipo.numeroSerie }}</dd>
+          }
+          @if (i.equipo.sede || i.equipo.empresa) {
+            <dd class="text-xs text-muted-foreground">{{ unir([i.equipo.sede, i.equipo.empresa]) }}</dd>
+          }
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">Cliente</dt>
+          @if (i.cliente; as c) {
+            <dd class="font-medium">{{ c.nombre }}</dd>
+            <dd class="text-xs text-muted-foreground">{{ unir([c.dni, c.cargo]) }}</dd>
+          } @else {
+            <dd class="text-muted-foreground">Sin usuario asignado</dd>
+          }
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">Técnico</dt>
+          <dd class="font-medium">{{ i.tecnico ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">Fechas</dt>
+          <dd>Programado: {{ i.fechaProgramada | date: 'dd/MM/yyyy' }}</dd>
+          @if (i.fechaMantenimiento) {
+            <dd>Realizado: {{ i.fechaMantenimiento | date: 'dd/MM/yyyy' }}</dd>
+          }
+          @if (i.enviadoEn) {
+            <dd class="text-xs text-muted-foreground">Enviado el {{ i.enviadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+          @if (i.firmadoEn) {
+            <dd class="text-xs text-muted-foreground">Firmado el {{ i.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+        </div>
+      </dl>
+    </div>
+
+    @if (i.estado === 'RECHAZADO' && i.motivoRechazo) {
+      <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+        <p class="font-semibold">El cliente rechazó el informe</p>
+        <p class="mt-0.5 whitespace-pre-line">{{ i.motivoRechazo }}</p>
+        @if (i.puedeEditar) {
+          <p class="mt-1 text-xs">Corrige lo que haga falta y vuelve a enviarlo a firma.</p>
+        }
+      </div>
+    }
+    @if (i.puedeFirmar) {
+      <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <strong>Revisa el informe del mantenimiento de tu equipo.</strong> Si estás conforme, fírmalo; si algo no está bien, recházalo indicando el motivo.
+      </div>
+    }
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <div class="space-y-6 lg:col-span-2">
+        @if (i.puedeEditar) {
+          <!-- Formulario del técnico -->
+          <section class="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+            <h2 class="font-semibold">Informe</h2>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="space-y-1.5">
+                <label hlmLabel for="tipo">Tipo de mantenimiento</label>
+                <select id="tipo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" (change)="tipo.set($any($event.target).value)">
+                  @for (t of tiposDisponibles(); track t.valor) {
+                    <option [value]="t.valor" [selected]="t.valor === tipo()">{{ t.nombre }}</option>
+                  }
+                </select>
+                @if (error422('tipo')) { <p class="text-sm text-destructive">{{ error422('tipo') }}</p> }
+              </div>
+              <div class="space-y-1.5">
+                <label hlmLabel for="proximo">Próximo mantenimiento (opcional)</label>
+                <input hlmInput id="proximo" type="date" class="w-full" [value]="proximoMantenimiento()" (change)="proximoMantenimiento.set($any($event.target).value)" />
+                @if (error422('proximoMantenimiento')) { <p class="text-sm text-destructive">{{ error422('proximoMantenimiento') }}</p> }
+              </div>
+            </div>
+
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium">Tareas realizadas</legend>
+              @if (listaTareas().length === 0) {
+                <p class="text-sm text-muted-foreground">No hay tareas en el catálogo.</p>
+              } @else {
+                <div class="grid gap-2 sm:grid-cols-2">
+                  @for (t of listaTareas(); track t.clave) {
+                    <label class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted/50">
+                      <input type="checkbox" class="size-4 accent-primary" [checked]="!!tareas()[t.clave]" [disabled]="guardando()" (change)="alternarTarea(t.clave)" />
+                      {{ t.nombre }}
+                    </label>
+                  }
+                </div>
+              }
+              @if (error422('tareas')) { <p class="text-sm text-destructive">{{ error422('tareas') }}</p> }
+            </fieldset>
+
+            <div class="space-y-1.5">
+              <label hlmLabel for="descripcion">Diagnóstico</label>
+              <textarea hlmTextarea id="descripcion" rows="4" maxlength="4000" class="w-full" placeholder="Estado en que se encontró el equipo, fallas detectadas..." [value]="descripcion()" (input)="descripcion.set($any($event.target).value)"></textarea>
+              @if (error422('descripcion')) { <p class="text-sm text-destructive">{{ error422('descripcion') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="acciones">Acciones realizadas</label>
+              <textarea hlmTextarea id="acciones" rows="4" maxlength="4000" class="w-full" placeholder="Qué se hizo en el equipo..." [value]="accionesRealizadas()" (input)="accionesRealizadas.set($any($event.target).value)"></textarea>
+              @if (error422('accionesRealizadas')) { <p class="text-sm text-destructive">{{ error422('accionesRealizadas') }}</p> }
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="repuestos">Repuestos utilizados (opcional)</label>
+              <textarea hlmTextarea id="repuestos" rows="2" maxlength="2000" class="w-full" placeholder="Ej: Pasta térmica, batería nueva..." [value]="repuestosUtilizados()" (input)="repuestosUtilizados.set($any($event.target).value)"></textarea>
+              @if (error422('repuestosUtilizados')) { <p class="text-sm text-destructive">{{ error422('repuestosUtilizados') }}</p> }
+            </div>
+            @if (!i.cliente) {
+              <p class="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                El equipo no tiene un usuario asignado: al enviarlo, el informe quedará cerrado solo con la firma del técnico.
+              </p>
+            }
+          </section>
+        } @else {
+          <!-- Solo lectura -->
+          <section class="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+            <h2 class="font-semibold">Informe</h2>
+            <div>
+              <h3 class="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Tareas realizadas</h3>
+              @if (tareasHechas().length === 0) {
+                <p class="text-sm text-muted-foreground">Sin tareas marcadas.</p>
+              } @else {
+                <ul class="grid gap-1.5 sm:grid-cols-2">
+                  @for (t of tareasHechas(); track t.clave) {
+                    <li class="flex items-center gap-2 text-sm"><ng-icon name="lucideCheck" size="15" class="text-emerald-600" />{{ t.nombre }}</li>
+                  }
+                </ul>
+              }
+            </div>
+            <div>
+              <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Diagnóstico</h3>
+              <p class="text-sm whitespace-pre-line">{{ i.descripcion || '—' }}</p>
+            </div>
+            <div>
+              <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Acciones realizadas</h3>
+              <p class="text-sm whitespace-pre-line">{{ i.accionesRealizadas || '—' }}</p>
+            </div>
+            @if (i.repuestosUtilizados) {
+              <div>
+                <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Repuestos utilizados</h3>
+                <p class="text-sm whitespace-pre-line">{{ i.repuestosUtilizados }}</p>
+              </div>
+            }
+            @if (i.proximoMantenimiento) {
+              <div>
+                <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Próximo mantenimiento</h3>
+                <p class="text-sm">{{ i.proximoMantenimiento | date: 'dd/MM/yyyy' }}</p>
+              </div>
+            }
+            @if (i.observacionesCliente) {
+              <div>
+                <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Observaciones del cliente</h3>
+                <p class="text-sm whitespace-pre-line">{{ i.observacionesCliente }}</p>
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      <div class="space-y-6">
+        <!-- Evidencias -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5">
+            <h2 class="text-sm font-semibold">Evidencias fotográficas</h2>
+            <span class="ml-auto text-xs text-muted-foreground">{{ i.evidencias.length }}</span>
+            @if (i.puedeEditar) {
+              <button hlmBtn size="sm" variant="outline" class="h-7" (click)="abrirSubida()"><ng-icon name="lucideCamera" />Agregar</button>
+            }
+          </div>
+          <div class="p-4">
+            @if (i.evidencias.length === 0) {
+              <p class="py-2 text-center text-xs text-muted-foreground">Sin evidencias</p>
+            } @else {
+              <div class="grid grid-cols-2 gap-2">
+                @for (ev of i.evidencias; track ev.id) {
+                  <figure class="group relative overflow-hidden rounded-md border bg-muted">
+                    <button type="button" class="block aspect-square w-full hover:ring-2 hover:ring-primary" (click)="ampliada.set(ev)">
+                      <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
+                    </button>
+                    <figcaption class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-[10px] font-medium text-white">
+                      {{ categorias[ev.categoria] ?? ev.categoria }}
+                      @if (ev.notas) {
+                        <span class="block truncate font-normal opacity-90">{{ ev.notas }}</span>
+                      }
+                    </figcaption>
+                    @if (i.puedeEditar) {
+                      <button
+                        type="button"
+                        class="absolute top-1 right-1 rounded bg-background/90 px-1.5 text-xs text-destructive opacity-0 shadow group-hover:opacity-100 focus:opacity-100"
+                        (click)="quitarEvidencia(ev)"
+                      >
+                        Quitar
+                      </button>
+                    }
+                  </figure>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Firmas -->
+        @if (enviado()) {
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold">Firmas</h2>
+            </div>
+            <div class="space-y-2 p-4">
+              @if (i.firmaTecnico) {
+                <div class="rounded-md border p-2">
+                  <!-- Fondo blanco siempre: la firma es tinta negra -->
+                  <div class="flex items-center justify-center rounded bg-white p-2"><img [src]="urlFirma('tecnico')" alt="Firma del técnico" class="h-20 w-full object-contain" /></div>
+                  <div class="mt-2 border-t pt-2">
+                    <p class="truncate text-xs font-semibold">{{ i.tecnico ?? '—' }}</p>
+                    <p class="text-[11px] text-muted-foreground">Técnico{{ i.enviadoEn ? ' · ' + (i.enviadoEn | date: 'dd/MM/yyyy HH:mm') : '' }}</p>
+                  </div>
+                </div>
+              }
+              @if (i.firmaCliente) {
+                <div class="rounded-md border p-2">
+                  <div class="flex items-center justify-center rounded bg-white p-2"><img [src]="urlFirma('cliente')" alt="Firma del cliente" class="h-20 w-full object-contain" /></div>
+                  <div class="mt-2 border-t pt-2">
+                    <p class="truncate text-xs font-semibold">{{ i.cliente?.nombre ?? '—' }}</p>
+                    <p class="text-[11px] text-muted-foreground">Cliente{{ i.firmadoEn ? ' · ' + (i.firmadoEn | date: 'dd/MM/yyyy HH:mm') : '' }}</p>
+                  </div>
+                </div>
+              }
+              @if (!i.firmaTecnico && !i.firmaCliente) {
+                <p class="py-2 text-center text-xs text-muted-foreground">Aún no hay firmas registradas</p>
+              } @else if (i.estado === 'POR_FIRMAR') {
+                <p class="text-center text-xs text-muted-foreground">Esperando la firma del cliente</p>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+
+    @if (i.puedeEditar) {
+      <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <button hlmBtn variant="outline" [disabled]="guardando()" (click)="guardar()"><ng-icon name="lucideSave" />{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+        <button hlmBtn [disabled]="guardando()" (click)="enviarAFirma()"><ng-icon name="lucideSend" />{{ i.cliente ? 'Enviar a firma' : 'Enviar y cerrar' }}</button>
+      </div>
+    }
+  </div>
+
+  <!-- Foto ampliada -->
+  <hlm-dialog [state]="ampliada() ? 'open' : 'closed'" (closed)="ampliada.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-3xl">
+      @if (ampliada(); as ev) {
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>{{ categorias[ev.categoria] ?? ev.categoria }}</h3>
+        </hlm-dialog-header>
+        <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" class="max-h-[70vh] w-full rounded-md object-contain" />
+        @if (ev.notas) {
+          <p class="text-sm">{{ ev.notas }}</p>
+        }
+      }
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Subir fotos -->
+  <hlm-dialog [state]="dialogo() === 'subir' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="subir()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Agregar fotos al informe</h3>
+          <p hlmDialogDescription>JPG, PNG, WEBP o HEIC de hasta {{ maximoMb }} MB.</p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="categoria">Categoría</label>
+          <select id="categoria" name="categoria" class="h-9 w-full rounded-md border bg-background px-2 text-sm" (change)="categoria = $any($event.target).value">
+            @for (c of listaCategorias; track c[0]) {
+              <option [value]="c[0]" [selected]="c[0] === categoria">{{ c[1] }}</option>
+            }
+          </select>
+          @if (error422('categoria')) { <p class="text-sm text-destructive">{{ error422('categoria') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="fotos">Fotos</label>
+          <input id="fotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block w-full text-sm" (change)="elegir($any($event.target))" />
+          @if (error422('archivo')) { <p class="text-sm text-destructive">{{ error422('archivo') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="notas">Nota (opcional)</label>
+          <textarea hlmTextarea id="notas" name="notas" rows="2" maxlength="500" class="w-full" [(ngModel)]="notas"></textarea>
+          @if (error422('notas')) { <p class="text-sm text-destructive">{{ error422('notas') }}</p> }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="elegidas().length === 0 || guardando()">
+            {{ guardando() ? 'Subiendo...' : elegidas().length > 1 ? 'Subir ' + elegidas().length + ' fotos' : 'Subir foto' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Firmar -->
+  <hlm-dialog [state]="dialogo() === 'firmar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <form class="space-y-4" (ngSubmit)="firmar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Firmar informe</h3>
+          <p hlmDialogDescription>
+            Firma el informe <strong>{{ i.codigo }}</strong> para confirmar que se realizó el mantenimiento de tu equipo <strong>{{ i.equipo.etiqueta }}</strong>.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="observaciones">Observaciones (opcional)</label>
+          <textarea
+            hlmTextarea
+            id="observaciones"
+            name="observaciones"
+            rows="3"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: Conforme, el equipo funciona correctamente..."
+            [disabled]="guardando()"
+            [(ngModel)]="observaciones"
+          ></textarea>
+          @if (error422('observaciones')) { <p class="text-sm text-destructive">{{ error422('observaciones') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <span hlmLabel>Tu firma</span>
+          <nx-firma-canvas [deshabilitado]="guardando()" (cambio)="firma.set($event)" />
+          @if (!firma()) {
+            <p class="text-xs text-muted-foreground">Necesitas firmar para poder aprobar el informe.</p>
+          }
+          @if (error422('firma')) { <p class="text-sm text-destructive">{{ error422('firma') }}</p> }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando() || !firma()">
+            {{ guardando() ? 'Firmando...' : 'Firmar informe' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Rechazar -->
+  <hlm-dialog [state]="dialogo() === 'rechazar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+      <form class="space-y-4" (ngSubmit)="rechazar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle class="text-red-600">Rechazar informe</h3>
+          <p hlmDialogDescription>
+            Indica por qué rechazas el informe <strong>{{ i.codigo }}</strong>. El técnico lo verá para corregirlo y volver a enviarlo.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-rechazo">Motivo del rechazo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-rechazo"
+            name="motivo"
+            rows="5"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: El equipo sigue calentándose, no se cambió la batería..."
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          <p class="text-xs text-muted-foreground">Mínimo 10 caracteres ({{ motivo.trim().length }}/1000).</p>
+          @if (error422('motivo')) { <p class="text-sm text-destructive">{{ error422('motivo') }}</p> }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
+            {{ guardando() ? 'Rechazando...' : 'Rechazar informe' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+} @else {
+  <div class="space-y-4">
+    <div class="h-40 animate-pulse rounded-2xl bg-muted"></div>
+    <div class="h-72 animate-pulse rounded-xl bg-muted"></div>
+  </div>
+}

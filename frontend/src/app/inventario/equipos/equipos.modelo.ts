@@ -74,6 +74,16 @@ export interface DetalleEquipo {
   historialDeAsignaciones: { id: number; persona: string | null; dni: string | null; desde: string; hasta: string | null; tipo: string | null; motivoDevolucion: string | null;
     actas: { id: number; codigo: string; tipo: 'ENTREGA' | 'DEVOLUCION' | 'VENTA'; estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' }[];
   }[];
+  /** Informes de mantenimiento del equipo, del más reciente al más antiguo */
+  historialDeMantenimientos?: {
+    id: number;
+    codigo: string | null;
+    tipo: string;
+    fecha: string;
+    tecnico: string | null;
+    estado: 'PENDIENTE' | 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO' | 'SIN_FIRMA' | 'CANCELADO';
+    programacion: string;
+  }[];
   creadoEn: string | null;
   actualizadoEn: string | null;
 }

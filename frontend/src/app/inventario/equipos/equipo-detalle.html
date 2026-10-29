@@ -266,6 +266,43 @@
               }
             </ol>
           </section>
+          <section class="rounded-xl border bg-card p-5 shadow-xs lg:col-span-2">
+            <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideWrench" size="16" class="text-muted-foreground" />Mantenimientos</h2>
+            @if (e.historialDeMantenimientos?.length) {
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="text-left text-xs text-muted-foreground uppercase">
+                    <tr class="border-b">
+                      <th class="py-2 pr-3 font-medium">Informe</th>
+                      <th class="py-2 pr-3 font-medium">Tipo</th>
+                      <th class="py-2 pr-3 font-medium">Fecha</th>
+                      <th class="py-2 pr-3 font-medium">Técnico</th>
+                      <th class="py-2 pr-3 font-medium">Estado</th>
+                      <th class="py-2 font-medium">Programación</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (m of e.historialDeMantenimientos; track m.id) {
+                      <tr class="border-b last:border-0">
+                        <td class="py-2 pr-3">
+                          <a class="font-mono font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/mantenimientos/informes', m.id]">{{ m.codigo ?? 'Sin enviar' }}</a>
+                        </td>
+                        <td class="py-2 pr-3">{{ tiposDeMantenimiento[m.tipo] ?? m.tipo }}</td>
+                        <td class="py-2 pr-3 whitespace-nowrap tabular-nums">{{ m.fecha | date: 'dd/MM/yyyy' }}</td>
+                        <td class="py-2 pr-3">{{ m.tecnico ?? '—' }}</td>
+                        <td class="py-2 pr-3">
+                          <span class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estadosDeMantenimiento[m.estado].clase">{{ estadosDeMantenimiento[m.estado].nombre }}</span>
+                        </td>
+                        <td class="py-2 text-muted-foreground">{{ m.programacion }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="text-sm text-muted-foreground">Sin mantenimientos registrados.</p>
+            }
+          </section>
         </div>
       }
     }

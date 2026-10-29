@@ -18,6 +18,7 @@ import {
   lucidePlus,
   lucideTriangleAlert,
   lucideUserCheck,
+  lucideWrench,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -62,6 +63,9 @@ interface Resumen {
     ticketsPorConfirmar: number;
     solicitudesEnCurso: number;
     solicitudesPorAprobar: number;
+    mantenimientosPorFirmar: number;
+    /** El próximo mantenimiento programado de un equipo del usuario */
+    proximoMantenimiento: { id: number; etiqueta: string; fecha: string } | null;
     tickets: TicketResumido[];
     solicitudes: SolicitudResumida[];
   };
@@ -72,6 +76,14 @@ interface Resumen {
     vencidas: number;
     instalacionesSinLicencia: number;
     proximas: { id: number; software: string; fechaVencimiento: string; diasParaVencer: number; vigencia: string }[];
+  } | null;
+  /** Para TI (todos) o para el técnico (los suyos) */
+  mantenimientos: {
+    atrasados: number;
+    estaSemana: number;
+    porFirmar: number;
+    cerradosMes: number;
+    proximos: { id: number; programacionId: number; etiqueta: string; fecha: string; estado: string; tecnico: string | null; persona: string | null; atrasado: boolean }[];
   } | null;
 }
 
@@ -122,6 +134,7 @@ interface Pendiente {
       lucidePlus,
       lucideTriangleAlert,
       lucideUserCheck,
+      lucideWrench,
     }),
   ],
   templateUrl: './inicio.html',
@@ -176,12 +189,20 @@ export class Inicio implements OnInit {
       { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' }, icono: 'lucideInbox' },
       { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' }, icono: 'lucideTriangleAlert', urgente: true },
       { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { estado: 'aprobada' }, icono: 'lucideHourglass' },
+      { texto: 'Informes de mantenimiento por firmar', total: r.mios.mantenimientosPorFirmar, ruta: '/inventario/mantenimientos/mios', icono: 'lucideWrench' },
+      { texto: 'Mantenimientos atrasados', total: r.mantenimientos?.atrasados ?? 0, ruta: this.rutaDeMantenimientos(r), icono: 'lucideWrench', urgente: true },
       { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' }, icono: 'lucideCalendarX', urgente: true },
       { texto: 'Licencias por vencer', total: r.licencias?.porVencer ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'por_vencer' }, icono: 'lucideKeyRound' },
     ];
 
     return lista.filter((p) => p.total > 0);
   });
+
+  /** El técnico sin acceso al listado va a la programación de su mantenimiento más atrasado */
+  rutaDeMantenimientos(r: Resumen): string {
+    const primero = r.mantenimientos?.proximos[0];
+    return this.sesion.puede('inventario.mantenimientos.ver') || !primero ? '/inventario/mantenimientos' : `/inventario/mantenimientos/${primero.programacionId}`;
+  }
 
   async ngOnInit(): Promise<void> {
     try {

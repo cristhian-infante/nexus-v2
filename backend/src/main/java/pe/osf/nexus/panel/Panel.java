@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 
 /**
@@ -72,6 +73,8 @@ public class Panel {
         resumen.put("soporte", lector.puede("soporte.tickets.atender") ? soporte(lector) : null);
         resumen.put("solicitudesTi", lector.puede("soporte.solicitudes.atender") ? solicitudesTi() : null);
         resumen.put("licencias", lector.puede("inventario.licencias.ver") ? licencias() : null);
+        boolean veTodos = lector.puede("inventario.mantenimientos.ver");
+        resumen.put("mantenimientos", veTodos || lector.puede("inventario.mantenimientos.atender") ? mantenimientos(lector, veTodos) : null);
 
         return resumen;
     }
@@ -134,6 +137,16 @@ public class Panel {
         mios.put("solicitudesPorAprobar", contar("""
                 SELECT COUNT(*) FROM solicitudes WHERE (estado = 'pend_jefe' AND jefe_id = :usuario) OR (estado = 'pend_gerencia' AND gerente_id = :usuario)
                 """, p));
+        // Informes de mantenimiento por firmar y el próximo mantenimiento de sus equipos
+        var persona = new MapSqlParameterSource("persona", lector.personaId()).addValue("hoy", LocalDate.now());
+        mios.put("mantenimientosPorFirmar", lector.personaId() == null ? 0L
+                : contar("SELECT COUNT(*) FROM mantenimientos WHERE persona_id = :persona AND estado = 'POR_FIRMAR' AND deleted_at IS NULL", persona));
+        mios.put("proximoMantenimiento", lector.personaId() == null ? null : Filas.primeraONula(bd.query("""
+                SELECT m.id, e.etiqueta, m.fecha_programada FROM mantenimientos m JOIN equipos e ON e.id = m.equipo_id
+                  JOIN asignaciones a ON a.equipo_id = m.equipo_id AND a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                 WHERE m.estado = 'PENDIENTE' AND m.deleted_at IS NULL AND m.fecha_programada >= :hoy
+                 ORDER BY m.fecha_programada LIMIT 1
+                """, persona, (r, n) -> Map.of("id", r.getLong(1), "etiqueta", r.getString(2), "fecha", r.getDate(3).toLocalDate()))));
         mios.put("tickets", tickets("t.creador_id = :usuario AND t.estado IN ('nuevo', 'en_progreso', 'esperando_usuario')", "t.updated_at DESC", p));
         mios.put("solicitudes", bd.query("""
                 SELECT id, numero, persona_nombre, estado, created_at FROM solicitudes WHERE solicitante_id = :usuario
@@ -142,6 +155,48 @@ public class Panel {
                 r.getString(4), ESTADOS_SOLICITUD.getOrDefault(r.getString(4), r.getString(4)), fecha(r.getTimestamp(5)))));
 
         return mios;
+    }
+
+    /**
+     * Mantenimientos para TI: atrasados, de los próximos 7 días, por firmar y cerrados en el mes, y los
+     * próximos a atender. Quien solo atiende (técnico, sin ver) ve únicamente los suyos.
+     */
+    private Map<String, Object> mantenimientos(Lector lector, boolean veTodos) {
+        var p = new MapSqlParameterSource("usuario", lector.usuarioId()).addValue("hoy", LocalDate.now()).addValue("semana", LocalDate.now().plusDays(7))
+                .addValue("mes", LocalDate.now().withDayOfMonth(1));
+        String de = "FROM mantenimientos m JOIN programaciones_mantenimiento pr ON pr.id = m.programacion_id"
+                + " WHERE m.deleted_at IS NULL AND pr.cancelada_en IS NULL" + (veTodos ? "" : " AND m.tecnico_id = :usuario");
+        String porHacer = " AND m.estado IN ('PENDIENTE', 'RECHAZADO')";
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("atrasados", contar("SELECT COUNT(*) " + de + porHacer + " AND m.fecha_programada < :hoy", p));
+        datos.put("estaSemana", contar("SELECT COUNT(*) " + de + porHacer + " AND m.fecha_programada BETWEEN :hoy AND :semana", p));
+        datos.put("porFirmar", contar("SELECT COUNT(*) " + de + " AND m.estado = 'POR_FIRMAR'", p));
+        datos.put("cerradosMes", contar("SELECT COUNT(*) " + de + " AND m.estado IN ('FIRMADO', 'SIN_FIRMA') AND m.fecha_mantenimiento >= :mes", p));
+        datos.put("proximos", bd.query("""
+                SELECT m.id, m.programacion_id, e.etiqueta, m.fecha_programada, m.estado, u.name AS tecnico,
+                       NULLIF(TRIM(CONCAT(pe.nombres, ' ', pe.apellidos)), '') AS persona
+                  FROM mantenimientos m JOIN programaciones_mantenimiento pr ON pr.id = m.programacion_id JOIN equipos e ON e.id = m.equipo_id
+                  LEFT JOIN users u ON u.id = m.tecnico_id
+                  LEFT JOIN LATERAL (SELECT a.persona_id FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                                      ORDER BY a.fecha_asignacion DESC LIMIT 1) actual ON true
+                  LEFT JOIN personas pe ON pe.id = actual.persona_id
+                 WHERE m.deleted_at IS NULL AND pr.cancelada_en IS NULL AND m.estado IN ('PENDIENTE', 'RECHAZADO')
+                """ + (veTodos ? "" : " AND m.tecnico_id = :usuario") + """
+                 ORDER BY m.fecha_programada, e.etiqueta LIMIT 6
+                """, p, (r, n) -> {
+            var fila = new LinkedHashMap<String, Object>();
+            fila.put("id", r.getLong("id"));
+            fila.put("programacionId", r.getLong("programacion_id"));
+            fila.put("etiqueta", r.getString("etiqueta"));
+            fila.put("fecha", r.getDate("fecha_programada").toLocalDate());
+            fila.put("estado", r.getString("estado"));
+            fila.put("tecnico", r.getString("tecnico"));
+            fila.put("persona", r.getString("persona"));
+            fila.put("atrasado", r.getDate("fecha_programada").toLocalDate().isBefore(LocalDate.now()));
+            return fila;
+        }));
+
+        return datos;
     }
 
     /** La mesa de ayuda para quien atiende: conteos y su cola por el plazo que vence antes. */

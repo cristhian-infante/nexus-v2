@@ -14,6 +14,7 @@ import {
   lucideChevronRight,
   lucideClipboardCheck,
   lucideClipboardList,
+  lucideClipboardPen,
   lucideDatabase,
   lucideFactory,
   lucideFileCheck,
@@ -38,6 +39,7 @@ import {
   lucideTag,
   lucideUser,
   lucideUsers,
+  lucideWrench,
   lucideFileUp,
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
@@ -87,6 +89,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
       lucideChevronRight,
       lucideClipboardCheck,
       lucideClipboardList,
+      lucideClipboardPen,
       lucideDatabase,
       lucideFactory,
       lucideFileCheck,
@@ -111,6 +114,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
       lucideTag,
       lucideUser,
       lucideUsers,
+      lucideWrench,
       lucideFileUp,
     }),
   ],

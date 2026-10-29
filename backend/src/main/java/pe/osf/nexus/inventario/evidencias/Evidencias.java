@@ -149,12 +149,38 @@ public class Evidencias {
         }
     }
 
+    /** Fotos por informe de mantenimiento */
+    public static final int MAXIMO_FOTOS_POR_MANTENIMIENTO = 20;
+
+    /** Una foto del informe de mantenimiento: evidencia del equipo (evento MANTENIMIENTO) ligada al informe. */
+    public long subirDeMantenimiento(long equipoId, String etiqueta, long mantenimientoId, MultipartFile archivo, String categoria, String notas) {
+        var foto = new FotoDeActa(archivo, categoria, notas);
+        var errores = new LinkedHashMap<String, String>();
+        validarFotos(List.of(foto), errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion("archivo", errores.values().iterator().next().replace("La foto 1", "La foto"));
+        }
+        Integer ya = bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE mantenimiento_id = ? AND deleted_at IS NULL", Integer.class, mantenimientoId);
+        if (ya != null && ya >= MAXIMO_FOTOS_POR_MANTENIMIENTO) {
+            throw new ErrorDeValidacion("archivo", "El informe ya tiene " + MAXIMO_FOTOS_POR_MANTENIMIENTO + " fotos.");
+        }
+        byte[] contenido = leer(archivo);
+
+        return guardar(equipoId, etiqueta, null, null, mantenimientoId, "MANTENIMIENTO", contenido, tipoDeImagen(contenido), nombreOriginal(archivo),
+                categoria == null || categoria.isBlank() ? "OTRO" : categoria.trim(), notas);
+    }
+
     /**
      * Escribe el archivo con la ruta de v1 (evidencias/equipos/{año}/{etiqueta}/{evento}/...) y su
      * fila. Si la fila falla, el archivo se borra.
      */
     private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, String evento, byte[] contenido, String tipo,
                          String nombreOriginal, String categoria, String notas) {
+        return guardar(equipoId, etiqueta, asignacionId, actaId, null, evento, contenido, tipo, nombreOriginal, categoria, notas);
+    }
+
+    private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, Long mantenimientoId, String evento, byte[] contenido,
+                         String tipo, String nombreOriginal, String categoria, String notas) {
         String extension = tipo.substring(tipo.indexOf('/') + 1).replace("jpeg", "jpg");
         String ruta = "evidencias/equipos/%d/%s/%s/%s_%s_%s.%s".formatted(Year.now().getValue(), etiqueta, evento, etiqueta, evento,
                 UUID.randomUUID(), extension);
@@ -163,11 +189,11 @@ public class Evidencias {
         archivos.guardar(ruta, contenido);
         try {
             return bd.queryForObject("""
-                    INSERT INTO evidencias (equipo_id, asignacion_id, acta_id, tipo_evento, categoria, disco, ruta_archivo, nombre_original,
-                                            mime_type, tamano_bytes, hash_sha256, notas, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                    INSERT INTO evidencias (equipo_id, asignacion_id, acta_id, mantenimiento_id, tipo_evento, categoria, disco, ruta_archivo,
+                                            nombre_original, mime_type, tamano_bytes, hash_sha256, notas, creado_por, actualizado_por, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                     RETURNING id
-                    """, Long.class, equipoId, asignacionId, actaId, evento, categoria, ruta, nombreOriginal, tipo, (long) contenido.length,
+                    """, Long.class, equipoId, asignacionId, actaId, mantenimientoId, evento, categoria, ruta, nombreOriginal, tipo, (long) contenido.length,
                     sha256(contenido), notas == null || notas.isBlank() ? null : notas.trim(), usuario, usuario);
         } catch (RuntimeException e) {
             archivos.borrar(ruta);
