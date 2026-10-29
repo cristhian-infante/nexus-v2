@@ -1,7 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucidePrinter } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../compartido/listado';
@@ -10,6 +13,8 @@ import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
+import { CONFIGURACION } from '../nucleo/configuracion';
+import { SesionService } from '../nucleo/sesion.service';
 import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA, TipoActa } from './actas.modelo';
 import { SelectorBuscable } from '../compartido/selector-buscable';
 
@@ -18,7 +23,8 @@ const API = '/api/inventario/actas/todas';
 /** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
 @Component({
   selector: 'nx-todas-actas',
-  imports: [SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion, OrdenColumna],
+  imports: [SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter })],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -95,7 +101,17 @@ const API = '/api/inventario/actas/todas';
                 </td>
                 <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd class="text-right">
-                  <a hlmBtn size="icon-sm" variant="ghost" title="Ver" [routerLink]="['/inventario/actas', acta.id]"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Ver</span></a>
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + acta.codigo" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #acciones>
+                    <hlm-dropdown-menu class="w-48">
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"><ng-icon name="lucideEye" />Ver</a>
+                      @if (puedePdf()) {
+                        <a hlmDropdownMenuItem [href]="urlPdf(acta)" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />Imprimir / PDF</a>
+                      }
+                    </hlm-dropdown-menu>
+                  </ng-template>
                 </td>
               </tr>
             } @empty {
@@ -112,6 +128,8 @@ const API = '/api/inventario/actas/todas';
 })
 export class TodasActas implements OnInit {
   private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  private readonly sesion = inject(SesionService);
 
   protected readonly tipos = TIPOS_ACTA;
   protected readonly estados = ESTADOS_ACTA;
@@ -137,6 +155,15 @@ export class TodasActas implements OnInit {
       .get<ConteosActas>(`${API}/conteos`)
       .then((conteos) => this.conteos.set(conteos))
       .catch(avisos.error);
+  }
+
+  /** Imprimir el acta en PDF (como en la ficha) */
+  puedePdf(): boolean {
+    return this.sesion.puede('inventario.actas.descargar-pdf');
+  }
+
+  urlPdf(acta: FilaActa): string {
+    return `${this.apiUrl}/api/inventario/actas/${acta.id}/pdf`;
   }
 
   filtrarTipo(tipo: TipoActa | ''): void {

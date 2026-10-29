@@ -1,8 +1,11 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -13,7 +16,8 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
 /** Módulos de SIGA: se ofrecen al reportar un problema de SIGA y en las solicitudes de acceso. */
 @Component({
   selector: 'nx-modulos-siga',
-  imports: [FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports],
+  imports: [NgIcon, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
@@ -40,18 +44,18 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
               <td hlmTd>
                 <span hlmBadge [variant]="m.estado ? 'default' : 'secondary'">{{ m.estado ? 'Activo' : 'Inactivo' }}</span>
               </td>
-              <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(m)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></button>
-                <button hlmBtn (click)="cambiarEstado(m)" size="icon-sm" variant="ghost" [title]="m.estado ? 'Desactivar' : 'Activar'"><span class="contents" [class]="m.estado ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span><span class="sr-only">{{ m.estado ? 'Desactivar' : 'Activar' }}</span></button>
-                <button
-                  hlmBtn
-                  size="icon-sm"
-                  variant="ghost"
-                  class="text-destructive hover:text-destructive"
-                  [disabled]="m.ticketsCount > 0"
-                  [title]="m.ticketsCount > 0 ? 'Tiene ' + m.ticketsCount + ' tickets: desactívalo en lugar de eliminarlo' : 'Eliminar'"
-                  (click)="eliminar(m)"
-                ><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
+              <td hlmTd class="text-right">
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + m.nombre" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    <button hlmDropdownMenuItem (click)="abrir(m)"><ng-icon name="lucidePencil" />Editar</button>
+                    <button hlmDropdownMenuItem (click)="cambiarEstado(m)"><ng-icon name="lucidePower" />{{ m.estado ? 'Desactivar' : 'Activar' }}</button>
+                    <hlm-dropdown-menu-separator />
+                    <button hlmDropdownMenuItem variant="destructive" [disabled]="m.ticketsCount > 0" (click)="eliminar(m)"><ng-icon name="lucideTrash2" /><span class="flex flex-col"><span>Eliminar</span>@if (m.ticketsCount > 0) {<span class="text-xs font-normal text-muted-foreground">{{ 'Tiene tickets: desactívalo' }}</span>}</span></button>
+                  </hlm-dropdown-menu>
+                </ng-template>
               </td>
             </tr>
           } @empty {

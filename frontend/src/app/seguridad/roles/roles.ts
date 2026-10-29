@@ -2,10 +2,11 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCrown, lucideShieldCheck, lucideUsers } from '@ng-icons/lucide';
+import { lucideCrown, lucideEllipsis, lucideShieldCheck, lucideTrash2, lucideUsers } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -39,8 +40,8 @@ const API = '/api/seguridad/roles';
 /** Roles y permisos (como v1): tabla con búsqueda y diálogo con la matriz de permisos. */
 @Component({
   selector: 'nx-roles',
-  imports: [FormsModule, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, OrdenColumna],
-  providers: [provideIcons({ lucideCrown, lucideShieldCheck, lucideUsers })],
+  imports: [FormsModule, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, OrdenColumna, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideCrown, lucideEllipsis, lucideShieldCheck, lucideTrash2, lucideUsers })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -87,12 +88,22 @@ const API = '/api/seguridad/roles';
                   <span class="inline-flex items-center gap-1.5 tabular-nums"><ng-icon name="lucideUsers" size="14" class="text-muted-foreground" />{{ rol.usuarios }}</span>
                 </td>
                 <td hlmTd class="text-muted-foreground">{{ rol.creadoEn ? (rol.creadoEn | date: 'dd/MM/yyyy') : '—' }}</td>
-                <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                  @if (puede('editar')) {
-                    <button hlmBtn (click)="abrir(rol)" title="Editar permisos" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="sr-only">Editar permisos</span></button>
-                  }
-                  @if (puede('eliminar') && !rol.protegido) {
-                    <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(rol)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
+                <td hlmTd class="text-right">
+                  @if (puede('editar') || (puede('eliminar') && !rol.protegido)) {
+                    <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + rol.nombre" title="Acciones">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #acciones>
+                      <hlm-dropdown-menu class="w-48">
+                        @if (puede('editar')) {
+                          <button hlmDropdownMenuItem (click)="abrir(rol)"><ng-icon name="lucideShieldCheck" />Editar permisos</button>
+                        }
+                        @if (puede('eliminar') && !rol.protegido) {
+                          <hlm-dropdown-menu-separator />
+                          <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(rol)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
                   }
                 </td>
               </tr>

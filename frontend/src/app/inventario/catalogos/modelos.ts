@@ -1,8 +1,11 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -48,7 +51,8 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 /** Modelos de cada fabricante con sus especificaciones (las heredan los equipos). */
 @Component({
   selector: 'nx-modelos',
-  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna],
+  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './modelos.html',
 })
 export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements OnInit {

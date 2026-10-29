@@ -1,7 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucideMonitor, lucideRotateCcw, lucideTrash2, lucideUndo2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
@@ -27,7 +30,8 @@ const API = '/api/inventario/asignaciones';
 /** Listado de asignaciones (vigentes y devueltas), con búsqueda y papelera, como v1. */
 @Component({
   selector: 'nx-asignaciones',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna],
+  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucideMonitor, lucideRotateCcw, lucideTrash2, lucideUndo2 })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -59,12 +63,22 @@ const API = '/api/inventario/asignaciones';
                   <td hlmTd>{{ fila.persona ?? '—' }}</td>
                   <td hlmTd>{{ fila.eliminadoEn | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td hlmTd>{{ fila.eliminadoPor ?? '—' }}</td>
-                  <td hlmTd class="space-x-2 text-right whitespace-nowrap">
-                    @if (puede('restaurar')) {
-                      <button hlmBtn (click)="restaurar(fila)" title="Restaurar" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="sr-only">Restaurar</span></button>
-                    }
-                    @if (puede('eliminar-definitivo')) {
-                      <button hlmBtn (click)="eliminarDefinitivo(fila)" class="text-destructive hover:text-destructive" title="Eliminar para siempre" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar para siempre</span></button>
+                  <td hlmTd class="text-right">
+                    @if (puede('restaurar') || puede('eliminar-definitivo')) {
+                      <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="accionesPapelera" align="end" [attr.aria-label]="'Acciones de ' + (fila.etiqueta ?? 'la asignación')" title="Acciones">
+                        <ng-icon name="lucideEllipsis" />
+                      </button>
+                      <ng-template #accionesPapelera>
+                        <hlm-dropdown-menu class="w-52">
+                          @if (puede('restaurar')) {
+                            <button hlmDropdownMenuItem (click)="restaurar(fila)"><ng-icon name="lucideRotateCcw" />Restaurar</button>
+                          }
+                          @if (puede('eliminar-definitivo')) {
+                            <hlm-dropdown-menu-separator />
+                            <button hlmDropdownMenuItem variant="destructive" (click)="eliminarDefinitivo(fila)"><ng-icon name="lucideTrash2" />Eliminar para siempre</button>
+                          }
+                        </hlm-dropdown-menu>
+                      </ng-template>
                     }
                   </td>
                 </tr>
@@ -136,14 +150,25 @@ const API = '/api/inventario/asignaciones';
                       <span class="text-xs text-muted-foreground">Sin acta</span>
                     }
                   </td>
-                  <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                    <a hlmBtn size="icon-sm" variant="ghost" title="Ver" [routerLink]="['/inventario/asignaciones', fila.id]"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Ver</span></a>
-                    @if (!fila.fechaDevolucion && puede('devolver') && fila.tipoAsignacion !== 'VENTA') {
-                      <a hlmBtn [routerLink]="['/inventario/asignaciones', fila.id, 'devolver']" title="Devolver" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg><span class="sr-only">Devolver</span></a>
-                    }
-                    @if (fila.fechaDevolucion && puede('eliminar')) {
-                      <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(fila)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
-                    }
+                  <td hlmTd class="text-right">
+                    <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + (fila.etiqueta ?? 'la asignación')" title="Acciones">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #acciones>
+                      <hlm-dropdown-menu class="w-48">
+                        <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', fila.id]"><ng-icon name="lucideEye" />Ver</a>
+                        @if (fila.etiqueta && puedeEn('inventario.equipos.ver-detalle')) {
+                          <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', fila.etiqueta]"><ng-icon name="lucideMonitor" />Ver equipo</a>
+                        }
+                        @if (!fila.fechaDevolucion && puede('devolver') && fila.tipoAsignacion !== 'VENTA') {
+                          <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', fila.id, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+                        }
+                        @if (fila.fechaDevolucion && puede('eliminar')) {
+                          <hlm-dropdown-menu-separator />
+                          <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(fila)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
                   </td>
                 </tr>
               } @empty {
@@ -179,6 +204,11 @@ export class Asignaciones implements OnInit {
 
   puede(accion: string): boolean {
     return this.sesion.puede(`inventario.asignaciones.${accion}`);
+  }
+
+  /** Permiso de otro módulo (ver la ficha del equipo desde el menú de la fila) */
+  puedeEn(permiso: string): boolean {
+    return this.sesion.puede(permiso);
   }
 
   alternarPapelera(): void {

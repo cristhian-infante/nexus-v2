@@ -1,6 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideRotateCcw, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
@@ -9,7 +12,8 @@ import { FilaPapelera } from './pantalla-catalogo';
 /** Tabla de la papelera de un catálogo: restaurar o eliminar para siempre. */
 @Component({
   selector: 'nx-papelera-catalogo',
-  imports: [HlmTableImports, HlmButtonImports, Paginacion, DatePipe],
+  imports: [HlmTableImports, HlmButtonImports, Paginacion, DatePipe, NgIcon, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideRotateCcw, lucideTrash2 })],
   template: `
     <div hlmTableContainer class="rounded-xl border">
       <table hlmTable>
@@ -27,12 +31,22 @@ import { FilaPapelera } from './pantalla-catalogo';
               <td hlmTd class="font-medium">{{ fila.nombre }}</td>
               <td hlmTd>{{ fila.eliminadoEn | date: 'dd/MM/yyyy HH:mm' }}</td>
               <td hlmTd>{{ fila.eliminadoPor ?? '—' }}</td>
-              <td hlmTd class="space-x-2 text-right">
-                @if (puedeRestaurar()) {
-                  <button hlmBtn (click)="restaurar.emit(fila)" title="Restaurar" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="sr-only">Restaurar</span></button>
-                }
-                @if (puedeEliminar()) {
-                  <button hlmBtn (click)="eliminar.emit(fila)" class="text-destructive hover:text-destructive" title="Eliminar para siempre" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar para siempre</span></button>
+              <td hlmTd class="text-right">
+                @if (puedeRestaurar() || puedeEliminar()) {
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #acciones>
+                    <hlm-dropdown-menu class="w-52">
+                      @if (puedeRestaurar()) {
+                        <button hlmDropdownMenuItem (click)="restaurar.emit(fila)"><ng-icon name="lucideRotateCcw" />Restaurar</button>
+                      }
+                      @if (puedeEliminar()) {
+                        <hlm-dropdown-menu-separator />
+                        <button hlmDropdownMenuItem variant="destructive" (click)="eliminar.emit(fila)"><ng-icon name="lucideTrash2" />Eliminar para siempre</button>
+                      }
+                    </hlm-dropdown-menu>
+                  </ng-template>
                 }
               </td>
             </tr>

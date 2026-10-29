@@ -1,8 +1,11 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucidePencil } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ApiService } from '../../nucleo/api.service';
@@ -14,7 +17,8 @@ import { API_CATALOGOS, Categoria, TecnicoCobertura, Zona, ejecutarAccion } from
  */
 @Component({
   selector: 'nx-tecnicos-soporte',
-  imports: [FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTableImports],
+  imports: [FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucidePencil })],
   template: `
     <div class="pb-3 md:border-b md:px-4 md:py-3">
       <h2 class="text-sm font-semibold">Técnicos y cobertura</h2>
@@ -61,7 +65,14 @@ import { API_CATALOGOS, Categoria, TecnicoCobertura, Zona, ejecutarAccion } from
               </td>
               <td hlmTd class="text-center tabular-nums">{{ t.carga }}</td>
               <td hlmTd class="text-right">
-                <button hlmBtn size="sm" variant="outline" (click)="abrir(t)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span>Editar cobertura</span></button>
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + t.nombre" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    <button hlmDropdownMenuItem (click)="abrir(t)"><ng-icon name="lucidePencil" />Editar cobertura</button>
+                  </hlm-dropdown-menu>
+                </ng-template>
               </td>
             </tr>
           } @empty {

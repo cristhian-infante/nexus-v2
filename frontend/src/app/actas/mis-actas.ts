@@ -1,13 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucidePrinter, lucideSignature } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../compartido/listado';
 import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
 import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
+import { CONFIGURACION } from '../nucleo/configuracion';
+import { SesionService } from '../nucleo/sesion.service';
 import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA } from './actas.modelo';
 
 const API = '/api/inventario/actas';
@@ -22,7 +27,8 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
 /** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */
 @Component({
   selector: 'nx-mis-actas',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion, OrdenColumna],
+  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature })],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -103,10 +109,26 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                     <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>
                   </td>
                   <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
-                  <td hlmTd class="text-right">
-                    <a hlmBtn size="sm" [variant]="acta.estado === 'PENDIENTE' ? 'default' : 'ghost'" [routerLink]="['/inventario/actas', acta.id]">
-                      {{ acta.estado === 'PENDIENTE' ? 'Revisar y firmar' : 'Ver' }}
-                    </a>
+                  <td hlmTd class="space-x-1 text-right whitespace-nowrap">
+                    <!-- Firmar es lo que el colaborador viene a hacer: queda a la vista, además del menú -->
+                    @if (acta.estado === 'PENDIENTE') {
+                      <a hlmBtn size="sm" [routerLink]="['/inventario/actas', acta.id]">Revisar y firmar</a>
+                    }
+                    <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + acta.codigo" title="Acciones">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #acciones>
+                      <hlm-dropdown-menu class="w-48">
+                        @if (acta.estado === 'PENDIENTE') {
+                          <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"><ng-icon name="lucideSignature" />Revisar y firmar</a>
+                        } @else {
+                          <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"><ng-icon name="lucideEye" />Ver</a>
+                        }
+                        @if (puedePdf()) {
+                          <a hlmDropdownMenuItem [href]="urlPdf(acta)" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />Imprimir / PDF</a>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
                   </td>
                 </tr>
               } @empty {
@@ -124,6 +146,8 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
 })
 export class MisActas implements OnInit {
   private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  private readonly sesion = inject(SesionService);
 
   protected readonly tipos = TIPOS_ACTA;
   protected readonly estados = ESTADOS_ACTA;
@@ -146,6 +170,15 @@ export class MisActas implements OnInit {
       .get<ConteosActas>(`${API}/conteos`)
       .then((conteos) => this.conteos.set(conteos))
       .catch(avisos.error);
+  }
+
+  /** Imprimir el acta en PDF (como en la ficha) */
+  puedePdf(): boolean {
+    return this.sesion.puede('inventario.actas.descargar-pdf');
+  }
+
+  urlPdf(acta: FilaActa): string {
+    return `${this.apiUrl}/api/inventario/actas/${acta.id}/pdf`;
   }
 
   elegir(estado: EstadoActa): void {

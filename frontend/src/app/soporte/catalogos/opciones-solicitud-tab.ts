@@ -1,9 +1,10 @@
 import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBot, lucideKeyRound, lucideLaptop, lucidePencil, lucidePlus, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideBot, lucideEllipsis, lucideKeyRound, lucideLaptop, lucidePencil, lucidePlus, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { ConfirmacionService } from '../../compartido/confirmacion';
@@ -39,8 +40,8 @@ const GRUPOS: { tipo: TipoOpcion; titulo: string; descripcion: string; icono: st
  */
 @Component({
   selector: 'nx-opciones-solicitud',
-  imports: [FormsModule, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
-  providers: [provideIcons({ lucideBot, lucideKeyRound, lucideLaptop, lucidePencil, lucidePlus, lucidePower, lucideTrash2 })],
+  imports: [FormsModule, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideBot, lucideEllipsis, lucideKeyRound, lucideLaptop, lucidePencil, lucidePlus, lucidePower, lucideTrash2 })],
   template: `
     <div class="pb-3 md:border-b md:px-4 md:py-3">
       <h2 class="text-sm font-semibold">Opciones de solicitudes</h2>
@@ -72,22 +73,17 @@ const GRUPOS: { tipo: TipoOpcion; titulo: string; descripcion: string; icono: st
                       {{ o.usos === 0 ? 'Sin solicitudes' : o.usos === 1 ? '1 solicitud' : o.usos + ' solicitudes' }}{{ o.activo ? '' : ' · desactivada' }}
                     </p>
                   </div>
-                  <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="abrir(o, o.tipo)"><ng-icon name="lucidePencil" /><span class="sr-only">Editar</span></button>
-                  <button hlmBtn size="icon-sm" variant="ghost" [title]="o.activo ? 'Desactivar' : 'Activar'" (click)="cambiarEstado(o)">
-                    <span class="contents" [class]="o.activo ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><ng-icon name="lucidePower" /></span>
-                    <span class="sr-only">{{ o.activo ? 'Desactivar' : 'Activar' }}</span>
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + o.nombre" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
                   </button>
-                  <button
-                    hlmBtn
-                    size="icon-sm"
-                    variant="ghost"
-                    class="text-destructive hover:text-destructive"
-                    [disabled]="o.deSiempre || o.usos > 0"
-                    [title]="o.deSiempre ? 'Viene desde el inicio: desactívala en lugar de eliminarla' : o.usos > 0 ? 'Ya se pidió: desactívala en lugar de eliminarla' : 'Eliminar'"
-                    (click)="eliminar(o)"
-                  >
-                    <ng-icon name="lucideTrash2" /><span class="sr-only">Eliminar</span>
-                  </button>
+                  <ng-template #acciones>
+                    <hlm-dropdown-menu class="w-48">
+                      <button hlmDropdownMenuItem (click)="abrir(o, o.tipo)"><ng-icon name="lucidePencil" />Editar</button>
+                      <button hlmDropdownMenuItem (click)="cambiarEstado(o)"><ng-icon name="lucidePower" />{{ o.activo ? 'Desactivar' : 'Activar' }}</button>
+                      <hlm-dropdown-menu-separator />
+                      <button hlmDropdownMenuItem variant="destructive" [disabled]="o.deSiempre || o.usos > 0" (click)="eliminar(o)"><ng-icon name="lucideTrash2" /><span class="flex flex-col"><span>Eliminar</span>@if (o.deSiempre || o.usos > 0) {<span class="text-xs font-normal text-muted-foreground">{{ (o.deSiempre ? 'Viene desde el inicio: desactívala' : 'Ya se pidió: desactívala') }}</span>}</span></button>
+                    </hlm-dropdown-menu>
+                  </ng-template>
                 </li>
               } @empty {
                 <li class="px-2 py-6 text-center text-sm text-muted-foreground">Aún no hay opciones.</li>

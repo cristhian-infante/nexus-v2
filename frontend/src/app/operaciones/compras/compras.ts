@@ -1,7 +1,10 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucidePencil, lucideRotateCcw, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
@@ -36,7 +39,8 @@ export function simboloMoneda(moneda: string | null | undefined): string {
 /** Compras y alquileres de equipos, con búsqueda por documento o proveedor y papelera (como v1). */
 @Component({
   selector: 'nx-compras',
-  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna],
+  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePencil, lucideRotateCcw, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -87,21 +91,42 @@ export function simboloMoneda(moneda: string | null | undefined): string {
                 <td hlmTd>{{ c.fechaCompra | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd class="text-right tabular-nums">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</td>
                 <td hlmTd class="text-right tabular-nums">{{ c.items }}</td>
-                <td hlmTd class="space-x-1 text-right whitespace-nowrap">
+                <td hlmTd class="text-right">
                   @if (verPapelera()) {
-                    @if (puede('restaurar')) {
-                      <button hlmBtn (click)="restaurar(c)" title="Restaurar" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="sr-only">Restaurar</span></button>
+                    @if (puede('restaurar') || puede('eliminar-definitivo')) {
+                      <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="accionesPapelera" align="end" [attr.aria-label]="'Acciones de ' + c.numeroDocumento" title="Acciones">
+                        <ng-icon name="lucideEllipsis" />
+                      </button>
+                      <ng-template #accionesPapelera>
+                        <hlm-dropdown-menu class="w-52">
+                          @if (puede('restaurar')) {
+                            <button hlmDropdownMenuItem (click)="restaurar(c)"><ng-icon name="lucideRotateCcw" />Restaurar</button>
+                          }
+                          @if (puede('eliminar-definitivo')) {
+                            <hlm-dropdown-menu-separator />
+                            <button hlmDropdownMenuItem variant="destructive" (click)="eliminarDefinitivo(c)"><ng-icon name="lucideTrash2" />Eliminar para siempre</button>
+                          }
+                        </hlm-dropdown-menu>
+                      </ng-template>
                     }
-                    @if (puede('eliminar-definitivo')) {
-                      <button hlmBtn (click)="eliminarDefinitivo(c)" class="text-destructive hover:text-destructive" title="Eliminar para siempre" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar para siempre</span></button>
-                    }
-                  } @else {
-                    @if (puede('editar')) {
-                      <a hlmBtn size="icon-sm" variant="ghost" title="Editar" [routerLink]="['/operaciones/compras', c.id, 'editar']"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></a>
-                    }
-                    @if (puede('eliminar')) {
-                      <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(c)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
-                    }
+                  } @else if (puede('ver-detalles') || puede('editar') || puede('eliminar')) {
+                    <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + c.numeroDocumento" title="Acciones">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #acciones>
+                      <hlm-dropdown-menu class="w-48">
+                        @if (puede('ver-detalles')) {
+                          <a hlmDropdownMenuItem [routerLink]="['/operaciones/compras', c.id]"><ng-icon name="lucideEye" />Ver</a>
+                        }
+                        @if (puede('editar')) {
+                          <a hlmDropdownMenuItem [routerLink]="['/operaciones/compras', c.id, 'editar']"><ng-icon name="lucidePencil" />Editar</a>
+                        }
+                        @if (puede('eliminar')) {
+                          <hlm-dropdown-menu-separator />
+                          <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(c)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
                   }
                 </td>
               </tr>

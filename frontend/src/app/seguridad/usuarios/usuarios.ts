@@ -2,8 +2,11 @@ import { PanelSincronizacionMicrosoft } from '../sincronizacion/sincronizar-micr
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
@@ -22,7 +25,8 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
  */
 @Component({
   selector: 'nx-usuarios',
-  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmInputImports, Paginacion, UsuarioFormulario, PanelSincronizacionMicrosoft, OrdenColumna],
+  imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmInputImports, Paginacion, UsuarioFormulario, PanelSincronizacionMicrosoft, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -67,12 +71,22 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
                   <td hlmTd>{{ u.correo ?? '—' }}</td>
                   <td hlmTd>{{ u.eliminadoEn | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td hlmTd>{{ u.eliminadoPor ?? '—' }}</td>
-                  <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                    @if (puede('restaurar')) {
-                      <button hlmBtn (click)="restaurar(u)" title="Restaurar" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="sr-only">Restaurar</span></button>
-                    }
-                    @if (puede('eliminar-definitivo')) {
-                      <button hlmBtn (click)="eliminarDefinitivo(u)" class="text-destructive hover:text-destructive" title="Eliminar para siempre" size="icon-sm" variant="ghost"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar para siempre</span></button>
+                  <td hlmTd class="text-right">
+                    @if (puede('restaurar') || puede('eliminar-definitivo')) {
+                      <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="accionesPapelera" align="end" [attr.aria-label]="'Acciones de ' + u.nombre" title="Acciones">
+                        <ng-icon name="lucideEllipsis" />
+                      </button>
+                      <ng-template #accionesPapelera>
+                        <hlm-dropdown-menu class="w-52">
+                          @if (puede('restaurar')) {
+                            <button hlmDropdownMenuItem (click)="restaurar(u)"><ng-icon name="lucideRotateCcw" />Restaurar</button>
+                          }
+                          @if (puede('eliminar-definitivo')) {
+                            <hlm-dropdown-menu-separator />
+                            <button hlmDropdownMenuItem variant="destructive" (click)="eliminarDefinitivo(u)"><ng-icon name="lucideTrash2" />Eliminar para siempre</button>
+                          }
+                        </hlm-dropdown-menu>
+                      </ng-template>
                     }
                   </td>
                 </tr>
@@ -122,15 +136,28 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
                   <td hlmTd class="text-sm text-muted-foreground">
                     {{ u.creadoPor ? '@' + u.creadoPor : 'Sistema' }}{{ u.creadoEn ? ' · ' + (u.creadoEn | date: 'dd/MM/yyyy') : '' }}
                   </td>
-                  <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                    @if (puede('editar') && puede('ver-detalle')) {
-                      <button hlmBtn size="icon-sm" variant="ghost" title="Editar" (click)="editar(u)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg><span class="sr-only">Editar</span></button>
-                    }
-                    @if (puede('cambiar-estado')) {
-                      <button hlmBtn (click)="cambiarEstado(u)" size="icon-sm" variant="ghost" [title]="u.activo ? 'Desactivar' : 'Activar'"><span class="contents" [class]="u.activo ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span><span class="sr-only">{{ u.activo ? 'Desactivar' : 'Activar' }}</span></button>
-                    }
-                    @if (puede('eliminar') && !u.activo) {
-                      <button hlmBtn size="icon-sm" variant="ghost" title="Eliminar" class="text-destructive hover:text-destructive" (click)="eliminar(u)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="sr-only">Eliminar</span></button>
+                  <td hlmTd class="text-right">
+                    @if (puede('ver-detalle') || puede('cambiar-estado') || (puede('eliminar') && !u.activo)) {
+                      <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + u.nombre" title="Acciones">
+                        <ng-icon name="lucideEllipsis" />
+                      </button>
+                      <ng-template #acciones>
+                        <hlm-dropdown-menu class="w-48">
+                          @if (puede('ver-detalle')) {
+                            <a hlmDropdownMenuItem [routerLink]="['/seguridad/usuarios', u.id]"><ng-icon name="lucideEye" />Ver ficha</a>
+                          }
+                          @if (puede('editar') && puede('ver-detalle')) {
+                            <button hlmDropdownMenuItem (click)="editar(u)"><ng-icon name="lucidePencil" />Editar</button>
+                          }
+                          @if (puede('cambiar-estado')) {
+                            <button hlmDropdownMenuItem (click)="cambiarEstado(u)"><ng-icon name="lucidePower" />{{ u.activo ? 'Desactivar' : 'Activar' }}</button>
+                          }
+                          @if (puede('eliminar') && !u.activo) {
+                            <hlm-dropdown-menu-separator />
+                            <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(u)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                          }
+                        </hlm-dropdown-menu>
+                      </ng-template>
                     }
                   </td>
                 </tr>
