@@ -42,11 +42,12 @@ public class Notificaciones {
     private final String nombreRemitente;
     private final Executor envios = Executors.newVirtualThreadPerTaskExecutor();
     private final Eventos eventos;
-    private final DirectorioGraph graph;
+    /** Opcional: en las pruebas que simulan el directorio de Microsoft no está */
+    private final ObjectProvider<DirectorioGraph> graph;
     /** "graph" o "smtp" */
     private final String envio;
 
-    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, DirectorioGraph graph,
+    public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, ObjectProvider<DirectorioGraph> graph,
                           @Value("${nexus.correo.remitente:}") String remitente,
                           @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente,
                           @Value("${nexus.correo.envio:graph}") String envio) {
@@ -165,11 +166,12 @@ public class Notificaciones {
             return;
         }
         if (!"smtp".equals(envio)) {
-            if (!graph.configurado()) {
+            DirectorioGraph microsoft = graph.getIfAvailable();
+            if (microsoft == null || !microsoft.configurado()) {
                 log.debug("Sin la app de Microsoft configurada: no se envía \"{}\" a {}", datos.asunto(), email);
                 return;
             }
-            graph.enviarCorreo(remitente, email, nombre, datos.asunto(), html(primerNombre(nombre), datos));
+            microsoft.enviarCorreo(remitente, email, nombre, datos.asunto(), html(primerNombre(nombre), datos));
             return;
         }
 
