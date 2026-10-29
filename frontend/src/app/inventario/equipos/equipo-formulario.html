@@ -22,7 +22,7 @@
         <select id="empresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="empresaId() ?? ''" (change)="empresaId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
-            <option [value]="empresa.id">{{ empresa.nombre }}</option>
+            <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nombre }}</option>
           }
         </select>
         @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
@@ -33,7 +33,7 @@
         <select id="sede" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sedeId() ?? ''" (change)="sedeId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (sede of opciones()?.sedes ?? []; track sede.id) {
-            <option [value]="sede.id">{{ sede.nombre }}</option>
+            <option [value]="sede.id" [selected]="sede.id === sedeId()">{{ sede.nombre }}</option>
           }
         </select>
         @if (error('sedeId')) { <p class="text-sm text-destructive">{{ error('sedeId') }}</p> }
@@ -44,7 +44,7 @@
         <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
           <option value="">Seleccionar...</option>
           @for (fabricante of opciones()?.fabricantes ?? []; track fabricante.id) {
-            <option [value]="fabricante.id">{{ fabricante.nombre }}</option>
+            <option [value]="fabricante.id" [selected]="fabricante.id === fabricanteId()">{{ fabricante.nombre }}</option>
           }
         </select>
         @if (error('fabricanteId')) { <p class="text-sm text-destructive">{{ error('fabricanteId') }}</p> }
@@ -55,7 +55,7 @@
         <select id="tipo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!fabricanteId()" [value]="tipoActivoId() ?? ''" (change)="elegirTipo($any($event.target).value)">
           <option value="">{{ fabricanteId() ? 'Seleccionar...' : 'Primero el fabricante' }}</option>
           @for (tipo of tiposDelFabricante(); track tipo.id) {
-            <option [value]="tipo.id">{{ tipo.nombre }}</option>
+            <option [value]="tipo.id" [selected]="tipo.id === tipoActivoId()">{{ tipo.nombre }}</option>
           }
         </select>
         @if (error('tipoActivoId')) { <p class="text-sm text-destructive">{{ error('tipoActivoId') }}</p> }
@@ -66,7 +66,7 @@
         <select id="modelo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!tipoActivoId()" [value]="modeloId() ?? ''" (change)="modeloId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">{{ tipoActivoId() ? 'Seleccionar...' : 'Primero el tipo' }}</option>
           @for (modelo of modelosDisponibles(); track modelo.id) {
-            <option [value]="modelo.id">{{ modelo.nombre }}</option>
+            <option [value]="modelo.id" [selected]="modelo.id === modeloId()">{{ modelo.nombre }}</option>
           }
         </select>
         @if (error('modeloId')) { <p class="text-sm text-destructive">{{ error('modeloId') }}</p> }
@@ -127,7 +127,7 @@
         <select id="so" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sistemaOperativoId() ?? ''" (change)="sistemaOperativoId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (so of opciones()?.sistemasOperativos ?? []; track so.id) {
-            <option [value]="so.id">{{ so.nombre }}</option>
+            <option [value]="so.id" [selected]="so.id === sistemaOperativoId()">{{ so.nombre }}</option>
           }
         </select>
         @if (error('sistemaOperativoId')) { <p class="text-sm text-destructive">{{ error('sistemaOperativoId') }}</p> }
