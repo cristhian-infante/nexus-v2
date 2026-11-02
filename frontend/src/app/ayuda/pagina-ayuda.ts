@@ -15,10 +15,10 @@ import { seccionesParaElUsuario } from './ayuda';
   imports: [RouterLink, NgIcon],
   providers: [provideIcons({ ...ICONOS_AYUDA, lucideArrowRight, lucideChevronLeft, lucideChevronRight, lucideSparkles })],
   template: `
-    <div class="mx-auto flex max-w-4xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
       @if (seleccionada(); as s) {
         <div class="flex flex-col gap-3">
-          <a routerLink="/ayuda" class="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <a routerLink="/ayuda" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <ng-icon name="lucideChevronLeft" size="16" /> Cómo funciona
           </a>
           <div class="flex items-center gap-3">
@@ -30,36 +30,46 @@ import { seccionesParaElUsuario } from './ayuda';
           </div>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2">
-          @for (tarea of s.tareas; track tarea.titulo) {
-            <section class="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs md:p-5">
-              <h2 class="font-semibold">{{ tarea.titulo }}</h2>
-              <ol class="flex flex-col gap-2.5">
-                @for (paso of tarea.pasos; track $index) {
-                  <li class="flex gap-2.5 text-sm">
-                    <span class="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[0.7rem] font-semibold text-muted-foreground">{{ $index + 1 }}</span>
-                    <span class="leading-snug">{{ paso }}</span>
-                  </li>
-                }
-              </ol>
-              @if (tarea.enlace) {
-                <a [routerLink]="tarea.enlace" class="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-sm font-medium text-primary hover:underline">
-                  Ir a la pantalla <ng-icon name="lucideArrowRight" size="14" />
-                </a>
+        <div class="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <!-- Índice de temas: a la izquierda en escritorio, arriba en el celular -->
+          <nav aria-label="Temas de la guía" class="lg:sticky lg:top-20 lg:self-start">
+            <ul class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+              @for (tema of secciones(); track tema.id) {
+                <li class="shrink-0">
+                  <a
+                    [routerLink]="['/ayuda', tema.id]"
+                    class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition hover:bg-accent"
+                    [class]="tema.id === s.id ? 'bg-accent font-semibold text-foreground' : 'text-muted-foreground'"
+                    [attr.aria-current]="tema.id === s.id ? 'page' : null"
+                  >
+                    <ng-icon [name]="tema.icono" size="16" /> {{ tema.titulo }}
+                  </a>
+                </li>
               }
-            </section>
-          }
-        </div>
-
-        @if (otras().length > 0) {
-          <nav aria-label="Otras secciones" class="flex flex-wrap gap-2 border-t pt-4">
-            @for (otra of otras(); track otra.id) {
-              <a [routerLink]="['/ayuda', otra.id]" class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm hover:bg-accent">
-                <ng-icon [name]="otra.icono" size="14" class="text-muted-foreground" /> {{ otra.titulo }}
-              </a>
-            }
+            </ul>
           </nav>
-        }
+
+          <div class="grid content-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            @for (tarea of s.tareas; track tarea.titulo) {
+              <section class="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs md:p-5">
+                <h2 class="font-semibold">{{ tarea.titulo }}</h2>
+                <ol class="flex flex-col gap-2.5">
+                  @for (paso of tarea.pasos; track $index) {
+                    <li class="flex gap-2.5 text-sm">
+                      <span class="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[0.7rem] font-semibold text-muted-foreground">{{ $index + 1 }}</span>
+                      <span class="leading-snug">{{ paso }}</span>
+                    </li>
+                  }
+                </ol>
+                @if (tarea.enlace) {
+                  <a [routerLink]="tarea.enlace" class="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-sm font-medium text-primary hover:underline">
+                    Ir a la pantalla <ng-icon name="lucideArrowRight" size="14" />
+                  </a>
+                }
+              </section>
+            }
+          </div>
+        </div>
       } @else {
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -71,7 +81,7 @@ import { seccionesParaElUsuario } from './ayuda';
           </a>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           @for (s of secciones(); track s.id) {
             <a [routerLink]="['/ayuda', s.id]" class="group flex gap-3 rounded-xl border bg-card p-4 shadow-xs transition hover:border-primary/40 hover:shadow-sm">
               <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="s.icono" size="20" /></span>
@@ -104,5 +114,4 @@ export class PaginaAyuda {
 
   protected readonly seleccionada = computed(() => this.secciones().find((s) => s.id === this.seccion()) ?? null);
 
-  protected readonly otras = computed(() => this.secciones().filter((s) => s.id !== this.seccion()));
 }

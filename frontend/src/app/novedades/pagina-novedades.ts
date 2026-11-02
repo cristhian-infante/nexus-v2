@@ -20,7 +20,7 @@ interface SeccionDeVersion {
   imports: [RouterLink, DatePipe, NgIcon],
   providers: [provideIcons({ ...ICONOS_NOVEDADES, lucideArrowRight, lucideBookOpen })],
   template: `
-    <div class="mx-auto flex max-w-3xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Novedades</h1>
@@ -53,7 +53,8 @@ interface SeccionDeVersion {
               <p class="text-sm text-muted-foreground">{{ v.resumen }}</p>
             }
 
-            <div class="mt-4 flex flex-col gap-4">
+            <!-- Con pantalla ancha, las secciones (Nuevo, Mejorado…) van en dos columnas -->
+            <div class="mt-4 grid items-start gap-4 xl:grid-cols-2">
               @for (seccion of v.secciones; track seccion.titulo) {
                 <section class="rounded-xl border bg-card p-4 shadow-xs">
                   <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold">
