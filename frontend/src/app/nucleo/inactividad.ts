@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import { avisos } from './avisos';
+import { ColaSinConexion } from './cola-sin-conexion';
+import { SesionService } from './sesion.service';
 
 /** Minutos sin usar Nexus para cerrar la sesión (igual que el vencimiento de la sesión en el servidor) */
 export const MINUTOS_DE_INACTIVIDAD = 20;
@@ -32,6 +34,8 @@ export function estadoInactividad(ultimaActividad: number, ahora: number): Estad
 @Injectable({ providedIn: 'root' })
 export class InactividadService {
   private readonly api = inject(ApiService);
+  private readonly sesion = inject(SesionService);
+  private readonly cola = inject(ColaSinConexion);
   private readonly documento = inject(DOCUMENT);
   private readonly zona = inject(NgZone);
 
@@ -94,6 +98,10 @@ export class InactividadService {
       return;
     }
     this.cerrando = true;
+    // Lo pendiente de enviar queda en el dispositivo (se envía al volver a entrar); la copia para abrir sin
+    // conexión, no. Las notificaciones push siguen llegando a este dispositivo.
+    this.sesion.olvidar();
+    await this.cola.olvidarLecturas();
     await this.api.post('/api/salir').catch(() => undefined);
     const motivo = encodeURIComponent(`Tu sesión se cerró tras ${MINUTOS_DE_INACTIVIDAD} minutos sin actividad. Vuelve a ingresar para continuar.`);
     // Carga completa: no queda nada de la sesión anterior en memoria

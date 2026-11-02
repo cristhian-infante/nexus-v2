@@ -1,9 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCamera, lucideCheck, lucidePrinter, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX } from '@ng-icons/lucide';
+import {
+  lucideCamera,
+  lucideCheck,
+  lucideCloudOff,
+  lucidePrinter,
+  lucideRefreshCw,
+  lucideSave,
+  lucideSend,
+  lucideSignature,
+  lucideWrench,
+  lucideX,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -14,6 +26,8 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { CATEGORIAS_FOTO } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { ColaSinConexion } from '../../nucleo/cola-sin-conexion';
+import { PedidoPendiente } from '../../nucleo/cola-sin-conexion.modelo';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
 import {
@@ -32,15 +46,32 @@ type Dialogo = 'firmar' | 'rechazar' | 'subir';
 /** Límite del navegador (como las evidencias del equipo): el servidor revisa el contenido */
 const MAXIMO_MB = 8;
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+/** Copia del catálogo de tareas para llenar el informe sin conexión */
+const LECTURA_OPCIONES = 'mantenimientos:opciones';
+
+/** Una foto sacada sin conexión, guardada en el dispositivo hasta subirla */
+interface FotoPendiente {
+  id: string;
+  url: string;
+  categoria: string;
+  notas: string | null;
+  error: string | null;
+}
 
 /**
  * Informe de mantenimiento de un equipo: el técnico lo llena (tareas, diagnóstico, acciones, fotos)
  * y lo envía a firma; el cliente lo firma o lo rechaza con motivo. Enviado, tiene PDF y firmas.
+ *
+ * Sin conexión, el técnico puede seguir llenándolo y sacar fotos: se guardan en el dispositivo
+ * ({@link ColaSinConexion}) y se envían solas al volver la red (enviar a firma, no: eso lo decide él). Un
+ * informe que ya se abrió en el dispositivo se puede ver sin red (la última copia leída).
  */
 @Component({
   selector: 'nx-informe-mantenimiento',
   imports: [RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
-  providers: [provideIcons({ lucideCamera, lucideCheck, lucidePrinter, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX })],
+  providers: [
+    provideIcons({ lucideCamera, lucideCheck, lucideCloudOff, lucidePrinter, lucideRefreshCw, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX }),
+  ],
   templateUrl: './informe-mantenimiento.html',
 })
 export class InformeMantenimiento {
@@ -51,6 +82,7 @@ export class InformeMantenimiento {
   protected readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  protected readonly cola = inject(ColaSinConexion);
 
   protected readonly estados = ESTADOS_INFORME;
   protected readonly tipos = TIPOS_MANTENIMIENTO;
@@ -102,6 +134,37 @@ export class InformeMantenimiento {
 
   readonly tareasHechas = computed(() => this.listaTareas().filter((t) => this.informe()?.tareas[t.clave]));
 
+  // ── Sin conexión
+
+  /** Los pedidos de este informe guardados en el dispositivo */
+  private readonly grupo = computed(() => `informe-mantenimiento:${this.id()}`);
+  readonly pendientes = computed(() => this.cola.pendientesDe(this.grupo()));
+  readonly porEnviar = computed(() => this.pendientes().filter((p) => p.error === null));
+  /** El formulario guardado en el dispositivo, si el servidor lo rechazó (las fotos rechazadas se ven en la galería) */
+  readonly formularioRechazado = computed(() => this.pendientes().find((p) => p.error !== null && p.cuerpo.tipo === 'json') ?? null);
+  readonly fotosPendientes = computed<FotoPendiente[]>(() =>
+    this.pendientes()
+      .filter((p) => p.cuerpo.tipo === 'formulario')
+      .map((p) => {
+        const campos = p.cuerpo.tipo === 'formulario' ? p.cuerpo.campos : [];
+        const texto = (nombre: string): string | null => {
+          const campo = campos.find((c) => c.nombre === nombre);
+          return campo && 'valor' in campo ? campo.valor : null;
+        };
+        const archivo = campos.find((c) => 'archivo' in c);
+        return {
+          id: p.id,
+          url: archivo && 'archivo' in archivo ? this.urlLocal(p.id, archivo.archivo) : '',
+          categoria: texto('categoria') ?? '',
+          notas: texto('notas'),
+          error: p.error,
+        };
+      }),
+  );
+  /** Cuándo se guardó la copia que se está viendo (sin conexión), o null si viene del servidor */
+  readonly copiaDel = signal<number | null>(null);
+  private readonly urlsLocales = new Map<string, string>();
+
   readonly tiposDisponibles = computed(() => this.opciones()?.tipos ?? Object.entries(TIPOS_MANTENIMIENTO).map(([valor, nombre]) => ({ valor, nombre })));
 
   constructor() {
@@ -109,6 +172,14 @@ export class InformeMantenimiento {
       const id = this.id();
       untracked(() => this.cargar(id));
     });
+
+    // Al volver la conexión, lo guardado se envía solo: el informe abierto muestra lo que respondió el servidor
+    this.cola.enviados.pipe(takeUntilDestroyed()).subscribe(({ pedido, respuesta }) => {
+      if (pedido.grupo === this.grupo() && respuesta && typeof respuesta === 'object') {
+        this.recibir(respuesta as DetalleInforme);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => this.urlsLocales.forEach((url) => URL.revokeObjectURL(url)));
   }
 
   // ── Direcciones que no pasan por ApiService (llevan la base de la API a mano)
@@ -144,13 +215,34 @@ export class InformeMantenimiento {
     this.guardando.set(true);
     this.errores.set({});
     try {
+      if (!this.cola.enLinea()) {
+        await this.guardarEnDispositivo();
+        return;
+      }
       await this.guardarFormulario();
       avisos.exito('Informe guardado.');
     } catch (error) {
-      this.mostrarError(error);
+      if (ColaSinConexion.sinConexion(error)) {
+        await this.guardarEnDispositivo().catch((e) => avisos.error(e));
+      } else {
+        this.mostrarError(error);
+      }
     } finally {
       this.guardando.set(false);
     }
+  }
+
+  /** Sin conexión: el formulario queda en el dispositivo (reemplaza lo guardado antes) y se envía al volver la red */
+  private async guardarEnDispositivo(): Promise<void> {
+    await this.cola.encolar({
+      grupo: this.grupo(),
+      clave: `${this.grupo()}:guardar`,
+      descripcion: `Informe ${this.nombreInforme()}`,
+      metodo: 'PUT',
+      ruta: this.ruta(),
+      cuerpo: { tipo: 'json', datos: this.cuerpoFormulario() },
+    });
+    avisos.info('Guardado en este dispositivo · se enviará al volver la conexión.');
   }
 
   async enviarAFirma(): Promise<void> {
@@ -162,7 +254,7 @@ export class InformeMantenimiento {
         : 'El equipo no tiene un usuario asignado: el informe quedará cerrado solo con tu firma. Ya no podrás cambiarlo.',
       textoConfirmar: 'Enviar',
     });
-    if (!confirmado) {
+    if (!confirmado || !(await this.listoParaEnviar())) {
       return;
     }
 
@@ -171,7 +263,7 @@ export class InformeMantenimiento {
     try {
       await this.guardarFormulario();
       const enviado = await this.http.post<DetalleInforme>(`${this.ruta()}/enviar`, {});
-      this.informe.set(enviado);
+      this.recibir(enviado);
       avisos.exito(enviado.estado === 'SIN_FIRMA' ? `Informe ${enviado.codigo ?? ''} cerrado.` : `Informe ${enviado.codigo ?? ''} enviado a firma.`);
     } catch (error) {
       this.mostrarError(error);
@@ -180,16 +272,41 @@ export class InformeMantenimiento {
     }
   }
 
-  private async guardarFormulario(): Promise<void> {
-    const guardado = await this.http.put<DetalleInforme>(this.ruta(), {
+  /** Enviar a firma pide conexión y que ya se haya subido lo guardado en el dispositivo (las fotos) */
+  private async listoParaEnviar(): Promise<boolean> {
+    if (!this.cola.enLinea()) {
+      avisos.error(new ErrorApi(0, 'Para enviar a firma necesitas conexión. Guarda el informe: se enviará al volver la red.'));
+      return false;
+    }
+    if (this.porEnviar().some((p) => p.cuerpo.tipo === 'formulario')) {
+      await this.cola.sincronizar();
+      if (this.porEnviar().some((p) => p.cuerpo.tipo === 'formulario')) {
+        avisos.error(new ErrorApi(0, 'Aún falta subir las fotos guardadas en este dispositivo. Inténtalo de nuevo en un momento.'));
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private cuerpoFormulario(): Record<string, unknown> {
+    return {
       tipo: this.tipo(),
       tareas: this.tareas(),
       descripcion: this.descripcion().trim(),
       accionesRealizadas: this.accionesRealizadas().trim(),
       repuestosUtilizados: this.repuestosUtilizados().trim(),
       proximoMantenimiento: this.proximoMantenimiento() || null,
-    });
-    this.informe.set(guardado);
+    };
+  }
+
+  private async guardarFormulario(): Promise<void> {
+    this.recibir(await this.http.put<DetalleInforme>(this.ruta(), this.cuerpoFormulario()));
+    // Lo que había quedado guardado en el dispositivo ya no hace falta: se guardó algo más nuevo
+    const anterior = this.pendientes().find((p) => p.clave === `${this.grupo()}:guardar`);
+    if (anterior) {
+      await this.cola.descartar(anterior.id);
+    }
   }
 
   // ── Evidencias
@@ -218,8 +335,12 @@ export class InformeMantenimiento {
     this.guardando.set(true);
     this.errores.set({});
     let subidas = 0;
+    const archivos = this.elegidas();
     try {
-      for (const archivo of this.elegidas()) {
+      for (const archivo of archivos) {
+        if (!this.cola.enLinea()) {
+          break;
+        }
         const datos = new FormData();
         datos.append('archivo', archivo);
         datos.append('categoria', this.categoria);
@@ -227,18 +348,76 @@ export class InformeMantenimiento {
           datos.append('notas', this.notas.trim());
         }
         // Solo se actualiza el informe (las fotos); el formulario queda como está
-        this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/evidencias`, datos));
+        this.recibir(await this.http.post<DetalleInforme>(`${this.ruta()}/evidencias`, datos));
         subidas++;
       }
-      avisos.exito(subidas === 1 ? 'Foto subida.' : `${subidas} fotos subidas.`);
+      if (subidas < archivos.length) {
+        await this.guardarFotosEnDispositivo(archivos.slice(subidas));
+      } else {
+        avisos.exito(subidas === 1 ? 'Foto subida.' : `${subidas} fotos subidas.`);
+      }
       this.guardando.set(false);
       this.dialogo.set(null);
     } catch (error) {
+      if (ColaSinConexion.sinConexion(error)) {
+        // Se cortó la conexión a medio subir: lo que falta queda en el dispositivo
+        await this.guardarFotosEnDispositivo(archivos.slice(subidas)).catch((e) => avisos.error(e));
+        this.guardando.set(false);
+        this.dialogo.set(null);
+        return;
+      }
       const errorApi = ErrorApi.desde(error);
       errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
     } finally {
       this.guardando.set(false);
     }
+  }
+
+  private async guardarFotosEnDispositivo(archivos: File[]): Promise<void> {
+    for (const archivo of archivos) {
+      await this.cola.encolar({
+        grupo: this.grupo(),
+        clave: null,
+        descripcion: `Informe ${this.nombreInforme()} (foto)`,
+        metodo: 'POST',
+        ruta: `${this.ruta()}/evidencias`,
+        cuerpo: {
+          tipo: 'formulario',
+          campos: [
+            { nombre: 'archivo', archivo, nombreArchivo: archivo.name || 'foto.jpg' },
+            { nombre: 'categoria', valor: this.categoria },
+            ...(this.notas.trim() ? [{ nombre: 'notas', valor: this.notas.trim() }] : []),
+          ],
+        },
+      });
+    }
+    avisos.info(
+      archivos.length === 1
+        ? 'Foto guardada en este dispositivo · se enviará al volver la conexión.'
+        : `${archivos.length} fotos guardadas en este dispositivo · se enviarán al volver la conexión.`,
+    );
+  }
+
+  /** Quita una foto o un cambio guardado en el dispositivo que aún no se envió */
+  async descartarPendiente(id: string, que: string): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Descartar',
+      mensaje: `Se borrará ${que} guardado en este dispositivo; no se enviará.`,
+      textoConfirmar: 'Descartar',
+      peligroso: true,
+    });
+    if (confirmado) {
+      await this.cola.descartar(id);
+      const url = this.urlsLocales.get(id);
+      if (url) {
+        URL.revokeObjectURL(url);
+        this.urlsLocales.delete(id);
+      }
+    }
+  }
+
+  async reintentarPendiente(pedido: PedidoPendiente): Promise<void> {
+    await this.cola.reintentar(pedido.id);
   }
 
   async quitarEvidencia(evidencia: EvidenciaInforme): Promise<void> {
@@ -252,7 +431,7 @@ export class InformeMantenimiento {
       return;
     }
     try {
-      this.informe.set(await this.http.delete<DetalleInforme>(`${this.ruta()}/evidencias/${evidencia.id}`));
+      this.recibir(await this.http.delete<DetalleInforme>(`${this.ruta()}/evidencias/${evidencia.id}`));
       avisos.exito('Foto quitada.');
     } catch (error) {
       avisos.error(error);
@@ -280,14 +459,14 @@ export class InformeMantenimiento {
       return;
     }
     await this.enviarDialogo(async () => {
-      this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/firmar`, { firma: this.firma(), observaciones: this.observaciones.trim() || null }));
+      this.recibir(await this.http.post<DetalleInforme>(`${this.ruta()}/firmar`, { firma: this.firma(), observaciones: this.observaciones.trim() || null }));
       avisos.exito('Informe firmado.');
     });
   }
 
   async rechazar(): Promise<void> {
     await this.enviarDialogo(async () => {
-      this.informe.set(await this.http.post<DetalleInforme>(`${this.ruta()}/rechazar`, { motivo: this.motivo.trim() }));
+      this.recibir(await this.http.post<DetalleInforme>(`${this.ruta()}/rechazar`, { motivo: this.motivo.trim() }));
       avisos.exito('Informe rechazado. El técnico verá tu motivo.');
     });
   }
@@ -325,21 +504,70 @@ export class InformeMantenimiento {
     this.error.set(null);
     this.dialogo.set(null);
     this.errores.set({});
+    this.copiaDel.set(null);
+    await this.cola.preparada();
     try {
       const informe = await this.http.get<DetalleInforme>(`${API_MANTENIMIENTOS}/informes/${encodeURIComponent(id)}`);
-      this.informe.set(informe);
+      this.recibir(informe);
       this.llenarFormulario(informe);
-      // El catálogo de tareas (con sus nombres) lo puede leer cualquiera con sesión, también el cliente
-      if (!this.opciones()) {
-        this.http.get<OpcionesMantenimiento>(`${API_MANTENIMIENTOS}/opciones`).then(
-          (opciones) => this.opciones.set(opciones),
-          () => undefined,
-        );
-      }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
-      this.error.set(errorApi.estado === 404 ? 'El informe no existe.' : errorApi.estado === 403 ? 'No tienes permiso para ver este informe.' : errorApi.message);
+      // Sin conexión: la última copia que se leyó en este dispositivo
+      const copia = ColaSinConexion.sinConexion(error) ? await this.cola.leerLectura<DetalleInforme>(this.claveLectura(id)) : null;
+      if (copia) {
+        this.informe.set(copia.valor);
+        this.copiaDel.set(copia.guardadoEn);
+        this.llenarFormulario(copia.valor);
+      } else {
+        this.error.set(
+          errorApi.estado === 404
+            ? 'El informe no existe.'
+            : errorApi.estado === 403
+              ? 'No tienes permiso para ver este informe.'
+              : errorApi.estado === 0
+                ? 'Sin conexión. Este informe no se abrió antes en este dispositivo: ábrelo cuando tengas red para poder verlo sin conexión.'
+                : errorApi.message,
+        );
+        return;
+      }
     }
+
+    // El catálogo de tareas (con sus nombres) lo puede leer cualquiera con sesión, también el cliente
+    if (!this.opciones()) {
+      this.http.get<OpcionesMantenimiento>(`${API_MANTENIMIENTOS}/opciones`).then(
+        (opciones) => {
+          this.opciones.set(opciones);
+          void this.cola.guardarLectura(LECTURA_OPCIONES, opciones);
+        },
+        async () => this.opciones.set((await this.cola.leerLectura<OpcionesMantenimiento>(LECTURA_OPCIONES))?.valor ?? null),
+      );
+    }
+  }
+
+  /** Lo que respondió el servidor: se muestra y se guarda la copia para verlo sin conexión */
+  private recibir(informe: DetalleInforme): void {
+    this.informe.set(informe);
+    this.copiaDel.set(null);
+    void this.cola.guardarLectura(this.claveLectura(String(informe.id)), informe);
+  }
+
+  private claveLectura(id: string): string {
+    return `informe-mantenimiento:${id}`;
+  }
+
+  private nombreInforme(): string {
+    const informe = this.informe();
+    return informe?.codigo ?? informe?.equipo.etiqueta ?? `#${this.id()}`;
+  }
+
+  /** Dirección local (blob:) de una foto guardada en el dispositivo; se libera al salir de la pantalla */
+  private urlLocal(id: string, archivo: Blob): string {
+    let url = this.urlsLocales.get(id);
+    if (!url) {
+      url = URL.createObjectURL(archivo);
+      this.urlsLocales.set(id, url);
+    }
+    return url;
   }
 
   private llenarFormulario(informe: DetalleInforme): void {
@@ -349,5 +577,17 @@ export class InformeMantenimiento {
     this.accionesRealizadas.set(informe.accionesRealizadas ?? '');
     this.repuestosUtilizados.set(informe.repuestosUtilizados ?? '');
     this.proximoMantenimiento.set(informe.proximoMantenimiento ?? '');
+
+    // Lo que el técnico guardó sin conexión y aún no se envió manda sobre lo del servidor
+    const guardado = this.pendientes().find((p) => p.clave === `${this.grupo()}:guardar`);
+    if (guardado && guardado.cuerpo.tipo === 'json') {
+      const datos = guardado.cuerpo.datos as Record<string, unknown>;
+      this.tipo.set(String(datos['tipo'] ?? informe.tipo));
+      this.tareas.set({ ...((datos['tareas'] as Record<string, boolean> | undefined) ?? informe.tareas) });
+      this.descripcion.set(String(datos['descripcion'] ?? ''));
+      this.accionesRealizadas.set(String(datos['accionesRealizadas'] ?? ''));
+      this.repuestosUtilizados.set(String(datos['repuestosUtilizados'] ?? ''));
+      this.proximoMantenimiento.set(String(datos['proximoMantenimiento'] ?? ''));
+    }
   }
 }

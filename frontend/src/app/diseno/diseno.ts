@@ -50,7 +50,9 @@ import { ListadoServidor } from '../compartido/listado';
 import { ApiService } from '../nucleo/api.service';
 import { guardarApariencia, temaOscuro } from '../nucleo/apariencia';
 import { navegacion } from '../nucleo/conservar-listados';
+import { ColaSinConexion } from '../nucleo/cola-sin-conexion';
 import { InactividadService } from '../nucleo/inactividad';
+import { NotificacionesPush } from '../nucleo/notificaciones-push';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { Campana } from './campana';
@@ -124,6 +126,8 @@ export class Diseno {
   protected readonly sesion = inject(SesionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly cola = inject(ColaSinConexion);
+  private readonly push = inject(NotificacionesPush);
 
   /** Submenús que el usuario abrió o cerró a mano (por título); los demás se abren solos si contienen la pantalla actual */
   private readonly submenusElegidos = signal<Record<string, boolean>>({});
@@ -157,6 +161,16 @@ export class Diseno {
 
     // Tras 20 minutos sin usar Nexus se cierra la sesión
     inject(InactividadService).vigilar(inject(DestroyRef));
+
+    // Lo guardado sin conexión se envía solo al volver la red; las notificaciones push siguen a quien entró
+    this.cola.iniciar();
+    const usuario = this.sesion.usuario();
+    if (usuario) {
+      void this.push.alEntrar(usuario.id).catch(() => undefined);
+    }
+    // El informe de mantenimiento se llena en campo, a veces sin red: su pantalla queda descargada de antemano
+    // (el service worker la guarda), también después de publicar una versión nueva
+    setTimeout(() => void import('../inventario/mantenimientos/informe-mantenimiento').catch(() => undefined), 5000);
 
     // En el celular, el panel del menú se cierra al ir a otra pantalla
     this.router.events
@@ -314,6 +328,10 @@ export class Diseno {
 
   /** Cierra la sesión de Nexus y la de Microsoft (si no, al volver entraría solo con la misma cuenta). */
   protected async salir(): Promise<void> {
+    // Este dispositivo deja de recibir los avisos de esta persona y no queda nada suyo para abrir sin conexión
+    await this.push.desactivar().catch(() => undefined);
+    await this.cola.olvidarLecturas();
+    this.sesion.olvidar();
     await this.api.post('/api/salir').catch(() => undefined);
     const volver = encodeURIComponent(window.location.origin);
     window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${volver}`;
