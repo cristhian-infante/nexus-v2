@@ -19,8 +19,15 @@ include:
   image: docker:27
   services:
     - docker:27-dind
+  # El runner es de Kubernetes: el servicio docker:dind corre en el mismo pod y se alcanza por localhost
+  # (la conexión no sale del pod). Configuración recomendada por GitLab para el ejecutor de Kubernetes.
   variables:
-    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_HOST: tcp://localhost:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - |
+      for intento in $(seq 1 30); do docker info > /dev/null 2>&1 && break; echo "Esperando a Docker ($intento)..."; sleep 2; done
+      docker info > /dev/null
   # Primero se construye (así el pipeline prueba el Dockerfile aunque el registro no responda) y después se sube
   script:
     - |
