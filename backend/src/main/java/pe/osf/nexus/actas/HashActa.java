@@ -80,8 +80,13 @@ public class HashActa {
     }
 
     static String sha256(String texto) {
+        return sha256(texto.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** SHA-256 en hexadecimal de un archivo (el PDF de un acta firmada en papel) */
+    static String sha256(byte[] contenido) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contenido));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

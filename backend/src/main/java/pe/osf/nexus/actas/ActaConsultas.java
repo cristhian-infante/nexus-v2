@@ -59,7 +59,7 @@ public class ActaConsultas {
                           String monedaReparacion, BigDecimal precioVenta, String monedaVenta, Object cronograma, String precioEnLetras,
                           String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
                           List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
-                          boolean esBeneficiario) {
+                          boolean esBeneficiario, boolean firmadaEnPapel) {
     }
 
     private static final String COLUMNAS_FILA = """
@@ -213,7 +213,7 @@ public class ActaConsultas {
                 precio == null ? null : MontoEnLetras.convertir(precio), (String) a.get("hash_documento"), fecha(a.get("created_at")),
                 (String) a.get("creado_por_nombre"), (String) a.get("entregado_por_nombre"), (String) a.get("recibido_por_nombre"), firmas,
                 evidencias, anteriorId == null ? null : new Version(anteriorId, (String) a.get("anterior_codigo"), ((Number) a.get("anterior_version")).intValue()),
-                posteriores, esBeneficiario);
+                posteriores, esBeneficiario, a.get("url_pdf") != null);
     }
 
     /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */

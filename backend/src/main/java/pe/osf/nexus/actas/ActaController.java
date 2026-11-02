@@ -27,6 +27,7 @@ import pe.osf.nexus.actas.ActaConsultas.FilaActa;
 import pe.osf.nexus.actas.ActaConsultas.Lector;
 import pe.osf.nexus.actas.Actas.Correccion;
 import pe.osf.nexus.actas.pdf.ActaPdf;
+import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
@@ -44,6 +45,7 @@ public class ActaController {
     private final ActaConsultas consultas;
     private final JdbcTemplate bd;
     private final ActaPdf pdf;
+    private final ArchivosPrivados archivosPrivados;
 
     public record Aprobacion(String firma, String observaciones) {
     }
@@ -95,16 +97,22 @@ public class ActaController {
                 .body(new FileSystemResource(archivo));
     }
 
-    /** PDF del acta, generado en cada pedido (como v1): pide descargar-pdf y poder ver el acta. */
+    /**
+     * PDF del acta: el escaneado si se firmó en papel; si no, generado en cada pedido (como v1).
+     * Pide descargar-pdf y poder ver el acta.
+     */
     @GetMapping("/{id}/pdf")
     @PreAuthorize("hasAuthority('inventario.actas.descargar-pdf')")
-    public ResponseEntity<byte[]> pdf(@PathVariable long id, Authentication autenticacion) {
+    public ResponseEntity<byte[]> pdf(@PathVariable long id, Authentication autenticacion) throws java.io.IOException {
         var acta = consultas.detalle(id, lector(autenticacion));
+        String subido = Filas.primeraONula(bd.query("SELECT url_pdf FROM actas WHERE id = ?", (r, n) -> r.getString(1), id));
+        var archivo = subido == null ? null : archivosPrivados.buscar(subido);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header("Content-Disposition", ContentDisposition.inline().filename("acta-" + acta.codigo() + ".pdf").build().toString())
-                .body(pdf.generar(id));
+                .header("X-Content-Type-Options", "nosniff")
+                .body(archivo != null ? java.nio.file.Files.readAllBytes(archivo) : pdf.generar(id));
     }
 
     @PostMapping("/{id}/aprobar")

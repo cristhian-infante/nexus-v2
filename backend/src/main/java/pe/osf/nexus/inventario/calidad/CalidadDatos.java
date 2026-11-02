@@ -1,5 +1,6 @@
 package pe.osf.nexus.inventario.calidad;
 
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,7 +45,14 @@ public class CalidadDatos {
     public record LicenciaExcedida(long id, String nombre, String tipo, int instalaciones, int puestos, int exceso) {
     }
 
-    public record SinActaFirmada(long id, String equipo, String persona, LocalDate fechaAsignacion, String acta, String codigoActa) {
+    /**
+     * Una asignación sin acta firmada, con su última acta (estado, código e id), lo que ya tiene de
+     * tipo y precio de reposición, y el precio de compra del equipo (soles o, si no, dólares) para
+     * proponerlo al generar el acta.
+     */
+    public record SinActaFirmada(long id, String equipo, String persona, LocalDate fechaAsignacion, String acta, String codigoActa, Long actaId,
+                                 String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, BigDecimal precioCompra,
+                                 String monedaCompra) {
     }
 
     public record RegistroDeSoftware(long id, String nombre, String version) {
@@ -135,11 +143,15 @@ public class CalidadDatos {
 
         List<SinActaFirmada> filas = bd.query("""
                 SELECT a.id, e.etiqueta, TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))) AS persona, a.fecha_asignacion,
-                       ultima.estado_aprobacion, ultima.codigo_documento
-                """ + DESDE_SIN_ACTA + filtro + " ORDER BY " + Orden.sql(orden, ORDEN_SIN_ACTA, "a.fecha_asignacion DESC, a.id DESC")
+                       ultima.estado_aprobacion, ultima.codigo_documento, ultima.id AS acta_id, a.tipo_asignacion, a.precio_reposicion,
+                       a.moneda_reposicion, compra.precio, compra.moneda
+                """ + DESDE_SIN_ACTA + filtro
+                + " ORDER BY " + Orden.sql(orden, ORDEN_SIN_ACTA, "a.fecha_asignacion DESC, a.id DESC")
                 + " LIMIT :limite_filas OFFSET :desde", parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
                 r.getString("persona") == null || r.getString("persona").isEmpty() ? null : r.getString("persona"),
-                r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento")));
+                r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento"),
+                r.getObject("acta_id", Long.class), r.getString("tipo_asignacion"), r.getBigDecimal("precio_reposicion"),
+                r.getString("moneda_reposicion"), r.getBigDecimal("precio"), r.getString("moneda")));
 
         return new Pagina<>(filas, actual, POR_PAGINA_SIN_ACTA, total, ultima);
     }
@@ -150,14 +162,25 @@ public class CalidadDatos {
                 new MapSqlParameterSource("limite", LocalDateTime.now().minusDays(DIAS_PARA_FIRMAR)), Long.class);
     }
 
+    /** Precio de compra del equipo (su última compra): en soles; si no tiene, en dólares. */
+    public static final String PRECIO_DE_COMPRA = """
+              LEFT JOIN LATERAL (
+                    SELECT CASE WHEN ci.precio_compra_soles IS NOT NULL THEN ci.precio_compra_soles ELSE ci.precio_compra_dolares END AS precio,
+                           CASE WHEN ci.precio_compra_soles IS NOT NULL THEN 'PEN' WHEN ci.precio_compra_dolares IS NOT NULL THEN 'USD' END AS moneda
+                      FROM compra_items ci JOIN compras c ON c.id = ci.compra_id AND c.deleted_at IS NULL
+                     WHERE ci.equipo_id = e.id AND (ci.precio_compra_soles IS NOT NULL OR ci.precio_compra_dolares IS NOT NULL)
+                     ORDER BY c.fecha_compra DESC NULLS LAST, c.id DESC LIMIT 1) compra ON true
+            """;
+
     private static final String DESDE_SIN_ACTA = """
               FROM asignaciones a
               JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
               LEFT JOIN personas p ON p.id = a.persona_id
               LEFT JOIN LATERAL (
-                    SELECT ac.estado_aprobacion, ac.codigo_documento FROM actas ac
+                    SELECT ac.id, ac.estado_aprobacion, ac.codigo_documento FROM actas ac
                      WHERE ac.asignacion_id = a.id AND ac.deleted_at IS NULL AND ac.tipo_documento IN ('ENTREGA', 'VENTA')
                      ORDER BY ac.id DESC LIMIT 1) ultima ON true
+            """ + PRECIO_DE_COMPRA + """
              WHERE a.deleted_at IS NULL AND a.fecha_devolucion IS NULL AND a.fecha_asignacion < :limite
                AND NOT EXISTS (SELECT 1 FROM actas ap
                                 WHERE ap.asignacion_id = a.id AND ap.deleted_at IS NULL

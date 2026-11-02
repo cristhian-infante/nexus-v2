@@ -35,7 +35,7 @@ public class Asignaciones {
     public static final Set<String> MOTIVOS_DEVOLUCION = Set.of("AVERIA", "CESE", "ACTUALIZACION", "PRESTAMO", "OTRO");
     public static final Set<String> CAUSAS_AVERIA = Set.of("FALLA_EQUIPO", "ERROR_USUARIO");
     public static final Set<String> ESTADOS_FISICOS = Set.of("BUENO", "REGULAR", "DAÑADO");
-    private static final Set<String> MONEDAS = Set.of("PEN", "USD");
+    public static final Set<String> MONEDAS = Set.of("PEN", "USD");
     private static final Set<String> ASIGNABLES = Set.of("DISPONIBLE", "RESERVADO");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 

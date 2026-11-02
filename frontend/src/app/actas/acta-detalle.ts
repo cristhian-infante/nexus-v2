@@ -241,7 +241,14 @@ export class ActaDetalle {
       pasos.push({ etiqueta: 'Pendiente de firma', fecha: null, texto: 'Esperando al beneficiario', estado: 'actual' });
       pasos.push({ etiqueta: 'Aprobada', fecha: null, estado: 'pendiente' });
     } else if (acta.estado === 'APROBADO') {
-      pasos.push({ etiqueta: 'Aprobada', fecha: acta.fechaAprobacion, quien: acta.aprobadoPor, hash: acta.hash, estado: 'hecho' });
+      pasos.push({
+        etiqueta: 'Aprobada',
+        fecha: acta.fechaAprobacion,
+        quien: acta.aprobadoPor,
+        texto: acta.firmadaEnPapel ? 'Firmada en papel · PDF escaneado' : null,
+        hash: acta.hash,
+        estado: 'hecho',
+      });
     } else {
       pasos.push({ etiqueta: 'Rechazada', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'rechazado' });
     }

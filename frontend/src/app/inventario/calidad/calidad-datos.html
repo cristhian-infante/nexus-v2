@@ -105,29 +105,91 @@
       />
       @if (d.totalSinActa > 0) {
         <div class="space-y-3 p-4">
-          <input hlmInput class="w-full max-w-sm" placeholder="Buscar por equipo, persona o DNI..." [value]="sinActa.busqueda()" (input)="sinActa.buscar($any($event.target).value)" />
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input hlmInput class="w-full max-w-sm" placeholder="Buscar por equipo, persona o DNI..." [value]="sinActa.busqueda()" (input)="sinActa.buscar($any($event.target).value)" />
+            @if (puedeRegularizar()) {
+              <button hlmBtn size="sm" [disabled]="seleccionadas().size === 0" (click)="abrir('bloque')">
+                <ng-icon name="lucideFilePlus2" />Generar actas ({{ seleccionadas().size }})
+              </button>
+            }
+          </div>
           <div hlmTableContainer class="rounded-xl border">
             <table hlmTable>
               <thead hlmTHead>
                 <tr hlmTr>
+                  @if (puedeRegularizar()) {
+                    <th hlmTh class="w-10">
+                      <input
+                        type="checkbox"
+                        class="size-4 accent-primary"
+                        title="Seleccionar todas las de la página"
+                        aria-label="Seleccionar todas las de la página"
+                        [checked]="paginaSeleccionada()"
+                        [disabled]="seleccionablesDePagina().length === 0"
+                        (change)="alternarPagina()"
+                      />
+                    </th>
+                  }
                   <th hlmTh nxOrden="equipo" [listado]="sinActa">Equipo</th>
                   <th hlmTh nxOrden="persona" [listado]="sinActa">Asignado a</th>
                   <th hlmTh nxOrden="fechaAsignacion" [listado]="sinActa">Desde</th>
                   <th hlmTh nxOrden="acta" [listado]="sinActa">Acta</th>
+                  @if (puedeRegularizar() || puedeVerActas()) {
+                    <th hlmTh class="w-12"><span class="sr-only">Acciones</span></th>
+                  }
                 </tr>
               </thead>
               <tbody hlmTBody>
                 @for (fila of sinActa.filas(); track fila.id) {
                   <tr hlmTr>
+                    @if (puedeRegularizar()) {
+                      <td hlmTd>
+                        <!-- Las que ya tienen un acta por firmar no se vuelven a generar -->
+                        <input
+                          type="checkbox"
+                          class="size-4 accent-primary"
+                          [attr.aria-label]="'Seleccionar ' + fila.equipo"
+                          [checked]="seleccionadas().has(fila.id)"
+                          [disabled]="fila.acta === 'PENDIENTE'"
+                          (change)="alternarFila(fila.id)"
+                        />
+                      </td>
+                    }
                     <!-- Hasta migrar asignaciones (fase 2) el enlace lleva a la ficha del equipo -->
                     <td hlmTd><a class="font-mono font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a></td>
                     <td hlmTd>{{ fila.persona ?? '—' }}</td>
                     <td hlmTd class="tabular-nums">{{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }}</td>
-                    <td hlmTd class="text-amber-700 dark:text-amber-400"><span class="inline-flex items-center gap-1.5"><ng-icon name="lucideTriangleAlert" size="14" /><span>{{ textoActa(fila) }}</span></span></td>
+                    <td hlmTd [class]="estadoActa(fila).clase">
+                      <span class="inline-flex items-center gap-1.5">
+                        <ng-icon [name]="fila.acta === 'PENDIENTE' ? 'lucideFilePlus2' : 'lucideTriangleAlert'" size="14" /><span>{{ estadoActa(fila).texto }}</span>
+                      </span>
+                    </td>
+                    @if (puedeRegularizar() || puedeVerActas()) {
+                      <td hlmTd class="text-right">
+                        @if (puedeRegularizar() || (puedeVerActas() && fila.actaId)) {
+                          <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.equipo" title="Acciones">
+                            <ng-icon name="lucideEllipsis" />
+                          </button>
+                          <ng-template #acciones>
+                            <hlm-dropdown-menu class="w-56">
+                              @if (puedeRegularizar() && fila.acta !== 'PENDIENTE') {
+                                <button hlmDropdownMenuItem (click)="abrir('generar', fila)"><ng-icon name="lucideFilePlus2" />Generar acta para firmar</button>
+                              }
+                              @if (puedeRegularizar()) {
+                                <button hlmDropdownMenuItem (click)="abrir('subir', fila)"><ng-icon name="lucideFileUp" />Subir acta firmada (PDF)</button>
+                              }
+                              @if (puedeVerActas() && fila.actaId) {
+                                <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', fila.actaId]"><ng-icon name="lucideEye" />Ver acta</a>
+                              }
+                            </hlm-dropdown-menu>
+                          </ng-template>
+                        }
+                      </td>
+                    }
                   </tr>
                 } @empty {
                   <tr hlmTr>
-                    <td hlmTd colspan="4" class="py-8 text-center text-muted-foreground">Ninguna asignación coincide con la búsqueda.</td>
+                    <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground">Ninguna asignación coincide con la búsqueda.</td>
                   </tr>
                 }
               </tbody>
@@ -194,3 +256,191 @@
     </span>
   </div>
 </ng-template>
+
+<!-- Tipo de asignación y precio de reposición (generar y subir) -->
+<ng-template #tipoYPrecio>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="space-y-1.5">
+      <label hlmLabel for="tipo-acta">Tipo de asignación</label>
+      <select id="tipo-acta" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" (change)="tipo = $any($event.target).value">
+        @for (t of tiposParaActa; track t.valor) {
+          <option [value]="t.valor" [selected]="t.valor === tipo">{{ t.nombre }}</option>
+        }
+      </select>
+      @if (errores()['tipoAsignacion']) {
+        <p class="text-sm text-destructive">{{ errores()['tipoAsignacion'] }}</p>
+      }
+    </div>
+    <div class="space-y-1.5">
+      <label hlmLabel for="precio-acta">Precio de reposición en caso de extravío</label>
+      <div class="flex gap-2">
+        <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Moneda" [disabled]="guardando()" (change)="moneda = $any($event.target).value">
+          <option value="PEN" [selected]="moneda === 'PEN'">S/</option>
+          <option value="USD" [selected]="moneda === 'USD'">US$</option>
+        </select>
+        <input hlmInput id="precio-acta" type="number" min="0" step="0.01" class="w-full" [disabled]="guardando()" [value]="precio ?? ''" (input)="leerPrecio($any($event.target).value)" />
+      </div>
+      @let f = fila();
+      @if (f?.precioCompra !== null && f?.precioCompra !== undefined) {
+        <p class="text-xs text-muted-foreground">Precio de compra: {{ f!.monedaCompra === 'USD' ? 'US$' : 'S/' }} {{ f!.precioCompra | number: '1.2-2' }}</p>
+      } @else {
+        <p class="text-xs text-muted-foreground">El equipo no tiene precio de compra registrado.</p>
+      }
+      @if (errores()['precioReposicion']) {
+        <p class="text-sm text-destructive">{{ errores()['precioReposicion'] }}</p>
+      }
+      @if (errores()['monedaReposicion']) {
+        <p class="text-sm text-destructive">{{ errores()['monedaReposicion'] }}</p>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- Generar acta para firmar -->
+<hlm-dialog [state]="dialogo() === 'generar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+    @if (fila(); as f) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); generar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Generar acta para firmar</h3>
+          <p hlmDialogDescription>
+            Acta de entrega de <strong class="font-mono">{{ f.equipo }}</strong> para {{ f.persona ?? 'el beneficiario' }}. Le llegará el aviso para que la firme en Nexus.
+          </p>
+        </hlm-dialog-header>
+        <ng-container *ngTemplateOutlet="tipoYPrecio" />
+        @if (errores()['general']) {
+          <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Generando...' : 'Generar acta' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Subir acta firmada en papel -->
+<hlm-dialog [state]="dialogo() === 'subir' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+    @if (fila(); as f) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); subir()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Subir acta firmada</h3>
+          <p hlmDialogDescription>
+            El acta de entrega de <strong class="font-mono">{{ f.equipo }}</strong> que {{ f.persona ?? 'el beneficiario' }} firmó en papel. Queda aprobada con el PDF escaneado, sin firma digital.
+            @if (f.acta === 'PENDIENTE') {
+              Se aprueba el acta por firmar {{ f.codigoActa }}.
+            }
+          </p>
+        </hlm-dialog-header>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="pdf-acta">PDF escaneado (hasta 10 MB)</label>
+            <input id="pdf-acta" type="file" accept="application/pdf,.pdf" class="block w-full text-sm" [disabled]="guardando()" (change)="elegirArchivo($any($event.target))" />
+            @if (errores()['archivo']) {
+              <p class="text-sm text-destructive">{{ errores()['archivo'] }}</p>
+            }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="fecha-firma">Fecha de firma</label>
+            <input hlmInput id="fecha-firma" type="date" class="w-full" [max]="hoy" [disabled]="guardando()" [value]="fechaFirma" (input)="fechaFirma = $any($event.target).value" />
+            @if (errores()['fechaFirma']) {
+              <p class="text-sm text-destructive">{{ errores()['fechaFirma'] }}</p>
+            }
+          </div>
+        </div>
+        <ng-container *ngTemplateOutlet="tipoYPrecio" />
+        @if (errores()['general']) {
+          <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando() || !archivo">{{ guardando() ? 'Subiendo...' : 'Subir acta firmada' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Generar actas en bloque -->
+<hlm-dialog [state]="dialogo() === 'bloque' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+    @if (resultadoBloque(); as resultado) {
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Actas generadas</h3>
+        <p hlmDialogDescription>{{ resumenBloque(resultado) }}. A cada beneficiario le llegó el aviso para firmar.</p>
+      </hlm-dialog-header>
+      @if (resultado.omitidas.length > 0) {
+        <div class="space-y-1.5">
+          <p class="text-sm font-medium">No se generaron:</p>
+          <ul class="divide-y rounded-md border text-sm">
+            @for (omitida of resultado.omitidas; track omitida.asignacionId) {
+              <li class="flex flex-wrap gap-x-3 px-3 py-2">
+                <span class="font-mono font-medium">{{ omitida.equipo ?? '#' + omitida.asignacionId }}</span>
+                <span class="text-muted-foreground">{{ omitida.motivo }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" (click)="cerrar()">Listo</button>
+      </hlm-dialog-footer>
+    } @else {
+      <form class="space-y-4" (submit)="$event.preventDefault(); generarEnBloque()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Generar {{ seleccionadas().size }} {{ seleccionadas().size === 1 ? 'acta' : 'actas' }}</h3>
+          <p hlmDialogDescription>Actas de entrega para firmar, con el mismo tipo. A cada beneficiario le llegará el aviso para firmarla en Nexus.</p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="tipo-bloque">Tipo de asignación</label>
+          <select id="tipo-bloque" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" (change)="tipo = $any($event.target).value">
+            @for (t of tiposParaActa; track t.valor) {
+              <option [value]="t.valor" [selected]="t.valor === tipo">{{ t.nombre }}</option>
+            }
+          </select>
+          @if (errores()['tipoAsignacion']) {
+            <p class="text-sm text-destructive">{{ errores()['tipoAsignacion'] }}</p>
+          }
+        </div>
+        <fieldset class="space-y-2">
+          <legend class="mb-1.5 text-sm font-medium">Precio de reposición en caso de extravío</legend>
+          <label class="flex items-start gap-2 text-sm">
+            <input type="radio" name="precio-bloque" class="mt-0.5 size-4 accent-primary" [checked]="precioBloque === 'COMPRA'" [disabled]="guardando()" (change)="precioBloque = 'COMPRA'" />
+            <span>Precio de compra de cada equipo <span class="block text-xs text-muted-foreground">Los equipos sin compra registrada quedan sin precio.</span></span>
+          </label>
+          <label class="flex items-start gap-2 text-sm">
+            <input type="radio" name="precio-bloque" class="mt-0.5 size-4 accent-primary" [checked]="precioBloque === 'FIJO'" [disabled]="guardando()" (change)="precioBloque = 'FIJO'" />
+            <span>Un monto fijo</span>
+          </label>
+          @if (precioBloque === 'FIJO') {
+            <div class="flex gap-2 pl-6">
+              <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Moneda" [disabled]="guardando()" (change)="moneda = $any($event.target).value">
+                <option value="PEN" [selected]="moneda === 'PEN'">S/</option>
+                <option value="USD" [selected]="moneda === 'USD'">US$</option>
+              </select>
+              <input hlmInput type="number" min="0" step="0.01" class="w-full" aria-label="Monto" [disabled]="guardando()" [value]="precio ?? ''" (input)="leerPrecio($any($event.target).value)" />
+            </div>
+          }
+          @if (errores()['precio']) {
+            <p class="text-sm text-destructive">{{ errores()['precio'] }}</p>
+          }
+          @if (errores()['monto']) {
+            <p class="text-sm text-destructive">{{ errores()['monto'] }}</p>
+          }
+          @if (errores()['moneda']) {
+            <p class="text-sm text-destructive">{{ errores()['moneda'] }}</p>
+          }
+        </fieldset>
+        @if (errores()['asignacionIds']) {
+          <p class="text-sm text-destructive">{{ errores()['asignacionIds'] }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando() || seleccionadas().size === 0">{{ guardando() ? 'Generando...' : 'Generar actas' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

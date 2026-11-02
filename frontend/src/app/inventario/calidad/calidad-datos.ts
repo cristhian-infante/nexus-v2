@@ -1,16 +1,22 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronRight, lucideCircleCheck, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideTriangleAlert } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../../compartido/listado';
 import { Indicador } from '../../compartido/indicador';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
-import { ApiService, Pagina } from '../../nucleo/api.service';
+import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
+import { ActaGenerada, Moneda, ResultadoBloque, SinActaFirmada, TIPOS_PARA_ACTA, estadoActa, hoyLocal, propuestaDeActa, resumenBloque } from './sin-acta.modelo';
 
 interface EquipoResumido {
   id: number;
@@ -27,29 +33,43 @@ interface ResumenCalidad {
   diasParaFirmar: number;
 }
 
-interface SinActaFirmada {
-  id: number;
-  equipo: string;
-  persona: string | null;
-  fechaAsignacion: string;
-  acta: string | null;
-  codigoActa: string | null;
-}
+type Dialogo = 'generar' | 'subir' | 'bloque';
 
-const ESTADO_ACTA: Record<string, string> = {
-  PENDIENTE: 'Acta pendiente de firma',
-  RECHAZADO: 'Acta rechazada',
-};
+const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
 
 /** Datos del inventario mal cargados (como v1): cada caso enlaza a donde se corrige. */
 @Component({
   selector: 'nx-calidad-datos',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, NgIcon, HlmInputImports, HlmTableImports, Indicador, Paginacion, OrdenColumna],
-  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideTriangleAlert })],
+  imports: [
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    NgTemplateOutlet,
+    NgIcon,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmDropdownMenuImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTableImports,
+    Indicador,
+    Paginacion,
+    OrdenColumna,
+  ],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideTriangleAlert })],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {
   private readonly http = inject(ApiService);
+  private readonly sesion = inject(SesionService);
+
+  protected readonly tiposParaActa = TIPOS_PARA_ACTA;
+  protected readonly estadoActa = estadoActa;
+  protected readonly resumenBloque = resumenBloque;
+  protected readonly hoy = hoyLocal();
+  /** Generar actas y subir las firmadas: quien puede asignar */
+  readonly puedeRegularizar = computed(() => this.sesion.puede('inventario.asignaciones.asignar'));
+  readonly puedeVerActas = computed(() => this.sesion.puede('inventario.actas.ver-todas'));
 
   readonly datos = signal<ResumenCalidad | null>(null);
   readonly sinActa = new ListadoServidor<SinActaFirmada>((busqueda, pagina, orden) =>
@@ -80,8 +100,156 @@ export class CalidadDatos implements OnInit {
     }
   }
 
-  textoActa(fila: SinActaFirmada): string {
-    return fila.acta ? `${ESTADO_ACTA[fila.acta] ?? fila.acta} · ${fila.codigoActa}` : 'Sin acta';
+  // ── Selección para generar en bloque
+
+  readonly seleccionadas = signal<ReadonlySet<number>>(new Set());
+  /** Las de la página que se pueden enviar a firmar (no tienen una por firmar) */
+  readonly seleccionablesDePagina = computed(() => this.sinActa.filas().filter((fila) => fila.acta !== 'PENDIENTE').map((fila) => fila.id));
+  readonly paginaSeleccionada = computed(() => {
+    const ids = this.seleccionablesDePagina();
+    return ids.length > 0 && ids.every((id) => this.seleccionadas().has(id));
+  });
+
+  alternarFila(id: number): void {
+    this.seleccionadas.update((actual) => {
+      const nuevo = new Set(actual);
+      if (nuevo.has(id)) {
+        nuevo.delete(id);
+      } else {
+        nuevo.add(id);
+      }
+      return nuevo;
+    });
+  }
+
+  alternarPagina(): void {
+    const ids = this.seleccionablesDePagina();
+    const marcar = !this.paginaSeleccionada();
+    this.seleccionadas.update((actual) => {
+      const nuevo = new Set(actual);
+      ids.forEach((id) => (marcar ? nuevo.add(id) : nuevo.delete(id)));
+      return nuevo;
+    });
+  }
+
+  // ── Diálogos
+
+  readonly dialogo = signal<Dialogo | null>(null);
+  readonly fila = signal<SinActaFirmada | null>(null);
+  readonly guardando = signal(false);
+  readonly errores = signal<Record<string, string>>({});
+  readonly resultadoBloque = signal<ResultadoBloque | null>(null);
+
+  tipo = 'ASIGNACION_DIRECTA';
+  precio: number | null = null;
+  moneda: Moneda = 'PEN';
+  fechaFirma = hoyLocal();
+  archivo: File | null = null;
+  precioBloque: 'COMPRA' | 'FIJO' = 'COMPRA';
+
+  abrir(dialogo: Dialogo, fila: SinActaFirmada | null = null): void {
+    const propuesta = fila ? propuestaDeActa(fila) : { tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' as Moneda };
+    this.tipo = propuesta.tipo;
+    this.precio = propuesta.precio;
+    this.moneda = propuesta.moneda;
+    this.fechaFirma = hoyLocal();
+    this.archivo = null;
+    this.precioBloque = 'COMPRA';
+    this.errores.set({});
+    this.resultadoBloque.set(null);
+    this.fila.set(fila);
+    this.dialogo.set(dialogo);
+  }
+
+  cerrar(): void {
+    if (!this.guardando()) {
+      this.dialogo.set(null);
+    }
+  }
+
+  leerPrecio(valor: string): void {
+    this.precio = valor.trim() === '' ? null : Number(valor);
+  }
+
+  elegirArchivo(entrada: HTMLInputElement): void {
+    this.archivo = entrada.files?.[0] ?? null;
+  }
+
+  async generar(): Promise<void> {
+    const fila = this.fila()!;
+    await this.enviar(async () => {
+      const acta = await this.http.post<ActaGenerada>(`${API_SIN_ACTA}/${fila.id}/generar-acta`, {
+        tipoAsignacion: this.tipo,
+        precioReposicion: this.precio,
+        monedaReposicion: this.moneda,
+      });
+      avisos.exito(`Acta ${acta.codigo} enviada a ${fila.persona ?? 'el beneficiario'} para que la firme.`);
+      this.dialogo.set(null);
+    });
+  }
+
+  async subir(): Promise<void> {
+    const fila = this.fila()!;
+    if (!this.archivo) {
+      this.errores.set({ archivo: 'Elige el PDF del acta firmada.' });
+      return;
+    }
+    const datos = new FormData();
+    datos.append('archivo', this.archivo);
+    datos.append('fechaFirma', this.fechaFirma);
+    datos.append('tipoAsignacion', this.tipo);
+    datos.append('monedaReposicion', this.moneda);
+    if (this.precio !== null) {
+      datos.append('precioReposicion', String(this.precio));
+    }
+    await this.enviar(async () => {
+      const acta = await this.http.post<ActaGenerada>(`${API_SIN_ACTA}/${fila.id}/acta-firmada`, datos);
+      avisos.exito(`Acta ${acta.codigo} registrada como firmada en papel.`);
+      this.dialogo.set(null);
+    });
+  }
+
+  async generarEnBloque(): Promise<void> {
+    await this.enviar(async () => {
+      const resultado = await this.http.post<ResultadoBloque>(`${API_SIN_ACTA}/generar-actas`, {
+        asignacionIds: [...this.seleccionadas()],
+        tipoAsignacion: this.tipo,
+        precio: this.precioBloque,
+        monto: this.precioBloque === 'FIJO' ? this.precio : null,
+        moneda: this.moneda,
+      });
+      this.seleccionadas.set(new Set());
+      // El diálogo queda abierto con el resumen (y las omitidas, con su motivo)
+      this.resultadoBloque.set(resultado);
+    });
+  }
+
+  /** Envía un diálogo: los errores 422 quedan en el formulario; el resto, en un aviso. Luego refresca la tabla y el contador. */
+  private async enviar(accion: () => Promise<void>): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      await accion();
+      await this.refrescar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      if (errorApi.estado === 422) {
+        this.errores.set(errorApi.errores);
+      } else {
+        avisos.error(errorApi);
+      }
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private async refrescar(): Promise<void> {
+    try {
+      this.datos.set(await this.http.get<ResumenCalidad>('/api/inventario/calidad-datos'));
+      await this.sinActa.refrescar();
+    } catch (error) {
+      avisos.error(error);
+    }
   }
 
   irA(id: string): void {

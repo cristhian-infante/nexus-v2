@@ -92,6 +92,8 @@ export interface DetalleActa {
   anterior: VersionActa | null;
   posteriores: VersionActa[];
   esBeneficiario: boolean;
+  /** Aprobada con el PDF escaneado del acta firmada en papel (sin firmas digitales) */
+  firmadaEnPapel: boolean;
 }
 
 export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {

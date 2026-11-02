@@ -133,6 +133,12 @@ export const VERSIONES: VersionNovedades[] = [
       { texto: 'Aviso de licencias por vencer.', icono: 'lucideBellRing', permiso: 'inventario.licencias.ver', enlace: '/software/licencias' },
       { texto: 'TI recibe un aviso cuando un acta se firma o se rechaza.', icono: 'lucideFileCheck', permiso: 'inventario.actas.ver-todas' },
       { texto: 'Aviso al usuario cuando se anula la venta de su equipo.', icono: 'lucideShoppingCart' },
+      {
+        texto: 'Equipos asignados sin acta firmada (Calidad de datos): genera el acta para que el usuario la firme, una por una o varias a la vez con el tipo y el precio de reposición, o sube el PDF del acta firmada en papel.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/calidad-datos',
+      },
     ],
     mejorado: [
       { texto: 'Las tablas se ordenan con un clic en el título de cada columna.', icono: 'lucideArrowUpDown', destacado: true },

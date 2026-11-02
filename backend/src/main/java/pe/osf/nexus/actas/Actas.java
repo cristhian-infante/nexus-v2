@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
@@ -55,6 +56,7 @@ public class Actas {
     private final SnapshotActa snapshots;
     private final HashActa hashes;
     private final Archivos archivos;
+    private final ArchivosPrivados archivosPrivados;
     private final CierreDeVenta ventas;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
@@ -78,7 +80,19 @@ public class Actas {
             checklist.forEach((clave, valor) -> checklistFinal.put(clave, Boolean.TRUE.equals(valor)));
         }
 
-        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin);
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin, Map.of(), true);
+    }
+
+    /**
+     * Acta de ENTREGA que no se envía a firmar: la de una asignación antigua cuya acta ya se firmó en
+     * papel (se aprueba enseguida con {@link #aprobarEnPapel}). Sin el aviso "Tienes un acta por firmar".
+     */
+    @Transactional
+    public long crearEntregaSinAviso(long asignacionId, String observacionesAdmin) {
+        sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
+
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(SnapshotActa.checklistPorDefecto())),
+                observacionesAdmin, Map.of(), false);
     }
 
     @Transactional
@@ -92,7 +106,7 @@ public class Actas {
         columnas.put("costo_reparacion", datos.costoReparacion());
         columnas.put("moneda_reparacion", datos.monedaReparacion());
 
-        return insertar(asignacionId, DEVOLUCION, columnas, observacionesAdmin);
+        return insertar(asignacionId, DEVOLUCION, columnas, observacionesAdmin, Map.of(), true);
     }
 
     @Transactional
@@ -110,7 +124,7 @@ public class Actas {
             columnas.put("cronograma_venta", json.writeValueAsString(cronograma));
         }
 
-        return insertar(asignacionId, VENTA, columnas, observaciones, Map.of("venta", venta));
+        return insertar(asignacionId, VENTA, columnas, observaciones, Map.of("venta", venta), true);
     }
 
     private void sinOtraActiva(long asignacionId, String tipo, String mensaje) {
@@ -123,12 +137,12 @@ public class Actas {
         }
     }
 
-    private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin) {
-        return insertar(asignacionId, tipo, columnas, observacionesAdmin, Map.of());
-    }
-
-    /** @param extraSnapshot partes que se agregan al snapshot (la venta guarda ahí los datos de su formato) */
-    private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin, Map<String, Object> extraSnapshot) {
+    /**
+     * @param extraSnapshot partes que se agregan al snapshot (la venta guarda ahí los datos de su formato)
+     * @param avisar        si al beneficiario le llega "Tienes un acta por firmar"
+     */
+    private long insertar(long asignacionId, String tipo, Map<String, Object> columnas, String observacionesAdmin, Map<String, Object> extraSnapshot,
+                          boolean avisar) {
         Long empresaId = Filas.primeraONula(bd.query("SELECT p.empresa_id FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id WHERE a.id = ?",
                 (r, n) -> r.getObject(1, Long.class), asignacionId));
         String codigo = codigos.generar(empresaId, tipo);
@@ -156,6 +170,9 @@ public class Actas {
         });
 
         long actaId = bd.queryForObject("INSERT INTO actas (" + nombres + ") VALUES (" + marcas + ") RETURNING id", Long.class, valores.toArray());
+        if (!avisar) {
+            return actaId;
+        }
         var aviso = datosDelAviso(actaId);
         // Firmar es una tarea pendiente: llega también si TI se generó el acta a sí mismo
         avisar(aviso, "por_firmar", "Tienes un acta por firmar", "clipboard-list",
@@ -245,6 +262,46 @@ public class Actas {
                 "Ver el acta", nulaComoVacia(aviso.creadoPor()), usuario);
 
         archivos.guardar(ruta, imagen);
+    }
+
+    /**
+     * Aprueba una entrega pendiente que el beneficiario firmó en papel: sin firma digital, con el PDF
+     * escaneado en el disco privado (url_pdf), su SHA-256 como hash y la fecha en que se firmó. Quien
+     * la sube queda como aprobador y en las observaciones.
+     */
+    @Transactional
+    public void aprobarEnPapel(long actaId, byte[] pdf, LocalDateTime fechaFirma) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado()) || !ENTREGA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Solo se aprueba en papel un acta de entrega pendiente.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
+        String ruta = "actas/%s_%s.pdf".formatted(acta.codigo(), LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        String nota = "Acta firmada en papel; PDF escaneado subido por " + (quien == null ? "TI" : quien) + " el "
+                + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".";
+
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'APROBADO', aprobado_por = ?, fecha_aprobacion = ?, hash_documento = ?, url_pdf = ?,
+                       observaciones_admin = CONCAT_WS(chr(10), NULLIF(observaciones_admin, ''), CAST(? AS text)), actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, fechaFirma.withNano(0), HashActa.sha256(pdf), ruta, nota, usuario, actaId);
+
+        archivosPrivados.guardar(ruta, pdf);
+    }
+
+    /** Vuelve a tomar la foto de los datos de un acta pendiente (cambiaron el tipo o el precio de su asignación). */
+    @Transactional
+    public void actualizarSnapshot(long actaId) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Esta acta ya fue procesada.");
+        }
+
+        bd.update("UPDATE actas SET snapshot_datos = CAST(? AS json), updated_at = date_trunc('second', now()) WHERE id = ?",
+                json.writeValueAsString(snapshots.construir(acta.asignacionId())), actaId);
     }
 
     @Transactional
