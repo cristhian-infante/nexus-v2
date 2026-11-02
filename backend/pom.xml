@@ -169,7 +169,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
-					<argLine>${jvm.extra}</argLine>
+					<argLine>${jvm.extra} -Duser.timezone=America/Lima</argLine>
 				</configuration>
 			</plugin>
 			<plugin>
