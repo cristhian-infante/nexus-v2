@@ -260,6 +260,9 @@ public class Tickets {
         if (ticket.asignadoId != null && !ticket.asignadoId.equals(asignadoAntes)) {
             notificador.asignado(ticket, quien);
         }
+        if (asignadoAntes != null && !asignadoAntes.equals(ticket.asignadoId)) {
+            notificador.desasignado(ticket, asignadoAntes, quien);
+        }
         notificador.estadoCambiado(ticket, estadoAntes, quien);
     }
 
@@ -289,6 +292,9 @@ public class Tickets {
 
         if (ticket.asignadoId != null && !ticket.asignadoId.equals(asignadoAntes)) {
             notificador.asignado(ticket, quien);
+        }
+        if (asignadoAntes != null && !asignadoAntes.equals(ticket.asignadoId)) {
+            notificador.desasignado(ticket, asignadoAntes, quien);
         }
     }
 

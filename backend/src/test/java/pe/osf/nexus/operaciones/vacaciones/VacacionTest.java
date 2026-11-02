@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,6 +133,34 @@ class VacacionTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.userId[0]").value("Elige un colaborador activo del personal de TI."));
         registrar(anaId, "2026-11-02", "2027-01-01")
                 .andExpect(jsonPath("$.errors.fechaFin[0]").value("Unas vacaciones no pueden pasar de 60 días seguidos."));
+    }
+
+    @Test
+    void alCambiarLasFechasSeAvisaAlColaboradorConElPeriodoAnteriorYElNuevo() throws Exception {
+        LocalDate inicio = LocalDate.now().plusDays(20);
+        registrar(anaId, inicio.toString(), inicio.plusDays(6).toString()).andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        String sql = "SELECT data::jsonb->>'mensaje' FROM notifications WHERE notifiable_id = ? AND data::jsonb->>'tipo' = 'fechas_cambiadas'";
+
+        // Solo cambian las observaciones: no hay aviso
+        actualizar(id, inicio, inicio.plusDays(6), "Viaje familiar").andExpect(status().isOk());
+        assertThat(bd.queryForList(sql, String.class, anaId)).isEmpty();
+
+        actualizar(id, inicio.plusDays(7), inicio.plusDays(10), null).andExpect(status().isOk());
+        var dia = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        assertThat(bd.queryForList(sql, String.class, anaId)).singleElement().satisfies(mensaje -> assertThat(mensaje)
+                .contains("antes del " + inicio.format(dia) + " al " + inicio.plusDays(6).format(dia))
+                .contains("ahora del " + inicio.plusDays(7).format(dia) + " al " + inicio.plusDays(10).format(dia))
+                .contains("(4 días)"));
+        // Quien hizo el cambio no recibe el aviso
+        assertThat(bd.queryForList(sql, String.class, gestorId)).isEmpty();
+    }
+
+    private ResultActions actualizar(long id, LocalDate inicio, LocalDate fin, String observaciones) throws Exception {
+        return mvc.perform(put(API + "/" + id).header("Authorization", gestor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fechaInicio\":\"%s\",\"fechaFin\":\"%s\",\"observaciones\":%s}".formatted(inicio, fin,
+                        observaciones == null ? "null" : "\"" + observaciones + "\"")));
     }
 
     @Test
