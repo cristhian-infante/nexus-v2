@@ -132,7 +132,7 @@ const ICONOS: Record<string, string> = {
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrar()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="gap-0 overflow-hidden p-0 sm:max-w-xl" [showCloseButton]="false">
         <div class="flex items-center gap-2 border-b px-4">
-          <ng-icon name="lucideSearch" class="shrink-0 text-muted-foreground" />
+          <!-- La lupa la pone el estilo global de los buscadores (placeholder "Buscar…") -->
           <input
             #campo
             type="text"
@@ -189,7 +189,7 @@ const ICONOS: Record<string, string> = {
                     </span>
                     <span class="min-w-0 flex-1">
                       <span class="flex min-w-0 items-baseline gap-2">
-                        @if (resultado.codigo) {
+                        @if (resultado.codigo && resultado.codigo !== resultado.titulo) {
                           <span class="shrink-0 font-mono text-xs font-semibold">{{ resultado.codigo }}</span>
                         }
                         <span class="truncate text-sm font-medium">{{ resultado.titulo }}</span>
