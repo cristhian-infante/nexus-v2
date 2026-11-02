@@ -187,7 +187,10 @@ interface ResultadoFotos {
             <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
             <h3 class="font-semibold">Descarga los adjuntos</h3>
             <ul class="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-              <li>En SharePoint, sincroniza la lista con OneDrive o descarga los adjuntos de sus elementos (quedan en una carpeta por elemento).</li>
+              <li>
+                Las fotos son adjuntos de cada elemento de la lista (OneDrive no sincroniza listas). Bájalos todos a una carpeta con un flujo de
+                Power Automate (por cada elemento, copiar sus adjuntos a OneDrive) o con un script de PnP PowerShell de TI.
+              </li>
               <li>Comprime todo en un ZIP de hasta 500 MB (si pesa más, divídelo). Las carpetas no importan: se usa el nombre del archivo.</li>
               <li>No cambies los nombres de los archivos.</li>
             </ul>
