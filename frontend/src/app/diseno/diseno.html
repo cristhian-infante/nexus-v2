@@ -28,6 +28,9 @@
                         <ng-icon [name]="item.icono" />
                       }
                       <span>{{ item.titulo }}</span>
+                      @if (esNuevo(item) && !submenuAbierto(item)) {
+                        <span class="ml-auto size-2 rounded-full bg-sidebar-primary" title="Tiene algo nuevo"></span>
+                      }
                       <ng-icon name="lucideChevronRight" class="ml-auto transition-transform duration-200" [class.rotate-90]="submenuAbierto(item)" />
                     </button>
                     @if (submenuAbierto(item)) {
@@ -36,6 +39,9 @@
                           <li hlmSidebarMenuSubItem>
                             <a hlmSidebarMenuSubButton [routerLink]="hijo.ruta" [isActive]="esActual(hijo)" [attr.aria-current]="esActual(hijo) ? 'page' : null">
                               <span>{{ hijo.titulo }}</span>
+                              @if (esNuevo(hijo)) {
+                                <span class="ml-auto rounded-full bg-sidebar-primary px-1.5 py-px text-[0.65rem] font-semibold text-sidebar-primary-foreground">Nuevo</span>
+                              }
                             </a>
                           </li>
                         }
@@ -47,6 +53,9 @@
                         <ng-icon [name]="item.icono" />
                       }
                       <span>{{ item.titulo }}</span>
+                      @if (esNuevo(item)) {
+                        <span class="ml-auto rounded-full bg-sidebar-primary px-1.5 py-px text-[0.65rem] font-semibold text-sidebar-primary-foreground">Nuevo</span>
+                      }
                     </a>
                   }
                 </li>
@@ -70,6 +79,13 @@
           <ng-icon name="lucideLogOut" />
           <span class="sr-only">Cerrar sesión</span>
         </button>
+      </div>
+      <!-- La versión lleva a sus novedades -->
+      <div class="mt-2 flex items-center justify-between gap-2 px-1 text-xs text-sidebar-foreground/55">
+        <a routerLink="/novedades" class="rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none" title="Novedades de esta versión">
+          Nexus v{{ novedades.versionCorta() }}
+        </a>
+        <a routerLink="/ayuda" class="rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none">Cómo funciona</a>
       </div>
     </div>
   </hlm-sidebar>
@@ -117,6 +133,14 @@
           {{ tituloActual() }}
         </p>
 
+        <a
+          [routerLink]="enlaceAyuda()"
+          class="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground md:size-9 md:rounded-lg"
+          title="Ayuda: cómo funciona esta pantalla"
+        >
+          <ng-icon name="lucideCircleHelp" />
+          <span class="sr-only">Ayuda: cómo funciona esta pantalla</span>
+        </a>
         <button
           type="button"
           class="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground md:size-9 md:rounded-lg"
@@ -179,3 +203,6 @@
 @defer (when escaneando()) {
   <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEquipo($event)" />
 }
+
+<!-- "¿Qué hay de nuevo?": la primera vez que el usuario entra con una versión que no vio -->
+<nx-que-hay-de-nuevo />

@@ -14,7 +14,10 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
 COPY src src
-RUN ./mvnw -q -B package -DskipTests
+# VERSION: la versión que ve el usuario (pie del menú, Novedades). El pipeline pasa el tag de git
+# (--build-arg VERSION=v2.1.0; la "v" se quita); sin ella queda la del pom.xml.
+ARG VERSION=""
+RUN VERSION="${VERSION#v}" && ./mvnw -q -B package -DskipTests ${VERSION:+-Dnexus.version=$VERSION}
 
 # ── 2. Imagen final: solo el JRE y el jar ─────────────────────────────────────
 FROM eclipse-temurin:25-jre-alpine

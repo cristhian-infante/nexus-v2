@@ -39,7 +39,8 @@ include:
       docker pull "$IMAGEN:latest" || true
       ARGUMENTOS=""
       for etiqueta in $ETIQUETAS; do ARGUMENTOS="$ARGUMENTOS -t $IMAGEN:$etiqueta"; done
-      docker build --cache-from "$IMAGEN:latest" $ARGUMENTOS "$CARPETA"
+      # VERSION: en un tag de git, la versión que ve el usuario en Nexus (la imagen del frontend no la usa)
+      docker build --cache-from "$IMAGEN:latest" --build-arg VERSION="${CI_COMMIT_TAG:-}" $ARGUMENTOS "$CARPETA"
       echo "Imagen construida. Subiéndola al registro $CI_REGISTRY..."
       echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
       for etiqueta in $ETIQUETAS; do docker push "$IMAGEN:$etiqueta"; done
