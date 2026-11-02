@@ -2,7 +2,6 @@ package pe.osf.nexus.cargainicial;
 
 import java.io.IOException;
 import java.io.InputStream;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -31,7 +30,6 @@ public class CargaInicialController {
 
     private final CargaInicial carga;
     private final PlantillaConDatos plantilla;
-    private final FotosListaMicrosoft fotos;
 
     @GetMapping
     public Estado estado() {
@@ -59,20 +57,6 @@ public class CargaInicialController {
         try (InputStream contenido = abrir(archivo)) {
             return carga.procesar(contenido, true);
         }
-    }
-
-    /**
-     * Fotos de la lista de Microsoft: el ZIP llega como cuerpo del pedido (no multipart), así no lo
-     * frena el límite de 10 MB por archivo; el tope de 500 MB lo pone FotosListaMicrosoft.
-     */
-    @PostMapping("/fotos/revisar")
-    public FotosListaMicrosoft.Resultado revisarFotos(HttpServletRequest pedido) throws IOException {
-        return fotos.procesar(pedido.getInputStream(), false);
-    }
-
-    @PostMapping("/fotos")
-    public FotosListaMicrosoft.Resultado cargarFotos(HttpServletRequest pedido) throws IOException {
-        return fotos.procesar(pedido.getInputStream(), true);
     }
 
     private static InputStream abrir(MultipartFile archivo) throws IOException {

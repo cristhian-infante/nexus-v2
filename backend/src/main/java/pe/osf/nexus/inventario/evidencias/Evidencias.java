@@ -94,8 +94,13 @@ public class Evidencias {
             errores.put("archivo", "El archivo debe ser una foto (JPG, PNG, WEBP o HEIC).");
         }
 
-        if (errores.isEmpty() && !cabeOtraFoto(equipoId, categoriaFinal, tipoEvento.trim())) {
-            errores.put("categoria", "Ya hay " + MAXIMO_POR_CATEGORIA + " fotos de esta categoría para este evento.");
+        if (errores.isEmpty()) {
+            Integer ya = bd.queryForObject("""
+                    SELECT COUNT(*) FROM evidencias WHERE equipo_id = ? AND categoria = ? AND tipo_evento = ? AND deleted_at IS NULL
+                    """, Integer.class, equipoId, categoriaFinal, tipoEvento.trim());
+            if (ya != null && ya >= MAXIMO_POR_CATEGORIA) {
+                errores.put("categoria", "Ya hay " + MAXIMO_POR_CATEGORIA + " fotos de esta categoría para este evento.");
+            }
         }
 
         if (!errores.isEmpty()) {
@@ -163,50 +168,6 @@ public class Evidencias {
 
         return guardar(equipoId, etiqueta, null, null, mantenimientoId, "MANTENIMIENTO", contenido, tipoDeImagen(contenido), nombreOriginal(archivo),
                 categoria == null || categoria.isBlank() ? "OTRO" : categoria.trim(), notas);
-    }
-
-    /** Si el equipo aún admite otra foto de esta categoría para este evento (máximo dos). */
-    public boolean cabeOtraFoto(long equipoId, String categoria, String evento) {
-        Integer ya = bd.queryForObject("""
-                SELECT COUNT(*) FROM evidencias WHERE equipo_id = ? AND categoria = ? AND tipo_evento = ? AND deleted_at IS NULL
-                """, Integer.class, equipoId, categoria, evento);
-
-        return ya == null || ya < MAXIMO_POR_CATEGORIA;
-    }
-
-    /** Lo que impide guardar una foto ya leída (sin contenido, más de 10 MB o que no sea imagen), o null si se puede. */
-    public static String problemaDeFoto(byte[] contenido) {
-        if (contenido == null || contenido.length == 0) {
-            return "El archivo está vacío.";
-        }
-        if (contenido.length > MAXIMO_BYTES) {
-            return "La foto no debe pesar más de 10 MB.";
-        }
-        if (tipoDeImagen(contenido) == null) {
-            return "El archivo debe ser una foto (JPG, PNG, WEBP o HEIC).";
-        }
-
-        return null;
-    }
-
-    /**
-     * Una foto del registro inicial que no llega por el formulario (p. ej. las importadas de la lista de
-     * Microsoft): las mismas reglas que al subirla a mano (imagen de hasta 10 MB y dos por categoría).
-     */
-    public long subirDeRegistroInicial(long equipoId, String etiqueta, byte[] contenido, String nombreOriginal, String categoria, String notas) {
-        String problema = problemaDeFoto(contenido);
-        if (problema != null) {
-            throw new ErrorDeValidacion("archivo", problema);
-        }
-        if (!CATEGORIAS.contains(categoria)) {
-            throw new ErrorDeValidacion("categoria", "La categoría seleccionada no es válida.");
-        }
-        if (!cabeOtraFoto(equipoId, categoria, "REGISTRO_INICIAL")) {
-            throw new ErrorDeValidacion("categoria", "Ya hay " + MAXIMO_POR_CATEGORIA + " fotos de esta categoría para este evento.");
-        }
-        String nombre = nombreOriginal == null || nombreOriginal.length() <= 255 ? nombreOriginal : nombreOriginal.substring(nombreOriginal.length() - 255);
-
-        return guardar(equipoId, etiqueta, null, null, "REGISTRO_INICIAL", contenido, tipoDeImagen(contenido), nombre, categoria, notas);
     }
 
     /**

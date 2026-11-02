@@ -51,21 +51,6 @@ server {
         proxy_read_timeout 1h;
     }
 
-    # Fotos de la lista de Microsoft (Carga inicial): un ZIP de hasta 500 MB, que el backend tarda en revisar.
-    # Va antes que la regla general de la API para que el límite mayor sea solo aquí.
-    location ~ ^/api/sistema/carga-inicial/fotos(/revisar)?$ {
-        client_max_body_size 500m;
-        proxy_request_buffering off;
-        proxy_pass $backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $esquema;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_read_timeout 600s;
-        proxy_send_timeout 600s;
-    }
-
     # API, login con Microsoft (/oauth2/authorization/microsoft) y su retorno (/auth/microsoft/callback)
     location ~ ^/(api|oauth2|auth)(/|$) {
         proxy_pass $backend;

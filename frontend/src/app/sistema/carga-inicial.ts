@@ -7,9 +7,6 @@ import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 
 const API = '/api/sistema/carga-inicial';
-const API_FOTOS = `${API}/fotos`;
-/** Lo mismo que acepta el backend (FotosListaMicrosoft.MAXIMO_ZIP) */
-const MAXIMO_ZIP = 500 * 1024 * 1024;
 
 interface Estado {
   disponible: boolean;
@@ -22,21 +19,6 @@ interface Resultado {
   hojas: { hoja: string; filas: number; cargadas: number; existentes: number }[];
   problemas: { hoja: string; fila: number; columna: string | null; mensaje: string }[];
   totalProblemas: number;
-}
-
-/** Resumen de la importación de fotos de la lista de Microsoft (FotosListaMicrosoft.Resultado). */
-interface ResultadoFotos {
-  guardado: boolean;
-  archivos: number;
-  emparejadas: number;
-  equiposActualizados: number;
-  yaImportadas: number;
-  totalSinEquipo: number;
-  sinEquipo: string[];
-  equiposSinArchivo: number;
-  ejemplosSinArchivo: string[];
-  totalErrores: number;
-  errores: { archivo: string; mensaje: string }[];
 }
 
 /**
@@ -172,150 +154,6 @@ interface ResultadoFotos {
           }
         </div>
       }
-
-      <section class="flex flex-col gap-4 border-t pt-6">
-        <div>
-          <h2 class="text-xl font-bold tracking-tight">Fotos de la lista de Microsoft</h2>
-          <p class="text-muted-foreground">
-            La columna "Foto" de la lista "Inventario de Equipos" no se pudo traer: cada equipo quedó con la línea "Foto (lista de Microsoft): ..." en sus
-            notas. Sube los adjuntos en un ZIP y cada foto se guarda como evidencia frontal del registro inicial del equipo que tiene ese nombre de archivo.
-          </p>
-        </div>
-
-        <div class="grid gap-4 md:grid-cols-3">
-          <div class="rounded-xl border bg-card p-4">
-            <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
-            <h3 class="font-semibold">Descarga los adjuntos</h3>
-            <ul class="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-              <li>
-                Las fotos son adjuntos de cada elemento de la lista (OneDrive no sincroniza listas). Bájalos todos a una carpeta con un flujo de
-                Power Automate (por cada elemento, copiar sus adjuntos a OneDrive) o con un script de PnP PowerShell de TI.
-              </li>
-              <li>Comprime todo en un ZIP de hasta 500 MB (si pesa más, divídelo). Las carpetas no importan: se usa el nombre del archivo.</li>
-              <li>No cambies los nombres de los archivos.</li>
-            </ul>
-          </div>
-          <div class="rounded-xl border bg-card p-4">
-            <p class="text-xs font-semibold text-muted-foreground">Paso 2</p>
-            <h3 class="font-semibold">Revisa el ZIP</h3>
-            <p class="mt-1 text-sm text-muted-foreground">Se emparejan las fotos con los equipos sin guardar nada.</p>
-            <label class="mt-3 flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
-              <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
-              <span class="truncate">{{ zip()?.name ?? 'Elegir archivo .zip' }}</span>
-              <input type="file" accept=".zip,application/zip" class="sr-only" (change)="elegirZip($event)" />
-            </label>
-            <button hlmBtn size="sm" class="mt-3" [disabled]="!zip() || procesandoFotos()" (click)="revisarFotos()">
-              {{ procesandoFotos() === 'revisar' ? 'Revisando...' : 'Revisar' }}
-            </button>
-          </div>
-          <div class="rounded-xl border bg-card p-4">
-            <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
-            <h3 class="font-semibold">Carga las fotos</h3>
-            <p class="mt-1 text-sm text-muted-foreground">
-              Las fotos con error se saltan y las demás se cargan. Puedes volver a subir el mismo ZIP: lo que ya se importó no se duplica.
-            </p>
-            <button hlmBtn size="sm" class="mt-3" [disabled]="!fotosListas() || procesandoFotos()" (click)="cargarFotos()">
-              {{ procesandoFotos() === 'cargar' ? 'Cargando...' : 'Cargar fotos' }}
-            </button>
-          </div>
-        </div>
-
-        @if (resultadoFotos(); as f) {
-          @if (f.guardado) {
-            <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-              Fotos cargadas: {{ f.emparejadas }} en {{ f.equiposActualizados }} equipos.
-            </div>
-          } @else {
-            <div class="rounded-xl border bg-card p-4 text-sm">
-              {{ f.emparejadas }} fotos listas para cargar en {{ f.equiposActualizados }} equipos. No se guardó nada todavía.
-            </div>
-          }
-
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div class="rounded-xl border bg-card p-3">
-              <p class="text-xs text-muted-foreground">Archivos en el ZIP</p>
-              <p class="text-2xl font-semibold tabular-nums">{{ f.archivos }}</p>
-            </div>
-            <div class="rounded-xl border bg-card p-3">
-              <p class="text-xs text-muted-foreground">{{ f.guardado ? 'Fotos cargadas' : 'Fotos emparejadas' }}</p>
-              <p class="text-2xl font-semibold tabular-nums">{{ f.emparejadas }}</p>
-            </div>
-            <div class="rounded-xl border bg-card p-3">
-              <p class="text-xs text-muted-foreground">Ya importadas antes</p>
-              <p class="text-2xl font-semibold tabular-nums">{{ f.yaImportadas }}</p>
-            </div>
-            <div class="rounded-xl border bg-card p-3">
-              <p class="text-xs text-muted-foreground">Archivos sin equipo</p>
-              <p class="text-2xl font-semibold tabular-nums">{{ f.totalSinEquipo }}</p>
-            </div>
-            <div class="rounded-xl border bg-card p-3">
-              <p class="text-xs text-muted-foreground">Equipos sin su foto en el ZIP</p>
-              <p class="text-2xl font-semibold tabular-nums">{{ f.equiposSinArchivo }}</p>
-            </div>
-          </div>
-
-          @if (f.totalErrores > 0) {
-            <div class="flex flex-col gap-2">
-              <p class="text-sm">
-                <span hlmBadge variant="destructive">{{ f.totalErrores }} {{ f.totalErrores === 1 ? 'error' : 'errores' }}</span>
-                <span class="ml-2 text-muted-foreground">Estos archivos no se cargan.</span>
-              </p>
-              <div hlmTableContainer class="max-h-[50vh] overflow-y-auto rounded-xl border">
-                <table hlmTable>
-                  <thead hlmTHead>
-                    <tr hlmTr>
-                      <th hlmTh>Archivo</th>
-                      <th hlmTh>Problema</th>
-                    </tr>
-                  </thead>
-                  <tbody hlmTBody>
-                    @for (e of f.errores; track $index) {
-                      <tr hlmTr>
-                        <td hlmTd class="font-mono text-xs break-all whitespace-normal">{{ e.archivo }}</td>
-                        <td hlmTd class="min-w-64 text-sm whitespace-normal">{{ e.mensaje }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              @if (f.totalErrores > f.errores.length) {
-                <p class="text-xs text-muted-foreground">Se muestran los primeros {{ f.errores.length }}.</p>
-              }
-            </div>
-          }
-
-          <div class="grid gap-4 lg:grid-cols-2">
-            @if (f.totalSinEquipo > 0) {
-              <div class="rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Archivos sin equipo</h3>
-                <p class="text-sm text-muted-foreground">Ningún equipo espera una foto con ese nombre.</p>
-                <ul class="mt-2 max-h-60 overflow-y-auto font-mono text-xs break-all">
-                  @for (nombre of f.sinEquipo; track $index) {
-                    <li>{{ nombre }}</li>
-                  }
-                </ul>
-                @if (f.totalSinEquipo > f.sinEquipo.length) {
-                  <p class="mt-1 text-xs text-muted-foreground">Y {{ f.totalSinEquipo - f.sinEquipo.length }} más.</p>
-                }
-              </div>
-            }
-            @if (f.equiposSinArchivo > 0) {
-              <div class="rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Equipos sin su foto en el ZIP</h3>
-                <p class="text-sm text-muted-foreground">Siguen esperando la foto de su línea en las notas.</p>
-                <ul class="mt-2 max-h-60 overflow-y-auto font-mono text-xs break-all">
-                  @for (ejemplo of f.ejemplosSinArchivo; track $index) {
-                    <li>{{ ejemplo }}</li>
-                  }
-                </ul>
-                @if (f.equiposSinArchivo > f.ejemplosSinArchivo.length) {
-                  <p class="mt-1 text-xs text-muted-foreground">Y {{ f.equiposSinArchivo - f.ejemplosSinArchivo.length }} más.</p>
-                }
-              </div>
-            }
-          </div>
-        }
-      </section>
     </div>
   `,
 })
@@ -329,13 +167,6 @@ export class CargaInicial implements OnInit {
   readonly procesando = signal<'revisar' | 'cargar' | null>(null);
   /** El archivo que pasó la revisión sin errores: solo ese se puede cargar */
   private readonly revisado = signal<File | null>(null);
-
-  readonly zip = signal<File | null>(null);
-  readonly resultadoFotos = signal<ResultadoFotos | null>(null);
-  readonly procesandoFotos = signal<'revisar' | 'cargar' | null>(null);
-  /** El ZIP que ya se revisó: solo ese se puede cargar */
-  private readonly zipRevisado = signal<File | null>(null);
-  readonly fotosListas = computed(() => !!this.zip() && this.zipRevisado() === this.zip() && (this.resultadoFotos()?.emparejadas ?? 0) > 0);
 
   readonly listaParaCargar = computed(() => !!this.archivo() && this.revisado() === this.archivo());
   readonly totalCargadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0));
@@ -379,62 +210,6 @@ export class CargaInicial implements OnInit {
       avisos.exito('Datos cargados.');
       this.revisado.set(null);
       this.estado.set(await this.http.get<Estado>(API));
-    }
-  }
-
-  elegirZip(evento: Event): void {
-    const entrada = evento.target as HTMLInputElement;
-    this.zip.set(entrada.files?.[0] ?? null);
-    this.resultadoFotos.set(null);
-    this.zipRevisado.set(null);
-    entrada.value = '';
-  }
-
-  async revisarFotos(): Promise<void> {
-    const zip = this.zip();
-    if (!zip) {
-      return;
-    }
-    const resultado = await this.enviarFotos(`${API_FOTOS}/revisar`, zip, 'revisar');
-    this.zipRevisado.set(resultado ? zip : null);
-  }
-
-  async cargarFotos(): Promise<void> {
-    const zip = this.zip();
-    const confirmado = await this.confirmacion.pedir({
-      titulo: 'Cargar fotos',
-      mensaje: `Se cargarán ${this.resultadoFotos()?.emparejadas ?? 0} fotos como evidencia del registro inicial de cada equipo.`,
-      textoConfirmar: 'Cargar',
-    });
-    if (!zip || !confirmado) {
-      return;
-    }
-    const resultado = await this.enviarFotos(API_FOTOS, zip, 'cargar');
-    if (resultado) {
-      avisos.exito(`Fotos cargadas: ${resultado.emparejadas}.`);
-      this.zipRevisado.set(null);
-    }
-  }
-
-  /** El ZIP va como cuerpo del pedido (no como formulario), así el backend acepta hasta 500 MB. */
-  private async enviarFotos(ruta: string, zip: File, accion: 'revisar' | 'cargar'): Promise<ResultadoFotos | null> {
-    if (zip.size > MAXIMO_ZIP) {
-      avisos.error(new ErrorApi(422, 'El ZIP no debe pesar más de 500 MB. Divídelo en varios ZIP más pequeños.'));
-
-      return null;
-    }
-    this.procesandoFotos.set(accion);
-    try {
-      const resultado = await this.http.post<ResultadoFotos>(ruta, zip);
-      this.resultadoFotos.set(resultado);
-
-      return resultado;
-    } catch (error) {
-      avisos.error(ErrorApi.desde(error));
-
-      return null;
-    } finally {
-      this.procesandoFotos.set(null);
     }
   }
 
