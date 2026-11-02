@@ -1,7 +1,7 @@
 # Nexus v2 · Backend (Spring Boot): solo la API, sin la aplicación Angular (esa va en la imagen del frontend).
 #
-#   docker build -t nexus-backend ./backend
-#   docker run --env-file backend/.env -v /ruta/archivos:/archivos -p 8080:8080 nexus-backend
+#   docker build -t nexus_backend ./backend
+#   docker run --env-file backend/.env -v /ruta/archivos:/archivos -p 8080:8080 nexus_backend
 #
 # Las variables son las de backend/.env.example. En producción va detrás de la imagen del frontend (nginx),
 # que le pasa /api, /oauth2 y /auth: no hace falta publicar su puerto.

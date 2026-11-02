@@ -1,0 +1,23 @@
+# Nexus v2 · Construir y subir a Docker Hub las dos imágenes: nexus_backend y nexus_frontend.
+#
+#   docker login                                                  (una vez, con el usuario de Docker Hub)
+#   DOCKERHUB_USUARIO=<usuario> docker compose -f docker-imagenes.yml build
+#   DOCKERHUB_USUARIO=<usuario> docker compose -f docker-imagenes.yml push
+#
+# - ETIQUETA (opcional): la etiqueta de las imágenes (latest por defecto), p. ej. ETIQUETA=v2.1.0.
+# - VERSION (opcional): la versión que ve el usuario en Nexus (pie del menú, Novedades); sin ella, la del pom.xml.
+# En PowerShell las variables se ponen antes: $env:DOCKERHUB_USUARIO="<usuario>"
+# Solo construye: para levantar Nexus se usan los docker-compose.yml de backend/ y frontend/.
+
+services:
+  backend:
+    image: ${DOCKERHUB_USUARIO:?Pon DOCKERHUB_USUARIO (el usuario u organización de Docker Hub)}/nexus_backend:${ETIQUETA:-latest}
+    build:
+      context: backend
+      args:
+        VERSION: ${VERSION:-}
+
+  frontend:
+    image: ${DOCKERHUB_USUARIO:?Pon DOCKERHUB_USUARIO (el usuario u organización de Docker Hub)}/nexus_frontend:${ETIQUETA:-latest}
+    build:
+      context: frontend

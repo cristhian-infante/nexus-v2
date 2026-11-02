@@ -2,14 +2,14 @@
 #
 #   docker compose up -d            (desde la carpeta frontend, con el backend ya levantado: usa su red "nexus")
 #
-# - IMAGEN_FRONTEND: la imagen del registro de GitLab que armó el pipeline
-#   (p. ej. registry.gitlab.osf.pe/cristhianinfante/nexus_v2/frontend:a1b2c3d4); sin ella se compila aquí.
+# - IMAGEN_FRONTEND: la imagen de Docker Hub (la sube el pipeline o docker-imagenes.yml de la raíz)
+#   (p. ej. <usuario>/nexus_frontend:latest); sin ella se compila aquí como nexus_frontend:latest.
 # - NEXUS_PUERTO: el puerto de esta máquina al que apunta el proxy HTTPS de la empresa (80 por defecto).
 #   Ese proxy debe enviar X-Forwarded-Proto: https.
 
 services:
   frontend:
-    image: ${IMAGEN_FRONTEND:-nexus-frontend:latest}
+    image: ${IMAGEN_FRONTEND:-nexus_frontend:latest}
     build: .
     container_name: nexus-frontend
     restart: unless-stopped
