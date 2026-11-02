@@ -10,7 +10,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.config.annotation.ContentNegotiationConfigurer;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
@@ -55,6 +57,12 @@ public class FrontendConfig implements WebMvcConfigurer {
         }
 
         return sinBarra.isEmpty() || sinBarra.equals("index.html") || !sinBarra.contains(".");
+    }
+
+    /** El manifest de la aplicación instalable con su tipo (ni Tomcat ni Spring conocen la extensión) */
+    @Override
+    public void configureContentNegotiation(ContentNegotiationConfigurer negociacion) {
+        negociacion.mediaType("webmanifest", MediaType.valueOf("application/manifest+json"));
     }
 
     @Override

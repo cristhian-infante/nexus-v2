@@ -33,6 +33,11 @@ nexus:
     remitente: ""
   teams:
     webhook: ""
+  # Push apagado: las pruebas que lo usan arman su propio PushWeb con claves de prueba
+  push:
+    publica: ""
+    privada: ""
+    contacto: ""
   # Los permisos se releen en cada pedido, sin caché, para probar los cambios al instante
   seguridad:
     releer-permisos-segundos: 0
