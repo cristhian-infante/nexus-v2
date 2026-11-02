@@ -1,8 +1,8 @@
 # Nexus v2 · Frontend (Angular) servido por nginx, que además pasa /api, /oauth2 y /auth al backend:
 # la aplicación y la API quedan en el mismo dominio y comparten la cookie de sesión (sin CORS).
 #
-#   docker build -t nexus-frontend ./frontend
-#   docker run -p 80:80 --network nexus nexus-frontend
+#   docker build -t nexus_frontend ./frontend
+#   docker run -p 80:80 --network nexus nexus_frontend
 #
 # BACKEND_URL: dónde está el backend visto desde este contenedor (en docker compose, http://nexus-backend:8080).
 

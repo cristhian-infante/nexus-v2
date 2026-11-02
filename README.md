@@ -87,32 +87,41 @@ Cada proyecto tiene su imagen Docker, su `docker-compose.yml` y su pipeline de G
 |---|---|---|
 | Imagen | `backend/Dockerfile`: Spring Boot (solo la API), JRE 25, usuario sin privilegios, volumen `/archivos` | `frontend/Dockerfile`: Angular en nginx, que pasa `/api`, `/oauth2` y `/auth` al backend (`frontend/nginx/nexus.conf.template`) |
 | Compose | `backend/docker-compose.yml`: contenedores `nexus-backend` y `nexus-v2-postgres` (PostgreSQL 18 con la base `nexus_v2`, separada de la de la v1), sin puertos públicos; crea la red `nexus` | `frontend/docker-compose.yml`: contenedor `nexus-frontend` en el puerto `NEXUS_PUERTO` (80); usa la red `nexus` |
-| GitLab CI | `backend/.gitlab-ci.yml`: tests con PostgreSQL 18 e imagen `$CI_REGISTRY_IMAGE/backend` | `frontend/.gitlab-ci.yml`: tests de Angular e imagen `$CI_REGISTRY_IMAGE/frontend` |
+| Docker Hub | `<usuario>/nexus_backend` | `<usuario>/nexus_frontend` |
+| GitLab CI | `backend/.gitlab-ci.yml`: tests con PostgreSQL 18 e imagen `nexus_backend` | `frontend/.gitlab-ci.yml`: tests de Angular e imagen `nexus_frontend` |
 
 La aplicación y la API comparten dominio y cookie de sesión (sin CORS), y el tiempo real (`/api/eventos`) pasa sin búfer.
 
 **Pipeline** (`.gitlab-ci.yml` incluye los dos): en merge requests y en `main` corren los tests del proyecto que
-cambió; en `main` se construye su imagen y se sube al registro de contenedores del proyecto con las etiquetas
-`<commit>` y `latest`, y en un tag de git, con la etiqueta del tag. Construir imágenes necesita un runner con
-`privileged = true` (Docker dentro de Docker).
+cambió; en `main` se construye su imagen y se sube a Docker Hub con las etiquetas `<commit>` y `latest`, y en un
+tag de git, con la etiqueta del tag. Necesita las variables de CI/CD `DOCKERHUB_USUARIO` y `DOCKERHUB_TOKEN`
+(access token de Docker Hub, Read & Write) y un runner con `privileged = true` (Docker dentro de Docker).
+
+**Subir las imágenes a mano** (desde la raíz, después de `docker login`):
+
+```bash
+DOCKERHUB_USUARIO=<usuario> docker compose -f docker-imagenes.yml build
+DOCKERHUB_USUARIO=<usuario> docker compose -f docker-imagenes.yml push
+```
+
+`ETIQUETA=v2.1.0` cambia la etiqueta (por defecto `latest`) y `VERSION=v2.1.0` la versión que ve el usuario.
 
 **Levantar en el servidor** (primero el backend, que crea la red):
 
 ```bash
 cd backend && cp .env.example .env    # y completa los datos de producción
-IMAGEN_BACKEND=<registro>/backend:<etiqueta> docker compose up -d
+IMAGEN_BACKEND=<usuario>/nexus_backend:<etiqueta> docker compose up -d
 cd ../frontend
-IMAGEN_FRONTEND=<registro>/frontend:<etiqueta> docker compose up -d
+IMAGEN_FRONTEND=<usuario>/nexus_frontend:<etiqueta> docker compose up -d
 ```
 
-Sin `IMAGEN_BACKEND` / `IMAGEN_FRONTEND` se compilan en la misma máquina. Para actualizar: `docker compose pull && docker compose up -d`
+Sin `IMAGEN_BACKEND` / `IMAGEN_FRONTEND` se compilan en la misma máquina como `nexus_backend` y `nexus_frontend`. Para actualizar: `docker compose pull && docker compose up -d`
 en cada carpeta.
 
 - El HTTPS lo pone el proxy de la empresa delante del frontend, que debe enviar `X-Forwarded-Proto: https`.
 - La imagen del backend ya trae `COOKIE_SEGURA=true`: si el `.env` dice `false`, gana el `.env`.
 - La base queda en el volumen `nexus-v2-postgres` y los archivos subidos en `nexus-archivos` (o en la carpeta que indiques
   con `ARCHIVOS_HOST`): respalda los dos. El backend crea las tablas y los datos base al arrancar (Flyway).
-- El `Dockerfile` de la raíz arma una sola imagen con todo junto, por si se prefiere un solo contenedor.
 
 - `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de
   retorno debe estar registrada en la app de Entra).

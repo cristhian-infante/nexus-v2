@@ -27,7 +27,7 @@ frontend:pruebas:
 frontend:imagen:
   extends: .imagen-docker
   variables:
-    IMAGEN: $CI_REGISTRY_IMAGE/frontend
+    IMAGEN: $DOCKERHUB_USUARIO/nexus_frontend
     CARPETA: frontend
   needs:
     - job: frontend:pruebas
