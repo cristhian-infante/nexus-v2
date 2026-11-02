@@ -53,6 +53,7 @@ import { navegacion } from '../nucleo/conservar-listados';
 import { InactividadService } from '../nucleo/inactividad';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
+import { BuscadorGlobal } from './buscador-global';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
 
@@ -75,7 +76,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, Campana, EscanerQr],
+  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr],
   providers: [
     provideIcons({
       lucideArrowLeftRight,
