@@ -41,7 +41,7 @@ backend:pruebas:
 backend:imagen:
   extends: .imagen-docker
   variables:
-    IMAGEN: $CI_REGISTRY_IMAGE/backend
+    IMAGEN: $DOCKERHUB_USUARIO/nexus_backend
     CARPETA: backend
   needs:
     - job: backend:pruebas

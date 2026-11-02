@@ -1,8 +1,10 @@
 # Nexus v2 · GitLab CI. Cada proyecto tiene su pipeline (backend/.gitlab-ci.yml y frontend/.gitlab-ci.yml) y
 # solo corre cuando cambia su carpeta:
 #   1. pruebas: los tests del proyecto (en merge requests y en main)
-#   2. imagen:  construye la imagen Docker y la sube al registro de contenedores de este proyecto de GitLab
+#   2. imagen:  construye la imagen Docker y la sube a Docker Hub como <usuario>/nexus_backend y <usuario>/nexus_frontend
 #               (en main: etiquetas <commit> y latest; en un tag de git: etiqueta <tag>)
+# Variables de CI/CD del proyecto (Settings > CI/CD > Variables): DOCKERHUB_USUARIO (usuario u organización de
+# Docker Hub) y DOCKERHUB_TOKEN (un access token de Docker Hub con permiso Read & Write; marcada como Masked).
 # Con este archivo GitLab deja de usar Auto DevOps.
 
 stages:
@@ -41,6 +43,6 @@ include:
       for etiqueta in $ETIQUETAS; do ARGUMENTOS="$ARGUMENTOS -t $IMAGEN:$etiqueta"; done
       # VERSION: en un tag de git, la versión que ve el usuario en Nexus (la imagen del frontend no la usa)
       docker build --cache-from "$IMAGEN:latest" --build-arg VERSION="${CI_COMMIT_TAG:-}" $ARGUMENTOS "$CARPETA"
-      echo "Imagen construida. Subiéndola al registro $CI_REGISTRY..."
-      echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+      echo "Imagen construida. Subiéndola a Docker Hub..."
+      echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USUARIO" --password-stdin
       for etiqueta in $ETIQUETAS; do docker push "$IMAGEN:$etiqueta"; done

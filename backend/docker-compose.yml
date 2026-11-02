@@ -6,14 +6,14 @@
 #   se crea la base nexus_v2 la primera vez), Microsoft, RR.HH., FRONTEND_URL=https://<dominio> y
 #   MICROSOFT_REDIRECT_URI=https://<dominio>/auth/microsoft/callback. DB_URL no hace falta: se usa la base de abajo.
 # - Las tablas y los datos base los crea el backend al arrancar (Flyway), como RUN_MIGRATIONS en la v1.
-# - IMAGEN_BACKEND: la imagen del registro de GitLab que armó el pipeline
-#   (p. ej. registry.osf.pe/cristhianinfante/nexus_v2/backend:a1b2c3d4); sin ella se compila aquí.
+# - IMAGEN_BACKEND: la imagen de Docker Hub (la sube el pipeline o docker-imagenes.yml de la raíz)
+#   (p. ej. <usuario>/nexus_backend:latest); sin ella se compila aquí como nexus_backend:latest.
 # - ARCHIVOS_HOST (opcional): carpeta de esta máquina para fotos, firmas y adjuntos; si no, un volumen de Docker.
 # - Respaldos: los volúmenes nexus-v2-postgres y nexus-archivos.
 
 services:
   backend:
-    image: ${IMAGEN_BACKEND:-nexus-backend:latest}
+    image: ${IMAGEN_BACKEND:-nexus_backend:latest}
     build: .
     container_name: nexus-backend
     restart: unless-stopped
