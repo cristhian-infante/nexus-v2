@@ -54,6 +54,7 @@ import { CONFIGURACION } from '../../nucleo/configuracion';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { AdquisicionEquipo } from './adquisicion-equipo';
+import { CambiosEquipo } from './cambios-equipo';
 import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
@@ -70,7 +71,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,

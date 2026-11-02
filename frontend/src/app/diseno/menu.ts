@@ -81,6 +81,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       { titulo: 'Usuarios', ruta: '/seguridad/usuarios', icono: 'lucideUsers', permiso: 'seguridad.usuarios.ver' },
       { titulo: 'Roles y Permisos', ruta: '/seguridad/roles', icono: 'lucideShieldCheck', permiso: 'seguridad.roles.ver' },
+      { titulo: 'Auditoría', ruta: '/seguridad/auditoria', icono: 'lucideHistory', permiso: 'seguridad.auditoria.ver' },
       { titulo: 'Carga inicial', ruta: '/sistema/carga-inicial', icono: 'lucideFileUp', permiso: 'sistema.carga-inicial' },
     ],
   },

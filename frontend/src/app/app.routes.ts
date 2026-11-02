@@ -248,6 +248,13 @@ const migradas: Routes = [
     title: 'Usuario · Nexus',
   },
   {
+    path: 'seguridad/auditoria',
+    loadComponent: () => import('./seguridad/auditoria/auditoria').then((m) => m.Auditoria),
+    canActivate: [conPermiso],
+    data: { permiso: 'seguridad.auditoria.ver', conservar: true },
+    title: 'Auditoría · Nexus',
+  },
+  {
     path: 'sistema/carga-inicial',
     loadComponent: () => import('./sistema/carga-inicial').then((m) => m.CargaInicial),
     canActivate: [conPermiso],

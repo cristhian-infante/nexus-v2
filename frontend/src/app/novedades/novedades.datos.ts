@@ -10,6 +10,7 @@ import {
   lucideEllipsis,
   lucideFileCheck,
   lucideHeadset,
+  lucideHistory,
   lucideImage,
   lucideLayoutGrid,
   lucideMoveRight,
@@ -72,6 +73,7 @@ export const ICONOS_NOVEDADES = {
   lucideEllipsis,
   lucideFileCheck,
   lucideHeadset,
+  lucideHistory,
   lucideImage,
   lucideLayoutGrid,
   lucideMoveRight,
@@ -139,6 +141,17 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/calidad-datos',
       },
+      {
+        texto: 'Historial de cambios del equipo: en la pestaña Historial de su ficha, "Cambios en los datos" muestra quién cambió qué y cuándo, con el valor anterior y el nuevo.',
+        icono: 'lucideHistory',
+        permiso: 'inventario.equipos.ver-detalle',
+      },
+      {
+        texto: 'Auditoría (Seguridad › Auditoría): todos los cambios en los datos de Nexus, con usuario, fecha, valor anterior y nuevo; filtra por tipo de dato, usuario y fechas.',
+        icono: 'lucideHistory',
+        permiso: 'seguridad.auditoria.ver',
+        enlace: '/seguridad/auditoria',
+      },
     ],
     mejorado: [
       { texto: 'Las tablas se ordenan con un clic en el título de cada columna.', icono: 'lucideArrowUpDown', destacado: true },
@@ -164,7 +177,7 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/inventario/mantenimientos/mios',
       },
     ],
-    nuevasEnElMenu: ['/inventario/mantenimientos', '/inventario/mantenimientos/mios'],
+    nuevasEnElMenu: ['/inventario/mantenimientos', '/inventario/mantenimientos/mios', '/seguridad/auditoria'],
   },
   {
     version: '2.0',

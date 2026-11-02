@@ -44,6 +44,7 @@ import pe.osf.nexus.inventario.equipos.EquipoDtos.Referencia;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.SiguienteEtiqueta;
 import pe.osf.nexus.organizacion.EmpresaRepository;
 import pe.osf.nexus.organizacion.SedeRepository;
+import pe.osf.nexus.seguridad.auditoria.AuditoriaConsultas;
 import pe.osf.nexus.software.Software;
 import pe.osf.nexus.software.SoftwareRepository;
 
@@ -62,6 +63,7 @@ public class EquipoController {
     private final SedeRepository sedes;
     private final SoftwareRepository software;
     private final Configuraciones configuraciones;
+    private final AuditoriaConsultas auditoria;
 
     /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
     @GetMapping
@@ -183,6 +185,13 @@ public class EquipoController {
     @Transactional(readOnly = true)
     public List<EquipoConsultas.Atencion> atenciones(@PathVariable String etiqueta) {
         return consultas.atenciones(etiqueta);
+    }
+
+    /** Historial de cambios en los datos del equipo y de su software, configuración de seguridad y compra (auditoría) */
+    @GetMapping("/{etiqueta}/cambios")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public Pagina<AuditoriaConsultas.Movimiento> cambios(@PathVariable String etiqueta, @RequestParam(defaultValue = "1") int pagina) {
+        return auditoria.deEquipo(etiqueta, pagina);
     }
 
     @PostMapping

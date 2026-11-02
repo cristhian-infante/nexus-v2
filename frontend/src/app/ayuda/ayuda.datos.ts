@@ -345,7 +345,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Ver el historial de un equipo',
         permiso: 'inventario.equipos.ver-detalle',
-        pasos: ['Abre la ficha del equipo y entra a la pestaña Historial.', 'En Mantenimientos ves cada informe con su tipo, fecha, técnico y estado.'],
+        pasos: [
+          'Abre la ficha del equipo y entra a la pestaña Historial.',
+          'En Mantenimientos ves cada informe con su tipo, fecha, técnico y estado.',
+          'En "Cambios en los datos" ves quién cambió qué y cuándo, con el valor anterior y el nuevo; pulsa "Ver más" para los más antiguos.',
+        ],
       },
     ],
   },
@@ -464,7 +468,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     id: 'seguridad',
     titulo: 'Seguridad',
     icono: 'lucideShieldCheck',
-    descripcion: 'Usuarios, roles y permisos, y la carga inicial.',
+    descripcion: 'Usuarios, roles y permisos, auditoría y la carga inicial.',
     rutas: ['/seguridad', '/sistema'],
     tareas: [
       {
@@ -487,6 +491,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'seguridad.roles.ver',
         enlace: '/seguridad/roles',
         pasos: ['Entra a Seguridad › Roles y Permisos.', 'Pulsa "Nuevo rol" o, en el botón "⋯", "Editar permisos".', 'Busca y marca los permisos y pulsa Guardar.'],
+      },
+      {
+        titulo: 'Revisar quién cambió un dato',
+        permiso: 'seguridad.auditoria.ver',
+        enlace: '/seguridad/auditoria',
+        pasos: [
+          'Entra a Seguridad › Auditoría.',
+          'Filtra por tipo de dato (Equipo, Asignación…), usuario o fechas, o busca por usuario, valor o etiqueta.',
+          'Pulsa una fila para ver cada campo con su valor anterior y el nuevo; el enlace del registro abre su pantalla.',
+          '"Sistema" son los cambios que hace Nexus solo (tareas programadas, cargas).',
+        ],
       },
       {
         titulo: 'Hacer la carga inicial',

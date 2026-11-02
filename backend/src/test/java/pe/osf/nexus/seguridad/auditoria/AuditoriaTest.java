@@ -1,0 +1,201 @@
+package pe.osf.nexus.seguridad.auditoria;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/**
+ * Auditoría (triggers de V15): qué queda al crear, editar, enviar a la papelera y restaurar un equipo,
+ * cómo se muestra (campos en español, ids traducidos a nombres) y quién puede verla. El usuario de
+ * cada cambio se prueba en {@link UsuarioDeLaAuditoriaTest} (fuera de la transacción de la prueba).
+ */
+class AuditoriaTest extends PruebaIntegracion {
+
+    private static final String EQUIPOS = "/api/inventario/equipos";
+
+    long empresa;
+    long surco;
+    long callao;
+    long laptop;
+    long lenovo;
+    long e14;
+    long windows;
+    String ti;
+
+    @BeforeEach
+    void datos() {
+        empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        surco = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Oficina Surco') RETURNING id", Long.class);
+        callao = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Planta Callao') RETURNING id", Long.class);
+        laptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        lenovo = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        bd.update("INSERT INTO fabricante_tipo_activo (fabricante_id, tipo_activo_id) VALUES (?, ?)", lenovo, laptop);
+        e14 = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre) VALUES (?, ?, 'ThinkPad E14') RETURNING id",
+                Long.class, laptop, lenovo);
+        windows = bd.queryForObject("INSERT INTO software (tipo, nombre, version) VALUES ('sistema_operativo', 'Windows', '11 Pro') RETURNING id", Long.class);
+        ti = usuarioCon("inventario.equipos.ver", "inventario.equipos.ver-detalle", "inventario.equipos.crear", "inventario.equipos.editar",
+                "inventario.equipos.eliminar", "inventario.equipos.restaurar", "seguridad.auditoria.ver");
+    }
+
+    private String datosEquipo(long sede, String color, boolean osLicenciado) {
+        return """
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"PF3ABC12","color":"%s",
+                 "macWifi":"AABBCCDDEE01","dominio":"osf.local","sistemaOperativoId":%d,"osLicenciado":%s}
+                """.formatted(laptop, lenovo, e14, empresa, sede, color, windows, osLicenciado);
+    }
+
+    private long crearEquipo() throws Exception {
+        mvc.perform(post(EQUIPOS).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(datosEquipo(surco, "Negro", false)))
+                .andExpect(status().isCreated());
+
+        return bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+    }
+
+    private List<Map<String, Object>> auditoriaDe(String tabla, long id) {
+        return bd.queryForList("SELECT accion, usuario_id, cambios::text AS cambios FROM auditoria WHERE tabla = ? AND registro_id = ? ORDER BY id", tabla, id);
+    }
+
+    @Test
+    void crearDejaUnCreoSinDetalleDeCambios() throws Exception {
+        long equipo = crearEquipo();
+
+        var registros = auditoriaDe("equipos", equipo);
+        assertThat(registros).hasSize(1);
+        assertThat(registros.getFirst().get("accion")).isEqualTo("CREO");
+        assertThat(registros.getFirst().get("cambios")).isNull();
+        // El software del equipo también queda (como fila relacionada)
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM auditoria WHERE tabla = 'equipo_software' AND accion = 'CREO'", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void editarDejaElAntesYElDespuesLegiblesEnLaFicha() throws Exception {
+        crearEquipo();
+
+        mvc.perform(put(EQUIPOS + "/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(datosEquipo(callao, "Gris", true))).andExpect(status().isOk());
+        // Guardar sin cambiar nada no deja registro
+        mvc.perform(put(EQUIPOS + "/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(datosEquipo(callao, "Gris", true))).andExpect(status().isOk());
+
+        mvc.perform(get(EQUIPOS + "/OSFLAP0001/cambios").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.datos[0].accion").value("EDITO"))
+                .andExpect(jsonPath("$.datos[0].tablaNombre").value("Equipo"))
+                .andExpect(jsonPath("$.datos[0].registro").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.datos[0].enlace").value("/inventario/equipos/OSFLAP0001"))
+                .andExpect(jsonPath("$.datos[0].cambios.length()").value(3))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'sede_id')].etiqueta").value("Sede"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'sede_id')].antes").value("Oficina Surco"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'sede_id')].despues").value("Planta Callao"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'color')].antes").value("Negro"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'color')].despues").value("Gris"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'os_licenciado')].etiqueta").value("Sistema operativo licenciado"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'os_licenciado')].antes").value("No"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'os_licenciado')].despues").value("Sí"))
+                // Más antiguos: el alta del equipo y la de su software
+                .andExpect(jsonPath("$.datos[1].accion").value("CREO"))
+                .andExpect(jsonPath("$.datos[2].accion").value("CREO"));
+    }
+
+    @Test
+    void enviarALaPapeleraYRestaurarQuedanComoEliminoYRestauro() throws Exception {
+        long equipo = crearEquipo();
+
+        mvc.perform(delete(EQUIPOS + "/OSFLAP0001").header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(patch(EQUIPOS + "/papelera/" + equipo + "/restaurar").header("Authorization", ti)).andExpect(status().isOk());
+
+        var registros = auditoriaDe("equipos", equipo);
+        assertThat(registros).extracting(r -> r.get("accion")).containsExactly("CREO", "ELIMINO", "RESTAURO");
+        // deleted_at y eliminado_por no se repiten como cambios: la acción ya lo dice
+        assertThat(registros.get(1).get("cambios")).isNull();
+        assertThat(registros.get(2).get("cambios")).isNull();
+    }
+
+    @Test
+    void unCambioSinUsuarioQuedaComoSistema() throws Exception {
+        long equipo = crearEquipo();
+
+        // Fuera de un pedido (una tarea programada, un script): no hay usuario
+        bd.update("UPDATE equipos SET color = 'Rojo' WHERE id = ?", equipo);
+
+        var ultimo = auditoriaDe("equipos", equipo).getLast();
+        assertThat(ultimo.get("accion")).isEqualTo("EDITO");
+        assertThat(ultimo.get("usuario_id")).isNull();
+        mvc.perform(get("/api/auditoria").param("tabla", "equipos").param("usuarioId", "0").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos[0].usuario").value("Sistema"))
+                .andExpect(jsonPath("$.datos[0].registro").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.datos[0].cambios[0].etiqueta").value("Color"))
+                .andExpect(jsonPath("$.datos[0].cambios[0].antes").value("Negro"))
+                .andExpect(jsonPath("$.datos[0].cambios[0].despues").value("Rojo"));
+    }
+
+    @Test
+    void laClaveDeUnaLicenciaNoSeGuardaYLaContrasenaNiSeRegistra() {
+        long licencia = bd.queryForObject("INSERT INTO licencias (software_id, tipo_licencia, clave) VALUES (?, 'OEM', 'cifrada-1') RETURNING id", Long.class, windows);
+        bd.update("UPDATE licencias SET clave = 'cifrada-2' WHERE id = ?", licencia);
+        long usuario = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
+        bd.update("UPDATE users SET password = 'secreto', remember_token = 'token' WHERE id = ?", usuario);
+
+        assertThat(auditoriaDe("licencias", licencia).getLast().get("cambios")).isEqualTo("{\"clave\": {\"oculto\": true}}");
+        assertThat(auditoriaDe("users", usuario)).extracting(r -> r.get("accion")).containsExactly("CREO");
+    }
+
+    @Test
+    void elListadoFiltraPorTablaFechasYUsuario() throws Exception {
+        crearEquipo();
+
+        mvc.perform(get("/api/auditoria").param("tabla", "sedes").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.datos[0].tablaNombre").value("Sede"))
+                .andExpect(jsonPath("$.datos[0].registro").value("Planta Callao"));
+        mvc.perform(get("/api/auditoria").param("tabla", "equipos").param("hasta", "2020-01-01").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/auditoria").param("usuarioId", "999999").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/auditoria").param("busqueda", "OSFLAP0001").param("tabla", "equipos").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get("/api/auditoria/opciones").header("Authorization", ti))
+                .andExpect(jsonPath("$.tablas[0].valor").value("equipos"))
+                .andExpect(jsonPath("$.usuarios[0].nombre").value("Sistema"));
+    }
+
+    @Test
+    void permisos() throws Exception {
+        crearEquipo();
+        String soloVer = usuarioCon("inventario.equipos.ver");
+
+        mvc.perform(get(EQUIPOS + "/OSFLAP0001/cambios").header("Authorization", soloVer)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auditoria").header("Authorization", soloVer)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auditoria/opciones").header("Authorization", soloVer)).andExpect(status().isForbidden());
+        mvc.perform(get(EQUIPOS + "/NOEXISTE/cambios").header("Authorization", ti)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void elPermisoNuevoLlegaALosRolesDeJefatura() throws IOException {
+        for (String script : new String[] {"V4__datos_base.sql", "V16__permiso_auditoria.sql"}) {
+            bd.execute(new ClassPathResource("db/datos/" + script).getContentAsString(StandardCharsets.UTF_8));
+        }
+
+        assertThat(bd.queryForList("""
+                SELECT r.name FROM role_has_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
+                 WHERE p.name = 'seguridad.auditoria.ver' ORDER BY r.name
+                """, String.class)).containsExactly("Administrador", "Gerente TI", "Jefe TI", "Super Administrador");
+    }
+}
