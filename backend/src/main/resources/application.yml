@@ -137,6 +137,14 @@ nexus:
     remitente: ${MAIL_FROM_ADDRESS:}
     nombre: ${MAIL_FROM_NAME:Nexus}
 
+  # Notificaciones push (Web Push) en los celulares y computadoras donde el usuario las activó.
+  # Claves VAPID P-256 en base64url (pública: 65 bytes; privada: 32 bytes); sin ellas, push queda apagado.
+  # Contacto: "mailto:..." o una URL https del responsable (lo ven los servicios de push si hay problemas).
+  push:
+    publica: ${NEXUS_PUSH_PUBLICA:}
+    privada: ${NEXUS_PUSH_PRIVADA:}
+    contacto: ${NEXUS_PUSH_CONTACTO:}
+
   # Webhook del canal de Teams de TI (Workflows): avisos de tickets nuevos, sin asignar y vencidos
   teams:
     webhook: ${TEAMS_WEBHOOK_URL:}

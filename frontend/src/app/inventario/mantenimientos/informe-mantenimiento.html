@@ -96,6 +96,39 @@
         }
       </div>
     }
+    <!-- Sin conexión: lo guardado en el dispositivo y la copia que se está viendo -->
+    @if (porEnviar().length > 0 || copiaDel() || (!cola.enLinea() && i.puedeEditar)) {
+      <div class="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+        <ng-icon [name]="cola.sincronizando() ? 'lucideRefreshCw' : 'lucideCloudOff'" size="18" class="mt-0.5 shrink-0" [class.animate-spin]="cola.sincronizando()" />
+        <div class="min-w-0 space-y-0.5">
+          @if (porEnviar().length > 0) {
+            <p>
+              <strong>Guardado en este dispositivo</strong> ·
+              {{ cola.sincronizando() ? 'enviando...' : cola.enLinea() ? 'se enviará en un momento.' : 'se enviará al volver la conexión.' }}
+            </p>
+            <p class="text-xs">
+              {{ porEnviar().length === 1 ? '1 cambio pendiente' : porEnviar().length + ' cambios pendientes' }}
+              (el informe, fotos). Enviar a firma lo decides tú cuando tengas red.
+            </p>
+          } @else if (!cola.enLinea()) {
+            <p><strong>Sin conexión.</strong> Puedes seguir llenando el informe y sacar fotos: quedarán en este dispositivo.</p>
+          }
+          @if (copiaDel(); as guardadoEn) {
+            <p class="text-xs">Estás viendo la copia guardada en este dispositivo el {{ guardadoEn | date: 'dd/MM/yyyy HH:mm' }}.</p>
+          }
+        </div>
+      </div>
+    }
+    @if (formularioRechazado(); as rechazado) {
+      <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+        <p class="font-semibold">No se pudo enviar el informe guardado en este dispositivo</p>
+        <p class="mt-0.5">{{ rechazado.error }}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button hlmBtn size="sm" variant="outline" (click)="reintentarPendiente(rechazado)"><ng-icon name="lucideRefreshCw" />Reintentar</button>
+          <button hlmBtn size="sm" variant="ghost" (click)="descartarPendiente(rechazado.id, 'el informe')">Descartar</button>
+        </div>
+      </div>
+    }
     @if (i.puedeFirmar) {
       <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         <strong>Revisa el informe del mantenimiento de tu equipo.</strong> Si estás conforme, fírmalo; si algo no está bien, recházalo indicando el motivo.
@@ -214,13 +247,13 @@
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
           <div class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5">
             <h2 class="text-sm font-semibold">Evidencias fotográficas</h2>
-            <span class="ml-auto text-xs text-muted-foreground">{{ i.evidencias.length }}</span>
+            <span class="ml-auto text-xs text-muted-foreground">{{ i.evidencias.length + fotosPendientes().length }}</span>
             @if (i.puedeEditar) {
               <button hlmBtn size="sm" variant="outline" class="h-7" (click)="abrirSubida()"><ng-icon name="lucideCamera" />Agregar</button>
             }
           </div>
           <div class="p-4">
-            @if (i.evidencias.length === 0) {
+            @if (i.evidencias.length === 0 && fotosPendientes().length === 0) {
               <p class="py-2 text-center text-xs text-muted-foreground">Sin evidencias</p>
             } @else {
               <div class="grid grid-cols-2 gap-2">
@@ -244,6 +277,28 @@
                         Quitar
                       </button>
                     }
+                  </figure>
+                }
+                <!-- Sacadas sin conexión: se suben solas al volver la red -->
+                @for (foto of fotosPendientes(); track foto.id) {
+                  <figure class="relative overflow-hidden rounded-md border border-dashed bg-muted" [class.border-red-400]="foto.error">
+                    <img [src]="foto.url" [alt]="categorias[foto.categoria] ?? foto.categoria" class="aspect-square w-full object-cover opacity-80" />
+                    <span
+                      class="absolute top-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                      [class]="foto.error ? 'bg-red-600' : 'bg-sky-600'"
+                      [title]="foto.error ?? 'Guardada en este dispositivo'"
+                    >
+                      {{ foto.error ? 'No se subió' : 'Por enviar' }}
+                    </span>
+                    <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-[10px] font-medium text-white">
+                      {{ categorias[foto.categoria] ?? foto.categoria }}
+                      @if (foto.error) {
+                        <span class="block truncate font-normal opacity-90">{{ foto.error }}</span>
+                      }
+                    </figcaption>
+                    <button type="button" class="absolute top-1 right-1 rounded bg-background/90 px-1.5 text-xs text-destructive shadow" (click)="descartarPendiente(foto.id, 'la foto')">
+                      Quitar
+                    </button>
                   </figure>
                 }
               </div>

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideBell,
   lucideBriefcase,
   lucideBuilding,
   lucideCalendarDays,
@@ -15,9 +16,11 @@ import {
   lucideUserRound,
   lucideUserRoundCheck,
 } from '@ng-icons/lucide';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { iniciales } from '../../compartido/iniciales';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { NotificacionesPush } from '../../nucleo/notificaciones-push';
 import { SesionService } from '../../nucleo/sesion.service';
 
 interface Perfil {
@@ -50,9 +53,10 @@ interface Dato {
  */
 @Component({
   selector: 'nx-perfil',
-  imports: [NgIcon],
+  imports: [NgIcon, HlmSwitchImports],
   providers: [
     provideIcons({
+      lucideBell,
       lucideBriefcase,
       lucideBuilding,
       lucideCalendarDays,
@@ -118,6 +122,23 @@ interface Dato {
         }
       </div>
 
+      <section class="rounded-xl border bg-card shadow-xs">
+        <h2 class="border-b px-5 py-3 font-semibold">Este dispositivo</h2>
+        <div class="flex items-center gap-3 px-5 py-4 text-sm">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon name="lucideBell" size="16" /></span>
+          <div class="min-w-0 flex-1">
+            <label for="notificaciones-push" class="font-medium">Notificaciones en este dispositivo</label>
+            <p class="text-xs text-muted-foreground">{{ textoPush() }}</p>
+          </div>
+          <!-- Se vuelve a crear después de cada cambio: así refleja el estado real aunque el permiso se niegue -->
+          @if (procesandoPush()) {
+            <span class="text-xs text-muted-foreground">Un momento…</span>
+          } @else if (push.estado() === 'activas' || push.estado() === 'apagadas') {
+            <hlm-switch inputId="notificaciones-push" [checked]="push.estado() === 'activas'" (checkedChange)="cambiarPush($event)" />
+          }
+        </div>
+      </section>
+
       <p class="text-xs text-muted-foreground">Estos datos vienen de Microsoft y de RR.HH. Si alguno está mal, avisa a TI para corregirlo en el origen.</p>
     </div>
   `,
@@ -125,16 +146,65 @@ interface Dato {
 export class PerfilUsuario implements OnInit {
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
+  protected readonly push = inject(NotificacionesPush);
+  readonly procesandoPush = signal(false);
+
+  readonly textoPush = computed(() => {
+    switch (this.push.estado()) {
+      case 'activas':
+        return 'Recibirás aquí los avisos de Nexus (tickets, actas, mantenimientos...) aunque no lo tengas abierto.';
+      case 'apagadas':
+        return 'Actívalas para recibir aquí los avisos de Nexus aunque no lo tengas abierto.';
+      case 'bloqueadas':
+        return 'El navegador tiene bloqueadas las notificaciones de Nexus: permítelas en la configuración del sitio y vuelve a abrir esta página.';
+      case 'sin-configurar':
+        return 'Las notificaciones push todavía no están configuradas en el servidor.';
+      case 'no-disponible':
+        return this.push.esIphoneEnNavegador
+          ? 'En iPhone, primero agrega Nexus a la pantalla de inicio (Compartir → Agregar a inicio) y ábrelo desde ahí.'
+          : 'Este navegador no permite notificaciones push.';
+      default:
+        return 'Revisando...';
+    }
+  });
 
   protected readonly iniciales = iniciales;
   private readonly fecha = new DatePipe('es-PE');
   readonly perfil = signal<Perfil | null>(null);
 
   async ngOnInit(): Promise<void> {
+    const usuario = this.sesion.usuario();
+    if (usuario) {
+      void this.push.revisar(usuario.id).catch(() => this.push.estado.set('no-disponible'));
+    }
     try {
       this.perfil.set(await this.http.get<Perfil>('/api/yo/perfil'));
     } catch (error) {
       avisos.error(error);
+    }
+  }
+
+  async cambiarPush(activar: boolean): Promise<void> {
+    const usuario = this.sesion.usuario();
+    if (!usuario) {
+      return;
+    }
+    this.procesandoPush.set(true);
+    try {
+      if (activar) {
+        await this.push.activar(usuario.id);
+        if (this.push.estado() === 'activas') {
+          avisos.exito('Listo: recibirás los avisos de Nexus en este dispositivo.');
+        }
+      } else {
+        await this.push.desactivar();
+        avisos.info('Ya no recibirás avisos de Nexus en este dispositivo.');
+      }
+    } catch (error) {
+      avisos.error(error);
+      await this.push.revisar(usuario.id).catch(() => undefined);
+    } finally {
+      this.procesandoPush.set(false);
     }
   }
 

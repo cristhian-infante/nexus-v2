@@ -48,6 +48,8 @@ public class SeguridadConfig {
                         SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(rutas -> rutas
                         .requestMatchers("/actuator/health", "/oauth2/**", RETORNO_DE_MICROSOFT).permitAll()
+                        // La clave pública de las notificaciones push: no es secreta y el service worker la pide sin sesión
+                        .requestMatchers(HttpMethod.GET, "/api/push/clave").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // La aplicación Angular (archivos estáticos y sus rutas): no lleva datos; los datos piden sesión en /api
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()

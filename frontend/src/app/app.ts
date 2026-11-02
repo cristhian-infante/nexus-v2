@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { Confirmacion } from './compartido/confirmacion';
 import { aplicarApariencia } from './nucleo/apariencia';
+import { ServiceWorkerNexus } from './nucleo/service-worker';
 
 @Component({
   imports: [RouterOutlet, HlmToaster, Confirmacion],
@@ -15,6 +16,9 @@ export class App {
 
   constructor() {
     aplicarApariencia();
+
+    // Aplicación instalable: abre rápido, funciona sin red y recibe notificaciones push
+    void inject(ServiceWorkerNexus).registrar();
 
     // Al volver con Atrás (por ejemplo, tras cerrar sesión) el navegador puede mostrar la página
     // guardada en memoria sin preguntar al servidor: se recarga para que la sesión se vuelva a revisar

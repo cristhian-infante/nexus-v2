@@ -38,6 +38,26 @@ describe('SesionService', () => {
     // Sin permiso indicado lo ve cualquiera con sesión, como en v1
     expect(sesion.puede(undefined)).toBe(true);
   });
+
+  it('sin conexión usa el último usuario que entró en el dispositivo, hasta que cierre sesión', async () => {
+    const primera = sesion.cargar();
+    http.expectOne('http://api.test/api/yo').flush({ id: 3, nombre: 'Técnico', correo: null, roles: [], permisos: ['inventario.mantenimientos.atender'] });
+    await primera;
+
+    const sinRed = sesion.cargar();
+    http.expectOne('http://api.test/api/yo').error(new ProgressEvent('error'), { status: 0 });
+    expect((await sinRed).nombre).toBe('Técnico');
+
+    // Sin sesión (401) no sirve la copia: hay que volver a ingresar
+    const vencida = sesion.cargar();
+    http.expectOne('http://api.test/api/yo').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await expect(vencida).rejects.toBeTruthy();
+
+    sesion.olvidar();
+    const sinCopia = sesion.cargar();
+    http.expectOne('http://api.test/api/yo').error(new ProgressEvent('error'), { status: 0 });
+    await expect(sinCopia).rejects.toBeTruthy();
+  });
 });
 
 describe('rutasDelMenu', () => {

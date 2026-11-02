@@ -26,7 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
  * el mismo type (la clase de v1), notifiable_type y data, así la campana de cualquiera de las dos
  * versiones las muestra. El correo sale después de confirmar la transacción y en otro hilo (en v1,
  * por la cola), solo si hay remitente (MAIL_FROM_ADDRESS): por Microsoft Graph desde ese buzón
- * (NEXUS_CORREO_ENVIO=graph, lo normal) o por un servidor SMTP (=smtp, con MAIL_HOST).
+ * (NEXUS_CORREO_ENVIO=graph, lo normal) o por un servidor SMTP (=smtp, con MAIL_HOST). También sale, igual
+ * en segundo plano, un push a los dispositivos donde el usuario activó las notificaciones ({@link PushWeb}).
  */
 @Service
 @Slf4j
@@ -46,13 +47,16 @@ public class Notificaciones {
     private final ObjectProvider<DirectorioGraph> graph;
     /** "graph" o "smtp" */
     private final String envio;
+    private final PushWeb push;
 
     public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, ObjectProvider<DirectorioGraph> graph,
+                          PushWeb push,
                           @Value("${nexus.correo.remitente:}") String remitente,
                           @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente,
                           @Value("${nexus.correo.envio:graph}") String envio) {
         this.bd = bd;
         this.graph = graph;
+        this.push = push;
         this.envio = envio == null ? "graph" : envio.trim().toLowerCase(java.util.Locale.ROOT);
         this.eventos = eventos;
         this.json = json;
@@ -102,8 +106,14 @@ public class Notificaciones {
         }
 
         // La campana de quien tenga Nexus abierto se actualiza al instante
-        eventos.notificacion(activos.stream().map(u -> ((Number) u.get("id")).longValue()).toList(), texto(aviso.datos().get("titulo")),
-                texto(aviso.datos().get("mensaje")), texto(aviso.datos().get("url")));
+        List<Long> ids = activos.stream().map(u -> ((Number) u.get("id")).longValue()).toList();
+        eventos.notificacion(ids, texto(aviso.datos().get("titulo")), texto(aviso.datos().get("mensaje")), texto(aviso.datos().get("url")));
+
+        // Y llega al celular o la computadora donde activó las notificaciones, aunque no tenga Nexus abierto
+        if (push.configurado()) {
+            despuesDeConfirmar(() -> push.enviar(ids, texto(aviso.datos().get("titulo")), texto(aviso.datos().get("mensaje")),
+                    texto(aviso.datos().get("url"))));
+        }
 
         if (aviso.correo() != null) {
             for (var usuario : activos) {
