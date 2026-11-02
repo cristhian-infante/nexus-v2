@@ -45,6 +45,14 @@ describe('tickets.modelo', () => {
     expect(textoEvento(evento('recordatorio', 'x'))).toBe('pidió confirmar la solución');
   });
 
+  it('distingue tomar, asignar y reasignar un ticket', () => {
+    const asignacion = (valorAnterior: string | null, valorNuevo: string): Historial => ({ id: 1, campo: 'asignado', valorAnterior, valorNuevo, usuario: 'Ana', creadoEn: '' });
+    expect(textoEvento(asignacion(null, 'Ana'))).toBe('tomó el ticket');
+    expect(textoEvento(asignacion('Luis', 'Ana'))).toBe('tomó el ticket (lo tenía Luis)');
+    expect(textoEvento(asignacion(null, 'Luis'))).toBe('asignó el ticket a Luis');
+    expect(textoEvento(asignacion('Luis', 'Pedro'))).toBe('reasignó el ticket de Luis a Pedro');
+  });
+
   it('revisa los archivos con los límites del servidor', () => {
     const limites = { extensiones: ['png', 'pdf'], maxKb: 1, maxArchivos: 2 };
     const archivo = (nombre: string, bytes: number) => new File([new Uint8Array(bytes)], nombre);

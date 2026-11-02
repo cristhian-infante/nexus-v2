@@ -371,7 +371,14 @@ export function textoEvento(h: Historial): string {
     case 'prioridad':
       return `cambió la prioridad a ${h.valorNuevo}`;
     case 'asignado':
-      return h.valorNuevo ? `asignó el ticket a ${h.valorNuevo}` : 'quitó la asignación';
+      if (!h.valorNuevo) {
+        return 'quitó la asignación';
+      }
+      // Quien se lo asigna a sí mismo lo está tomando: "Ana tomó el ticket", no "Ana asignó el ticket a Ana"
+      if (h.valorNuevo === h.usuario) {
+        return h.valorAnterior ? `tomó el ticket (lo tenía ${h.valorAnterior})` : 'tomó el ticket';
+      }
+      return h.valorAnterior ? `reasignó el ticket de ${h.valorAnterior} a ${h.valorNuevo}` : `asignó el ticket a ${h.valorNuevo}`;
     case 'recordatorio':
       return 'pidió confirmar la solución';
     case 'equipo':
