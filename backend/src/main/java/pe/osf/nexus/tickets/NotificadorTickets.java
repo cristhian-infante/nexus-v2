@@ -22,6 +22,7 @@ import pe.osf.nexus.tiemporeal.Eventos;
  * |------------------------|------------------------------------------------------|
  * | creado                 | quien reportó (acuse); el asignado, o quien reparte  |
  * | asignado               | el técnico asignado                                  |
+ * | reasignado             | el técnico que lo tenía (ya no está a su cargo)      |
  * | tomado                 | quien reportó ("está en atención")                   |
  * | respuesta de TI        | quien reportó                                        |
  * | respuesta del usuario  | el asignado (o quien reparte si no hay)              |
@@ -46,6 +47,7 @@ public class NotificadorTickets {
     private static final Map<String, Tipo> TIPOS = Map.ofEntries(
             Map.entry("creado", new Tipo("Recibimos tu ticket", "inbox", true)),
             Map.entry("asignado", new Tipo("Te asignaron un ticket", "user-check", true)),
+            Map.entry("desasignado", new Tipo("Ya no tienes este ticket", "user-minus", true)),
             Map.entry("sin_asignar", new Tipo("Ticket sin asignar", "user-x", true)),
             Map.entry("en_atencion", new Tipo("Tu ticket está en atención", "hand", false)),
             Map.entry("respuesta", new Tipo("Nueva respuesta", "message-square", true)),
@@ -89,6 +91,20 @@ public class NotificadorTickets {
     void asignado(FichaTicket ticket, Quien actor) {
         actualizado(ticket, "asignado", actor, false);
         avisar(lista(ticket.asignadoId), ticket, "asignado", actor.nombre(), actor.id(), null);
+    }
+
+    /**
+     * El ticket dejó de estar a cargo de quien lo tenía (se reasignó o se quitó la asignación): se le
+     * avisa, salvo que haya sido él mismo.
+     */
+    void desasignado(FichaTicket ticket, long anteriorId, Quien actor) {
+        String nuevo = ticket.asignadoId == null ? null
+                : bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), ticket.asignadoId).stream().findFirst().orElse(null);
+        String quien = actor.nombre() == null ? "TI" : actor.nombre();
+        String mensaje = nuevo == null
+                ? quien + " quitó tu asignación del ticket " + ticket.codigo() + ". Ya no está a tu cargo."
+                : quien + " reasignó el ticket " + ticket.codigo() + " a " + nuevo + ". Ya no está a tu cargo.";
+        avisarConMensaje(List.of(anteriorId), ticket, "desasignado", mensaje, actor.id(), null);
     }
 
     void tomado(FichaTicket ticket, Quien actor) {
@@ -184,9 +200,12 @@ public class NotificadorTickets {
     }
 
     private void avisar(List<Long> destinatarios, FichaTicket ticket, String tipo, String actor, Long excluir, String detalle) {
+        avisarConMensaje(destinatarios, ticket, tipo, mensaje(tipo, actor, ticket.codigo()), excluir, detalle);
+    }
+
+    private void avisarConMensaje(List<Long> destinatarios, FichaTicket ticket, String tipo, String mensaje, Long excluir, String detalle) {
         Tipo datosTipo = TIPOS.get(tipo);
         String codigo = ticket.codigo();
-        String mensaje = mensaje(tipo, actor, codigo);
         String url = url(ticket.id);
 
         var datos = new LinkedHashMap<String, Object>();

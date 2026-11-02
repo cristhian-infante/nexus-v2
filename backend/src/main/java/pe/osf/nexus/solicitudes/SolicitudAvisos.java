@@ -22,6 +22,7 @@ import pe.osf.nexus.notificaciones.Notificaciones.Correo;
  * | aprobada del todo | quien la pidió y TI (nueva para atender)                 |
  * | rechazada         | quien la pidió                                           |
  * | en atención       | quien la pidió; y el técnico si se la asignó otro        |
+ * | reasignada        | el técnico que la tenía (ya no está a su cargo)          |
  * | completada        | quien la pidió                                           |
  * | cancelada         | nadie                                                    |
  * </pre>
@@ -45,6 +46,7 @@ public class SolicitudAvisos {
             "rechazada", new Tipo("Tu solicitud fue rechazada", "circle-x", true),
             "en_atencion", new Tipo("Tu solicitud está en atención", "hand", false),
             "asignada", new Tipo("Te asignaron una solicitud", "user-check", true),
+            "reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true),
             "completada", new Tipo("Tu solicitud fue completada", "party-popper", true));
 
     /**
@@ -100,6 +102,11 @@ public class SolicitudAvisos {
         avisar(List.of(tecnicoId), s, "asignada", actor.nombre(), actor.id());
     }
 
+    /** Pasó a otro técnico: se avisa al que la tenía, salvo que la haya pasado él mismo. */
+    public void reasignada(Contexto s, Actor actor, long anteriorId, String tecnicoNuevo) {
+        avisar(List.of(anteriorId), s, "reasignada", actor.nombre(), actor.id(), tecnicoNuevo);
+    }
+
     public void completada(Contexto s, Actor actor) {
         avisar(listaDe(s.solicitanteId()), s, "completada", actor.nombre(), actor.id());
     }
@@ -107,8 +114,15 @@ public class SolicitudAvisos {
     // ── Armado del aviso ──────────────────────────────────────────────────────
 
     private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir) {
+        avisar(destinatarios, s, tipo, quien, excluir, null);
+    }
+
+    /** @param tecnicoNuevo a quién pasó la solicitud (solo en "reasignada") */
+    private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir, String tecnicoNuevo) {
         Tipo datosTipo = TIPOS.get(tipo);
-        String mensaje = mensaje(tipo, s, quien == null ? "TI" : quien);
+        String mensaje = "reasignada".equals(tipo)
+                ? (quien == null ? "TI" : quien) + " pasó la solicitud " + s.codigo() + " a " + tecnicoNuevo + ". Ya no está a tu cargo."
+                : mensaje(tipo, s, quien == null ? "TI" : quien);
         String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id());
 
         var datos = new LinkedHashMap<String, Object>();

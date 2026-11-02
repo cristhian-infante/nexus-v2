@@ -293,6 +293,34 @@ class FlujoTicketTest extends BaseTickets {
     }
 
     @Test
+    void alReasignarOQuitarElTicketSeAvisaAlTecnicoQueLoTeniaYNoAQuienLoCambia() throws Exception {
+        long ticket = ticketDe(reportante);
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isOk());
+        assertThat(avisos(tecnico1, "desasignado")).isZero();
+
+        // Al gestionar, pasa a tecnico2: tecnico1 se entera
+        gestionar(jefe, ticket, "{\"asignadoId\":%d}".formatted(id(tecnico2))).andExpect(status().isOk());
+        assertThat(avisos(tecnico1, "desasignado")).isEqualTo(1);
+        assertThat(avisos(tecnico2, "desasignado")).isZero();
+        assertThat(avisos(jefe, "desasignado")).isZero();
+        assertThat(avisos(reportante, "desasignado")).isZero();
+        assertThat(bd.queryForObject("SELECT data::jsonb->>'mensaje' FROM notifications WHERE notifiable_id = ? AND data::jsonb->>'tipo' = 'desasignado'",
+                String.class, id(tecnico1))).contains("reasignó el ticket").contains("a Usuario de prueba 3");
+
+        // Quitar la asignación también avisa a quien lo tenía
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":null}").andExpect(status().isOk());
+        assertThat(avisos(tecnico2, "desasignado")).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT data::jsonb->>'mensaje' FROM notifications WHERE notifiable_id = ? AND data::jsonb->>'tipo' = 'desasignado'",
+                String.class, id(tecnico2))).contains("quitó tu asignación");
+
+        // Quien reparte se lo pasa a otro siendo él el asignado: no se avisa a sí mismo
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(jefe))).andExpect(status().isOk());
+        accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isOk());
+        assertThat(avisos(jefe, "desasignado")).isZero();
+        assertThat(avisos(tecnico1, "desasignado")).isEqualTo(1);
+    }
+
+    @Test
     void quienRepartAsignaYValidaQueSeaUnTecnicoActivo() throws Exception {
         long ticket = ticketDe(reportante);
 

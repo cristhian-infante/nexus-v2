@@ -51,7 +51,8 @@ public class Vacaciones {
             "formato_subido", new String[] {"Formato de vacaciones por revisar", "file-check"},
             "observada", new String[] {"Revisa tu formato de vacaciones", "file-warning"},
             "aprobada", new String[] {"Tus vacaciones fueron aprobadas", "circle-check"},
-            "anulada", new String[] {"Tus vacaciones fueron anuladas", "circle-x"});
+            "anulada", new String[] {"Tus vacaciones fueron anuladas", "circle-x"},
+            "fechas_cambiadas", new String[] {"Cambiaron las fechas de tus vacaciones", "calendar-clock"});
 
     private final JdbcTemplate bd;
     private final ArchivosPrivados archivos;
@@ -107,7 +108,7 @@ public class Vacaciones {
         return id;
     }
 
-    /** Cambia fechas u observaciones mientras no empiecen. */
+    /** Cambia fechas u observaciones mientras no empiecen; si cambian las fechas, se avisa al colaborador. */
     @Transactional
     public void actualizar(long id, Datos datos) {
         var v = buscar(id);
@@ -126,6 +127,10 @@ public class Vacaciones {
                 """, codigo(datos.fechaInicio()), datos.fechaInicio(), datos.fechaFin(), dias(datos.fechaInicio(), datos.fechaFin()),
                 texto(datos.observaciones()), UsuarioActual.id(), id);
         segunFecha(id);
+
+        if (!v.inicio().equals(datos.fechaInicio()) || !v.fin().equals(datos.fechaFin())) {
+            avisar(buscar(id), "fechas_cambiadas", nombre(UsuarioActual.id()), v.userId(), periodo(v.inicio(), v.fin()));
+        }
     }
 
     /** El colaborador (o quien edita) sube o vuelve a subir el formato: queda por revisar. */
@@ -345,17 +350,24 @@ public class Vacaciones {
     }
 
     private void avisar(Vacacion v, String tipo, String actor, Long destinatario) {
+        avisar(v, tipo, actor, destinatario, null);
+    }
+
+    /** @param periodoAnterior las fechas de antes (solo en "fechas_cambiadas") */
+    private void avisar(Vacacion v, String tipo, String actor, Long destinatario, String periodoAnterior) {
         if (destinatario == null) {
             return;
         }
         String quien = actor == null ? "TI" : actor;
-        String periodo = v.inicio().format(DIA) + " al " + v.fin().format(DIA);
+        String periodo = periodo(v.inicio(), v.fin());
         String mensaje = switch (tipo) {
             case "cargar_formato" -> quien + " registró tus vacaciones del " + periodo + " (" + v.dias() + " días). Sube tu formato de vacaciones en Excel para continuar.";
             case "formato_subido" -> v.colaborador() + " subió su formato de vacaciones del " + periodo + ". Revísalo y fírmalo.";
             case "observada" -> quien + " devolvió tu formato de vacaciones del " + periodo + " con una observación. Corrígelo y vuelve a subirlo.";
             case "aprobada" -> quien + " firmó tu formato. Tus vacaciones del " + periodo + " quedaron aprobadas.";
             case "anulada" -> quien + " anuló tus vacaciones del " + periodo + ".";
+            case "fechas_cambiadas" -> quien + " cambió las fechas de tus vacaciones: antes del " + periodoAnterior + ", ahora del " + periodo
+                    + " (" + v.dias() + " días).";
             default -> "Hay novedades en tus vacaciones del " + periodo + ".";
         };
         String url = Notificaciones.enlace(frontendUrl, "/operaciones/vacaciones/" + v.id());
@@ -373,6 +385,10 @@ public class Vacaciones {
         // Subir o revisar el formato es una tarea pendiente: llega aunque la persona se registre sus propias vacaciones (como v1)
         boolean tarea = "cargar_formato".equals(tipo) || "formato_subido".equals(tipo);
         notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), List.of(destinatario), tarea ? null : UsuarioActual.id());
+    }
+
+    private static String periodo(LocalDate inicio, LocalDate fin) {
+        return inicio.format(DIA) + " al " + fin.format(DIA);
     }
 
     private String nombre(Long usuario) {

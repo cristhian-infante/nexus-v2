@@ -18,6 +18,11 @@ describe('iconoDeAviso', () => {
     expect(iconoDeAviso('message-circle-question')).toBe('lucideMessageCircleQuestion');
     expect(iconoDeAviso('alerta')).toBe('lucideTriangleAlert');
     expect(iconoDeAviso(undefined, 'vencido')).toBe('lucideTriangleAlert');
+    // Reasignaciones, cambio de fechas de vacaciones y vencimiento de licencias
+    expect(iconoDeAviso('user-minus')).toBe('lucideUserMinus');
+    expect(iconoDeAviso('calendar-clock')).toBe('lucideCalendarClock');
+    expect(iconoDeAviso('calendar-x')).toBe('lucideCalendarX');
+    expect(iconoDeAviso('clock')).toBe('lucideClock');
     expect(iconoDeAviso('no-existe')).toBe('lucideBell');
     expect(iconoDeAviso(undefined)).toBe('lucideBell');
   });

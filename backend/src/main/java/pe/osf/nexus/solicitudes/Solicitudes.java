@@ -266,7 +266,11 @@ public class Solicitudes {
                 """, tecnico, id);
         registrar(id, actor.id(), "en_atencion", tecnico == actor.id() ? null : "Asignada a " + nombreTecnico);
 
-        avisos.enAtencion(contexto(s, null), actor, tecnico, nombreTecnico);
+        var contexto = contexto(s, null);
+        avisos.enAtencion(contexto, actor, tecnico, nombreTecnico);
+        if (s.atendidoPor() != null && s.atendidoPor() != tecnico) {
+            avisos.reasignada(contexto, actor, s.atendidoPor(), nombreTecnico);
+        }
     }
 
     /** El técnico que la tiene (o cualquiera de TI si nadie la tomó) la da por atendida. */

@@ -441,6 +441,29 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
+    void alPasarLaSolicitudAOtroTecnicoSeAvisaAlQueLaTeniaYNoAQuienLaPasa() throws Exception {
+        long id = aprobada(PARA_MI_CORREO);
+        accion(ti, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}").andExpect(status().isOk());
+        assertThat(avisosDe(idTecnico)).doesNotContain("reasignada");
+
+        // TI se la queda: avisa al técnico que la tenía
+        accion(ti, id, "tomar", "{}").andExpect(status().isOk());
+        assertThat(avisosDe(idTecnico)).containsOnlyOnce("reasignada");
+        assertThat(avisosDe(idTi)).doesNotContain("reasignada");
+        assertThat(avisosDe(idSolicitante)).doesNotContain("reasignada");
+        assertThat(avisos()).filteredOn(a -> "reasignada".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("mensaje")).contains("a Usuario de prueba 4").contains("Ya no está a tu cargo"));
+
+        // Volver a tomarla quien ya la tiene no es una reasignación
+        accion(ti, id, "tomar", "{}").andExpect(status().isOk());
+        assertThat(avisos()).filteredOn(a -> "reasignada".equals(a.get("tipo"))).hasSize(1);
+
+        // Si quien la tenía la pasa él mismo, no se avisa a sí mismo
+        accion(ti, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}").andExpect(status().isOk());
+        assertThat(avisosDe(idTi)).doesNotContain("reasignada");
+    }
+
+    @Test
     void unaSolicitudDeEquiposNoSeCompletaSinLaAsignacionVinculada() throws Exception {
         long id = aprobada(PARA_MI_LAPTOP);
         long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
