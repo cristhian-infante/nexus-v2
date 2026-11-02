@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,6 +12,7 @@ import {
   lucideChevronDown,
   lucideChevronLeft,
   lucideChevronRight,
+  lucideCircleHelp,
   lucideClipboardCheck,
   lucideClipboardList,
   lucideClipboardPen,
@@ -44,6 +45,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
+import { seccionDeAyuda } from '../ayuda/ayuda';
 import { EscanerQr } from '../compartido/escaner-qr';
 import { iniciales } from '../compartido/iniciales';
 import { ListadoServidor } from '../compartido/listado';
@@ -53,6 +55,8 @@ import { navegacion } from '../nucleo/conservar-listados';
 import { InactividadService } from '../nucleo/inactividad';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
+import { NovedadesService } from '../novedades/novedades';
+import { QueHayDeNuevo } from '../novedades/que-hay-de-nuevo';
 import { BuscadorGlobal } from './buscador-global';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
@@ -76,7 +80,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr],
+  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr, QueHayDeNuevo],
   providers: [
     provideIcons({
       lucideArrowLeftRight,
@@ -88,6 +92,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
       lucideChevronDown,
       lucideChevronLeft,
       lucideChevronRight,
+      lucideCircleHelp,
       lucideClipboardCheck,
       lucideClipboardList,
       lucideClipboardPen,
@@ -126,6 +131,9 @@ export class Diseno {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
+  /** Versión de Nexus (pie del menú) y la etiqueta "Nuevo" de las pantallas nuevas */
+  protected readonly novedades = inject(NovedadesService);
+
   /** Submenús que el usuario abrió o cerró a mano (por título); los demás se abren solos si contienen la pantalla actual */
   private readonly submenusElegidos = signal<Record<string, boolean>>({});
 
@@ -158,6 +166,14 @@ export class Diseno {
 
     // Tras 20 minutos sin usar Nexus se cierra la sesión
     inject(InactividadService).vigilar(inject(DestroyRef));
+
+    // Al entrar a una pantalla nueva del menú, su etiqueta "Nuevo" desaparece
+    effect(() => {
+      const ruta = this.ubicacion()?.item.ruta;
+      if (ruta) {
+        this.novedades.marcarRutaVista(ruta);
+      }
+    });
 
     // En el celular, el panel del menú se cierra al ir a otra pantalla
     this.router.events
@@ -262,6 +278,18 @@ export class Diseno {
 
     return [...pestanas, { tipo: 'menu', titulo: 'Menú' }];
   });
+
+  /** El botón "?": la guía en la sección de la pantalla actual (o su portada) */
+  protected readonly enlaceAyuda = computed(() => {
+    const seccion = seccionDeAyuda(this.url());
+
+    return seccion ? ['/ayuda', seccion] : ['/ayuda'];
+  });
+
+  /** Etiqueta "Nuevo" junto a un ítem (o un submenú que tiene uno nuevo) */
+  protected esNuevo(item: ItemMenu): boolean {
+    return item.hijos ? item.hijos.some((hijo) => this.novedades.llevaEtiquetaNuevo(hijo.ruta)) : this.novedades.llevaEtiquetaNuevo(item.ruta);
+  }
 
   protected pestanaActiva(ruta: string | undefined): boolean {
     return !!ruta && this.contiene(ruta, this.url());

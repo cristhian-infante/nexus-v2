@@ -114,6 +114,10 @@ springdoc:
     enabled: ${NEXUS_DOCS_API:true}
 
 nexus:
+  # La versión que ve el usuario (pie del menú y Novedades): la del pom.xml (nexus.version), que Maven escribe
+  # aquí al compilar. NEXUS_VERSION la reemplaza sin recompilar.
+  version: ${NEXUS_VERSION:@nexus.version@}
+
   # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}
 

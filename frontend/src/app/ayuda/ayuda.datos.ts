@@ -1,0 +1,503 @@
+import {
+  lucideArrowLeftRight,
+  lucideBookOpen,
+  lucideBox,
+  lucideCalendarDays,
+  lucideClipboardList,
+  lucideDatabase,
+  lucideHeadset,
+  lucideLayoutGrid,
+  lucidePackage,
+  lucideShieldCheck,
+  lucideShoppingCart,
+  lucideWrench,
+} from '@ng-icons/lucide';
+
+/**
+ * Guía "Cómo funciona": pasos cortos por módulo, con los mismos nombres de botones y campos que las
+ * pantallas. Cuando una pantalla cambie, se actualiza aquí su paso (y, si es algo nuevo, su nota en
+ * novedades.datos.ts). Sin capturas: texto e íconos.
+ */
+
+/** Una tarea con sus pasos */
+export interface TareaAyuda {
+  titulo: string;
+  pasos: string[];
+  /** Solo la ve quien tiene este permiso (sin permiso, todos) */
+  permiso?: string;
+  /** La pantalla donde empieza */
+  enlace?: string;
+}
+
+export interface SeccionAyuda {
+  /** Va en la dirección: /ayuda/{id} */
+  id: string;
+  titulo: string;
+  icono: string;
+  descripcion: string;
+  /** Pantallas de esta sección: el botón "?" abre la sección de la pantalla actual (la ruta más larga que la contiene) */
+  rutas: string[];
+  tareas: TareaAyuda[];
+}
+
+export const ICONOS_AYUDA = {
+  lucideArrowLeftRight,
+  lucideBookOpen,
+  lucideBox,
+  lucideCalendarDays,
+  lucideClipboardList,
+  lucideDatabase,
+  lucideHeadset,
+  lucideLayoutGrid,
+  lucidePackage,
+  lucideShieldCheck,
+  lucideShoppingCart,
+  lucideWrench,
+};
+
+export const SECCIONES_AYUDA: SeccionAyuda[] = [
+  {
+    id: 'general',
+    titulo: 'Lo básico',
+    icono: 'lucideLayoutGrid',
+    descripcion: 'El dashboard, el menú, las tablas, los avisos y tu perfil.',
+    rutas: ['/', '/settings/profile', '/dashboard/equipos', '/novedades'],
+    tareas: [
+      {
+        titulo: 'Entender el dashboard',
+        enlace: '/',
+        pasos: [
+          'Al entrar ves "Esto es lo que tienes pendiente hoy": tus pendientes, tus equipos, tus tickets y tus solicitudes.',
+          'Con "Reportar un problema" creas un ticket y con "Nueva solicitud" pides accesos o equipos.',
+          'Haz clic en cualquier elemento para abrir su ficha.',
+        ],
+      },
+      {
+        titulo: 'Usar las tablas',
+        pasos: [
+          'Escribe en el buscador o usa los filtros de arriba de la tabla.',
+          'Haz clic en el título de una columna para ordenar: un clic ascendente, otro descendente y otro quita el orden.',
+          'Las acciones de cada fila (Ver, Editar, Asignar…) están en el botón "⋯" al final de la fila.',
+          'Al volver de una ficha, la tabla queda con la misma búsqueda, filtros, página y orden.',
+        ],
+      },
+      {
+        titulo: 'Buscar desde cualquier pantalla',
+        pasos: ['Pulsa Ctrl K (⌘ K en Mac) o el buscador de la barra de arriba.', 'Escribe una etiqueta, un nombre o un código.', 'Elige el resultado para abrirlo.'],
+      },
+      {
+        titulo: 'Ver tus avisos',
+        pasos: [
+          'La campana de la barra de arriba muestra tus avisos; un clic en uno abre la pantalla correspondiente.',
+          'Con "Marcar todas" los das por leídos; también puedes silenciar el sonido.',
+          'Con "Activa los avisos en tu escritorio" te llegan aunque Nexus esté en otra pestaña.',
+        ],
+      },
+      {
+        titulo: 'Instalar Nexus en el celular',
+        pasos: [
+          'Abre Nexus en el navegador del celular.',
+          'En el menú del navegador elige "Instalar app" o "Agregar a la pantalla de inicio".',
+          'Abajo tienes Inicio, tus accesos, el botón Escanear (QR de equipos) y Menú.',
+        ],
+      },
+      {
+        titulo: 'Ver tu perfil y la versión',
+        pasos: [
+          'Haz clic en tu nombre, al pie del menú lateral: verás tus datos, que vienen de Microsoft y de RR.HH.',
+          'Debajo de tu nombre, "Nexus v…" abre las Novedades de cada versión.',
+          'El botón "?" de la barra de arriba abre esta guía en la sección de la pantalla en la que estás.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tickets',
+    titulo: 'Tickets',
+    icono: 'lucideHeadset',
+    descripcion: 'Reportar un problema a TI y atenderlo.',
+    rutas: ['/soporte/tickets', '/soporte/reportes', '/soporte/catalogos'],
+    tareas: [
+      {
+        titulo: 'Crear un ticket',
+        permiso: 'soporte.tickets.crear',
+        enlace: '/soporte/tickets/nuevo',
+        pasos: [
+          'Entra a Mesa de ayuda › Tickets y pulsa "Nuevo ticket" (o "Reportar un problema" en el dashboard).',
+          'En "¿Con qué necesitas ayuda?" elige Soporte técnico o SIGA y aplicaciones, y luego la Categoría.',
+          'Escribe el Título y la Descripción; puedes pegar capturas con Ctrl V y adjuntar archivos.',
+          'Elige la Sede y, si aplica, el Equipo.',
+          'Pulsa "Enviar ticket". Te avisaremos cuando TI responda.',
+        ],
+      },
+      {
+        titulo: 'Seguir y cerrar tu ticket',
+        pasos: [
+          'Abre el ticket desde Tickets o desde el dashboard.',
+          'Responde en la Conversación si TI te pide algo.',
+          'Cuando TI lo resuelva, responde "¿Se solucionó tu problema?": "Sí, cerrar ticket" o "No, sigue fallando".',
+        ],
+      },
+      {
+        titulo: 'Atender un ticket (TI)',
+        permiso: 'soporte.tickets.ver-todos',
+        pasos: [
+          'Abre el ticket y pulsa "Tomar ticket" o "Iniciar atención"; con Responsable lo asignas a otra persona.',
+          'En la Conversación elige "Respuesta pública" o "Nota interna" y pulsa Enviar.',
+          'En Gestión cambia el Estado y la Prioridad, y al resolver llena "¿Cuál fue el problema?" y "Solución aplicada".',
+          'Pulsa "Guardar cambios".',
+        ],
+      },
+      {
+        titulo: 'Ver los reportes',
+        permiso: 'soporte.reportes.ver',
+        enlace: '/soporte/reportes',
+        pasos: [
+          'Entra a Mesa de ayuda › Reportes.',
+          'Elige las fechas Desde y Hasta en los filtros de arriba.',
+          'Revisa los tickets creados y resueltos, la carga por técnico y lo que se pide en las solicitudes; con "Exportar a Excel" los descargas.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'solicitudes',
+    titulo: 'Solicitudes',
+    icono: 'lucideClipboardList',
+    descripcion: 'Pedir accesos, cuentas o equipos, y aprobarlos.',
+    rutas: ['/soporte/solicitudes'],
+    tareas: [
+      {
+        titulo: 'Crear una solicitud',
+        permiso: 'soporte.solicitudes.crear',
+        enlace: '/soporte/solicitudes/nueva',
+        pasos: [
+          'Entra a Mesa de ayuda › Solicitudes y pulsa "Nueva solicitud".',
+          'En "¿Para quién es?" elige "Para mí" o "Para un ingreso nuevo" (con sus datos: nombre, fecha de ingreso, cargo, jefe…).',
+          'En "¿Qué necesita?" activa lo que pides: Correo y licencias, Accesos a SIGA, Acceso a SAP, Cuentas de IA o Equipos y telefonía.',
+          'Pulsa "Enviar solicitud".',
+        ],
+      },
+      {
+        titulo: 'Cómo se aprueba',
+        pasos: [
+          'La aprueba el jefe del área, luego el gerente y después TI la atiende.',
+          'Si te toca aprobar verás "Te toca aprobar esta solicitud": pulsa Aprobar o Rechazar (con un motivo).',
+          'Mientras no se atienda, quien la pidió puede "Cancelar solicitud".',
+        ],
+      },
+      {
+        titulo: 'Atender una solicitud (TI)',
+        permiso: 'soporte.solicitudes.configurar',
+        pasos: [
+          'Abre la solicitud aprobada y pulsa "Tomarla yo" o elige un Responsable y pulsa Asignar.',
+          'Si pidió equipos, vincula los equipos entregados.',
+          'Pulsa "Marcar como completada" y luego Completar.',
+          'Los aprobadores de cada área se configuran en Mesa de ayuda › Áreas de solicitudes.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'equipos',
+    titulo: 'Equipos',
+    icono: 'lucideBox',
+    descripcion: 'Registrar equipos, imprimir sus etiquetas QR y mantener los datos en orden.',
+    rutas: ['/inventario/equipos', '/inventario/calidad-datos'],
+    tareas: [
+      {
+        titulo: 'Registrar un equipo',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/nuevo',
+        pasos: [
+          'Entra a Inventario › Equipos y pulsa "Nuevo equipo".',
+          'En Información básica llena Empresa, Sede, Fabricante, Tipo de activo, Modelo y N° de serie.',
+          'Si quieres, completa Red y sistema, Acceso remoto y VPN y las fotos del registro inicial.',
+          'Pulsa "Crear equipo": se le asigna su etiqueta.',
+        ],
+      },
+      {
+        titulo: 'Imprimir etiquetas QR',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+        pasos: [
+          'En Equipos filtra los que quieres y pulsa "Etiquetas (N)"; para uno solo, usa "Imprimir etiqueta" en su ficha.',
+          'Elige el Tamaño de la etiqueta y revisa la vista previa.',
+          'Pulsa Imprimir.',
+        ],
+      },
+      {
+        titulo: 'Escanear el QR de un equipo',
+        permiso: 'inventario.equipos.ver',
+        pasos: [
+          'En el celular toca "Escanear" (el botón del centro de abajo); en la computadora, "Escanear QR" en Equipos.',
+          'Apunta la cámara a la etiqueta: se abre la ficha del equipo.',
+        ],
+      },
+      {
+        titulo: 'Revisar la ficha de un equipo',
+        permiso: 'inventario.equipos.ver-detalle',
+        pasos: [
+          'Abre el equipo desde Equipos (botón "⋯" › Ver) o escaneando su QR.',
+          'Las pestañas muestran Resumen, Software y configuración, Evidencias, Compra y licencias, Soporte e Historial (asignaciones y mantenimientos).',
+          'Arriba están Asignar, Devolver, Cambiar estado y Editar, según tus permisos.',
+        ],
+      },
+      {
+        titulo: 'Corregir la calidad de datos',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+        pasos: [
+          'Entra a Inventario › Calidad de datos.',
+          'Revisa cada sección: MAC incompletas o repetidas, números de serie repetidos, licencias con más instalaciones que puestos, equipos asignados sin acta firmada y software duplicado.',
+          'Cada caso lleva a la pantalla donde se corrige.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'asignaciones',
+    titulo: 'Asignaciones y actas',
+    icono: 'lucideArrowLeftRight',
+    descripcion: 'Entregar un equipo, firmar el acta y recibirlo de vuelta.',
+    rutas: ['/inventario/asignaciones', '/inventario/actas'],
+    tareas: [
+      {
+        titulo: 'Asignar un equipo',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/asignaciones/nueva',
+        pasos: [
+          'Entra a Operaciones › Asignaciones y pulsa "Asignar equipo" (o "Asignar" en la ficha del equipo).',
+          'Busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre.',
+          'Llena la Fecha de asignación, el Tipo y, si quieres, las Observaciones (salen en el acta).',
+          'Revisa el Checklist de configuración, agrega fotos de la entrega y pulsa "Asignar equipo".',
+          'Se crea el acta de entrega y la persona recibe un aviso para firmarla.',
+        ],
+      },
+      {
+        titulo: 'Firmar o rechazar un acta',
+        permiso: 'inventario.actas.ver',
+        enlace: '/inventario/actas',
+        pasos: [
+          'Entra a Actas › Mis Actas; las que esperan tu firma están en Pendientes.',
+          'Pulsa "Revisar y firmar" y revisa el acta.',
+          'Para aceptar, pulsa "Aprobar y firmar", dibuja tu firma y confirma.',
+          'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
+        ],
+      },
+      {
+        titulo: 'Descargar el acta en PDF',
+        permiso: 'inventario.actas.descargar-pdf',
+        pasos: ['Abre el acta (o usa el botón "⋯" en Mis Actas).', 'Pulsa "Imprimir / PDF".'],
+      },
+      {
+        titulo: 'Registrar una devolución',
+        permiso: 'inventario.asignaciones.devolver',
+        pasos: [
+          'Pulsa Devolver en la ficha del equipo o en el botón "⋯" de la asignación.',
+          'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
+          'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
+          'Pulsa "Registrar devolución": se crea el acta de devolución y el equipo queda disponible (o inoperativo por avería).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mantenimientos',
+    titulo: 'Mantenimientos',
+    icono: 'lucideWrench',
+    descripcion: 'Programar mantenimientos, llenar el informe y firmarlo.',
+    rutas: ['/inventario/mantenimientos'],
+    tareas: [
+      {
+        titulo: 'Programar un mantenimiento',
+        permiso: 'inventario.mantenimientos.programar',
+        enlace: '/inventario/mantenimientos/nueva',
+        pasos: [
+          'Entra a Inventario › Mantenimientos y pulsa "Programar mantenimiento".',
+          'Llena el Nombre, el Tipo, el Técnico responsable y las fechas Desde y Hasta; si quieres, un mensaje para los usuarios.',
+          'Busca los equipos y pulsa Agregar (o agrega todos los resultados de la página); ajusta la fecha de cada uno.',
+          'Pulsa "Programar mantenimiento": se avisa a los usuarios y al técnico.',
+        ],
+      },
+      {
+        titulo: 'Llenar el informe (técnico)',
+        permiso: 'inventario.mantenimientos.atender',
+        pasos: [
+          'Abre la programación y, en el botón "⋯" del equipo, pulsa "Hacer informe".',
+          'Llena el Tipo de mantenimiento, marca las Tareas realizadas y escribe el Diagnóstico y las Acciones realizadas.',
+          'En Evidencias fotográficas pulsa Agregar, elige la Categoría y las fotos y pulsa "Subir foto".',
+          'Guardar deja un borrador; "Enviar a firma" lo manda al usuario (si el equipo no tiene usuario, "Enviar y cerrar").',
+          'Sin señal puedes seguir llenándolo: se envía al volver la conexión.',
+        ],
+      },
+      {
+        titulo: 'Firmar o rechazar el informe de tu equipo',
+        permiso: 'inventario.actas.ver',
+        enlace: '/inventario/mantenimientos/mios',
+        pasos: [
+          'Entra a Actas › Mis mantenimientos; los que esperan tu firma salen primero.',
+          'Abre el informe con "Revisar y firmar".',
+          'Pulsa Firmar, dibuja tu firma y confirma con "Firmar informe".',
+          'Si no estás de acuerdo, pulsa Rechazar y escribe el motivo: el técnico lo corrige y te lo vuelve a enviar.',
+        ],
+      },
+      {
+        titulo: 'Ver el historial de un equipo',
+        permiso: 'inventario.equipos.ver-detalle',
+        pasos: ['Abre la ficha del equipo y entra a la pestaña Historial.', 'En Mantenimientos ves cada informe con su tipo, fecha, técnico y estado.'],
+      },
+    ],
+  },
+  {
+    id: 'vacaciones',
+    titulo: 'Vacaciones',
+    icono: 'lucideCalendarDays',
+    descripcion: 'Registrar vacaciones con su formato firmado.',
+    rutas: ['/operaciones/vacaciones'],
+    tareas: [
+      {
+        titulo: 'Registrar vacaciones',
+        permiso: 'operaciones.vacaciones.crear',
+        enlace: '/operaciones/vacaciones',
+        pasos: [
+          'Entra a Operaciones › Vacaciones y pulsa "Registrar vacaciones".',
+          'Elige el Colaborador y las fechas de Inicio y Fin; agrega observaciones si hace falta.',
+          'Pulsa Registrar: el colaborador recibe un aviso para subir su formato.',
+        ],
+      },
+      {
+        titulo: 'Subir tu formato',
+        permiso: 'operaciones.vacaciones.colaborador',
+        enlace: '/operaciones/vacaciones/mias',
+        pasos: ['Entra a Operaciones › Mis vacaciones y abre tus vacaciones.', 'Pulsa "Subir mi formato" y elige el Excel firmado.', 'Sigue el estado: Registrado › Por revisar › Aprobado › Gozando › Gozado.'],
+      },
+      {
+        titulo: 'Revisar y aprobar (TI)',
+        permiso: 'operaciones.vacaciones.editar',
+        pasos: [
+          'Abre las vacaciones Por revisar.',
+          'Pulsa Aprobar (sube el formato firmado o se usa la firma registrada) u Observar para devolverlo con una observación.',
+          'Si cambian las fechas, usa "Cambiar fechas": el colaborador recibe un aviso.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'compras',
+    titulo: 'Compras y alquileres',
+    icono: 'lucideShoppingCart',
+    descripcion: 'Registrar la compra o el alquiler de equipos.',
+    rutas: ['/operaciones/compras'],
+    tareas: [
+      {
+        titulo: 'Registrar una compra o alquiler',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras/nueva',
+        pasos: [
+          'Entra a Operaciones › Compra / Alquiler y pulsa "Registrar compra".',
+          'Llena el N° de documento, la Fecha, el Tipo (Compra o Alquiler) y el Proveedor.',
+          'En Montos y documentos elige la Moneda y llena el Subtotal y el IGV.',
+          'Agrega los equipos, con sus meses de garantía, y pulsa "Registrar compra".',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'software',
+    titulo: 'Software y licencias',
+    icono: 'lucidePackage',
+    descripcion: 'Sistemas operativos, aplicaciones y licencias con sus equipos.',
+    rutas: ['/software'],
+    tareas: [
+      {
+        titulo: 'Registrar una licencia',
+        permiso: 'inventario.licencias.crear',
+        enlace: '/software/licencias',
+        pasos: [
+          'Entra a Inventario › Software › Licencias y pulsa "Nueva licencia".',
+          'Elige el Software y el Tipo, y llena la Cantidad de puestos, la Clave, el Proveedor y el Vencimiento.',
+          'Pulsa Guardar. Te avisaremos cuando esté por vencer.',
+        ],
+      },
+      {
+        titulo: 'Asignar una licencia a equipos',
+        permiso: 'inventario.licencias.editar',
+        pasos: ['En Licencias, botón "⋯" › Ver.', 'Pulsa "Asignar equipos", marca los equipos y pulsa Asignar.'],
+      },
+      {
+        titulo: 'Agregar un sistema operativo o una aplicación',
+        permiso: 'inventario.aplicaciones.ver',
+        pasos: ['Entra a Software › Sistemas Operativos o Aplicaciones.', 'Pulsa "Nuevo sistema operativo" o "Nueva aplicación", llena los datos y guarda.'],
+      },
+    ],
+  },
+  {
+    id: 'registro-maestro',
+    titulo: 'Registro maestro y firmas',
+    icono: 'lucideDatabase',
+    descripcion: 'Fabricantes, tipos de activo, modelos y firmas de las actas.',
+    rutas: ['/inventario/fabricantes', '/inventario/tipo-activos', '/inventario/modelos', '/inventario/firmas-usuarios'],
+    tareas: [
+      {
+        titulo: 'Agregar un fabricante, tipo de activo o modelo',
+        permiso: 'inventario.modelos.ver',
+        pasos: [
+          'Entra a Inventario › Registro Maestro y elige Fabricantes, Tipo Activo o Modelos.',
+          'Pulsa "Nuevo…" y llena los datos (la Abreviatura del tipo de activo forma la etiqueta de los equipos).',
+          'Pulsa Guardar.',
+        ],
+      },
+      {
+        titulo: 'Registrar una firma',
+        permiso: 'inventario.firmas-usuarios.crear',
+        enlace: '/inventario/firmas-usuarios',
+        pasos: [
+          'Entra a Registro Maestro › Firmas de usuarios y pulsa "Nueva firma".',
+          'Busca el Usuario, llena el Nombre a mostrar y el Cargo y dibuja la Firma.',
+          'Pulsa Guardar: sale en las actas que emite y en los formatos de vacaciones que aprueba.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'seguridad',
+    titulo: 'Seguridad',
+    icono: 'lucideShieldCheck',
+    descripcion: 'Usuarios, roles y permisos, y la carga inicial.',
+    rutas: ['/seguridad', '/sistema'],
+    tareas: [
+      {
+        titulo: 'Traer los usuarios de Microsoft',
+        permiso: 'seguridad.usuarios.crear',
+        enlace: '/seguridad/usuarios',
+        pasos: [
+          'Las personas entran con su cuenta de Microsoft; sus datos de trabajo vienen de RR.HH.',
+          'En Seguridad › Usuarios pulsa "Sincronizar con Microsoft".',
+          'Pulsa Simular para ver los cambios y luego "Aplicar cambios".',
+        ],
+      },
+      {
+        titulo: 'Cambiar los roles o permisos de un usuario',
+        permiso: 'seguridad.permisos.asignar',
+        pasos: ['Abre la ficha del usuario.', 'Pulsa "Cambiar roles" o "Cambiar permisos", marca los que correspondan y guarda.'],
+      },
+      {
+        titulo: 'Editar un rol',
+        permiso: 'seguridad.roles.ver',
+        enlace: '/seguridad/roles',
+        pasos: ['Entra a Seguridad › Roles y Permisos.', 'Pulsa "Nuevo rol" o, en el botón "⋯", "Editar permisos".', 'Busca y marca los permisos y pulsa Guardar.'],
+      },
+      {
+        titulo: 'Hacer la carga inicial',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+        pasos: [
+          'Entra a Seguridad › Carga inicial y pulsa "Descargar plantilla".',
+          'Llena el Excel, elígelo y pulsa Revisar: se listan los errores sin guardar nada.',
+          'Cuando no haya errores, pulsa "Cargar datos".',
+        ],
+      },
+    ],
+  },
+];

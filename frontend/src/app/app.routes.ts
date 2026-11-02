@@ -269,6 +269,21 @@ const migradas: Routes = [
     title: 'Firmas de usuarios · Nexus',
   },
   {
+    path: 'novedades',
+    loadComponent: () => import('./novedades/pagina-novedades').then((m) => m.PaginaNovedades),
+    title: 'Novedades · Nexus',
+  },
+  {
+    path: 'ayuda',
+    loadComponent: () => import('./ayuda/pagina-ayuda').then((m) => m.PaginaAyuda),
+    title: 'Cómo funciona · Nexus',
+  },
+  {
+    path: 'ayuda/:seccion',
+    loadComponent: () => import('./ayuda/pagina-ayuda').then((m) => m.PaginaAyuda),
+    title: 'Cómo funciona · Nexus',
+  },
+  {
     path: 'settings/profile',
     loadComponent: () => import('./paginas/perfil/perfil').then((m) => m.PerfilUsuario),
     title: 'Mi perfil · Nexus',
