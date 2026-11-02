@@ -36,7 +36,8 @@ spring:
 
   servlet:
     multipart:
-      # Hasta 10 MB por archivo (como v1); un envío puede llevar 5 adjuntos de un ticket
+      # Hasta 10 MB por archivo (como v1); un envío puede llevar 5 adjuntos de un ticket.
+      # El ZIP de fotos de la carga inicial no es multipart: su tope (500 MB) está en FotosListaMicrosoft
       max-file-size: 10MB
       max-request-size: 55MB
 
