@@ -1,0 +1,52 @@
+# Nexus v2 · Backend: pruebas con PostgreSQL y la imagen Docker. Lo incluye el .gitlab-ci.yml de la raíz.
+
+.backend-cambios: &backend-cambios
+  changes:
+    - backend/**/*
+    - .gitlab-ci.yml
+
+backend:pruebas:
+  stage: pruebas
+  image: eclipse-temurin:25-jdk
+  services:
+    - name: postgres:18-alpine
+      alias: postgres
+  variables:
+    # La base de pruebas: vacía, Flyway la crea completa
+    POSTGRES_DB: nexus_v2_test
+    POSTGRES_USER: nexus
+    POSTGRES_PASSWORD: nexus
+    DB_TEST_URL: jdbc:postgresql://postgres:5432/nexus_v2_test
+    DB_USERNAME: nexus
+    DB_PASSWORD: nexus
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key: backend-maven
+    paths:
+      - .m2/repository
+  script:
+    - cd backend
+    - chmod +x mvnw
+    - ./mvnw -B test
+  artifacts:
+    when: always
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      <<: *backend-cambios
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      <<: *backend-cambios
+
+backend:imagen:
+  extends: .imagen-docker
+  variables:
+    IMAGEN: $CI_REGISTRY_IMAGE/backend
+    CARPETA: backend
+  needs:
+    - job: backend:pruebas
+      optional: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      <<: *backend-cambios

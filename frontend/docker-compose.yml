@@ -1,0 +1,27 @@
+# Nexus v2 · Frontend en producción (Angular en nginx, que pasa /api, /oauth2 y /auth al backend).
+#
+#   docker compose up -d            (desde la carpeta frontend, con el backend ya levantado: usa su red "nexus")
+#
+# - IMAGEN_FRONTEND: la imagen del registro de GitLab que armó el pipeline
+#   (p. ej. registry.gitlab.osf.pe/cristhianinfante/nexus_v2/frontend:a1b2c3d4); sin ella se compila aquí.
+# - NEXUS_PUERTO: el puerto de esta máquina al que apunta el proxy HTTPS de la empresa (80 por defecto).
+#   Ese proxy debe enviar X-Forwarded-Proto: https.
+
+services:
+  frontend:
+    image: ${IMAGEN_FRONTEND:-nexus-frontend:latest}
+    build: .
+    container_name: nexus-frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://nexus-backend:8080
+    ports:
+      - "${NEXUS_PUERTO:-80}:80"
+    networks:
+      - nexus
+
+networks:
+  # La crea el compose del backend
+  nexus:
+    name: nexus
+    external: true

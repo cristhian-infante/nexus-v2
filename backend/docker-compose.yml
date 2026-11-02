@@ -1,0 +1,35 @@
+# Nexus v2 · Backend en producción.
+#
+#   docker compose up -d            (desde la carpeta backend; crea la red "nexus" que usa el frontend)
+#
+# - .env de esta carpeta con los datos de producción (copiar de .env.example): base de datos, Microsoft, RR.HH.,
+#   FRONTEND_URL=https://<dominio> y MICROSOFT_REDIRECT_URI=https://<dominio>/auth/microsoft/callback.
+# - IMAGEN_BACKEND: la imagen del registro de GitLab que armó el pipeline
+#   (p. ej. registry.gitlab.osf.pe/cristhianinfante/nexus_v2/backend:a1b2c3d4); sin ella se compila aquí.
+# - ARCHIVOS_HOST (opcional): carpeta de esta máquina para fotos, firmas y adjuntos; si no, un volumen de Docker.
+
+services:
+  backend:
+    image: ${IMAGEN_BACKEND:-nexus-backend:latest}
+    build: .
+    container_name: nexus-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ARCHIVOS_PATH: /archivos
+    volumes:
+      - ${ARCHIVOS_HOST:-nexus-archivos}:/archivos
+    # Sin puerto publicado: solo lo alcanza el frontend por la red "nexus"
+    expose:
+      - "8080"
+    networks:
+      - nexus
+
+networks:
+  nexus:
+    name: nexus
+
+volumes:
+  # Inclúyelo en los respaldos junto con la base de datos
+  nexus-archivos:
+    name: nexus-archivos

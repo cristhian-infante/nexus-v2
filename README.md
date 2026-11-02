@@ -81,28 +81,37 @@ cd frontend && npx ng test --watch=false
 
 ## Producción
 
-Dos imágenes Docker, una por proyecto, que se levantan juntas con `docker-compose.yml`:
+Cada proyecto tiene su imagen Docker, su `docker-compose.yml` y su pipeline de GitLab CI:
 
-| Imagen | Qué tiene | Puerto |
+| | Backend | Frontend |
 |---|---|---|
-| `backend/Dockerfile` | Spring Boot (solo la API), JRE 25, usuario sin privilegios, volumen `/archivos` | 8080, solo en la red interna |
-| `frontend/Dockerfile` | Angular compilado en nginx, que además pasa `/api`, `/oauth2` y `/auth` al backend (`frontend/nginx/nexus.conf.template`) | 80 |
+| Imagen | `backend/Dockerfile`: Spring Boot (solo la API), JRE 25, usuario sin privilegios, volumen `/archivos` | `frontend/Dockerfile`: Angular en nginx, que pasa `/api`, `/oauth2` y `/auth` al backend (`frontend/nginx/nexus.conf.template`) |
+| Compose | `backend/docker-compose.yml`: contenedor `nexus-backend`, sin puerto público; crea la red `nexus` | `frontend/docker-compose.yml`: contenedor `nexus-frontend` en el puerto `NEXUS_PUERTO` (80); usa la red `nexus` |
+| GitLab CI | `backend/.gitlab-ci.yml`: tests con PostgreSQL 18 e imagen `$CI_REGISTRY_IMAGE/backend` | `frontend/.gitlab-ci.yml`: tests de Angular e imagen `$CI_REGISTRY_IMAGE/frontend` |
 
-Así la aplicación y la API comparten dominio y cookie de sesión (sin CORS), y el tiempo real (`/api/eventos`)
-pasa sin búfer.
+La aplicación y la API comparten dominio y cookie de sesión (sin CORS), y el tiempo real (`/api/eventos`) pasa sin búfer.
+
+**Pipeline** (`.gitlab-ci.yml` incluye los dos): en merge requests y en `main` corren los tests del proyecto que
+cambió; en `main` se construye su imagen y se sube al registro de contenedores del proyecto con las etiquetas
+`<commit>` y `latest`, y en un tag de git, con la etiqueta del tag. Construir imágenes necesita un runner con
+`privileged = true` (Docker dentro de Docker).
+
+**Levantar en el servidor** (primero el backend, que crea la red):
 
 ```bash
-cp backend/.env.example backend/.env   # y completa los datos de producción
-docker compose up -d --build
+cd backend && cp .env.example .env    # y completa los datos de producción
+IMAGEN_BACKEND=<registro>/backend:<etiqueta> docker compose up -d
+cd ../frontend
+IMAGEN_FRONTEND=<registro>/frontend:<etiqueta> docker compose up -d
 ```
 
-- El HTTPS lo pone el proxy de la empresa delante del frontend (puerto `NEXUS_PUERTO`, 80 por defecto), que
-  debe enviar `X-Forwarded-Proto: https`.
+Sin `IMAGEN_BACKEND` / `IMAGEN_FRONTEND` se compilan en la misma máquina. Para actualizar: `docker compose pull && docker compose up -d`
+en cada carpeta.
+
+- El HTTPS lo pone el proxy de la empresa delante del frontend, que debe enviar `X-Forwarded-Proto: https`.
 - La imagen del backend ya trae `COOKIE_SEGURA=true`: si el `.env` dice `false`, gana el `.env`.
 - Los archivos subidos quedan en el volumen `nexus-archivos`, o en la carpeta que indiques con `ARCHIVOS_HOST`.
   Respáldalos junto con la base de datos.
-- Las imágenes por separado: `docker build -t nexus-backend ./backend` y `docker build -t nexus-frontend ./frontend`
-  (`docker run -e BACKEND_URL=http://<backend>:8080 -p 80:80 nexus-frontend`).
 - El `Dockerfile` de la raíz arma una sola imagen con todo junto, por si se prefiere un solo contenedor.
 
 - `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de

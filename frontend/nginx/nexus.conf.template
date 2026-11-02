@@ -1,5 +1,5 @@
 # Nexus v2 en nginx: la aplicación Angular y, en el mismo dominio, la API del backend.
-# ${BACKEND_URL} lo reemplaza la imagen oficial de nginx al arrancar (variables de entorno del contenedor).
+# ${BACKEND_URL} y ${NGINX_RESOLVER} los reemplaza la imagen oficial de nginx al arrancar (variables del contenedor).
 
 # HTTPS lo termina el proxy de la empresa delante de este contenedor: se respeta el esquema que él informa
 map $http_x_forwarded_proto $esquema {
@@ -9,6 +9,11 @@ map $http_x_forwarded_proto $esquema {
 
 server {
     listen 80;
+
+    # El backend se busca en cada pedido (DNS de Docker): nginx arranca aunque el backend aún no esté
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+    set $backend "${BACKEND_URL}";
+
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
@@ -34,7 +39,7 @@ server {
 
     # Tiempo real (SSE): sin búfer y con la conexión abierta mientras la pestaña siga en Nexus
     location = /api/eventos {
-        proxy_pass ${BACKEND_URL};
+        proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Connection '';
         proxy_set_header Host $host;
@@ -48,7 +53,7 @@ server {
 
     # API, login con Microsoft (/oauth2/authorization/microsoft) y su retorno (/auth/microsoft/callback)
     location ~ ^/(api|oauth2|auth)(/|$) {
-        proxy_pass ${BACKEND_URL};
+        proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
