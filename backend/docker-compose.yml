@@ -1,12 +1,15 @@
-# Nexus v2 · Backend en producción.
+# Nexus v2 · Backend en producción, con su propia base de datos PostgreSQL (separada de la de la v1).
 #
 #   docker compose up -d            (desde la carpeta backend; crea la red "nexus" que usa el frontend)
 #
-# - .env de esta carpeta con los datos de producción (copiar de .env.example): base de datos, Microsoft, RR.HH.,
-#   FRONTEND_URL=https://<dominio> y MICROSOFT_REDIRECT_URI=https://<dominio>/auth/microsoft/callback.
+# - .env de esta carpeta con los datos de producción (copiar de .env.example): DB_USERNAME y DB_PASSWORD (con ellos
+#   se crea la base nexus_v2 la primera vez), Microsoft, RR.HH., FRONTEND_URL=https://<dominio> y
+#   MICROSOFT_REDIRECT_URI=https://<dominio>/auth/microsoft/callback. DB_URL no hace falta: se usa la base de abajo.
+# - Las tablas y los datos base los crea el backend al arrancar (Flyway), como RUN_MIGRATIONS en la v1.
 # - IMAGEN_BACKEND: la imagen del registro de GitLab que armó el pipeline
-#   (p. ej. registry.gitlab.osf.pe/cristhianinfante/nexus_v2/backend:a1b2c3d4); sin ella se compila aquí.
+#   (p. ej. registry.osf.pe/cristhianinfante/nexus_v2/backend:a1b2c3d4); sin ella se compila aquí.
 # - ARCHIVOS_HOST (opcional): carpeta de esta máquina para fotos, firmas y adjuntos; si no, un volumen de Docker.
+# - Respaldos: los volúmenes nexus-v2-postgres y nexus-archivos.
 
 services:
   backend:
@@ -16,12 +19,44 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      # La base de abajo, con el mismo usuario y clave con que se crea
+      DB_URL: jdbc:postgresql://postgres:5432/nexus_v2
+      DB_USERNAME: ${DB_USERNAME:-nexus}
+      DB_PASSWORD: ${DB_PASSWORD:?Pon DB_PASSWORD en el .env}
       ARCHIVOS_PATH: /archivos
     volumes:
       - ${ARCHIVOS_HOST:-nexus-archivos}:/archivos
+    depends_on:
+      postgres:
+        condition: service_healthy
     # Sin puerto publicado: solo lo alcanza el frontend por la red "nexus"
     expose:
       - "8080"
+    networks:
+      - nexus
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: nexus-v2-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nexus_v2
+      POSTGRES_USER: ${DB_USERNAME:-nexus}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Pon DB_PASSWORD en el .env}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      # La base en hora de Lima, como la aplicación
+      TZ: America/Lima
+      PGTZ: America/Lima
+    volumes:
+      # PostgreSQL 18 guarda los datos dentro de /var/lib/postgresql/18
+      - nexus-v2-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-nexus} -d nexus_v2"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    # Sin puerto publicado: solo la usa el backend (para entrar: docker exec -it nexus-v2-postgres psql -U <usuario> nexus_v2)
     networks:
       - nexus
 
@@ -30,6 +65,7 @@ networks:
     name: nexus
 
 volumes:
-  # Inclúyelo en los respaldos junto con la base de datos
+  nexus-v2-postgres:
+    name: nexus-v2-postgres
   nexus-archivos:
     name: nexus-archivos

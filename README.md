@@ -86,7 +86,7 @@ Cada proyecto tiene su imagen Docker, su `docker-compose.yml` y su pipeline de G
 | | Backend | Frontend |
 |---|---|---|
 | Imagen | `backend/Dockerfile`: Spring Boot (solo la API), JRE 25, usuario sin privilegios, volumen `/archivos` | `frontend/Dockerfile`: Angular en nginx, que pasa `/api`, `/oauth2` y `/auth` al backend (`frontend/nginx/nexus.conf.template`) |
-| Compose | `backend/docker-compose.yml`: contenedor `nexus-backend`, sin puerto público; crea la red `nexus` | `frontend/docker-compose.yml`: contenedor `nexus-frontend` en el puerto `NEXUS_PUERTO` (80); usa la red `nexus` |
+| Compose | `backend/docker-compose.yml`: contenedores `nexus-backend` y `nexus-v2-postgres` (PostgreSQL 18 con la base `nexus_v2`, separada de la de la v1), sin puertos públicos; crea la red `nexus` | `frontend/docker-compose.yml`: contenedor `nexus-frontend` en el puerto `NEXUS_PUERTO` (80); usa la red `nexus` |
 | GitLab CI | `backend/.gitlab-ci.yml`: tests con PostgreSQL 18 e imagen `$CI_REGISTRY_IMAGE/backend` | `frontend/.gitlab-ci.yml`: tests de Angular e imagen `$CI_REGISTRY_IMAGE/frontend` |
 
 La aplicación y la API comparten dominio y cookie de sesión (sin CORS), y el tiempo real (`/api/eventos`) pasa sin búfer.
@@ -110,8 +110,8 @@ en cada carpeta.
 
 - El HTTPS lo pone el proxy de la empresa delante del frontend, que debe enviar `X-Forwarded-Proto: https`.
 - La imagen del backend ya trae `COOKIE_SEGURA=true`: si el `.env` dice `false`, gana el `.env`.
-- Los archivos subidos quedan en el volumen `nexus-archivos`, o en la carpeta que indiques con `ARCHIVOS_HOST`.
-  Respáldalos junto con la base de datos.
+- La base queda en el volumen `nexus-v2-postgres` y los archivos subidos en `nexus-archivos` (o en la carpeta que indiques
+  con `ARCHIVOS_HOST`): respalda los dos. El backend crea las tablas y los datos base al arrancar (Flyway).
 - El `Dockerfile` de la raíz arma una sola imagen con todo junto, por si se prefiere un solo contenedor.
 
 - `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de
