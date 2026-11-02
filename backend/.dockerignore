@@ -1,0 +1,8 @@
+# Nada local ni secreto entra a la imagen
+.env
+target
+target-*
+archivos
+*.log
+.idea
+.vscode

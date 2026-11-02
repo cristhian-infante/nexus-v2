@@ -81,13 +81,29 @@ cd frontend && npx ng test --watch=false
 
 ## Producción
 
-Una sola imagen Docker con Angular dentro del jar: la aplicación y la API comparten dominio y
-cookie de sesión (sin CORS).
+Dos imágenes Docker, una por proyecto, que se levantan juntas con `docker-compose.yml`:
+
+| Imagen | Qué tiene | Puerto |
+|---|---|---|
+| `backend/Dockerfile` | Spring Boot (solo la API), JRE 25, usuario sin privilegios, volumen `/archivos` | 8080, solo en la red interna |
+| `frontend/Dockerfile` | Angular compilado en nginx, que además pasa `/api`, `/oauth2` y `/auth` al backend (`frontend/nginx/nexus.conf.template`) | 80 |
+
+Así la aplicación y la API comparten dominio y cookie de sesión (sin CORS), y el tiempo real (`/api/eventos`)
+pasa sin búfer.
 
 ```bash
-docker build -t nexus-v2 .
-docker run --env-file backend/.env -p 8080:8080 -v /ruta/archivos:/archivos -e ARCHIVOS_PATH=/archivos nexus-v2
+cp backend/.env.example backend/.env   # y completa los datos de producción
+docker compose up -d --build
 ```
+
+- El HTTPS lo pone el proxy de la empresa delante del frontend (puerto `NEXUS_PUERTO`, 80 por defecto), que
+  debe enviar `X-Forwarded-Proto: https`.
+- La imagen del backend ya trae `COOKIE_SEGURA=true`: si el `.env` dice `false`, gana el `.env`.
+- Los archivos subidos quedan en el volumen `nexus-archivos`, o en la carpeta que indiques con `ARCHIVOS_HOST`.
+  Respáldalos junto con la base de datos.
+- Las imágenes por separado: `docker build -t nexus-backend ./backend` y `docker build -t nexus-frontend ./frontend`
+  (`docker run -e BACKEND_URL=http://<backend>:8080 -p 80:80 nexus-frontend`).
+- El `Dockerfile` de la raíz arma una sola imagen con todo junto, por si se prefiere un solo contenedor.
 
 - `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de
   retorno debe estar registrada en la app de Entra).

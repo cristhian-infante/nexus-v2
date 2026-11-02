@@ -1,0 +1,9 @@
+# Solo el código fuente entra a la imagen
+node_modules
+dist
+dist-*
+.angular
+coverage
+*.log
+.idea
+.vscode

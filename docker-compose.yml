@@ -1,0 +1,40 @@
+# Nexus v2 en producción: dos contenedores (backend y frontend) en una red interna.
+#
+#   docker compose up -d --build
+#
+# Requisitos:
+# - backend/.env con los datos de producción (copiar de backend/.env.example). La base PostgreSQL va aparte
+#   (DB_URL), igual que el servidor HTTPS de la empresa, que debe apuntar al puerto NEXUS_PUERTO de esta máquina.
+# - En ese .env: FRONTEND_URL=https://<dominio> y MICROSOFT_REDIRECT_URI=https://<dominio>/auth/microsoft/callback
+#   (y esa URI registrada en la app de Entra).
+# - ARCHIVOS_HOST (opcional): carpeta de esta máquina con los archivos subidos (fotos, firmas, adjuntos).
+
+services:
+  backend:
+    build: ./backend
+    image: nexus-backend:latest
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      ARCHIVOS_PATH: /archivos
+    volumes:
+      - ${ARCHIVOS_HOST:-nexus-archivos}:/archivos
+    # Sin puerto publicado: solo lo alcanza el frontend por la red interna
+    expose:
+      - "8080"
+
+  frontend:
+    build: ./frontend
+    image: nexus-frontend:latest
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "${NEXUS_PUERTO:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  # Si no se indica ARCHIVOS_HOST, los archivos quedan en este volumen de Docker (inclúyelo en los respaldos)
+  nexus-archivos:
