@@ -58,6 +58,10 @@ public class Modelo extends EntidadConPapelera {
     @Column(nullable = false)
     private boolean estado = true;
 
+    /** Foto del modelo en el disco de archivos (la muestra la ficha de sus equipos sin foto propia) */
+    @Column(name = "ruta_imagen")
+    private String rutaImagen;
+
     /** "Lenovo ThinkPad E14", como nombre_completo de v1 */
     public String getNombreCompleto() {
         return fabricante.getNombre() + " " + nombre;

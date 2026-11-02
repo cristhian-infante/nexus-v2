@@ -170,6 +170,11 @@ export class EquipoDetalle implements OnInit {
   }
 
   /** El PDF del acta se genera al pedirlo; el enlace lleva la base de la API (no pasa por ApiService). */
+  /** Las imágenes no pasan por ApiService: llevan la base de la API a mano */
+  urlImagen(ruta: string): string {
+    return `${this.apiUrl}${ruta}`;
+  }
+
   urlPdfActa(actaId: number): string {
     return `${this.apiUrl}/api/inventario/actas/${actaId}/pdf`;
   }

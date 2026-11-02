@@ -84,6 +84,8 @@ export interface DetalleEquipo {
     estado: 'PENDIENTE' | 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO' | 'SIN_FIRMA' | 'CANCELADO';
     programacion: string;
   }[];
+  /** La foto del equipo o, si no tiene, la de su modelo (url de la API) */
+  imagen: { fuente: 'EQUIPO' | 'MODELO'; url: string } | null;
   creadoEn: string | null;
   actualizadoEn: string | null;
 }

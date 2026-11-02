@@ -14,9 +14,20 @@
     <div class="overflow-hidden rounded-2xl border bg-card shadow-xs">
       <div class="flex flex-col gap-5 p-5 md:flex-row md:items-start md:justify-between md:p-6">
         <div class="flex min-w-0 items-start gap-4">
-          <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <ng-icon [name]="iconoDelTipo(e.tipoActivo?.nombre)" size="28" />
-          </span>
+          <!-- La foto del equipo o, si no tiene, la de su modelo; sin ninguna, el ícono del tipo -->
+          @if (e.imagen; as imagen) {
+            <a [href]="urlImagen(imagen.url)" target="_blank" rel="noopener" class="relative shrink-0"
+              [title]="imagen.fuente === 'MODELO' ? 'Foto del modelo (el equipo no tiene foto propia)' : 'Foto del equipo'">
+              <img [src]="urlImagen(imagen.url)" alt="Foto de {{ e.etiqueta }}" class="size-24 rounded-2xl border bg-white object-contain md:size-28" />
+              @if (imagen.fuente === 'MODELO') {
+                <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border bg-card px-2 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-muted-foreground">Foto del modelo</span>
+              }
+            </a>
+          } @else {
+            <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <ng-icon [name]="iconoDelTipo(e.tipoActivo?.nombre)" size="28" />
+            </span>
+          }
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2.5">
               <h1 class="font-mono text-2xl font-bold tracking-tight">{{ e.etiqueta }}</h1>

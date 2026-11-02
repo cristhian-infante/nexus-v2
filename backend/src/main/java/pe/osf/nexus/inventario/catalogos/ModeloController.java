@@ -1,10 +1,17 @@
 package pe.osf.nexus.inventario.catalogos;
 
 import jakarta.validation.Valid;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,8 +22,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.catalogos.ModeloDtos.Datos;
 import pe.osf.nexus.inventario.catalogos.ModeloDtos.Fila;
@@ -66,6 +76,36 @@ public class ModeloController {
     @PreAuthorize("hasAuthority('inventario.modelos.eliminar')")
     public void eliminar(@PathVariable long id) {
         servicio.enviarAPapelera(id);
+    }
+
+    /** Foto del modelo (multipart "imagen"): la ficha de sus equipos sin foto propia la muestra */
+    @PostMapping(value = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.modelos.editar')")
+    public Fila subirImagen(@PathVariable long id, @RequestPart(required = false) MultipartFile imagen) {
+        return servicio.subirImagen(id, imagen);
+    }
+
+    @DeleteMapping("/{id}/imagen")
+    @PreAuthorize("hasAuthority('inventario.modelos.editar')")
+    public Fila quitarImagen(@PathVariable long id) {
+        return servicio.quitarImagen(id);
+    }
+
+    /** La foto del modelo para cualquiera con sesión (la muestran las fichas de equipos y "Mi equipo") */
+    @GetMapping("/{id}/imagen")
+    public ResponseEntity<Resource> imagen(@PathVariable long id) {
+        var archivo = servicio.imagen(id);
+        if (archivo == null) {
+            throw new NoEncontrado("El modelo no tiene foto.");
+        }
+        var tipo = MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(tipo)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(archivo));
     }
 
     @GetMapping("/papelera")

@@ -51,14 +51,14 @@ public final class ModeloDtos {
 
     public record Fila(Long id, String nombre, String nombreCompleto, Referencia tipoActivo, Referencia fabricante,
                        String cpu, Integer ramGb, Integer discoDuroGb, String tipoDiscoDuro, Integer ssdGb, String gpu,
-                       String motherboard, boolean estado, LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+                       String motherboard, boolean estado, boolean tieneImagen, LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
 
         static Fila de(Modelo m) {
             return new Fila(m.getId(), m.getNombre(), m.getNombreCompleto(),
                     new Referencia(m.getTipoActivo().getId(), m.getTipoActivo().getNombre()),
                     new Referencia(m.getFabricante().getId(), m.getFabricante().getNombre()),
                     m.getCpu(), m.getRamGb(), m.getDiscoDuroGb(), m.getTipoDiscoDuro(), m.getSsdGb(), m.getGpu(),
-                    m.getMotherboard(), m.isEstado(), m.getCreadoEn(), m.getActualizadoEn());
+                    m.getMotherboard(), m.isEstado(), m.getRutaImagen() != null, m.getCreadoEn(), m.getActualizadoEn());
         }
     }
 

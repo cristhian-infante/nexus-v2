@@ -1,5 +1,7 @@
 package pe.osf.nexus.inventario.equipos;
 
+import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriUtils;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Pagina;
@@ -30,6 +33,7 @@ import pe.osf.nexus.inventario.equipos.EquipoDtos.Datos;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.Detalle;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.Especificaciones;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.FilaPapelera;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.ImagenDelEquipo;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.Referencia;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.SiguienteEtiqueta;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.SoftwareInstalado;
@@ -443,7 +447,28 @@ public class EquipoService {
                 e.getDominio(), e.isOsLicenciado(), e.getVpn(), e.getUltimoMantenimiento(), e.getNotasCondicion(),
                 e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
                 consultas.historialDeEstados(e.getId()), asignaciones,
-                mantenimientos.deEquipo(e.getId()), e.getCreadoEn(), e.getActualizadoEn());
+                mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn());
+    }
+
+    /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */
+    private ImagenDelEquipo imagen(Equipo e) {
+        Long evidencia = bd.query("""
+                SELECT id FROM evidencias
+                 WHERE equipo_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+                 ORDER BY (categoria = 'FRONTAL') DESC, created_at DESC, id DESC LIMIT 1
+                """, (r, n) -> r.getLong(1), e.getId()).stream().findFirst().orElse(null);
+        if (evidencia != null) {
+            return new ImagenDelEquipo("EQUIPO", "/api/inventario/equipos/%s/evidencias/%d/archivo"
+                    .formatted(UriUtils.encodePathSegment(e.getEtiqueta(), StandardCharsets.UTF_8), evidencia));
+        }
+        Modelo m = e.getModelo();
+        if (m != null && m.getRutaImagen() != null) {
+            // La fecha del cambio en la dirección: si se cambia la foto, el navegador no usa la vieja
+            long version = m.getActualizadoEn() == null ? 0 : m.getActualizadoEn().toEpochSecond(ZoneOffset.UTC);
+            return new ImagenDelEquipo("MODELO", "/api/inventario/modelos/%d/imagen?v=%d".formatted(m.getId(), version));
+        }
+
+        return null;
     }
 
     private static SoftwareInstalado softwareInstalado(Software s) {

@@ -49,7 +49,16 @@ public final class EquipoDtos {
                           List<SoftwareInstalado> aplicaciones, Especificaciones especificaciones, AsignacionActual asignacionActual,
                           List<Map<String, Object>> historialDeEstados, List<Map<String, Object>> historialDeAsignaciones,
                           List<MantenimientoConsultas.MantenimientoDelEquipo> historialDeMantenimientos,
-                          LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+                          ImagenDelEquipo imagen, LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+    }
+
+    /**
+     * La foto que muestra la ficha: la del propio equipo (su evidencia frontal más reciente) o, si no tiene, la de su
+     * modelo. url es la ruta de la API que la entrega.
+     *
+     * @param fuente EQUIPO o MODELO
+     */
+    public record ImagenDelEquipo(String fuente, String url) {
     }
 
     /** Siguiente etiqueta para un prefijo (vista previa en el formulario de alta). */

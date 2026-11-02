@@ -49,7 +49,16 @@
             <tr hlmTr class="cursor-pointer" (click)="alternarDetalle(modelo.id)">
               <td hlmTd>{{ modelo.tipoActivo.nombre }}</td>
               <td hlmTd>{{ modelo.fabricante.nombre }}</td>
-              <td hlmTd class="font-medium">{{ modelo.nombre }}</td>
+              <td hlmTd class="font-medium">
+                <span class="flex items-center gap-2.5">
+                  @if (modelo.tieneImagen) {
+                    <img [src]="urlImagen(modelo)" alt="" class="size-9 shrink-0 rounded-md border bg-white object-contain" loading="lazy" />
+                  } @else {
+                    <span class="grid size-9 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground" title="Sin foto"><ng-icon name="lucideImage" size="16" /></span>
+                  }
+                  {{ modelo.nombre }}
+                </span>
+              </td>
               <td hlmTd>
                 <span hlmBadge [variant]="modelo.estado ? 'default' : 'secondary'">{{ modelo.estado ? 'Activo' : 'Inactivo' }}</span>
               </td>
@@ -201,6 +210,34 @@
           <label hlmLabel for="motherboard">Motherboard</label>
           <input hlmInput id="motherboard" name="motherboard" class="w-full" [(ngModel)]="motherboard" />
         </div>
+      </div>
+
+      <!-- Foto del modelo: se guarda al momento; la ficha de sus equipos sin foto propia la muestra -->
+      <div class="space-y-1.5 border-t pt-4">
+        <span hlmLabel>Foto del modelo</span>
+        @if (modeloEditado(); as m) {
+          <div class="flex items-center gap-4">
+            @if (m.tieneImagen) {
+              <img [src]="urlImagen(m)" alt="Foto del modelo" class="size-24 rounded-lg border bg-white object-contain" />
+            } @else {
+              <span class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="28" /></span>
+            }
+            <div class="flex flex-col gap-2">
+              <label hlmBtn variant="outline" size="sm" class="cursor-pointer" [class.pointer-events-none]="subiendoImagen()">
+                <ng-icon name="lucideImagePlus" />{{ subiendoImagen() ? 'Subiendo...' : m.tieneImagen ? 'Cambiar foto' : 'Subir foto' }}
+                <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" (change)="subirImagen($event)" />
+              </label>
+              @if (m.tieneImagen) {
+                <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoImagen()" (click)="quitarImagen()">
+                  <ng-icon name="lucideTrash2" />Quitar foto
+                </button>
+              }
+              <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 5 MB. Se guarda al momento.</p>
+            </div>
+          </div>
+        } @else {
+          <p class="text-sm text-muted-foreground">Guarda el modelo y vuelve a editarlo para agregarle una foto.</p>
+        }
       </div>
 
       <hlm-dialog-footer>

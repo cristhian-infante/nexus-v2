@@ -1,14 +1,18 @@
 package pe.osf.nexus.inventario.catalogos;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 class FabricanteYModeloTest extends PruebaIntegracion {
@@ -118,5 +122,48 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         mvc.perform(get("/api/inventario/modelos").param("orden", "inventada").header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.datos[0].nombre").value("Latitude"));
+    }
+
+    @Test
+    void elModeloTieneSuFotoYLaFichaDelEquipoSinFotoPropiaLaMuestra() throws Exception {
+        long lenovo = crearFabricante("{\"nombre\":\"Lenovo\",\"tipoActivos\":[" + laptop + "]}");
+        String respuesta = mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipoActivoId\":" + laptop + ",\"fabricanteId\":" + lenovo + ",\"nombre\":\"ThinkPad T14\",\"cpu\":\"Core i5\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long modelo = Long.parseLong(respuesta.replaceAll("^\\{\"id\":(\\d+).*", "$1"));
+        byte[] png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+        // Solo imágenes de verdad
+        mvc.perform(multipart("/api/inventario/modelos/" + modelo + "/imagen").file(new MockMultipartFile("imagen", "foto.png", "image/png", "no soy una foto".getBytes()))
+                        .header("Authorization", admin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.imagen[0]").value("La foto debe ser JPG, PNG o WEBP."));
+        mvc.perform(multipart("/api/inventario/modelos/" + modelo + "/imagen").file(new MockMultipartFile("imagen", "t14.png", "image/png", png))
+                        .header("Authorization", admin))
+                .andExpect(jsonPath("$.tieneImagen").value(true));
+        mvc.perform(get("/api/inventario/modelos/" + modelo + "/imagen").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(png));
+
+        // El equipo sin foto propia muestra la del modelo
+        String ti = usuarioCon("inventario.equipos.ver-detalle");
+        bd.update("INSERT INTO equipos (etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, ?, ?)", laptop, lenovo, modelo);
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.imagen.fuente").value("MODELO"))
+                .andExpect(jsonPath("$.imagen.url").value(org.hamcrest.Matchers.startsWith("/api/inventario/modelos/" + modelo + "/imagen?v=")));
+
+        // Con una foto propia, esa manda
+        long equipo = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        long evidencia = bd.queryForObject("""
+                INSERT INTO evidencias (equipo_id, tipo_evento, categoria, ruta_archivo, mime_type) VALUES (?, 'ENTREGA', 'FRONTAL', 'evidencias/x.png', 'image/png') RETURNING id
+                """, Long.class, equipo);
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.imagen.fuente").value("EQUIPO"))
+                .andExpect(jsonPath("$.imagen.url").value("/api/inventario/equipos/OSFLAP0001/evidencias/" + evidencia + "/archivo"));
+
+        // Sin foto en el modelo ni en el equipo: nada
+        mvc.perform(delete("/api/inventario/modelos/" + modelo + "/imagen").header("Authorization", admin)).andExpect(jsonPath("$.tieneImagen").value(false));
+        bd.update("DELETE FROM evidencias WHERE id = ?", evidencia);
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti)).andExpect(jsonPath("$.imagen").doesNotExist());
     }
 }

@@ -1,7 +1,7 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideEye, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -15,6 +15,9 @@ import { Fabricante } from './fabricantes';
 import { PantallaCatalogo } from './pantalla-catalogo';
 import { PapeleraCatalogo } from './papelera-catalogo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 
 export interface Modelo {
   id: number;
@@ -30,6 +33,9 @@ export interface Modelo {
   gpu: string | null;
   motherboard: string | null;
   estado: boolean;
+  /** Tiene foto: la muestran las fichas de sus equipos que no tienen foto propia */
+  tieneImagen: boolean;
+  actualizadoEn: string | null;
 }
 
 interface DatosModelo {
@@ -52,7 +58,7 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 @Component({
   selector: 'nx-modelos',
   imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideTrash2 })],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './modelos.html',
 })
 export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements OnInit {
@@ -74,6 +80,10 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   readonly ssdGb = signal<number | null>(null);
   readonly gpu = signal('');
   readonly motherboard = signal('');
+  /** El modelo que se edita, con su foto al día (la foto se sube o se quita al momento, no al guardar) */
+  readonly modeloEditado = signal<Modelo | null>(null);
+  readonly subiendoImagen = signal(false);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** Primero el fabricante; luego solo sus tipos (como v1) */
   readonly tiposDelFabricante = computed(() => this.fabricantes().find((f) => f.id === this.fabricanteId())?.tipoActivos ?? []);
@@ -93,6 +103,7 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   }
 
   protected llenarFormulario(fila: Modelo | null): void {
+    this.modeloEditado.set(fila);
     this.fabricanteId.set(fila?.fabricante.id ?? null);
     this.tipoActivoId.set(fila?.tipoActivo.id ?? null);
     this.nombre.set(fila?.nombre ?? '');
@@ -103,6 +114,46 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
     this.ssdGb.set(fila?.ssdGb ?? null);
     this.gpu.set(fila?.gpu ?? '');
     this.motherboard.set(fila?.motherboard ?? '');
+  }
+
+  /** La foto del modelo (lleva la fecha del último cambio para que el navegador no muestre una vieja) */
+  urlImagen(modelo: Modelo): string {
+    return `${this.apiUrl}${this.api}/${modelo.id}/imagen?v=${encodeURIComponent(modelo.actualizadoEn ?? '')}`;
+  }
+
+  async subirImagen(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    const modelo = this.modeloEditado();
+    entrada.value = '';
+    if (!archivo || !modelo) {
+      return;
+    }
+    const envio = new FormData();
+    envio.append('imagen', archivo);
+    await this.cambiarImagen(() => this.http.post<Modelo>(`${this.api}/${modelo.id}/imagen`, envio), 'Foto del modelo guardada.');
+  }
+
+  async quitarImagen(): Promise<void> {
+    const modelo = this.modeloEditado();
+    if (modelo) {
+      await this.cambiarImagen(() => this.http.delete<Modelo>(`${this.api}/${modelo.id}/imagen`), 'Foto del modelo quitada.');
+    }
+  }
+
+  private async cambiarImagen(pedido: () => Promise<Modelo>, mensaje: string): Promise<void> {
+    this.subiendoImagen.set(true);
+    try {
+      this.modeloEditado.set(await pedido());
+      avisos.exito(mensaje);
+      await this.listado.refrescar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      // El motivo exacto (formato, tamaño) viene en el campo "imagen"
+      avisos.error(errorApi.errores['imagen'] ? new ErrorApi(errorApi.estado, errorApi.errores['imagen']) : errorApi);
+    } finally {
+      this.subiendoImagen.set(false);
+    }
   }
 
   protected datosDelFormulario(): DatosModelo {
