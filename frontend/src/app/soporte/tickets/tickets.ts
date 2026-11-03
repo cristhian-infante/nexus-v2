@@ -55,7 +55,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
             <button hlmBtn variant="ghost" size="sm" (click)="elegir(null)">Ver todos</button>
           }
           @if (puedeCrear()) {
-            <a hlmBtn class="nx-fab" routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" />Nuevo ticket</a>
+            <a hlmBtn class="nx-fab" routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" /><span>Nuevo ticket</span></a>
           }
         </div>
       </div>
@@ -88,11 +88,13 @@ const ACTUALIZAR_CADA_MS = 60_000;
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />
-        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
-        <nx-filtro-multiple titulo="Prioridad" [opciones]="opcionesPrioridad" [(seleccion)]="prioridades" />
-        @if (esTi()) {
-          <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesGrupo" [(seleccion)]="grupos" />
-        }
+        <div class="nx-chips contents">
+          <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
+          <nx-filtro-multiple titulo="Prioridad" [opciones]="opcionesPrioridad" [(seleccion)]="prioridades" />
+          @if (esTi()) {
+            <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesGrupo" [(seleccion)]="grupos" />
+          }
+        </div>
       </div>
 
       <!-- En el celular: tarjetas; desde md, la tabla -->

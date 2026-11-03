@@ -47,7 +47,9 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 
       <div class="flex flex-wrap gap-2">
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por código, colaborador o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
-        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
+        <div class="nx-chips contents">
+          <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
+        </div>
       </div>
 
       <div class="space-y-2 md:hidden">

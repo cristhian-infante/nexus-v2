@@ -96,3 +96,52 @@ describe('ErrorApi', () => {
     expect(ErrorApi.desde(new HttpErrorResponse({ status: 403 })).message).toBe('No tienes permiso para esta acción.');
   });
 });
+
+describe('ListadoServidor: celular', () => {
+  const comoCelular = (esCelular: boolean): void => {
+    window.matchMedia = ((consulta: string) => ({ matches: esCelular, media: consulta })) as unknown as typeof window.matchMedia;
+  };
+  const matchMediaOriginal = window.matchMedia;
+  afterEach(() => (window.matchMedia = matchMediaOriginal));
+
+  it('agrega la página siguiente debajo en vez de reemplazarla', async () => {
+    comoCelular(true);
+    const listado = new ListadoServidor<string>(async (_busqueda, numero) => pagina([`fila ${numero}`], numero));
+    await listado.cargar(1);
+
+    listado.irA(2);
+    await new Promise((r) => setTimeout(r));
+
+    expect(listado.filas()).toEqual(['fila 1', 'fila 2']);
+    expect(listado.pagina()).toBe(2);
+  });
+
+  it('al refrescar vuelve a traer todas las páginas que ya se veían', async () => {
+    comoCelular(true);
+    const pedidas: number[] = [];
+    const listado = new ListadoServidor<string>(async (_busqueda, numero) => {
+      pedidas.push(numero);
+      return pagina([`fila ${numero}`], numero);
+    });
+    await listado.cargar(1);
+    listado.irA(2);
+    await new Promise((r) => setTimeout(r));
+    pedidas.length = 0;
+
+    await listado.refrescar();
+
+    expect(pedidas).toEqual([1, 2]);
+    expect(listado.filas()).toEqual(['fila 1', 'fila 2']);
+  });
+
+  it('en la computadora la página siguiente reemplaza a la actual', async () => {
+    comoCelular(false);
+    const listado = new ListadoServidor<string>(async (_busqueda, numero) => pagina([`fila ${numero}`], numero));
+    await listado.cargar(1);
+
+    listado.irA(2);
+    await new Promise((r) => setTimeout(r));
+
+    expect(listado.filas()).toEqual(['fila 2']);
+  });
+});

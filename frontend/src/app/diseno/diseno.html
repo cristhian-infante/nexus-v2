@@ -91,6 +91,18 @@
   </hlm-sidebar>
 
   <main hlmSidebarInset class="min-w-0">
+    <!-- Celular: el círculo que baja al jalar la pantalla hacia abajo para actualizar -->
+    @if (jalando() !== null || actualizando()) {
+      <div
+        class="pointer-events-none fixed left-1/2 z-50 grid size-10 -translate-x-1/2 place-items-center rounded-full border bg-background text-primary shadow-lg md:hidden"
+        [style.top]="'calc(env(safe-area-inset-top) + ' + (actualizando() ? 72 : (jalando() ?? 0)) + 'px)'"
+        [style.opacity]="actualizando() || (jalando() ?? 0) >= 54 ? 1 : 0.6"
+        aria-hidden="true"
+      >
+        <ng-icon name="lucideRefreshCw" size="20" [class.animate-spin]="actualizando()" [style.transform]="actualizando() ? null : 'rotate(' + (jalando() ?? 0) * 3 + 'deg)'" />
+      </div>
+    }
+
     <header
       class="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg transition-[border-color] supports-[backdrop-filter]:bg-background/70"
       [class]="desplazado() ? '' : 'max-md:border-transparent'"
@@ -157,7 +169,7 @@
 
     <!-- En el celular deja sitio a la barra de pestañas de abajo -->
     <div class="mx-auto w-full max-w-[1800px] p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6 lg:p-8">
-      <router-outlet (attach)="alVolverAlListado($event)" />
+      <router-outlet (activate)="alActivar($event)" (attach)="alActivar($event); alVolverAlListado($event)" />
     </div>
   </main>
 </div>

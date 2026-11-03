@@ -146,7 +146,7 @@ export class ElegirUsuario {
               <ng-icon name="lucideTrash2" />Quitar áreas vacías ({{ vacias() }})
             </button>
           }
-          <button hlmBtn class="nx-fab" (click)="abrir(null)"><ng-icon name="lucidePlus" />Nueva área</button>
+          <button hlmBtn class="nx-fab" (click)="abrir(null)"><ng-icon name="lucidePlus" /><span>Nueva área</span></button>
         </div>
       </div>
 

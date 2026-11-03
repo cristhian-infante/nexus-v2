@@ -102,11 +102,13 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
 
       <div class="flex flex-wrap items-center gap-2">
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por proveedor, documento o software..." [value]="actual().busqueda()" (input)="actual().buscar($any($event.target).value)" />
-        @if (!verPapelera()) {
-          <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipo" [seleccion]="tiposLicencia()" (seleccionChange)="filtrar(tiposLicencia, $event)" />
-          <nx-filtro-multiple titulo="Vigencia" [opciones]="opcionesVigencia" [seleccion]="vigencias()" (seleccionChange)="filtrar(vigencias, $event)" />
-          <nx-filtro-multiple titulo="Software" [opciones]="opcionesTipoSoftware" [seleccion]="tiposSoftware()" (seleccionChange)="filtrar(tiposSoftware, $event)" />
-        }
+        <div class="nx-chips contents">
+          @if (!verPapelera()) {
+            <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipo" [seleccion]="tiposLicencia()" (seleccionChange)="filtrar(tiposLicencia, $event)" />
+            <nx-filtro-multiple titulo="Vigencia" [opciones]="opcionesVigencia" [seleccion]="vigencias()" (seleccionChange)="filtrar(vigencias, $event)" />
+            <nx-filtro-multiple titulo="Software" [opciones]="opcionesTipoSoftware" [seleccion]="tiposSoftware()" (seleccionChange)="filtrar(tiposSoftware, $event)" />
+          }
+        </div>
       </div>
 
       <div hlmTableContainer class="rounded-xl border">

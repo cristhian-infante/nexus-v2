@@ -43,6 +43,7 @@ import {
   lucideUsers,
   lucideWrench,
   lucideFileUp,
+  lucideRefreshCw,
 } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
@@ -86,6 +87,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
   imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr, QueHayDeNuevo],
   providers: [
     provideIcons({
+      lucideRefreshCw,
       lucideArrowLeftRight,
       lucideBox,
       lucideBuilding2,
@@ -152,6 +154,15 @@ export class Diseno {
   /** Si se bajó por la pantalla: en el celular muestra el título en la barra de arriba */
   readonly desplazado = signal(false);
 
+  /** La pantalla que muestra el router-outlet: es la que se actualiza al deslizar hacia abajo */
+  private pantallaActual: unknown = null;
+
+  /** Cuánto se jaló hacia abajo desde el tope (celular), en píxeles; null si no se está jalando */
+  readonly jalando = signal<number | null>(null);
+
+  /** Se está actualizando la pantalla tras soltar el gesto */
+  readonly actualizando = signal(false);
+
   /** URL actual sin parámetros: decide qué ítem se marca y qué migas se muestran */
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -166,9 +177,20 @@ export class Diseno {
     inject(TiempoRealService).conectar();
 
     // Al bajar por la pantalla, el título pasa a la barra de arriba (celular)
-    const alDesplazar = (): void => this.desplazado.set(window.scrollY > 48);
+    // y el botón flotante se encoge a un "+" al bajar y vuelve a mostrar su texto al subir (como en Android)
+    let anterior = 0;
+    const alDesplazar = (): void => {
+      const actual = window.scrollY;
+      this.desplazado.set(actual > 48);
+      if (Math.abs(actual - anterior) > 8) {
+        document.documentElement.toggleAttribute('data-fab-compacto', actual > 48 && actual > anterior);
+        anterior = actual;
+      }
+    };
     window.addEventListener('scroll', alDesplazar, { passive: true });
     inject(DestroyRef).onDestroy(() => window.removeEventListener('scroll', alDesplazar));
+
+    this.escucharDeslizarParaActualizar();
 
     // Tras 20 minutos sin usar Nexus se cierra la sesión
     inject(InactividadService).vigilar(inject(DestroyRef));
@@ -206,18 +228,91 @@ export class Diseno {
    * puede decidir qué actualizar con alVolver().
    */
   protected alVolverAlListado(pantalla: unknown): void {
-    const conAlVolver = pantalla as { alVolver?: () => void } & object;
-    if (typeof conAlVolver.alVolver === 'function') {
-      conAlVolver.alVolver();
-    } else {
-      Object.values(conAlVolver).filter((valor) => valor instanceof ListadoServidor).forEach((listado) => (listado as ListadoServidor<unknown>).refrescar());
-    }
+    this.actualizarDatos(pantalla);
 
     const desplazamiento = navegacion.desplazamientoPendiente;
     navegacion.desplazamientoPendiente = null;
     if (desplazamiento !== null) {
       requestAnimationFrame(() => window.scrollTo({ top: desplazamiento }));
     }
+  }
+
+  protected alActivar(pantalla: unknown): void {
+    this.pantallaActual = pantalla;
+  }
+
+  /**
+   * Actualiza los datos de una pantalla con su alVolver() o, si no tiene, con los ListadoServidor que tenga.
+   * Devuelve false si la pantalla no tiene nada que actualizar (un formulario, una ficha).
+   */
+  private actualizarDatos(pantalla: unknown): Promise<unknown> | false {
+    const conAlVolver = pantalla as { alVolver?: () => unknown } & object;
+    if (!pantalla || typeof pantalla !== 'object') {
+      return false;
+    }
+    if (typeof conAlVolver.alVolver === 'function') {
+      return Promise.resolve(conAlVolver.alVolver());
+    }
+    const listados = Object.values(conAlVolver).filter((valor) => valor instanceof ListadoServidor) as ListadoServidor<unknown>[];
+
+    return listados.length > 0 ? Promise.all(listados.map((listado) => listado.refrescar())) : false;
+  }
+
+  /**
+   * Celular: en un listado, jalar hacia abajo desde el tope y soltar lo actualiza (como en las apps).
+   * Solo cuenta un gesto vertical que empieza con la pantalla arriba del todo y fuera de diálogos y menús.
+   */
+  private escucharDeslizarParaActualizar(): void {
+    const umbral = 72;
+    let inicioY: number | null = null;
+    let inicioX = 0;
+
+    const alTocar = (evento: TouchEvent): void => {
+      const objetivo = evento.target as Element | null;
+      const enCapa = objetivo?.closest?.('.cdk-overlay-container, [role="dialog"], .nx-filtro-hoja, nav');
+      inicioY = window.scrollY <= 0 && !enCapa && !this.actualizando() && evento.touches.length === 1 ? evento.touches[0].clientY : null;
+      inicioX = evento.touches[0]?.clientX ?? 0;
+    };
+    const alMover = (evento: TouchEvent): void => {
+      if (inicioY === null) {
+        return;
+      }
+      const dy = evento.touches[0].clientY - inicioY;
+      const dx = Math.abs(evento.touches[0].clientX - inicioX);
+      if (dy <= 0 || window.scrollY > 0 || (this.jalando() === null && dx > dy)) {
+        inicioY = this.jalando() === null && dx > dy ? null : inicioY;
+        this.jalando.set(null);
+        return;
+      }
+      // Resistencia: cuanto más se jala, menos avanza (como en iOS/Android)
+      this.jalando.set(Math.min(120, dy * 0.5));
+    };
+    const alSoltar = (): void => {
+      const distancia = this.jalando();
+      inicioY = null;
+      this.jalando.set(null);
+      if (distancia === null || distancia < umbral * 0.75) {
+        return;
+      }
+      const actualizacion = this.actualizarDatos(this.pantallaActual);
+      if (actualizacion === false) {
+        return;
+      }
+      this.actualizando.set(true);
+      navigator.vibrate?.(10);
+      void actualizacion.catch(() => undefined).finally(() => this.actualizando.set(false));
+    };
+
+    window.addEventListener('touchstart', alTocar, { passive: true });
+    window.addEventListener('touchmove', alMover, { passive: true });
+    window.addEventListener('touchend', alSoltar, { passive: true });
+    window.addEventListener('touchcancel', alSoltar, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('touchstart', alTocar);
+      window.removeEventListener('touchmove', alMover);
+      window.removeEventListener('touchend', alSoltar);
+      window.removeEventListener('touchcancel', alSoltar);
+    });
   }
 
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */

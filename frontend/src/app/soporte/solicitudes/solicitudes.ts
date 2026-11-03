@@ -45,7 +45,7 @@ interface Tarjeta {
             <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/areas"><ng-icon name="lucideSettings2" class="mr-1.5" /> Áreas y aprobadores</a>
           }
           @if (sesion.puede('soporte.solicitudes.crear')) {
-            <a hlmBtn class="nx-fab" routerLink="/soporte/solicitudes/nueva"><ng-icon name="lucidePlus" />Nueva solicitud</a>
+            <a hlmBtn class="nx-fab" routerLink="/soporte/solicitudes/nueva"><ng-icon name="lucidePlus" /><span>Nueva solicitud</span></a>
           }
         </div>
       </div>
@@ -79,7 +79,9 @@ interface Tarjeta {
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />
-        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
+        <div class="nx-chips contents">
+          <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
+        </div>
       </div>
 
       <div hlmTableContainer class="rounded-xl border">
