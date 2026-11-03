@@ -2,7 +2,10 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { enCelular } from '../../compartido/listado';
+import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -52,7 +55,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
 /** Ficha de una compra: montos, proveedor, equipos (solo las columnas de precio con datos) y documentos. */
 @Component({
   selector: 'nx-compra-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmTableImports],
+  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
   template: `
     <a routerLink="/operaciones/compras" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Compras</span></a>
     @if (noEncontrada()) {
@@ -85,6 +88,22 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
             <p class="whitespace-pre-line">{{ c.condicionesGarantia ?? 'Sin condiciones registradas.' }}</p>
           </section>
         </div>
+        <!-- Equipos de la compra: buscador y de a 10 (en el celular se agregan al bajar) -->
+        <section class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-semibold">
+              Equipos <span class="font-normal text-muted-foreground tabular-nums">({{ busqueda() ? filtrados().length + ' de ' + c.items.length : c.items.length }})</span>
+            </h2>
+            @if (c.items.length > porPagina) {
+              <input
+                hlmInput
+                class="w-full sm:max-w-xs"
+                placeholder="Buscar etiqueta, serie, modelo o empresa..."
+                [value]="busqueda()"
+                (input)="buscar($any($event.target).value)"
+              />
+            }
+          </div>
         <div hlmTableContainer class="rounded-xl border">
           <table hlmTable>
             <thead hlmTHead>
@@ -97,7 +116,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
               </tr>
             </thead>
             <tbody hlmTBody>
-              @for (i of c.items; track $index) {
+              @for (i of visibles(); track $index) {
                 <tr hlmTr>
                   <td hlmTd>
                     @if (i.etiqueta) {
@@ -112,10 +131,20 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
                   <td hlmTd class="text-right">{{ i.garantiaMeses !== null ? i.garantiaMeses + ' meses' : '—' }}</td>
                   <td hlmTd class="whitespace-normal">{{ i.observaciones ?? '' }}</td>
                 </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd [attr.colspan]="columnas().length + 4" class="py-8 text-center text-muted-foreground">
+                    {{ busqueda() ? 'Ningún equipo coincide con la búsqueda.' : 'La compra no tiene equipos.' }}
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
         </div>
+        @if (filtrados().length > porPagina) {
+          <nx-paginacion [pagina]="pagina()" [ultimaPagina]="ultimaPagina()" [total]="filtrados().length" (cambiar)="irA($event)" />
+        }
+        </section>
         @if (c.documentos.length > 0) {
           <section class="rounded-xl border bg-card p-5 shadow-xs">
             <h2 class="mb-2 font-semibold">Documentos</h2>
@@ -149,6 +178,37 @@ export class CompraDetalle implements OnInit {
   protected readonly simbolo = simboloMoneda;
   readonly compra = signal<DetalleCompra | null>(null);
   readonly noEncontrada = signal(false);
+
+  // ── Equipos de la compra: ya llegan todos; se buscan y paginan aquí
+  protected readonly porPagina = 10;
+  readonly busqueda = signal('');
+  readonly pagina = signal(1);
+  readonly filtrados = computed(() => {
+    const texto = this.busqueda().trim().toLowerCase();
+    const items = this.compra()?.items ?? [];
+
+    return texto
+      ? items.filter((i) => [i.etiqueta, i.numeroSerie, i.equipo, i.empresa, i.observaciones].some((valor) => valor?.toLowerCase().includes(texto)))
+      : items;
+  });
+  readonly ultimaPagina = computed(() => Math.max(1, Math.ceil(this.filtrados().length / this.porPagina)));
+  /** En la computadora, la página elegida; en el celular, todas hasta la actual (se agregan al bajar) */
+  readonly visibles = computed(() => {
+    const hasta = this.pagina() * this.porPagina;
+
+    return this.filtrados().slice(enCelular() ? 0 : hasta - this.porPagina, hasta);
+  });
+
+  buscar(texto: string): void {
+    this.busqueda.set(texto);
+    this.pagina.set(1);
+  }
+
+  irA(pagina: number): void {
+    if (pagina >= 1 && pagina <= this.ultimaPagina()) {
+      this.pagina.set(pagina);
+    }
+  }
 
   /** Solo las columnas de precio que tienen algún valor */
   readonly columnas = computed(() => COLUMNAS.filter((col) => (this.compra()?.items ?? []).some((i) => i[col.campo] !== null)));
