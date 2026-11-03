@@ -3,9 +3,12 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideFileText } from '@ng-icons/lucide';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { enCelular } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
+import { VisorDocumento, nombreDeDocumento } from '../../compartido/visor-documento';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -55,7 +58,8 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
 /** Ficha de una compra: montos, proveedor, equipos (solo las columnas de precio con datos) y documentos. */
 @Component({
   selector: 'nx-compra-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion],
+  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, VisorDocumento],
+  providers: [provideIcons({ lucideFileText })],
   template: `
     <a routerLink="/operaciones/compras" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Compras</span></a>
     @if (noEncontrada()) {
@@ -147,14 +151,29 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
         </section>
         @if (c.documentos.length > 0) {
           <section class="rounded-xl border bg-card p-5 shadow-xs">
-            <h2 class="mb-2 font-semibold">Documentos</h2>
-            <ul class="space-y-1 text-sm">
+            <h2 class="mb-3 font-semibold">Documentos</h2>
+            <!-- Se previsualizan aquí, sin abrir otra pestaña -->
+            <ul class="grid gap-2 sm:grid-cols-2">
               @for (d of c.documentos; track d) {
-                <li><a class="break-all text-primary hover:underline" [href]="d" target="_blank" rel="noopener noreferrer">{{ d }}</a></li>
+                <li>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition hover:border-primary/40 hover:bg-muted/50"
+                    [title]="d"
+                    (click)="documentoAbierto.set(d)"
+                  >
+                    <span class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><ng-icon name="lucideFileText" size="18" /></span>
+                    <span class="min-w-0">
+                      <span class="block truncate font-medium">{{ nombreDocumento(d) }}</span>
+                      <span class="block text-xs text-muted-foreground">Ver documento</span>
+                    </span>
+                  </button>
+                </li>
               }
             </ul>
           </section>
         }
+        <nx-visor-documento [url]="documentoAbierto()" (cerrar)="documentoAbierto.set(null)" />
       </div>
     } @else {
       <div class="mt-4 flex flex-col gap-6">
@@ -178,6 +197,9 @@ export class CompraDetalle implements OnInit {
   protected readonly simbolo = simboloMoneda;
   readonly compra = signal<DetalleCompra | null>(null);
   readonly noEncontrada = signal(false);
+  /** El documento abierto en el visor */
+  readonly documentoAbierto = signal<string | null>(null);
+  protected readonly nombreDocumento = nombreDeDocumento;
 
   // ── Equipos de la compra: ya llegan todos; se buscan y paginan aquí
   protected readonly porPagina = 10;
