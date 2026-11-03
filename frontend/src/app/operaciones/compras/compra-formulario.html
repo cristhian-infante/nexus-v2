@@ -1,16 +1,24 @@
-<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-5">
   <div>
-    <a routerLink="/operaciones/compras" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Compras</span></a>
-    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ id() ? 'Editar compra' : 'Registrar compra o alquiler' }}</h1>
+    <a [routerLink]="id() ? ['/operaciones/compras', id()] : '/operaciones/compras'" (click)="volver($event)"
+      class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
+      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      <span>{{ id() ? 'Volver a la compra' : 'Compras' }}</span>
+    </a>
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ id() ? 'Editar ' + (tipoCompra() === 'ALQUILER' ? 'alquiler' : 'compra') + ' ' + numeroDocumento : 'Registrar compra o alquiler' }}</h1>
+    <p class="text-sm text-muted-foreground">Datos del documento, montos y los equipos que incluye.</p>
   </div>
 
-  <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="guardar()">
-    <section class="space-y-3 rounded-lg border p-4">
-      <h2 class="font-semibold">Información general</h2>
-      <div class="grid gap-3 sm:grid-cols-2">
+  <form class="grid gap-5 lg:grid-cols-2" (ngSubmit)="guardar()">
+    <!-- Documento y proveedor -->
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div class="border-b px-5 py-3">
+        <h2 class="font-semibold">Documento y proveedor</h2>
+      </div>
+      <div class="grid gap-4 p-5 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label hlmLabel for="numero">N° de documento</label>
-          <input hlmInput id="numero" name="numero" class="w-full" [(ngModel)]="numeroDocumento" />
+          <input hlmInput id="numero" name="numero" class="w-full" placeholder="Ej: OC-0602-3-22-08" [(ngModel)]="numeroDocumento" />
           @if (error('numeroDocumento')) { <p class="text-sm text-destructive">{{ error('numeroDocumento') }}</p> }
         </div>
         <div class="space-y-1.5">
@@ -18,14 +26,24 @@
           <input hlmInput id="fecha" name="fecha" type="date" class="w-full" [(ngModel)]="fechaCompra" />
           @if (error('fechaCompra')) { <p class="text-sm text-destructive">{{ error('fechaCompra') }}</p> }
         </div>
-        <div class="space-y-1.5">
-          <label hlmLabel for="tipo">Tipo</label>
-          <select id="tipo" name="tipo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="tipoCompra()" (ngModelChange)="tipoCompra.set($event)">
-            <option value="COMPRA">Compra</option>
-            <option value="ALQUILER">Alquiler</option>
-          </select>
+        <div class="space-y-1.5 sm:col-span-2">
+          <span hlmLabel>Tipo</span>
+          <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">
+            @for (opcion of tipos; track opcion.valor) {
+              <button
+                type="button"
+                role="radio"
+                class="h-9 rounded-md border text-sm font-medium transition"
+                [class]="tipoCompra() === opcion.valor ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'"
+                [attr.aria-checked]="tipoCompra() === opcion.valor"
+                (click)="tipoCompra.set(opcion.valor)"
+              >
+                {{ opcion.nombre }}
+              </button>
+            }
+          </div>
         </div>
-        <div class="space-y-1.5">
+        <div class="space-y-1.5 sm:col-span-2">
           <label hlmLabel for="proveedor">Proveedor</label>
           <input hlmInput id="proveedor" name="proveedor" class="w-full" [(ngModel)]="proveedor" />
           @if (error('proveedor')) { <p class="text-sm text-destructive">{{ error('proveedor') }}</p> }
@@ -38,121 +56,211 @@
           <label hlmLabel for="telefono">Teléfono</label>
           <input hlmInput id="telefono" name="telefono" maxlength="50" class="w-full" [(ngModel)]="proveedorTelefono" />
         </div>
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="garantia">Condiciones de garantía</label>
-        <textarea hlmTextarea id="garantia" name="garantia" rows="2" class="w-full" [(ngModel)]="condicionesGarantia"></textarea>
+        <div class="space-y-1.5 sm:col-span-2">
+          <label hlmLabel for="garantia">Condiciones de garantía</label>
+          <textarea hlmTextarea id="garantia" name="garantia" rows="2" class="w-full" placeholder="Ej: 3 años on-site" [(ngModel)]="condicionesGarantia"></textarea>
+        </div>
       </div>
     </section>
 
-    <section class="space-y-3 rounded-lg border p-4">
-      <h2 class="font-semibold">Montos y documentos</h2>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <div class="space-y-1.5">
-          <label hlmLabel for="moneda">Moneda</label>
-          <select id="moneda" name="moneda" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="moneda()" (ngModelChange)="moneda.set($event)">
-            <option value="PEN">Soles (S/)</option>
-            <option value="USD">Dólares (US$)</option>
-          </select>
-        </div>
-        <div class="space-y-1.5">
-          <label hlmLabel for="tc">Tipo de cambio</label>
-          <div class="flex gap-2">
-            <select id="tc" name="tc" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="moneda() === 'PEN'" [(ngModel)]="tipoCambioId">
-              <option [ngValue]="null">Sin tipo de cambio</option>
-              @for (tc of tiposCambio(); track tc.id) {
-                <option [ngValue]="tc.id">{{ tc.fecha }} · {{ tc.etiqueta }}</option>
-              }
+    <!-- Montos y documentos -->
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div class="border-b px-5 py-3">
+        <h2 class="font-semibold">Montos y documentos</h2>
+      </div>
+      <div class="space-y-4 p-5">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="moneda">Moneda</label>
+            <select id="moneda" name="moneda" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="moneda()" (ngModelChange)="moneda.set($event)">
+              <option value="PEN">Soles (S/)</option>
+              <option value="USD">Dólares (US$)</option>
             </select>
-            <button hlmBtn type="button" size="sm" variant="outline" [disabled]="moneda() === 'PEN'" (click)="creandoTc.set(!creandoTc())">+</button>
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="tc">Tipo de cambio</label>
+            <div class="flex gap-2">
+              <select id="tc" name="tc" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="moneda() === 'PEN'" [(ngModel)]="tipoCambioId">
+                <option [ngValue]="null">Sin tipo de cambio</option>
+                @for (tc of tiposCambio(); track tc.id) {
+                  <option [ngValue]="tc.id">{{ tc.fecha }} · {{ tc.etiqueta }}</option>
+                }
+              </select>
+              <button hlmBtn type="button" size="sm" variant="outline" class="h-9" title="Registrar un tipo de cambio" [disabled]="moneda() === 'PEN'" (click)="creandoTc.set(!creandoTc())">+</button>
+            </div>
           </div>
         </div>
-      </div>
-      @if (creandoTc()) {
-        <div class="grid gap-2 rounded-md border bg-muted/40 p-3 sm:grid-cols-4">
-          <input hlmInput type="date" name="tcFecha" [(ngModel)]="nuevoTc.fecha" />
-          <input hlmInput type="number" step="0.0001" name="tcCompra" placeholder="Compra" [(ngModel)]="nuevoTc.compra" />
-          <input hlmInput type="number" step="0.0001" name="tcVenta" placeholder="Venta" [(ngModel)]="nuevoTc.venta" />
-          <button hlmBtn type="button" size="sm" (click)="crearTipoCambio()">Guardar TC</button>
-        </div>
-      }
-      <div class="grid gap-3 sm:grid-cols-3">
-        <div class="space-y-1.5">
-          <label hlmLabel for="subtotal">Subtotal</label>
-          <input hlmInput id="subtotal" name="subtotal" type="number" step="0.01" min="0" class="w-full" [ngModel]="subtotal()" (ngModelChange)="subtotal.set($event)" />
-        </div>
-        <div class="space-y-1.5">
-          <label hlmLabel for="igv">IGV</label>
-          <input hlmInput id="igv" name="igv" type="number" step="0.01" min="0" class="w-full" [ngModel]="igv()" (ngModelChange)="igv.set($event)" />
-        </div>
-        <div class="space-y-1.5">
-          <span hlmLabel>Total</span>
-          <p class="flex h-9 items-center rounded-md border bg-muted/40 px-2 text-sm font-semibold tabular-nums">{{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}</p>
-        </div>
-      </div>
-      <div class="space-y-1.5">
-        <span hlmLabel>Documentos (enlaces)</span>
-        @for (doc of documentos(); track $index; let i = $index) {
-          <div class="flex gap-2">
-            <input hlmInput class="w-full" placeholder="https://..." [value]="doc" (input)="cambiarDocumento(i, $any($event.target).value)" />
-            <button hlmBtn type="button" size="sm" variant="ghost" (click)="documentos.set(documentos().filter((_, j) => j !== i))">Quitar</button>
+        @if (creandoTc()) {
+          <div class="grid gap-2 rounded-lg border bg-muted/40 p-3 sm:grid-cols-4">
+            <input hlmInput type="date" name="tcFecha" [(ngModel)]="nuevoTc.fecha" />
+            <input hlmInput type="number" step="0.0001" name="tcCompra" placeholder="Compra" [(ngModel)]="nuevoTc.compra" />
+            <input hlmInput type="number" step="0.0001" name="tcVenta" placeholder="Venta" [(ngModel)]="nuevoTc.venta" />
+            <button hlmBtn type="button" size="sm" class="h-9" (click)="crearTipoCambio()">Guardar TC</button>
           </div>
         }
-        <button hlmBtn type="button" size="sm" variant="outline" (click)="documentos.set([...documentos(), ''])">+ Agregar enlace</button>
-        @if (error('documentos')) { <p class="text-sm text-destructive">{{ error('documentos') }}</p> }
-      </div>
-    </section>
-
-    <section class="space-y-3 rounded-lg border p-4 lg:col-span-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold">Equipos</h2>
-        <input hlmInput class="w-full max-w-sm" placeholder="Buscar equipo por etiqueta, serie o modelo..." (input)="buscarEquipos($any($event.target).value)" />
-      </div>
-      @if (encontrados().length > 0) {
-        <ul class="max-h-48 divide-y overflow-auto rounded-md border">
-          @for (e of encontrados(); track e.id) {
-            <li>
-              <button type="button" class="w-full px-3 py-2 text-left text-sm hover:bg-muted" (click)="agregar(e)">
-                <span class="font-mono font-semibold">{{ e.etiqueta }}</span><span class="text-muted-foreground"> {{ e.descripcion }} · {{ e.numeroSerie ?? 'sin serie' }}</span>
-              </button>
-            </li>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div class="space-y-1.5">
+            <label hlmLabel for="subtotal">Subtotal</label>
+            <input hlmInput id="subtotal" name="subtotal" type="number" step="0.01" min="0" class="w-full tabular-nums" [ngModel]="subtotal()" (ngModelChange)="subtotal.set($event)" />
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="igv">IGV</label>
+            <input hlmInput id="igv" name="igv" type="number" step="0.01" min="0" class="w-full tabular-nums" [ngModel]="igv()" (ngModelChange)="igv.set($event)" />
+          </div>
+          <div class="space-y-1.5">
+            <span hlmLabel>Total</span>
+            <p class="flex h-9 items-center rounded-md bg-primary/10 px-3 text-sm font-bold text-primary tabular-nums">{{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}</p>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <span hlmLabel>Documentos (enlaces)</span>
+          @for (doc of documentos(); track $index; let i = $index) {
+            <div class="flex gap-2">
+              <input hlmInput class="w-full" placeholder="https://..." [value]="doc" (input)="cambiarDocumento(i, $any($event.target).value)" />
+              <button hlmBtn type="button" size="sm" variant="ghost" class="h-9 text-muted-foreground" title="Quitar enlace" (click)="documentos.set(documentos().filter((_, j) => j !== i))">✕</button>
+            </div>
           }
-        </ul>
-      }
-      @if (error('items')) { <p class="text-sm text-destructive">{{ error('items') }}</p> }
-      @if (items().length > 0 && sumaItems() > total()) {
-        <p class="text-sm text-amber-700 dark:text-amber-400">La suma de los equipos ({{ sumaItems() | number: '1.2-2' }}) supera el total ({{ total() | number: '1.2-2' }}).</p>
-      }
-      <div class="space-y-2">
-        @for (item of items(); track item.equipoId; let i = $index) {
-          <div class="grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,12rem)_1fr_8rem_6rem_1fr_auto] md:items-start">
-            <div>
-              <p class="font-mono font-semibold">{{ item.etiqueta }}</p>
-              <p class="text-xs text-muted-foreground">{{ item.descripcion }}</p>
-              @if (error('items.' + i + '.equipoId')) { <p class="text-xs text-destructive">{{ error('items.' + i + '.equipoId') }}</p> }
-            </div>
-            <select class="h-9 rounded-md border bg-background px-2 text-sm" [value]="item.empresaId ?? ''" (change)="cambiarItem(i, 'empresaId', +$any($event.target).value || null)">
-              <option value="">Empresa...</option>
-              @for (em of empresas(); track em.id) {
-                <option [value]="em.id" [selected]="em.id === item.empresaId">{{ em.nombre }}</option>
-              }
-            </select>
-            <div>
-              <input hlmInput type="number" min="0" step="0.01" class="w-full" [placeholder]="'Precio ' + simbolo(moneda())" [value]="item[campo()] ?? ''" (input)="cambiarItem(i, campo(), $any($event.target).value === '' ? null : +$any($event.target).value)" />
-              @if (error('items.' + i + '.' + campo())) { <p class="text-xs text-destructive">{{ error('items.' + i + '.' + campo()) }}</p> }
-            </div>
-            <input hlmInput type="number" min="0" step="1" placeholder="Meses" title="Garantía en meses" [value]="item.garantiaMeses ?? ''" (input)="cambiarItem(i, 'garantiaMeses', $any($event.target).value === '' ? null : +$any($event.target).value)" />
-            <input hlmInput placeholder="Observaciones" [value]="item.observaciones" (input)="cambiarItem(i, 'observaciones', $any($event.target).value)" />
-            <button hlmBtn type="button" size="sm" variant="ghost" class="text-destructive" (click)="quitar(i)">Quitar</button>
-          </div>
-        } @empty {
-          <p class="py-4 text-center text-sm text-muted-foreground">Busca y agrega los equipos de esta compra.</p>
-        }
+          <button hlmBtn type="button" size="sm" variant="outline" (click)="documentos.set([...documentos(), ''])">+ Agregar enlace</button>
+          @if (error('documentos')) { <p class="text-sm text-destructive">{{ error('documentos') }}</p> }
+        </div>
       </div>
     </section>
 
-    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
-      <a hlmBtn variant="outline" routerLink="/operaciones/compras">Cancelar</a>
+    <!-- Equipos -->
+    <section class="rounded-xl border bg-card shadow-xs lg:col-span-2">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+        <div>
+          <h2 class="font-semibold">Equipos <span class="font-normal text-muted-foreground tabular-nums">({{ items().length }})</span></h2>
+          @if (items().length > 0) {
+            <p class="text-xs text-muted-foreground">
+              Suma de precios: <span class="font-medium text-foreground tabular-nums">{{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }}</span>
+              de {{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}
+            </p>
+          }
+        </div>
+        <!-- Agregar equipos: buscar y elegir -->
+        <div class="relative w-full sm:max-w-sm">
+          <input hlmInput class="w-full" placeholder="Agregar equipo: etiqueta, serie o modelo..." [value]="textoBusqueda()" (input)="buscarEquipos($any($event.target).value)" />
+          @if (encontrados().length > 0) {
+            <ul class="absolute inset-x-0 top-full z-20 mt-1 max-h-64 divide-y overflow-auto rounded-lg border bg-popover shadow-lg">
+              @for (e of encontrados(); track e.id) {
+                <li>
+                  <button type="button" class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted" (click)="agregar(e)">
+                    <span class="min-w-0">
+                      <span class="block font-mono font-semibold">{{ e.etiqueta }}</span>
+                      <span class="block truncate text-xs text-muted-foreground">{{ e.descripcion }}</span>
+                    </span>
+                    <span class="shrink-0 font-mono text-xs text-muted-foreground">{{ e.numeroSerie ?? 'sin serie' }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+
+      @if (error('items')) { <p class="px-5 pt-3 text-sm text-destructive">{{ error('items') }}</p> }
+      @if (items().length > 0 && sumaItems() > total()) {
+        <p class="mx-5 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+          La suma de los equipos ({{ sumaItems() | number: '1.2-2' }}) supera el total ({{ total() | number: '1.2-2' }}).
+        </p>
+      }
+
+      @if (items().length > 0) {
+        <!-- Aplicar a todos: lo que se llene se pone en todos los equipos (o en los filtrados) -->
+        <div class="flex flex-wrap items-end gap-3 border-b bg-muted/30 px-5 py-3">
+          <p class="w-full text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Aplicar a {{ filtroItems() ? 'los ' + itemsFiltrados().length + ' equipos filtrados' : 'todos los equipos' }}
+          </p>
+          <div class="min-w-40 flex-1 space-y-1 sm:max-w-56">
+            <label class="text-xs text-muted-foreground" for="masivo-empresa">Empresa</label>
+            <select id="masivo-empresa" name="masivoEmpresa" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="masivo.empresaId">
+              <option [ngValue]="null">Sin cambiar</option>
+              @for (em of empresas(); track em.id) {
+                <option [ngValue]="em.id">{{ em.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="w-32 space-y-1">
+            <label class="text-xs text-muted-foreground" for="masivo-precio">Precio {{ simbolo(moneda()) }}</label>
+            <input hlmInput id="masivo-precio" name="masivoPrecio" type="number" min="0" step="0.01" class="w-full tabular-nums" placeholder="—" [(ngModel)]="masivo.precio" />
+          </div>
+          <div class="w-32 space-y-1">
+            <label class="text-xs text-muted-foreground" for="masivo-garantia">Garantía (meses)</label>
+            <input hlmInput id="masivo-garantia" name="masivoGarantia" type="number" min="0" step="1" class="w-full tabular-nums" placeholder="—" [(ngModel)]="masivo.garantiaMeses" />
+          </div>
+          <button hlmBtn type="button" variant="outline" class="h-9" [disabled]="!hayMasivo()" (click)="aplicarATodos()">Aplicar</button>
+        </div>
+
+        @if (items().length > 10) {
+          <div class="px-5 pt-3">
+            <input hlmInput class="w-full sm:max-w-xs" placeholder="Filtrar equipos agregados..." [value]="filtroItems()" (input)="filtroItems.set($any($event.target).value)" />
+          </div>
+        }
+
+        <div class="p-3 sm:p-5 md:max-h-[60vh] md:overflow-auto">
+          <div hlmTableContainer class="rounded-lg border">
+            <table hlmTable>
+              <thead hlmTHead class="sticky top-0 z-10 bg-card">
+                <tr hlmTr>
+                  <th hlmTh>Equipo</th>
+                  <th hlmTh>Serie</th>
+                  <th hlmTh class="min-w-44">Empresa</th>
+                  <th hlmTh class="w-32">Precio {{ simbolo(moneda()) }}</th>
+                  <th hlmTh class="w-28">Garantía</th>
+                  <th hlmTh class="min-w-44">Observaciones</th>
+                  <th hlmTh class="w-12"><span class="sr-only">Quitar</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (fila of itemsFiltrados(); track fila.item.equipoId) {
+                  <tr hlmTr>
+                    <td hlmTd data-label="">
+                      <p class="font-mono font-semibold">{{ fila.item.etiqueta }}</p>
+                      <p class="text-xs text-muted-foreground">{{ fila.item.descripcion }}</p>
+                      @if (error('items.' + fila.indice + '.equipoId')) { <p class="text-xs text-destructive">{{ error('items.' + fila.indice + '.equipoId') }}</p> }
+                    </td>
+                    <td hlmTd data-label="Serie" class="font-mono text-sm">{{ fila.item.numeroSerie ?? '—' }}</td>
+                    <td hlmTd data-label="Empresa">
+                      <select class="h-9 w-full rounded-md border bg-background px-2 text-sm" [attr.aria-label]="'Empresa de ' + fila.item.etiqueta" (change)="cambiarItem(fila.indice, 'empresaId', +$any($event.target).value || null)">
+                        <option value="" [selected]="!fila.item.empresaId">Empresa...</option>
+                        @for (em of empresas(); track em.id) {
+                          <option [value]="em.id" [selected]="em.id === fila.item.empresaId">{{ em.nombre }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td hlmTd data-label="Precio">
+                      <input hlmInput type="number" min="0" step="0.01" class="w-full tabular-nums" placeholder="0.00" [attr.aria-label]="'Precio de ' + fila.item.etiqueta" [value]="fila.item[campo()] ?? ''"
+                        (input)="cambiarItem(fila.indice, campo(), $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                      @if (error('items.' + fila.indice + '.' + campo())) { <p class="text-xs text-destructive">{{ error('items.' + fila.indice + '.' + campo()) }}</p> }
+                    </td>
+                    <td hlmTd data-label="Garantía (meses)">
+                      <input hlmInput type="number" min="0" step="1" class="w-full tabular-nums" placeholder="Meses" [attr.aria-label]="'Garantía de ' + fila.item.etiqueta" [value]="fila.item.garantiaMeses ?? ''"
+                        (input)="cambiarItem(fila.indice, 'garantiaMeses', $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                    </td>
+                    <td hlmTd data-label="Observaciones">
+                      <input hlmInput class="w-full" placeholder="Opcional" [attr.aria-label]="'Observaciones de ' + fila.item.etiqueta" [value]="fila.item.observaciones" (input)="cambiarItem(fila.indice, 'observaciones', $any($event.target).value)" />
+                    </td>
+                    <td hlmTd data-label="">
+                      <button hlmBtn type="button" size="icon-sm" variant="ghost" class="text-muted-foreground hover:text-destructive" [attr.aria-label]="'Quitar ' + fila.item.etiqueta" title="Quitar" (click)="quitar(fila.indice)">✕</button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr hlmTr>
+                    <td hlmTd colspan="7" class="py-6 text-center text-muted-foreground">Ningún equipo coincide con el filtro.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      } @else {
+        <p class="px-5 py-10 text-center text-sm text-muted-foreground">Busca arriba y agrega los equipos {{ tipoCompra() === 'ALQUILER' ? 'de este alquiler' : 'de esta compra' }}.</p>
+      }
+    </section>
+
+    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+      <a hlmBtn variant="outline" [routerLink]="id() ? ['/operaciones/compras', id()] : '/operaciones/compras'" (click)="volver($event)">Cancelar</a>
       <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : id() ? 'Guardar cambios' : 'Registrar compra' }}</button>
     </div>
   </form>

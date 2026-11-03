@@ -1,11 +1,13 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, Location } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { navegacion } from '../../nucleo/conservar-listados';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_COMPRAS, simboloMoneda } from './compras';
@@ -17,6 +19,7 @@ interface ItemCompra {
   equipoId: number;
   etiqueta: string;
   descripcion: string | null;
+  numeroSerie: string | null;
   modeloId: number | null;
   empresaId: number | null;
   precioCompraSoles: number | null;
@@ -44,7 +47,7 @@ export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
 /** Alta y edición de una compra o alquiler (create/edit de v1), con sus equipos, montos y documentos. */
 @Component({
   selector: 'nx-compra-formulario',
-  imports: [SelectorBuscable, DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports],
   templateUrl: './compra-formulario.html',
 })
 export class CompraFormulario implements OnInit {
@@ -53,7 +56,14 @@ export class CompraFormulario implements OnInit {
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   protected readonly simbolo = simboloMoneda;
+  protected readonly tipos = [
+    { valor: 'COMPRA', nombre: 'Compra' },
+    { valor: 'ALQUILER', nombre: 'Alquiler' },
+  ];
+  /** De dónde se llegó al formulario: si fue del detalle de la compra, volver lo deja ahí (con el botón Atrás) */
+  private readonly desde = navegacion.desde.split(/[?#]/)[0];
 
   numeroDocumento = '';
   fechaCompra = new Date().toISOString().slice(0, 10);
@@ -72,6 +82,19 @@ export class CompraFormulario implements OnInit {
   readonly empresas = signal<{ id: number; nombre: string }[]>([]);
   readonly tiposCambio = signal<{ id: number; fecha: string; etiqueta: string }[]>([]);
   readonly encontrados = signal<EquipoComprable[]>([]);
+  readonly textoBusqueda = signal('');
+
+  /** "Aplicar a todos": lo que se llene se pone en todos los equipos (o en los filtrados) */
+  masivo = { empresaId: null as number | null, precio: null as number | null, garantiaMeses: null as number | null };
+  /** Filtro de los equipos ya agregados (con muchos equipos) */
+  readonly filtroItems = signal('');
+  /** Los equipos que se ven, con su posición en la lista (los cambios y los errores van por posición) */
+  readonly itemsFiltrados = computed(() => {
+    const texto = this.filtroItems().trim().toLowerCase();
+    return this.items()
+      .map((item, indice) => ({ item, indice }))
+      .filter(({ item }) => !texto || [item.etiqueta, item.descripcion, item.numeroSerie, item.observaciones].some((valor) => valor?.toLowerCase().includes(texto)));
+  });
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   nuevoTc = { fecha: new Date().toISOString().slice(0, 10), compra: null as number | null, venta: null as number | null };
@@ -103,7 +126,12 @@ export class CompraFormulario implements OnInit {
       numeroDocumento: string; fechaCompra: string; proveedor: string; proveedorContacto: string | null; proveedorTelefono: string | null;
       tipoCompra: string; moneda: string; subtotal: number | null; igv: number | null; tipoCambioId: number | null; condicionesGarantia: string | null;
       documentos: string[];
-      items: (Omit<ItemCompra, 'descripcion' | 'modeloId' | 'observaciones' | 'etiqueta'> & { etiqueta: string | null; equipo: string | null; observaciones: string | null })[];
+      items: (Omit<ItemCompra, 'descripcion' | 'modeloId' | 'observaciones' | 'etiqueta' | 'numeroSerie'> & {
+        etiqueta: string | null;
+        equipo: string | null;
+        numeroSerie: string | null;
+        observaciones: string | null;
+      })[];
     }>(`${API_COMPRAS}/${this.id()}`);
     this.numeroDocumento = c.numeroDocumento;
     this.fechaCompra = c.fechaCompra;
@@ -117,10 +145,13 @@ export class CompraFormulario implements OnInit {
     this.tipoCambioId = c.tipoCambioId;
     this.condicionesGarantia = c.condicionesGarantia ?? '';
     this.documentos.set(c.documentos.length > 0 ? c.documentos : ['']);
-    this.items.set(c.items.map((i) => ({ ...i, etiqueta: i.etiqueta ?? '—', descripcion: i.equipo, modeloId: null, observaciones: i.observaciones ?? '' })));
+    this.items.set(
+      c.items.map((i) => ({ ...i, etiqueta: i.etiqueta ?? '—', descripcion: i.equipo, numeroSerie: i.numeroSerie ?? null, modeloId: null, observaciones: i.observaciones ?? '' })),
+    );
   }
 
   buscarEquipos(texto: string): void {
+    this.textoBusqueda.set(texto);
     clearTimeout(this.espera);
     if (texto.trim().length < 2) {
       this.encontrados.set([]);
@@ -142,6 +173,7 @@ export class CompraFormulario implements OnInit {
         equipoId: equipo.id,
         etiqueta: equipo.etiqueta,
         descripcion: equipo.descripcion,
+        numeroSerie: equipo.numeroSerie,
         modeloId: equipo.modeloId,
         empresaId: plantilla?.empresaId ?? equipo.empresaId,
         precioCompraSoles: plantilla?.precioCompraSoles ?? null,
@@ -157,6 +189,42 @@ export class CompraFormulario implements OnInit {
 
   cambiarItem<K extends keyof ItemCompra>(indice: number, campo: K, valor: ItemCompra[K]): void {
     this.items.update((items) => items.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)));
+  }
+
+  hayMasivo(): boolean {
+    return this.masivo.empresaId !== null || this.masivo.precio !== null || this.masivo.garantiaMeses !== null;
+  }
+
+  aplicarATodos(): void {
+    const { empresaId, precio, garantiaMeses } = this.masivo;
+    const destino = new Set(this.itemsFiltrados().map((fila) => fila.indice));
+    const campo = this.campo();
+    this.items.update((items) =>
+      items.map((item, indice) =>
+        destino.has(indice)
+          ? {
+              ...item,
+              ...(empresaId !== null ? { empresaId } : {}),
+              ...(precio !== null ? { [campo]: precio } : {}),
+              ...(garantiaMeses !== null ? { garantiaMeses } : {}),
+            }
+          : item,
+      ),
+    );
+    avisos.exito(`Se aplicó a ${destino.size} ${destino.size === 1 ? 'equipo' : 'equipos'}.`);
+    this.masivo = { empresaId: null, precio: null, garantiaMeses: null };
+  }
+
+  /** Al editar, si se llegó desde el detalle de la compra, se vuelve a él con el Atrás (no al listado) */
+  private vinoDelDetalle(): boolean {
+    return !!this.id() && this.desde === `/operaciones/compras/${this.id()}`;
+  }
+
+  volver(evento: Event): void {
+    if (this.vinoDelDetalle()) {
+      evento.preventDefault();
+      this.location.back();
+    }
   }
 
   quitar(indice: number): void {
@@ -199,13 +267,18 @@ export class CompraFormulario implements OnInit {
       tipoCambioId: this.moneda() === 'USD' ? this.tipoCambioId : null,
       condicionesGarantia: this.condicionesGarantia,
       documentos: this.documentos(),
-      items: this.items().map(({ etiqueta: _e, descripcion: _d, modeloId: _m, ...item }) => item),
+      items: this.items().map(({ etiqueta: _e, descripcion: _d, numeroSerie: _s, modeloId: _m, ...item }) => item),
     };
     try {
       if (this.id()) {
         await this.http.put(`${API_COMPRAS}/${this.id()}`, datos);
         avisos.exito('Compra actualizada.');
-        this.router.navigate(['/operaciones/compras', this.id()]);
+        // De vuelta al detalle sin dejar el formulario en el historial (el detalle se vuelve a cargar)
+        if (this.vinoDelDetalle()) {
+          this.location.back();
+        } else {
+          this.router.navigate(['/operaciones/compras', this.id()], { replaceUrl: true });
+        }
       } else {
         const { id } = await this.http.post<{ id: number }>(API_COMPRAS, datos);
         avisos.exito('Compra registrada.');

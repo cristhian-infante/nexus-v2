@@ -67,9 +67,15 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
     } @else if (compra(); as c) {
       <div class="mt-2 flex flex-col gap-6">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h1 class="text-2xl font-bold tracking-tight">{{ c.tipoCompra === 'ALQUILER' ? 'Alquiler' : 'Compra' }} {{ c.numeroDocumento }}</h1>
-            <p class="text-muted-foreground">{{ c.fechaCompra | date: 'dd/MM/yyyy' }} · registrada por {{ c.creadoPor ?? '—' }}</p>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="font-mono text-2xl font-bold tracking-tight">{{ c.numeroDocumento }}</h1>
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                [class]="c.tipoCompra === 'ALQUILER' ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'">
+                {{ c.tipoCompra === 'ALQUILER' ? 'Alquiler' : 'Compra' }}
+              </span>
+            </div>
+            <p class="mt-1 text-sm text-muted-foreground">{{ c.fechaCompra | date: 'dd/MM/yyyy' }} · registrada por {{ c.creadoPor ?? '—' }}</p>
           </div>
           @if (sesion.puede('operaciones.compras.editar')) {
             <a hlmBtn variant="outline" [routerLink]="['/operaciones/compras', c.id, 'editar']">Editar</a>
@@ -112,7 +118,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
-                <th hlmTh>Equipo</th><th hlmTh>Empresa</th>
+                <th hlmTh>Equipo</th><th hlmTh>Serie</th><th hlmTh>Empresa</th>
                 @for (col of columnas(); track col.campo) {
                   <th hlmTh class="text-right">{{ col.nombre }}</th>
                 }
@@ -126,8 +132,9 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
                     @if (i.etiqueta) {
                       <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
                     }
-                    <div class="text-xs text-muted-foreground">{{ i.equipo }} · {{ i.numeroSerie ?? 'sin serie' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ i.equipo ?? '—' }}</div>
                   </td>
+                  <td hlmTd class="font-mono text-sm">{{ i.numeroSerie ?? '—' }}</td>
                   <td hlmTd>{{ i.empresa ?? '—' }}</td>
                   @for (col of columnas(); track col.campo) {
                     <td hlmTd class="text-right tabular-nums">{{ i[col.campo] === null ? '—' : ($any(i[col.campo]) | number: '1.2-2') }}</td>
@@ -137,7 +144,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
                 </tr>
               } @empty {
                 <tr hlmTr>
-                  <td hlmTd [attr.colspan]="columnas().length + 4" class="py-8 text-center text-muted-foreground">
+                  <td hlmTd [attr.colspan]="columnas().length + 5" class="py-8 text-center text-muted-foreground">
                     {{ busqueda() ? 'Ningún equipo coincide con la búsqueda.' : 'La compra no tiene equipos.' }}
                   </td>
                 </tr>
