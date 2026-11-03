@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideAlarmClock, lucideCircleCheckBig, lucideInbox, lucideMessageSquare, lucidePlus, lucideUserCheck, lucideUserX } from '@ng-icons/lucide';
@@ -31,6 +31,15 @@ interface TarjetaBandeja {
 
 /** Cada cuánto se actualiza la bandeja (en v1 llegaba en vivo por Reverb) */
 const ACTUALIZAR_CADA_MS = 60_000;
+
+/** Bandejas a las que se puede llegar con ?bandeja= (los conteos del Dashboard): vista y estados de su tarjeta */
+const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
+  activos: { vista: null, estados: ['activos'] },
+  asignados: { vista: 'asignados', estados: ['activos'] },
+  sin_asignar: { vista: 'sin_asignar', estados: [] },
+  vencidos: { vista: 'vencidos', estados: [] },
+  por_confirmar: { vista: 'reportados', estados: ['resuelto'] },
+};
 
 /**
  * Bandeja de tickets (Index de v1). TI (ver-todos) ve todos con sus bandejas de atención; el resto,
@@ -208,6 +217,8 @@ const ACTUALIZAR_CADA_MS = 60_000;
   `,
 })
 export class Tickets implements OnInit, OnDestroy {
+  /** ?bandeja=asignados (desde el Dashboard): abre con esa tarjeta elegida */
+  readonly bandeja = input<string | undefined>(undefined);
   private readonly http = inject(ApiService);
 
   readonly esTi = signal(false);
@@ -314,6 +325,11 @@ export class Tickets implements OnInit, OnDestroy {
   private readonly recargar = agrupar(() => this.listado.cargar().catch(() => undefined));
 
   ngOnInit(): void {
+    const bandeja = BANDEJAS[this.bandeja() ?? ''];
+    if (bandeja) {
+      this.vista.set(bandeja.vista);
+      this.estados.set([...bandeja.estados]);
+    }
     this.dejarDeEscuchar = this.tiempoReal.escuchar((evento) => {
       if (evento.tipo !== 'ticket') {
         return;

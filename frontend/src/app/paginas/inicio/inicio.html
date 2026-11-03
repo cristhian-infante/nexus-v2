@@ -171,10 +171,22 @@
           <a routerLink="/soporte/tickets" class="flex items-center gap-1 text-sm text-primary hover:underline">Ver tickets <ng-icon name="lucideArrowRight" size="14" /></a>
         </div>
         <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div class="rounded-lg bg-muted/50 p-3"><dt class="text-xs text-muted-foreground">Abiertos</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.abiertos }}</dd></div>
-          <div class="rounded-lg bg-muted/50 p-3"><dt class="text-xs text-muted-foreground">Asignados a mí</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.misAsignados }}</dd></div>
-          <div class="rounded-lg bg-muted/50 p-3"><dt class="text-xs text-muted-foreground">Sin asignar</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.sinAsignar }}</dd></div>
-          <div class="rounded-lg p-3" [class]="s.vencidos > 0 ? 'bg-red-50 dark:bg-red-950/40' : 'bg-muted/50'">
+          <!-- Cada conteo abre Tickets con su bandeja elegida -->
+          <a routerLink="/soporte/tickets" [queryParams]="{ bandeja: 'activos' }" class="block rounded-lg bg-muted/50 p-3 transition hover:bg-muted hover:ring-1 hover:ring-primary/30">
+            <dt class="text-xs text-muted-foreground">Abiertos</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.abiertos }}</dd>
+          </a>
+          <a routerLink="/soporte/tickets" [queryParams]="{ bandeja: 'asignados' }" class="block rounded-lg bg-muted/50 p-3 transition hover:bg-muted hover:ring-1 hover:ring-primary/30">
+            <dt class="text-xs text-muted-foreground">Asignados a mí</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.misAsignados }}</dd>
+          </a>
+          <a routerLink="/soporte/tickets" [queryParams]="{ bandeja: 'sin_asignar' }" class="block rounded-lg bg-muted/50 p-3 transition hover:bg-muted hover:ring-1 hover:ring-primary/30">
+            <dt class="text-xs text-muted-foreground">Sin asignar</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.sinAsignar }}</dd>
+          </a>
+          <a
+            routerLink="/soporte/tickets"
+            [queryParams]="{ bandeja: 'vencidos' }"
+            class="block rounded-lg p-3 transition hover:ring-1 hover:ring-primary/30"
+            [class]="s.vencidos > 0 ? 'bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60' : 'bg-muted/50 hover:bg-muted'"
+          >
             <dt class="flex items-center gap-1 text-xs" [class]="s.vencidos > 0 ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'">
               @if (s.vencidos > 0) {
                 <ng-icon name="lucideTriangleAlert" size="12" />
@@ -182,7 +194,7 @@
               Vencidos
             </dt>
             <dd class="mt-1 text-2xl font-bold tabular-nums" [class]="s.vencidos > 0 ? 'text-red-700 dark:text-red-300' : ''">{{ s.vencidos }}</dd>
-          </div>
+          </a>
           <div class="rounded-lg bg-muted/50 p-3"><dt class="text-xs text-muted-foreground">Creados hoy</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.creadosHoy }}</dd></div>
           <div class="rounded-lg bg-muted/50 p-3"><dt class="text-xs text-muted-foreground">Resueltos (7 días)</dt><dd class="mt-1 text-2xl font-bold tabular-nums">{{ s.resueltosSemana }}</dd></div>
         </dl>

@@ -33,8 +33,23 @@ const API = '/api/inventario/actas/todas';
       </div>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <!-- Cada tarjeta filtra la tabla por su estado; tocarla otra vez (o "Total") quita el filtro -->
         @for (tarjeta of tarjetas; track tarjeta.clave) {
-          <nx-indicador [valor]="conteos()?.[tarjeta.clave]" [etiqueta]="tarjeta.nombre" [icono]="tarjeta.icono" [tono]="tarjeta.tono" />
+          <button
+            type="button"
+            class="rounded-xl text-left"
+            [attr.aria-pressed]="tarjeta.estado !== '' && estado() === tarjeta.estado"
+            [title]="tarjeta.estado ? 'Ver solo las ' + tarjeta.nombre.toLowerCase() : 'Ver todas'"
+            (click)="filtrarEstado(tarjeta.estado !== '' && estado() !== tarjeta.estado ? tarjeta.estado : '')"
+          >
+            <nx-indicador
+              [valor]="conteos()?.[tarjeta.clave]"
+              [etiqueta]="tarjeta.nombre"
+              [icono]="tarjeta.icono"
+              [tono]="tarjeta.tono"
+              [activo]="tarjeta.estado !== '' && estado() === tarjeta.estado"
+            />
+          </button>
         }
       </div>
 
@@ -135,11 +150,11 @@ export class TodasActas implements OnInit {
   protected readonly estados = ESTADOS_ACTA;
   protected readonly listaTipos = Object.entries(TIPOS_ACTA);
   protected readonly listaEstados = Object.entries(ESTADOS_ACTA);
-  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; icono: string; tono: TonoIndicador }[] = [
-    { clave: 'pendientes', nombre: 'Pendientes', icono: 'lucideClock', tono: 'aviso' },
-    { clave: 'aprobadas', nombre: 'Aprobadas', icono: 'lucideCircleCheck', tono: 'exito' },
-    { clave: 'rechazadas', nombre: 'Rechazadas', icono: 'lucideCircleX', tono: 'peligro' },
-    { clave: 'total', nombre: 'Total', icono: 'lucideFiles', tono: 'neutro' },
+  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; icono: string; tono: TonoIndicador; estado: EstadoActa | '' }[] = [
+    { clave: 'pendientes', nombre: 'Pendientes', icono: 'lucideClock', tono: 'aviso', estado: 'PENDIENTE' },
+    { clave: 'aprobadas', nombre: 'Aprobadas', icono: 'lucideCircleCheck', tono: 'exito', estado: 'APROBADO' },
+    { clave: 'rechazadas', nombre: 'Rechazadas', icono: 'lucideCircleX', tono: 'peligro', estado: 'RECHAZADO' },
+    { clave: 'total', nombre: 'Total', icono: 'lucideFiles', tono: 'neutro', estado: '' },
   ];
 
   readonly tipo = signal<TipoActa | ''>('');
