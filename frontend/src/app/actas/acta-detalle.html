@@ -34,6 +34,9 @@
             <ng-icon name="lucideBan" />Anular venta
           </button>
         }
+        @if (puedeEditar()) {
+          <button hlmBtn variant="outline" (click)="abrir('editar')"><ng-icon name="lucidePencil" />Editar acta</button>
+        }
         @if (puedeRegenerar()) {
           <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')"><ng-icon name="lucideRefreshCw" />Regenerar acta</button>
         }
@@ -487,15 +490,23 @@
     </hlm-dialog-content>
   </hlm-dialog>
 
-  <!-- Regenerar -->
-  <hlm-dialog [state]="dialogo() === 'regenerar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+  <!-- Regenerar (acta rechazada: nueva versión) o editar (acta pendiente: la misma, con sus fotos) -->
+  <hlm-dialog [state]="dialogo() === 'regenerar' || dialogo() === 'editar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-      <form class="space-y-4" (ngSubmit)="regenerar()">
+      <form class="space-y-4" (ngSubmit)="dialogo() === 'editar' ? editar() : regenerar()">
         <hlm-dialog-header>
-          <h3 hlmDialogTitle>Regenerar acta</h3>
-          <p hlmDialogDescription>
-            Corrige los datos del acta <strong>{{ a.codigo }}</strong> y genera una nueva versión para que el beneficiario la vuelva a aprobar.
-          </p>
+          @if (dialogo() === 'editar') {
+            <h3 hlmDialogTitle>Editar acta</h3>
+            <p hlmDialogDescription>
+              El acta <strong>{{ a.codigo }}</strong> aún no se firma: corrige sus datos y sus fotos. También se actualizan los datos del equipo y
+              del beneficiario, y sigue pendiente de firma.
+            </p>
+          } @else {
+            <h3 hlmDialogTitle>Regenerar acta</h3>
+            <p hlmDialogDescription>
+              Corrige los datos del acta <strong>{{ a.codigo }}</strong> y genera una nueva versión para que el beneficiario la vuelva a aprobar.
+            </p>
+          }
         </hlm-dialog-header>
 
         @if (a.motivoRechazo) {
@@ -579,15 +590,46 @@
           </div>
         }
 
+        @if (dialogo() === 'editar') {
+          <div class="space-y-2">
+            <span hlmLabel>Evidencias fotográficas</span>
+            @if (a.evidencias.length > 0) {
+              <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                @for (ev of a.evidencias; track ev.id) {
+                  <div class="relative aspect-square overflow-hidden rounded-md border bg-muted" [class.opacity-40]="fotosQuitadas().includes(ev.id)">
+                    <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
+                    <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-[10px] font-medium text-white">
+                      {{ categorias[ev.categoria] ?? ev.categoria }}
+                    </span>
+                    <button
+                      type="button"
+                      class="absolute top-1 right-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-black/80"
+                      [disabled]="guardando()"
+                      (click)="alternarQuitada(ev.id)"
+                    >
+                      {{ fotosQuitadas().includes(ev.id) ? 'Deshacer' : 'Quitar' }}
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+            <nx-fotos-con-categoria [(fotos)]="fotosNuevas" [existentes]="a.evidencias.length - fotosQuitadas().length" [errorServidor]="errores()['archivo']" />
+          </div>
+        }
+
         @if (errores()['general']) {
           <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
         }
 
         <hlm-dialog-footer>
           <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-          <button hlmBtn type="submit" class="bg-amber-600 text-white hover:bg-amber-700" [disabled]="guardando()">
-            {{ guardando() ? 'Regenerando...' : 'Regenerar y enviar' }}
-          </button>
+          @if (dialogo() === 'editar') {
+            <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar cambios' }}</button>
+          } @else {
+            <button hlmBtn type="submit" class="bg-amber-600 text-white hover:bg-amber-700" [disabled]="guardando()">
+              {{ guardando() ? 'Regenerando...' : 'Regenerar y enviar' }}
+            </button>
+          }
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>

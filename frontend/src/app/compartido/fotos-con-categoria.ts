@@ -1,4 +1,4 @@
-import { Component, OnDestroy, input, model } from '@angular/core';
+import { Component, OnDestroy, computed, input, model } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { SelectorBuscable } from './selector-buscable';
 
@@ -42,7 +42,7 @@ export function agregarFotos(datos: FormData, fotos: FotoElegida[]): void {
     <div class="space-y-3">
       <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
         <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="hidden" (change)="agregar($any($event.target))" />
-        + Agregar fotos <span class="text-muted-foreground">({{ fotos().length }}/{{ maximo }})</span>
+        + Agregar fotos <span class="text-muted-foreground">({{ fotos().length }}/{{ maximo() }})</span>
       </label>
       @if (error) {
         <p class="text-sm text-destructive">{{ error }}</p>
@@ -72,9 +72,11 @@ export function agregarFotos(datos: FormData, fotos: FotoElegida[]): void {
 export class FotosConCategoria implements OnDestroy {
   readonly fotos = model<FotoElegida[]>([]);
   readonly errorServidor = input<string | undefined>(undefined);
+  /** Fotos que ya tiene el acta (al editarla): cuentan para el máximo */
+  readonly existentes = input(0);
 
   protected readonly categorias = Object.entries(CATEGORIAS_FOTO);
-  protected readonly maximo = MAXIMO_FOTOS;
+  protected readonly maximo = computed(() => Math.max(0, MAXIMO_FOTOS - this.existentes()));
   protected error = '';
 
   agregar(entrada: HTMLInputElement): void {
@@ -85,8 +87,8 @@ export class FotosConCategoria implements OnDestroy {
       this.error = `${invalida.name}: debe ser JPG, PNG, WEBP o HEIC de hasta ${MAXIMO_MB} MB.`;
       return;
     }
-    if (this.fotos().length + nuevas.length > MAXIMO_FOTOS) {
-      this.error = `Puedes subir como máximo ${MAXIMO_FOTOS} fotos.`;
+    if (this.fotos().length + nuevas.length > this.maximo()) {
+      this.error = `El acta puede tener como máximo ${MAXIMO_FOTOS} fotos.`;
       return;
     }
     this.error = '';

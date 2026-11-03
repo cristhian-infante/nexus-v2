@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucidePencil, lucideTriangleAlert } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -56,7 +56,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
     Paginacion,
     OrdenColumna,
   ],
-  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucidePencil, lucideTriangleAlert })],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {
@@ -70,6 +70,8 @@ export class CalidadDatos implements OnInit {
   /** Generar actas y subir las firmadas: quien puede asignar */
   readonly puedeRegularizar = computed(() => this.sesion.puede('inventario.asignaciones.asignar'));
   readonly puedeVerActas = computed(() => this.sesion.puede('inventario.actas.ver-todas'));
+  /** Un acta generada que aún no se firma se puede corregir y completar con fotos */
+  readonly puedeEditarActas = computed(() => this.sesion.puede('inventario.actas.regenerar'));
 
   readonly datos = signal<ResumenCalidad | null>(null);
   readonly sinActa = new ListadoServidor<SinActaFirmada>((busqueda, pagina, orden) =>

@@ -14,13 +14,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.actas.ActaConsultas.Conteos;
 import pe.osf.nexus.actas.ActaConsultas.Detalle;
 import pe.osf.nexus.actas.ActaConsultas.FilaActa;
@@ -31,6 +34,7 @@ import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.evidencias.Evidencias;
 
 /**
  * Actas de entrega, devolución y venta. "Mis actas" no pide permiso (cada uno ve las suyas, como
@@ -46,6 +50,7 @@ public class ActaController {
     private final JdbcTemplate bd;
     private final ActaPdf pdf;
     private final ArchivosPrivados archivosPrivados;
+    private final Evidencias evidencias;
 
     public record Aprobacion(String firma, String observaciones) {
     }
@@ -127,6 +132,35 @@ public class ActaController {
         actas.rechazar(id, rechazo.motivo());
 
         return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Corrige un acta de entrega o devolución que aún no se firma (sigue siendo la misma acta). */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Detalle editar(@PathVariable long id, @RequestBody Correccion correccion, Authentication autenticacion) {
+        actas.editarPendiente(id, correccion);
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Agrega una foto a un acta que aún no se firma. */
+    @PostMapping(value = "/{id}/evidencias", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Map<String, Long> agregarFoto(@PathVariable long id, @RequestParam("archivo") MultipartFile archivo,
+                                         @RequestParam(required = false) String categoria, @RequestParam(required = false) String notas) {
+        actas.editable(id);
+
+        return Map.of("id", evidencias.subirAActa(id, archivo, categoria, notas));
+    }
+
+    /** Quita una foto de un acta que aún no se firma. */
+    @DeleteMapping("/{id}/evidencias/{evidenciaId}")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public ResponseEntity<Void> quitarFoto(@PathVariable long id, @PathVariable long evidenciaId) {
+        actas.editable(id);
+        evidencias.eliminarDeActa(id, evidenciaId);
+
+        return ResponseEntity.noContent().build();
     }
 
     /** Nueva versión de un acta rechazada; devuelve el id del acta nueva. */

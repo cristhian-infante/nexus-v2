@@ -181,6 +181,11 @@
                               @if (puedeVerActas() && fila.actaId) {
                                 <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', fila.actaId]"><ng-icon name="lucideEye" />Ver acta</a>
                               }
+                              @if (puedeEditarActas() && fila.actaId && fila.acta === 'PENDIENTE') {
+                                <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', fila.actaId]" [queryParams]="{ editar: 1 }">
+                                  <ng-icon name="lucidePencil" />Editar acta (agregar fotos)
+                                </a>
+                              }
                             </hlm-dropdown-menu>
                           </ng-template>
                         }

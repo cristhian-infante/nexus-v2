@@ -363,7 +363,7 @@ public class Actas {
                 """, motivo, usuario, usuario, actaId);
     }
 
-    /** Cambios que se pueden corregir al regenerar un acta rechazada. */
+    /** Cambios que se pueden corregir al regenerar un acta rechazada o al editar una pendiente. */
     public record Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
                              List<String> accesorios) {
     }
@@ -401,6 +401,62 @@ public class Actas {
         bd.update("UPDATE actas SET acta_anterior_id = ?, version = ? WHERE id = ?", actaId, ((Number) anterior.get("version")).intValue() + 1, nueva);
 
         return nueva;
+    }
+
+    /**
+     * Corrige un acta de entrega o devolución que el beneficiario aún no firma: sus datos (los de
+     * {@link Correccion}; los null quedan como estaban) y vuelve a tomar los datos del equipo y la persona.
+     * Sigue siendo la misma acta (mismo código y versión): nadie la ha firmado todavía.
+     */
+    @Transactional
+    public void editarPendiente(long actaId, Correccion cambios) {
+        var acta = editable(actaId);
+        Long usuario = UsuarioActual.id();
+        if (cambios.observacionesAdmin() != null) {
+            String observaciones = cambios.observacionesAdmin().trim();
+            if (observaciones.length() > 1000) {
+                throw new ErrorDeValidacion("observacionesAdmin", "Las observaciones no deben ser mayores que 1000 caracteres.");
+            }
+            bd.update("UPDATE actas SET observaciones_admin = ? WHERE id = ?", observaciones.isEmpty() ? null : observaciones, actaId);
+        }
+
+        if (ENTREGA.equals(acta.tipo()) && cambios.checklist() != null) {
+            var checklist = SnapshotActa.checklistPorDefecto();
+            cambios.checklist().forEach((clave, valor) -> checklist.put(clave, Boolean.TRUE.equals(valor)));
+            bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", json.writeValueAsString(checklist), actaId);
+        }
+        if (DEVOLUCION.equals(acta.tipo())) {
+            if (cambios.motivoDevolucion() != null && !cambios.motivoDevolucion().isBlank()) {
+                bd.update("UPDATE actas SET motivo_devolucion = ? WHERE id = ?", cambios.motivoDevolucion().trim(), actaId);
+            }
+            if (cambios.estadoFisico() != null && !cambios.estadoFisico().isBlank()) {
+                bd.update("UPDATE actas SET estado_fisico_equipo = ? WHERE id = ?", cambios.estadoFisico().trim(), actaId);
+            }
+            if (cambios.accesorios() != null) {
+                bd.update("UPDATE actas SET accesorios_devueltos = CAST(? AS json) WHERE id = ?",
+                        json.writeValueAsString(cambios.accesorios().stream().map(String::trim).filter(a -> !a.isEmpty()).toList()), actaId);
+            }
+        }
+
+        bd.update("""
+                UPDATE actas SET snapshot_datos = CAST(? AS json), actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?
+                """, json.writeValueAsString(snapshots.construir(acta.asignacionId())), usuario, actaId);
+    }
+
+    /**
+     * Un acta que TI todavía puede corregir: pendiente de firma y de entrega o devolución (la venta tiene
+     * su propio cronograma y se anula, no se edita).
+     */
+    public ActaResumida editable(long actaId) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se puede editar un acta que aún no se firma.");
+        }
+        if (VENTA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Un acta de venta no se edita: anúlala y registra la venta de nuevo.");
+        }
+
+        return acta;
     }
 
     // ── Consultas de apoyo ─────────────────────────────────────────────────────

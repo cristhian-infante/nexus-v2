@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBan, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX } from '@ng-icons/lucide';
+import { lucideBan, lucidePencil, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -31,8 +31,9 @@ import {
 } from './actas.modelo';
 import { FirmaCanvas } from './firma-canvas';
 import { SelectorBuscable } from '../compartido/selector-buscable';
+import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'anular';
+type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular';
 
 interface Dato {
   etiqueta: string;
@@ -64,13 +65,15 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [SelectorBuscable, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
-  providers: [provideIcons({ lucideBan, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX })],
+  imports: [SelectorBuscable, FotosConCategoria, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  providers: [provideIcons({ lucideBan, lucidePencil, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX })],
   templateUrl: './acta-detalle.html',
 })
 export class ActaDetalle {
   /** De la ruta /inventario/actas/:id */
   readonly id = input.required<string>();
+  /** ?editar=1 (desde Calidad de datos): abre enseguida el editor si el acta todavía se puede editar */
+  readonly abrirEditor = input<string | undefined>(undefined, { alias: 'editar' });
 
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
@@ -106,6 +109,10 @@ export class ActaDetalle {
   estadoFisico = 'BUENO';
   accesorios = '';
 
+  /** Al editar un acta pendiente: fotos nuevas y las existentes que se quitarán al guardar */
+  readonly fotosNuevas = signal<FotoElegida[]>([]);
+  readonly fotosQuitadas = signal<number[]>([]);
+
   readonly ampliada = signal<{ id: number; categoria: string; notas: string | null } | null>(null);
 
   // ── Permisos y acciones visibles
@@ -113,6 +120,11 @@ export class ActaDetalle {
   readonly puedeRegenerar = computed(() => {
     const acta = this.acta();
     return acta?.estado === 'RECHAZADO' && acta.tipo !== 'VENTA' && this.sesion.puede('inventario.actas.regenerar');
+  });
+  /** Mientras nadie la firme, TI corrige el acta (datos y fotos) sin generar otra versión */
+  readonly puedeEditar = computed(() => {
+    const acta = this.acta();
+    return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && this.sesion.puede('inventario.actas.regenerar');
   });
   readonly puedeAnularVenta = computed(() => {
     const acta = this.acta();
@@ -294,7 +306,9 @@ export class ActaDetalle {
     this.observaciones = '';
     this.motivo = '';
 
-    if (dialogo === 'regenerar') {
+    if (dialogo === 'regenerar' || dialogo === 'editar') {
+      this.fotosNuevas.set([]);
+      this.fotosQuitadas.set([]);
       const checklist = acta.checklist ?? {};
       this.checklistEditado.set(Object.fromEntries(CLAVES_CHECKLIST.map((clave) => [clave, !!checklist[clave]])) as Checklist);
       this.observacionesAdmin = acta.observacionesAdmin ?? '';
@@ -340,10 +354,9 @@ export class ActaDetalle {
     });
   }
 
-  async regenerar(): Promise<void> {
-    const acta = this.acta()!;
-    const esEntrega = acta.tipo === 'ENTREGA';
-    const cuerpo = esEntrega
+  /** Lo corregido en el diálogo de regenerar o editar, como lo espera la API */
+  private correccion(): Record<string, unknown> {
+    return this.acta()!.tipo === 'ENTREGA'
       ? { checklist: this.checklistEditado(), observacionesAdmin: this.observacionesAdmin.trim() }
       : {
           observacionesAdmin: this.observacionesAdmin.trim(),
@@ -354,11 +367,44 @@ export class ActaDetalle {
             .map((accesorio) => accesorio.trim())
             .filter(Boolean),
         };
+  }
+
+  async regenerar(): Promise<void> {
+    const acta = this.acta()!;
+    const cuerpo = this.correccion();
 
     await this.enviar(async () => {
       const { id } = await this.http.post<{ id: number }>(`${API}/${acta.id}/regenerar`, cuerpo);
       avisos.exito('Se generó una nueva versión del acta.');
       this.router.navigate(['/inventario/actas', id]);
+    });
+  }
+
+  alternarQuitada(evidenciaId: number): void {
+    this.fotosQuitadas.update((ids) => (ids.includes(evidenciaId) ? ids.filter((id) => id !== evidenciaId) : [...ids, evidenciaId]));
+  }
+
+  /** Guarda los datos corregidos, quita las fotos marcadas y sube las nuevas; el acta sigue pendiente de firma */
+  async editar(): Promise<void> {
+    const acta = this.acta()!;
+    const cuerpo = this.correccion();
+
+    await this.enviar(async () => {
+      await this.http.put<DetalleActa>(`${API}/${acta.id}`, cuerpo);
+      for (const id of this.fotosQuitadas()) {
+        await this.http.delete(`${API}/${acta.id}/evidencias/${id}`);
+      }
+      for (const foto of this.fotosNuevas()) {
+        const datos = new FormData();
+        datos.append('archivo', foto.archivo);
+        datos.append('categoria', foto.categoria);
+        datos.append('notas', foto.nota);
+        await this.http.post(`${API}/${acta.id}/evidencias`, datos);
+      }
+      this.acta.set(await this.http.get<DetalleActa>(`${API}/${acta.id}`));
+      this.fotosNuevas.set([]);
+      this.fotosQuitadas.set([]);
+      avisos.exito('Acta actualizada. Sigue pendiente de firma.');
     });
   }
 
@@ -384,6 +430,9 @@ export class ActaDetalle {
     this.dialogo.set(null);
     try {
       this.acta.set(await this.http.get<DetalleActa>(`${API}/${encodeURIComponent(id)}`));
+      if (this.abrirEditor() === '1' && this.puedeEditar()) {
+        this.abrir('editar');
+      }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.estado === 404) {

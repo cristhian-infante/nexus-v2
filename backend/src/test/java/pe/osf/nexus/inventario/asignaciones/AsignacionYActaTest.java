@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -129,6 +130,44 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType(MediaType.APPLICATION_PDF));
         mvc.perform(get("/api/inventario/actas/" + acta + "/pdf").header("Authorization", tokenAna)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unActaPendienteSeCorrigeYSeLeAgreganOQuitanFotosHastaQueSeFirma() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFCMP0001'", Long.class);
+        String api = "/api/inventario/actas/" + acta;
+
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observacionesAdmin\":\"Se entrega con mochila\",\"checklist\":{\"siga\":true}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("OSFCMP0001"))
+                .andExpect(jsonPath("$.observacionesAdmin").value("Se entrega con mochila"));
+        assertThat(bd.queryForObject("SELECT checklist_configuracion->>'siga' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("true");
+
+        mvc.perform(multipart(api + "/evidencias").file(new MockMultipartFile("archivo", "frente.png", "image/png", PNG))
+                        .param("categoria", "FRONTAL").header("Authorization", ti))
+                .andExpect(status().isOk());
+        long foto = bd.queryForObject("SELECT id FROM evidencias WHERE acta_id = ? AND deleted_at IS NULL", Long.class, acta);
+        assertThat(bd.queryForObject("SELECT tipo_evento FROM evidencias WHERE id = ?", String.class, foto)).isEqualTo("ENTREGA");
+        mvc.perform(multipart(api + "/evidencias").file(new MockMultipartFile("archivo", "nota.txt", "text/plain", "hola".getBytes()))
+                        .header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(delete(api + "/evidencias/" + foto).header("Authorization", ti)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE acta_id = ? AND deleted_at IS NULL", Integer.class, acta)).isZero();
+
+        // Sin permiso no se edita; y una vez firmada, ya no se toca
+        mvc.perform(put(api).header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(api + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"observacionesAdmin\":\"x\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("Solo se puede editar un acta que aún no se firma."));
+        mvc.perform(multipart(api + "/evidencias").file(new MockMultipartFile("archivo", "frente.png", "image/png", PNG)).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

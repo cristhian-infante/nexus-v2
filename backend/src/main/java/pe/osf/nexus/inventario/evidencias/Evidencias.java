@@ -149,6 +149,46 @@ public class Evidencias {
         }
     }
 
+    /**
+     * Agrega una foto a un acta ya generada (todavía sin firmar), ligada a su equipo y asignación, con el
+     * evento del acta (ENTREGA o DEVOLUCION). Como al asignar: máximo 16 por acta.
+     */
+    @Transactional
+    public long subirAActa(long actaId, MultipartFile archivo, String categoria, String notas) {
+        var foto = new FotoDeActa(archivo, categoria, notas);
+        var errores = new LinkedHashMap<String, String>();
+        validarFotos(List.of(foto), errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion("archivo", errores.values().iterator().next().replace("La foto 1", "La foto"));
+        }
+        Integer ya = bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE acta_id = ? AND deleted_at IS NULL", Integer.class, actaId);
+        if (ya != null && ya >= MAXIMO_FOTOS_POR_ACTA) {
+            throw new ErrorDeValidacion("archivo", "El acta ya tiene " + MAXIMO_FOTOS_POR_ACTA + " fotos.");
+        }
+        Map<String, Object> acta = bd.queryForMap("""
+                SELECT e.id AS equipo_id, e.etiqueta, a.id AS asignacion_id, ac.tipo_documento
+                  FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id JOIN equipos e ON e.id = a.equipo_id
+                 WHERE ac.id = ?
+                """, actaId);
+        byte[] contenido = leer(archivo);
+
+        return guardar(((Number) acta.get("equipo_id")).longValue(), (String) acta.get("etiqueta"), ((Number) acta.get("asignacion_id")).longValue(),
+                actaId, (String) acta.get("tipo_documento"), contenido, tipoDeImagen(contenido), nombreOriginal(archivo),
+                categoria == null || categoria.isBlank() ? "OTRO" : categoria.trim(), notas);
+    }
+
+    /** Quita una foto de un acta (todavía sin firmar). */
+    @Transactional
+    public void eliminarDeActa(long actaId, long id) {
+        String ruta = bd.query("SELECT ruta_archivo FROM evidencias WHERE id = ? AND acta_id = ? AND deleted_at IS NULL",
+                        (r, n) -> r.getString(1), id, actaId)
+                .stream().findFirst()
+                .orElseThrow(() -> new NoEncontrado("La foto no existe."));
+
+        bd.update("UPDATE evidencias SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?", UsuarioActual.id(), id);
+        archivos.borrar(ruta);
+    }
+
     /** Fotos por informe de mantenimiento */
     public static final int MAXIMO_FOTOS_POR_MANTENIMIENTO = 20;
 
