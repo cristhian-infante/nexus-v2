@@ -103,9 +103,37 @@
             <label hlmLabel for="subtotal">Subtotal</label>
             <input hlmInput id="subtotal" name="subtotal" type="number" step="0.01" min="0" class="w-full tabular-nums" [ngModel]="subtotal()" (ngModelChange)="subtotal.set($event)" />
           </div>
+          <!-- IGV en porcentaje del subtotal (18 % por defecto) o como monto -->
           <div class="space-y-1.5">
-            <label hlmLabel for="igv">IGV</label>
-            <input hlmInput id="igv" name="igv" type="number" step="0.01" min="0" class="w-full tabular-nums" [ngModel]="igv()" (ngModelChange)="igv.set($event)" />
+            <div class="flex h-3.5 items-center justify-between gap-2">
+              <label hlmLabel for="igv">IGV</label>
+              <div class="-my-1 inline-flex rounded-md border p-0.5 text-xs" role="radiogroup" aria-label="Cómo ingresar el IGV">
+                @for (modo of modosIgv; track modo.valor) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="rounded px-2 py-0.5 font-medium transition"
+                    [class]="modoIgv() === modo.valor ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                    [attr.aria-checked]="modoIgv() === modo.valor"
+                    (click)="cambiarModoIgv(modo.valor)"
+                  >
+                    {{ modo.nombre }}
+                  </button>
+                }
+              </div>
+            </div>
+            @if (modoIgv() === 'porcentaje') {
+              <div class="relative">
+                <input hlmInput id="igv" name="igvPorcentaje" type="number" step="0.01" min="0" max="100" class="w-full pr-8 tabular-nums" [ngModel]="porcentajeIgv()" (ngModelChange)="porcentajeIgv.set($event)" />
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">%</span>
+              </div>
+              <p class="text-xs text-muted-foreground tabular-nums">= {{ simbolo(moneda()) }} {{ igv() ?? 0 | number: '1.2-2' }}</p>
+            } @else {
+              <input hlmInput id="igv" name="igvMonto" type="number" step="0.01" min="0" class="w-full tabular-nums" [ngModel]="igvMonto()" (ngModelChange)="igvMonto.set($event)" />
+              @if (porcentajeDelMonto(); as porcentaje) {
+                <p class="text-xs text-muted-foreground tabular-nums">= {{ porcentaje | number: '1.0-2' }} % del subtotal</p>
+              }
+            }
           </div>
           <div class="space-y-1.5">
             <span hlmLabel>Total</span>

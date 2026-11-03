@@ -39,6 +39,27 @@ interface EquipoComprable {
   modeloId: number | null;
 }
 
+/** IGV del Perú (porcentaje por defecto de una compra nueva) */
+const IGV_PERU = 18;
+
+/** Redondeo a centavos (como los montos que guarda el servidor) */
+export function redondear(monto: number): number {
+  return Math.round(monto * 100) / 100;
+}
+
+/**
+ * Si el IGV guardado es un porcentaje entero del subtotal (18 %, 10 %…), ese porcentaje: el formulario lo
+ * muestra así. Si no (o no hay IGV), null: se muestra como monto, tal cual se guardó.
+ */
+export function porcentajeRedondo(subtotal: number | null, igv: number | null): number | null {
+  if (!subtotal || igv === null) {
+    return null;
+  }
+  const porcentaje = Math.round((Number(igv) / Number(subtotal)) * 100);
+
+  return redondear((Number(subtotal) * porcentaje) / 100) === Number(igv) ? porcentaje : null;
+}
+
 /** La columna de precio de cada ítem según el tipo y la moneda (como el servidor y v1) */
 export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
   return `${tipo === 'ALQUILER' ? 'precioAlquiler' : 'precioCompra'}${moneda === 'USD' ? 'Dolares' : 'Soles'}` as CampoPrecio;
@@ -73,7 +94,30 @@ export class CompraFormulario implements OnInit {
   readonly tipoCompra = signal('COMPRA');
   readonly moneda = signal('PEN');
   readonly subtotal = signal<number | null>(null);
-  readonly igv = signal<number | null>(null);
+  /** El IGV se ingresa como porcentaje del subtotal (18 % por defecto) o como monto; al servidor va el monto */
+  readonly modoIgv = signal<'porcentaje' | 'monto'>('porcentaje');
+  readonly porcentajeIgv = signal<number | null>(IGV_PERU);
+  readonly igvMonto = signal<number | null>(null);
+  protected readonly modosIgv = [
+    { valor: 'porcentaje' as const, nombre: '%' },
+    { valor: 'monto' as const, nombre: 'Monto' },
+  ];
+  readonly igv = computed<number | null>(() => {
+    if (this.modoIgv() === 'monto') {
+      return this.igvMonto();
+    }
+    const subtotal = this.subtotal();
+    const porcentaje = this.porcentajeIgv();
+
+    return subtotal === null || porcentaje === null ? null : redondear(Number(subtotal) * Number(porcentaje) / 100);
+  });
+  /** Con el IGV como monto, a cuánto equivale en porcentaje (referencia) */
+  readonly porcentajeDelMonto = computed(() => {
+    const subtotal = Number(this.subtotal() ?? 0);
+    const monto = this.igvMonto();
+
+    return subtotal > 0 && monto !== null ? (Number(monto) / subtotal) * 100 : null;
+  });
   tipoCambioId: number | null = null;
   condicionesGarantia = '';
   readonly documentos = signal<string[]>(['']);
@@ -141,7 +185,10 @@ export class CompraFormulario implements OnInit {
     this.tipoCompra.set(c.tipoCompra);
     this.moneda.set(c.moneda);
     this.subtotal.set(c.subtotal);
-    this.igv.set(c.igv);
+    const porcentaje = porcentajeRedondo(c.subtotal, c.igv);
+    this.modoIgv.set(porcentaje === null ? 'monto' : 'porcentaje');
+    this.porcentajeIgv.set(porcentaje ?? IGV_PERU);
+    this.igvMonto.set(c.igv);
     this.tipoCambioId = c.tipoCambioId;
     this.condicionesGarantia = c.condicionesGarantia ?? '';
     this.documentos.set(c.documentos.length > 0 ? c.documentos : ['']);
@@ -229,6 +276,20 @@ export class CompraFormulario implements OnInit {
 
   quitar(indice: number): void {
     this.items.update((items) => items.filter((_, i) => i !== indice));
+  }
+
+  /** Al cambiar de modo se conserva el valor: el monto calculado pasa a monto, y el monto a su porcentaje */
+  cambiarModoIgv(modo: 'porcentaje' | 'monto'): void {
+    if (modo === this.modoIgv()) {
+      return;
+    }
+    if (modo === 'monto') {
+      this.igvMonto.set(this.igv());
+    } else {
+      const porcentaje = this.porcentajeDelMonto();
+      this.porcentajeIgv.set(porcentaje === null ? IGV_PERU : Math.round(porcentaje * 100) / 100);
+    }
+    this.modoIgv.set(modo);
   }
 
   cambiarDocumento(indice: number, valor: string): void {
