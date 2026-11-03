@@ -1,4 +1,4 @@
-import { porcentajeRedondo, redondear } from './compra-formulario';
+import { porcentajeRedondo, redondear, sumarPrecios } from './compra-formulario';
 
 describe('IGV de una compra', () => {
   it('reconoce un IGV guardado que es un porcentaje entero del subtotal', () => {
@@ -14,5 +14,19 @@ describe('IGV de una compra', () => {
 
   it('el monto del porcentaje se redondea a centavos', () => {
     expect(redondear((137166.02 * 18) / 100)).toBe(24689.88);
+  });
+});
+
+describe('Suma de los precios de los equipos', () => {
+  it('suma en centavos: muchos precios con decimales dan exacto el total', () => {
+    const precios = [...Array.from({ length: 98 }, () => 1385.51), 137166.02 - 1385.51 * 98];
+    const sumaConDecimales = precios.reduce((suma, precio) => suma + precio, 0);
+
+    expect(sumaConDecimales).not.toBe(137166.02);
+    expect(sumarPrecios(precios)).toBe(137166.02);
+  });
+
+  it('los precios vacíos no suman', () => {
+    expect(sumarPrecios([10.5, null, 0.25])).toBe(10.75);
   });
 });

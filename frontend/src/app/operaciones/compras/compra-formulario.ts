@@ -47,6 +47,11 @@ export function redondear(monto: number): number {
   return Math.round(monto * 100) / 100;
 }
 
+/** Suma de precios en centavos (sin los restos de sumar decimales); los vacíos no suman */
+export function sumarPrecios(precios: (number | null)[]): number {
+  return precios.reduce<number>((suma, precio) => suma + Math.round(Number(precio ?? 0) * 100), 0) / 100;
+}
+
 /**
  * Si el IGV guardado es un porcentaje entero del subtotal (18 %, 10 %…), ese porcentaje: el formulario lo
  * muestra así. Si no (o no hay IGV), null: se muestra como monto, tal cual se guardó.
@@ -146,8 +151,10 @@ export class CompraFormulario implements OnInit {
   private espera?: ReturnType<typeof setTimeout>;
 
   readonly campo = computed(() => campoDePrecio(this.tipoCompra(), this.moneda()));
-  readonly total = computed(() => Number(this.subtotal() ?? 0) + Number(this.igv() ?? 0));
-  readonly sumaItems = computed(() => this.items().reduce((suma, item) => suma + Number(item[this.campo()] ?? 0), 0));
+  // En centavos: sumar decimales deja restos (137166.02 + … = 137166.0200000001) y el aviso de que la suma
+  // supera el total saltaba con montos iguales
+  readonly total = computed(() => redondear(Number(this.subtotal() ?? 0) + Number(this.igv() ?? 0)));
+  readonly sumaItems = computed(() => sumarPrecios(this.items().map((item) => item[this.campo()])));
 
   async ngOnInit(): Promise<void> {
     try {
