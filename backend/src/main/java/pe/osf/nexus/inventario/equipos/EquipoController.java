@@ -82,6 +82,21 @@ public class EquipoController {
                 nn(estado), nn(modalidad)), pagina, orden);
     }
 
+    /** Cuántos equipos hay por cada opción de los filtros, con la búsqueda y los demás filtros (filtros en cascada). */
+    @GetMapping("/facetas")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    public EquipoConsultas.Facetas facetas(@RequestParam(required = false) String busqueda,
+                                           @RequestParam(required = false) List<Long> tipoActivoId,
+                                           @RequestParam(required = false) List<Long> fabricanteId,
+                                           @RequestParam(required = false) List<Long> modeloId,
+                                           @RequestParam(required = false) List<Long> empresaId,
+                                           @RequestParam(required = false) List<Long> sedeId,
+                                           @RequestParam(required = false) List<String> estado,
+                                           @RequestParam(required = false) List<String> modalidad) {
+        return consultas.facetas(new Filtros(busqueda, nn(tipoActivoId), nn(fabricanteId), nn(modeloId), nn(empresaId), nn(sedeId),
+                nn(estado), nn(modalidad)));
+    }
+
     /** Excel con todas las filas del listado y sus filtros (como v1: equipos_{fecha}_{hora}.xlsx, hora de Lima). */
     @GetMapping("/exportar")
     @PreAuthorize("hasAuthority('inventario.equipos.ver')")

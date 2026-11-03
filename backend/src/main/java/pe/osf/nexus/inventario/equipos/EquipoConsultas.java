@@ -2,6 +2,7 @@ package pe.osf.nexus.inventario.equipos;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +38,16 @@ public class EquipoConsultas {
         public static Filtros vacios() {
             return new Filtros(null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
+    }
+
+    /**
+     * Cuántos equipos hay por cada opción de cada filtro (clave: id, estado o modalidad). Cada filtro se
+     * cuenta con la búsqueda y los demás filtros, pero no con el suyo: así, al elegir "Impresora", Fabricante
+     * solo ofrece los fabricantes que tienen impresoras y Tipo sigue ofreciendo los demás tipos para sumarlos.
+     */
+    public record Facetas(Map<String, Long> tipos, Map<String, Long> fabricantes, Map<String, Long> modelos,
+                          Map<String, Long> empresas, Map<String, Long> sedes, Map<String, Long> estados,
+                          Map<String, Long> modalidades) {
     }
 
     /** Una fila del listado de equipos. */
@@ -117,6 +128,40 @@ public class EquipoConsultas {
                 parametros, (r, n) -> fila(r));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
+    }
+
+    public Facetas facetas(Filtros f) {
+        return new Facetas(
+                contarPor("e.tipo_activo_id", new Filtros(f.busqueda(), List.of(), f.fabricanteIds(), f.modeloIds(), f.empresaIds(), f.sedeIds(), f.estados(), f.modalidades())),
+                contarPor("e.fabricante_id", new Filtros(f.busqueda(), f.tipoActivoIds(), List.of(), f.modeloIds(), f.empresaIds(), f.sedeIds(), f.estados(), f.modalidades())),
+                contarPor("e.modelo_id", new Filtros(f.busqueda(), f.tipoActivoIds(), f.fabricanteIds(), List.of(), f.empresaIds(), f.sedeIds(), f.estados(), f.modalidades())),
+                contarPor("e.empresa_id", new Filtros(f.busqueda(), f.tipoActivoIds(), f.fabricanteIds(), f.modeloIds(), List.of(), f.sedeIds(), f.estados(), f.modalidades())),
+                contarPor("e.sede_id", new Filtros(f.busqueda(), f.tipoActivoIds(), f.fabricanteIds(), f.modeloIds(), f.empresaIds(), List.of(), f.estados(), f.modalidades())),
+                contarPor("e.estado", new Filtros(f.busqueda(), f.tipoActivoIds(), f.fabricanteIds(), f.modeloIds(), f.empresaIds(), f.sedeIds(), List.of(), f.modalidades())),
+                contarModalidades(new Filtros(f.busqueda(), f.tipoActivoIds(), f.fabricanteIds(), f.modeloIds(), f.empresaIds(), f.sedeIds(), f.estados(), List.of())));
+    }
+
+    private Map<String, Long> contarPor(String columna, Filtros filtros) {
+        var parametros = new MapSqlParameterSource();
+        Map<String, Long> cantidades = new LinkedHashMap<>();
+        bd.query("SELECT " + columna + " AS clave, COUNT(*) AS cantidad " + DESDE + donde(filtros, parametros)
+                        + " AND " + columna + " IS NOT NULL GROUP BY " + columna,
+                parametros, r -> {
+                    cantidades.put(r.getString("clave"), r.getLong("cantidad"));
+                });
+        return cantidades;
+    }
+
+    private Map<String, Long> contarModalidades(Filtros filtros) {
+        var parametros = new MapSqlParameterSource();
+        String conCompraDeTipo = """
+                EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
+                         WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND c.tipo_compra = '%s')""";
+        return bd.queryForObject("SELECT COUNT(*) FILTER (WHERE " + conCompraDeTipo.formatted("COMPRA") + ") AS compra, "
+                        + "COUNT(*) FILTER (WHERE " + conCompraDeTipo.formatted("ALQUILER") + ") AS alquiler, "
+                        + "COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM compra_items ci WHERE ci.equipo_id = e.id)) AS sin_registro "
+                        + DESDE + donde(filtros, parametros),
+                parametros, (r, n) -> Map.of("COMPRA", r.getLong("compra"), "ALQUILER", r.getLong("alquiler"), "SIN_REGISTRO", r.getLong("sin_registro")));
     }
 
     /** Columnas de la exportación a Excel, en el orden de v1 (EquiposExcel) */

@@ -90,6 +90,17 @@ export interface DetalleEquipo {
   actualizadoEn: string | null;
 }
 
+/** Cuántos equipos hay por opción de cada filtro, con la búsqueda y los demás filtros (GET /facetas) */
+export interface FacetasEquipo {
+  tipos: Record<string, number>;
+  fabricantes: Record<string, number>;
+  modelos: Record<string, number>;
+  empresas: Record<string, number>;
+  sedes: Record<string, number>;
+  estados: Record<string, number>;
+  modalidades: Record<string, number>;
+}
+
 export interface OpcionesEquipo {
   tiposActivo: Referencia[];
   fabricantes: { id: number; nombre: string; tipoActivoIds: number[] }[];

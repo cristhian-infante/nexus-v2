@@ -7,13 +7,16 @@ export const EN_PANEL_FILTROS = new InjectionToken<boolean>('EnPanelFiltros');
 export interface OpcionFiltro {
   valor: string;
   etiqueta: string;
+  /** Cuántos registros hay con esta opción (filtros en cascada); sin ella no se muestra número */
+  cantidad?: number;
 }
 
 /** Filtro de selección múltiple: un botón con la cantidad elegida que abre la lista de opciones. */
 @Component({
   selector: 'nx-filtro-multiple',
   template: `
-    @if (enHoja) {
+    <!-- Un filtro sin opciones (en cascada, nada coincide con los demás filtros) no ocupa lugar en la hoja -->
+    @if (enHoja && opciones().length > 0) {
       <section class="border-b py-4 first:pt-0 last-of-type:border-0">
         <p class="mb-3 text-sm font-semibold text-muted-foreground">{{ titulo() }}</p>
         @if (opciones().length > 8) {
@@ -29,13 +32,16 @@ export interface OpcionFiltro {
               (click)="alternar(opcion.valor)"
             >
               {{ opcion.etiqueta }}
+              @if (opcion.cantidad !== undefined) {
+                <span class="ml-1 text-xs tabular-nums opacity-70">{{ opcion.cantidad }}</span>
+              }
             </button>
           } @empty {
             <p class="text-sm text-muted-foreground">Sin opciones.</p>
           }
         </div>
       </section>
-    } @else {
+    } @else if (!enHoja) {
     <div class="relative">
       <button
         type="button"
@@ -59,7 +65,10 @@ export interface OpcionFiltro {
           @for (opcion of visibles(); track opcion.valor) {
             <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted max-md:py-3 max-md:text-base">
               <input type="checkbox" class="size-4 accent-primary" [checked]="seleccion().includes(opcion.valor)" (change)="alternar(opcion.valor)" />
-              {{ opcion.etiqueta }}
+              <span class="flex-1">{{ opcion.etiqueta }}</span>
+              @if (opcion.cantidad !== undefined) {
+                <span class="text-xs text-muted-foreground tabular-nums">{{ opcion.cantidad }}</span>
+              }
             </label>
           } @empty {
             <p class="px-2 py-1 text-sm text-muted-foreground">Sin opciones.</p>

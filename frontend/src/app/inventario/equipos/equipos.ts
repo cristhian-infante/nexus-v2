@@ -41,7 +41,7 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
-import { ESTADOS, EstadoEquipo, FilaEquipo, OpcionesEquipo, iconoDelTipo } from './equipos.modelo';
+import { ESTADOS, EstadoEquipo, FacetasEquipo, FilaEquipo, OpcionesEquipo, iconoDelTipo } from './equipos.modelo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 
 interface FilaPapeleraEquipo {
@@ -152,31 +152,45 @@ export class Equipos implements OnInit {
   /** Equipos con la MAC incompleta o repetida (aviso que lleva a la revisión de MAC) */
   readonly macPorCorregir = signal(0);
 
-  // ── Opciones de los filtros: fabricantes según los tipos elegidos; modelos según tipos y fabricantes (como v1)
-  readonly opcionesTipos = computed<OpcionFiltro[]>(() => (this.opciones()?.tiposActivo ?? []).map((t) => ({ valor: String(t.id), etiqueta: t.nombre })));
-  readonly opcionesFabricantes = computed<OpcionFiltro[]>(() => {
-    const tipos = this.tipos().map(Number);
+  /** Cuántos equipos hay por opción de cada filtro con la búsqueda y los demás filtros; null hasta que llegan */
+  readonly facetas = signal<FacetasEquipo | null>(null);
+  private pedidoDeFacetas = 0;
 
-    return (this.opciones()?.fabricantes ?? [])
-      .filter((f) => tipos.length === 0 || f.tipoActivoIds.some((id) => tipos.includes(id)))
-      .map((f) => ({ valor: String(f.id), etiqueta: f.nombre }));
-  });
-  readonly opcionesModelos = computed<OpcionFiltro[]>(() => {
-    const tipos = this.tipos().map(Number);
-    const fabricantes = this.fabricantesElegidos().map(Number);
+  // ── Opciones de los filtros, en cascada: cada filtro solo ofrece lo que tiene equipos con los demás filtros
+  //    (al elegir "Impresora", Fabricante solo muestra los fabricantes de impresoras), con la cantidad al lado
+  readonly opcionesTipos = computed(() => this.conFacetas((this.opciones()?.tiposActivo ?? []).map((t) => ({ valor: String(t.id), etiqueta: t.nombre })), 'tipos', this.tipos()));
+  readonly opcionesFabricantes = computed(() =>
+    this.conFacetas((this.opciones()?.fabricantes ?? []).map((f) => ({ valor: String(f.id), etiqueta: f.nombre })), 'fabricantes', this.fabricantesElegidos()),
+  );
+  readonly opcionesModelos = computed(() => this.conFacetas((this.opciones()?.modelos ?? []).map((m) => ({ valor: String(m.id), etiqueta: m.nombre })), 'modelos', this.modelosElegidos()));
+  readonly opcionesEmpresas = computed(() => this.conFacetas((this.opciones()?.empresas ?? []).map((e) => ({ valor: String(e.id), etiqueta: e.nombre })), 'empresas', this.empresas()));
+  readonly opcionesSedes = computed(() => this.conFacetas((this.opciones()?.sedes ?? []).map((s) => ({ valor: String(s.id), etiqueta: s.nombre })), 'sedes', this.sedes()));
+  readonly opcionesEstados = computed(() =>
+    this.conFacetas((Object.keys(ESTADOS) as EstadoEquipo[]).map((estado) => ({ valor: estado, etiqueta: ESTADOS[estado].nombre })), 'estados', this.estadosElegidos()),
+  );
+  readonly opcionesModalidad = computed(() =>
+    this.conFacetas(
+      [
+        { valor: 'COMPRA', etiqueta: 'Compra' },
+        { valor: 'ALQUILER', etiqueta: 'Alquiler' },
+        { valor: 'SIN_REGISTRO', etiqueta: 'Sin registro de compra' },
+      ],
+      'modalidades',
+      this.modalidades(),
+    ),
+  );
 
-    return (this.opciones()?.modelos ?? [])
-      .filter((m) => (tipos.length === 0 || tipos.includes(m.tipoActivoId)) && (fabricantes.length === 0 || fabricantes.includes(m.fabricanteId)))
-      .map((m) => ({ valor: String(m.id), etiqueta: m.nombre }));
-  });
-  readonly opcionesEmpresas = computed<OpcionFiltro[]>(() => (this.opciones()?.empresas ?? []).map((e) => ({ valor: String(e.id), etiqueta: e.nombre })));
-  readonly opcionesSedes = computed<OpcionFiltro[]>(() => (this.opciones()?.sedes ?? []).map((s) => ({ valor: String(s.id), etiqueta: s.nombre })));
-  readonly opcionesEstados: OpcionFiltro[] = (Object.keys(ESTADOS) as EstadoEquipo[]).map((estado) => ({ valor: estado, etiqueta: ESTADOS[estado].nombre }));
-  readonly opcionesModalidad: OpcionFiltro[] = [
-    { valor: 'COMPRA', etiqueta: 'Compra' },
-    { valor: 'ALQUILER', etiqueta: 'Alquiler' },
-    { valor: 'SIN_REGISTRO', etiqueta: 'Sin registro de compra' },
-  ];
+  /** Deja las opciones con equipos (y las ya elegidas, para poder quitarlas) y les pone su cantidad */
+  private conFacetas(opciones: OpcionFiltro[], faceta: keyof FacetasEquipo, elegidas: string[]): OpcionFiltro[] {
+    const cantidades = this.facetas()?.[faceta];
+    if (!cantidades) {
+      return opciones;
+    }
+
+    return opciones
+      .map((opcion) => ({ ...opcion, cantidad: cantidades[opcion.valor] ?? 0 }))
+      .filter((opcion) => opcion.cantidad > 0 || elegidas.includes(opcion.valor));
+  }
 
   constructor() {
     // Cualquier cambio de filtro vuelve a la página 1
@@ -189,6 +203,20 @@ export class Equipos implements OnInit {
       this.estadosElegidos();
       this.modalidades();
       untracked(() => this.listado.cargar(1));
+    });
+
+    // Las opciones de los filtros se recalculan con cada búsqueda o filtro, cuando se deja de escribir
+    // (una respuesta vieja se descarta)
+    effect((alLimpiar) => {
+      const filtros = this.filtros();
+      const espera = setTimeout(() => {
+        const pedido = ++this.pedidoDeFacetas;
+        void this.http
+          .get<FacetasEquipo>(`${API}/facetas`, filtros)
+          .then((facetas) => pedido === this.pedidoDeFacetas && this.facetas.set(facetas))
+          .catch(() => undefined);
+      }, 250);
+      alLimpiar(() => clearTimeout(espera));
     });
   }
 

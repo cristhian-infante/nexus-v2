@@ -103,8 +103,8 @@
         <nx-filtro-multiple titulo="Modelo" [opciones]="opcionesModelos()" [(seleccion)]="modelosElegidos" />
         <nx-filtro-multiple titulo="Empresa" [opciones]="opcionesEmpresas()" [(seleccion)]="empresas" />
         <nx-filtro-multiple titulo="Sede" [opciones]="opcionesSedes()" [(seleccion)]="sedes" />
-        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstados" [(seleccion)]="estadosElegidos" />
-        <nx-filtro-multiple titulo="Modalidad" [opciones]="opcionesModalidad" [(seleccion)]="modalidades" />
+        <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstados()" [(seleccion)]="estadosElegidos" />
+        <nx-filtro-multiple titulo="Modalidad" [opciones]="opcionesModalidad()" [(seleccion)]="modalidades" />
         @if (hayFiltros()) {
           <button hlmBtn variant="ghost" size="sm" (click)="limpiarFiltros()">Limpiar filtros</button>
         }

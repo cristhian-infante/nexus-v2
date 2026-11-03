@@ -147,6 +147,36 @@ class EquipoTest extends PruebaIntegracion {
     }
 
     @Test
+    void losFiltrosSoloOfrecenLasOpcionesQueTienenEquiposConLosDemasFiltros() throws Exception {
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        long impresora = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Impresora', 'IMP') RETURNING id", Long.class);
+        long hp = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('HP') RETURNING id", Long.class);
+        long laserJet = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre) VALUES (?, ?, 'LaserJet') RETURNING id",
+                Long.class, impresora, hp);
+        bd.update("""
+                INSERT INTO equipos (etiqueta, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, estado)
+                VALUES ('OSFIMP0001', ?, ?, ?, ?, ?, 'P1', 'INOPERATIVO')
+                """, impresora, hp, laserJet, empresa, sede);
+
+        mvc.perform(get(API + "/facetas").param("tipoActivoId", String.valueOf(impresora)).header("Authorization", ti))
+                .andExpect(status().isOk())
+                // Fabricante, modelo y estado: solo lo que tienen las impresoras
+                .andExpect(jsonPath("$.fabricantes.length()").value(1))
+                .andExpect(jsonPath("$.fabricantes['" + hp + "']").value(1))
+                .andExpect(jsonPath("$.modelos['" + laserJet + "']").value(1))
+                .andExpect(jsonPath("$.estados.length()").value(1))
+                .andExpect(jsonPath("$.estados.INOPERATIVO").value(1))
+                .andExpect(jsonPath("$.modalidades.SIN_REGISTRO").value(1))
+                // Tipo no se filtra a sí mismo: se pueden sumar más tipos
+                .andExpect(jsonPath("$.tipos['" + laptop + "']").value(1))
+                .andExpect(jsonPath("$.tipos['" + impresora + "']").value(1));
+
+        mvc.perform(get(API + "/facetas").param("busqueda", "OSFLAP").header("Authorization", ti))
+                .andExpect(jsonPath("$.tipos.length()").value(1))
+                .andExpect(jsonPath("$.fabricantes['" + lenovo + "']").value(1));
+    }
+
+    @Test
     void elCambioDeEstadoValidaLaTransicionPideMotivoYDejaHistorial() throws Exception {
         crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
         String url = API + "/OSFLAP0001/estado";
