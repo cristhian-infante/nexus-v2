@@ -8,6 +8,7 @@ import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { SesionService } from '../nucleo/sesion.service';
 import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoLicencia, textoCosto, textoVencimiento } from './software.modelo';
+import { VisorDocumento } from '../compartido/visor-documento';
 
 /**
  * Detalle de una licencia: sus datos y los equipos que ocupan sus puestos, con buscador de
@@ -15,7 +16,7 @@ import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoL
  */
 @Component({
   selector: 'nx-licencia-detalle',
-  imports: [DatePipe, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports],
+  imports: [VisorDocumento, DatePipe, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports],
   template: `
     <hlm-dialog [state]="licencia() ? 'open' : 'closed'" (closed)="cerrado.emit()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -49,7 +50,7 @@ import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoL
               <dt class="text-xs text-muted-foreground">N° factura / orden</dt>
               <dd>
                 @if (l.documentoUrl) {
-                  <a class="text-primary hover:underline" target="_blank" rel="noopener noreferrer" [href]="l.documentoUrl" title="Factura u orden de compra">{{ l.numeroDocumento ?? 'Ver documento' }}</a>
+                  <button type="button" class="text-primary hover:underline" title="Factura u orden de compra" (click)="documentoAbierto.set({ url: l.documentoUrl, titulo: l.numeroDocumento ?? undefined })">{{ l.numeroDocumento ?? 'Ver documento' }}</button>
                 } @else {
                   {{ l.numeroDocumento ?? '—' }}
                 }
@@ -143,9 +144,13 @@ import { API_LICENCIAS, EquipoDeLicencia, FilaLicencia, VIGENCIAS, etiquetaTipoL
         }
       </hlm-dialog-content>
     </hlm-dialog>
+    <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
   `,
 })
 export class LicenciaDetalle {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
 

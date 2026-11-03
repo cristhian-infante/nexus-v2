@@ -62,6 +62,7 @@ import { SoporteEquipo } from './soporte-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
 import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
+import { VisorDocumento } from '../../compartido/visor-documento';
 
 type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'historial';
 
@@ -71,7 +72,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -117,6 +118,9 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
   templateUrl: './equipo-detalle.html',
 })
 export class EquipoDetalle implements OnInit {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   /** De la ruta /inventario/equipos/:etiqueta */
   readonly etiqueta = input.required<string>();
 

@@ -16,13 +16,13 @@
         <div class="flex min-w-0 items-start gap-4">
           <!-- La foto del equipo o, si no tiene, la de su modelo; sin ninguna, el ícono del tipo -->
           @if (e.imagen; as imagen) {
-            <a [href]="urlImagen(imagen.url)" target="_blank" rel="noopener" class="relative shrink-0"
+            <button type="button" (click)="documentoAbierto.set({ url: urlImagen(imagen.url), titulo: 'Foto de ' + e.etiqueta })" class="relative shrink-0"
               [title]="imagen.fuente === 'MODELO' ? 'Foto del modelo (el equipo no tiene foto propia)' : 'Foto del equipo'">
               <img [src]="urlImagen(imagen.url)" alt="Foto de {{ e.etiqueta }}" class="size-24 rounded-2xl border bg-white object-contain md:size-28" />
               @if (imagen.fuente === 'MODELO') {
                 <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border bg-card px-2 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-muted-foreground">Foto del modelo</span>
               }
-            </a>
+            </button>
           } @else {
             <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
               <ng-icon [name]="iconoDelTipo(e.tipoActivo?.nombre)" size="28" />
@@ -239,10 +239,10 @@
                             [title]="'Ver el acta de ' + tipoDeActa[acta.tipo]">{{ acta.codigo }}</a>
                           <span class="text-muted-foreground">· {{ tipoDeActa[acta.tipo] }} · {{ estadoDeActa[acta.estado] }}</span>
                           @if (sesion.puede('inventario.actas.descargar-pdf')) {
-                            <a class="ml-1 inline-flex items-center gap-1 text-primary hover:underline" [href]="urlPdfActa(acta.id)" target="_blank" rel="noopener"
+                            <button type="button" class="ml-1 inline-flex items-center gap-1 text-primary hover:underline" (click)="documentoAbierto.set({ url: urlPdfActa(acta.id), titulo: 'Acta ' + acta.codigo })"
                               title="Abrir el PDF del acta">
                               <ng-icon name="lucideDownload" size="13" />PDF
-                            </a>
+                            </button>
                           }
                         </span>
                       }
@@ -368,3 +368,5 @@
     </div>
   </div>
 }
+
+<nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />

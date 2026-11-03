@@ -59,6 +59,7 @@ import { iniciales } from '../compartido/iniciales';
 import { haceCuanto } from '../diseno/campana';
 import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
+import { VisorDocumento } from '../compartido/visor-documento';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular';
 
@@ -92,7 +93,7 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [SelectorBuscable, FotosConCategoria, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, SelectorBuscable, FotosConCategoria, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideBan,
@@ -122,6 +123,9 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
   templateUrl: './acta-detalle.html',
 })
 export class ActaDetalle {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   /** De la ruta /inventario/actas/:id */
   readonly id = input.required<string>();
   /** ?editar=1 (desde Calidad de datos): abre enseguida el editor si el acta todavía se puede editar */

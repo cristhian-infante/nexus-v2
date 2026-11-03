@@ -39,6 +39,7 @@ import {
   tamanoLegible,
   textoPlazo,
 } from './tickets.modelo';
+import { VisorDocumento } from '../../compartido/visor-documento';
 
 /** Estado del ticket con su color (EstadoBadge de v1) */
 @Component({
@@ -215,7 +216,7 @@ export class SelectorAdjuntos {
 /** Adjuntos de un ticket o comentario: imágenes en miniatura y el resto como enlace (ListaAdjuntos de v1) */
 @Component({
   selector: 'nx-lista-adjuntos',
-  imports: [NgIcon, HlmButtonImports, HlmDialogImports],
+  imports: [VisorDocumento, NgIcon, HlmButtonImports, HlmDialogImports],
   providers: [provideIcons({ lucideFileText, lucideDownload })],
   template: `
     @if (adjuntos().length > 0) {
@@ -226,16 +227,15 @@ export class SelectorAdjuntos {
               <img [src]="url(adjunto)" [alt]="adjunto.nombre" class="h-20 w-28 object-cover" loading="lazy" />
             </button>
           } @else {
-            <a
-              [href]="url(adjunto)"
-              target="_blank"
-              rel="noopener"
-              class="flex max-w-60 items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-xs hover:bg-muted"
+            <button
+              type="button"
+              class="flex max-w-60 items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-xs hover:bg-muted"
+              (click)="documentoAbierto.set({ url: url(adjunto), titulo: adjunto.nombre })"
             >
               <ng-icon name="lucideFileText" size="16" class="shrink-0 text-muted-foreground" />
               <span class="truncate">{{ adjunto.nombre }}</span>
               <span class="shrink-0 text-muted-foreground">{{ tamano(adjunto.tamano) }}</span>
-            </a>
+            </button>
           }
         }
       </div>
@@ -257,9 +257,13 @@ export class SelectorAdjuntos {
         }
       </hlm-dialog-content>
     </hlm-dialog>
+    <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
   `,
 })
 export class ListaAdjuntos {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   readonly viendo = signal<Adjunto | null>(null);
   readonly ticketId = input.required<number>();
   readonly adjuntos = input<Adjunto[]>([]);

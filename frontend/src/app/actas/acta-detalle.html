@@ -24,7 +24,7 @@
       </div>
       <div class="flex flex-wrap gap-2 lg:justify-end">
         @if (puedePdf()) {
-          <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />{{ a.firmadaEnPapel ? 'Ver PDF firmado' : 'Imprimir / PDF' }}</a>
+          <button hlmBtn variant="outline" type="button" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Acta ' + a.codigo })"><ng-icon name="lucidePrinter" />{{ a.firmadaEnPapel ? 'Ver PDF firmado' : 'Ver PDF' }}</button>
         }
         @if (puedeFirmar()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 max-md:hidden dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
@@ -392,7 +392,7 @@
                   <p class="py-2 text-center text-xs text-muted-foreground">
                     Firmada en papel
                     @if (puedePdf()) {
-                      · <a class="font-medium text-primary hover:underline" [href]="urlPdf()" target="_blank" rel="noopener">ver PDF</a>
+                      · <button type="button" class="font-medium text-primary hover:underline" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Acta ' + a.codigo })">ver PDF</button>
                     }
                   </p>
                 } @else {
@@ -413,6 +413,8 @@
       <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
     </div>
   }
+
+  <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
 
   <!-- Evidencia ampliada -->
   <hlm-dialog [state]="ampliada() ? 'open' : 'closed'" (closed)="ampliada.set(null)">

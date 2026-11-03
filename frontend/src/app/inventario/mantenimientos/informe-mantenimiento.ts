@@ -40,6 +40,7 @@ import {
   fueEnviado,
   nombreDeClave,
 } from './mantenimientos.modelo';
+import { VisorDocumento } from '../../compartido/visor-documento';
 
 type Dialogo = 'firmar' | 'rechazar' | 'subir';
 
@@ -68,13 +69,16 @@ interface FotoPendiente {
  */
 @Component({
   selector: 'nx-informe-mantenimiento',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({ lucideCamera, lucideCheck, lucideCloudOff, lucidePrinter, lucideRefreshCw, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX }),
   ],
   templateUrl: './informe-mantenimiento.html',
 })
 export class InformeMantenimiento {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   /** De la ruta /inventario/mantenimientos/informes/:id */
   readonly id = input.required<string>();
 

@@ -14,6 +14,7 @@ import { avisos } from '../nucleo/avisos';
 import { CONFIGURACION } from '../nucleo/configuracion';
 import { SesionService } from '../nucleo/sesion.service';
 import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA } from './actas.modelo';
+import { VisorDocumento } from '../compartido/visor-documento';
 
 const API = '/api/inventario/actas';
 
@@ -27,7 +28,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
 /** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */
 @Component({
   selector: 'nx-mis-actas',
-  imports: [RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, HlmButtonImports, HlmTableImports, Paginacion, OrdenColumna, NgIcon, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature })],
   template: `
     <div class="flex flex-col gap-4">
@@ -125,7 +126,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                           <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"><ng-icon name="lucideEye" />Ver</a>
                         }
                         @if (puedePdf()) {
-                          <a hlmDropdownMenuItem [href]="urlPdf(acta)" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />Imprimir / PDF</a>
+                          <button hlmDropdownMenuItem (click)="documentoAbierto.set({ url: urlPdf(acta), titulo: 'Acta ' + acta.codigo })"><ng-icon name="lucidePrinter" />Ver PDF</button>
                         }
                       </hlm-dropdown-menu>
                     </ng-template>
@@ -142,9 +143,13 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
         <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
       }
     </div>
+    <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
   `,
 })
 export class MisActas implements OnInit {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   private readonly http = inject(ApiService);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
   private readonly sesion = inject(SesionService);

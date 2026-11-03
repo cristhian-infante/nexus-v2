@@ -21,11 +21,12 @@ import {
   programacionCerrada,
   resumenAvance,
 } from './mantenimientos.modelo';
+import { VisorDocumento } from '../../compartido/visor-documento';
 
 /** Detalle de una programación de mantenimiento: datos, mensaje, avance y sus equipos con el informe de cada uno. */
 @Component({
   selector: 'nx-mantenimiento-detalle',
-  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmTableImports, CancelarProgramacion],
+  imports: [VisorDocumento, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmTableImports, CancelarProgramacion],
   providers: [provideIcons({ lucideBan, lucideClipboardPen, lucideEllipsis, lucideEye, lucideFileText, lucidePencil, lucideWrench })],
   template: `
     @if (puedeVer()) {
@@ -152,7 +153,7 @@ import {
                               <a hlmDropdownMenuItem [routerLink]="['/inventario/mantenimientos/informes', item.mantenimientoId]"><ng-icon name="lucideEye" />Ver informe</a>
                             }
                             @if (enviado(item.estado)) {
-                              <a hlmDropdownMenuItem [href]="urlPdf(item.mantenimientoId)" target="_blank" rel="noopener"><ng-icon name="lucideFileText" />PDF</a>
+                              <button hlmDropdownMenuItem (click)="documentoAbierto.set({ url: urlPdf(item.mantenimientoId) })"><ng-icon name="lucideFileText" />Ver PDF</button>
                             }
                           </hlm-dropdown-menu>
                         </ng-template>
@@ -175,9 +176,13 @@ import {
         <div class="h-64 animate-pulse rounded-xl bg-muted"></div>
       </div>
     }
+    <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
   `,
 })
 export class MantenimientoDetalle {
+  /** El documento abierto en el visor (sin abrir otra pestaña) */
+  readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+
   /** De la ruta /inventario/mantenimientos/:id */
   readonly id = input.required<string>();
 
