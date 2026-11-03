@@ -2,6 +2,7 @@ package pe.osf.nexus.actas;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
@@ -52,8 +53,8 @@ public class ActaController {
     private final ArchivosPrivados archivosPrivados;
     private final Evidencias evidencias;
 
-    /** aceptaDocumento: quien firma marcó que leyó el documento y acepta lo indicado */
-    public record Aprobacion(String firma, String observaciones, Boolean aceptaDocumento) {
+    /** aceptaTerminos: quien firma leyó los términos del acta y los aceptó */
+    public record Aprobacion(String firma, String observaciones, Boolean aceptaTerminos) {
     }
 
     public record Rechazo(String motivo) {
@@ -122,19 +123,19 @@ public class ActaController {
     }
 
     /**
-     * El documento del acta en HTML (el mismo del PDF) para leerlo en pantalla antes de firmar. Lo ve quien
-     * puede ver el acta, aunque no tenga permiso de descargar el PDF.
+     * Los términos del acta en texto (las cláusulas del documento con sus datos) para leerlos antes de firmar.
+     * Los ve quien puede ver el acta, aunque no tenga permiso de descargar el PDF.
      */
-    @GetMapping("/{id}/documento")
-    public Map<String, String> documento(@PathVariable long id, Authentication autenticacion) {
+    @GetMapping("/{id}/terminos")
+    public List<ActaPdf.Seccion> terminos(@PathVariable long id, Authentication autenticacion) {
         consultas.detalle(id, lector(autenticacion));
 
-        return Map.of("html", pdf.html(id));
+        return pdf.terminos(id);
     }
 
     @PostMapping("/{id}/aprobar")
     public Detalle aprobar(@PathVariable long id, @RequestBody Aprobacion aprobacion, HttpServletRequest pedido, Authentication autenticacion) {
-        actas.aprobar(id, aprobacion.firma(), aprobacion.observaciones(), Boolean.TRUE.equals(aprobacion.aceptaDocumento()), pedido.getRemoteAddr(),
+        actas.aprobar(id, aprobacion.firma(), aprobacion.observaciones(), Boolean.TRUE.equals(aprobacion.aceptaTerminos()), pedido.getRemoteAddr(),
                 pedido.getHeader("User-Agent"));
 
         return consultas.detalle(id, lector(autenticacion));

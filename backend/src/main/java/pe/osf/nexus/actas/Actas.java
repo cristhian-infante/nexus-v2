@@ -227,11 +227,11 @@ public class Actas {
      * firma se guarda como imagen en el disco uploads, queda una fila en firmas y se calcula el hash.
      */
     @Transactional
-    public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaDocumento, String ip, String agente) {
+    public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaTerminos, String ip, String agente) {
         var acta = paraFirmar(actaId);
-        // Quien firma confirma haber leído el documento (se le muestra completo en la ficha del acta)
-        if (!aceptaDocumento) {
-            throw new ErrorDeValidacion("aceptaDocumento", "Confirma que leíste el documento y aceptas lo indicado.");
+        // Quien firma acepta antes los términos del acta (se le muestran para leerlos antes de firmar)
+        if (!aceptaTerminos) {
+            throw new ErrorDeValidacion("aceptaTerminos", "Lee y acepta los términos del acta antes de firmar.");
         }
         if (observaciones != null && observaciones.length() > 1000) {
             throw new ErrorDeValidacion("observaciones", "Las observaciones no deben ser mayores que 1000 caracteres.");

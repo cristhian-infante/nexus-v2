@@ -198,3 +198,9 @@ export function unir(partes: unknown[], separador = ' '): string {
     .filter((parte): parte is string => parte !== null)
     .join(separador);
 }
+
+/** Un bloque de los términos que acepta quien firma (GET /actas/{id}/terminos): las cláusulas del acta en texto */
+export interface SeccionTerminos {
+  titulo: string;
+  parrafos: string[];
+}

@@ -101,24 +101,25 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(get("/api/inventario/actas").header("Authorization", tokenAna))
                 .andExpect(jsonPath("$.datos[0].codigo").value("OSFCMP0001"));
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"data:image/png;base64,bm8gZXMgdW5hIGltYWdlbg==\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"data:image/png;base64,bm8gZXMgdW5hIGltYWdlbg==\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.firma[0]").value("La firma no es una imagen válida."));
 
-        // Ana lee el documento en pantalla (aunque no pueda descargar el PDF) y sin confirmar que lo leyó no firma
-        mvc.perform(get("/api/inventario/actas/" + acta + "/documento").header("Authorization", tokenAna))
+        // Ana lee los términos (aunque no pueda descargar el PDF) y sin aceptarlos no firma
+        mvc.perform(get("/api/inventario/actas/" + acta + "/terminos").header("Authorization", tokenAna))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("Queda estipulado que cualquier daño, robo o extravío")));
+                .andExpect(jsonPath("$[0].parrafos[0]").value(org.hamcrest.Matchers.containsString("Yo, ANA RUIZ, identificado (a) con DNI N.º 44556677")))
+                .andExpect(jsonPath("$[1].parrafos[0]").value(org.hamcrest.Matchers.startsWith("Queda estipulado que cualquier daño, robo o extravío")));
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firma\":\"" + FIRMA + "\"}"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.aceptaDocumento[0]").value("Confirma que leíste el documento y aceptas lo indicado."));
+                .andExpect(jsonPath("$.errors.aceptaTerminos[0]").value("Lee y acepta los términos del acta antes de firmar."));
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"" + FIRMA + "\",\"observaciones\":\"Conforme\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"" + FIRMA + "\",\"observaciones\":\"Conforme\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("APROBADO"))
                 .andExpect(jsonPath("$.firmas[0].firmante").value("Ana Ruiz"))
@@ -131,7 +132,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(Files.readAllBytes(Path.of(carpeta, ruta))).isEqualTo(PNG);
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(jsonPath("$.message").value("Esta acta ya fue procesada."));
 
         // PDF: TI con descargar-pdf; Ana (sin ese permiso) no
@@ -170,7 +171,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(put(api).header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post(api + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isOk());
         mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"observacionesAdmin\":\"x\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -274,7 +275,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.cronograma[2].monto").value(333.34));
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaDocumento\":true}"))
+                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isOk());
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("INACTIVO");
         assertThat(bd.queryForObject("SELECT motivo_devolucion FROM asignaciones WHERE equipo_id = ?", String.class, laptop)).isEqualTo("VENTA");

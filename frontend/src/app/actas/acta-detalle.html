@@ -72,49 +72,6 @@
       }
     </div>
 
-    <!-- El documento que se firma (el mismo del PDF), para leerlo antes de firmar -->
-    <section id="documento-acta" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/30 px-4 py-2.5">
-        <h2 class="text-sm font-semibold">{{ puedeFirmar() ? 'Documento que vas a firmar' : 'Documento del acta' }}</h2>
-        <span class="text-xs text-muted-foreground max-sm:hidden">Es el mismo texto del PDF</span>
-        <button type="button" class="ml-auto text-sm font-medium text-primary hover:underline" (click)="verDocumento.set(!verDocumento())">
-          {{ verDocumento() ? 'Ocultar' : 'Leer el documento' }}
-        </button>
-      </div>
-      @if (puedeFirmar()) {
-        <p class="border-b bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          Léelo completo antes de firmar: al firmar aceptas todo lo indicado en él, incluidas tus responsabilidades sobre el equipo.
-        </p>
-      }
-      @if (verDocumento()) {
-        @if (documentoHtml()) {
-          <div class="bg-white">
-            <iframe
-              #marcoDocumento
-              sandbox="allow-same-origin"
-              title="Documento del acta"
-              class="block h-[60vh] w-full border-0"
-              (load)="ajustarDocumento(marcoDocumento)"
-            ></iframe>
-          </div>
-          @if (puedeFirmar()) {
-            <div class="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3">
-              <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
-                <ng-icon name="lucideX" />Rechazar
-              </button>
-              <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Lo leí: aprobar y firmar</button>
-            </div>
-          }
-        } @else {
-          <div class="space-y-2 p-4" aria-busy="true">
-            <div class="h-4 w-2/3 animate-pulse rounded bg-muted"></div>
-            <div class="h-4 w-full animate-pulse rounded bg-muted"></div>
-            <div class="h-4 w-5/6 animate-pulse rounded bg-muted"></div>
-          </div>
-        }
-      }
-    </section>
-
     <div class="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
       <!-- Columna principal -->
       <div class="min-w-0 space-y-4">
@@ -401,62 +358,103 @@
   <hlm-dialog [state]="dialogo() === 'aprobar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
       <form class="space-y-4" (ngSubmit)="aprobar()">
-        <hlm-dialog-header>
-          <h3 hlmDialogTitle>Aprobar acta</h3>
-          <p hlmDialogDescription>
-            Firma el acta <strong>{{ a.codigo }}</strong> para confirmar que recibiste el equipo en las condiciones descritas.
-          </p>
-        </hlm-dialog-header>
+        @if (pasoFirma() === 'terminos') {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>Términos del acta</h3>
+            <p hlmDialogDescription>Antes de firmar el acta <strong>{{ a.codigo }}</strong>, lee lo que aceptas con tu firma.</p>
+          </hlm-dialog-header>
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="observaciones">Observaciones (opcional)</label>
-          <textarea
-            hlmTextarea
-            id="observaciones"
-            name="observaciones"
-            rows="3"
-            maxlength="1000"
-            class="w-full"
-            placeholder="Ej: Recibido conforme, todo funciona correctamente..."
-            [disabled]="guardando()"
-            [(ngModel)]="observaciones"
-          ></textarea>
-          @if (errores()['observaciones']) {
-            <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p>
+          @if (terminos(); as secciones) {
+            <div
+              #cajaTerminos
+              class="max-h-[45vh] overflow-y-auto rounded-lg border bg-muted/30 px-4 py-3 text-sm leading-relaxed"
+              tabindex="0"
+              (scroll)="revisarLectura(cajaTerminos)"
+            >
+              @for (seccion of secciones; track seccion.titulo; let n = $index) {
+                <h4 class="font-semibold" [class.mt-4]="n > 0">{{ n + 1 }}. {{ seccion.titulo }}</h4>
+                @for (parrafo of seccion.parrafos; track $index) {
+                  <p class="mt-1.5 text-muted-foreground">{{ parrafo }}</p>
+                }
+              }
+            </div>
+            <label class="flex items-start gap-2.5 rounded-lg border p-3 text-sm" [class.opacity-60]="!terminosLeidos()" [class.border-primary]="aceptaTerminos()">
+              <input
+                type="checkbox"
+                class="mt-0.5 size-4 shrink-0 accent-primary"
+                [disabled]="!terminosLeidos()"
+                [checked]="aceptaTerminos()"
+                (change)="aceptaTerminos.set($any($event.target).checked)"
+              />
+              <span>
+                He leído y acepto los términos del acta.
+                @if (!terminosLeidos()) {
+                  <span class="block text-xs text-muted-foreground">Desliza el texto hasta el final para poder aceptar.</span>
+                }
+              </span>
+            </label>
+          } @else {
+            <div class="space-y-2 rounded-lg border p-4" aria-busy="true">
+              <div class="h-4 w-1/3 animate-pulse rounded bg-muted"></div>
+              <div class="h-4 w-full animate-pulse rounded bg-muted"></div>
+              <div class="h-4 w-5/6 animate-pulse rounded bg-muted"></div>
+            </div>
           }
-        </div>
 
-        <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm" [class.border-primary]="aceptaDocumento">
-          <input type="checkbox" name="aceptaDocumento" class="mt-0.5 size-4 shrink-0 accent-primary" [disabled]="guardando()" [(ngModel)]="aceptaDocumento" />
-          <span>
-            Leí el documento del acta y acepto lo indicado en él.
-            <button type="button" class="font-medium text-primary underline-offset-2 hover:underline" (click)="leerDocumento()">Leer el documento</button>
-          </span>
-        </label>
-        @if (errores()['aceptaDocumento']) {
-          <p class="text-sm text-destructive">{{ errores()['aceptaDocumento'] }}</p>
+          <hlm-dialog-footer>
+            <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+            <button hlmBtn type="button" [disabled]="!aceptaTerminos()" (click)="pasoFirma.set('firma')">Aceptar y continuar</button>
+          </hlm-dialog-footer>
+        } @else {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>Aprobar acta</h3>
+            <p hlmDialogDescription>
+              Firma el acta <strong>{{ a.codigo }}</strong> para confirmar que recibiste el equipo en las condiciones descritas.
+            </p>
+          </hlm-dialog-header>
+
+          <div class="space-y-1.5">
+            <label hlmLabel for="observaciones">Observaciones (opcional)</label>
+            <textarea
+              hlmTextarea
+              id="observaciones"
+              name="observaciones"
+              rows="3"
+              maxlength="1000"
+              class="w-full"
+              placeholder="Ej: Recibido conforme, todo funciona correctamente..."
+              [disabled]="guardando()"
+              [(ngModel)]="observaciones"
+            ></textarea>
+            @if (errores()['observaciones']) {
+              <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p>
+            }
+          </div>
+
+          <div class="space-y-1.5">
+            <span hlmLabel>Tu firma</span>
+            <nx-firma-canvas [deshabilitado]="guardando()" (cambio)="firma.set($event)" />
+            @if (!firma()) {
+              <p class="text-xs text-muted-foreground">Necesitas firmar para poder aprobar el acta.</p>
+            }
+            @if (errores()['firma']) {
+              <p class="text-sm text-destructive">{{ errores()['firma'] }}</p>
+            }
+            @if (errores()['aceptaTerminos']) {
+              <p class="text-sm text-destructive">{{ errores()['aceptaTerminos'] }}</p>
+            }
+            @if (errores()['general']) {
+              <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+            }
+          </div>
+
+          <hlm-dialog-footer>
+            <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="pasoFirma.set('terminos')">Atrás</button>
+            <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando() || !firma()">
+              {{ guardando() ? 'Aprobando...' : 'Aprobar y firmar' }}
+            </button>
+          </hlm-dialog-footer>
         }
-
-        <div class="space-y-1.5">
-          <span hlmLabel>Tu firma</span>
-          <nx-firma-canvas [deshabilitado]="guardando()" (cambio)="firma.set($event)" />
-          @if (!firma()) {
-            <p class="text-xs text-muted-foreground">Necesitas firmar para poder aprobar el acta.</p>
-          }
-          @if (errores()['firma']) {
-            <p class="text-sm text-destructive">{{ errores()['firma'] }}</p>
-          }
-          @if (errores()['general']) {
-            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
-          }
-        </div>
-
-        <hlm-dialog-footer>
-          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-          <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando() || !firma() || !aceptaDocumento">
-            {{ guardando() ? 'Aprobando...' : 'Aprobar y firmar' }}
-          </button>
-        </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>
   </hlm-dialog>
