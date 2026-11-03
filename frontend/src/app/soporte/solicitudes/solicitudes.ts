@@ -7,6 +7,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { FiltroMultiple } from '../../compartido/filtro-multiple';
+import { PanelFiltros } from '../../compartido/panel-filtros';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
@@ -30,7 +31,7 @@ interface Tarjeta {
  */
 @Component({
   selector: 'nx-solicitudes',
-  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoSolicitudInsignia, OrdenColumna],
+  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoSolicitudInsignia, OrdenColumna],
   providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 })],
   template: `
     <div class="flex flex-col gap-5">
@@ -79,9 +80,9 @@ interface Tarjeta {
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />
-        <div class="nx-chips contents">
+        <nx-panel-filtros>
           <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado()" [seleccion]="estados()" (seleccionChange)="filtrarEstados($event)" />
-        </div>
+        </nx-panel-filtros>
       </div>
 
       <div hlmTableContainer class="rounded-xl border">

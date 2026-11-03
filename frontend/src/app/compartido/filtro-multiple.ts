@@ -1,4 +1,8 @@
-import { Component, ElementRef, HostListener, computed, inject, input, model, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, InjectionToken, computed, inject, input, model, signal } from '@angular/core';
+import { enCelular } from './listado';
+
+/** Lo da nx-panel-filtros: en el celular, los filtros de adentro se muestran como secciones de su hoja */
+export const EN_PANEL_FILTROS = new InjectionToken<boolean>('EnPanelFiltros');
 
 export interface OpcionFiltro {
   valor: string;
@@ -9,6 +13,29 @@ export interface OpcionFiltro {
 @Component({
   selector: 'nx-filtro-multiple',
   template: `
+    @if (enHoja) {
+      <section class="border-b py-4 first:pt-0 last-of-type:border-0">
+        <p class="mb-3 text-sm font-semibold text-muted-foreground">{{ titulo() }}</p>
+        @if (opciones().length > 8) {
+          <input class="mb-3 h-10 w-full rounded-xl border bg-background px-3" placeholder="Buscar {{ titulo().toLowerCase() }}..." [value]="texto()" (input)="texto.set($any($event.target).value)" />
+        }
+        <div class="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+          @for (opcion of visibles(); track opcion.valor) {
+            <button
+              type="button"
+              class="h-9 rounded-full border px-3.5 text-sm transition active:scale-95"
+              [class]="seleccion().includes(opcion.valor) ? 'border-primary bg-primary text-primary-foreground' : 'bg-background'"
+              [attr.aria-pressed]="seleccion().includes(opcion.valor)"
+              (click)="alternar(opcion.valor)"
+            >
+              {{ opcion.etiqueta }}
+            </button>
+          } @empty {
+            <p class="text-sm text-muted-foreground">Sin opciones.</p>
+          }
+        </div>
+      </section>
+    } @else {
     <div class="relative">
       <button
         type="button"
@@ -46,6 +73,7 @@ export interface OpcionFiltro {
         </div>
       }
     </div>
+    }
   `,
 })
 export class FiltroMultiple {
@@ -62,6 +90,9 @@ export class FiltroMultiple {
   });
 
   private readonly elemento = inject(ElementRef);
+
+  /** Dentro de nx-panel-filtros y en el celular: sección de la hoja de filtros con las opciones como chips */
+  protected readonly enHoja = inject(EN_PANEL_FILTROS, { optional: true }) === true && enCelular();
 
   alternar(valor: string): void {
     this.seleccion.update((actual) => (actual.includes(valor) ? actual.filter((v) => v !== valor) : [...actual, valor]));

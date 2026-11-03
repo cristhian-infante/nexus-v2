@@ -389,23 +389,51 @@ body {
     max-width: none;
   }
 
-  /* Los filtros, en una sola fila que se desliza con el dedo (como los chips de una app) */
-  .nx-chips {
-    display: flex;
-    flex-basis: 100%;
-    gap: 0.5rem;
-    overflow-x: auto;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-    scrollbar-width: none;
+  /* Con panel de filtros: el buscador y el botón "Filtros" comparten la fila */
+  .flex-wrap:has(> nx-panel-filtros) > input[placeholder^='Buscar'] {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 2.5rem;
+    border-radius: 0.75rem;
   }
 
-  .nx-chips::-webkit-scrollbar {
+  /* La hoja de filtros: oculta hasta tocar "Filtros" */
+  .nx-panel-filtros {
     display: none;
   }
 
-  .nx-chips > * {
-    flex-shrink: 0;
+  .nx-panel-filtros.nx-abierto {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 51;
+    display: flex;
+    flex-direction: column;
+    max-height: 85svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    padding: 1.5rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px -10px rgb(0 0 0 / 0.25);
+    animation: nx-hoja-sube 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .nx-panel-filtros.nx-abierto::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    transform: translateX(-50%);
+  }
+
+  /* Dentro de la hoja, "Limpiar filtros" de la página sobra: la hoja tiene "Limpiar todo" */
+  .nx-panel-filtros > button[hlmBtn] {
+    display: none;
   }
 
   /* La lista de cada filtro, como hoja que sube desde abajo */
@@ -510,6 +538,12 @@ body {
     border-radius: 999px;
     background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
     transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 768px) {
+  .nx-panel-filtros {
+    display: contents;
   }
 }
 

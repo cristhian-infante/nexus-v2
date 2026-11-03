@@ -1,10 +1,11 @@
 <div class="flex flex-col gap-4">
-  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-    <div>
+  <!-- En el celular las acciones quedan a la derecha del título, como íconos -->
+  <div class="flex items-start justify-between gap-3 md:items-center">
+    <div class="min-w-0">
       <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de equipos' : 'Equipos' }}</h1>
-      <p class="text-muted-foreground">Administra los equipos de tu inventario</p>
+      <p class="text-muted-foreground max-md:text-sm">Administra los equipos de tu inventario</p>
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="flex shrink-0 flex-wrap justify-end gap-2 max-md:gap-1">
       @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
         <button hlmBtn variant="outline" (click)="alternarPapelera()">
           {{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}
@@ -12,12 +13,13 @@
       }
       @if (!verPapelera()) {
         @if (puede('ver-detalle')) {
-          <button hlmBtn variant="outline" [title]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" (click)="imprimiendoEtiquetas.set(true)">
+          <button hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" [title]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" [attr.aria-label]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" (click)="imprimiendoEtiquetas.set(true)">
             <ng-icon name="lucidePrinter" /><span class="hidden xl:inline">Etiquetas ({{ listado.total() }})</span>
           </button>
         }
-        <a hlmBtn variant="outline" title="Exportar a Excel" [href]="urlExcel()" download><ng-icon name="lucideFileSpreadsheet" /><span class="hidden xl:inline">Excel</span></a>
-        <button hlmBtn variant="outline" title="Escanear el QR de un equipo" (click)="escaneando.set(true)"><ng-icon name="lucideScanLine" /><span class="hidden xl:inline">Escanear QR</span></button>
+        <a hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" title="Exportar a Excel" aria-label="Exportar a Excel" [href]="urlExcel()" download><ng-icon name="lucideFileSpreadsheet" /><span class="hidden xl:inline">Excel</span></a>
+        <!-- En el celular sobra: la barra de abajo ya tiene "Escanear" -->
+        <button hlmBtn variant="outline" class="max-md:hidden" title="Escanear el QR de un equipo" (click)="escaneando.set(true)"><ng-icon name="lucideScanLine" /><span class="hidden xl:inline">Escanear QR</span></button>
       }
       @if (puede('crear') && !verPapelera()) {
         <a hlmBtn class="nx-fab" routerLink="/inventario/equipos/nuevo"><ng-icon name="lucidePlus" /><span>Nuevo equipo</span></a>
@@ -81,15 +83,21 @@
     @if (macPorCorregir() > 0) {
       <a
         routerLink="/inventario/equipos/revision-mac"
-        class="block rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        class="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100 active:bg-amber-100 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200 max-md:py-2.5"
       >
-        <span class="font-semibold"><svg class="inline size-3.5 -translate-y-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> <span>{{ macPorCorregir() === 1 ? 'Hay 1 equipo con la MAC por corregir.' : 'Hay ' + macPorCorregir() + ' equipos con la MAC por corregir.' }}</span></span>
-        MAC incompletas o repetidas entre equipos. Haz clic para revisarlos y corregirlas.
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-amber-200/70 dark:bg-amber-900/60">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="font-semibold">{{ macPorCorregir() === 1 ? '1 equipo con la MAC por corregir' : macPorCorregir() + ' equipos con la MAC por corregir' }}</span>
+          <span class="block text-xs opacity-80 max-md:hidden">MAC incompletas o repetidas entre equipos. Haz clic para revisarlos y corregirlas.</span>
+        </span>
+        <svg class="size-4 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
       </a>
     }
     <div class="flex flex-wrap items-center gap-2">
       <input hlmInput class="w-full max-w-sm" placeholder="Buscar equipos, serie, persona o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
-      <div class="nx-chips contents">
+      <nx-panel-filtros>
         <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipos()" [(seleccion)]="tipos" />
         <nx-filtro-multiple titulo="Fabricante" [opciones]="opcionesFabricantes()" [(seleccion)]="fabricantesElegidos" />
         <nx-filtro-multiple titulo="Modelo" [opciones]="opcionesModelos()" [(seleccion)]="modelosElegidos" />
@@ -100,7 +108,7 @@
         @if (hayFiltros()) {
           <button hlmBtn variant="ghost" size="sm" (click)="limpiarFiltros()">Limpiar filtros</button>
         }
-      </div>
+      </nx-panel-filtros>
     </div>
 
     <!-- En el celular: tarjetas (EquipoCard de v1); desde md, la tabla -->

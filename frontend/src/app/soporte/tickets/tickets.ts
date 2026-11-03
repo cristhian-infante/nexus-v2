@@ -6,6 +6,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
+import { PanelFiltros } from '../../compartido/panel-filtros';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
@@ -37,7 +38,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
  */
 @Component({
   selector: 'nx-tickets',
-  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria, OrdenColumna],
+  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria, OrdenColumna],
   providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare })],
   template: `
     <div class="flex flex-col gap-5">
@@ -88,13 +89,13 @@ const ACTUALIZAR_CADA_MS = 60_000;
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />
-        <div class="nx-chips contents">
+        <nx-panel-filtros>
           <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
           <nx-filtro-multiple titulo="Prioridad" [opciones]="opcionesPrioridad" [(seleccion)]="prioridades" />
           @if (esTi()) {
             <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesGrupo" [(seleccion)]="grupos" />
           }
-        </div>
+        </nx-panel-filtros>
       </div>
 
       <!-- En el celular: tarjetas; desde md, la tabla -->

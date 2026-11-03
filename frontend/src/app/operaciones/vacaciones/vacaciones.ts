@@ -9,6 +9,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
+import { PanelFiltros } from '../../compartido/panel-filtros';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
@@ -21,7 +22,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 /** Vacaciones del personal de TI (index de v1): búsqueda, filtro de estado y registro. */
 @Component({
   selector: 'nx-vacaciones',
-  imports: [SelectorBuscable, FiltroMultiple, RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion, OrdenColumna],
+  imports: [SelectorBuscable, FiltroMultiple, PanelFiltros, RouterLink, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion, OrdenColumna],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -47,9 +48,9 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 
       <div class="flex flex-wrap gap-2">
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por código, colaborador o DNI..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
-        <div class="nx-chips contents">
+        <nx-panel-filtros>
           <nx-filtro-multiple titulo="Estado" [opciones]="opcionesEstado" [(seleccion)]="estados" />
-        </div>
+        </nx-panel-filtros>
       </div>
 
       <div class="space-y-2 md:hidden">

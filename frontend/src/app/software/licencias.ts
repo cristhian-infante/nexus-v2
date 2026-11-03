@@ -11,6 +11,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../compartido/confirmacion';
 import { FiltroMultiple } from '../compartido/filtro-multiple';
+import { PanelFiltros } from '../compartido/panel-filtros';
 import { ListadoServidor } from '../compartido/listado';
 import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
@@ -59,6 +60,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
     HlmInputImports,
     HlmTableImports,
     FiltroMultiple,
+    PanelFiltros,
     Paginacion,
     OrdenColumna,
     LicenciaFormulario,
@@ -102,13 +104,13 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
 
       <div class="flex flex-wrap items-center gap-2">
         <input hlmInput class="w-full max-w-sm" placeholder="Buscar por proveedor, documento o software..." [value]="actual().busqueda()" (input)="actual().buscar($any($event.target).value)" />
-        <div class="nx-chips contents">
-          @if (!verPapelera()) {
+        @if (!verPapelera()) {
+          <nx-panel-filtros>
             <nx-filtro-multiple titulo="Tipo" [opciones]="opcionesTipo" [seleccion]="tiposLicencia()" (seleccionChange)="filtrar(tiposLicencia, $event)" />
             <nx-filtro-multiple titulo="Vigencia" [opciones]="opcionesVigencia" [seleccion]="vigencias()" (seleccionChange)="filtrar(vigencias, $event)" />
             <nx-filtro-multiple titulo="Software" [opciones]="opcionesTipoSoftware" [seleccion]="tiposSoftware()" (seleccionChange)="filtrar(tiposSoftware, $event)" />
-          }
-        </div>
+          </nx-panel-filtros>
+        }
       </div>
 
       <div hlmTableContainer class="rounded-xl border">
