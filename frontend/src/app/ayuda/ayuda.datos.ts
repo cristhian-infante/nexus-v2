@@ -281,14 +281,19 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'Entra a Actas › Mis Actas; las que esperan tu firma están en Pendientes.',
           'Pulsa "Revisar y firmar" y revisa el acta.',
-          'Para aceptar, pulsa "Aprobar y firmar", dibuja tu firma y confirma.',
+          'Para aceptar, pulsa "Aprobar y firmar": lee los términos del acta hasta el final, marca "He leído y acepto" y pulsa "Aceptar y continuar".',
+          'Dibuja tu firma y pulsa "Aprobar y firmar".',
           'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
         ],
       },
       {
-        titulo: 'Descargar el acta en PDF',
+        titulo: 'Ver, descargar o imprimir el acta en PDF',
         permiso: 'inventario.actas.descargar-pdf',
-        pasos: ['Abre el acta (o usa el botón "⋯" en Mis Actas).', 'Pulsa "Imprimir / PDF".'],
+        pasos: [
+          'Abre el acta (o usa el botón "⋯" en Mis Actas).',
+          'Pulsa "Ver PDF": se abre dentro de Nexus.',
+          'Para guardarlo pulsa "Descargar"; para imprimirlo, usa el botón de imprimir del visor.',
+        ],
       },
       {
         titulo: 'Registrar una devolución',

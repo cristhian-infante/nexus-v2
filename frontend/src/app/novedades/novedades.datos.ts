@@ -23,6 +23,10 @@ import {
   lucideUndo2,
   lucideWifiOff,
   lucideWrench,
+  lucideFileText,
+  lucideFilter,
+  lucidePencil,
+  lucidePercent,
 } from '@ng-icons/lucide';
 
 /**
@@ -86,9 +90,94 @@ export const ICONOS_NOVEDADES = {
   lucideUndo2,
   lucideWifiOff,
   lucideWrench,
+  lucideFileText,
+  lucideFilter,
+  lucidePencil,
+  lucidePercent,
 };
 
 export const VERSIONES: VersionNovedades[] = [
+  {
+    version: '2.2',
+    fecha: '2026-11-03',
+    titulo: 'Más cómoda en el celular, actas más claras y compras más rápidas',
+    resumen: 'Filtros que se ajustan solos, actas que se leen antes de firmar, documentos sin salir de Nexus y compras más fáciles de llenar.',
+    nuevo: [
+      {
+        texto: 'Filtros en cascada en Equipos: cada filtro solo muestra lo que tiene equipos con los demás filtros (al elegir "Impresora", solo sus fabricantes, modelos y sedes) y cuántos hay de cada uno.',
+        icono: 'lucideFilter',
+        permiso: 'inventario.equipos.ver',
+        enlace: '/inventario/equipos',
+        destacado: true,
+      },
+      {
+        texto: 'Antes de firmar un acta se leen sus términos (lo que aceptas con tu firma) y se aceptan; recién después se firma.',
+        icono: 'lucideSignature',
+        destacado: true,
+      },
+      {
+        texto: 'Los documentos y PDF (actas, informes, compras, licencias, adjuntos de tickets) se ven dentro de Nexus, sin abrir otra pestaña, con "Descargar" a mano.',
+        icono: 'lucideFileText',
+        destacado: true,
+      },
+      {
+        texto: 'Un acta que aún no se firma se puede editar: corregir sus datos y agregar o quitar fotos. Desde Calidad de datos, "Editar acta (agregar fotos)".',
+        icono: 'lucidePencil',
+        permiso: 'inventario.actas.regenerar',
+        destacado: true,
+      },
+      {
+        texto: 'Compras: "Aplicar a todos" pone la misma empresa, precio o garantía (meses) en todos los equipos de una vez.',
+        icono: 'lucideShoppingCart',
+        permiso: 'operaciones.compras.editar',
+        enlace: '/operaciones/compras',
+      },
+      {
+        texto: 'Compras: el IGV se ingresa como porcentaje (18 % por defecto) o como monto.',
+        icono: 'lucidePercent',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras',
+      },
+    ],
+    mejorado: [
+      {
+        texto: 'En el celular: las listas cargan solas al bajar, el botón "+" se encoge al desplazarte, los filtros y el menú "⋯" se abren como hojas desde abajo y puedes jalar hacia abajo para actualizar.',
+        icono: 'lucideSmartphone',
+        destacado: true,
+      },
+      {
+        texto: 'La ficha del acta dice claro en qué estado está y qué falta, muestra la foto del equipo y ya no repite datos; en el celular, firmar y rechazar quedan siempre a mano.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.actas.ver',
+      },
+      {
+        texto: 'Las tarjetas de resumen filtran la tabla al tocarlas (Todas las actas) y los conteos de Mesa de ayuda del Dashboard abren Tickets con esa bandeja.',
+        icono: 'lucideLayoutGrid',
+      },
+      {
+        texto: 'Detalle de una compra: los equipos van de a 10 con buscador y con su serie; al editar, "Volver" y "Guardar" regresan al detalle, y la suma de los equipos frente al total se ve siempre.',
+        icono: 'lucideShoppingCart',
+        permiso: 'operaciones.compras.ver-detalles',
+        enlace: '/operaciones/compras',
+      },
+      { texto: 'En la conversación de un ticket se lee "tomó el ticket" o "reasignó el ticket de X a Y".', icono: 'lucideHeadset' },
+    ],
+    corregido: [
+      { texto: 'Compras: el aviso "la suma de los equipos supera el total" ya no aparece cuando la suma es igual al total.', permiso: 'operaciones.compras.editar' },
+    ],
+    movido: [
+      {
+        texto: 'Los PDF se abren con "Ver PDF" (antes "Imprimir / PDF"): para imprimir, usa el botón de imprimir del visor.',
+        icono: 'lucideFileText',
+        permiso: 'inventario.actas.descargar-pdf',
+      },
+      {
+        texto: 'En el celular, Equipos ya no repite el botón de escanear arriba: está en la barra de abajo. Los filtros están en el botón junto al buscador.',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.equipos.ver',
+      },
+    ],
+  },
   {
     version: '2.1',
     fecha: '2026-11-02',
