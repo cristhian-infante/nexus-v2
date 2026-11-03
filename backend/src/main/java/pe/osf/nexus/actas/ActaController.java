@@ -52,7 +52,8 @@ public class ActaController {
     private final ArchivosPrivados archivosPrivados;
     private final Evidencias evidencias;
 
-    public record Aprobacion(String firma, String observaciones) {
+    /** aceptaDocumento: quien firma marcó que leyó el documento y acepta lo indicado */
+    public record Aprobacion(String firma, String observaciones, Boolean aceptaDocumento) {
     }
 
     public record Rechazo(String motivo) {
@@ -120,9 +121,21 @@ public class ActaController {
                 .body(archivo != null ? java.nio.file.Files.readAllBytes(archivo) : pdf.generar(id));
     }
 
+    /**
+     * El documento del acta en HTML (el mismo del PDF) para leerlo en pantalla antes de firmar. Lo ve quien
+     * puede ver el acta, aunque no tenga permiso de descargar el PDF.
+     */
+    @GetMapping("/{id}/documento")
+    public Map<String, String> documento(@PathVariable long id, Authentication autenticacion) {
+        consultas.detalle(id, lector(autenticacion));
+
+        return Map.of("html", pdf.html(id));
+    }
+
     @PostMapping("/{id}/aprobar")
     public Detalle aprobar(@PathVariable long id, @RequestBody Aprobacion aprobacion, HttpServletRequest pedido, Authentication autenticacion) {
-        actas.aprobar(id, aprobacion.firma(), aprobacion.observaciones(), pedido.getRemoteAddr(), pedido.getHeader("User-Agent"));
+        actas.aprobar(id, aprobacion.firma(), aprobacion.observaciones(), Boolean.TRUE.equals(aprobacion.aceptaDocumento()), pedido.getRemoteAddr(),
+                pedido.getHeader("User-Agent"));
 
         return consultas.detalle(id, lector(autenticacion));
     }

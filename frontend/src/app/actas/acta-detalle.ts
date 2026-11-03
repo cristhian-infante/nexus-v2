@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -60,6 +60,25 @@ interface Paso {
 }
 
 const API = '/api/inventario/actas';
+
+/**
+ * Estilos solo para leer el documento en pantalla (el PDF usa los suyos): una hoja A4 centrada y, en el
+ * celular, las columnas apiladas para leerlo sin hacer zoom.
+ */
+const ESTILO_EN_PANTALLA = `<style>
+  @media screen {
+    html { background: #fff; }
+    body { max-width: 210mm; margin: 0 auto; padding: 24px 28px; font-size: 10pt; }
+    .pagina-2 { margin-top: 28px; padding-top: 28px; border-top: 1px dashed #bbb; }
+  }
+  @media screen and (max-width: 640px) {
+    body { padding: 16px; }
+    .columnas, .columnas > tbody, .columnas > tbody > tr, .col-izq, .col-der, .firmas, .firmas > tbody, .firmas > tbody > tr, .firma-col { display: block; width: 100% !important; }
+    .col-sep, .firma-sep { display: none; }
+    .col-der, .firma-col + .firma-col { margin-top: 12px; }
+    .encabezado td { font-size: 7.5pt; }
+  }
+</style>`;
 const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
@@ -112,6 +131,14 @@ export class ActaDetalle {
   /** Al editar un acta pendiente: fotos nuevas y las existentes que se quitarán al guardar */
   readonly fotosNuevas = signal<FotoElegida[]>([]);
   readonly fotosQuitadas = signal<number[]>([]);
+
+  // ── El documento que se firma (el mismo del PDF), para leerlo en pantalla
+  readonly verDocumento = signal(false);
+  readonly documentoHtml = signal<string | null>(null);
+  readonly cargandoDocumento = signal(false);
+  private readonly marcoDocumento = viewChild<ElementRef<HTMLIFrameElement>>('marcoDocumento');
+  /** Al firmar: el usuario confirma que leyó el documento */
+  aceptaDocumento = false;
 
   readonly ampliada = signal<{ id: number; categoria: string; notas: string | null } | null>(null);
 
@@ -274,6 +301,23 @@ export class ActaDetalle {
       const id = this.id();
       untracked(() => this.cargar(id));
     });
+
+    // El documento se pide al mostrarlo (quien firma lo ve abierto de entrada)
+    effect(() => {
+      const acta = this.acta();
+      if (acta && this.verDocumento() && this.documentoHtml() === null && !untracked(() => this.cargandoDocumento())) {
+        untracked(() => this.cargarDocumento(acta.id));
+      }
+    });
+
+    // El HTML va al iframe por código (sin pasar por el sanitizador): es el documento que arma el backend, sin scripts
+    effect(() => {
+      const marco = this.marcoDocumento()?.nativeElement;
+      const html = this.documentoHtml();
+      if (marco && html) {
+        marco.srcdoc = html.replace('</head>', ESTILO_EN_PANTALLA + '</head>');
+      }
+    });
   }
 
   urlFirma(firmaId: number): string {
@@ -305,6 +349,7 @@ export class ActaDetalle {
     this.firma.set(null);
     this.observaciones = '';
     this.motivo = '';
+    this.aceptaDocumento = false;
 
     if (dialogo === 'regenerar' || dialogo === 'editar') {
       this.fotosNuevas.set([]);
@@ -335,7 +380,14 @@ export class ActaDetalle {
       return;
     }
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/aprobar`, { firma: this.firma(), observaciones: this.observaciones.trim() || null }));
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/aprobar`, {
+          firma: this.firma(),
+          observaciones: this.observaciones.trim() || null,
+          aceptaDocumento: this.aceptaDocumento,
+        }),
+      );
+      this.documentoHtml.set(null);
       avisos.exito('Acta aprobada y firmada.');
     });
   }
@@ -408,6 +460,33 @@ export class ActaDetalle {
     });
   }
 
+  private async cargarDocumento(id: number): Promise<void> {
+    this.cargandoDocumento.set(true);
+    try {
+      this.documentoHtml.set((await this.http.get<{ html: string }>(`${API}/${id}/documento`)).html);
+    } catch (error) {
+      avisos.error(error);
+      this.verDocumento.set(false);
+    } finally {
+      this.cargandoDocumento.set(false);
+    }
+  }
+
+  /** El iframe toma el alto del documento: se lee con el scroll de la página, sin un scroll dentro de otro */
+  ajustarDocumento(marco: HTMLIFrameElement): void {
+    const documento = marco.contentDocument;
+    if (documento?.body) {
+      marco.style.height = `${documento.documentElement.scrollHeight}px`;
+    }
+  }
+
+  /** Desde el diálogo de firma: cierra el diálogo y lleva al documento */
+  leerDocumento(): void {
+    this.dialogo.set(null);
+    this.verDocumento.set(true);
+    setTimeout(() => document.getElementById('documento-acta')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
   /** Envía un diálogo: los errores 422 quedan en el formulario; el resto, en un aviso */
   private async enviar(accion: () => Promise<void>): Promise<void> {
     this.guardando.set(true);
@@ -430,6 +509,9 @@ export class ActaDetalle {
     this.dialogo.set(null);
     try {
       this.acta.set(await this.http.get<DetalleActa>(`${API}/${encodeURIComponent(id)}`));
+      this.documentoHtml.set(null);
+      // Quien debe firmar ve el documento abierto; el resto lo abre si quiere
+      this.verDocumento.set(this.puedeFirmar());
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
         this.abrir('editar');
       }

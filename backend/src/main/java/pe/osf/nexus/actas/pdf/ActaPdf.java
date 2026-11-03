@@ -53,8 +53,13 @@ public class ActaPdf {
         this.logo = "data:image/png;base64," + Base64.getEncoder().encodeToString(recurso("pdf/oceanocorp.png"));
     }
 
+    /** El documento del acta en HTML: el mismo que se convierte en PDF (se muestra en pantalla para leerlo antes de firmar). */
+    public String html(long actaId) {
+        return PlantillaActa.html(datos(actaId), css);
+    }
+
     public byte[] generar(long actaId) {
-        String html = PlantillaActa.html(datos(actaId), css);
+        String html = html(actaId);
 
         try (var salida = new ByteArrayOutputStream()) {
             var builder = new PdfRendererBuilder();
