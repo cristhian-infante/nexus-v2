@@ -155,6 +155,8 @@ export class CompraFormulario implements OnInit {
   // supera el total saltaba con montos iguales
   readonly total = computed(() => redondear(Number(this.subtotal() ?? 0) + Number(this.igv() ?? 0)));
   readonly sumaItems = computed(() => sumarPrecios(this.items().map((item) => item[this.campo()])));
+  /** Cuánto supera la suma de los equipos al total (0 si no lo supera) */
+  readonly excedente = computed(() => Math.max(0, redondear(this.sumaItems() - this.total())));
 
   async ngOnInit(): Promise<void> {
     try {

@@ -161,7 +161,7 @@
           <h2 class="font-semibold">Equipos <span class="font-normal text-muted-foreground tabular-nums">({{ items().length }})</span></h2>
           @if (items().length > 0) {
             <p class="text-xs text-muted-foreground">
-              Suma de precios: <span class="font-medium text-foreground tabular-nums">{{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }}</span>
+              Suma de precios: <span class="font-medium tabular-nums" [class]="excedente() > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'">{{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }}</span>
               de {{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}
             </p>
           }
@@ -188,7 +188,7 @@
       </div>
 
       @if (error('items')) { <p class="px-5 pt-3 text-sm text-destructive">{{ error('items') }}</p> }
-      @if (items().length > 0 && sumaItems() > total()) {
+      @if (items().length > 0 && excedente() > 0) {
         <p class="mx-5 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
           La suma de los equipos ({{ sumaItems() | number: '1.2-2' }}) supera el total ({{ total() | number: '1.2-2' }}).
         </p>
@@ -287,7 +287,22 @@
       }
     </section>
 
-    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+      <!-- La suma de los equipos frente al total, siempre a la vista (el aviso de arriba queda fuera de pantalla con muchos equipos) -->
+      @if (items().length > 0) {
+        <p
+          class="mr-auto flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm tabular-nums max-sm:w-full"
+          [class]="excedente() > 0 ? 'bg-red-50 font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'text-muted-foreground'"
+          role="status"
+        >
+          <span class="size-2 shrink-0 rounded-full" [class]="excedente() > 0 ? 'bg-red-500' : sumaItems() === total() ? 'bg-emerald-500' : 'bg-amber-400'"></span>
+          @if (excedente() > 0) {
+            La suma de los equipos supera el total por {{ simbolo(moneda()) }} {{ excedente() | number: '1.2-2' }}
+          } @else {
+            Equipos: {{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }} de {{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}
+          }
+        </p>
+      }
       <a hlmBtn variant="outline" [routerLink]="id() ? ['/operaciones/compras', id()] : '/operaciones/compras'" (click)="volver($event)">Cancelar</a>
       <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : id() ? 'Guardar cambios' : 'Registrar compra' }}</button>
     </div>
