@@ -94,6 +94,8 @@ export interface DetalleActa {
   esBeneficiario: boolean;
   /** Aprobada con el PDF escaneado del acta firmada en papel (sin firmas digitales) */
   firmadaEnPapel: boolean;
+  /** Foto del equipo: la frontal del acta o la de su modelo (ruta de la API), o null */
+  imagenEquipo: string | null;
 }
 
 export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {

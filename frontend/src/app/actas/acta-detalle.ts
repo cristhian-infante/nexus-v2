@@ -3,7 +3,30 @@ import { Component, ElementRef, computed, effect, inject, input, signal, untrack
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBan, lucidePencil, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX } from '@ng-icons/lucide';
+import {
+  lucideBan,
+  lucideBox,
+  lucideCheck,
+  lucideCircleCheck,
+  lucideCircleX,
+  lucideClock,
+  lucideHeadphones,
+  lucideImagePlus,
+  lucideKeyboard,
+  lucideLaptop,
+  lucideMonitor,
+  lucideMouse,
+  lucidePencil,
+  lucidePrinter,
+  lucideRefreshCw,
+  lucideRouter,
+  lucideServer,
+  lucideSignature,
+  lucideSmartphone,
+  lucideTablet,
+  lucideTv,
+  lucideX,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -32,6 +55,9 @@ import {
 } from './actas.modelo';
 import { FirmaCanvas } from './firma-canvas';
 import { SelectorBuscable } from '../compartido/selector-buscable';
+import { iniciales } from '../compartido/iniciales';
+import { haceCuanto } from '../diseno/campana';
+import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular';
@@ -67,7 +93,32 @@ const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 @Component({
   selector: 'nx-acta-detalle',
   imports: [SelectorBuscable, FotosConCategoria, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
-  providers: [provideIcons({ lucideBan, lucidePencil, lucidePrinter, lucideRefreshCw, lucideSignature, lucideX })],
+  providers: [
+    provideIcons({
+      lucideBan,
+      lucideBox,
+      lucideCheck,
+      lucideCircleCheck,
+      lucideCircleX,
+      lucideClock,
+      lucideHeadphones,
+      lucideImagePlus,
+      lucideKeyboard,
+      lucideLaptop,
+      lucideMonitor,
+      lucideMouse,
+      lucidePencil,
+      lucidePrinter,
+      lucideRefreshCw,
+      lucideRouter,
+      lucideServer,
+      lucideSignature,
+      lucideSmartphone,
+      lucideTablet,
+      lucideTv,
+      lucideX,
+    }),
+  ],
   templateUrl: './acta-detalle.html',
 })
 export class ActaDetalle {
@@ -234,6 +285,79 @@ export class ActaDetalle {
     }
 
     return hechos;
+  });
+
+  // ── Vista: cabecera del equipo y del beneficiario, y los datos que no van en ellas
+  protected readonly iniciales = iniciales;
+
+  /** Lo que identifica al equipo (va en su cabecera, con la foto) */
+  readonly equipoCabecera = computed(() => {
+    const e = this.acta()?.snapshot?.equipo ?? {};
+    const tipo = textoSnapshot(e['tipo_activo'] ?? e['tipo']);
+
+    return {
+      tipo,
+      icono: iconoDelTipo(tipo),
+      nombre: unir([e['fabricante'], e['modelo']]) || 'Equipo sin marca ni modelo',
+      etiqueta: textoSnapshot(e['etiqueta']),
+      serie: textoSnapshot(e['numero_serie']),
+    };
+  });
+  readonly especificaciones = computed(() =>
+    this.equipo().filter((dato) => !['Etiqueta', 'Tipo', 'Marca / Modelo', 'Número de serie'].includes(dato.etiqueta)),
+  );
+  readonly beneficiario = computed(() => {
+    const p = this.acta()?.snapshot?.persona ?? {};
+
+    return { nombre: unir([p['nombres'], p['apellidos']]) || '—', cargo: textoSnapshot(p['cargo']) };
+  });
+  readonly datosBeneficiario = computed(() => this.persona().filter((dato) => !['Nombre completo', 'Cargo'].includes(dato.etiqueta)));
+
+  /** El monto que importa del acta (penalidad, precio de venta o de reparación), si tiene */
+  readonly montoClave = computed(() => this.hechos().find((hecho) => hecho.aviso) ?? null);
+
+  /** Franja de estado: qué pasa con el acta y qué toca hacer, según quién la mira */
+  readonly estadoActual = computed<{ tono: 'aviso' | 'info' | 'exito' | 'peligro'; icono: string; titulo: string; texto: string } | null>(() => {
+    const acta = this.acta();
+    if (!acta) {
+      return null;
+    }
+    if (acta.estado === 'APROBADO') {
+      return {
+        tono: 'exito',
+        icono: 'lucideCircleCheck',
+        titulo: `Firmada${acta.aprobadoPor ? ' por ' + acta.aprobadoPor : ''}${acta.fechaAprobacion ? ' el ' + fechaLarga(acta.fechaAprobacion) : ''}`,
+        texto: acta.firmadaEnPapel
+          ? 'Firmada en papel: el PDF escaneado queda como respaldo.'
+          : 'Firma digital registrada con la huella del documento para auditoría.',
+      };
+    }
+    if (acta.estado === 'RECHAZADO') {
+      return {
+        tono: 'peligro',
+        icono: 'lucideCircleX',
+        titulo: `Rechazada${acta.rechazadoPor ? ' por ' + acta.rechazadoPor : ''}`,
+        texto: acta.motivoRechazo ? `Motivo: ${acta.motivoRechazo}` : 'El beneficiario rechazó el acta.',
+      };
+    }
+    if (acta.esBeneficiario) {
+      const monto = this.montoClave();
+      return {
+        tono: 'aviso',
+        icono: 'lucideSignature',
+        titulo: 'Esta acta espera tu firma',
+        texto:
+          'Revisa el equipo y tus datos. Al firmar aceptas los términos del acta' +
+          (monto && acta.tipo === 'ENTREGA' ? `, incluida la penalidad de ${monto.valor} por pérdida o daño.` : '.'),
+      };
+    }
+
+    return {
+      tono: 'info',
+      icono: 'lucideClock',
+      titulo: `Esperando la firma de ${this.beneficiario().nombre}`,
+      texto: `Enviada ${haceCuanto(acta.creadaEn)}${acta.creadaPor ? ' por ' + acta.creadaPor : ''}.`,
+    };
   });
 
   readonly cobraReparacion = computed(() => {

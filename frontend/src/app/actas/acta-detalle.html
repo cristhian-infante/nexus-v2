@@ -4,9 +4,9 @@
     <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/actas">Volver a mis actas</a>
   </div>
 } @else if (acta(); as a) {
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-5" [class.max-md:pb-20]="puedeFirmar()">
     <!-- Encabezado -->
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
       <div class="min-w-0">
         <a [routerLink]="puedeVerTodas() && !a.esBeneficiario ? '/inventario/actas/todas' : '/inventario/actas'" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
           <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>{{ puedeVerTodas() && !a.esBeneficiario ? 'Todas las actas' : 'Mis actas' }}</span>
@@ -15,19 +15,22 @@
           <h1 class="font-mono text-2xl font-bold tracking-tight">{{ a.codigo }}</h1>
           <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="tipos[a.tipo].clase">{{ tipos[a.tipo].nombre }}</span>
           <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[a.estado].clase">{{ estados[a.estado].nombre }}</span>
-          <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">v{{ a.version }}</span>
+          <!-- Solo si el acta se regeneró tras un rechazo (la primera no lleva marca) -->
+          @if (a.version > 1) {
+            <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground" title="Se generó de nuevo después de un rechazo">{{ a.version }}.ª versión</span>
+          }
         </div>
-        <p class="mt-0.5 text-sm text-muted-foreground">Creada el {{ fechaLarga(a.creadaEn) }}{{ a.creadaPor ? ' por ' + a.creadaPor : '' }}</p>
+        <p class="mt-1 text-sm text-muted-foreground">Creada el {{ fechaLarga(a.creadaEn) }}{{ a.creadaPor ? ' por ' + a.creadaPor : '' }}</p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2 lg:justify-end">
         @if (puedePdf()) {
           <a hlmBtn variant="outline" [href]="urlPdf()" target="_blank" rel="noopener"><ng-icon name="lucidePrinter" />{{ a.firmadaEnPapel ? 'Ver PDF firmado' : 'Imprimir / PDF' }}</a>
         }
         @if (puedeFirmar()) {
-          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
+          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 max-md:hidden dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
             <ng-icon name="lucideX" />Rechazar
           </button>
-          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
         @if (puedeAnularVenta()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('anular')">
@@ -59,73 +62,131 @@
       </div>
     }
 
-    <!-- Datos clave -->
-    <div class="grid grid-cols-2 overflow-hidden rounded-xl border shadow-xs md:grid-cols-4">
-      @for (hecho of hechos(); track hecho.etiqueta) {
-        <div class="min-w-0 border-b bg-card p-4 md:border-r md:border-b-0 md:last:border-r-0">
-          <p class="mb-1 truncate text-xs text-muted-foreground">{{ hecho.etiqueta }}</p>
-          <p class="truncate font-semibold" [class.font-mono]="hecho.mono" [class]="hecho.aviso ? 'text-amber-700 dark:text-amber-400' : ''">{{ hecho.valor }}</p>
-          @if (hecho.detalle) {
-            <p class="mt-0.5 truncate text-xs text-muted-foreground" [title]="hecho.detalle">{{ hecho.detalle }}</p>
-          }
+    <!-- Qué pasa con el acta y qué toca hacer -->
+    @if (estadoActual(); as estado) {
+      <div
+        class="flex items-start gap-3 rounded-xl border p-4"
+        [class]="
+          estado.tono === 'aviso'
+            ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100'
+            : estado.tono === 'exito'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-100'
+              : estado.tono === 'peligro'
+                ? 'border-red-300 bg-red-50 text-red-950 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-100'
+                : 'bg-card'
+        "
+      >
+        <span
+          class="grid size-10 shrink-0 place-items-center rounded-full"
+          [class]="
+            estado.tono === 'aviso'
+              ? 'bg-amber-200/70 dark:bg-amber-900/60'
+              : estado.tono === 'exito'
+                ? 'bg-emerald-200/70 dark:bg-emerald-900/60'
+                : estado.tono === 'peligro'
+                  ? 'bg-red-200/70 dark:bg-red-900/60'
+                  : 'bg-muted text-muted-foreground'
+          "
+        >
+          <ng-icon [name]="estado.icono" size="20" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ estado.titulo }}</p>
+          <p class="mt-0.5 text-sm opacity-85">{{ estado.texto }}</p>
         </div>
-      }
-    </div>
+      </div>
+    }
 
-    <div class="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+    <div class="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
       <!-- Columna principal -->
-      <div class="min-w-0 space-y-4">
+      <div class="min-w-0 space-y-5">
+        <!-- Equipo: foto, identificación y el monto que importa; debajo, sus características -->
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Detalle del equipo</h2>
-          <dl class="grid gap-x-6 px-4 md:grid-cols-2">
-            @for (dato of equipo(); track dato.etiqueta) {
-              <div class="flex items-baseline justify-between gap-3 border-b py-2 text-sm">
-                <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
-                <dd class="min-w-0 text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
-              </div>
-            }
-          </dl>
-        </section>
-
-        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Beneficiario</h2>
-          <dl class="grid gap-x-6 px-4 md:grid-cols-2">
-            @for (dato of persona(); track dato.etiqueta) {
-              <div class="flex items-baseline justify-between gap-3 border-b py-2 text-sm">
-                <dt class="shrink-0 text-muted-foreground">{{ dato.etiqueta }}</dt>
-                <dd class="min-w-0 text-right font-medium" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
-              </div>
-            }
-          </dl>
-        </section>
-
-        <!-- Checklist (entregas) -->
-        @if (a.tipo === 'ENTREGA' && a.checklist; as checklist) {
-          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
-            <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
-              <h2 class="text-sm font-semibold">Checklist de configuración</h2>
-              <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }}/{{ clavesChecklist.length }} completado</span>
+          <div class="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+            <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white sm:size-24">
+              @if (a.imagenEquipo) {
+                <img [src]="apiUrl + a.imagenEquipo" [alt]="equipoCabecera().nombre" class="h-full w-full object-contain p-1" loading="lazy" />
+              } @else {
+                <ng-icon [name]="equipoCabecera().icono" size="36" class="text-slate-400" />
+              }
             </div>
-            <div class="space-y-3 p-4">
-              <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div class="h-full rounded-full bg-emerald-500 transition-all" [style.width.%]="(checklistCompletos() / clavesChecklist.length) * 100"></div>
-              </div>
-              <div class="grid gap-x-6 md:grid-cols-2">
-                @for (clave of clavesChecklist; track clave) {
-                  <div class="flex items-center gap-2.5 border-b py-2 text-sm" [class.text-muted-foreground]="!checklist[clave]">
-                    <span
-                      class="flex size-5 shrink-0 items-center justify-center rounded-full"
-                      [class]="checklist[clave] ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'border border-muted-foreground/30'"
-                    >
-                      @if (checklist[clave]) {
-                        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      }
-                    </span>
-                    {{ etiquetasChecklist[clave] }}
-                  </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{{ equipoCabecera().tipo ?? 'Equipo' }}</p>
+              <p class="text-lg leading-snug font-semibold">{{ equipoCabecera().nombre }}</p>
+              <p class="mt-0.5 flex flex-wrap gap-x-3 text-sm">
+                <span class="font-mono font-semibold">{{ equipoCabecera().etiqueta ?? '—' }}</span>
+                @if (equipoCabecera().serie) {
+                  <span class="text-muted-foreground">S/N <span class="font-mono">{{ equipoCabecera().serie }}</span></span>
+                }
+              </p>
+            </div>
+            @if (montoClave(); as monto) {
+              <div class="rounded-lg bg-amber-50 px-3 py-2 max-sm:w-full sm:text-right dark:bg-amber-950/40">
+                <p class="text-xs text-amber-800 dark:text-amber-300">{{ monto.etiqueta }}</p>
+                <p class="text-lg font-bold text-amber-700 tabular-nums dark:text-amber-400">{{ monto.valor }}</p>
+                @if (monto.detalle) {
+                  <p class="text-xs text-amber-800/80 dark:text-amber-300/80">{{ monto.detalle }}</p>
                 }
               </div>
+            }
+          </div>
+          @if (especificaciones().length > 0) {
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-4 border-t p-4 sm:grid-cols-3 sm:p-5">
+              @for (dato of especificaciones(); track dato.etiqueta) {
+                <div class="min-w-0">
+                  <dt class="text-xs text-muted-foreground">{{ dato.etiqueta }}</dt>
+                  <dd class="mt-0.5 text-sm font-medium [overflow-wrap:anywhere]" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+                </div>
+              }
+            </dl>
+          }
+        </section>
+
+        <!-- Beneficiario -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div class="flex items-center gap-3 p-4 sm:p-5">
+            <span class="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{{ iniciales(beneficiario().nombre) }}</span>
+            <div class="min-w-0">
+              <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{{ a.tipo === 'DEVOLUCION' ? 'Devuelve' : a.tipo === 'VENTA' ? 'Comprador' : 'Recibe' }}</p>
+              <p class="leading-snug font-semibold">{{ beneficiario().nombre }}</p>
+              @if (beneficiario().cargo) {
+                <p class="text-sm text-muted-foreground">{{ beneficiario().cargo }}</p>
+              }
             </div>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-6 gap-y-4 border-t p-4 sm:grid-cols-3 sm:p-5">
+            @for (dato of datosBeneficiario(); track dato.etiqueta) {
+              <div class="min-w-0" [class.max-sm:col-span-2]="dato.etiqueta === 'Empresa' || dato.etiqueta === 'Correo'">
+                <dt class="text-xs text-muted-foreground">{{ dato.etiqueta }}</dt>
+                <dd class="mt-0.5 text-sm font-medium [overflow-wrap:anywhere]" [class.font-mono]="dato.mono">{{ dato.valor || '—' }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <!-- Configuración entregada (entregas) -->
+        @if (a.tipo === 'ENTREGA' && a.checklist; as checklist) {
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div class="flex items-center border-b px-4 py-3">
+              <h2 class="text-sm font-semibold">Configuración entregada</h2>
+              <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }} de {{ clavesChecklist.length }}</span>
+            </div>
+            <div class="flex flex-wrap gap-2 p-4">
+              @for (clave of clavesChecklist; track clave) {
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
+                  [class]="checklist[clave] ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200' : 'text-muted-foreground'"
+                >
+                  @if (checklist[clave]) {
+                    <ng-icon name="lucideCheck" size="14" />
+                  }
+                  {{ etiquetasChecklist[clave] }}
+                </span>
+              }
+            </div>
+            @if (checklistCompletos() === 0) {
+              <p class="-mt-1 px-4 pb-4 text-xs text-muted-foreground">TI no marcó configuraciones en esta entrega.</p>
+            }
           </section>
         }
 
@@ -235,9 +296,9 @@
       </div>
 
       <!-- Columna lateral -->
-      <div class="space-y-4">
+      <div class="space-y-5">
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Estado del acta</h2>
+          <h2 class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Seguimiento</h2>
           <div class="p-4">
             @for (paso of pasos(); track paso.etiqueta) {
               <div class="flex gap-3">
@@ -282,62 +343,76 @@
 
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
           <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
-            <h2 class="text-sm font-semibold">Evidencias fotográficas</h2>
+            <h2 class="text-sm font-semibold">Fotos del equipo</h2>
             <span class="ml-auto text-xs text-muted-foreground">{{ a.evidencias.length }}</span>
           </div>
-          <div class="p-4">
-            @if (a.evidencias.length === 0) {
-              <p class="py-2 text-center text-xs text-muted-foreground">Sin evidencias</p>
-            } @else {
-              <div class="grid grid-cols-2 gap-2">
-                @for (ev of a.evidencias; track ev.id) {
-                  <button type="button" class="relative aspect-square overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary" (click)="ampliada.set(ev)">
-                    <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
-                    <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-left text-[10px] font-medium text-white">
-                      {{ categorias[ev.categoria] ?? ev.categoria }}
-                    </span>
-                  </button>
-                }
-              </div>
-            }
-          </div>
+          @if (a.evidencias.length === 0) {
+            <div class="flex items-center justify-between gap-3 px-4 py-3">
+              <p class="text-sm text-muted-foreground">Sin fotos</p>
+              @if (puedeEditar()) {
+                <button hlmBtn size="sm" variant="outline" (click)="abrir('editar')"><ng-icon name="lucideImagePlus" />Agregar</button>
+              }
+            </div>
+          } @else {
+            <div class="grid grid-cols-3 gap-2 p-3">
+              @for (ev of a.evidencias; track ev.id) {
+                <button type="button" class="relative aspect-square overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary" (click)="ampliada.set(ev)">
+                  <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
+                  <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-left text-[10px] font-medium text-white">
+                    {{ categorias[ev.categoria] ?? ev.categoria }}
+                  </span>
+                </button>
+              }
+            </div>
+          }
         </section>
 
-        <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
-            <h2 class="text-sm font-semibold">Firmas</h2>
-            <span class="ml-auto text-xs text-muted-foreground">{{ a.firmas.length }}</span>
-          </div>
-          <div class="space-y-2 p-4">
-            @for (firma of a.firmas; track firma.id) {
-              <div class="rounded-md border p-2">
-                <!-- Fondo blanco siempre: la firma es tinta negra -->
-                <div class="flex items-center justify-center rounded bg-white p-2">
-                  <img [src]="urlFirma(firma.id)" alt="Firma" class="h-20 w-full object-contain" />
+        <!-- Las firmas, cuando las hay (mientras está pendiente no ocupan lugar) -->
+        @if (a.firmas.length > 0 || a.firmadaEnPapel) {
+          <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold">Firmas</h2>
+              <span class="ml-auto text-xs text-muted-foreground">{{ a.firmas.length }}</span>
+            </div>
+            <div class="space-y-2 p-4">
+              @for (firma of a.firmas; track firma.id) {
+                <div class="rounded-md border p-2">
+                  <!-- Fondo blanco siempre: la firma es tinta negra -->
+                  <div class="flex items-center justify-center rounded bg-white p-2">
+                    <img [src]="urlFirma(firma.id)" alt="Firma" class="h-20 w-full object-contain" />
+                  </div>
+                  <div class="mt-2 border-t pt-2">
+                    <p class="truncate text-xs font-semibold">{{ firma.firmante ?? '—' }}</p>
+                    <p class="text-[11px] text-muted-foreground">{{ firma.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                  </div>
                 </div>
-                <div class="mt-2 border-t pt-2">
-                  <p class="truncate text-xs font-semibold">{{ firma.firmante ?? '—' }}</p>
-                  <p class="text-[11px] text-muted-foreground">{{ firma.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</p>
-                </div>
-              </div>
-            } @empty {
-              @if (a.firmadaEnPapel) {
-                <!-- Sin firmas digitales: la firma está en el PDF escaneado -->
-                <p class="py-2 text-center text-xs text-muted-foreground">
-                  Firmada en papel
-                  @if (puedePdf()) {
-                    · <a class="font-medium text-primary hover:underline" [href]="urlPdf()" target="_blank" rel="noopener">ver PDF</a>
-                  }
-                </p>
-              } @else {
-                <p class="py-2 text-center text-xs text-muted-foreground">Aún no hay firmas registradas</p>
+              } @empty {
+                @if (a.firmadaEnPapel) {
+                  <!-- Sin firmas digitales: la firma está en el PDF escaneado -->
+                  <p class="py-2 text-center text-xs text-muted-foreground">
+                    Firmada en papel
+                    @if (puedePdf()) {
+                      · <a class="font-medium text-primary hover:underline" [href]="urlPdf()" target="_blank" rel="noopener">ver PDF</a>
+                    }
+                  </p>
+                } @else {
+                  <p class="py-2 text-center text-xs text-muted-foreground">Aún no hay firmas registradas</p>
+                }
               }
-            }
-          </div>
-        </section>
+            </div>
+          </section>
+        }
       </div>
     </div>
   </div>
+
+  <!-- Celular: firmar o rechazar siempre a mano, sobre la barra de pestañas -->
+  @if (puedeFirmar()) {
+    <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-background/95 p-3 backdrop-blur md:hidden">
+      <button hlmBtn variant="outline" class="flex-1 border-red-200 text-red-600 dark:border-red-900" (click)="abrir('rechazar')"><ng-icon name="lucideX" />Rechazar</button>
+      <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+    </div>
+  }
 
   <!-- Evidencia ampliada -->
   <hlm-dialog [state]="ampliada() ? 'open' : 'closed'" (closed)="ampliada.set(null)">

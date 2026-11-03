@@ -59,7 +59,7 @@ public class ActaConsultas {
                           String monedaReparacion, BigDecimal precioVenta, String monedaVenta, Object cronograma, String precioEnLetras,
                           String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
                           List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
-                          boolean esBeneficiario, boolean firmadaEnPapel) {
+                          boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo) {
     }
 
     private static final String COLUMNAS_FILA = """
@@ -203,6 +203,17 @@ public class ActaConsultas {
         BigDecimal precio = (BigDecimal) a.get("precio_venta");
         Long anteriorId = numero(a.get("acta_anterior_id"));
 
+        // Foto del equipo para la ficha: la frontal del acta o, si no hay, la de su modelo (la ve cualquiera con sesión)
+        Long frontal = evidencias.stream().filter(e -> "FRONTAL".equals(e.categoria())).map(Evidencia::id).findFirst()
+                .orElse(evidencias.isEmpty() ? null : evidencias.getFirst().id());
+        String imagenEquipo = frontal != null ? "/api/inventario/actas/%d/evidencias/%d/imagen".formatted(id, frontal)
+                : bd.query("""
+                        SELECT m.id, EXTRACT(EPOCH FROM m.updated_at)::bigint
+                          FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id JOIN modelos m ON m.id = e.modelo_id
+                         WHERE a.id = :asignacion AND m.ruta_imagen IS NOT NULL
+                        """, new MapSqlParameterSource("asignacion", numero(a.get("asignacion_id"))),
+                        (r, n) -> "/api/inventario/modelos/%d/imagen?v=%d".formatted(r.getLong(1), r.getLong(2))).stream().findFirst().orElse(null);
+
         return new Detalle(id, (String) a.get("codigo_documento"), (String) a.get("tipo_documento"), (String) a.get("estado_aprobacion"),
                 ((Number) a.get("version")).intValue(), numero(a.get("asignacion_id")), leer(a.get("snapshot")), leer(a.get("checklist")),
                 (String) a.get("observaciones_admin"), (String) a.get("observaciones_usuario"), (String) a.get("motivo_rechazo"),
@@ -213,7 +224,7 @@ public class ActaConsultas {
                 precio == null ? null : MontoEnLetras.convertir(precio), (String) a.get("hash_documento"), fecha(a.get("created_at")),
                 (String) a.get("creado_por_nombre"), (String) a.get("entregado_por_nombre"), (String) a.get("recibido_por_nombre"), firmas,
                 evidencias, anteriorId == null ? null : new Version(anteriorId, (String) a.get("anterior_codigo"), ((Number) a.get("anterior_version")).intValue()),
-                posteriores, esBeneficiario, a.get("url_pdf") != null);
+                posteriores, esBeneficiario, a.get("url_pdf") != null, imagenEquipo);
     }
 
     /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */
