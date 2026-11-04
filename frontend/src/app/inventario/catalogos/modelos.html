@@ -227,6 +227,7 @@
                 <ng-icon name="lucideImagePlus" />{{ subiendoImagen() ? 'Subiendo...' : m.tieneImagen ? 'Cambiar foto' : 'Subir foto' }}
                 <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" (change)="subirImagen($event)" />
               </label>
+              <nx-tomar-foto [deshabilitado]="subiendoImagen()" (foto)="guardarImagen($event)" />
               @if (m.tieneImagen) {
                 <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoImagen()" (click)="quitarImagen()">
                   <ng-icon name="lucideTrash2" />Quitar foto

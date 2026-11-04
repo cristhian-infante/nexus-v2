@@ -1,6 +1,7 @@
 import { Component, OnDestroy, computed, input, model } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { SelectorBuscable } from './selector-buscable';
+import { TomarFoto } from './tomar-foto';
 
 /** Una foto elegida para un acta, con su categoría y una nota */
 export interface FotoElegida {
@@ -37,13 +38,16 @@ export function agregarFotos(datos: FormData, fotos: FotoElegida[]): void {
 /** Fotos de evidencia de una asignación o devolución (hasta 16, con categoría y nota cada una). */
 @Component({
   selector: 'nx-fotos-con-categoria',
-  imports: [SelectorBuscable, HlmButtonImports],
+  imports: [TomarFoto, SelectorBuscable, HlmButtonImports],
   template: `
     <div class="space-y-3">
-      <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
-        <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="hidden" (change)="agregar($any($event.target))" />
-        + Agregar fotos <span class="text-muted-foreground">({{ fotos().length }}/{{ maximo() }})</span>
-      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="hidden" (change)="agregar($any($event.target))" />
+          + Agregar fotos <span class="text-muted-foreground">({{ fotos().length }}/{{ maximo() }})</span>
+        </label>
+        <nx-tomar-foto [deshabilitado]="fotos().length >= maximo()" (foto)="agregarArchivos([$event])" />
+      </div>
       @if (error) {
         <p class="text-sm text-destructive">{{ error }}</p>
       }
@@ -82,6 +86,11 @@ export class FotosConCategoria implements OnDestroy {
   agregar(entrada: HTMLInputElement): void {
     const nuevas = Array.from(entrada.files ?? []);
     entrada.value = '';
+    this.agregarArchivos(nuevas);
+  }
+
+  /** Las elegidas o la tomada con la cámara */
+  agregarArchivos(nuevas: File[]): void {
     const invalida = nuevas.find((a) => (a.type && !TIPOS.includes(a.type)) || a.size > MAXIMO_MB * 1024 * 1024);
     if (invalida) {
       this.error = `${invalida.name}: debe ser JPG, PNG, WEBP o HEIC de hasta ${MAXIMO_MB} MB.`;

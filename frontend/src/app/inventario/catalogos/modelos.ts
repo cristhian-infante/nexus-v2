@@ -18,6 +18,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
+import { TomarFoto } from '../../compartido/tomar-foto';
 
 export interface Modelo {
   id: number;
@@ -57,7 +58,7 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 /** Modelos de cada fabricante con sus especificaciones (las heredan los equipos). */
 @Component({
   selector: 'nx-modelos',
-  imports: [SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  imports: [TomarFoto, SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucideEye, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './modelos.html',
 })
@@ -124,9 +125,16 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   async subirImagen(evento: Event): Promise<void> {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.[0];
-    const modelo = this.modeloEditado();
     entrada.value = '';
-    if (!archivo || !modelo) {
+    if (archivo) {
+      await this.guardarImagen(archivo);
+    }
+  }
+
+  /** La elegida o la tomada con la cámara */
+  async guardarImagen(archivo: File): Promise<void> {
+    const modelo = this.modeloEditado();
+    if (!modelo) {
       return;
     }
     const envio = new FormData();

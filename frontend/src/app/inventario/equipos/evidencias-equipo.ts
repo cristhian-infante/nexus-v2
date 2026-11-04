@@ -10,6 +10,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { TomarFoto } from '../../compartido/tomar-foto';
 
 interface Evidencia {
   id: number;
@@ -50,7 +51,7 @@ const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/hei
 /** Fotos de evidencia del equipo en su ficha: galería, subida y borrado. */
 @Component({
   selector: 'nx-evidencias-equipo',
-  imports: [SelectorBuscable, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [TomarFoto, SelectorBuscable, DatePipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <section class="rounded-xl border bg-card p-5 shadow-xs">
       <div class="mb-3 flex items-center justify-between gap-2">
@@ -141,7 +142,13 @@ const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/hei
 
           <div class="space-y-1.5">
             <label hlmLabel for="fotos">Fotos</label>
-            <input id="fotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block w-full text-sm" (change)="elegir($any($event.target))" />
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="fotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block min-w-0 flex-1 text-sm" (change)="elegir($any($event.target))" />
+              <nx-tomar-foto (foto)="agregarFoto($event)" />
+            </div>
+            @if (elegidas().length > 0) {
+              <p class="text-xs text-muted-foreground">{{ elegidas().length === 1 ? '1 foto lista para subir' : elegidas().length + ' fotos listas para subir' }}: {{ nombresElegidas() }}</p>
+            }
             @if (errores()['archivo']) {
               <p class="text-sm text-destructive">{{ errores()['archivo'] }}</p>
             }
@@ -217,7 +224,19 @@ export class EvidenciasEquipo implements OnInit {
   }
 
   elegir(entrada: HTMLInputElement): void {
-    const archivos = Array.from(entrada.files ?? []);
+    this.validarYElegir(Array.from(entrada.files ?? []));
+  }
+
+  /** La foto tomada con la cámara se suma a las elegidas */
+  agregarFoto(foto: File): void {
+    this.validarYElegir([...this.elegidas(), foto]);
+  }
+
+  protected nombresElegidas(): string {
+    return this.elegidas().map((archivo) => archivo.name).join(', ');
+  }
+
+  private validarYElegir(archivos: File[]): void {
     const invalida = archivos.find((a) => (a.type && !TIPOS.includes(a.type)) || a.size > MAXIMO_MB * 1024 * 1024);
 
     if (archivos.length > 2) {

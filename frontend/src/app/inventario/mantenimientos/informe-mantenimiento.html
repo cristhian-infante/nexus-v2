@@ -387,7 +387,13 @@
 
         <div class="space-y-1.5">
           <label hlmLabel for="fotos">Fotos</label>
-          <input id="fotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block w-full text-sm" (change)="elegir($any($event.target))" />
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="fotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block min-w-0 flex-1 text-sm" (change)="elegir($any($event.target))" />
+            <nx-tomar-foto (foto)="agregarFoto($event)" />
+          </div>
+          @if (elegidas().length > 0) {
+            <p class="text-xs text-muted-foreground">{{ elegidas().length === 1 ? '1 foto lista para subir' : elegidas().length + ' fotos listas para subir' }}: {{ nombresElegidas() }}</p>
+          }
           @if (error422('archivo')) { <p class="text-sm text-destructive">{{ error422('archivo') }}</p> }
         </div>
 

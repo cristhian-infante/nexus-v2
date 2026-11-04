@@ -41,6 +41,7 @@ import {
   nombreDeClave,
 } from './mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
+import { TomarFoto } from '../../compartido/tomar-foto';
 
 type Dialogo = 'firmar' | 'rechazar' | 'subir';
 
@@ -69,7 +70,7 @@ interface FotoPendiente {
  */
 @Component({
   selector: 'nx-informe-mantenimiento',
-  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [TomarFoto, VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({ lucideCamera, lucideCheck, lucideCloudOff, lucidePrinter, lucideRefreshCw, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX }),
   ],
@@ -324,7 +325,19 @@ export class InformeMantenimiento {
   }
 
   elegir(entrada: HTMLInputElement): void {
-    const archivos = Array.from(entrada.files ?? []);
+    this.validarYElegir(Array.from(entrada.files ?? []));
+  }
+
+  /** La foto tomada con la cámara se suma a las elegidas */
+  agregarFoto(foto: File): void {
+    this.validarYElegir([...this.elegidas(), foto]);
+  }
+
+  protected nombresElegidas(): string {
+    return this.elegidas().map((archivo) => archivo.name).join(', ');
+  }
+
+  private validarYElegir(archivos: File[]): void {
     const invalida = archivos.find((a) => (a.type && !TIPOS_FOTO.includes(a.type)) || a.size > MAXIMO_MB * 1024 * 1024);
     if (invalida) {
       this.errores.set({ archivo: `${invalida.name}: debe ser JPG, PNG, WEBP o HEIC de hasta ${MAXIMO_MB} MB.` });

@@ -40,6 +40,7 @@ import {
   textoPlazo,
 } from './tickets.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
+import { TomarFoto } from '../../compartido/tomar-foto';
 
 /** Estado del ticket con su color (EstadoBadge de v1) */
 @Component({
@@ -151,15 +152,18 @@ export class AvatarTicket {
 /** Elegir archivos para adjuntar, con los límites del servidor (AdjuntosInput de v1) */
 @Component({
   selector: 'nx-selector-adjuntos',
-  imports: [NgIcon],
+  imports: [TomarFoto, NgIcon],
   providers: [provideIcons({ lucidePaperclip, lucideX })],
   template: `
     <div class="space-y-2">
-      <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground hover:bg-muted">
-        <ng-icon name="lucidePaperclip" size="16" />
-        Adjuntar archivos
-        <input type="file" class="hidden" multiple [accept]="aceptar()" (change)="agregar($event)" />
-      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground hover:bg-muted">
+          <ng-icon name="lucidePaperclip" size="16" />
+          Adjuntar archivos
+          <input type="file" class="hidden" multiple [accept]="aceptar()" (change)="agregar($event)" />
+        </label>
+        <nx-tomar-foto (foto)="archivos.update((actuales) => [...actuales, $event])" />
+      </div>
       @if (limites(); as l) {
         <p class="text-xs text-muted-foreground">Hasta {{ l.maxArchivos }} archivos de {{ l.maxKb / 1024 }} MB: imágenes, PDF, Word, Excel o texto.</p>
       }
