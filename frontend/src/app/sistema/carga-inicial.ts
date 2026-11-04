@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
@@ -11,6 +12,16 @@ const API = '/api/sistema/carga-inicial';
 interface Estado {
   disponible: boolean;
   motivo: string | null;
+}
+
+/** Lo que lleva la revisión o carga en curso (lo informa el servidor) */
+interface Progreso {
+  fase: 'LEYENDO' | 'PROCESANDO' | 'TERMINANDO';
+  hoja: string | null;
+  numeroDeHoja: number;
+  hojas: number;
+  filas: number;
+  totalFilas: number;
 }
 
 interface Resultado {
@@ -31,7 +42,7 @@ interface Resultado {
  */
 @Component({
   selector: 'nx-carga-inicial',
-  imports: [HlmBadgeImports, HlmButtonImports, HlmTableImports],
+  imports: [HlmBadgeImports, HlmButtonImports, HlmProgressImports, HlmTableImports],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -71,7 +82,7 @@ interface Resultado {
                 <input type="file" accept=".xlsx" class="sr-only" (change)="elegir($event)" />
               </label>
               <button hlmBtn size="sm" class="mt-3" [disabled]="!archivo() || procesando()" (click)="revisar()">
-                {{ procesando() === 'revisar' ? 'Revisando...' : 'Revisar' }}
+                {{ procesando() === 'revisar' ? 'Revisando…' : 'Revisar' }}
               </button>
             </div>
             <div class="rounded-xl border bg-card p-4">
@@ -79,13 +90,31 @@ interface Resultado {
               <h2 class="font-semibold">Cárgala</h2>
               <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Agrega lo nuevo y aplica las correcciones que mostró la revisión.</p>
               <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
-                {{ procesando() === 'cargar' ? 'Cargando...' : 'Cargar datos' }}
+                {{ procesando() === 'cargar' ? 'Cargando…' : 'Cargar datos' }}
               </button>
             </div>
           </div>
         }
       } @else {
         <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
+      }
+
+      @if (procesando(); as accion) {
+        <div class="rounded-xl border bg-card p-4" role="status" aria-live="polite">
+          <div class="flex items-baseline justify-between gap-4">
+            <p class="font-semibold">{{ accion === 'revisar' ? 'Revisando la plantilla' : 'Cargando los datos' }}</p>
+            @if (porcentaje() !== null) {
+              <span class="text-lg font-semibold tabular-nums">{{ porcentaje() }}%</span>
+            }
+          </div>
+          <hlm-progress class="mt-3 h-2" [value]="porcentaje()" aria-label="Avance">
+            <hlm-progress-indicator />
+          </hlm-progress>
+          <div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span>{{ detalleDelAvance() }}</span>
+            <span class="tabular-nums">{{ transcurrido() }}</span>
+          </div>
+        </div>
       }
 
       @if (resultado(); as r) {
@@ -210,6 +239,39 @@ export class CargaInicial implements OnInit {
   readonly archivo = signal<File | null>(null);
   readonly resultado = signal<Resultado | null>(null);
   readonly procesando = signal<'revisar' | 'cargar' | null>(null);
+  readonly progreso = signal<Progreso | null>(null);
+  /** Segundos desde que empezó la revisión o carga en curso */
+  readonly segundos = signal(0);
+
+  /** null mientras no se sabe cuánto falta (subiendo o leyendo el archivo): la barra queda en movimiento */
+  readonly porcentaje = computed(() => {
+    const p = this.progreso();
+    if (!p || p.fase === 'LEYENDO' || p.totalFilas === 0) {
+      return null;
+    }
+    return p.fase === 'TERMINANDO' ? 100 : Math.min(99, Math.floor((p.filas / p.totalFilas) * 100));
+  });
+
+  readonly detalleDelAvance = computed(() => {
+    const p = this.progreso();
+    if (!p) {
+      return 'Subiendo el archivo…';
+    }
+    if (p.fase === 'LEYENDO') {
+      return 'Leyendo el archivo…';
+    }
+    if (p.fase === 'TERMINANDO') {
+      return this.procesando() === 'cargar' ? 'Guardando…' : 'Terminando la revisión…';
+    }
+    const numero = new Intl.NumberFormat('es-PE');
+    return `Hoja ${p.numeroDeHoja} de ${p.hojas} · ${p.hoja} · ${numero.format(p.filas)} de ${numero.format(p.totalFilas)} filas`;
+  });
+
+  readonly transcurrido = computed(() => {
+    const s = this.segundos();
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  });
+
   /** El archivo que pasó la revisión sin errores: solo ese se puede cargar */
   private readonly revisado = signal<File | null>(null);
 
@@ -265,9 +327,13 @@ export class CargaInicial implements OnInit {
   private async enviar(ruta: string, archivo: File, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
     const envio = new FormData();
     envio.append('archivo', archivo);
+    const seguimiento = crypto.randomUUID();
+    this.progreso.set(null);
+    this.segundos.set(0);
     this.procesando.set(accion);
+    void this.seguirAvance(seguimiento, Date.now());
     try {
-      const resultado = await this.http.post<Resultado>(ruta, envio);
+      const resultado = await this.http.post<Resultado>(`${ruta}?progreso=${seguimiento}`, envio);
       this.resultado.set(resultado);
 
       return resultado;
@@ -277,6 +343,23 @@ export class CargaInicial implements OnInit {
       return null;
     } finally {
       this.procesando.set(null);
+      this.progreso.set(null);
+    }
+  }
+
+  /** Consulta el avance cada medio segundo mientras dure la revisión o carga (un fallo solo se salta esa consulta). */
+  private async seguirAvance(seguimiento: string, inicio: number): Promise<void> {
+    while (this.procesando()) {
+      await new Promise((listo) => setTimeout(listo, 500));
+      this.segundos.set(Math.floor((Date.now() - inicio) / 1000));
+      try {
+        const avance = await this.http.get<Progreso | null>(`${API}/progreso/${seguimiento}`);
+        if (avance && this.procesando()) {
+          this.progreso.set(avance);
+        }
+      } catch {
+        // Se vuelve a intentar en la siguiente vuelta
+      }
     }
   }
 }

@@ -155,10 +155,12 @@ public class CargaInicial {
     private final JsonMapper json;
     private final TransactionTemplate enTransaccion;
     private final EstadoDelEquipo estadoDelEquipo;
+    private final ProgresoDeCarga progreso;
 
     public CargaInicial(JdbcTemplate bd, CifradoDeClaves cifrado, JsonMapper json, PlatformTransactionManager transacciones,
-                        EstadoDelEquipo estadoDelEquipo) {
+                        EstadoDelEquipo estadoDelEquipo, ProgresoDeCarga progreso) {
         this.bd = bd;
+        this.progreso = progreso;
         this.estadoDelEquipo = estadoDelEquipo;
         this.cifrado = cifrado;
         this.json = json;
@@ -179,6 +181,22 @@ public class CargaInicial {
      * @param guardar false = solo revisar: hace toda la carga y la deshace al final
      */
     public Resultado procesar(InputStream archivo, boolean guardar) {
+        return procesar(archivo, guardar, null);
+    }
+
+    /**
+     * @param claveDeProgreso dónde se informa el avance ({@link ProgresoDeCarga#clave}); null = sin seguirlo
+     */
+    public Resultado procesar(InputStream archivo, boolean guardar, String claveDeProgreso) {
+        try {
+            progreso.informar(claveDeProgreso, new ProgresoDeCarga.Progreso(ProgresoDeCarga.Fase.LEYENDO, null, 0, 0, 0, 0));
+            return procesarArchivo(archivo, guardar, claveDeProgreso);
+        } finally {
+            progreso.terminar(claveDeProgreso);
+        }
+    }
+
+    private Resultado procesarArchivo(InputStream archivo, boolean guardar, String claveDeProgreso) {
         Map<String, List<Fila>> hojas;
         try {
             hojas = PlantillaExcel.leer(archivo, HOJAS);
@@ -200,9 +218,11 @@ public class CargaInicial {
             // Punto de guardado propio: al revisar o con errores se deshace solo lo de la carga (también dentro
             // de otra transacción, como en las pruebas)
             bd.execute("SAVEPOINT carga_inicial");
-            var carga = new Carga(hojas);
+            var carga = new Carga(hojas, claveDeProgreso);
             try {
                 carga.ejecutar();
+                progreso.informar(claveDeProgreso, new ProgresoDeCarga.Progreso(ProgresoDeCarga.Fase.TERMINANDO, null, carga.hojasVistas.size(),
+                        hojas.size(), carga.filasHechas, carga.totalFilas));
             } catch (RuntimeException e) {
                 bd.execute("ROLLBACK TO SAVEPOINT carga_inicial");
                 throw e;
@@ -232,8 +252,22 @@ public class CargaInicial {
         private String hoja;
         private Fila fila;
 
-        Carga(Map<String, List<Fila>> hojas) {
+        /** Para la barra de progreso: dónde se informa, las hojas ya empezadas y las filas hechas de todas */
+        private final String claveDeProgreso;
+        private final Set<String> hojasVistas = new java.util.LinkedHashSet<>();
+        private final int totalFilas;
+        private int filasHechas;
+
+        Carga(Map<String, List<Fila>> hojas, String claveDeProgreso) {
             this.hojas = hojas;
+            this.claveDeProgreso = claveDeProgreso;
+            this.totalFilas = hojas.values().stream().mapToInt(List::size).sum();
+        }
+
+        private void avanzar(String nombre) {
+            hojasVistas.add(nombre);
+            progreso.informar(claveDeProgreso, new ProgresoDeCarga.Progreso(ProgresoDeCarga.Fase.PROCESANDO, nombre, hojasVistas.size(), hojas.size(),
+                    filasHechas, totalFilas));
         }
 
         void ejecutar() {
@@ -680,7 +714,14 @@ public class CargaInicial {
             int actualizadas = 0;
             existentes = 0;
             var idsVistos = new HashMap<String, Integer>();
+            if (contar && hojas.containsKey(nombre)) {
+                avanzar(nombre);
+            }
             for (Fila actual : filas) {
+                if (contar) {
+                    filasHechas++;
+                    avanzar(nombre);
+                }
                 fila = actual;
                 inicioDeFila = problemas.size();
                 String id = idPlantilla();

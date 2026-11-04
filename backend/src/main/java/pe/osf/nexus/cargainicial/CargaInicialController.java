@@ -9,14 +9,17 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.cargainicial.CargaInicial.Estado;
 import pe.osf.nexus.cargainicial.CargaInicial.Resultado;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.UsuarioActual;
 
 /**
  * Carga inicial desde la plantilla de Excel (sistema.carga-inicial, solo el Super Administrador):
@@ -30,6 +33,7 @@ public class CargaInicialController {
 
     private final CargaInicial carga;
     private final PlantillaConDatos plantilla;
+    private final ProgresoDeCarga progreso;
 
     @GetMapping
     public Estado estado() {
@@ -46,17 +50,27 @@ public class CargaInicialController {
     }
 
     @PostMapping("/revisar")
-    public Resultado revisar(@RequestPart(required = false) MultipartFile archivo) throws IOException {
+    public Resultado revisar(@RequestPart(required = false) MultipartFile archivo, @RequestParam(name = "progreso", required = false) String seguimiento)
+            throws IOException {
         try (InputStream contenido = abrir(archivo)) {
-            return carga.procesar(contenido, false);
+            return carga.procesar(contenido, false, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
         }
     }
 
     @PostMapping
-    public Resultado cargar(@RequestPart(required = false) MultipartFile archivo) throws IOException {
+    public Resultado cargar(@RequestPart(required = false) MultipartFile archivo, @RequestParam(name = "progreso", required = false) String seguimiento)
+            throws IOException {
         try (InputStream contenido = abrir(archivo)) {
-            return carga.procesar(contenido, true);
+            return carga.procesar(contenido, true, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
         }
+    }
+
+    /** Cuánto lleva la revisión o carga que la pantalla sigue con ese identificador (204 si no hay ninguna en curso). */
+    @GetMapping("/progreso/{seguimiento}")
+    public ResponseEntity<ProgresoDeCarga.Progreso> progreso(@PathVariable String seguimiento) {
+        var avance = progreso.consultar(ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
+
+        return avance == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(avance);
     }
 
     private static InputStream abrir(MultipartFile archivo) throws IOException {

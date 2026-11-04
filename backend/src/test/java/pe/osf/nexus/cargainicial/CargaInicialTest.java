@@ -17,7 +17,10 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
@@ -28,6 +31,9 @@ class CargaInicialTest extends PruebaIntegracion {
     private static final String API = "/api/sistema/carga-inicial";
 
     String admin;
+
+    @MockitoSpyBean
+    ProgresoDeCarga progreso;
 
     @BeforeEach
     void datos() {
@@ -309,6 +315,31 @@ class CargaInicialTest extends PruebaIntegracion {
         hojas.put("equipos", List.of(List.of("id", "etiqueta", "estado"), List.of(asignado, "OSFLAP0002", "DISPONIBLE")));
         enviar(API + "/revisar", libro(hojas))
                 .andExpect(jsonPath("$.problemas[0].columna").value("estado"));
+    }
+
+    @Test
+    void laPantallaSigueElAvanceHastaLaUltimaFilaYAlTerminarSeOlvida() throws Exception {
+        String seguimiento = "3f2b8c1e-7d4a-4e5f-9a6b-1c2d3e4f5a6b";
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        hojas.put("zonas", List.of(List.of("id", "nombre"), List.of(1, "Norte"), List.of(2, "Sur")));
+        hojas.put("sedes", List.of(List.of("id", "nombre", "zona_id"), List.of(1, "LIMA", 1)));
+
+        mvc.perform(multipart(API + "/revisar").file(new MockMultipartFile("archivo", "PLANTILLA_NEXUS_V2.xlsx",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", libro(hojas)))
+                .param("progreso", seguimiento).header("Authorization", admin)).andExpect(status().isOk());
+
+        var claves = ArgumentCaptor.forClass(String.class);
+        var avances = ArgumentCaptor.forClass(ProgresoDeCarga.Progreso.class);
+        Mockito.verify(progreso, Mockito.atLeastOnce()).informar(claves.capture(), avances.capture());
+        assertThat(claves.getAllValues()).allMatch(clave -> clave.endsWith(":" + seguimiento));
+        assertThat(avances.getAllValues().getFirst().fase()).isEqualTo(ProgresoDeCarga.Fase.LEYENDO);
+        var ultimo = avances.getAllValues().getLast();
+        assertThat(ultimo.fase()).isEqualTo(ProgresoDeCarga.Fase.TERMINANDO);
+        assertThat(ultimo.filas()).isEqualTo(3);
+        assertThat(ultimo.totalFilas()).isEqualTo(3);
+        assertThat(avances.getAllValues()).anyMatch(a -> "sedes".equals(a.hoja()) && a.numeroDeHoja() == 2 && a.hojas() == 2);
+        // Terminada, ya no hay nada que seguir
+        mvc.perform(get(API + "/progreso/" + seguimiento).header("Authorization", admin)).andExpect(status().isNoContent());
     }
 
     @Test
