@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideImage, lucideImagePlus, lucideLink, lucideMapPin, lucidePencil, lucidePower, lucideTrash2, lucideUnlink } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -37,6 +37,25 @@ export interface Empresa {
   logoPropio: boolean;
 }
 
+/** Una sede de la empresa: vinculada (como v1) o con equipos/personas de la empresa sin estar vinculada */
+interface SedeDeEmpresa {
+  id: number;
+  nombre: string;
+  localidad: string | null;
+  zona: string | null;
+  estado: boolean;
+  vinculada: boolean;
+  equipos: number;
+  personas: number;
+}
+
+interface DetalleEmpresa {
+  empresa: Empresa;
+  personas: number;
+  sedes: SedeDeEmpresa[];
+  sedesDisponibles: { id: number; nombre: string }[];
+}
+
 interface DatosEmpresa {
   razonSocial: string;
   abreviatura: string;
@@ -65,7 +84,7 @@ interface DatosEmpresa {
     HlmDropdownMenuImports,
     TomarFoto,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
+  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucideLink, lucideMapPin, lucidePencil, lucidePower, lucideTrash2, lucideUnlink })],
   templateUrl: './empresas.html',
 })
 export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
@@ -82,6 +101,69 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   readonly aplicaSiga = signal(true);
   readonly aplicaSap = signal(false);
   readonly subiendoLogo = signal(false);
+
+  /** La ficha de la empresa (al hacer clic en la razón social) */
+  readonly detalle = signal<DetalleEmpresa | null>(null);
+  readonly cargandoDetalle = signal(false);
+  readonly sedeParaVincular = signal<number | null>(null);
+  readonly vinculando = signal(false);
+
+  async verDetalle(fila: Empresa): Promise<void> {
+    this.cargandoDetalle.set(true);
+    this.sedeParaVincular.set(null);
+    try {
+      this.detalle.set(await this.http.get<DetalleEmpresa>(`${this.api}/${fila.id}`));
+    } catch (error) {
+      avisos.error(ErrorApi.desde(error));
+    } finally {
+      this.cargandoDetalle.set(false);
+    }
+  }
+
+  /** Localidad y zona de la sede */
+  lugar(sede: SedeDeEmpresa): string {
+    return [sede.localidad, sede.zona].filter((parte) => !!parte).join(' · ') || 'Sin localidad';
+  }
+
+  cerrarDetalle(): void {
+    this.detalle.set(null);
+  }
+
+  /** De la ficha al formulario de edición */
+  editarDesdeDetalle(): void {
+    const empresa = this.detalle()?.empresa;
+    this.cerrarDetalle();
+    if (empresa) {
+      this.abrir(empresa);
+    }
+  }
+
+  async vincularSede(sedeId: number | null): Promise<void> {
+    const empresa = this.detalle()?.empresa;
+    if (empresa && sedeId) {
+      await this.cambiarSedes(() => this.http.post<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sedeId}`), 'Sede vinculada.');
+      this.sedeParaVincular.set(null);
+    }
+  }
+
+  async desvincularSede(sede: SedeDeEmpresa): Promise<void> {
+    const empresa = this.detalle()?.empresa;
+    if (empresa) {
+      await this.cambiarSedes(() => this.http.delete<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sede.id}`), 'Sede desvinculada.');
+    }
+  }
+
+  private async cambiarSedes(pedido: () => Promise<DetalleEmpresa>, mensaje: string): Promise<void> {
+    this.vinculando.set(true);
+    try {
+      this.detalle.set(await pedido());
+      avisos.exito(mensaje);
+    } catch (error) {
+      avisos.error(ErrorApi.desde(error));
+    } finally {
+      this.vinculando.set(false);
+    }
+  }
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** La empresa que se edita (el logo se sube a una empresa ya guardada) */

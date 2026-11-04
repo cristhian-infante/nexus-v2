@@ -37,7 +37,7 @@
             </td>
             <td hlmTd class="font-mono font-semibold">{{ fila.abreviatura ?? '—' }}</td>
             <td hlmTd>
-              <span class="font-medium">{{ fila.nombre }}</span>
+              <button type="button" class="text-left font-medium hover:text-primary hover:underline" [disabled]="cargandoDetalle()" (click)="verDetalle(fila)">{{ fila.nombre }}</button>
               @if (fila.esMatriz) {
                 <span class="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Matriz</span>
               }
@@ -191,5 +191,118 @@
         <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
       </hlm-dialog-footer>
     </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Ficha de la empresa: sus datos y sus sedes -->
+<hlm-dialog [state]="detalle() ? 'open' : 'closed'" (closed)="cerrarDetalle()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:w-[min(40rem,calc(100vw-2rem))] sm:max-w-none">
+    @if (detalle(); as d) {
+      <hlm-dialog-header>
+        <div class="flex items-center gap-4">
+          @if (urlLogo(d.empresa); as logo) {
+            <img [src]="logo" alt="" class="h-12 w-24 shrink-0 rounded-lg border bg-white object-contain p-1" />
+          }
+          <div class="min-w-0">
+            <h3 hlmDialogTitle class="leading-snug">{{ d.empresa.nombre }}</h3>
+            <div class="mt-1 flex flex-wrap gap-1.5 text-xs">
+              <span class="rounded-full px-2 py-0.5 font-medium" [class]="d.empresa.estado ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'">
+                {{ d.empresa.estado ? 'Activa' : 'Inactiva' }}
+              </span>
+              @if (d.empresa.perteneceHolding) {
+                <span class="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{{ d.empresa.esMatriz ? 'Matriz del holding' : 'Del holding' }}</span>
+              } @else {
+                <span class="rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-400">Externa · sus equipos son alquilados</span>
+              }
+            </div>
+          </div>
+        </div>
+      </hlm-dialog-header>
+
+      <dl class="grid grid-cols-2 overflow-hidden rounded-xl border text-sm sm:grid-cols-4">
+        <div class="border-r border-b p-3 sm:border-b-0">
+          <dt class="text-xs text-muted-foreground">Abreviatura</dt>
+          <dd class="mt-0.5 font-mono font-semibold">{{ d.empresa.abreviatura ?? '—' }}</dd>
+        </div>
+        <div class="border-b p-3 sm:border-r sm:border-b-0">
+          <dt class="text-xs text-muted-foreground">RUC</dt>
+          <dd class="mt-0.5 font-mono">{{ d.empresa.ruc ?? '—' }}</dd>
+        </div>
+        <div class="border-r p-3">
+          <dt class="text-xs text-muted-foreground">Equipos</dt>
+          <dd class="mt-0.5 font-semibold tabular-nums">{{ d.empresa.equipos }}</dd>
+        </div>
+        <div class="p-3">
+          <dt class="text-xs text-muted-foreground">Personas</dt>
+          <dd class="mt-0.5 font-semibold tabular-nums">{{ d.personas }}</dd>
+        </div>
+      </dl>
+
+      @if (d.empresa.perteneceHolding) {
+        <p class="text-sm text-muted-foreground">
+          Solicitudes de acceso:
+          <span class="font-medium text-foreground">{{ d.empresa.aplicaSiga ? 'disponible en SIGA' : 'no disponible en SIGA' }}</span> ·
+          <span class="font-medium text-foreground">{{ d.empresa.aplicaSap ? 'disponible en SAP' : 'no disponible en SAP' }}</span>
+        </p>
+      }
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-semibold">Sedes ({{ d.sedes.length }})</h4>
+        @if (d.sedes.length) {
+          <ul class="max-h-72 divide-y overflow-y-auto rounded-xl border">
+            @for (sede of d.sedes; track sede.id) {
+              <li class="flex items-center gap-3 p-3">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon name="lucideMapPin" size="16" /></span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="truncate font-medium">{{ sede.nombre }}</span>
+                    @if (!sede.estado) {
+                      <span class="rounded-full bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground uppercase">Inactiva</span>
+                    }
+                    @if (!sede.vinculada) {
+                      <span class="rounded-full bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold text-amber-700 uppercase dark:text-amber-400" title="Tiene equipos o personas de la empresa, pero no está vinculada">Sin vincular</span>
+                    }
+                  </div>
+                  <div class="text-xs text-muted-foreground">
+                    {{ lugar(sede) }} — {{ sede.equipos }} {{ sede.equipos === 1 ? 'equipo' : 'equipos' }},
+                    {{ sede.personas }} {{ sede.personas === 1 ? 'persona' : 'personas' }}
+                  </div>
+                </div>
+                @if (puede('editar')) {
+                  @if (sede.vinculada) {
+                    <button hlmBtn type="button" size="icon-sm" variant="ghost" [disabled]="vinculando()" (click)="desvincularSede(sede)" [attr.aria-label]="'Desvincular ' + sede.nombre" title="Desvincular">
+                      <ng-icon name="lucideUnlink" />
+                    </button>
+                  } @else {
+                    <button hlmBtn type="button" size="sm" variant="outline" [disabled]="vinculando()" (click)="vincularSede(sede.id)"><ng-icon name="lucideLink" />Vincular</button>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">La empresa no tiene sedes vinculadas.</p>
+        }
+
+        @if (puede('editar') && d.sedesDisponibles.length) {
+          <div class="flex gap-2">
+            <select hlmInput class="min-w-0 flex-1" aria-label="Sede para vincular" [ngModel]="sedeParaVincular()" (ngModelChange)="sedeParaVincular.set($event)">
+              <option [ngValue]="null">Vincular otra sede...</option>
+              @for (s of d.sedesDisponibles; track s.id) {
+                <option [ngValue]="s.id">{{ s.nombre }}</option>
+              }
+            </select>
+            <button hlmBtn type="button" variant="outline" [disabled]="!sedeParaVincular() || vinculando()" (click)="vincularSede(sedeParaVincular())"><ng-icon name="lucideLink" />Vincular</button>
+          </div>
+        }
+      </section>
+
+      <hlm-dialog-footer>
+        @if (puede('editar')) {
+          <button hlmBtn type="button" variant="outline" (click)="editarDesdeDetalle()"><ng-icon name="lucidePencil" />Editar empresa</button>
+        }
+        <button hlmBtn type="button" (click)="cerrarDetalle()">Cerrar</button>
+      </hlm-dialog-footer>
+    }
   </hlm-dialog-content>
 </hlm-dialog>

@@ -119,6 +119,42 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
+    void laFichaMuestraSusSedesYPermiteVincularlas() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.editar");
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long lima = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Lima') RETURNING id", Long.class);
+        long paita = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
+        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", empresa, lima);
+        // Paita tiene un equipo de la empresa pero no está vinculada
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, ?)", empresa, paita);
+        String api = "/api/inventario/empresas/" + empresa;
+
+        mvc.perform(get(api).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.empresa.nombre").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$.sedes.length()").value(2))
+                .andExpect(jsonPath("$.sedes[0].nombre").value("Lima"))
+                .andExpect(jsonPath("$.sedes[0].vinculada").value(true))
+                .andExpect(jsonPath("$.sedes[1].nombre").value("Paita"))
+                .andExpect(jsonPath("$.sedes[1].vinculada").value(false))
+                .andExpect(jsonPath("$.sedes[1].equipos").value(1));
+
+        mvc.perform(post(api + "/sedes/" + paita).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sedes[1].vinculada").value(true));
+        mvc.perform(delete(api + "/sedes/" + lima).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sedes.length()").value(1))
+                .andExpect(jsonPath("$.sedesDisponibles[0].nombre").value("Lima"));
+        // Volver a vincular reactiva el vínculo sin duplicarlo
+        mvc.perform(post(api + "/sedes/" + lima).header("Authorization", ti)).andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE empresa_id = ? AND sede_id = ?", Long.class, empresa, lima)).isEqualTo(1);
+
+        mvc.perform(post(api + "/sedes/" + lima).header("Authorization", usuarioCon("inventario.empresas.ver")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void creaUnaSedeSinRepetirElNombreYCuentaSusEquipos() throws Exception {
         String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.crear", "inventario.sedes.editar", "inventario.sedes.cambiar-estado");
         String api = "/api/inventario/sedes";
