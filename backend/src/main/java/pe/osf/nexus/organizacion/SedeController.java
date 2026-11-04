@@ -75,7 +75,7 @@ public class SedeController {
 
         var filas = bd.query("""
                 SELECT s.*,
-                       (SELECT COUNT(*) FROM equipos q WHERE q.sede_id = s.id AND q.deleted_at IS NULL) AS equipos,
+                       (SELECT COUNT(*) FROM equipos q WHERE q.sede_id = s.id AND q.deleted_at IS NULL AND q.estado <> 'INACTIVO') AS equipos,
                        (SELECT COUNT(*) FROM personas p WHERE p.sede_id = s.id AND p.deleted_at IS NULL) AS personas
                   FROM sedes s""" + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "s.nombre, s.id") + " LIMIT :limite OFFSET :desplazamiento",
                 parametros, (r, n) -> new Fila(r.getLong("id"), r.getString("nombre"), r.getString("localidad"), r.getString("pais"),

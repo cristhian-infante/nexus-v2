@@ -165,6 +165,8 @@ class EmpresaYSedeTest extends PruebaIntegracion {
         long sede = bd.queryForObject("SELECT id FROM sedes WHERE nombre = 'Planta Paita'", Long.class);
         assertThat(bd.queryForObject("SELECT pais FROM sedes WHERE id = ?", String.class, sede)).isEqualTo("Perú");
         bd.update("INSERT INTO equipos (etiqueta, estado, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?)", sede);
+        // Los inactivos no cuentan
+        bd.update("INSERT INTO equipos (etiqueta, estado, sede_id) VALUES ('OSFLAP0002', 'INACTIVO', ?)", sede);
 
         mvc.perform(post(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"planta paita\"}"))
                 .andExpect(status().isUnprocessableContent())

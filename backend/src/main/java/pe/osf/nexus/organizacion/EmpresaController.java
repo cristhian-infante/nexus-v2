@@ -143,7 +143,7 @@ public class EmpresaController {
         var sedes = bd.query("""
                 SELECT s.id, s.nombre, s.localidad, z.nombre AS zona, s.estado,
                        EXISTS (SELECT 1 FROM empresa_sede es WHERE es.empresa_id = :id AND es.sede_id = s.id AND es.deleted_at IS NULL) AS vinculada,
-                       (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = :id AND q.sede_id = s.id AND q.deleted_at IS NULL) AS equipos,
+                       (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = :id AND q.sede_id = s.id AND q.deleted_at IS NULL AND q.estado <> 'INACTIVO') AS equipos,
                        (SELECT COUNT(*) FROM personas p WHERE p.empresa_id = :id AND p.sede_id = s.id AND p.deleted_at IS NULL) AS personas
                   FROM sedes s
                   LEFT JOIN zonas z ON z.id = s.zona_id
