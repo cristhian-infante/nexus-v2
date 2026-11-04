@@ -97,7 +97,10 @@ export function htmlEtiqueta(equipo: EquipoEtiqueta, tamano: TamanoEtiqueta): st
   const logo = equipo.empresa?.logoUrl
     ? `<img src="${escapar(equipo.empresa.logoUrl)}" alt="${escapar(equipo.empresa.razonSocial)}" style="max-width:100%;max-height:${mm(5.6)};object-fit:contain;object-position:left">`
     : `<span style="${recortar}font-weight:700;text-transform:uppercase;font-size:${mm(2.4)}">${escapar(equipo.empresa?.razonSocial ?? '')}</span>`;
-  const segundaLinea = equipo.numeroSerie ? `S/N: ${equipo.numeroSerie}` : (equipo.modelo ?? '');
+  // Marca y modelo (o el tipo, si el equipo no los tiene) y debajo la serie
+  const primeraLinea = equipo.modelo || equipo.tipo || 'Sin marca ni modelo';
+  const fuenteMarca = 2.4 * Math.min(1, 20 / Math.max(primeraLinea.length, 1));
+  const segundaLinea = equipo.numeroSerie ? `S/N: ${equipo.numeroSerie}` : (equipo.modelo ? (equipo.tipo ?? '') : '');
 
   return `
 <div class="etiqueta" style="position:relative;display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;box-sizing:border-box;background:#fff;color:#000;width:${tamano.ancho}mm;height:${tamano.alto}mm;padding:${mm(relleno)};font-family:Arial,Helvetica,sans-serif">
@@ -109,7 +112,7 @@ export function htmlEtiqueta(equipo: EquipoEtiqueta, tamano: TamanoEtiqueta): st
         <div style="white-space:nowrap;font-weight:800;line-height:1.25;letter-spacing:-0.025em;font-size:${mm(fuenteCodigo)}">${escapar(equipo.etiqueta)}</div>
       </div>
       <div style="min-width:0;line-height:1.25">
-        <div style="${recortar}font-weight:700;text-transform:uppercase;font-size:${mm(2.4)}">${escapar(equipo.tipo ?? 'Sin tipo')}</div>
+        <div style="${recortar}font-weight:700;text-transform:uppercase;font-size:${mm(fuenteMarca)}">${escapar(primeraLinea)}</div>
         <div style="${recortar}font-size:${mm(1.9)}">${escapar(segundaLinea)}</div>
       </div>
     </div>

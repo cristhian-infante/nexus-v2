@@ -1,16 +1,29 @@
 package pe.osf.nexus.organizacion;
 
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,17 +32,21 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.TipoDeImagen;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
- * Empresas del holding (Registro maestro): razón social, RUC y la abreviatura que forma la etiqueta de los
- * equipos. No se borran (equipos, personas y actas las usan): se desactivan y dejan de ofrecerse en los formularios.
+ * Empresas (Registro maestro): razón social, RUC y la abreviatura que forma la etiqueta de los equipos. Las que no
+ * pertenecen al holding son externas (leasing, alquiler): sus equipos se consideran alquilados. No se borran (equipos, personas y actas las usan): se desactivan y dejan de ofrecerse en los formularios.
  */
 @RestController
 @RequestMapping("/api/inventario/empresas")
@@ -47,6 +64,7 @@ public class EmpresaController {
             "actualizado", "e.updated_at");
 
     private final NamedParameterJdbcTemplate bd;
+    private final Archivos archivos;
 
     /** Crear o editar (el RUC peruano tiene 11 dígitos) */
     public record Datos(
@@ -58,13 +76,33 @@ public class EmpresaController {
             String abreviatura,
             String ruc,
             Boolean esMatriz,
+            Boolean perteneceHolding,
             Boolean aplicaSiga,
             Boolean aplicaSap) {
     }
 
-    /** "nombre" es la razón social (lo que muestran los listados y los mensajes) */
-    public record Fila(long id, String nombre, String abreviatura, String ruc, boolean esMatriz, boolean aplicaSiga, boolean aplicaSap,
-                       boolean estado, long equipos, LocalDateTime actualizadoEn) {
+    /**
+     * "nombre" es la razón social (lo que muestran los listados y los mensajes). logoUrl es el logo que usan sus
+     * etiquetas: el registrado (logoPropio) o el que viene con Nexus para su abreviatura.
+     */
+    public record Fila(long id, String nombre, String abreviatura, String ruc, boolean esMatriz, boolean perteneceHolding,
+                       boolean aplicaSiga, boolean aplicaSap,
+                       boolean estado, long equipos, LocalDateTime actualizadoEn, String logoUrl, boolean logoPropio) {
+    }
+
+    /** El logo pesa poco: 2 MB es de sobra */
+    private static final int MAXIMO_BYTES_LOGO = 2 * 1024 * 1024;
+
+    private static final String SELECCION = """
+            SELECT e.*, (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = e.id AND q.deleted_at IS NULL) AS equipos
+              FROM empresas e""";
+
+    private static Fila fila(ResultSet r) throws SQLException {
+        return new Fila(r.getLong("id"), r.getString("razon_social"), r.getString("abreviatura"), r.getString("ruc"),
+                r.getBoolean("es_matriz"), r.getBoolean("pertenece_holding"), r.getBoolean("aplica_siga"), r.getBoolean("aplica_sap"), r.getBoolean("estado"),
+                r.getLong("equipos"), r.getTimestamp("updated_at") == null ? null : r.getTimestamp("updated_at").toLocalDateTime(),
+                LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura")),
+                r.getString("ruta_logo") != null);
     }
 
     @GetMapping
@@ -78,12 +116,8 @@ public class EmpresaController {
         int actual = Math.min(Math.max(pagina, 1), ultima);
         parametros.addValue("limite", POR_PAGINA).addValue("desplazamiento", (actual - 1) * POR_PAGINA);
 
-        var filas = bd.query("""
-                SELECT e.*, (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = e.id AND q.deleted_at IS NULL) AS equipos
-                  FROM empresas e""" + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "e.razon_social, e.id") + " LIMIT :limite OFFSET :desplazamiento",
-                parametros, (r, n) -> new Fila(r.getLong("id"), r.getString("razon_social"), r.getString("abreviatura"), r.getString("ruc"),
-                        r.getBoolean("es_matriz"), r.getBoolean("aplica_siga"), r.getBoolean("aplica_sap"), r.getBoolean("estado"),
-                        r.getLong("equipos"), r.getTimestamp("updated_at") == null ? null : r.getTimestamp("updated_at").toLocalDateTime()));
+        var filas = bd.query(SELECCION + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "e.razon_social, e.id") + " LIMIT :limite OFFSET :desplazamiento",
+                parametros, (r, n) -> fila(r));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
     }
@@ -95,9 +129,9 @@ public class EmpresaController {
     public Map<String, Long> crear(@Valid @RequestBody Datos datos) {
         var parametros = parametros(datos, null);
         long id = bd.queryForObject("""
-                INSERT INTO empresas (razon_social, abreviatura, ruc, es_matriz, aplica_siga, aplica_sap, estado, creado_por, actualizado_por,
-                                      created_at, updated_at)
-                VALUES (:razonSocial, :abreviatura, :ruc, :esMatriz, :aplicaSiga, :aplicaSap, true, :usuario, :usuario,
+                INSERT INTO empresas (razon_social, abreviatura, ruc, es_matriz, pertenece_holding, aplica_siga, aplica_sap, estado,
+                                      creado_por, actualizado_por, created_at, updated_at)
+                VALUES (:razonSocial, :abreviatura, :ruc, :esMatriz, :perteneceHolding, :aplicaSiga, :aplicaSap, true, :usuario, :usuario,
                         date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, parametros, Long.class);
@@ -112,7 +146,7 @@ public class EmpresaController {
         existe(id);
         bd.update("""
                 UPDATE empresas SET razon_social = :razonSocial, abreviatura = :abreviatura, ruc = :ruc, es_matriz = :esMatriz,
-                                    aplica_siga = :aplicaSiga, aplica_sap = :aplicaSap, actualizado_por = :usuario,
+                                    pertenece_holding = :perteneceHolding, aplica_siga = :aplicaSiga, aplica_sap = :aplicaSap, actualizado_por = :usuario,
                                     updated_at = date_trunc('second', now())
                  WHERE id = :id
                 """, parametros(datos, id));
@@ -128,6 +162,84 @@ public class EmpresaController {
                 new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
     }
 
+    /** Pone (o reemplaza) el logo (multipart "logo"): JPG, PNG o WEBP de hasta 2 MB; el anterior se borra del disco */
+    @PostMapping(value = "/{id}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.empresas.editar')")
+    @Transactional
+    public Fila subirLogo(@PathVariable long id, @RequestPart(required = false) MultipartFile logo) {
+        existe(id);
+        byte[] contenido;
+        try {
+            contenido = logo == null || logo.isEmpty() ? null : logo.getBytes();
+        } catch (IOException e) {
+            contenido = null;
+        }
+        if (contenido == null) {
+            throw new ErrorDeValidacion("logo", "Elige el logo.");
+        }
+        if (contenido.length > MAXIMO_BYTES_LOGO) {
+            throw new ErrorDeValidacion("logo", "El logo no debe pesar más de 2 MB.");
+        }
+        String extension = TipoDeImagen.extension(contenido);
+        if (extension == null) {
+            throw new ErrorDeValidacion("logo", "El logo debe ser JPG, PNG o WEBP.");
+        }
+        String anterior = rutaLogo(id);
+        String ruta = "empresas/%d_%s.%s".formatted(id, UUID.randomUUID(), extension);
+        archivos.guardar(ruta, contenido);
+        cambiarLogo(id, ruta);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return buscar(id);
+    }
+
+    /** Quita el logo registrado: sus etiquetas vuelven al que viene con Nexus (o a la razón social) */
+    @DeleteMapping("/{id}/logo")
+    @PreAuthorize("hasAuthority('inventario.empresas.editar')")
+    @Transactional
+    public Fila quitarLogo(@PathVariable long id) {
+        existe(id);
+        String anterior = rutaLogo(id);
+        cambiarLogo(id, null);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return buscar(id);
+    }
+
+    /** El logo para cualquiera con sesión (lo usan las etiquetas de los equipos) */
+    @GetMapping("/{id}/logo")
+    public ResponseEntity<Resource> logo(@PathVariable long id) {
+        String ruta = rutaLogo(id);
+        var archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("La empresa no tiene logo.");
+        }
+
+        return ResponseEntity.ok()
+                .contentType(MediaTypeFactory.getMediaType(archivo.getFileName().toString()).orElse(MediaType.APPLICATION_OCTET_STREAM))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(archivo));
+    }
+
+    private String rutaLogo(long id) {
+        return bd.query("SELECT ruta_logo FROM empresas WHERE id = :id AND deleted_at IS NULL", new MapSqlParameterSource("id", id),
+                (r, n) -> r.getString(1)).stream().filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private void cambiarLogo(long id, String ruta) {
+        bd.update("UPDATE empresas SET ruta_logo = :ruta, actualizado_por = :usuario, updated_at = date_trunc('second', now()) WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("ruta", ruta).addValue("usuario", UsuarioActual.id()));
+    }
+
+    private Fila buscar(long id) {
+        return bd.query(SELECCION + " WHERE e.id = :id", new MapSqlParameterSource("id", id), (r, n) -> fila(r)).getFirst();
+    }
+
     private MapSqlParameterSource parametros(Datos datos, Long id) {
         String razonSocial = datos.razonSocial().trim();
         String abreviatura = datos.abreviatura().trim().toUpperCase();
@@ -135,12 +247,15 @@ public class EmpresaController {
         if (ruc != null && !ruc.matches("\\d{11}")) {
             throw new ErrorDeValidacion("ruc", "El RUC debe tener 11 dígitos.");
         }
+        // Una empresa externa (leasing, alquiler) no tiene personal: ni es matriz ni se ofrece para pedir SIGA o SAP
+        boolean perteneceHolding = datos.perteneceHolding() == null || datos.perteneceHolding();
         var parametros = new MapSqlParameterSource("razonSocial", razonSocial)
                 .addValue("abreviatura", abreviatura)
                 .addValue("ruc", ruc)
-                .addValue("esMatriz", Boolean.TRUE.equals(datos.esMatriz()))
-                .addValue("aplicaSiga", datos.aplicaSiga() == null || datos.aplicaSiga())
-                .addValue("aplicaSap", Boolean.TRUE.equals(datos.aplicaSap()))
+                .addValue("perteneceHolding", perteneceHolding)
+                .addValue("esMatriz", perteneceHolding && Boolean.TRUE.equals(datos.esMatriz()))
+                .addValue("aplicaSiga", perteneceHolding && (datos.aplicaSiga() == null || datos.aplicaSiga()))
+                .addValue("aplicaSap", perteneceHolding && Boolean.TRUE.equals(datos.aplicaSap()))
                 .addValue("usuario", UsuarioActual.id())
                 .addValue("id", id == null ? -1L : id);
         if (enUso("LOWER(razon_social) = LOWER(:razonSocial)", parametros)) {

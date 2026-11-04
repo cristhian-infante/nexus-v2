@@ -17,6 +17,7 @@ import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
+import pe.osf.nexus.comun.TipoDeImagen;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.catalogos.ModeloDtos.Datos;
 import pe.osf.nexus.inventario.catalogos.ModeloDtos.Fila;
@@ -118,7 +119,7 @@ public class ModeloService {
         if (contenido.length > MAXIMO_BYTES_IMAGEN) {
             throw new ErrorDeValidacion("imagen", "La foto no debe pesar más de 5 MB.");
         }
-        String extension = extensionDeImagen(contenido);
+        String extension = TipoDeImagen.extension(contenido);
         if (extension == null) {
             throw new ErrorDeValidacion("imagen", "La foto debe ser JPG, PNG o WEBP.");
         }
@@ -153,20 +154,6 @@ public class ModeloService {
     public Path imagen(long id) {
         Modelo modelo = buscar(id);
         return modelo.getRutaImagen() == null ? null : archivos.buscar(modelo.getRutaImagen());
-    }
-
-    /** jpg, png o webp según los primeros bytes (no según el nombre que manda el navegador) */
-    private static String extensionDeImagen(byte[] b) {
-        if (b.length > 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
-            return "jpg";
-        }
-        if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
-            return "png";
-        }
-        if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
-            return "webp";
-        }
-        return null;
     }
 
     /** Borra para siempre; los equipos de ese modelo quedan sin modelo. */

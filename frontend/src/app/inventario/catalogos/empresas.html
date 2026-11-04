@@ -15,6 +15,7 @@
     <table hlmTable>
       <thead hlmTHead>
         <tr hlmTr>
+          <th hlmTh class="w-24">Logo</th>
           <th hlmTh nxOrden="abreviatura" [listado]="listado">Abreviatura</th>
           <th hlmTh nxOrden="nombre" [listado]="listado">Razón social</th>
           <th hlmTh nxOrden="ruc" [listado]="listado">RUC</th>
@@ -27,11 +28,21 @@
       <tbody hlmTBody>
         @for (fila of listado.filas(); track fila.id) {
           <tr hlmTr>
+            <td hlmTd data-label="Logo">
+              @if (urlLogo(fila); as logo) {
+                <img [src]="logo" [alt]="'Logo de ' + fila.nombre" class="h-8 w-20 rounded bg-white object-contain p-0.5" loading="lazy" />
+              } @else {
+                <span class="text-xs text-muted-foreground">Sin logo</span>
+              }
+            </td>
             <td hlmTd class="font-mono font-semibold">{{ fila.abreviatura ?? '—' }}</td>
             <td hlmTd>
               <span class="font-medium">{{ fila.nombre }}</span>
               @if (fila.esMatriz) {
                 <span class="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Matriz</span>
+              }
+              @if (!fila.perteneceHolding) {
+                <span class="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Externa</span>
               }
             </td>
             <td hlmTd class="font-mono text-muted-foreground">{{ fila.ruc ?? '—' }}</td>
@@ -60,7 +71,7 @@
           </tr>
         } @empty {
           <tr hlmTr>
-            <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+            <td hlmTd colspan="8" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
               {{ listado.cargando() ? 'Cargando...' : 'No se encontraron empresas.' }}
             </td>
           </tr>
@@ -104,19 +115,75 @@
         </div>
       </div>
 
-      <div class="space-y-2 rounded-lg border p-3">
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" class="size-4 accent-primary" name="esMatriz" [ngModel]="esMatriz()" (ngModelChange)="esMatriz.set($event)" />
-          Empresa matriz del holding
+      <div class="space-y-3 rounded-lg border p-3">
+        <label class="flex items-start gap-2 text-sm">
+          <input type="checkbox" class="mt-0.5 size-4 accent-primary" name="perteneceHolding" [ngModel]="perteneceHolding()" (ngModelChange)="perteneceHolding.set($event)" />
+          <span>
+            <span class="font-medium">Pertenece al holding</span>
+            <span class="block text-xs text-muted-foreground">
+              {{ perteneceHolding() ? 'Empresa del grupo: tiene personal y sus equipos son propios.' : 'Empresa externa (leasing, alquiler): sus equipos se consideran alquilados.' }}
+            </span>
+          </span>
         </label>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" class="size-4 accent-primary" name="aplicaSiga" [ngModel]="aplicaSiga()" (ngModelChange)="aplicaSiga.set($event)" />
-          Usa SIGA
-        </label>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" class="size-4 accent-primary" name="aplicaSap" [ngModel]="aplicaSap()" (ngModelChange)="aplicaSap.set($event)" />
-          Usa SAP
-        </label>
+        @if (perteneceHolding()) {
+          <div class="space-y-3 border-t pt-3 pl-6">
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" class="mt-0.5 size-4 accent-primary" name="esMatriz" [ngModel]="esMatriz()" (ngModelChange)="esMatriz.set($event)" />
+              <span>
+                <span class="font-medium">Empresa matriz</span>
+                <span class="block text-xs text-muted-foreground">La principal del grupo. Solo es informativo.</span>
+              </span>
+            </label>
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" class="mt-0.5 size-4 accent-primary" name="aplicaSiga" [ngModel]="aplicaSiga()" (ngModelChange)="aplicaSiga.set($event)" />
+              <span>
+                <span class="font-medium">Disponible en SIGA</span>
+                <span class="block text-xs text-muted-foreground">Aparece en la lista de empresas al pedir acceso a SIGA (Solicitudes).</span>
+              </span>
+            </label>
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" class="mt-0.5 size-4 accent-primary" name="aplicaSap" [ngModel]="aplicaSap()" (ngModelChange)="aplicaSap.set($event)" />
+              <span>
+                <span class="font-medium">Disponible en SAP</span>
+                <span class="block text-xs text-muted-foreground">Aparece en la lista de empresas al pedir acceso a SAP (Solicitudes).</span>
+              </span>
+            </label>
+          </div>
+        }
+      </div>
+
+      <!-- Logo: se guarda al momento y lo usan las etiquetas de sus equipos -->
+      <div class="space-y-1.5 border-t pt-4">
+        <span hlmLabel>Logo para las etiquetas</span>
+        @if (empresaEditada(); as e) {
+          <div class="flex items-center gap-4">
+            @if (urlLogo(e); as logo) {
+              <img [src]="logo" alt="Logo de la empresa" class="h-16 w-32 rounded-lg border bg-white object-contain p-1" />
+            } @else {
+              <span class="grid h-16 w-32 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="24" /></span>
+            }
+            <div class="flex flex-col gap-2">
+              <div class="flex flex-wrap gap-2">
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoLogo()" (click)="selectorLogo.click()">
+                  <ng-icon name="lucideImagePlus" />{{ subiendoLogo() ? 'Subiendo...' : e.logoPropio ? 'Cambiar logo' : 'Subir logo' }}
+                </button>
+                <input #selectorLogo type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="elegirLogo($event)" />
+                <nx-tomar-foto [deshabilitado]="subiendoLogo()" (foto)="guardarLogo($event)" />
+                @if (e.logoPropio) {
+                  <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoLogo()" (click)="quitarLogo()">
+                    <ng-icon name="lucideTrash2" />Quitar
+                  </button>
+                }
+              </div>
+              <p class="text-xs text-muted-foreground">
+                {{ e.logoPropio ? 'Logo registrado.' : e.logoUrl ? 'Ahora usa el logo que viene con Nexus; sube uno para reemplazarlo.' : 'Sin logo: la etiqueta muestra la razón social.' }}
+                PNG con fondo transparente de hasta 2 MB.
+              </p>
+            </div>
+          </div>
+        } @else {
+          <p class="text-sm text-muted-foreground">Guarda la empresa y vuelve a editarla para subirle el logo.</p>
+        }
       </div>
 
       <hlm-dialog-footer>

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.organizacion.LogoDeEmpresa;
 import pe.osf.nexus.tickets.EstadoTicket;
 import pe.osf.nexus.tickets.GrupoTicket;
 
@@ -26,8 +27,22 @@ public class EquipoConsultas {
 
     public static final int POR_PAGINA = 10;
 
-    /** Modalidad de adquisición: sale de la compra del equipo (compra_items → compras.tipo_compra) */
+    /**
+     * Modalidad de adquisición: sale de la compra del equipo (compra_items → compras.tipo_compra). Un equipo de una
+     * empresa externa (que no pertenece al holding) se considera alquilado aunque no tenga compra registrada.
+     */
     public static final Set<String> MODALIDADES = Set.of("COMPRA", "ALQUILER", "SIN_REGISTRO");
+
+    private static final String CON_COMPRA_DE_TIPO = """
+            EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
+                     WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND c.tipo_compra = '%s')""";
+
+    private static final String DE_EMPRESA_EXTERNA = "em.pertenece_holding IS FALSE";
+
+    private static final Map<String, String> CONDICION_MODALIDAD = Map.of(
+            "COMPRA", CON_COMPRA_DE_TIPO.formatted("COMPRA"),
+            "ALQUILER", "(" + CON_COMPRA_DE_TIPO.formatted("ALQUILER") + " OR " + DE_EMPRESA_EXTERNA + ")",
+            "SIN_REGISTRO", "(NOT EXISTS (SELECT 1 FROM compra_items ci WHERE ci.equipo_id = e.id) AND NOT (" + DE_EMPRESA_EXTERNA + "))");
 
     private final NamedParameterJdbcTemplate bd;
 
@@ -53,7 +68,7 @@ public class EquipoConsultas {
     /** Una fila del listado de equipos. */
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
-                             LocalDateTime asignadoDesde, Long asignacionId) {
+                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado) {
     }
 
     private static final String DESDE = """
@@ -154,12 +169,9 @@ public class EquipoConsultas {
 
     private Map<String, Long> contarModalidades(Filtros filtros) {
         var parametros = new MapSqlParameterSource();
-        String conCompraDeTipo = """
-                EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
-                         WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND c.tipo_compra = '%s')""";
-        return bd.queryForObject("SELECT COUNT(*) FILTER (WHERE " + conCompraDeTipo.formatted("COMPRA") + ") AS compra, "
-                        + "COUNT(*) FILTER (WHERE " + conCompraDeTipo.formatted("ALQUILER") + ") AS alquiler, "
-                        + "COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM compra_items ci WHERE ci.equipo_id = e.id)) AS sin_registro "
+        return bd.queryForObject("SELECT COUNT(*) FILTER (WHERE " + CONDICION_MODALIDAD.get("COMPRA") + ") AS compra, "
+                        + "COUNT(*) FILTER (WHERE " + CONDICION_MODALIDAD.get("ALQUILER") + ") AS alquiler, "
+                        + "COUNT(*) FILTER (WHERE " + CONDICION_MODALIDAD.get("SIN_REGISTRO") + ") AS sin_registro "
                         + DESDE + donde(filtros, parametros),
                 parametros, (r, n) -> Map.of("COMPRA", r.getLong("compra"), "ALQUILER", r.getLong("alquiler"), "SIN_REGISTRO", r.getLong("sin_registro")));
     }
@@ -221,14 +233,6 @@ public class EquipoConsultas {
     /** Etiquetas que se imprimen como máximo de una vez (como v1) */
     public static final int MAXIMO_ETIQUETAS = 500;
 
-    /**
-     * Logo de la etiqueta por abreviatura de la empresa (Empresa::LOGOS de v1); los archivos están
-     * en public/images/logos del frontend. Sin logo se imprime la razón social.
-     */
-    private static final Map<String, String> LOGOS = Map.of(
-            "OSF", "osf.svg", "PLX", "plx.png", "PLX2", "plx.png", "OFS", "oceanofishing.png", "ICCC", "colinas_del_chipe.png",
-            "PAL", "pesquera_altair.png", "BFPA", "BLUEFISH-logo.png", "BFPE", "BLUEFISH-logo.png", "OCORP", "oceanocorp.png");
-
     public record EmpresaDeEtiqueta(String razonSocial, String logoUrl) {
     }
 
@@ -240,11 +244,9 @@ public class EquipoConsultas {
 
     /** Las empresas activas con su logo, para escribir una etiqueta a mano (la de un equipo que aún no se registra) */
     public List<EmpresaDeEtiqueta> empresasParaEtiquetas() {
-        return bd.query("SELECT razon_social, abreviatura FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY razon_social",
-                (r, n) -> {
-                    String logo = LOGOS.get(r.getString("abreviatura"));
-                    return new EmpresaDeEtiqueta(r.getString("razon_social"), logo == null ? null : "/images/logos/" + logo);
-                });
+        return bd.query("SELECT id, razon_social, abreviatura, ruta_logo, updated_at FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY razon_social",
+                (r, n) -> new EmpresaDeEtiqueta(r.getString("razon_social"),
+                        LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura"))));
     }
 
     /**
@@ -265,12 +267,12 @@ public class EquipoConsultas {
         parametros.addValue("maximo", MAXIMO_ETIQUETAS);
         List<EtiquetaParaImprimir> equipos = bd.query("""
                 SELECT e.etiqueta, e.numero_serie, t.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo,
-                       em.razon_social, em.abreviatura
+                       em.id AS empresa_id, em.razon_social, em.abreviatura, em.ruta_logo, em.updated_at AS empresa_actualizada
                 """ + DESDE + donde + " ORDER BY e.etiqueta, e.id LIMIT :maximo", parametros, (r, n) -> {
             String razonSocial = r.getString("razon_social");
-            String logo = LOGOS.get(r.getString("abreviatura"));
             EmpresaDeEtiqueta empresa = razonSocial == null ? null
-                    : new EmpresaDeEtiqueta(razonSocial, logo == null ? null : "/images/logos/" + logo);
+                    : new EmpresaDeEtiqueta(razonSocial, LogoDeEmpresa.url(r.getLong("empresa_id"), r.getString("ruta_logo"),
+                            r.getTimestamp("empresa_actualizada"), r.getString("abreviatura")));
 
             return new EtiquetaParaImprimir(r.getString("etiqueta"), r.getString("numero_serie"), r.getString("tipo"), r.getString("modelo"), empresa);
         });
@@ -283,8 +285,8 @@ public class EquipoConsultas {
                 SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
                        em.razon_social AS empresa, s.nombre AS sede,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
-                       actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id
-                """;
+                       actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id,
+                """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado ";
     }
 
     private static FilaEquipo fila(java.sql.ResultSet r) throws java.sql.SQLException {
@@ -293,7 +295,7 @@ public class EquipoConsultas {
         return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
-                r.getObject("asignacion_id", Long.class));
+                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"));
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {
@@ -319,16 +321,7 @@ public class EquipoConsultas {
             enLista(condiciones, parametros, "e.estado", "estados", filtros.estados());
         }
 
-        List<String> modalidades = new ArrayList<>();
-        for (String modalidad : filtros.modalidades()) {
-            switch (modalidad) {
-                case "COMPRA", "ALQUILER" -> modalidades.add("""
-                        EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
-                                 WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND c.tipo_compra = '%s')""".formatted(modalidad));
-                case "SIN_REGISTRO" -> modalidades.add("NOT EXISTS (SELECT 1 FROM compra_items ci WHERE ci.equipo_id = e.id)");
-                default -> { }
-            }
-        }
+        List<String> modalidades = filtros.modalidades().stream().map(CONDICION_MODALIDAD::get).filter(java.util.Objects::nonNull).toList();
         if (!modalidades.isEmpty()) {
             condiciones.add("(" + String.join(" OR ", modalidades) + ")");
         }

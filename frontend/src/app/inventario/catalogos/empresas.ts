@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucidePencil, lucidePower } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -13,6 +13,10 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { PantallaCatalogo } from './pantalla-catalogo';
+import { TomarFoto } from '../../compartido/tomar-foto';
+import { ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 
 export interface Empresa {
   id: number;
@@ -21,11 +25,16 @@ export interface Empresa {
   abreviatura: string | null;
   ruc: string | null;
   esMatriz: boolean;
+  /** Las externas (leasing, alquiler) solo son dueñas de equipos: se consideran alquilados */
+  perteneceHolding: boolean;
   aplicaSiga: boolean;
   aplicaSap: boolean;
   estado: boolean;
   equipos: number;
   actualizadoEn: string | null;
+  /** El logo de sus etiquetas: el registrado (logoPropio) o el que viene con Nexus */
+  logoUrl: string | null;
+  logoPropio: boolean;
 }
 
 interface DatosEmpresa {
@@ -33,6 +42,7 @@ interface DatosEmpresa {
   abreviatura: string;
   ruc: string | null;
   esMatriz: boolean;
+  perteneceHolding: boolean;
   aplicaSiga: boolean;
   aplicaSap: boolean;
 }
@@ -53,8 +63,9 @@ interface DatosEmpresa {
     OrdenColumna,
     NgIcon,
     HlmDropdownMenuImports,
+    TomarFoto,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower })],
+  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './empresas.html',
 })
 export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
@@ -67,14 +78,70 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   readonly abreviatura = signal('');
   readonly ruc = signal('');
   readonly esMatriz = signal(false);
+  readonly perteneceHolding = signal(true);
   readonly aplicaSiga = signal(true);
   readonly aplicaSap = signal(false);
+  readonly subiendoLogo = signal(false);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+
+  /** La empresa que se edita (el logo se sube a una empresa ya guardada) */
+  empresaEditada(): Empresa | null {
+    const editando = this.editando();
+    return editando && editando !== 'nuevo' ? editando : null;
+  }
+
+  /** El registrado viene de la API (lleva su base); el que viene con Nexus es un archivo del frontend */
+  urlLogo(empresa: Empresa): string | null {
+    return empresa.logoUrl?.startsWith('/api/') ? this.apiUrl + empresa.logoUrl : empresa.logoUrl;
+  }
+
+  async elegirLogo(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (archivo) {
+      await this.guardarLogo(archivo);
+    }
+  }
+
+  async guardarLogo(archivo: File): Promise<void> {
+    const empresa = this.empresaEditada();
+    if (!empresa) {
+      return;
+    }
+    const envio = new FormData();
+    envio.append('logo', archivo);
+    await this.cambiarLogo(() => this.http.post<Empresa>(`${this.api}/${empresa.id}/logo`, envio), 'Logo guardado.');
+  }
+
+  async quitarLogo(): Promise<void> {
+    const empresa = this.empresaEditada();
+    if (empresa) {
+      await this.cambiarLogo(() => this.http.delete<Empresa>(`${this.api}/${empresa.id}/logo`), 'Logo quitado.');
+    }
+  }
+
+  private async cambiarLogo(pedido: () => Promise<Empresa>, mensaje: string): Promise<void> {
+    this.subiendoLogo.set(true);
+    try {
+      this.editando.set(await pedido());
+      avisos.exito(mensaje);
+      await this.listado.refrescar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      // El motivo exacto (formato, tamaño) viene en el campo "logo"
+      avisos.error(errorApi.errores['logo'] ? new ErrorApi(errorApi.estado, errorApi.errores['logo']) : errorApi);
+    } finally {
+      this.subiendoLogo.set(false);
+    }
+  }
 
   protected llenarFormulario(fila: Empresa | null): void {
     this.razonSocial.set(fila?.nombre ?? '');
     this.abreviatura.set(fila?.abreviatura ?? '');
     this.ruc.set(fila?.ruc ?? '');
     this.esMatriz.set(fila?.esMatriz ?? false);
+    this.perteneceHolding.set(fila?.perteneceHolding ?? true);
     this.aplicaSiga.set(fila?.aplicaSiga ?? true);
     this.aplicaSap.set(fila?.aplicaSap ?? false);
   }
@@ -84,9 +151,10 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
       razonSocial: this.razonSocial(),
       abreviatura: this.abreviatura(),
       ruc: this.ruc().trim() || null,
-      esMatriz: this.esMatriz(),
-      aplicaSiga: this.aplicaSiga(),
-      aplicaSap: this.aplicaSap(),
+      perteneceHolding: this.perteneceHolding(),
+      esMatriz: this.perteneceHolding() && this.esMatriz(),
+      aplicaSiga: this.perteneceHolding() && this.aplicaSiga(),
+      aplicaSap: this.perteneceHolding() && this.aplicaSap(),
     };
   }
 }

@@ -223,10 +223,10 @@
               <span class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="28" /></span>
             }
             <div class="flex flex-col gap-2">
-              <label hlmBtn variant="outline" size="sm" class="cursor-pointer" [class.pointer-events-none]="subiendoImagen()">
+              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoImagen()" (click)="selectorFoto.click()">
                 <ng-icon name="lucideImagePlus" />{{ subiendoImagen() ? 'Subiendo...' : m.tieneImagen ? 'Cambiar foto' : 'Subir foto' }}
-                <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" (change)="subirImagen($event)" />
-              </label>
+              </button>
+              <input #selectorFoto type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="subirImagen($event)" />
               <nx-tomar-foto [deshabilitado]="subiendoImagen()" (foto)="guardarImagen($event)" />
               @if (m.tieneImagen) {
                 <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoImagen()" (click)="quitarImagen()">

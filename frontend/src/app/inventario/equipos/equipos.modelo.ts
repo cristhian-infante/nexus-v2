@@ -22,6 +22,8 @@ export interface FilaEquipo {
   asignadoDesde: string | null;
   /** La asignación vigente (para devolver desde el listado) */
   asignacionId: number | null;
+  /** Alquilado: por su compra (alquiler) o porque su empresa no pertenece al holding */
+  alquilado: boolean;
 }
 
 export interface AccesoRemoto {
@@ -45,6 +47,8 @@ export interface DetalleEquipo {
   modelo: Referencia | null;
   empresa: Referencia | null;
   sede: Referencia | null;
+  /** Su empresa no pertenece al holding (leasing, alquiler) */
+  alquilado: boolean;
   numeroSerie: string | null;
   color: string | null;
   ip: string | null;

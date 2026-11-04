@@ -447,7 +447,8 @@ public class EquipoService {
                 e.getDominio(), e.isOsLicenciado(), e.getVpn(), e.getUltimoMantenimiento(), e.getNotasCondicion(),
                 e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
                 consultas.historialDeEstados(e.getId()), asignaciones,
-                mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn());
+                mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn(),
+                e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding());
     }
 
     /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */

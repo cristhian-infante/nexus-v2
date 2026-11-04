@@ -29,4 +29,8 @@ public class Empresa {
 
     @Column(nullable = false)
     private boolean estado;
+
+    /** Las externas (leasing, alquiler) no pertenecen al holding: sus equipos se consideran alquilados */
+    @Column(name = "pertenece_holding", nullable = false)
+    private boolean perteneceHolding;
 }

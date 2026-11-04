@@ -1,7 +1,9 @@
 package pe.osf.nexus.organizacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -10,10 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 /** Empresas y sedes del Registro maestro: crear, validar, editar, buscar y activar/desactivar. */
 class EmpresaYSedeTest extends PruebaIntegracion {
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
 
     @Test
     void creaEditaYDesactivaUnaEmpresaConSusValidaciones() throws Exception {
@@ -53,6 +58,64 @@ class EmpresaYSedeTest extends PruebaIntegracion {
         mvc.perform(post(api).header("Authorization", usuarioCon("inventario.empresas.ver")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"razonSocial\":\"X\",\"abreviatura\":\"X\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elLogoRegistradoReemplazaAlPredeterminadoEnLasEtiquetas() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.editar", "inventario.equipos.ver-detalle");
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?)", empresa);
+        String api = "/api/inventario/empresas/" + empresa + "/logo";
+
+        // Sin logo registrado: el que viene con Nexus para su abreviatura
+        mvc.perform(get("/api/inventario/equipos/etiquetas").param("equipos", "OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.equipos[0].empresa.logoUrl").value("/images/logos/osf.svg"));
+
+        mvc.perform(multipart(api).file(new MockMultipartFile("logo", "logo.txt", "text/plain", "hola".getBytes())).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.logo[0]").value("El logo debe ser JPG, PNG o WEBP."));
+        mvc.perform(multipart(api).file(new MockMultipartFile("logo", "logo.png", "image/png", PNG)).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoPropio").value(true))
+                .andExpect(jsonPath("$.logoUrl").value(org.hamcrest.Matchers.startsWith(api + "?v=")));
+        mvc.perform(get(api).header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get("/api/inventario/equipos/etiquetas").param("equipos", "OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.equipos[0].empresa.logoUrl").value(org.hamcrest.Matchers.startsWith(api + "?v=")));
+
+        mvc.perform(delete(api).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoPropio").value(false))
+                .andExpect(jsonPath("$.logoUrl").value("/images/logos/osf.svg"));
+    }
+
+    @Test
+    void losEquiposDeUnaEmpresaExternaSeConsideranAlquilados() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.crear", "inventario.equipos.ver");
+        String respuesta = mvc.perform(post("/api/inventario/empresas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"razonSocial\":\"FACTOTAL LEASING PERU S.A.\",\"abreviatura\":\"FLP\",\"perteneceHolding\":false,"
+                                + "\"esMatriz\":true,\"aplicaSiga\":true,\"aplicaSap\":true}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long externa = Long.parseLong(respuesta.replaceAll("[^0-9]", ""));
+        long propia = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+
+        // Una externa no es matriz ni se ofrece para pedir SIGA o SAP
+        mvc.perform(get("/api/inventario/empresas").param("busqueda", "leasing").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].perteneceHolding").value(false))
+                .andExpect(jsonPath("$.datos[0].esMatriz").value(false))
+                .andExpect(jsonPath("$.datos[0].aplicaSiga").value(false))
+                .andExpect(jsonPath("$.datos[0].aplicaSap").value(false));
+
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id) VALUES ('FLPLAP0001', 'DISPONIBLE', ?)", externa);
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?)", propia);
+
+        mvc.perform(get("/api/inventario/equipos").param("modalidad", "ALQUILER").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.datos[0].etiqueta").value("FLPLAP0001"))
+                .andExpect(jsonPath("$.datos[0].alquilado").value(true));
+        mvc.perform(get("/api/inventario/equipos/facetas").header("Authorization", ti))
+                .andExpect(jsonPath("$.modalidades.ALQUILER").value(1))
+                .andExpect(jsonPath("$.modalidades.SIN_REGISTRO").value(1));
     }
 
     @Test

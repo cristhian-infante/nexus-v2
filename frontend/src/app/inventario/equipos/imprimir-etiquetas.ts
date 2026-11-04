@@ -7,6 +7,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { DatosEtiquetas, EquipoEtiqueta, TAMANOS_ETIQUETA, TamanoEtiqueta, guardarTamano, htmlEtiqueta, imprimirEtiquetas, tamanoGuardado } from './etiquetas';
 
 /** Etiquetas que se muestran en la vista previa (se imprimen todas) */
@@ -83,8 +84,8 @@ interface EmpresaEtiqueta {
               <input hlmInput id="m-copias" name="mCopias" type="number" min="1" max="50" class="w-full tabular-nums" [ngModel]="copias()" (ngModelChange)="copias.set($event)" />
             </div>
             <div class="space-y-1.5">
-              <label hlmLabel for="m-tipo">Tipo</label>
-              <input hlmInput id="m-tipo" name="mTipo" class="w-full" placeholder="Laptop" [ngModel]="manual().tipo" (ngModelChange)="cambiarManual('tipo', $event)" />
+              <label hlmLabel for="m-marca">Marca</label>
+              <input hlmInput id="m-marca" name="mMarca" class="w-full" placeholder="Lenovo" [ngModel]="manual().marca" (ngModelChange)="cambiarManual('marca', $event)" />
             </div>
             <div class="space-y-1.5">
               <label hlmLabel for="m-modelo">Modelo</label>
@@ -132,6 +133,7 @@ interface EmpresaEtiqueta {
 export class ImprimirEtiquetas {
   private readonly http = inject(ApiService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   readonly abierto = model(false);
   readonly parametros = input<Record<string, string | number | null | undefined>>({});
@@ -146,7 +148,7 @@ export class ImprimirEtiquetas {
 
   // ── Etiqueta escrita a mano
   readonly modo = signal<'equipos' | 'manual'>('equipos');
-  readonly manual = signal<{ etiqueta: string; numeroSerie: string; tipo: string; modelo: string }>({ etiqueta: '', numeroSerie: '', tipo: '', modelo: '' });
+  readonly manual = signal<{ etiqueta: string; numeroSerie: string; marca: string; modelo: string }>({ etiqueta: '', numeroSerie: '', marca: '', modelo: '' });
   readonly empresaManual = signal<EmpresaEtiqueta | null>(null);
   readonly empresas = signal<EmpresaEtiqueta[]>([]);
   readonly copias = signal(1);
@@ -154,7 +156,13 @@ export class ImprimirEtiquetas {
   readonly equipoManual = computed<EquipoEtiqueta>(() => {
     const m = this.manual();
     const texto = (valor: string) => valor.trim() || null;
-    return { etiqueta: m.etiqueta.trim().toUpperCase(), numeroSerie: texto(m.numeroSerie), tipo: texto(m.tipo), modelo: texto(m.modelo), empresa: this.empresaManual() };
+    return {
+      etiqueta: m.etiqueta.trim().toUpperCase(),
+      numeroSerie: texto(m.numeroSerie),
+      tipo: null,
+      modelo: texto(`${m.marca} ${m.modelo}`.replace(/\s+/g, ' ')),
+      empresa: this.empresaManual(),
+    };
   });
   readonly vistaManual = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(`<div style="box-shadow:0 1px 3px rgba(0,0,0,.2)">${htmlEtiqueta(this.equipoManual(), this.tamano())}</div>`),
@@ -186,7 +194,7 @@ export class ImprimirEtiquetas {
     guardarTamano(tamano);
   }
 
-  cambiarManual(campo: 'etiqueta' | 'numeroSerie' | 'tipo' | 'modelo', valor: string): void {
+  cambiarManual(campo: 'etiqueta' | 'numeroSerie' | 'marca' | 'modelo', valor: string): void {
     this.manual.update((m) => ({ ...m, [campo]: valor ?? '' }));
   }
 
@@ -195,7 +203,8 @@ export class ImprimirEtiquetas {
     this.modo.set('manual');
     if (this.empresas().length === 0) {
       try {
-        this.empresas.set(await this.http.get<EmpresaEtiqueta[]>('/api/inventario/equipos/etiquetas/empresas'));
+        const empresas = await this.http.get<EmpresaEtiqueta[]>('/api/inventario/equipos/etiquetas/empresas');
+        this.empresas.set(empresas.map((e) => ({ ...e, logoUrl: this.direccionLogo(e.logoUrl) })));
       } catch (error) {
         avisos.error(error);
       }
@@ -215,10 +224,19 @@ export class ImprimirEtiquetas {
     }
   }
 
+  /** El logo registrado viene de la API (lleva su base); el que viene con Nexus es un archivo del frontend */
+  private direccionLogo(url: string | null): string | null {
+    return url?.startsWith('/api/') ? this.apiUrl + url : url;
+  }
+
   private async cargar(): Promise<void> {
     this.datos.set(null);
     try {
-      this.datos.set(await this.http.get<DatosEtiquetas>('/api/inventario/equipos/etiquetas', this.parametros()));
+      const datos = await this.http.get<DatosEtiquetas>('/api/inventario/equipos/etiquetas', this.parametros());
+      this.datos.set({
+        ...datos,
+        equipos: datos.equipos.map((e) => (e.empresa ? { ...e, empresa: { ...e.empresa, logoUrl: this.direccionLogo(e.empresa.logoUrl) } } : e)),
+      });
     } catch (error) {
       avisos.error(error);
       this.abierto.set(false);
