@@ -261,9 +261,73 @@ class CargaInicialTest extends PruebaIntegracion {
 
         enviar(API + "/revisar", libro(hojas))
                 .andExpect(jsonPath("$.problemas[0].columna").value("id"))
-                .andExpect(jsonPath("$.problemas[0].mensaje").value("El id " + sede + " ya es de \"PLANTA PAITA\" en Nexus. Las filas grises no se cambian; "
-                        + "las nuevas usan un id desde " + (sede + 1) + "."));
+                .andExpect(jsonPath("$.problemas[0].mensaje").value("El id " + sede + " ya es de \"PLANTA PAITA\" en Nexus. En una fila gris no se cambia "
+                        + "nombre (eso se hace en su pantalla); las filas nuevas usan un id desde " + (sede + 1) + "."));
         assertThat(bd.queryForObject("SELECT nombre FROM sedes WHERE id = ?", String.class, sede)).isEqualTo("PLANTA PAITA");
+    }
+
+    @Test
+    void lasFilasGrisesCorregidasSeActualizanYLaRevisionMuestraCadaCambio() throws Exception {
+        long lima = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('LIMA') RETURNING id", Long.class);
+        long paita = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PAITA') RETURNING id", Long.class);
+        long equipo = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, sede_id, numero_serie, color) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, 'PF40', 'Negro') RETURNING id
+                """, Long.class, lima);
+        long asignado = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0002', 'ASIGNADO') RETURNING id", Long.class);
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        hojas.put("sedes", List.of(List.of("id", "nombre", "localidad"), List.of(lima, "LIMA", ""), List.of(paita, "PAITA", "Paita")));
+        // Cambian la sede, la serie y el estado; el color vacío no se borra
+        hojas.put("equipos", List.of(List.of("id", "etiqueta", "estado", "sede_id", "numero_serie", "color"),
+                List.of(equipo, "OSFLAP0001", "EN REPARACION", paita, "PF41", "")));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.totalProblemas").value(0))
+                .andExpect(jsonPath("$.guardado").value(false))
+                .andExpect(jsonPath("$.totalCambios").value(4))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'equipos')].actualizadas").value(1))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'localidad')].despues").value("Paita"))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'sede_id')].antes").value("LIMA"))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'sede_id')].despues").value("PAITA"))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'numero_serie')].registro").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'estado')].despues").value("EN_REPARACION"));
+        // Revisar no guarda nada
+        assertThat(bd.queryForObject("SELECT numero_serie FROM equipos WHERE id = ?", String.class, equipo)).isEqualTo("PF40");
+
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+        var guardado = bd.queryForMap("SELECT sede_id, numero_serie, color, estado FROM equipos WHERE id = ?", equipo);
+        assertThat(guardado).containsEntry("sede_id", paita).containsEntry("numero_serie", "PF41").containsEntry("color", "Negro")
+                .containsEntry("estado", "EN_REPARACION");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipo_estado_historial WHERE equipo_id = ? AND estado_nuevo = 'EN_REPARACION'",
+                Integer.class, equipo)).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM auditoria WHERE tabla = 'equipos' AND registro_id = ? AND accion = 'EDITO'",
+                Integer.class, equipo)).isPositive();
+
+        // Sin cambios: nada que actualizar
+        enviar(API + "/revisar", libro(hojas)).andExpect(jsonPath("$.totalCambios").value(0));
+
+        // El estado ASIGNADO solo cambia al asignar o devolver
+        hojas.put("equipos", List.of(List.of("id", "etiqueta", "estado"), List.of(asignado, "OSFLAP0002", "DISPONIBLE")));
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[0].columna").value("estado"));
+    }
+
+    @Test
+    void enLaPlantillaLasFilasExistentesSeCorrigenSalvoElIdYLaClave() throws Exception {
+        bd.update("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'DISPONIBLE')");
+        bd.update("INSERT INTO zonas (nombre) VALUES ('Norte')");
+
+        byte[] descargada = mvc.perform(get(API + "/plantilla").header("Authorization", admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new XSSFWorkbook(new java.io.ByteArrayInputStream(descargada))) {
+            Row equipo = libro.getSheet("equipos").getRow(1);
+            assertThat(equipo.getCell(0).getCellStyle().getLocked()).isTrue();
+            assertThat(equipo.getCell(1).getCellStyle().getLocked()).isTrue();
+            assertThat(equipo.getCell(2).getCellStyle().getLocked()).isFalse();
+            // Una hoja que no se corrige sigue bloqueada
+            assertThat(libro.getSheet("zonas").getRow(1).getCell(1).getCellStyle().getLocked()).isTrue();
+            Row cabecera = libro.getSheet("empresas").getRow(0);
+            assertThat(cabecera.getCell(cabecera.getLastCellNum() - 1).getStringCellValue()).isEqualTo("pertenece_holding");
+        }
     }
 
     @Test

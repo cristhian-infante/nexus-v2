@@ -16,9 +16,12 @@ interface Estado {
 interface Resultado {
   guardado: boolean;
   /** existentes: de las cargadas, las que ya estaban en la base (p. ej. desde RR.HH.) y se reutilizan */
-  hojas: { hoja: string; filas: number; cargadas: number; existentes: number }[];
+  hojas: { hoja: string; filas: number; cargadas: number; existentes: number; actualizadas: number }[];
   problemas: { hoja: string; fila: number; columna: string | null; mensaje: string }[];
   totalProblemas: number;
+  /** Correcciones a lo que ya estaba en Nexus (filas existentes de empresas, sedes, personas, modelos y equipos) */
+  cambios: { hoja: string; fila: number; registro: string; columna: string; antes: string | null; despues: string | null }[];
+  totalCambios: number;
 }
 
 /**
@@ -34,8 +37,8 @@ interface Resultado {
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
         <p class="text-muted-foreground">
-          Carga el inventario desde la plantilla de Excel: equipos, asignaciones y software. Lo que ya trajo RR.HH. (personas, empresas, sedes y cargos) se
-          reutiliza, sin duplicarse.
+          Carga el inventario desde la plantilla de Excel: equipos, asignaciones y software. Lo que ya está en Nexus se reutiliza sin duplicarse y,
+          en empresas, sedes, personas, modelos y equipos, también se puede corregir desde la plantilla.
         </p>
       </div>
 
@@ -50,7 +53,8 @@ interface Resultado {
               <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
               <h2 class="font-semibold">Llena la plantilla</h2>
               <p class="mt-1 text-sm text-muted-foreground">
-                Trae en gris lo que ya hay en Nexus (no se puede cambiar): agrega lo nuevo debajo. Cada columna se explica al pasar el mouse por su encabezado.
+                Trae lo que ya hay en Nexus: lo amarillo se puede corregir y lo gris no. Agrega lo nuevo debajo. Cada columna se explica al pasar el mouse
+                por su encabezado.
               </p>
               <a hlmBtn variant="outline" size="sm" class="mt-3" href="/api/sistema/carga-inicial/plantilla" download>
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
@@ -73,7 +77,7 @@ interface Resultado {
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
               <h2 class="font-semibold">Cárgala</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Lo que ya está en Nexus no se toca: solo se agrega lo nuevo.</p>
+              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Agrega lo nuevo y aplica las correcciones que mostró la revisión.</p>
               <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
                 {{ procesando() === 'cargar' ? 'Cargando...' : 'Cargar datos' }}
               </button>
@@ -87,15 +91,16 @@ interface Resultado {
       @if (resultado(); as r) {
         @if (r.guardado) {
           <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            Datos cargados: {{ totalCargadas() }} filas en {{ r.hojas.length }} hojas.
+            Datos cargados: {{ totalCargadas() }} filas en {{ r.hojas.length }} hojas{{ r.totalCambios ? '; ' + totalActualizadas() + ' registros corregidos' : '' }}.
           </div>
         } @else if (r.totalProblemas === 0) {
           <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            La plantilla no tiene errores: {{ totalCargadas() }} filas listas para cargar. No se guardó nada todavía.
+            La plantilla no tiene errores: {{ totalCargadas() }} filas listas para cargar{{ r.totalCambios ? ', con ' + r.totalCambios + ' correcciones a lo que ya está en Nexus (revísalas abajo)' : '' }}.
+            No se guardó nada todavía.
           </div>
         }
 
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
           <div hlmTableContainer class="rounded-xl border">
             <table hlmTable>
               <thead hlmTHead>
@@ -104,6 +109,7 @@ interface Resultado {
                   <th hlmTh class="text-right">Filas</th>
                   <th hlmTh class="text-right">Correctas</th>
                   <th hlmTh class="text-right" title="Ya estaban en Nexus (p. ej. desde RR.HH.) y se reutilizan">Ya existían</th>
+                  <th hlmTh class="text-right" title="De las que ya existían, las que traen correcciones">Corregidas</th>
                 </tr>
               </thead>
               <tbody hlmTBody>
@@ -113,6 +119,7 @@ interface Resultado {
                     <td hlmTd class="text-right tabular-nums">{{ h.filas }}</td>
                     <td hlmTd class="text-right tabular-nums" [class.text-destructive]="h.cargadas < h.filas">{{ h.cargadas }}</td>
                     <td hlmTd class="text-right tabular-nums text-muted-foreground">{{ h.existentes }}</td>
+                    <td hlmTd class="text-right tabular-nums" [class.font-semibold]="h.actualizadas" [class.text-muted-foreground]="!h.actualizadas">{{ h.actualizadas }}</td>
                   </tr>
                 }
               </tbody>
@@ -153,6 +160,44 @@ interface Resultado {
             </div>
           }
         </div>
+
+        @if (r.totalCambios > 0) {
+          <div class="flex flex-col gap-2">
+            <p class="text-sm">
+              <span class="font-semibold">{{ r.guardado ? 'Correcciones aplicadas' : 'Correcciones que se aplicarán' }}</span>
+              <span class="ml-2 text-muted-foreground">{{ r.totalCambios }} {{ r.totalCambios === 1 ? 'cambio' : 'cambios' }} a lo que ya estaba en Nexus. Quedan en la auditoría.</span>
+            </p>
+            <div hlmTableContainer class="max-h-[60vh] overflow-y-auto rounded-xl border">
+              <table hlmTable>
+                <thead hlmTHead>
+                  <tr hlmTr>
+                    <th hlmTh>Hoja</th>
+                    <th hlmTh class="text-right">Fila</th>
+                    <th hlmTh>Registro</th>
+                    <th hlmTh>Columna</th>
+                    <th hlmTh>Antes</th>
+                    <th hlmTh>Después</th>
+                  </tr>
+                </thead>
+                <tbody hlmTBody>
+                  @for (c of r.cambios; track $index) {
+                    <tr hlmTr>
+                      <td hlmTd class="font-mono text-xs">{{ c.hoja }}</td>
+                      <td hlmTd class="text-right tabular-nums">{{ c.fila }}</td>
+                      <td hlmTd class="font-medium">{{ c.registro }}</td>
+                      <td hlmTd class="font-mono text-xs">{{ c.columna }}</td>
+                      <td hlmTd class="text-sm whitespace-normal text-muted-foreground" [class.line-through]="c.antes !== null">{{ c.antes ?? '(vacío)' }}</td>
+                      <td hlmTd class="text-sm font-medium whitespace-normal">{{ c.despues ?? '(vacío)' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (r.totalCambios > r.cambios.length) {
+              <p class="text-xs text-muted-foreground">Se muestran los primeros {{ r.cambios.length }} de {{ r.totalCambios }}.</p>
+            }
+          </div>
+        }
       }
     </div>
   `,
@@ -170,6 +215,7 @@ export class CargaInicial implements OnInit {
 
   readonly listaParaCargar = computed(() => !!this.archivo() && this.revisado() === this.archivo());
   readonly totalCargadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0));
+  readonly totalActualizadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.actualizadas, 0));
 
   async ngOnInit(): Promise<void> {
     try {
@@ -199,7 +245,10 @@ export class CargaInicial implements OnInit {
     const archivo = this.archivo();
     const confirmado = await this.confirmacion.pedir({
       titulo: 'Cargar datos',
-      mensaje: `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan sin cambios).`,
+      mensaje:
+        this.totalActualizadas() > 0
+          ? `Se cargarán ${this.totalCargadas()} filas y se corregirán ${this.totalActualizadas()} registros que ya estaban en Nexus (${this.resultado()?.totalCambios} cambios).`
+          : `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan sin cambios).`,
       textoConfirmar: 'Cargar',
     });
     if (!archivo || !confirmado) {

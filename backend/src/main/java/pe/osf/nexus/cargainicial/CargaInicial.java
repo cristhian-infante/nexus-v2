@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import pe.osf.nexus.cargainicial.PlantillaExcel.Fila;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 import pe.osf.nexus.panel.Panel;
 import pe.osf.nexus.seguridad.dominio.Usuario;
 import pe.osf.nexus.software.CatalogoSoftware;
@@ -52,6 +53,26 @@ public class CargaInicial {
 
     /** Más errores no ayudan: se corrigen estos y se vuelve a revisar */
     static final int TOPE_PROBLEMAS = 300;
+
+    /** Cambios que se listan al revisar (el total se informa aparte) */
+    static final int TOPE_CAMBIOS = 500;
+
+    /**
+     * Hojas cuyas filas grises (lo que ya está en Nexus) se pueden corregir: todas sus columnas menos el id y la
+     * clave que reconoce el registro (etiqueta, razón social, nombre, documento). Las demás hojas son historial
+     * (asignaciones, compras) o catálogos que se corrigen en su pantalla.
+     */
+    public static final Set<String> ACTUALIZABLES = Set.of("empresas", "sedes", "personas", "modelos", "equipos");
+
+    /** Las columnas de referencia y el nombre que se muestra en el resumen de cambios */
+    private static final Map<String, String> NOMBRE_DE_REFERENCIA = Map.of(
+            "zona_id", "SELECT nombre FROM zonas WHERE id = ?",
+            "empresa_id", "SELECT razon_social FROM empresas WHERE id = ?",
+            "sede_id", "SELECT nombre FROM sedes WHERE id = ?",
+            "cargo_id", "SELECT nombre FROM cargos WHERE id = ?",
+            "tipo_activo_id", "SELECT nombre FROM tipo_activos WHERE id = ?",
+            "fabricante_id", "SELECT nombre FROM fabricantes WHERE id = ?",
+            "modelo_id", "SELECT nombre FROM modelos WHERE id = ?");
 
     static final Set<String> TIPOS_ASIGNACION = Set.of("ASIGNACION_DIRECTA", "PRESTAMO_TEMPORAL", "CAMBIO_EQUIPO", "VENTA");
     static final Set<String> MOTIVOS_DEVOLUCION = Set.of("AVERIA", "CESE", "ACTUALIZACION", "PRESTAMO", "OTRO");
@@ -106,15 +127,24 @@ public class CargaInicial {
     public record Problema(String hoja, int fila, String columna, String mensaje) {
     }
 
-    /** @param existentes de las cargadas, cuántas ya estaban en la base y se reutilizaron */
-    public record ResumenHoja(String hoja, int filas, int cargadas, int existentes) {
+    /**
+     * @param existentes   de las cargadas, cuántas ya estaban en la base y se reutilizaron
+     * @param actualizadas de las existentes, cuántas traían correcciones y se actualizaron
+     */
+    public record ResumenHoja(String hoja, int filas, int cargadas, int existentes, int actualizadas) {
+    }
+
+    /** Una corrección a un registro que ya estaba en Nexus: registro es su clave (etiqueta, razón social, documento...) */
+    public record Cambio(String hoja, int fila, String registro, String columna, String antes, String despues) {
     }
 
     /**
      * @param guardado        se guardó (false al revisar o si hubo errores)
      * @param totalProblemas  todos los errores, aunque la lista se corte en {@link #TOPE_PROBLEMAS}
+     * @param totalCambios    todas las correcciones a filas grises, aunque la lista se corte en {@link #TOPE_CAMBIOS}
      */
-    public record Resultado(boolean guardado, List<ResumenHoja> hojas, List<Problema> problemas, int totalProblemas) {
+    public record Resultado(boolean guardado, List<ResumenHoja> hojas, List<Problema> problemas, int totalProblemas,
+                            List<Cambio> cambios, int totalCambios) {
     }
 
     public record Estado(boolean disponible, String motivo) {
@@ -124,9 +154,12 @@ public class CargaInicial {
     private final CifradoDeClaves cifrado;
     private final JsonMapper json;
     private final TransactionTemplate enTransaccion;
+    private final EstadoDelEquipo estadoDelEquipo;
 
-    public CargaInicial(JdbcTemplate bd, CifradoDeClaves cifrado, JsonMapper json, PlatformTransactionManager transacciones) {
+    public CargaInicial(JdbcTemplate bd, CifradoDeClaves cifrado, JsonMapper json, PlatformTransactionManager transacciones,
+                        EstadoDelEquipo estadoDelEquipo) {
         this.bd = bd;
+        this.estadoDelEquipo = estadoDelEquipo;
         this.cifrado = cifrado;
         this.json = json;
         this.enTransaccion = new TransactionTemplate(transacciones);
@@ -134,8 +167,9 @@ public class CargaInicial {
 
     /**
      * Siempre se puede cargar: lo que ya está en Nexus se reconoce (las filas grises de la plantilla, por
-     * su id y su clave) y no se toca, y lo repetido se rechaza (una etiqueta de equipo es única). Así sirve
-     * para la carga inicial y para agregar después (p. ej. las compras de los equipos ya cargados).
+     * su id y su clave): en las hojas {@link #ACTUALIZABLES} se aplican sus correcciones y en las demás no se
+     * toca. Lo repetido se rechaza (una etiqueta de equipo es única). Así sirve para la carga inicial, para
+     * agregar después (p. ej. las compras de los equipos ya cargados) y para corregir datos en bloque.
      */
     public Estado estado() {
         return new Estado(true, null);
@@ -182,7 +216,7 @@ public class CargaInicial {
             }
 
             return new Resultado(guardado, carga.resumen, List.copyOf(carga.problemas.subList(0, Math.min(carga.problemas.size(), TOPE_PROBLEMAS))),
-                    carga.problemas.size());
+                    carga.problemas.size(), List.copyOf(carga.cambios.subList(0, Math.min(carga.cambios.size(), TOPE_CAMBIOS))), carga.cambios.size());
         });
     }
 
@@ -193,6 +227,7 @@ public class CargaInicial {
         private final Map<String, Map<String, Long>> ids = new HashMap<>();
         private final List<Problema> problemas = new ArrayList<>();
         private final List<ResumenHoja> resumen = new ArrayList<>();
+        private final List<Cambio> cambios = new ArrayList<>();
         private final Long actor = UsuarioActual.id();
         private String hoja;
         private Fila fila;
@@ -222,10 +257,11 @@ public class CargaInicial {
                 }
 
                 return registrar(existenteOInsertar(existente, () -> insertar("""
-                        INSERT INTO empresas (ruc, razon_social, abreviatura, es_matriz, estado, aplica_siga, aplica_sap, creado_por, actualizado_por,
-                                              created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, ruc, razonSocial, abreviatura, siNo("es_matriz", false), siNo("estado", true), aplicaSiga, aplicaSap, actor, actor)));
+                        INSERT INTO empresas (ruc, razon_social, abreviatura, es_matriz, estado, aplica_siga, aplica_sap, pertenece_holding,
+                                              creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, ruc, razonSocial, abreviatura, siNo("es_matriz", false), siNo("estado", true), aplicaSiga, aplicaSap,
+                        siNo("pertenece_holding", true), actor, actor)));
             });
 
             cargar("zonas", f -> {
@@ -641,6 +677,7 @@ public class CargaInicial {
             List<Fila> filas = hojas.getOrDefault(nombre, List.of());
             hoja = nombre;
             int cargadas = 0;
+            int actualizadas = 0;
             existentes = 0;
             var idsVistos = new HashMap<String, Integer>();
             for (Fila actual : filas) {
@@ -651,14 +688,33 @@ public class CargaInicial {
                     problema("id", "El id " + id + " ya está en la fila " + idsVistos.get(id) + " de esta hoja.");
                     continue;
                 }
-                // Una fila que ya está en Nexus (las grises de la plantilla descargada) se usa tal cual: nunca se modifica
+                // Una fila que ya está en Nexus (las grises de la plantilla descargada): se usa tal cual o, en las hojas
+                // actualizables, con sus correcciones (cada una a salvo: si falla, solo se deshace esa fila)
                 if (contar) {
                     Long enLaBase = yaEnLaBase(nombre, id);
                     if (enLaBase != null) {
                         if (enLaBase > 0) {
                             registrar(enLaBase);
-                            cargadas++;
-                            existentes++;
+                            if (ACTUALIZABLES.contains(nombre)) {
+                                bd.execute("SAVEPOINT carga_inicial_fila");
+                                try {
+                                    List<Cambio> deLaFila = corregir(enLaBase);
+                                    if (sinProblemasEnLaFila()) {
+                                        bd.execute("RELEASE SAVEPOINT carga_inicial_fila");
+                                        cambios.addAll(deLaFila);
+                                        actualizadas += deLaFila.isEmpty() ? 0 : 1;
+                                    } else {
+                                        bd.execute("ROLLBACK TO SAVEPOINT carga_inicial_fila");
+                                    }
+                                } catch (DataAccessException e) {
+                                    bd.execute("ROLLBACK TO SAVEPOINT carga_inicial_fila");
+                                    problema(null, mensajeDeLaBase(e));
+                                }
+                            }
+                            if (sinProblemasEnLaFila()) {
+                                cargadas++;
+                                existentes++;
+                            }
                         }
                         continue;
                     }
@@ -678,7 +734,7 @@ public class CargaInicial {
                 }
             }
             if (contar) {
-                resumen.add(new ResumenHoja(nombre, filas.size(), cargadas, existentes));
+                resumen.add(new ResumenHoja(nombre, filas.size(), cargadas, existentes, actualizadas));
             }
         }
 
@@ -712,10 +768,161 @@ public class CargaInicial {
             if (comparable(enLaBase.getFirst()).equals(comparable(enLaHoja))) {
                 return numero;
             }
-            problema("id", "El id " + id + " ya es de \"" + enLaBase.getFirst().replace("|", " / ") + "\" en Nexus. Las filas grises no se cambian; las "
-                    + "nuevas usan un id desde " + bd.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM " + clave.tabla(), Long.class) + ".");
+            problema("id", "El id " + id + " ya es de \"" + enLaBase.getFirst().replace("|", " / ") + "\" en Nexus. En una fila gris no se cambia "
+                    + String.join(" ni ", clave.enLaHoja().stream().map(c -> c.split("\\|")[0]).toList()) + " (eso se hace en su pantalla); las "
+                    + "filas nuevas usan un id desde " + bd.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM " + clave.tabla(), Long.class) + ".");
 
             return -1L;
+        }
+
+        /**
+         * Aplica las correcciones de una fila gris: solo las celdas con valor (una vacía no borra nada) y solo lo que
+         * cambió. Devuelve los cambios para el resumen; la auditoría los registra sola (triggers) con el usuario.
+         */
+        private List<Cambio> corregir(long id) {
+            Map<String, Object> nuevos = correcciones(id);
+            String estadoNuevo = hoja.equals("equipos") && fila.valor("estado") != null ? estadoEquipo() : null;
+            if (!sinProblemasEnLaFila()) {
+                return List.of();
+            }
+            String registro = claveDeLaFila();
+            var deLaFila = new ArrayList<Cambio>();
+            var cambiadas = new java.util.LinkedHashMap<String, Object>();
+            if (!nuevos.isEmpty()) {
+                Map<String, Object> actuales = bd.queryForMap("SELECT " + String.join(", ", nuevos.keySet()) + " FROM " + hoja + " WHERE id = ?", id);
+                nuevos.forEach((columna, nuevo) -> {
+                    Object actual = actuales.get(columna);
+                    if (!java.util.Objects.equals(comoTexto(actual), comoTexto(nuevo))) {
+                        cambiadas.put(columna, nuevo);
+                        deLaFila.add(new Cambio(hoja, fila.numero(), registro, columna, mostrar(columna, actual), mostrar(columna, nuevo)));
+                    }
+                });
+            }
+            String estadoAnterior = estadoNuevo == null ? null : bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, id);
+            boolean cambiaEstado = estadoNuevo != null && !estadoNuevo.equals(estadoAnterior);
+            if (cambiaEstado && ("ASIGNADO".equals(estadoAnterior) || "ASIGNADO".equals(estadoNuevo))) {
+                problema("estado", "Un equipo pasa a ASIGNADO o deja de estarlo solo al asignarlo o devolverlo en Nexus (está " + estadoAnterior + ").");
+                return List.of();
+            }
+
+            if (!cambiadas.isEmpty()) {
+                var valores = new ArrayList<>(cambiadas.values());
+                valores.add(actor);
+                valores.add(id);
+                bd.update("UPDATE " + hoja + " SET " + String.join(", ", cambiadas.keySet().stream().map(c -> c + " = ?").toList())
+                        + ", actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?", valores.toArray());
+            }
+            if (cambiaEstado) {
+                // Con su historial de estados, como al cambiarlo en la pantalla
+                estadoDelEquipo.cambiar(id, estadoNuevo, java.util.Optional.ofNullable(fila.valor("motivo_baja")).orElse("Corregido con la carga de datos (Excel)."));
+                deLaFila.add(new Cambio(hoja, fila.numero(), registro, "estado", estadoAnterior, estadoNuevo));
+            }
+
+            return deLaFila;
+        }
+
+        /** Las columnas que se pueden corregir de la hoja, con el valor de la celda (solo las que tienen valor) */
+        private Map<String, Object> correcciones(long id) {
+            var valores = new java.util.LinkedHashMap<String, Object>();
+            switch (hoja) {
+                case "empresas" -> {
+                    conValor(valores, "ruc", () -> texto("ruc", 20));
+                    conValor(valores, "abreviatura", () -> mayusculas(texto("abreviatura", 20)));
+                    conValor(valores, "es_matriz", () -> siNo("es_matriz", false));
+                    conValor(valores, "pertenece_holding", () -> siNo("pertenece_holding", true));
+                    conValor(valores, "aplica_siga", () -> siNo("aplica_siga", true));
+                    conValor(valores, "aplica_sap", () -> siNo("aplica_sap", false));
+                    conValor(valores, "estado", () -> siNo("estado", true));
+                }
+                case "sedes" -> {
+                    conValor(valores, "localidad", () -> texto("localidad", 255));
+                    conValor(valores, "pais", () -> texto("pais", 255));
+                    conValor(valores, "zona_id", () -> referencia("zona_id", "zonas", false));
+                    conValor(valores, "estado", () -> siNo("estado", true));
+                }
+                case "personas" -> {
+                    conValor(valores, "tipo_documento", () -> mayusculas(texto("tipo_documento", 255)));
+                    conValor(valores, "nombres", () -> texto("nombres", 255));
+                    conValor(valores, "apellidos", () -> texto("apellidos", 255));
+                    conValor(valores, "correo", () -> {
+                        String correo = correo("correo", false);
+                        if (correo != null && buscar("SELECT id FROM personas WHERE lower(correo) = ? AND id <> ? LIMIT 1", correo, id) != null) {
+                            problema("correo", "El correo " + correo + " ya lo tiene otra persona.");
+                        }
+                        return correo;
+                    });
+                    conValor(valores, "empresa_id", () -> referencia("empresa_id", "empresas", false));
+                    conValor(valores, "sede_id", () -> referencia("sede_id", "sedes", false));
+                    conValor(valores, "cargo_id", () -> referencia("cargo_id", "cargos", false));
+                    conValor(valores, "departamento", () -> texto("departamento", 255));
+                    conValor(valores, "ciudad", () -> texto("ciudad", 255));
+                    conValor(valores, "pais", () -> texto("pais", 255));
+                    conValor(valores, "estado", () -> siNo("estado", false));
+                }
+                case "modelos" -> {
+                    conValor(valores, "tipo_activo_id", () -> referencia("tipo_activo_id", "tipo_activos", false));
+                    conValor(valores, "fabricante_id", () -> referencia("fabricante_id", "fabricantes", false));
+                    conValor(valores, "cpu", () -> texto("cpu", 255));
+                    conValor(valores, "ram_gb", () -> entero("ram_gb"));
+                    conValor(valores, "tipo_disco_duro", () -> texto("tipo_disco_duro", 255));
+                    conValor(valores, "disco_duro_gb", () -> entero("disco_duro_gb"));
+                    conValor(valores, "ssd_gb", () -> entero("ssd_gb"));
+                    conValor(valores, "gpu", () -> texto("gpu", 255));
+                    conValor(valores, "motherboard", () -> texto("motherboard", 255));
+                    conValor(valores, "estado", () -> siNo("estado", true));
+                }
+                case "equipos" -> {
+                    // El estado va aparte (con su historial)
+                    conValor(valores, "tipo_activo_id", () -> referencia("tipo_activo_id", "tipo_activos", false));
+                    conValor(valores, "fabricante_id", () -> referencia("fabricante_id", "fabricantes", false));
+                    conValor(valores, "modelo_id", () -> referencia("modelo_id", "modelos", false));
+                    conValor(valores, "empresa_id", () -> referencia("empresa_id", "empresas", false));
+                    conValor(valores, "sede_id", () -> referencia("sede_id", "sedes", false));
+                    for (String columna : List.of("numero_serie", "color", "ip", "mac_wifi", "mac_ethernet", "nombre_pc", "nombre_usuario_pc", "dominio",
+                            "motivo_baja")) {
+                        conValor(valores, columna, () -> texto(columna, 255));
+                    }
+                    conValor(valores, "os_licenciado", () -> siNo("os_licenciado", true));
+                    conValor(valores, "vpn", () -> lista("vpn", VPN, null));
+                    conValor(valores, "ultimo_mantenimiento", () -> fecha("ultimo_mantenimiento", false));
+                    conValor(valores, "notas_condicion", () -> texto("notas_condicion", 5000));
+                }
+                default -> { }
+            }
+
+            return valores;
+        }
+
+        private void conValor(Map<String, Object> valores, String columna, java.util.function.Supplier<Object> valor) {
+            if (fila.valor(columna) != null) {
+                valores.put(columna, valor.get());
+            }
+        }
+
+        /** La clave que reconoce el registro (etiqueta, razón social, documento...), para el resumen de cambios */
+        private String claveDeLaFila() {
+            for (String alternativa : CLAVES.get(hoja).enLaHoja().getFirst().split("\\|")) {
+                if (fila.valor(alternativa) != null) {
+                    return fila.valor(alternativa);
+                }
+            }
+            return "id " + idPlantilla();
+        }
+
+        /** El valor para el resumen: el nombre de una referencia, SI/NO o el texto */
+        private String mostrar(String columna, Object valor) {
+            if (valor == null) {
+                return null;
+            }
+            if (valor instanceof Boolean si) {
+                return si ? "SI" : "NO";
+            }
+            String consulta = NOMBRE_DE_REFERENCIA.get(columna);
+            if (consulta != null && valor instanceof Number numero) {
+                return bd.query(consulta, (r, n) -> r.getString(1), numero.longValue()).stream().findFirst().orElse(comoTexto(valor));
+            }
+
+            return comoTexto(valor);
         }
 
         /** Reutiliza lo que ya está en la base (p. ej. lo que trajo RR.HH.) o inserta uno nuevo. */
@@ -977,6 +1184,18 @@ public class CargaInicial {
         Matcher numero = Pattern.compile("^(\\d+)(\\.0+)?$").matcher(valor.trim());
 
         return numero.matches() ? String.valueOf(Long.parseLong(numero.group(1))) : valor.trim();
+    }
+
+    /** Para comparar el valor de la base con el de la celda: fechas como aaaa-mm-dd y números sin ceros de más */
+    static String comoTexto(Object valor) {
+        return switch (valor) {
+            case null -> null;
+            case java.sql.Date fecha -> fecha.toLocalDate().toString();
+            case java.sql.Timestamp momento -> momento.toLocalDateTime().toLocalDate().toString();
+            case BigDecimal numero -> numero.stripTrailingZeros().toPlainString();
+            case Number numero -> new BigDecimal(numero.toString()).stripTrailingZeros().toPlainString();
+            default -> valor.toString();
+        };
     }
 
     private static String mayusculas(String valor) {

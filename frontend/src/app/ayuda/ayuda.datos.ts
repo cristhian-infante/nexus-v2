@@ -518,6 +518,18 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Cuando no haya errores, pulsa "Cargar datos".',
         ],
       },
+      {
+        titulo: 'Corregir datos con la carga',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+        pasos: [
+          'Descarga la plantilla: trae lo que ya está en Nexus.',
+          'En empresas, sedes, personas, modelos y equipos, cambia las celdas en amarillo claro. Lo gris (el id y la etiqueta, razón social, nombre o documento) no se cambia.',
+          'Una celda vacía no borra nada: el dato queda como estaba.',
+          'Pulsa Revisar: la tabla "Correcciones que se aplicarán" muestra cada cambio (antes y después) sin guardar nada.',
+          'Pulsa "Cargar datos": se aplican las correcciones y quedan en la auditoría con tu usuario.',
+        ],
+      },
     ],
   },
 ];

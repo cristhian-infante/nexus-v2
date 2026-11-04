@@ -24,14 +24,27 @@ import pe.osf.nexus.seguridad.dominio.Usuario;
 
 /**
  * La plantilla de carga inicial con lo que ya hay en Nexus: cada hoja trae sus filas actuales (con el
- * id de la base), bloqueadas y en gris, y debajo quedan filas libres para agregar. La hoja se protege
- * para no cambiar lo existente por error; la carga además ignora (o rechaza) cualquier cambio a esas filas.
+ * id de la base) y debajo quedan filas libres para agregar. En las filas existentes, el id y la clave van
+ * bloqueados en gris; en las hojas que se pueden corregir ({@link CargaInicial#ACTUALIZABLES}) el resto de
+ * columnas queda libre (en amarillo claro) y la carga aplica lo que cambie. La hoja se protege para no
+ * cambiar por error lo bloqueado.
  */
 @Component
 public class PlantillaConDatos {
 
     /** Filas libres, con sus listas desplegables, debajo de las existentes */
     static final int FILAS_LIBRES = 1000;
+
+    /** Lo que reconoce cada fila existente: no se cambia en la plantilla (va bloqueado aunque la hoja se pueda corregir) */
+    static final Map<String, List<String>> CLAVES = Map.of(
+            "empresas", List.of("id", "razon_social"),
+            "sedes", List.of("id", "nombre"),
+            "personas", List.of("id", "numero_documento"),
+            "modelos", List.of("id", "nombre"),
+            "equipos", List.of("id", "etiqueta"));
+
+    /** Columnas que la plantilla base aún no trae: se agregan al final de su hoja */
+    private static final Map<String, List<String>> COLUMNAS_NUEVAS = Map.of("empresas", List.of("pertenece_holding"));
 
     private static String si(String columna) {
         return "CASE WHEN " + columna + " THEN 'SI' ELSE 'NO' END AS ";
@@ -42,7 +55,8 @@ public class PlantillaConDatos {
 
     static {
         CONSULTAS.put("empresas", "SELECT id, ruc, razon_social, abreviatura, " + si("es_matriz") + "es_matriz, " + si("estado") + "estado, "
-                + si("aplica_siga") + "aplica_siga, " + si("aplica_sap") + "aplica_sap FROM empresas WHERE deleted_at IS NULL ORDER BY id");
+                + si("aplica_siga") + "aplica_siga, " + si("aplica_sap") + "aplica_sap, " + si("pertenece_holding") + "pertenece_holding "
+                + "FROM empresas WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("zonas", "SELECT id, nombre FROM zonas ORDER BY id");
         CONSULTAS.put("sedes", "SELECT id, nombre, localidad, pais, " + si("estado") + "estado, zona_id FROM sedes WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("empresa_sede", "SELECT id, empresa_id, sede_id, " + si("estado") + "estado FROM empresa_sede WHERE deleted_at IS NULL ORDER BY id");
@@ -100,6 +114,7 @@ public class PlantillaConDatos {
              var salida = new ByteArrayOutputStream()) {
             var siguientes = new LinkedHashMap<String, Long>();
             var bloqueados = new HashMap<Short, CellStyle>();
+            var corregibles = new HashMap<Short, CellStyle>();
             var libres = new HashMap<Short, CellStyle>();
 
             CONSULTAS.forEach((hoja, sql) -> {
@@ -107,14 +122,18 @@ public class PlantillaConDatos {
                 if (sheet == null) {
                     return;
                 }
+                agregarColumnasNuevas(sheet, COLUMNAS_NUEVAS.getOrDefault(hoja, List.of()));
                 Map<String, Integer> columnas = columnas(sheet);
                 List<Map<String, Object>> filas = bd.queryForList(sql);
+                boolean corregible = CargaInicial.ACTUALIZABLES.contains(hoja);
                 for (int i = 0; i < filas.size(); i++) {
                     Row fila = sheet.getRow(i + 1) == null ? sheet.createRow(i + 1) : sheet.getRow(i + 1);
                     for (var columna : columnas.entrySet()) {
                         Cell celda = fila.getCell(columna.getValue()) == null ? fila.createCell(columna.getValue()) : fila.getCell(columna.getValue());
                         escribir(celda, filas.get(i).get(columna.getKey()));
-                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), true, bloqueados));
+                        boolean bloqueada = !corregible || CLAVES.get(hoja).contains(columna.getKey());
+                        celda.setCellStyle(bloqueada ? estilo(libro, celda.getCellStyle(), Celda.BLOQUEADA, bloqueados)
+                                : estilo(libro, celda.getCellStyle(), Celda.CORREGIBLE, corregibles));
                     }
                 }
                 // Debajo, filas libres (con el formato y las listas de la plantilla)
@@ -122,7 +141,7 @@ public class PlantillaConDatos {
                     Row fila = sheet.getRow(r) == null ? sheet.createRow(r) : sheet.getRow(r);
                     for (int c : columnas.values()) {
                         Cell celda = fila.getCell(c) == null ? fila.createCell(c) : fila.getCell(c);
-                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), false, libres));
+                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), Celda.LIBRE, libres));
                     }
                 }
                 sheet.protectSheet("");
@@ -162,18 +181,40 @@ public class PlantillaConDatos {
         }
     }
 
-    /** Copia del estilo de la celda (formato de número) bloqueada y en gris, o desbloqueada; una por estilo original. */
-    private static CellStyle estilo(XSSFWorkbook libro, CellStyle original, boolean bloqueada, Map<Short, CellStyle> cache) {
+    /** Bloqueada en gris (existente que no se cambia), corregible en amarillo claro (existente) o libre (fila nueva) */
+    private enum Celda { BLOQUEADA, CORREGIBLE, LIBRE }
+
+    /** Copia del estilo de la celda (formato de número) según su tipo; una por estilo original. */
+    private static CellStyle estilo(XSSFWorkbook libro, CellStyle original, Celda tipo, Map<Short, CellStyle> cache) {
         return cache.computeIfAbsent(original.getIndex(), indice -> {
             CellStyle nuevo = libro.createCellStyle();
             nuevo.cloneStyleFrom(original);
-            nuevo.setLocked(bloqueada);
-            if (bloqueada) {
-                nuevo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            nuevo.setLocked(tipo == Celda.BLOQUEADA);
+            if (tipo != Celda.LIBRE) {
+                nuevo.setFillForegroundColor((tipo == Celda.BLOQUEADA ? IndexedColors.GREY_25_PERCENT : IndexedColors.LIGHT_YELLOW).getIndex());
                 nuevo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             }
             return nuevo;
         });
+    }
+
+    /** Agrega al final de la cabecera las columnas que falten (con el estilo del último encabezado) */
+    private static void agregarColumnasNuevas(Sheet hoja, List<String> nuevas) {
+        Row cabecera = hoja.getRow(0);
+        if (cabecera == null) {
+            return;
+        }
+        for (String nueva : nuevas) {
+            if (!columnas(hoja).containsKey(nueva)) {
+                short ultima = cabecera.getLastCellNum();
+                Cell celda = cabecera.createCell(ultima);
+                celda.setCellValue(nueva);
+                if (ultima > 0) {
+                    celda.setCellStyle(cabecera.getCell(ultima - 1).getCellStyle());
+                    hoja.setColumnWidth(ultima, hoja.getColumnWidth(ultima - 1));
+                }
+            }
+        }
     }
 
     /** En INSTRUCCIONES: qué son las filas grises y desde qué id van las nuevas de cada hoja. */
@@ -184,8 +225,11 @@ public class PlantillaConDatos {
         }
         int r = instrucciones.getLastRowNum() + 2;
         instrucciones.createRow(r++).createCell(0).setCellValue("Datos que ya están en Nexus");
-        instrucciones.createRow(r++).createCell(0).setCellValue("Las filas en gris son lo que ya hay en Nexus (de RR.HH., Microsoft o cargado antes): no se pueden "
-                + "cambiar. Agrega las nuevas debajo. Para relacionarlas, usa los id de las filas grises (p. ej. la sede o la empresa de un equipo).");
+        instrucciones.createRow(r++).createCell(0).setCellValue("Las primeras filas de cada hoja son lo que ya hay en Nexus (de RR.HH., Microsoft o cargado antes). "
+                + "Agrega las nuevas debajo. Para relacionarlas, usa los id de esas filas (p. ej. la sede o la empresa de un equipo).");
+        instrucciones.createRow(r++).createCell(0).setCellValue("Corregir datos: en empresas, sedes, personas, modelos y equipos, las celdas en amarillo claro se "
+                + "pueden cambiar y la carga actualiza esos registros (antes de guardar, la revisión muestra cada cambio). Una celda vacía no borra nada. "
+                + "Lo gris (el id y la etiqueta, razón social, nombre o documento) no se cambia: eso se hace en su pantalla.");
         instrucciones.createRow(r++).createCell(0).setCellValue("Las filas nuevas de cada hoja usan un id desde:");
         for (var siguiente : siguientes.entrySet()) {
             instrucciones.createRow(r++).createCell(0).setCellValue("   " + siguiente.getKey() + ": desde " + siguiente.getValue());
