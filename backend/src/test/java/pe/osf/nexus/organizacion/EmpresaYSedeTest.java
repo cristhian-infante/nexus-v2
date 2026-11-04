@@ -127,11 +127,13 @@ class EmpresaYSedeTest extends PruebaIntegracion {
         bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", empresa, lima);
         // Paita tiene un equipo de la empresa pero no está vinculada
         bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, ?)", empresa, paita);
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id, sede_id) VALUES ('OSFLAP0002', 'INACTIVO', ?, ?)", empresa, paita);
         String api = "/api/inventario/empresas/" + empresa;
 
         mvc.perform(get(api).header("Authorization", ti))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.empresa.nombre").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$.empresa.equipos").value(1))
                 .andExpect(jsonPath("$.sedes.length()").value(2))
                 .andExpect(jsonPath("$.sedes[0].nombre").value("Lima"))
                 .andExpect(jsonPath("$.sedes[0].vinculada").value(true))

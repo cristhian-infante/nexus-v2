@@ -106,7 +106,7 @@ public class EmpresaController {
     private static final int MAXIMO_BYTES_LOGO = 2 * 1024 * 1024;
 
     private static final String SELECCION = """
-            SELECT e.*, (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = e.id AND q.deleted_at IS NULL) AS equipos
+            SELECT e.*, (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = e.id AND q.deleted_at IS NULL AND q.estado <> 'INACTIVO') AS equipos
               FROM empresas e""";
 
     private static Fila fila(ResultSet r) throws SQLException {
