@@ -124,6 +124,13 @@ public class EquipoController {
      * Datos para imprimir etiquetas (máximo 500): las etiquetas pedidas en "equipos" o, sin ellas,
      * los equipos del listado con los mismos filtros.
      */
+    /** Empresas con su logo para la etiqueta escrita a mano */
+    @GetMapping("/etiquetas/empresas")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public List<EquipoConsultas.EmpresaDeEtiqueta> empresasParaEtiquetas() {
+        return consultas.empresasParaEtiquetas();
+    }
+
     @GetMapping("/etiquetas")
     @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
     public EquipoConsultas.DatosEtiquetas etiquetas(@RequestParam(required = false) List<String> equipos,

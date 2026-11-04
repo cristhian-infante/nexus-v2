@@ -136,6 +136,46 @@ export class Equipos implements OnInit {
     return `${this.apiUrl}${API}/exportar${consulta ? '?' + consulta : ''}`;
   });
   readonly imprimiendoEtiquetas = signal(false);
+
+  // ── Equipos marcados para imprimir solo sus etiquetas (por etiqueta: se conservan al paginar y filtrar)
+  readonly marcados = signal<Set<string>>(new Set());
+  readonly paginaMarcada = computed(() => this.listado.filas().length > 0 && this.listado.filas().every((e) => this.marcados().has(e.etiqueta)));
+  readonly algunoDeLaPagina = computed(() => this.listado.filas().some((e) => this.marcados().has(e.etiqueta)));
+  /** Las primeras etiquetas marcadas, para la franja */
+  readonly resumenMarcados = computed(() => {
+    const lista = [...this.marcados()];
+    return lista.slice(0, 6).join(', ') + (lista.length > 6 ? ` y ${lista.length - 6} más` : '');
+  });
+  /** Con equipos marcados se imprimen esos; si no, todos los del listado con sus filtros */
+  readonly parametrosEtiquetas = computed<Record<string, string>>(() =>
+    this.marcados().size > 0 ? { equipos: [...this.marcados()].join(',') } : this.filtros(),
+  );
+  readonly textoEtiquetas = computed(() =>
+    this.marcados().size > 0
+      ? `Imprimir las etiquetas de los ${this.marcados().size} equipos marcados`
+      : `Imprimir etiquetas de ${this.listado.total()} equipos`,
+  );
+
+  quitarMarcados(): void {
+    this.marcados.set(new Set());
+  }
+
+  alternarMarcado(etiqueta: string): void {
+    this.marcados.update((actuales) => {
+      const nuevos = new Set(actuales);
+      nuevos.has(etiqueta) ? nuevos.delete(etiqueta) : nuevos.add(etiqueta);
+      return nuevos;
+    });
+  }
+
+  alternarPagina(): void {
+    const marcar = !this.paginaMarcada();
+    this.marcados.update((actuales) => {
+      const nuevos = new Set(actuales);
+      this.listado.filas().forEach((e) => (marcar ? nuevos.add(e.etiqueta) : nuevos.delete(e.etiqueta)));
+      return nuevos;
+    });
+  }
   readonly escaneando = signal(false);
   private readonly router = inject(Router);
 

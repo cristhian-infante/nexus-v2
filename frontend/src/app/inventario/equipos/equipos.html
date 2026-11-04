@@ -13,8 +13,8 @@
       }
       @if (!verPapelera()) {
         @if (puede('ver-detalle')) {
-          <button hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" [title]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" [attr.aria-label]="'Imprimir etiquetas de ' + listado.total() + ' equipos'" (click)="imprimiendoEtiquetas.set(true)">
-            <ng-icon name="lucidePrinter" /><span class="hidden xl:inline">Etiquetas ({{ listado.total() }})</span>
+          <button hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" [title]="textoEtiquetas()" [attr.aria-label]="textoEtiquetas()" (click)="imprimiendoEtiquetas.set(true)">
+            <ng-icon name="lucidePrinter" /><span class="hidden xl:inline">Etiquetas ({{ marcados().size || listado.total() }})</span>
           </button>
         }
         <a hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" title="Exportar a Excel" aria-label="Exportar a Excel" [href]="urlExcel()" download><ng-icon name="lucideFileSpreadsheet" /><span class="hidden xl:inline">Excel</span></a>
@@ -127,10 +127,28 @@
       }
     </div>
 
+    <!-- Equipos marcados: se imprimen solo sus etiquetas (se conservan al cambiar de página o filtrar) -->
+    @if (marcados().size > 0) {
+      <div class="hidden flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm md:flex">
+        <span class="font-medium">{{ marcados().size === 1 ? '1 equipo marcado' : marcados().size + ' equipos marcados' }}</span>
+        <span class="truncate text-muted-foreground">{{ resumenMarcados() }}</span>
+        <div class="ml-auto flex gap-2">
+          <button hlmBtn size="sm" (click)="imprimiendoEtiquetas.set(true)"><ng-icon name="lucidePrinter" />Imprimir sus etiquetas</button>
+          <button hlmBtn size="sm" variant="ghost" (click)="quitarMarcados()">Quitar selección</button>
+        </div>
+      </div>
+    }
+
     <div hlmTableContainer class="hidden rounded-xl border md:block">
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
+            @if (puede('ver-detalle')) {
+              <th hlmTh class="w-10">
+                <input type="checkbox" class="size-4 accent-primary" aria-label="Marcar los equipos de esta página"
+                  [checked]="paginaMarcada()" [indeterminate]="!paginaMarcada() && algunoDeLaPagina()" (change)="alternarPagina()" />
+              </th>
+            }
             <th hlmTh nxOrden="etiqueta" [listado]="listado">Equipo</th>
             <th hlmTh nxOrden="descripcion" [listado]="listado">Descripción</th>
             <th hlmTh nxOrden="asignado" [listado]="listado">Asignado a</th>
@@ -141,7 +159,13 @@
         </thead>
         <tbody hlmTBody>
           @for (equipo of listado.filas(); track equipo.id) {
-            <tr hlmTr>
+            <tr hlmTr [class.bg-primary/5]="marcados().has(equipo.etiqueta)">
+              @if (puede('ver-detalle')) {
+                <td hlmTd class="w-10">
+                  <input type="checkbox" class="size-4 accent-primary" [attr.aria-label]="'Marcar ' + equipo.etiqueta"
+                    [checked]="marcados().has(equipo.etiqueta)" (change)="alternarMarcado(equipo.etiqueta)" />
+                </td>
+              }
               <td hlmTd>
                 <div class="flex items-center gap-3">
                   <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="iconoDelTipo(equipo.tipoActivo)" /></span>
@@ -200,7 +224,7 @@
             </tr>
           } @empty {
             <tr hlmTr>
-              <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron equipos.' }}</td>
+              <td hlmTd [attr.colspan]="puede('ver-detalle') ? 7 : 6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No se encontraron equipos.' }}</td>
             </tr>
           }
         </tbody>
@@ -210,5 +234,5 @@
   }
 </div>
 
-<nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="filtros()" />
+<nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="parametrosEtiquetas()" />
 <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEscaneado($event)" />

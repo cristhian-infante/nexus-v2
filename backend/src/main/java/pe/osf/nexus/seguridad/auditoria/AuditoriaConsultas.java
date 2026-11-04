@@ -91,8 +91,8 @@ public class AuditoriaConsultas {
             Map.entry("modelos", "SELECT id, nombre, '/inventario/modelos' FROM modelos WHERE id IN (:ids)"),
             Map.entry("fabricantes", "SELECT id, nombre, '/inventario/fabricantes' FROM fabricantes WHERE id IN (:ids)"),
             Map.entry("tipo_activos", "SELECT id, nombre, '/inventario/tipo-activos' FROM tipo_activos WHERE id IN (:ids)"),
-            Map.entry("empresas", "SELECT id, razon_social, NULL FROM empresas WHERE id IN (:ids)"),
-            Map.entry("sedes", "SELECT id, nombre, NULL FROM sedes WHERE id IN (:ids)"),
+            Map.entry("empresas", "SELECT id, razon_social, '/inventario/empresas' FROM empresas WHERE id IN (:ids)"),
+            Map.entry("sedes", "SELECT id, nombre, '/inventario/sedes' FROM sedes WHERE id IN (:ids)"),
             Map.entry("software", """
                     SELECT id, TRIM(CONCAT(COALESCE(nombre_mostrar, nombre), ' ', version)),
                            CASE WHEN tipo = 'sistema_operativo' THEN '/software/sistemas-operativos' ELSE '/software/aplicaciones' END

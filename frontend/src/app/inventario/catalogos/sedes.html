@@ -1,0 +1,102 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Sedes</h1>
+      <p class="text-muted-foreground">Oficinas y plantas donde están los equipos y las personas.</p>
+    </div>
+    @if (puede('crear')) {
+      <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva sede</span></button>
+    }
+  </div>
+
+  <input hlmInput class="max-w-sm" placeholder="Buscar por nombre, localidad o país..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="nombre" [listado]="listado">Sede</th>
+          <th hlmTh nxOrden="localidad" [listado]="listado">Localidad</th>
+          <th hlmTh nxOrden="pais" [listado]="listado">País</th>
+          <th hlmTh nxOrden="equipos" [listado]="listado" class="text-right">Equipos</th>
+          <th hlmTh class="text-right">Personas</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr>
+            <td hlmTd class="font-medium">{{ fila.nombre }}</td>
+            <td hlmTd class="text-muted-foreground">{{ fila.localidad ?? '—' }}</td>
+            <td hlmTd class="text-muted-foreground">{{ fila.pais ?? '—' }}</td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.equipos }}</td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.personas }}</td>
+            <td hlmTd>
+              <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
+            </td>
+              <td hlmTd class="text-right">
+                @if (puede('editar') || puede('cambiar-estado')) {
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #acciones>
+                    <hlm-dropdown-menu class="w-48">
+                      @if (puede('editar')) {
+                        <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                      }
+                      @if (puede('cambiar-estado')) {
+                        <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                      }
+                    </hlm-dropdown-menu>
+                  </ng-template>
+                }
+              </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron sedes.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="nombre">Nombre</label>
+        <input hlmInput id="nombre" name="nombre" class="w-full" [(ngModel)]="nombre" placeholder="Planta Paita" />
+        @if (error('nombre')) {
+          <p class="text-sm text-destructive">{{ error('nombre') }}</p>
+        }
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="localidad">Localidad</label>
+          <input hlmInput id="localidad" name="localidad" class="w-full" [(ngModel)]="localidad" placeholder="Paita" />
+          <p class="text-xs text-muted-foreground">La ciudad que va en las actas de venta.</p>
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="pais">País</label>
+          <input hlmInput id="pais" name="pais" class="w-full" [(ngModel)]="pais" />
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

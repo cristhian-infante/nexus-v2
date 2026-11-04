@@ -340,6 +340,20 @@ const migradas: Routes = [
     title: 'Fabricantes · Nexus',
   },
   {
+    path: 'inventario/empresas',
+    loadComponent: () => import('./inventario/catalogos/empresas').then((m) => m.Empresas),
+    canActivate: [conPermiso],
+    data: { conservar: true, permiso: 'inventario.empresas.ver' },
+    title: 'Empresas · Nexus',
+  },
+  {
+    path: 'inventario/sedes',
+    loadComponent: () => import('./inventario/catalogos/sedes').then((m) => m.Sedes),
+    canActivate: [conPermiso],
+    data: { conservar: true, permiso: 'inventario.sedes.ver' },
+    title: 'Sedes · Nexus',
+  },
+  {
     path: 'inventario/modelos',
     loadComponent: () => import('./inventario/catalogos/modelos').then((m) => m.Modelos),
     canActivate: [conPermiso],

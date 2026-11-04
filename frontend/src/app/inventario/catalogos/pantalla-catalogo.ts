@@ -26,6 +26,8 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
   protected abstract readonly permisos: string;
   /** "tipo de activo", "fabricante"… para los mensajes */
   protected abstract readonly singular: string;
+  /** Para los mensajes: "Empresa creada" (femenino) o "Fabricante creado" */
+  protected readonly femenino: boolean = false;
 
   protected readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
@@ -44,7 +46,7 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
 
-  readonly titulo = computed(() => (this.editando() === 'nuevo' ? `Nuevo ${this.singular}` : `Editar ${this.singular}`));
+  readonly titulo = computed(() => (this.editando() === 'nuevo' ? `${this.femenino ? 'Nueva' : 'Nuevo'} ${this.singular}` : `Editar ${this.singular}`));
 
   ngOnInit(): void {
     this.listado.cargar(1);
@@ -83,10 +85,10 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
     try {
       if (editando === 'nuevo') {
         await this.http.post(this.api, this.datosDelFormulario());
-        avisos.exito(`${this.mayuscula(this.singular)} creado exitosamente.`);
+        avisos.exito(`${this.mayuscula(this.singular)} ${this.genero('creado')} exitosamente.`);
       } else {
         await this.http.put(`${this.api}/${editando.id}`, this.datosDelFormulario());
-        avisos.exito(`${this.mayuscula(this.singular)} actualizado exitosamente.`);
+        avisos.exito(`${this.mayuscula(this.singular)} ${this.genero('actualizado')} exitosamente.`);
       }
 
       this.cerrar();
@@ -106,7 +108,7 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
   async cambiarEstado(fila: Fila): Promise<void> {
     try {
       await this.http.patch(`${this.api}/${fila.id}/estado`);
-      avisos.exito(`${this.mayuscula(this.singular)} ${fila.estado ? 'desactivado' : 'activado'}.`);
+      avisos.exito(`${this.mayuscula(this.singular)} ${this.genero(fila.estado ? 'desactivado' : 'activado')}.`);
       await this.listado.cargar();
     } catch (error) {
       avisos.error(error);
@@ -167,6 +169,11 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
       const { total } = await this.http.get<{ total: number }>(`${this.api}/papelera/total`);
       this.enPapelera.set(total);
     }
+  }
+
+  /** "creado" → "creada" en los catálogos de nombre femenino */
+  private genero(participio: string): string {
+    return this.femenino ? participio.replace(/o$/, 'a') : participio;
   }
 
   private mayuscula(texto: string): string {

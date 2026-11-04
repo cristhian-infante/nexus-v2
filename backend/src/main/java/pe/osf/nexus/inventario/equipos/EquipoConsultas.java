@@ -238,6 +238,15 @@ public class EquipoConsultas {
     public record DatosEtiquetas(List<EtiquetaParaImprimir> equipos, long total, boolean recortado, int maximo) {
     }
 
+    /** Las empresas activas con su logo, para escribir una etiqueta a mano (la de un equipo que aún no se registra) */
+    public List<EmpresaDeEtiqueta> empresasParaEtiquetas() {
+        return bd.query("SELECT razon_social, abreviatura FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY razon_social",
+                (r, n) -> {
+                    String logo = LOGOS.get(r.getString("abreviatura"));
+                    return new EmpresaDeEtiqueta(r.getString("razon_social"), logo == null ? null : "/images/logos/" + logo);
+                });
+    }
+
     /**
      * Datos para imprimir etiquetas: los equipos elegidos por etiqueta o, si no se elige ninguno,
      * los del listado con sus filtros. Como mucho MAXIMO_ETIQUETAS.

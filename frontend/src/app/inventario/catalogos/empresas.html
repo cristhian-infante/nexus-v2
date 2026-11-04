@@ -1,0 +1,128 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Empresas</h1>
+      <p class="text-muted-foreground">Las empresas del holding; la abreviatura forma la etiqueta de sus equipos.</p>
+    </div>
+    @if (puede('crear')) {
+      <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva empresa</span></button>
+    }
+  </div>
+
+  <input hlmInput class="max-w-sm" placeholder="Buscar por razón social, abreviatura o RUC..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="abreviatura" [listado]="listado">Abreviatura</th>
+          <th hlmTh nxOrden="nombre" [listado]="listado">Razón social</th>
+          <th hlmTh nxOrden="ruc" [listado]="listado">RUC</th>
+          <th hlmTh nxOrden="equipos" [listado]="listado" class="text-right">Equipos</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh nxOrden="actualizado" [listado]="listado">Actualizado</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr>
+            <td hlmTd class="font-mono font-semibold">{{ fila.abreviatura ?? '—' }}</td>
+            <td hlmTd>
+              <span class="font-medium">{{ fila.nombre }}</span>
+              @if (fila.esMatriz) {
+                <span class="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Matriz</span>
+              }
+            </td>
+            <td hlmTd class="font-mono text-muted-foreground">{{ fila.ruc ?? '—' }}</td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.equipos }}</td>
+            <td hlmTd>
+              <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
+            </td>
+            <td hlmTd class="text-muted-foreground">{{ fila.actualizadoEn ? (fila.actualizadoEn | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td hlmTd class="text-right">
+                @if (puede('editar') || puede('cambiar-estado')) {
+                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #acciones>
+                    <hlm-dropdown-menu class="w-48">
+                      @if (puede('editar')) {
+                        <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                      }
+                      @if (puede('cambiar-estado')) {
+                        <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                      }
+                    </hlm-dropdown-menu>
+                  </ng-template>
+                }
+              </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron empresas.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="razonSocial">Razón social</label>
+        <input hlmInput id="razonSocial" name="razonSocial" class="w-full" [(ngModel)]="razonSocial" placeholder="OCEANO SEAFOOD S.A." />
+        @if (error('razonSocial')) {
+          <p class="text-sm text-destructive">{{ error('razonSocial') }}</p>
+        }
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="abreviatura">Abreviatura</label>
+          <input hlmInput id="abreviatura" name="abreviatura" class="w-full font-mono uppercase" maxlength="10" [(ngModel)]="abreviatura" placeholder="OSF" />
+          <p class="text-xs text-muted-foreground">Forma la etiqueta de sus equipos (OSFLAP0001).</p>
+          @if (error('abreviatura')) {
+            <p class="text-sm text-destructive">{{ error('abreviatura') }}</p>
+          }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="ruc">RUC</label>
+          <input hlmInput id="ruc" name="ruc" class="w-full font-mono" inputmode="numeric" maxlength="11" [(ngModel)]="ruc" placeholder="20600581768" />
+          @if (error('ruc')) {
+            <p class="text-sm text-destructive">{{ error('ruc') }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="space-y-2 rounded-lg border p-3">
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" class="size-4 accent-primary" name="esMatriz" [ngModel]="esMatriz()" (ngModelChange)="esMatriz.set($event)" />
+          Empresa matriz del holding
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" class="size-4 accent-primary" name="aplicaSiga" [ngModel]="aplicaSiga()" (ngModelChange)="aplicaSiga.set($event)" />
+          Usa SIGA
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" class="size-4 accent-primary" name="aplicaSap" [ngModel]="aplicaSap()" (ngModelChange)="aplicaSap.set($event)" />
+          Usa SAP
+        </label>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
