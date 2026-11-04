@@ -313,7 +313,7 @@ class CargaInicialTest extends PruebaIntegracion {
 
     @Test
     void enLaPlantillaLasFilasExistentesSeCorrigenSalvoElIdYLaClave() throws Exception {
-        bd.update("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'DISPONIBLE')");
+        bd.update("INSERT INTO equipos (etiqueta, estado, created_at) VALUES ('OSFLAP0001', 'DISPONIBLE', '2024-03-15 10:30:00')");
         bd.update("INSERT INTO zonas (nombre) VALUES ('Norte')");
 
         byte[] descargada = mvc.perform(get(API + "/plantilla").header("Authorization", admin))
@@ -327,6 +327,14 @@ class CargaInicialTest extends PruebaIntegracion {
             assertThat(libro.getSheet("zonas").getRow(1).getCell(1).getCellStyle().getLocked()).isTrue();
             Row cabecera = libro.getSheet("empresas").getRow(0);
             assertThat(cabecera.getCell(cabecera.getLastCellNum() - 1).getStringCellValue()).isEqualTo("pertenece_holding");
+            // Al final, quién y cuándo creó y actualizó cada fila: solo informativo y bloqueado
+            Row cabeceraDeEquipos = libro.getSheet("equipos").getRow(0);
+            int ultima = cabeceraDeEquipos.getLastCellNum();
+            assertThat(java.util.stream.IntStream.range(ultima - 4, ultima).mapToObj(c -> cabeceraDeEquipos.getCell(c).getStringCellValue()))
+                    .containsExactly("creado_el", "creado_por", "actualizado_el", "actualizado_por");
+            var creadoEl = equipo.getCell(ultima - 4);
+            assertThat(creadoEl.getLocalDateTimeCellValue()).isEqualTo(java.time.LocalDateTime.of(2024, 3, 15, 10, 30));
+            assertThat(creadoEl.getCellStyle().getLocked()).isTrue();
         }
     }
 
