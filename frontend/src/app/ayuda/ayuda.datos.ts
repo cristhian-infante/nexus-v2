@@ -526,6 +526,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Descarga la plantilla: trae lo que ya está en Nexus.',
           'En empresas, sedes, personas, modelos y equipos, cambia las celdas en amarillo claro. Lo gris (el id y la etiqueta, razón social, nombre o documento) no se cambia.',
           'Una celda vacía no borra nada: el dato queda como estaba.',
+          'Para traer quién y cuándo creó o modificó cada registro (p. ej. desde una lista de Microsoft), llena created_at, creado_por, updated_at y actualizado_por: la fecha como dd/mm/aaaa hh:mm y el usuario por su correo o su nombre en Nexus.',
           'Pulsa Revisar: la tabla "Correcciones que se aplicarán" muestra cada cambio (antes y después) sin guardar nada.',
           'Pulsa "Cargar datos": se aplican las correcciones y quedan en la auditoría con tu usuario.',
         ],

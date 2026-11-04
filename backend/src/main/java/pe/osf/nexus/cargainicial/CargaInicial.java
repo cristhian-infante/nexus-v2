@@ -695,10 +695,14 @@ public class CargaInicial {
                     if (enLaBase != null) {
                         if (enLaBase > 0) {
                             registrar(enLaBase);
-                            if (ACTUALIZABLES.contains(nombre)) {
+                            {
                                 bd.execute("SAVEPOINT carga_inicial_fila");
                                 try {
-                                    List<Cambio> deLaFila = corregir(enLaBase);
+                                    Map<String, Object> autoriaAntes = autoriaEnLaBase(enLaBase);
+                                    var deLaFila = new ArrayList<Cambio>(ACTUALIZABLES.contains(nombre) ? corregir(enLaBase) : List.of());
+                                    if (sinProblemasEnLaFila()) {
+                                        deLaFila.addAll(fechasYAutores(enLaBase, autoriaAntes));
+                                    }
                                     if (sinProblemasEnLaFila()) {
                                         bd.execute("RELEASE SAVEPOINT carga_inicial_fila");
                                         cambios.addAll(deLaFila);
@@ -722,6 +726,9 @@ public class CargaInicial {
                 bd.execute("SAVEPOINT carga_inicial_fila");
                 try {
                     Long creado = porFila.apply(actual);
+                    if (contar && creado != null && sinProblemasEnLaFila()) {
+                        fechasYAutores(creado, null);
+                    }
                     if (sinProblemasEnLaFila()) {
                         bd.execute("RELEASE SAVEPOINT carga_inicial_fila");
                         cargadas += creado != null ? 1 : 0;
@@ -984,6 +991,88 @@ public class CargaInicial {
         }
 
         /** Guarda id de la plantilla → id en la base para las hojas que lo referencian. */
+        /** Las columnas de autoría (fechas y usuarios) que tiene la tabla de la hoja actual */
+        private final Map<String, List<String>> autoriaPorTabla = new HashMap<>();
+
+        private List<String> autoria() {
+            return autoriaPorTabla.computeIfAbsent(hoja, tabla -> bd.queryForList("""
+                    SELECT column_name FROM information_schema.columns
+                     WHERE table_schema = current_schema() AND table_name = ? AND column_name IN ('created_at', 'creado_por', 'updated_at', 'actualizado_por')
+                    """, String.class, tabla));
+        }
+
+        /** Cómo está la autoría del registro en la base antes de corregirlo (null si la tabla no la guarda) */
+        private Map<String, Object> autoriaEnLaBase(long id) {
+            List<String> columnas = autoria();
+            if (columnas.isEmpty()) {
+                return null;
+            }
+
+            return bd.queryForMap("SELECT " + String.join(", ", columnas) + " FROM " + hoja + " WHERE id = ?", id);
+        }
+
+        /**
+         * Las columnas created_at, creado_por, updated_at y actualizado_por de la fila (p. ej. las de una lista
+         * de Microsoft): en una fila nueva reemplazan a la fecha y el usuario de la carga; en una gris, lo que cambió
+         * respecto de antes (null en una nueva) se aplica y se informa. Los usuarios, por su correo o su nombre.
+         */
+        private List<Cambio> fechasYAutores(long id, Map<String, Object> antes) {
+            List<String> columnas = autoria();
+            var nuevos = new java.util.LinkedHashMap<String, Object>();
+            var cambiosDeLaFila = new ArrayList<Cambio>();
+            PlantillaConDatos.AUDITORIA.forEach((enLaHoja, enLaTabla) -> {
+                String valor = fila.valor(enLaHoja);
+                if (valor == null || !columnas.contains(enLaTabla)) {
+                    return;
+                }
+                Object nuevo;
+                String mostrar;
+                if (enLaTabla.endsWith("_por")) {
+                    Long usuario = bd.queryForList("""
+                            SELECT id FROM users WHERE lower(email) = lower(?) OR lower(name) = lower(?)
+                             ORDER BY lower(email) = lower(?) DESC, deleted_at NULLS FIRST, id LIMIT 1
+                            """, Long.class, valor, valor, valor).stream().findFirst().orElse(null);
+                    if (usuario == null) {
+                        problema(enLaHoja, "No hay un usuario \"" + valor + "\" en Nexus (se busca por su correo o su nombre). Déjalo vacío o usa el correo.");
+                        return;
+                    }
+                    nuevo = usuario;
+                    mostrar = valor;
+                    if (antes != null && usuario.equals(antes.get(enLaTabla) == null ? null : ((Number) antes.get(enLaTabla)).longValue())) {
+                        return;
+                    }
+                } else {
+                    java.time.LocalDateTime momento = PlantillaExcel.momento(valor);
+                    if (momento == null) {
+                        problema(enLaHoja, "\"" + valor + "\" no es una fecha y hora (usa dd/mm/aaaa hh:mm).");
+                        return;
+                    }
+                    nuevo = java.sql.Timestamp.valueOf(momento);
+                    mostrar = momento.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+                    // Al minuto: la plantilla no muestra los segundos
+                    if (antes != null && antes.get(enLaTabla) instanceof java.sql.Timestamp actual
+                            && actual.toLocalDateTime().withSecond(0).equals(momento.withSecond(0))) {
+                        return;
+                    }
+                }
+                nuevos.put(enLaTabla, nuevo);
+                if (antes != null) {
+                    Object anterior = antes.get(enLaTabla);
+                    String antesTexto = anterior instanceof java.sql.Timestamp t
+                            ? t.toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                            : anterior == null ? null : bd.queryForList("SELECT COALESCE(name, email) FROM users WHERE id = ?", String.class, anterior)
+                                    .stream().findFirst().orElse(anterior.toString());
+                    cambiosDeLaFila.add(new Cambio(hoja, fila.numero(), claveDeLaFila(), enLaHoja, antesTexto, mostrar));
+                }
+            });
+            if (!nuevos.isEmpty() && sinProblemasEnLaFila()) {
+                bd.update("UPDATE " + hoja + " SET " + String.join(", ", nuevos.keySet().stream().map(c -> c + " = ?").toList()) + " WHERE id = ?",
+                        java.util.stream.Stream.concat(nuevos.values().stream(), java.util.stream.Stream.of(id)).toArray());
+            }
+
+            return sinProblemasEnLaFila() ? cambiosDeLaFila : List.of();
+        }
+
         private Long registrar(Long idEnLaBase) {
             String id = idPlantilla();
             if (idEnLaBase != null && id != null) {

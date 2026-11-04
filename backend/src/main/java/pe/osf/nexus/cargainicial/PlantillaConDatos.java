@@ -47,15 +47,16 @@ public class PlantillaConDatos {
     private static final Map<String, List<String>> COLUMNAS_NUEVAS = Map.of("empresas", List.of("pertenece_holding"));
 
     /**
-     * Columnas de auditoría que se agregan al final de cada hoja con datos: solo informan (van en gris y la
-     * carga las ignora). Columna de la hoja → columna de la tabla.
+     * Columnas de autoría (las que la plantilla no traiga se agregan al final) de cada hoja cuya tabla las guarda: quién y cuándo creó y
+     * actualizó cada fila. Se pueden llenar (p. ej. con lo de una lista de Microsoft) y la carga las aplica.
+     * Columna de la hoja → columna de la tabla.
      */
     static final Map<String, String> AUDITORIA = new LinkedHashMap<>();
 
     static {
-        AUDITORIA.put("creado_el", "created_at");
+        AUDITORIA.put("created_at", "created_at");
         AUDITORIA.put("creado_por", "creado_por");
-        AUDITORIA.put("actualizado_el", "updated_at");
+        AUDITORIA.put("updated_at", "updated_at");
         AUDITORIA.put("actualizado_por", "actualizado_por");
     }
 
@@ -129,7 +130,10 @@ public class PlantillaConDatos {
             var bloqueados = new HashMap<Short, CellStyle>();
             var corregibles = new HashMap<Short, CellStyle>();
             var libres = new HashMap<Short, CellStyle>();
-            var auditados = new HashMap<Short, CellStyle>();
+            var conFechaCorregible = new HashMap<Short, CellStyle>();
+            var conFechaLibre = new HashMap<Short, CellStyle>();
+            CellStyle fechaYHora = libro.createCellStyle();
+            fechaYHora.setDataFormat(libro.createDataFormat().getFormat("dd/mm/yyyy hh:mm"));
 
             CONSULTAS.forEach((hoja, sql) -> {
                 Sheet sheet = libro.getSheet(hoja);
@@ -137,28 +141,47 @@ public class PlantillaConDatos {
                     return;
                 }
                 agregarColumnasNuevas(sheet, COLUMNAS_NUEVAS.getOrDefault(hoja, List.of()));
+                Map<Object, Map<String, Object>> auditoria = auditoria(hoja);
+                if (auditoria != null) {
+                    agregarColumnasNuevas(sheet, List.copyOf(AUDITORIA.keySet()));
+                }
                 Map<String, Integer> columnas = columnas(sheet);
                 List<Map<String, Object>> filas = bd.queryForList(sql);
-                Map<Object, Map<String, Object>> auditoria = auditoria(hoja);
                 boolean corregible = CargaInicial.ACTUALIZABLES.contains(hoja);
                 for (int i = 0; i < filas.size(); i++) {
                     Row fila = sheet.getRow(i + 1) == null ? sheet.createRow(i + 1) : sheet.getRow(i + 1);
                     for (var columna : columnas.entrySet()) {
                         Cell celda = fila.getCell(columna.getValue()) == null ? fila.createCell(columna.getValue()) : fila.getCell(columna.getValue());
+                        if (AUDITORIA.containsKey(columna.getKey())) {
+                            // Autoría: se puede corregir en todas las hojas; las fechas con su hora
+                            Object valor = auditoria == null ? null : auditoria.getOrDefault(filas.get(i).get("id"), Map.of()).get(columna.getKey());
+                            if (valor instanceof java.sql.Timestamp momento) {
+                                celda.setCellValue(momento.toLocalDateTime());
+                                celda.setCellStyle(estilo(libro, fechaYHora, Celda.CORREGIBLE, conFechaCorregible));
+                            } else {
+                                escribir(celda, valor);
+                                celda.setCellStyle(estilo(libro, celda.getCellStyle(), Celda.CORREGIBLE, corregibles));
+                            }
+                            continue;
+                        }
                         escribir(celda, filas.get(i).get(columna.getKey()));
                         boolean bloqueada = !corregible || CLAVES.get(hoja).contains(columna.getKey());
                         celda.setCellStyle(bloqueada ? estilo(libro, celda.getCellStyle(), Celda.BLOQUEADA, bloqueados)
                                 : estilo(libro, celda.getCellStyle(), Celda.CORREGIBLE, corregibles));
                     }
                 }
-                escribirAuditoria(libro, sheet, filas, auditoria, auditados);
                 // Debajo, filas libres (con el formato y las listas de la plantilla)
                 for (int r = filas.size() + 1; r <= filas.size() + FILAS_LIBRES; r++) {
                     Row fila = sheet.getRow(r) == null ? sheet.createRow(r) : sheet.getRow(r);
-                    for (int c : columnas.values()) {
+                    for (var columna : columnas.entrySet()) {
+                        int c = columna.getValue();
                         Cell celda = fila.getCell(c) == null ? fila.createCell(c) : fila.getCell(c);
-                        celda.setCellStyle(estilo(libro, celda.getCellStyle(), Celda.LIBRE, libres));
+                        celda.setCellStyle(PlantillaExcel.CON_HORA.contains(columna.getKey()) ? estilo(libro, fechaYHora, Celda.LIBRE, conFechaLibre)
+                                : estilo(libro, celda.getCellStyle(), Celda.LIBRE, libres));
                     }
+                }
+                if (auditoria != null) {
+                    AUDITORIA.keySet().forEach(columna -> sheet.setColumnWidth(columnas.get(columna), 18 * 256));
                 }
                 sheet.protectSheet("");
                 siguientes.put(hoja, siguienteId(hoja));
@@ -171,12 +194,12 @@ public class PlantillaConDatos {
         }
     }
 
-    /** Quién y cuándo creó y actualizó cada registro de la hoja, por su id (vacío si la tabla no lo guarda). */
+    /** Quién y cuándo creó y actualizó cada registro de la hoja, por su id (null si la tabla no lo guarda). */
     private Map<Object, Map<String, Object>> auditoria(String hoja) {
         List<String> existentes = bd.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() "
                 + "AND table_name = ? AND column_name IN ('created_at', 'updated_at', 'creado_por', 'actualizado_por')", String.class, hoja);
         if (existentes.isEmpty()) {
-            return Map.of();
+            return null;
         }
         var select = new StringBuilder("SELECT t.id");
         var joins = new StringBuilder();
@@ -195,41 +218,6 @@ public class PlantillaConDatos {
         bd.queryForList(select + " FROM " + hoja + " t" + joins).forEach(fila -> porId.put(fila.get("id"), fila));
 
         return porId;
-    }
-
-    /** Las columnas de auditoría al final de la hoja: en gris, bloqueadas y con fecha y hora. */
-    private static void escribirAuditoria(XSSFWorkbook libro, Sheet hoja, List<Map<String, Object>> filas, Map<Object, Map<String, Object>> auditoria,
-                                          Map<Short, CellStyle> estilos) {
-        if (auditoria.isEmpty()) {
-            return;
-        }
-        agregarColumnasNuevas(hoja, List.copyOf(AUDITORIA.keySet()));
-        Map<String, Integer> columnas = columnas(hoja);
-        CellStyle fechaYHora = estilos.computeIfAbsent((short) -1, indice -> {
-            CellStyle estilo = libro.createCellStyle();
-            estilo.setDataFormat(libro.createDataFormat().getFormat("dd/mm/yyyy hh:mm"));
-            return estilo;
-        });
-        CellStyle gris = estilo(libro, libro.getCellStyleAt(0), Celda.BLOQUEADA, estilos);
-        CellStyle grisConFecha = estilo(libro, fechaYHora, Celda.BLOQUEADA, estilos);
-        for (int i = 0; i < filas.size(); i++) {
-            Map<String, Object> deLaFila = auditoria.getOrDefault(filas.get(i).get("id"), Map.of());
-            Row fila = hoja.getRow(i + 1);
-            for (String columna : AUDITORIA.keySet()) {
-                Cell celda = fila.createCell(columnas.get(columna));
-                Object valor = deLaFila.get(columna);
-                if (valor instanceof java.sql.Timestamp momento) {
-                    celda.setCellValue(momento.toLocalDateTime());
-                    celda.setCellStyle(grisConFecha);
-                } else {
-                    escribir(celda, valor);
-                    celda.setCellStyle(gris);
-                }
-            }
-        }
-        for (String columna : AUDITORIA.keySet()) {
-            hoja.setColumnWidth(columnas.get(columna), 18 * 256);
-        }
     }
 
     /** El id desde el que van las filas nuevas de la hoja: uno más que el mayor de la base (incluidos los eliminados). */
@@ -307,8 +295,9 @@ public class PlantillaConDatos {
         instrucciones.createRow(r++).createCell(0).setCellValue("Corregir datos: en empresas, sedes, personas, modelos y equipos, las celdas en amarillo claro se "
                 + "pueden cambiar y la carga actualiza esos registros (antes de guardar, la revisión muestra cada cambio). Una celda vacía no borra nada. "
                 + "Lo gris (el id y la etiqueta, razón social, nombre o documento) no se cambia: eso se hace en su pantalla.");
-        instrucciones.createRow(r++).createCell(0).setCellValue("Al final de cada hoja, creado_el, creado_por, actualizado_el y actualizado_por dicen quién y "
-                + "cuándo registró y cambió por última vez cada fila. Son solo informativas: la carga no las lee.");
+        instrucciones.createRow(r++).createCell(0).setCellValue("En cada hoja, created_at, creado_por, updated_at y actualizado_por dicen quién y "
+                + "cuándo registró y cambió por última vez cada fila. Se pueden llenar o corregir (p. ej. con lo de una lista de Microsoft: Creado, Creado por, Modificado, Modificado por): "
+                + "fecha y hora como dd/mm/aaaa hh:mm y el usuario por su correo o su nombre en Nexus. Vacías, se ponen la fecha y el usuario de la carga.");
         instrucciones.createRow(r++).createCell(0).setCellValue("Las filas nuevas de cada hoja usan un id desde:");
         for (var siguiente : siguientes.entrySet()) {
             instrucciones.createRow(r++).createCell(0).setCellValue("   " + siguiente.getKey() + ": desde " + siguiente.getValue());

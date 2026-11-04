@@ -312,6 +312,35 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void lasFechasYAutoresDeUnaListaDeMicrosoftSeCarganYSeCorrigen() throws Exception {
+        bd.update("INSERT INTO users (name, email, estado) VALUES ('Ana Torres', 'ana.torres@osf.pe', true)");
+        long ana = bd.queryForObject("SELECT id FROM users WHERE email = 'ana.torres@osf.pe'", Long.class);
+        long lima = bd.queryForObject("INSERT INTO sedes (nombre, created_at) VALUES ('LIMA', '2024-01-10 08:00:00') RETURNING id", Long.class);
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        // La fila gris cambia quién la creó; la nueva trae todo como lo exporta la lista (con a. m./p. m.)
+        hojas.put("sedes", List.of(List.of("id", "nombre", "created_at", "creado_por", "updated_at", "actualizado_por"),
+                List.of(lima, "LIMA", "10/01/2024 08:00", "ana.torres@osf.pe", "", ""),
+                List.of(lima + 1, "PAITA", "15/03/2024 3:45 p. m.", "Ana Torres", "2024-04-02T15:00:00Z", "ana.torres@osf.pe")));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.totalProblemas").value(0))
+                .andExpect(jsonPath("$.totalCambios").value(1))
+                .andExpect(jsonPath("$.cambios[0].columna").value("creado_por"))
+                .andExpect(jsonPath("$.cambios[0].despues").value("ana.torres@osf.pe"));
+
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+        var paita = bd.queryForMap("SELECT created_at::text AS creado, creado_por, updated_at::text AS actualizado, actualizado_por FROM sedes WHERE nombre = 'PAITA'");
+        // La hora en UTC de la lista pasa a la de Lima
+        assertThat(paita).containsEntry("creado", "2024-03-15 15:45:00").containsEntry("creado_por", ana)
+                .containsEntry("actualizado", "2024-04-02 10:00:00").containsEntry("actualizado_por", ana);
+        assertThat(bd.queryForObject("SELECT creado_por FROM sedes WHERE id = ?", Long.class, lima)).isEqualTo(ana);
+
+        // Un autor que no está en Nexus se avisa
+        hojas.put("sedes", List.of(List.of("id", "nombre", "creado_por"), List.of(lima + 5, "PIURA", "Juan Nadie")));
+        enviar(API + "/revisar", libro(hojas)).andExpect(jsonPath("$.problemas[0].columna").value("creado_por"));
+    }
+
+    @Test
     void enLaPlantillaLasFilasExistentesSeCorrigenSalvoElIdYLaClave() throws Exception {
         bd.update("INSERT INTO equipos (etiqueta, estado, created_at) VALUES ('OSFLAP0001', 'DISPONIBLE', '2024-03-15 10:30:00')");
         bd.update("INSERT INTO zonas (nombre) VALUES ('Norte')");
@@ -327,14 +356,14 @@ class CargaInicialTest extends PruebaIntegracion {
             assertThat(libro.getSheet("zonas").getRow(1).getCell(1).getCellStyle().getLocked()).isTrue();
             Row cabecera = libro.getSheet("empresas").getRow(0);
             assertThat(cabecera.getCell(cabecera.getLastCellNum() - 1).getStringCellValue()).isEqualTo("pertenece_holding");
-            // Al final, quién y cuándo creó y actualizó cada fila: solo informativo y bloqueado
+            // Al final, quién y cuándo creó y actualizó cada fila: se puede corregir
             Row cabeceraDeEquipos = libro.getSheet("equipos").getRow(0);
             int ultima = cabeceraDeEquipos.getLastCellNum();
             assertThat(java.util.stream.IntStream.range(ultima - 4, ultima).mapToObj(c -> cabeceraDeEquipos.getCell(c).getStringCellValue()))
-                    .containsExactly("creado_el", "creado_por", "actualizado_el", "actualizado_por");
+                    .containsExactly("created_at", "creado_por", "updated_at", "actualizado_por");
             var creadoEl = equipo.getCell(ultima - 4);
             assertThat(creadoEl.getLocalDateTimeCellValue()).isEqualTo(java.time.LocalDateTime.of(2024, 3, 15, 10, 30));
-            assertThat(creadoEl.getCellStyle().getLocked()).isTrue();
+            assertThat(creadoEl.getCellStyle().getLocked()).isFalse();
         }
     }
 

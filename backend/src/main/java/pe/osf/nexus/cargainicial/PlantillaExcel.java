@@ -4,6 +4,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -32,6 +37,16 @@ public final class PlantillaExcel {
             return valores.get(columna);
         }
     }
+
+    /** Columnas que se leen con fecha y hora (las demás fechas solo con el día) */
+    public static final java.util.Set<String> CON_HORA = java.util.Set.of("created_at", "updated_at");
+
+    /** dd/mm/aaaa (o d/m/aa) con hora opcional, minutos, segundos y a. m./p. m. (como exporta una lista de Microsoft) */
+    private static final Pattern DIA_MES_ANIO = Pattern.compile(
+            "(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})(?:[ T,]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*([ap])?\\.?\\s*(?:m\\.?)?)?",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final ZoneId LIMA = ZoneId.of("America/Lima");
 
     private PlantillaExcel() {
     }
@@ -74,7 +89,7 @@ public final class PlantillaExcel {
             }
             var valores = new HashMap<String, String>();
             columnas.forEach((indice, nombre) -> {
-                String valor = texto(fila.getCell(indice));
+                String valor = texto(fila.getCell(indice), CON_HORA.contains(nombre));
                 if (valor != null) {
                     valores.put(nombre, valor);
                 }
@@ -88,13 +103,17 @@ public final class PlantillaExcel {
     }
 
     private static String texto(Cell celda) {
+        return texto(celda, false);
+    }
+
+    private static String texto(Cell celda, boolean conHora) {
         if (celda == null) {
             return null;
         }
         CellType tipo = celda.getCellType() == CellType.FORMULA ? celda.getCachedFormulaResultType() : celda.getCellType();
         String valor = switch (tipo) {
             case NUMERIC -> DateUtil.isCellDateFormatted(celda)
-                    ? celda.getLocalDateTimeCellValue().toLocalDate().toString()
+                    ? (conHora ? celda.getLocalDateTimeCellValue().withNano(0).toString() : celda.getLocalDateTimeCellValue().toLocalDate().toString())
                     : BigDecimal.valueOf(celda.getNumericCellValue()).stripTrailingZeros().toPlainString();
             case BOOLEAN -> celda.getBooleanCellValue() ? "SI" : "NO";
             case STRING -> celda.getStringCellValue();
@@ -132,5 +151,55 @@ public final class PlantillaExcel {
         }
 
         return null;
+    }
+
+    /**
+     * Fecha y hora: "2024-03-15 10:30", "2024-03-15T15:30:00Z" (en UTC, se pasa a la hora de Lima),
+     * "15/03/2024 10:30", "15/03/2024 3:45 p. m." o "3/15/2024 3:45 PM" (si el segundo número pasa de 12, va
+     * primero el mes). Sin hora → medianoche. Otra cosa → null.
+     */
+    public static LocalDateTime momento(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpio = valor.trim();
+        try {
+            if (limpio.matches("\\d{4}-\\d{1,2}-\\d{1,2}([ T].*)?")) {
+                String iso = limpio.replace(' ', 'T');
+                if (iso.length() == 10) {
+                    return LocalDate.parse(iso).atStartOfDay();
+                }
+                if (iso.endsWith("Z") || iso.matches(".*[+-]\\d{2}:\\d{2}$")) {
+                    return OffsetDateTime.parse(iso).atZoneSameInstant(LIMA).toLocalDateTime().withNano(0);
+                }
+                return LocalDateTime.parse(iso).withNano(0);
+            }
+            Matcher m = DIA_MES_ANIO.matcher(limpio);
+            if (!m.matches()) {
+                return null;
+            }
+            int dia = Integer.parseInt(m.group(1));
+            int mes = Integer.parseInt(m.group(2));
+            if (mes > 12 && dia <= 12) {
+                int otro = dia;
+                dia = mes;
+                mes = otro;
+            }
+            int anio = Integer.parseInt(m.group(3));
+            anio += anio < 100 ? 2000 : 0;
+            int hora = m.group(4) == null ? 0 : Integer.parseInt(m.group(4));
+            if (m.group(7) != null) {
+                if (hora < 1 || hora > 12) {
+                    return null;
+                }
+                hora = hora % 12 + (m.group(7).equalsIgnoreCase("p") ? 12 : 0);
+            }
+            int minutos = m.group(5) == null ? 0 : Integer.parseInt(m.group(5));
+            int segundos = m.group(6) == null ? 0 : Integer.parseInt(m.group(6));
+
+            return LocalDateTime.of(anio, mes, dia, hora, minutos, segundos);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }
