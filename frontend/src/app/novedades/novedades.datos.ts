@@ -27,6 +27,12 @@ import {
   lucideFilter,
   lucidePencil,
   lucidePercent,
+  lucideBuilding2,
+  lucideCamera,
+  lucideFileSpreadsheet,
+  lucideLayoutDashboard,
+  lucideMapPin,
+  lucideTags,
 } from '@ng-icons/lucide';
 
 /**
@@ -94,9 +100,80 @@ export const ICONOS_NOVEDADES = {
   lucideFilter,
   lucidePencil,
   lucidePercent,
+  lucideBuilding2,
+  lucideCamera,
+  lucideFileSpreadsheet,
+  lucideLayoutDashboard,
+  lucideMapPin,
+  lucideTags,
 };
 
 export const VERSIONES: VersionNovedades[] = [
+  {
+    version: '2.3',
+    fecha: '2026-11-04',
+    titulo: 'Empresas y Sedes, fotos con la cámara y la carga de datos que corrige',
+    resumen: 'Empresas y sedes se administran en Nexus, las fotos se toman desde la cámara, las etiquetas se imprimen a medida y la carga de datos corrige lo que ya está en Nexus.',
+    nuevo: [
+      {
+        texto: 'Empresas en el Registro Maestro: crear, editar y activar o desactivar, con su logo para las etiquetas. Al hacer clic en la razón social se abre su ficha con sus datos y sus sedes, que se vinculan o desvinculan ahí mismo.',
+        icono: 'lucideBuilding2',
+        permiso: 'inventario.empresas.ver',
+        enlace: '/inventario/empresas',
+        destacado: true,
+      },
+      {
+        texto: 'Las empresas que no pertenecen al holding (leasing, alquiler) se marcan como externas: sus equipos salen como "Alquilado" en Equipos y en el filtro Modalidad.',
+        icono: 'lucideBuilding2',
+        permiso: 'inventario.empresas.ver',
+        enlace: '/inventario/empresas',
+      },
+      {
+        texto: 'Sedes en el Registro Maestro: crear, editar y activar o desactivar, con cuántos equipos y personas tiene cada una.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.sedes.ver',
+        enlace: '/inventario/sedes',
+      },
+      {
+        texto: '"Tomar foto": en el celular abre la cámara y en la computadora la cámara web, en las fotos del acta, las evidencias del equipo, el informe de mantenimiento y los adjuntos de tickets.',
+        icono: 'lucideCamera',
+        destacado: true,
+      },
+      {
+        texto: 'Etiquetas: marca los equipos que quieras y imprime solo sus etiquetas, o escribe una etiqueta a mano con vista previa. Ahora llevan la marca y el modelo, y el logo de su empresa.',
+        icono: 'lucideTags',
+        permiso: 'inventario.equipos.ver',
+        enlace: '/inventario/equipos',
+        destacado: true,
+      },
+      {
+        texto: 'Carga de datos: lo que ya está en Nexus se corrige desde la plantilla (celdas amarillas). La revisión muestra cada cambio, antes y después, y también se cargan quién y cuándo creó y modificó cada registro (p. ej. desde la lista de Microsoft).',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+        destacado: true,
+      },
+    ],
+    mejorado: [
+      {
+        texto: 'Dashboard más limpio: un saludo sencillo, un resumen con las cifras que importan y "Requiere tu atención" al lado. Nexus trae su propia letra (Inter), igual en todas las computadoras y celulares.',
+        icono: 'lucideLayoutDashboard',
+        destacado: true,
+      },
+      {
+        texto: 'Carga de datos: una barra de progreso muestra en qué hoja y fila va la revisión o la carga, y cuánto tiempo lleva.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+      },
+      {
+        texto: 'En Empresas y Sedes, los equipos que se cuentan son los que están en uso o disponibles: ya no se suman los inactivos.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.sedes.ver',
+      },
+    ],
+    nuevasEnElMenu: ['/inventario/empresas', '/inventario/sedes'],
+  },
   {
     version: '2.2',
     fecha: '2026-11-03',
