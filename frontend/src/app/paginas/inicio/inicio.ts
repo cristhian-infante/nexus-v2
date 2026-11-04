@@ -1,9 +1,10 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowRight,
+  lucideArrowUpRight,
   lucideBox,
   lucideCalendarX,
   lucideChevronRight,
@@ -98,6 +99,17 @@ interface EquipoDeEstado {
   usuario: string | null;
 }
 
+/** Una cifra del resumen de TI: lleva a su pantalla; "aviso" (lo urgente) va en rojo junto al detalle */
+interface CifraResumen {
+  titulo: string;
+  valor: number;
+  detalle: string;
+  aviso?: string;
+  ruta: string;
+  parametros?: Record<string, string>;
+  icono: string;
+}
+
 /** Tarjeta de "Pendientes": solo se muestra si hay algo (como v1) */
 interface Pendiente {
   texto: string;
@@ -116,9 +128,10 @@ interface Pendiente {
  */
 @Component({
   selector: 'nx-inicio',
-  imports: [SelectorBuscable, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
   providers: [
     provideIcons({
+      lucideArrowUpRight,
       lucideArrowRight,
       lucideBox,
       lucideCalendarX,
@@ -197,6 +210,65 @@ export class Inicio implements OnInit {
 
     return lista.filter((p) => p.total > 0);
   });
+
+  /** Resumen para TI (panel global): una cifra por área, con lo que conviene mirar debajo */
+  readonly resumenTi = computed<CifraResumen[]>(() => {
+    const r = this.resumen();
+    if (!r?.global) {
+      return [];
+    }
+    const cifras: CifraResumen[] = [];
+    if (r.estadisticas) {
+      cifras.push({ titulo: 'Equipos', valor: r.estadisticas.total, detalle: `${r.estadisticas.activos} en uso o disponibles`, ruta: '/inventario/equipos', icono: 'lucideBox' });
+    }
+    if (r.soporte) {
+      const s = r.soporte;
+      cifras.push({
+        titulo: 'Tickets abiertos',
+        valor: s.abiertos,
+        detalle: `${s.sinAsignar} sin asignar`,
+        aviso: s.vencidos > 0 ? `${s.vencidos} ${s.vencidos === 1 ? 'vencido' : 'vencidos'}` : undefined,
+        ruta: '/soporte/tickets',
+        parametros: { bandeja: 'activos' },
+        icono: 'lucideHeadset',
+      });
+    }
+    if (r.mantenimientos) {
+      const m = r.mantenimientos;
+      cifras.push({
+        titulo: 'Mantenimientos',
+        valor: m.estaSemana,
+        detalle: 'en los próximos 7 días',
+        aviso: m.atrasados > 0 ? `${m.atrasados} ${m.atrasados === 1 ? 'atrasado' : 'atrasados'}` : undefined,
+        ruta: this.rutaDeMantenimientos(r),
+        icono: 'lucideWrench',
+      });
+    }
+    if (r.licencias) {
+      const l = r.licencias;
+      cifras.push({
+        titulo: 'Licencias por vencer',
+        valor: l.porVencer,
+        detalle: 'en los próximos 30 días',
+        aviso: l.vencidas > 0 ? `${l.vencidas} ${l.vencidas === 1 ? 'vencida' : 'vencidas'}` : undefined,
+        ruta: '/software/licencias',
+        parametros: { vigencia: 'por_vencer' },
+        icono: 'lucideKeyRound',
+      });
+    }
+
+    return cifras;
+  });
+
+  /** Las cifras de la mesa de ayuda, cada una con la bandeja de Tickets que abre */
+  cifrasSoporte(s: NonNullable<Resumen['soporte']>): { titulo: string; valor: number; bandeja: string; alerta: boolean }[] {
+    return [
+      { titulo: 'Abiertos', valor: s.abiertos, bandeja: 'activos', alerta: false },
+      { titulo: 'Asignados a mí', valor: s.misAsignados, bandeja: 'asignados', alerta: false },
+      { titulo: 'Sin asignar', valor: s.sinAsignar, bandeja: 'sin_asignar', alerta: false },
+      { titulo: 'Vencidos', valor: s.vencidos, bandeja: 'vencidos', alerta: s.vencidos > 0 },
+    ];
+  }
 
   /** El técnico sin acceso al listado va a la programación de su mantenimiento más atrasado */
   rutaDeMantenimientos(r: Resumen): string {
