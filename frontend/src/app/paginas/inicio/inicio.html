@@ -6,42 +6,40 @@
 }
 
 <div class="flex flex-col gap-6">
-  <!-- Saludo y acciones -->
-  <div class="relative overflow-hidden rounded-xl bg-sidebar p-6 text-sidebar-foreground shadow-sm md:p-8">
-    <svg class="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-40" viewBox="0 0 800 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 60 C 160 30 300 90 460 55 S 700 30 800 50 V 100 H 0 Z" fill="var(--sidebar-primary)" opacity="0.25" />
-      <path d="M0 80 C 180 55 320 100 500 75 S 720 60 800 72 V 100 H 0 Z" fill="var(--sidebar-primary)" opacity="0.35" />
-    </svg>
-    <div class="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-      <div>
-        <p class="text-sm text-sidebar-foreground/65 first-letter:uppercase">{{ hoy | date: "EEEE d 'de' MMMM" }} · {{ resumen()?.global ? 'Panel de control de TI' : 'Mi panel' }}</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight md:text-3xl">{{ saludo }}, {{ primerNombre() }}</h1>
-        <p class="mt-1 text-sm text-sidebar-foreground/65">Esto es lo que tienes pendiente hoy.</p>
-        @if (resumen()?.mios?.proximoMantenimiento; as m) {
-          <a routerLink="/inventario/mantenimientos/mios" class="mt-3 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/15">
-            <ng-icon name="lucideWrench" size="14" />
-            Tu equipo <span class="font-semibold">{{ m.etiqueta }}</span> tiene mantenimiento el {{ m.fecha | date: "EEEE d 'de' MMMM" }}
+  <!-- Saludo y acciones: sobre el fondo de la página, sin bloque (minimalista) -->
+  <header class="flex flex-col gap-5 pt-1 md:flex-row md:items-start md:justify-between md:pt-2">
+    <div class="min-w-0">
+      <p class="text-sm text-muted-foreground first-letter:uppercase">{{ hoy | date: "EEEE d 'de' MMMM" }} · {{ resumen()?.global ? 'Panel de control de TI' : 'Mi panel' }}</p>
+      <h1 class="mt-1.5 text-3xl font-semibold tracking-tight md:text-4xl">
+        {{ saludo }}, <span class="text-primary">{{ primerNombre() }}</span>
+      </h1>
+      <p class="mt-2 max-w-2xl text-base text-muted-foreground md:text-lg">
+        {{ resumen()?.global ? 'Esto es lo que pasa hoy con los equipos, la mesa de ayuda y tus pendientes.' : 'Esto es lo que tienes pendiente hoy.' }}
+      </p>
+      @if (resumen()?.mios?.proximoMantenimiento; as m) {
+        <a routerLink="/inventario/mantenimientos/mios" class="mt-3 inline-flex max-w-full items-start gap-2 rounded-2xl border bg-card px-3 py-1.5 text-sm shadow-xs transition hover:border-primary/40 sm:rounded-full">
+          <ng-icon name="lucideWrench" size="14" class="mt-0.5 shrink-0 text-primary" />
+          <span>Tu equipo <span class="font-semibold">{{ m.etiqueta }}</span> tiene mantenimiento el {{ m.fecha | date: "EEEE d 'de' MMMM" }}</span>
+        </a>
+      }
+    </div>
+    @if (resumen(); as r) {
+      <div class="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        @if (r.acciones.crearSolicitud) {
+          <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/nueva" class="h-10 rounded-full bg-card px-4 shadow-xs">
+            <ng-icon name="lucidePlus" />
+            Nueva solicitud
+          </a>
+        }
+        @if (r.acciones.crearTicket) {
+          <a hlmBtn routerLink="/soporte/tickets/nuevo" class="h-10 rounded-full px-4 shadow-sm" [class.col-span-2]="!r.acciones.crearSolicitud">
+            <ng-icon name="lucideHeadset" />
+            Reportar un problema
           </a>
         }
       </div>
-      @if (resumen(); as r) {
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          @if (r.acciones.crearTicket) {
-            <a hlmBtn routerLink="/soporte/tickets/nuevo" class="max-sm:h-11 max-sm:w-full bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
-              <ng-icon name="lucideHeadset" />
-              Reportar un problema
-            </a>
-          }
-          @if (r.acciones.crearSolicitud) {
-            <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/nueva" class="max-sm:h-11 max-sm:w-full border-white/20 bg-white/5 text-sidebar-foreground hover:bg-white/10 hover:text-sidebar-foreground">
-              <ng-icon name="lucidePlus" />
-              Nueva solicitud
-            </a>
-          }
-        </div>
-      }
-    </div>
-  </div>
+    }
+  </header>
 
   @if (resumen(); as r) {
     <!-- Pendientes -->
