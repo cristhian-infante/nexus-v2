@@ -14,6 +14,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { Pagina } from '../../nucleo/api.service';
 import { Operador } from './operadores';
 import { PantallaCatalogo } from './pantalla-catalogo';
@@ -79,6 +80,7 @@ export function diasHasta(fecha: string | null): number | null {
     HlmTextareaImports,
     Paginacion,
     OrdenColumna,
+    SelectorBuscable,
     NgIcon,
     HlmDropdownMenuImports,
   ],

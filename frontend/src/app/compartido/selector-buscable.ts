@@ -10,10 +10,10 @@ function normalizar(texto: string): string {
 }
 
 /**
- * Buscador para las listas desplegables largas. Se aplica sola a cada <select> del componente que la
- * importe: si tiene más de 8 opciones, oculta el select y muestra en su lugar un botón con el mismo
- * aspecto que abre la lista con un campo de búsqueda. Al elegir, escribe el valor en el select y
- * dispara "change", así que [value], (change) y ngModel siguen funcionando sin cambios.
+ * Lista desplegable con el diseño de Nexus (la nativa del navegador no se puede estilizar). Se aplica sola a
+ * cada <select> del componente que la importe: oculta el select y muestra en su lugar un botón con el mismo
+ * aspecto que abre la lista; con más de 8 opciones, además, con un campo de búsqueda. Al elegir, escribe el
+ * valor en el select y dispara "change", así que [value], (change) y ngModel siguen funcionando sin cambios.
  */
 @Directive({
   selector: 'select:not([multiple])',
@@ -75,16 +75,10 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     this.boton?.remove();
   }
 
-  /** Pone o quita el buscador según cuántas opciones tenga ahora */
+  /** Pone el botón y, si la lista está abierta, la repinta con las opciones de ahora */
   private revisar(): void {
-    const largo = this.select.options.length > OPCIONES_PARA_BUSCAR;
-    if (largo && !this.boton) {
+    if (!this.boton) {
       this.crearBoton();
-    } else if (!largo && this.boton) {
-      this.cerrar();
-      this.boton.remove();
-      this.boton = null;
-      this.select.style.display = '';
     } else if (this.panel) {
       this.filtrar(this.buscador?.value ?? '');
     }
@@ -143,17 +137,22 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     }
     const panel = this.documento.createElement('div');
     // Por encima de los modales (el overlay de Angular CDK usa z-index 1000)
-    panel.className = 'fixed z-[1100] flex max-h-80 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg';
+    panel.className = 'fixed z-[1100] flex max-h-80 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg outline-none';
+    // El campo de búsqueda solo en las listas largas
+    const conBuscador = this.select.options.length > OPCIONES_PARA_BUSCAR;
     panel.innerHTML = `
-      <div class="border-b p-2">
+      ${conBuscador ? `<div class="border-b p-2">
         <input type="text" class="h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" placeholder="Buscar..." aria-label="Buscar opción" autocomplete="off" />
-      </div>
+      </div>` : ''}
       <ul class="min-h-0 flex-1 overflow-y-auto p-1" role="listbox"></ul>
     `;
     this.buscador = panel.querySelector('input');
     this.lista = panel.querySelector('ul');
-    this.buscador!.addEventListener('input', () => this.filtrar(this.buscador!.value));
-    this.buscador!.addEventListener('keydown', (evento) => this.teclas(evento));
+    this.buscador?.addEventListener('input', () => this.filtrar(this.buscador!.value));
+    if (!conBuscador) {
+      panel.tabIndex = -1;
+    }
+    (this.buscador ?? panel).addEventListener('keydown', (evento) => this.teclas(evento as KeyboardEvent));
     this.lista!.addEventListener('mousedown', (evento) => evento.preventDefault());
     this.lista!.addEventListener('click', (evento) => {
       const item = (evento.target as HTMLElement).closest('li');
@@ -169,7 +168,7 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     this.boton.setAttribute('aria-expanded', 'true');
     this.filtrar('');
     this.ubicarPanel();
-    this.buscador!.focus();
+    (this.buscador ?? panel).focus();
 
     this.documento.addEventListener('mousedown', this.cerrarAfuera, true);
     this.documento.defaultView?.addEventListener('scroll', this.reubicar, true);
@@ -198,11 +197,12 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     }
     const caja = this.boton.getBoundingClientRect();
     const alto = this.documento.defaultView?.innerHeight ?? 0;
-    const ancho = Math.max(caja.width, 240);
+    const ancho = Math.max(caja.width, this.buscador ? 240 : 160);
     const espacioAbajo = alto - caja.bottom;
     this.panel.style.width = `${ancho}px`;
     this.panel.style.left = `${Math.min(caja.left, (this.documento.defaultView?.innerWidth ?? ancho) - ancho - 8)}px`;
-    const haciaArriba = espacioAbajo < 240 && caja.top > espacioAbajo;
+    const necesario = Math.min(this.panel.scrollHeight, 240);
+    const haciaArriba = espacioAbajo < necesario && caja.top > espacioAbajo;
     if (haciaArriba) {
       this.panel.style.top = '';
       this.panel.style.bottom = `${alto - caja.top + 4}px`;

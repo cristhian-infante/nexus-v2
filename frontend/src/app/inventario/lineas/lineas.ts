@@ -16,6 +16,7 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -53,6 +54,7 @@ import {
     NgIcon,
     Paginacion,
     OrdenColumna,
+    SelectorBuscable,
     BuscarPersona,
   ],
   providers: [provideIcons({ lucideArrowLeftRight, lucideEllipsis, lucideHistory, lucidePencil, lucidePower, lucideTrash2, lucideUndo2 })],

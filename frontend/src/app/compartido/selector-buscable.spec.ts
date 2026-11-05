@@ -32,11 +32,23 @@ describe('SelectorBuscable', () => {
 
   afterEach(() => document.body.querySelectorAll('[role=listbox]').forEach((lista) => lista.parentElement?.remove()));
 
-  it('deja la lista nativa cuando tiene pocas opciones', () => {
-    const { select, boton } = crear(['Lima', 'Paita']);
+  it('con pocas opciones también usa la lista con estilo, sin buscador, y se maneja con el teclado', async () => {
+    const { fixture, select, boton } = crear(['Lima', 'Paita']);
+    await new Promise((listo) => setTimeout(listo));
 
-    expect(boton()).toBeNull();
-    expect(select.style.display).toBe('');
+    expect(select.style.display).toBe('none');
+    boton()!.click();
+    expect(document.body.querySelector('input[aria-label="Buscar opción"]')).toBeNull();
+    const opciones = [...document.body.querySelectorAll('[role=option]')].map((item) => item.textContent?.trim());
+    expect(opciones).toEqual(['Seleccionar...', 'Lima', 'Paita']);
+
+    const panel = document.body.querySelector('[role=listbox]')!.parentElement!;
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sede()).toBe('Lima');
+    expect(document.body.querySelector('[role=listbox]')).toBeNull();
   });
 
   it('con muchas opciones busca sin tildes y al elegir dispara change', async () => {
