@@ -2,6 +2,7 @@ package pe.osf.nexus.cargainicial;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -37,6 +38,7 @@ public class CargaInicialController {
     private final ProgresoDeCarga progreso;
     private final EquiposInactivos inactivos;
     private final VaciadoTotal vaciado;
+    private final ListasMicrosoft listas;
 
     public record Confirmacion(String confirmacion) {
     }
@@ -69,6 +71,51 @@ public class CargaInicialController {
         try (InputStream contenido = abrir(archivo)) {
             return carga.procesar(contenido, true, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
         }
+    }
+
+    /**
+     * Desde las listas de Microsoft (CSV de equipos y/o de líneas): se cruzan con lo que ya está en Nexus y se revisan o
+     * cargan como la plantilla. {@code avisos}: lo que se agrega nuevo (empresas, sedes, personas) y lo que no se cruzó.
+     */
+    public record ResultadoDeListas(Resultado resultado, List<String> avisos) {
+    }
+
+    /** ¿Se puede cargar la lista de equipos? Solo mientras el inventario esté vacío (después, con la plantilla) */
+    @GetMapping("/listas")
+    public Map<String, Boolean> listasDisponibles() {
+        return Map.of("equipos", !listas.hayInventario());
+    }
+
+    @PostMapping("/listas/revisar")
+    public ResultadoDeListas revisarListas(@RequestPart(required = false) MultipartFile equipos, @RequestPart(required = false) MultipartFile lineas,
+                                           @RequestParam(name = "progreso", required = false) String seguimiento) throws IOException {
+        return desdeListas(equipos, lineas, false, seguimiento);
+    }
+
+    @PostMapping("/listas")
+    public ResultadoDeListas cargarListas(@RequestPart(required = false) MultipartFile equipos, @RequestPart(required = false) MultipartFile lineas,
+                                          @RequestParam(name = "progreso", required = false) String seguimiento) throws IOException {
+        return desdeListas(equipos, lineas, true, seguimiento);
+    }
+
+    private ResultadoDeListas desdeListas(MultipartFile equipos, MultipartFile lineas, boolean guardar, String seguimiento) throws IOException {
+        try (InputStream deEquipos = csv(equipos); InputStream deLineas = csv(lineas)) {
+            var conversion = listas.convertir(deEquipos, deLineas);
+            return new ResultadoDeListas(carga.procesarHojas(conversion.hojas(), guardar, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento)),
+                    conversion.avisos());
+        }
+    }
+
+    private static InputStream csv(MultipartFile archivo) throws IOException {
+        if (archivo == null || archivo.isEmpty()) {
+            return null;
+        }
+        String nombre = archivo.getOriginalFilename() == null ? "" : archivo.getOriginalFilename().toLowerCase();
+        if (!nombre.endsWith(".csv")) {
+            throw new ErrorDeValidacion("archivo", "Las listas de Microsoft van como .csv (Exportar → CSV).");
+        }
+
+        return archivo.getInputStream();
     }
 
     /** Cuánto lleva la revisión o carga que la pantalla sigue con ese identificador (204 si no hay ninguna en curso). */

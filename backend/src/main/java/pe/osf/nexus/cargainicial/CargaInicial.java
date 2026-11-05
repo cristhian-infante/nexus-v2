@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import pe.osf.nexus.cargainicial.PlantillaExcel.Fila;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.inventario.catalogos.TipoActivoService;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 import pe.osf.nexus.panel.Panel;
@@ -216,6 +217,20 @@ public class CargaInicial {
             throw new ErrorDeValidacion("archivo", "El archivo no tiene ninguna hoja de la plantilla (empresas, personas, equipos...).");
         }
 
+        return ejecutarHojas(hojas, guardar, claveDeProgreso);
+    }
+
+    /** Las hojas ya leídas (armadas desde las listas de Microsoft): se revisan o cargan igual que un archivo */
+    public Resultado procesarHojas(Map<String, List<Fila>> hojas, boolean guardar, String claveDeProgreso) {
+        try {
+            progreso.informar(claveDeProgreso, new ProgresoDeCarga.Progreso(ProgresoDeCarga.Fase.LEYENDO, null, 0, 0, 0, 0));
+            return ejecutarHojas(hojas, guardar, claveDeProgreso);
+        } finally {
+            progreso.terminar(claveDeProgreso);
+        }
+    }
+
+    private Resultado ejecutarHojas(Map<String, List<Fila>> hojas, boolean guardar, String claveDeProgreso) {
         return enTransaccion.execute(transaccion -> {
             // Una carga a la vez; y la base debe seguir vacía al empezar
             bd.query("SELECT pg_advisory_xact_lock(hashtext('nexus-carga-inicial'))", r -> { });
@@ -405,10 +420,18 @@ public class CargaInicial {
                          ORDER BY deleted_at NULLS FIRST, id LIMIT 1
                         """, abreviatura, abreviatura, nombre);
 
+                // Qué se pide al asignarlo: la categoría de la hoja o la que corresponde a su abreviatura (como la migración V22)
+                String categoria = lista("categoria", TipoActivoService.CATEGORIAS, switch (abreviatura == null ? "" : abreviatura) {
+                    case "TLF", "TBL" -> "MOVIL";
+                    case "MOD" -> "CONECTIVIDAD";
+                    case "MON", "IMP", "PYT", "UPS", "ACC" -> "PERIFERICO";
+                    default -> "COMPUTO";
+                });
+
                 return registrar(existenteOInsertar(existente, () -> insertar("""
-                        INSERT INTO tipo_activos (abreviatura, nombre, descripcion, estado, creado_por, actualizado_por, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, abreviatura, nombre, texto("descripcion", 5000), siNo("estado", true), actor, actor)));
+                        INSERT INTO tipo_activos (abreviatura, nombre, descripcion, estado, categoria, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, abreviatura, nombre, texto("descripcion", 5000), siNo("estado", true), categoria, actor, actor)));
             });
 
             cargar("fabricantes", f -> {

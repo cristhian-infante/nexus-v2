@@ -70,6 +70,49 @@ interface ResumenInactivos {
             {{ e.motivo }}
           </div>
         } @else {
+          <!-- Primera carga: directo desde las listas de Microsoft -->
+          @if (listas()?.equipos) {
+            <section class="rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <p class="text-xs font-semibold tracking-wide text-primary uppercase">Primera carga</p>
+              <h2 class="font-semibold">Desde las listas de Microsoft</h2>
+              <p class="mt-1 text-sm text-muted-foreground">
+                Sube los CSV exportados de las listas "Inventario de Equipos" y "Inventario de Líneas". Nexus los cruza con lo que trajo la
+                sincronización (empresas, sedes, personas y usuarios): lo que coincide se reutiliza y lo que falta se agrega. Los equipos inactivos no
+                se cargan. Después, para corregir o agregar, usa la plantilla de abajo.
+              </p>
+              <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                @for (lista of tiposDeLista; track lista.clave) {
+                  <label class="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-card px-3 py-2 text-sm hover:bg-muted">
+                    <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    <span class="min-w-0 flex-1 truncate">
+                      <span class="block text-xs text-muted-foreground">{{ lista.nombre }}</span>
+                      {{ csv()[lista.clave]?.name ?? 'Elegir archivo .csv' }}
+                    </span>
+                    <input type="file" accept=".csv" class="sr-only" (change)="elegirCsv(lista.clave, $event)" />
+                  </label>
+                }
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button hlmBtn size="sm" variant="outline" [disabled]="!hayCsv() || procesando()" (click)="revisarListas()">
+                  {{ procesando() === 'revisar' && desdeListas() ? 'Revisando…' : 'Revisar' }}
+                </button>
+                <button hlmBtn size="sm" [disabled]="!listasRevisadas() || procesando()" (click)="cargarListas()">
+                  {{ procesando() === 'cargar' && desdeListas() ? 'Cargando…' : 'Cargar' }}
+                </button>
+              </div>
+              @if (avisosDeListas().length) {
+                <details class="mt-3 rounded-md border bg-card p-3 text-sm">
+                  <summary class="cursor-pointer font-medium">Lo que conviene saber ({{ avisosDeListas().length }})</summary>
+                  <ul class="mt-2 max-h-64 list-disc space-y-0.5 overflow-auto pl-5 text-muted-foreground">
+                    @for (aviso of avisosDeListas(); track $index) {
+                      <li>{{ aviso }}</li>
+                    }
+                  </ul>
+                </details>
+              }
+            </section>
+          }
+
           <div class="grid gap-4 md:grid-cols-3">
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
@@ -393,9 +436,83 @@ export class CargaInicial implements OnInit {
   readonly totalCargadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0));
   readonly totalActualizadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.actualizadas, 0));
 
+  // ── Primera carga desde las listas de Microsoft ──
+
+  protected readonly tiposDeLista: { clave: 'equipos' | 'lineas'; nombre: string }[] = [
+    { clave: 'equipos', nombre: 'Inventario de Equipos' },
+    { clave: 'lineas', nombre: 'Inventario de Líneas' },
+  ];
+  /** ¿Se puede cargar la lista de equipos? (solo con el inventario vacío) */
+  readonly listas = signal<{ equipos: boolean } | null>(null);
+  readonly csv = signal<Partial<Record<'equipos' | 'lineas', File>>>({});
+  readonly hayCsv = computed(() => !!this.csv().equipos || !!this.csv().lineas);
+  /** Los archivos de la última revisión sin errores (Cargar se habilita con esos mismos) */
+  readonly revisadasListas = signal<Partial<Record<'equipos' | 'lineas', File>> | null>(null);
+  readonly listasRevisadas = computed(() => this.hayCsv() && this.revisadasListas() === this.csv());
+  readonly avisosDeListas = signal<string[]>([]);
+  /** Lo que se está procesando viene de las listas (y no de la plantilla) */
+  readonly desdeListas = signal(false);
+
+  elegirCsv(clave: 'equipos' | 'lineas', evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    this.csv.update((actual) => ({ ...actual, [clave]: archivo }));
+    this.resultado.set(null);
+    this.avisosDeListas.set([]);
+    entrada.value = '';
+  }
+
+  async revisarListas(): Promise<void> {
+    const resultado = await this.enviarListas(`${API}/listas/revisar`, 'revisar');
+    this.revisadasListas.set(resultado && resultado.totalProblemas === 0 ? this.csv() : null);
+  }
+
+  async cargarListas(): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Cargar desde las listas',
+      mensaje: `Se cargarán ${this.totalCargadas()} filas desde las listas de Microsoft.`,
+      textoConfirmar: 'Cargar',
+    });
+    if (!confirmado) {
+      return;
+    }
+    const resultado = await this.enviarListas(`${API}/listas`, 'cargar');
+    if (resultado?.guardado) {
+      avisos.exito('Listas cargadas. Desde ahora, para corregir o agregar, usa la plantilla.');
+      this.revisadasListas.set(null);
+      this.csv.set({});
+      this.listas.set(await this.http.get<{ equipos: boolean }>(`${API}/listas`));
+      this.contarInactivos();
+      this.contarAVaciar();
+    }
+  }
+
+  private async enviarListas(ruta: string, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
+    const envio = new FormData();
+    const { equipos, lineas } = this.csv();
+    if (equipos) {
+      envio.append('equipos', equipos);
+    }
+    if (lineas) {
+      envio.append('lineas', lineas);
+    }
+    this.desdeListas.set(true);
+    try {
+      const respuesta = await this.enviarFormulario<{ resultado: Resultado; avisos: string[] }>(ruta, envio, accion);
+      this.avisosDeListas.set(respuesta?.avisos ?? []);
+      if (respuesta) {
+        this.resultado.set(respuesta.resultado);
+      }
+      return respuesta?.resultado ?? null;
+    } finally {
+      this.desdeListas.set(false);
+    }
+  }
+
   async ngOnInit(): Promise<void> {
     this.contarInactivos();
     this.contarAVaciar();
+    this.http.get<{ equipos: boolean }>(`${API}/listas`).then((listas) => this.listas.set(listas)).catch(() => this.listas.set(null));
     try {
       this.estado.set(await this.http.get<Estado>(API));
     } catch (error) {
@@ -443,16 +560,23 @@ export class CargaInicial implements OnInit {
   private async enviar(ruta: string, archivo: File, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
     const envio = new FormData();
     envio.append('archivo', archivo);
+    const resultado = await this.enviarFormulario<Resultado>(ruta, envio, accion);
+    if (resultado) {
+      this.resultado.set(resultado);
+    }
+
+    return resultado;
+  }
+
+  /** Envía la revisión o la carga siguiendo su avance (la barra de progreso); null si falló (ya se avisó) */
+  private async enviarFormulario<T>(ruta: string, envio: FormData, accion: 'revisar' | 'cargar'): Promise<T | null> {
     const seguimiento = crypto.randomUUID();
     this.progreso.set(null);
     this.segundos.set(0);
     this.procesando.set(accion);
     void this.seguirAvance(seguimiento, Date.now());
     try {
-      const resultado = await this.http.post<Resultado>(`${ruta}?progreso=${seguimiento}`, envio);
-      this.resultado.set(resultado);
-
-      return resultado;
+      return await this.http.post<T>(`${ruta}?progreso=${seguimiento}`, envio);
     } catch (error) {
       avisos.error(ErrorApi.desde(error));
 
