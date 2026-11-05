@@ -81,6 +81,15 @@ public class InformeBajaController {
                 .body(pdf.generar(id));
     }
 
+    @GetMapping("/{id}/firmas/{firma:tecnico|gerente}/imagen")
+    public ResponseEntity<org.springframework.core.io.Resource> firma(@PathVariable long id, @PathVariable String firma, Authentication autenticacion) {
+        java.nio.file.Path archivo = informes.firma(id, "tecnico".equals(firma), quien(autenticacion));
+        MediaType tipo = archivo.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+
+        return ResponseEntity.ok().contentType(tipo).cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff").body(new org.springframework.core.io.FileSystemResource(archivo));
+    }
+
     @PostMapping("/{id}/firmar")
     public Detalle firmar(@PathVariable long id, @RequestBody Firma firma, HttpServletRequest pedido, Authentication autenticacion) {
         var quien = quien(autenticacion);

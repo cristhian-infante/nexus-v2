@@ -64,4 +64,7 @@ export interface DetalleInformeBaja {
   motivoRechazo: string | null;
   hash: string | null;
   puedeFirmar: boolean;
+  /** Hay imagen de la firma del técnico de TI / del gerente */
+  firmaTecnico: boolean;
+  firmaGerente: boolean;
 }

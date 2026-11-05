@@ -2,6 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideFileX, lucidePrinter, lucideSignature, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -11,93 +13,172 @@ import { VisorDocumento } from '../../compartido/visor-documento';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
+import { SesionService } from '../../nucleo/sesion.service';
 import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
 
 /**
- * Un informe técnico de baja: lo que dice el formato, su PDF y, para el gerente elegido, firmarlo o rechazarlo con
- * un motivo.
+ * Un informe técnico de baja (OSFC-TI-FT-03), con el mismo diseño que el informe de mantenimiento: cabecera con el
+ * Nº y el estado, lo que dice el formato, las firmas y, para el gerente elegido, firmarlo o rechazarlo con un motivo.
  */
 @Component({
   selector: 'nx-informe-baja',
-  imports: [DatePipe, FormsModule, RouterLink, FirmaCanvas, VisorDocumento, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [DatePipe, FormsModule, RouterLink, NgIcon, FirmaCanvas, VisorDocumento, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  providers: [provideIcons({ lucideFileX, lucidePrinter, lucideSignature, lucideX })],
   template: `
-    <div class="flex max-w-4xl flex-col gap-4">
-      <a routerLink="/inventario/bajas" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
+    @if (noEncontrado()) {
+      <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
+        <p class="font-semibold">El informe no existe o no puedes verlo.</p>
+        <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/bajas">Ir a informes de baja</a>
+      </div>
+    } @else if (informe(); as i) {
+      <a routerLink="/inventario/bajas" class="mb-4 inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
         <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
         <span>Informes de baja</span>
       </a>
 
-      @if (informe(); as i) {
-        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <p class="text-sm text-muted-foreground">Informe técnico de baja · OSFC-TI-FT-03</p>
-            <h1 class="text-2xl font-bold tracking-tight">{{ i.codigo }}</h1>
-            <p class="mt-1 flex flex-wrap items-center gap-2 text-sm">
-              <span class="rounded px-1.5 py-0.5 text-xs font-medium" [class]="estados[i.estado].clase">{{ estados[i.estado].nombre }}</span>
-              <span class="text-muted-foreground">Equipo</span>
-              <a class="font-mono hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
-            </p>
+      <div class="flex flex-col gap-6">
+        <!-- Cabecera -->
+        <div class="rounded-2xl border bg-card p-5 shadow-xs md:p-6">
+          <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div class="flex min-w-0 items-start gap-4">
+              <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400"><ng-icon name="lucideFileX" size="26" /></span>
+              <div class="min-w-0">
+                <p class="text-xs font-semibold tracking-wider text-primary uppercase">Informe técnico de baja · OSFC-TI-FT-03</p>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <h1 class="font-mono text-xl font-bold tracking-tight md:text-2xl">{{ i.codigo }}</h1>
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[i.estado].clase">{{ estados[i.estado].nombre }}</span>
+                </div>
+                <p class="mt-0.5 text-sm text-muted-foreground">{{ i.relacionSolicitud }}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button hlmBtn variant="outline" type="button" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Informe de baja ' + i.codigo })">
+                <ng-icon name="lucidePrinter" />Ver PDF
+              </button>
+              @if (i.puedeFirmar) {
+                <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
+                  <ng-icon name="lucideX" />Rechazar
+                </button>
+                <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('firmar')"><ng-icon name="lucideSignature" />Firmar</button>
+              }
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button hlmBtn variant="outline" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Informe de baja ' + i.codigo })">Ver PDF</button>
-            @if (i.puedeFirmar) {
-              <button hlmBtn variant="outline" (click)="abrir('rechazar')">Rechazar</button>
-              <button hlmBtn (click)="abrir('firmar')">Firmar</button>
-            }
-          </div>
+
+          <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt class="text-xs text-muted-foreground">Equipo</dt>
+              <dd>
+                @if (sesion.puede('inventario.equipos.ver-detalle')) {
+                  <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
+                } @else {
+                  <span class="font-mono font-semibold">{{ i.etiqueta }}</span>
+                }
+              </dd>
+              <dd class="text-xs text-muted-foreground">{{ unir([i.tipo, i.modelo]) }}</dd>
+              @if (i.serie) {
+                <dd class="font-mono text-xs text-muted-foreground">SN: {{ i.serie }}</dd>
+              }
+            </div>
+            <div>
+              <dt class="text-xs text-muted-foreground">Ubicación</dt>
+              <dd class="font-medium">{{ i.sucursal ?? '—' }}</dd>
+              <dd class="text-xs text-muted-foreground">{{ unir([i.ubicacion !== i.sucursal ? i.ubicacion : null, i.unidadFuncional]) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted-foreground">Usuario</dt>
+              <dd class="font-medium">{{ i.usuarioEquipo ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted-foreground">Fechas</dt>
+              <dd>Informe: {{ i.fechaInforme | date: 'dd/MM/yyyy' }}</dd>
+              <dd class="text-xs text-muted-foreground">Enviado el {{ i.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              @if (i.firmadoEn) {
+                <dd class="text-xs text-muted-foreground">Firmado el {{ i.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              }
+            </div>
+          </dl>
         </div>
 
+        @if (i.estado === 'RECHAZADO' && i.motivoRechazo) {
+          <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            <p class="font-semibold">{{ i.firmante }} rechazó el informe</p>
+            <p class="mt-0.5 whitespace-pre-line">{{ i.motivoRechazo }}</p>
+            <p class="mt-1 text-xs">Si corresponde, haz un informe nuevo desde la ficha del equipo.</p>
+          </div>
+        }
         @if (i.puedeFirmar) {
-          <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            {{ i.tecnico }} dio de baja este equipo y te pide firmar el informe como gerente del área. Revísalo y fírmalo, o recházalo con un motivo.
-          </p>
-        }
-        @if (i.estado === 'RECHAZADO') {
-          <p class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-            Rechazado por {{ i.firmante }} el {{ i.rechazadoEn | date: 'dd/MM/yyyy HH:mm' }}: {{ i.motivoRechazo }}
-          </p>
+          <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <strong>{{ i.tecnico }} dio de baja este equipo y te pide firmar el informe como gerente del área.</strong>
+            Si estás conforme, fírmalo; si algo no está bien, recházalo indicando el motivo.
+          </div>
         }
 
-        <section class="overflow-hidden rounded-xl border bg-card text-sm">
-          <dl class="grid sm:grid-cols-2">
-            @for (dato of datos(i); track dato[0]) {
-              <div class="border-b px-4 py-2.5 sm:odd:border-r">
-                <dt class="text-xs text-muted-foreground">{{ dato[0] }}</dt>
-                <dd class="font-medium">{{ dato[1] || '—' }}</dd>
+        <div class="grid gap-6 lg:grid-cols-3">
+          <div class="space-y-6 lg:col-span-2">
+            <section class="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+              <h2 class="font-semibold">Informe</h2>
+              @for (bloque of bloques(i); track bloque[0]) {
+                <div>
+                  <p class="text-xs font-medium text-muted-foreground">{{ bloque[0] }}</p>
+                  <p class="mt-1 text-sm whitespace-pre-line">{{ bloque[1] }}</p>
+                </div>
+              }
+            </section>
+          </div>
+
+          <div class="space-y-6">
+            <!-- Firmas -->
+            <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+              <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
+                <h2 class="text-sm font-semibold">Firmas</h2>
               </div>
-            }
-          </dl>
-          @for (bloque of [['Relación solicitud', i.relacionSolicitud], ['Detalle de la revisión del equipo', i.detalleRevision], ['Concepto técnico', i.conceptoTecnico]]; track bloque[0]) {
-            <div class="border-b px-4 py-3 last:border-b-0">
-              <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{{ bloque[0] }}</p>
-              <p class="mt-1 whitespace-pre-line">{{ bloque[1] }}</p>
-            </div>
-          }
-        </section>
-
-        <section class="grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2">
-          <div>
-            <p class="text-xs text-muted-foreground">Técnico de TI</p>
-            <p class="font-medium">{{ i.tecnico }}</p>
-            <p class="text-xs text-muted-foreground">Firmó al crearlo, el {{ i.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <div class="space-y-2 p-4">
+                <div class="rounded-md border p-2">
+                  <!-- Fondo blanco siempre: la firma es tinta negra -->
+                  <div class="flex h-24 items-center justify-center rounded bg-white p-2">
+                    @if (i.firmaTecnico) {
+                      <img [src]="urlFirma('tecnico')" alt="Firma del técnico" class="h-20 w-full object-contain" />
+                    } @else {
+                      <span class="text-xs text-neutral-500">Sin firma registrada</span>
+                    }
+                  </div>
+                  <div class="mt-2 border-t pt-2">
+                    <p class="truncate text-xs font-semibold">{{ i.tecnico ?? '—' }}</p>
+                    <p class="text-[11px] text-muted-foreground">Técnico de TI · {{ i.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</p>
+                  </div>
+                </div>
+                <div class="rounded-md border p-2">
+                  <div class="flex h-24 items-center justify-center rounded bg-white p-2">
+                    @if (i.firmaGerente) {
+                      <img [src]="urlFirma('gerente')" alt="Firma del gerente de área" class="h-20 w-full object-contain" />
+                    } @else {
+                      <span class="text-xs text-neutral-500">{{ i.estado === 'RECHAZADO' ? 'Rechazado' : 'Pendiente de firma' }}</span>
+                    }
+                  </div>
+                  <div class="mt-2 border-t pt-2">
+                    <p class="truncate text-xs font-semibold">{{ i.firmante }}</p>
+                    <p class="text-[11px] text-muted-foreground">
+                      Gerente de área{{ i.firmanteDocumento ? ' · DNI ' + i.firmanteDocumento : '' }}{{ i.firmadoEn ? ' · ' + (i.firmadoEn | date: 'dd/MM/yyyy HH:mm') : '' }}
+                    </p>
+                  </div>
+                </div>
+                @if (i.observacionesFirmante) {
+                  <p class="rounded-md bg-muted/40 p-2 text-xs"><span class="font-medium">Observaciones:</span> {{ i.observacionesFirmante }}</p>
+                }
+                @if (i.hash) {
+                  <p class="font-mono text-[10px] break-all text-muted-foreground">SHA-256: {{ i.hash }}</p>
+                }
+              </div>
+            </section>
           </div>
-          <div>
-            <p class="text-xs text-muted-foreground">Gerente de área</p>
-            <p class="font-medium">{{ i.firmante }} <span class="font-normal text-muted-foreground">{{ i.firmanteDocumento }}</span></p>
-            <p class="text-xs text-muted-foreground">
-              {{ i.estado === 'FIRMADO' ? 'Firmó el ' + (i.firmadoEn | date: 'dd/MM/yyyy HH:mm') : i.estado === 'RECHAZADO' ? 'Lo rechazó' : 'Pendiente de firma' }}
-            </p>
-            @if (i.observacionesFirmante) {
-              <p class="mt-1">{{ i.observacionesFirmante }}</p>
-            }
-          </div>
-        </section>
-      } @else if (noEncontrado()) {
-        <p class="py-12 text-center text-muted-foreground">El informe no existe o no puedes verlo.</p>
-      } @else {
-        <p class="py-12 text-center text-muted-foreground">Cargando...</p>
-      }
-    </div>
+        </div>
+      </div>
+    } @else {
+      <div class="space-y-4" aria-busy="true">
+        <div class="h-40 animate-pulse rounded-2xl border bg-muted/40"></div>
+        <div class="h-64 animate-pulse rounded-xl border bg-muted/40"></div>
+      </div>
+    }
 
     <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="dialogo.set(null)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
@@ -117,7 +198,9 @@ import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
             }
             <hlm-dialog-footer>
               <button hlmBtn type="button" variant="outline" (click)="dialogo.set(null)">Cancelar</button>
-              <button hlmBtn type="submit" [disabled]="!firma() || guardando()">{{ guardando() ? 'Firmando...' : 'Firmar' }}</button>
+              <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="!firma() || guardando()">
+                {{ guardando() ? 'Firmando...' : 'Firmar' }}
+              </button>
             </hlm-dialog-footer>
           </form>
         } @else if (dialogo() === 'rechazar') {
@@ -148,6 +231,7 @@ export class InformeBaja {
   readonly id = input.required<string>();
 
   private readonly http = inject(ApiService);
+  protected readonly sesion = inject(SesionService);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   protected readonly estados = ESTADOS_INFORME_BAJA;
@@ -181,22 +265,24 @@ export class InformeBaja {
     }
   }
 
-  datos(i: DetalleInformeBaja): [string, string | null][] {
+  bloques(i: DetalleInformeBaja): [string, string][] {
     return [
-      ['Sucursal', i.sucursal],
-      ['Fecha de informe', i.fechaInforme.split('-').reverse().join('/')],
-      ['Tipo de equipo informático', i.tipo],
-      ['Placa de inventario', i.etiqueta],
-      ['Modelo', i.modelo],
-      ['Serial', i.serie],
-      ['Ubicación', i.ubicacion],
-      ['Unidad funcional', i.unidadFuncional],
-      ['Usuario', i.usuarioEquipo],
+      ['Relación solicitud', i.relacionSolicitud],
+      ['Detalle de la revisión del equipo informático', i.detalleRevision],
+      ['Concepto técnico', i.conceptoTecnico],
     ];
+  }
+
+  unir(partes: (string | null | undefined)[]): string {
+    return partes.filter((p) => !!p).join(' · ');
   }
 
   urlPdf(): string {
     return `${this.apiUrl}/api/inventario/bajas/${this.id()}/pdf`;
+  }
+
+  urlFirma(quien: 'tecnico' | 'gerente'): string {
+    return `${this.apiUrl}/api/inventario/bajas/${this.id()}/firmas/${quien}/imagen?v=${encodeURIComponent(this.informe()?.firmadoEn ?? '')}`;
   }
 
   abrir(dialogo: 'firmar' | 'rechazar'): void {

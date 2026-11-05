@@ -87,7 +87,8 @@ public class InformesBaja {
                           String sucursal, String ubicacion, String unidadFuncional, String usuarioEquipo, String relacionSolicitud,
                           String detalleRevision, String conceptoTecnico, String tecnico, Long firmantePersonaId, String firmante,
                           String firmanteDocumento, LocalDateTime creadoEn, LocalDateTime firmadoEn, String observacionesFirmante,
-                          LocalDateTime rechazadoEn, String motivoRechazo, String hash, boolean puedeFirmar) {
+                          LocalDateTime rechazadoEn, String motivoRechazo, String hash, boolean puedeFirmar, boolean firmaTecnico,
+                          boolean firmaGerente) {
     }
 
     // ── Dar de baja ────────────────────────────────────────────────────────────
@@ -218,7 +219,22 @@ public class InformesBaja {
                 (String) i.get("detalle_revision"), (String) i.get("concepto_tecnico"), (String) i.get("firma_ti_nombre"),
                 ((Number) i.get("firmante_persona_id")).longValue(), (String) i.get("firmante_nombre"), (String) i.get("firmante_documento"),
                 momento(i.get("created_at")), momento(i.get("firmado_en")), (String) i.get("observaciones_firmante"), momento(i.get("rechazado_en")),
-                (String) i.get("motivo_rechazo"), (String) i.get("hash_documento"), esFirmante && POR_FIRMAR.equals(i.get("estado")));
+                (String) i.get("motivo_rechazo"), (String) i.get("hash_documento"), esFirmante && POR_FIRMAR.equals(i.get("estado")),
+                i.get("firma_ti_ruta") != null, i.get("firma_ruta") != null);
+    }
+
+    /** La imagen de una firma (del técnico o del gerente), para quien puede ver el informe; null si no hay */
+    @Transactional(readOnly = true)
+    public java.nio.file.Path firma(long id, boolean tecnico, Quien quien) {
+        detalle(id, quien);
+        var i = crudo(id);
+        String ruta = (String) i.get(tecnico ? "firma_ti_ruta" : "firma_ruta");
+        java.nio.file.Path archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("La firma no está.");
+        }
+
+        return archivo;
     }
 
     /** El informe con todo lo guardado (para el PDF) */
