@@ -1,0 +1,389 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Líneas</h1>
+      <p class="text-muted-foreground">Las líneas móviles: quién las tiene, en qué equipo está el chip, su plan y su contrato.</p>
+    </div>
+    @if (puede('crear')) {
+      <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva línea</span></button>
+    }
+  </div>
+
+  <div class="flex flex-col gap-2 lg:flex-row">
+    <input hlmInput class="lg:max-w-sm" placeholder="Buscar por número, persona, DNI, equipo o chip..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+    <div class="grid grid-cols-3 gap-2">
+      <select class="h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Filtrar por operador" (change)="filtrar('operador', $any($event.target).value)">
+        <option value="">Operador</option>
+        @for (operador of opciones()?.operadores ?? []; track operador.id) {
+          <option [value]="operador.id">{{ operador.nombre }}</option>
+        }
+      </select>
+      <select class="h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Filtrar por empresa" (change)="filtrar('empresa', $any($event.target).value)">
+        <option value="">Empresa</option>
+        @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
+          <option [value]="empresa.id">{{ empresa.nombre }}</option>
+        }
+      </select>
+      <select class="h-9 rounded-md border bg-transparent px-2 text-sm" aria-label="Filtrar por estado" (change)="filtrar('estado', $any($event.target).value)">
+        <option value="">Estado</option>
+        @for (estado of todosLosEstados; track estado) {
+          <option [value]="estado">{{ estados[estado].nombre }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="numero" [listado]="listado">Número</th>
+          <th hlmTh nxOrden="plan" [listado]="listado">Plan</th>
+          <th hlmTh nxOrden="cargo" [listado]="listado" class="text-right">Cargo</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh nxOrden="persona" [listado]="listado">Persona</th>
+          <th hlmTh nxOrden="equipo" [listado]="listado">Equipo</th>
+          <th hlmTh nxOrden="vence" [listado]="listado">Contrato</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr>
+            <td hlmTd class="font-medium tabular-nums whitespace-nowrap">
+              <button type="button" class="hover:underline" (click)="verHistorial(fila.id)">{{ legible(fila.numero) }}</button>
+              <span class="block text-xs font-normal text-muted-foreground">{{ fila.empresa ?? '' }}</span>
+            </td>
+            <td hlmTd class="max-w-52 whitespace-normal">
+              <span class="block">{{ fila.plan }}</span>
+              <span class="text-xs text-muted-foreground">{{ fila.operador }}</span>
+            </td>
+            <td hlmTd class="text-right tabular-nums whitespace-nowrap">
+              {{ simbolo(fila.moneda) }} {{ fila.cargo | number: '1.2-2' }}
+              @if (fila.aplicaDescuento) {
+                <span class="block text-xs text-emerald-700 dark:text-emerald-400">con descuento</span>
+              }
+            </td>
+            <td hlmTd>
+              <span class="rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap" [class]="estados[fila.estado].clase">{{ estados[fila.estado].nombre }}</span>
+            </td>
+            <td hlmTd class="max-w-56 whitespace-normal">
+              @if (fila.persona) {
+                <span class="block">{{ fila.persona }}</span>
+                <span class="text-xs text-muted-foreground tabular-nums">{{ fila.personaDocumento }}</span>
+              } @else {
+                <span class="text-muted-foreground">—</span>
+              }
+            </td>
+            <td hlmTd class="font-mono text-sm">
+              @if (fila.equipo) {
+                <a class="hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a>
+              } @else {
+                <span class="font-sans text-muted-foreground">{{ fila.estado === 'ASIGNADA' ? 'Solo chip' : '—' }}</span>
+              }
+            </td>
+            <td hlmTd class="whitespace-nowrap text-sm">
+              @if (fila.contrato) {
+                <span class="block">{{ fila.contrato }}</span>
+                @let dias = diasHasta(fila.venceContrato);
+                <span class="text-xs" [class]="dias !== null && dias <= 60 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'">
+                  {{ fila.venceContrato ? (dias !== null && dias < 0 ? 'Venció ' : 'Vence ') + (fila.venceContrato | date: 'dd/MM/yyyy') : 'Sin fecha de fin' }}
+                </span>
+              } @else {
+                <span class="text-muted-foreground">—</span>
+              }
+            </td>
+            <td hlmTd class="text-right">
+              <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de la línea ' + fila.numero" title="Acciones">
+                <ng-icon name="lucideEllipsis" />
+              </button>
+              <ng-template #acciones>
+                <hlm-dropdown-menu class="w-56">
+                  <button hlmDropdownMenuItem (click)="verHistorial(fila.id)"><ng-icon name="lucideHistory" />Historial</button>
+                  @if (puede('editar')) {
+                    <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                  }
+                  @if (puede('asignar') && (fila.estado === 'DISPONIBLE' || (fila.estado === 'ASIGNADA' && puede('forzar')))) {
+                    <button hlmDropdownMenuItem (click)="abrirAsignar(fila)"><ng-icon name="lucideArrowLeftRight" />{{ fila.estado === 'ASIGNADA' ? 'Asignar a otra persona' : 'Asignar (solo chip)' }}</button>
+                  }
+                  @if (puede('devolver') && fila.estado === 'ASIGNADA') {
+                    <button hlmDropdownMenuItem (click)="abrirDevolver(fila)"><ng-icon name="lucideUndo2" />Devolver</button>
+                  }
+                  @if (puede('cambiar-estado') && fila.estado !== 'ASIGNADA') {
+                    @for (estado of estadosManuales; track estado) {
+                      @if (estado !== fila.estado) {
+                        <button hlmDropdownMenuItem (click)="cambiarEstado(fila, estado)"><ng-icon name="lucidePower" />Pasar a {{ estados[estado].nombre.toLowerCase() }}</button>
+                      }
+                    }
+                  }
+                  @if (puede('eliminar') && fila.estado !== 'ASIGNADA') {
+                    <button hlmDropdownMenuItem class="text-destructive" (click)="eliminar(fila)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                  }
+                </hlm-dropdown-menu>
+              </ng-template>
+            </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="8" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron líneas.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>
+
+<!-- Registrar / editar -->
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="editando.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ editando() === 'nueva' ? 'Nueva línea' : 'Editar línea' }}</h3>
+      </hlm-dialog-header>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="numero">Número</label>
+          <input hlmInput id="numero" name="numero" class="w-full tabular-nums" inputmode="numeric" [(ngModel)]="numero" placeholder="987 654 321" />
+          @if (error('numero')) { <p class="text-sm text-destructive">{{ error('numero') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="empresa">Empresa</label>
+          <select id="empresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="empresaId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="" [selected]="!empresaId()">Seleccionar...</option>
+            @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
+              <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nombre }}</option>
+            }
+          </select>
+          @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="operador">Operador</label>
+          <select id="operador" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="elegirOperador($any($event.target).value)">
+            <option value="" [selected]="!operadorId()">Seleccionar...</option>
+            @for (operador of opciones()?.operadores ?? []; track operador.id) {
+              <option [value]="operador.id" [selected]="operador.id === operadorId()">{{ operador.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="plan">Plan</label>
+          <select id="plan" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [disabled]="!operadorId()" (change)="elegirPlan($any($event.target).value)">
+            <option value="" [selected]="!planId()">{{ operadorId() ? 'Seleccionar plan...' : 'Primero elige el operador' }}</option>
+            @for (plan of planesDelOperador(); track plan.id) {
+              <option [value]="plan.id" [selected]="plan.id === planId()">{{ plan.nombre }} · {{ simbolo(plan.moneda) }} {{ plan.cargoFijo | number: '1.2-2' }}</option>
+            }
+          </select>
+          @if (error('planId')) { <p class="text-sm text-destructive">{{ error('planId') }}</p> }
+          @if (operadorId() && planesDelOperador().length === 0) {
+            <p class="text-xs text-muted-foreground">Este operador no tiene planes: créalos en Registro maestro → Planes de líneas.</p>
+          }
+        </div>
+      </div>
+
+      @if (planElegido(); as plan) {
+        <label class="flex items-start gap-2 rounded-md border px-3 py-2 text-sm" [class.cursor-pointer]="plan.cargoConDescuento !== null" [class.opacity-60]="plan.cargoConDescuento === null">
+          <input type="checkbox" class="mt-0.5 accent-primary" name="aplicaDescuento" [disabled]="plan.cargoConDescuento === null" [checked]="aplicaDescuento()" (change)="aplicaDescuento.set($any($event.target).checked)" />
+          <span>
+            Aplica descuento
+            <span class="block text-xs text-muted-foreground">
+              @if (plan.cargoConDescuento !== null) {
+                Paga {{ simbolo(plan.moneda) }} {{ plan.cargoConDescuento | number: '1.2-2' }} en vez de {{ simbolo(plan.moneda) }} {{ plan.cargoFijo | number: '1.2-2' }}.
+              } @else {
+                El plan no tiene precio con descuento.
+              }
+            </span>
+          </span>
+        </label>
+        @if (error('aplicaDescuento')) { <p class="text-sm text-destructive">{{ error('aplicaDescuento') }}</p> }
+      }
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="contrato">Contrato (opcional)</label>
+          <select id="contrato" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [disabled]="!operadorId()" (change)="contratoId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="" [selected]="!contratoId()">Sin contrato</option>
+            @for (contrato of contratosDelOperador(); track contrato.id) {
+              <option [value]="contrato.id" [selected]="contrato.id === contratoId()">
+                {{ contrato.codigo }}{{ contrato.empresa ? ' · ' + contrato.empresa : '' }}{{ contrato.fechaFin ? ' · vence ' + (contrato.fechaFin | date: 'dd/MM/yyyy') : '' }}
+              </option>
+            }
+          </select>
+          @if (error('contratoId')) { <p class="text-sm text-destructive">{{ error('contratoId') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="activacion">Fecha de activación (opcional)</label>
+          <input hlmInput id="activacion" name="activacion" type="date" class="w-full" [(ngModel)]="fechaActivacion" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="iccid">Chip · ICCID (opcional)</label>
+          <input hlmInput id="iccid" name="iccid" class="w-full font-mono" [(ngModel)]="iccid" placeholder="8951..." />
+          @if (error('iccid')) { <p class="text-sm text-destructive">{{ error('iccid') }}</p> }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="equipo">Equipo donde está el chip (opcional)</label>
+          <input hlmInput id="equipo" name="equipo" class="w-full font-mono uppercase" [(ngModel)]="equipoEtiqueta" placeholder="OSFTLF0001"
+                 [disabled]="editando() !== 'nueva' && $any(editando())?.estado === 'ASIGNADA'" />
+          @if (error('equipoId')) { <p class="text-sm text-destructive">{{ error('equipoId') }}</p> }
+          @if (editando() !== 'nueva' && $any(editando())?.estado === 'ASIGNADA') {
+            <p class="text-xs text-muted-foreground">Está asignada: el equipo cambia al asignar o devolver.</p>
+          }
+        </div>
+      </div>
+
+      @if (editando() === 'nueva') {
+        <div class="space-y-1.5">
+          <label hlmLabel for="estado">Estado</label>
+          <select id="estado" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm sm:w-1/2" (change)="estadoInicial.set($any($event.target).value)">
+            @for (estado of estadosIniciales; track estado) {
+              <option [value]="estado" [selected]="estado === estadoInicial()">{{ estados[estado].nombre }}</option>
+            }
+          </select>
+          <p class="text-xs text-muted-foreground">Para dársela a alguien, asígnala después (con su celular o sola).</p>
+        </div>
+      }
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="observaciones">Observaciones (opcional)</label>
+        <textarea hlmTextarea id="observaciones" name="observaciones" rows="2" class="w-full" [(ngModel)]="observaciones"></textarea>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="editando.set(null)">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Historial -->
+<hlm-dialog [state]="historialDe() ? 'open' : 'closed'" (closed)="historialDe.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    @if (historialDe(); as linea) {
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle class="tabular-nums">Línea {{ legible(linea.numero) }}</h3>
+        <p class="text-sm text-muted-foreground">
+          {{ linea.operador }} · {{ linea.plan }} · {{ simbolo(linea.moneda) }} {{ linea.cargo | number: '1.2-2' }}{{ linea.aplicaDescuento ? ' (con descuento)' : '' }}
+          · {{ estados[linea.estado].nombre }}{{ linea.iccid ? ' · chip ' + linea.iccid : '' }}
+        </p>
+      </hlm-dialog-header>
+      <ol class="mt-4 space-y-3">
+        @for (paso of historial(); track paso.id) {
+          <li class="rounded-lg border p-3 text-sm">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="font-medium">{{ paso.persona }} <span class="font-normal text-muted-foreground tabular-nums">{{ paso.personaDocumento }}</span></p>
+              @if (!paso.fechaDevolucion) {
+                <span class="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">Vigente</span>
+              }
+            </div>
+            <p class="text-muted-foreground">
+              Desde {{ paso.fechaAsignacion | date: 'dd/MM/yyyy HH:mm' }}{{ paso.entregadoPor ? ' · entregó ' + paso.entregadoPor : '' }}
+              @if (paso.equipo) { · en <a class="font-mono hover:underline" [routerLink]="['/inventario/equipos', paso.equipo]">{{ paso.equipo }}</a> }
+              @if (paso.asignacionId) { · <a class="hover:underline" [routerLink]="['/inventario/asignaciones', paso.asignacionId]">ver asignación</a> }
+            </p>
+            @if (paso.fechaDevolucion) {
+              <p class="text-muted-foreground">
+                Hasta {{ paso.fechaDevolucion | date: 'dd/MM/yyyy HH:mm' }} · {{ motivos[paso.motivoDevolucion ?? ''] ?? paso.motivoDevolucion ?? 'Devuelta' }}{{ paso.recibidoPor ? ' · recibió ' + paso.recibidoPor : '' }}
+              </p>
+            }
+            @if (paso.forzada) {
+              <p class="mt-1 text-amber-700 dark:text-amber-400">Asignación forzada: {{ paso.motivoForzada }}</p>
+            }
+            @if (paso.observaciones) {
+              <p class="mt-1 text-muted-foreground">{{ paso.observaciones }}</p>
+            }
+          </li>
+        } @empty {
+          <li class="py-6 text-center text-sm text-muted-foreground">Nunca se asignó.</li>
+        }
+      </ol>
+      <hlm-dialog-footer class="mt-4">
+        <button hlmBtn type="button" variant="outline" (click)="historialDe.set(null)">Cerrar</button>
+      </hlm-dialog-footer>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Asignar solo chip -->
+<hlm-dialog [state]="asignando() ? 'open' : 'closed'" (closed)="asignando.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    @if (asignando(); as linea) {
+      <form class="space-y-4" (ngSubmit)="asignar()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle class="tabular-nums">Asignar la línea {{ legible(linea.numero) }}</h3>
+          <p class="text-sm text-muted-foreground">
+            Sin un equipo nuevo{{ linea.equipo ? ': el chip sigue en el equipo ' + linea.equipo : ' ("solo chip")' }}. Para entregarla con un celular, usa "Asignar equipo".
+          </p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <span class="text-sm font-medium">Persona</span>
+          <nx-buscar-persona [(elegida)]="persona" idEntrada="personaLinea" />
+          @if (error('personaId')) { <p class="text-sm text-destructive">{{ error('personaId') }}</p> }
+        </div>
+        @if (hayQueForzar()) {
+          <div class="space-y-1.5 rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950/40">
+            <p>La tiene <strong>{{ linea.persona }}</strong>. Su asignación se cerrará como <strong>forzada</strong>.</p>
+            <label class="block text-xs font-medium" for="motivoForzar">Motivo (obligatorio)</label>
+            <input hlmInput id="motivoForzar" name="motivoForzar" class="w-full" [(ngModel)]="motivoForzar" />
+            @if (error('motivoForzar')) { <p class="text-sm text-destructive">{{ error('motivoForzar') }}</p> }
+          </div>
+        }
+        <div class="space-y-1.5">
+          <label hlmLabel for="fechaAsignacionLinea">Fecha</label>
+          <input hlmInput id="fechaAsignacionLinea" name="fechaAsignacionLinea" type="datetime-local" class="w-full" [(ngModel)]="fechaAsignacion" />
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="notasAsignacion">Observaciones (opcional)</label>
+          <textarea hlmTextarea id="notasAsignacion" name="notasAsignacion" rows="2" class="w-full" [(ngModel)]="notasAsignacion"></textarea>
+        </div>
+        @if (error('lineas') || error('lineaId')) { <p class="text-sm text-destructive">{{ error('lineas') ?? error('lineaId') }}</p> }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" (click)="asignando.set(null)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando() || !persona()">{{ guardando() ? 'Asignando...' : 'Asignar' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Devolver -->
+<hlm-dialog [state]="devolviendo() ? 'open' : 'closed'" (closed)="devolviendo.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    @if (devolviendo(); as linea) {
+      <form class="space-y-4" (ngSubmit)="devolver()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle class="tabular-nums">Devolver la línea {{ legible(linea.numero) }}</h3>
+          <p class="text-sm text-muted-foreground">La tiene {{ linea.persona }}. Queda disponible{{ linea.equipo ? ', con el chip en el equipo ' + linea.equipo : '' }}.</p>
+        </hlm-dialog-header>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="fechaDevolucionLinea">Fecha</label>
+            <input hlmInput id="fechaDevolucionLinea" name="fechaDevolucionLinea" type="datetime-local" class="w-full" [(ngModel)]="fechaDevolucion" />
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="motivoDevolucionLinea">Motivo</label>
+            <select id="motivoDevolucionLinea" class="h-9 w-full rounded-md border bg-transparent px-2 text-sm" (change)="motivoDevolucion.set($any($event.target).value)">
+              @for (motivo of motivosDevolucion; track motivo) {
+                <option [value]="motivo" [selected]="motivo === motivoDevolucion()">{{ motivos[motivo] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="notasDevolucion">Observaciones (opcional)</label>
+          <textarea hlmTextarea id="notasDevolucion" name="notasDevolucion" rows="2" class="w-full" [(ngModel)]="notasDevolucion"></textarea>
+        </div>
+        @if (error('general') || error('motivoDevolucion')) { <p class="text-sm text-destructive">{{ error('general') ?? error('motivoDevolucion') }}</p> }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" (click)="devolviendo.set(null)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Devolviendo...' : 'Devolver' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

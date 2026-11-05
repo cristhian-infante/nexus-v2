@@ -1,0 +1,151 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Contratos de líneas</h1>
+      <p class="text-muted-foreground">Los contratos con cada operador. Su fin es el fin de permanencia de las líneas que cubren.</p>
+    </div>
+    @if (puede('crear')) {
+      <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo contrato</span></button>
+    }
+  </div>
+
+  <div class="flex flex-col gap-2 sm:flex-row">
+    <input hlmInput class="sm:max-w-sm" placeholder="Buscar por número, operador o empresa..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+    <select class="h-9 rounded-md border bg-transparent px-3 text-sm sm:w-48" aria-label="Filtrar por operador" (change)="filtrarPorOperador($any($event.target).value)">
+      <option value="" [selected]="!filtroOperador()">Todos los operadores</option>
+      @for (operador of opciones()?.operadores ?? []; track operador.id) {
+        <option [value]="operador.id" [selected]="operador.id === filtroOperador()">{{ operador.nombre }}</option>
+      }
+    </select>
+  </div>
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="codigo" [listado]="listado">Contrato</th>
+          <th hlmTh nxOrden="operador" [listado]="listado">Operador</th>
+          <th hlmTh nxOrden="empresa" [listado]="listado">Empresa</th>
+          <th hlmTh nxOrden="fechaInicio" [listado]="listado">Inicio</th>
+          <th hlmTh nxOrden="fechaFin" [listado]="listado">Fin</th>
+          <th hlmTh nxOrden="lineas" [listado]="listado" class="text-right">Líneas</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr>
+            <td hlmTd class="font-medium">{{ fila.codigo }}</td>
+            <td hlmTd>{{ fila.operador }}</td>
+            <td hlmTd class="text-muted-foreground">{{ fila.empresa ?? '—' }}</td>
+            <td hlmTd class="tabular-nums">{{ (fila.fechaInicio | date: 'dd/MM/yyyy') ?? '—' }}</td>
+            <td hlmTd class="tabular-nums">
+              {{ (fila.fechaFin | date: 'dd/MM/yyyy') ?? '—' }}
+              @let dias = diasHasta(fila.fechaFin);
+              @if (dias !== null && dias < 0) {
+                <span hlmBadge variant="secondary" class="ml-1">Vencido</span>
+              } @else if (dias !== null && dias <= 60) {
+                <span hlmBadge variant="outline" class="ml-1 border-amber-500 text-amber-700 dark:text-amber-400">Vence en {{ dias }} d</span>
+              }
+            </td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.lineas }}</td>
+            <td hlmTd>
+              <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activo' : 'Inactivo' }}</span>
+            </td>
+            <td hlmTd class="text-right">
+              @if (puede('editar') || puede('cambiar-estado')) {
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.codigo" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    @if (puede('editar')) {
+                      <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                    }
+                    @if (puede('cambiar-estado')) {
+                      <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
+                  </hlm-dropdown-menu>
+                </ng-template>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="8" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron contratos.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="operador">Operador</label>
+          <select id="operador" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="operadorId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="" [selected]="!operadorId()">Seleccionar...</option>
+            @for (operador of opciones()?.operadores ?? []; track operador.id) {
+              <option [value]="operador.id" [selected]="operador.id === operadorId()">{{ operador.nombre }}</option>
+            }
+          </select>
+          @if (error('operadorId')) {
+            <p class="text-sm text-destructive">{{ error('operadorId') }}</p>
+          }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="empresa">Empresa titular (opcional)</label>
+          <select id="empresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="empresaId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="" [selected]="!empresaId()">Sin empresa</option>
+            @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
+              <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nombre }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="codigo">Número de contrato</label>
+        <input hlmInput id="codigo" name="codigo" class="w-full" [(ngModel)]="codigo" />
+        @if (error('codigo')) {
+          <p class="text-sm text-destructive">{{ error('codigo') }}</p>
+        }
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label hlmLabel for="fechaInicio">Inicio</label>
+          <input hlmInput id="fechaInicio" name="fechaInicio" type="date" class="w-full" [(ngModel)]="fechaInicio" />
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="fechaFin">Fin</label>
+          <input hlmInput id="fechaFin" name="fechaFin" type="date" class="w-full" [(ngModel)]="fechaFin" />
+          @if (error('fechaFin')) {
+            <p class="text-sm text-destructive">{{ error('fechaFin') }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="observaciones">Observaciones (opcional)</label>
+        <textarea hlmTextarea id="observaciones" name="observaciones" rows="2" class="w-full" [(ngModel)]="observaciones"></textarea>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

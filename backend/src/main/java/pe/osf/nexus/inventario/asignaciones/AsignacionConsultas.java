@@ -37,7 +37,11 @@ public class AsignacionConsultas {
     public record Detalle(long id, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada, LocalDateTime fechaDevolucion,
                           String tipoAsignacion, String motivoDevolucion, String observaciones, BigDecimal precioReposicion,
                           String monedaReposicion, String entregadoPor, String recibidoPor, LocalDateTime eliminadaEn,
-                          Equipo equipo, Persona persona, List<ActaDeAsignacion> actas) {
+                          Equipo equipo, Persona persona, List<ActaDeAsignacion> actas, List<LineaEntregada> lineas) {
+    }
+
+    /** Una línea que se entregó con el equipo; {@code vigente}: la persona aún la tiene por esta asignación */
+    public record LineaEntregada(long id, String numero, String operador, String plan, boolean vigente) {
     }
 
     public record Equipo(Long id, String etiqueta, String tipo, String fabricante, String modelo, String numeroSerie, String estado,
@@ -141,9 +145,22 @@ public class AsignacionConsultas {
                         r.getString("modelo"), r.getString("numero_serie"), r.getString("estado"), r.getBoolean("equipo_en_papelera")),
                 new Persona(r.getObject("persona_id", Long.class), r.getString("persona"), r.getString("tipo_documento"),
                         r.getString("numero_documento"), r.getString("correo"), r.getString("empresa"), r.getString("sede"), r.getString("cargo")),
-                actas(id)));
+                actas(id), lineas(id)));
 
         return encontrados.stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+    }
+
+    private List<LineaEntregada> lineas(long asignacionId) {
+        return bd.query("""
+                SELECT l.id, l.numero, o.nombre AS operador, p.nombre AS plan, al.fecha_devolucion IS NULL AS vigente
+                  FROM asignaciones_lineas al
+                  JOIN lineas l ON l.id = al.linea_id
+                  JOIN planes_linea p ON p.id = l.plan_id
+                  JOIN operadores o ON o.id = p.operador_id
+                 WHERE al.asignacion_id = :id AND al.deleted_at IS NULL
+                 ORDER BY al.id
+                """, new MapSqlParameterSource("id", asignacionId), (r, n) -> new LineaEntregada(r.getLong(1), r.getString(2), r.getString(3),
+                r.getString(4), r.getBoolean(5)));
     }
 
     private List<ActaDeAsignacion> actas(long asignacionId) {

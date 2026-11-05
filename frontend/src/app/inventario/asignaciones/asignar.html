@@ -52,6 +52,20 @@
       }
     </section>
 
+    <!-- Línea (celulares, tablets y módems) -->
+    @if (elegido()?.admiteLinea) {
+      <section class="space-y-3 rounded-lg border p-4 lg:col-span-2">
+        <div>
+          <h2 class="font-semibold">Línea <span class="font-normal text-muted-foreground">(opcional)</span></h2>
+          <p class="text-sm text-muted-foreground">Va en el acta con el equipo. Si la línea está en otro equipo o la tiene otra persona, te lo avisa.</p>
+        </div>
+        <nx-elegir-lineas [equipoId]="equipoId()" [personaId]="persona()?.id ?? null" [(elegidas)]="lineas" />
+        @if (error('lineas') || error('motivoForzar')) {
+          <p class="text-sm text-destructive">{{ error('lineas') ?? error('motivoForzar') }}</p>
+        }
+      </section>
+    }
+
     <!-- Datos -->
     <section class="space-y-3 rounded-lg border p-4">
       <h2 class="font-semibold">Datos de la asignación</h2>

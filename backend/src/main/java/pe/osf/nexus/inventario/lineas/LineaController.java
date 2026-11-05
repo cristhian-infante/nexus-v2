@@ -41,6 +41,13 @@ public class LineaController {
         return lineas.listar(busqueda, operadorId, planId, empresaId, contratoId, estado, pagina, orden);
     }
 
+    /** Empresas, operadores, planes y contratos activos, para los formularios de líneas y contratos */
+    @GetMapping("/opciones")
+    @PreAuthorize("hasAuthority('inventario.lineas.ver') or hasAuthority('inventario.contratos-linea.ver')")
+    public Lineas.Opciones opciones() {
+        return lineas.opciones();
+    }
+
     /** Buscador de "Asignar": con su situación (libre, en otro equipo, de otra persona) */
     @GetMapping("/para-asignar")
     @PreAuthorize("hasAuthority('inventario.lineas.asignar') or hasAuthority('inventario.asignaciones.asignar')")

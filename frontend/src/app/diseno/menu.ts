@@ -34,6 +34,7 @@ export const MENU: GrupoMenu[] = [
     titulo: 'Inventario',
     items: [
       { titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
+      { titulo: 'Líneas', ruta: '/inventario/lineas', icono: 'lucideSmartphone', permiso: 'inventario.lineas.ver' },
       { titulo: 'Calidad de datos', ruta: '/inventario/calidad-datos', icono: 'lucideClipboardCheck', permiso: 'inventario.equipos.editar' },
       { titulo: 'Mantenimientos', ruta: '/inventario/mantenimientos', icono: 'lucideWrench', permiso: 'inventario.mantenimientos.ver' },
       {
@@ -63,6 +64,9 @@ export const MENU: GrupoMenu[] = [
           { titulo: 'Modelos', icono: 'lucideLaptop', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
           { titulo: 'Empresas', icono: 'lucideBuilding2', ruta: '/inventario/empresas', permiso: 'inventario.empresas.ver' },
           { titulo: 'Sedes', icono: 'lucideMapPin', ruta: '/inventario/sedes', permiso: 'inventario.sedes.ver' },
+          { titulo: 'Operadores', icono: 'lucideRadioTower', ruta: '/inventario/operadores', permiso: 'inventario.operadores.ver' },
+          { titulo: 'Planes de líneas', icono: 'lucideReceiptText', ruta: '/inventario/planes-linea', permiso: 'inventario.planes-linea.ver' },
+          { titulo: 'Contratos de líneas', icono: 'lucideFileText', ruta: '/inventario/contratos-linea', permiso: 'inventario.contratos-linea.ver' },
           { titulo: 'Firmas de usuarios', icono: 'lucideSignature', ruta: '/inventario/firmas-usuarios', permiso: 'inventario.firmas-usuarios.ver' },
         ],
       },

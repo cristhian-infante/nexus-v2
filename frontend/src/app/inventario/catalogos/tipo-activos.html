@@ -119,6 +119,14 @@
         <textarea hlmTextarea id="descripcion" name="descripcion" class="w-full" rows="3" [(ngModel)]="descripcion"></textarea>
       </div>
 
+      <label class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+        <input type="checkbox" class="mt-0.5 accent-primary" name="admiteLinea" [checked]="admiteLinea()" (change)="admiteLinea.set($any($event.target).checked)" />
+        <span>
+          Lleva línea móvil
+          <span class="block text-xs text-muted-foreground">Celulares, tablets, módems: al asignarlos se ofrece una línea.</span>
+        </span>
+      </label>
+
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
         <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>

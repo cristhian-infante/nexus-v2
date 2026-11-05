@@ -23,6 +23,8 @@ export interface EquipoAsignable {
   nombrePc: string | null;
   nombreUsuarioPc: string | null;
   checklistSugerido: Checklist;
+  /** Lleva chip (celular, tablet, módem): se ofrece una línea */
+  admiteLinea: boolean;
 }
 
 export type Checklist = Record<'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus', boolean>;

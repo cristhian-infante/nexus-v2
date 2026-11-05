@@ -1,0 +1,96 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Operadores</h1>
+      <p class="text-muted-foreground">Las empresas de telefonía de las líneas móviles, con sus planes y contratos.</p>
+    </div>
+    @if (puede('crear')) {
+      <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo operador</span></button>
+    }
+  </div>
+
+  <input hlmInput class="max-w-sm" placeholder="Buscar por nombre o RUC..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="nombre" [listado]="listado">Operador</th>
+          <th hlmTh>RUC</th>
+          <th hlmTh nxOrden="planes" [listado]="listado" class="text-right">Planes</th>
+          <th hlmTh nxOrden="lineas" [listado]="listado" class="text-right">Líneas</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr>
+            <td hlmTd class="font-medium">{{ fila.nombre }}</td>
+            <td hlmTd class="text-muted-foreground tabular-nums">{{ fila.ruc ?? '—' }}</td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.planes }}</td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.lineas }}</td>
+            <td hlmTd>
+              <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activo' : 'Inactivo' }}</span>
+            </td>
+            <td hlmTd class="text-right">
+              @if (puede('editar') || puede('cambiar-estado')) {
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    @if (puede('editar')) {
+                      <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                    }
+                    @if (puede('cambiar-estado')) {
+                      <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
+                  </hlm-dropdown-menu>
+                </ng-template>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="6" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron operadores.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>{{ titulo() }}</h3>
+      </hlm-dialog-header>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="nombre">Nombre</label>
+        <input hlmInput id="nombre" name="nombre" class="w-full" [(ngModel)]="nombre" placeholder="ENTEL" />
+        @if (error('nombre')) {
+          <p class="text-sm text-destructive">{{ error('nombre') }}</p>
+        }
+      </div>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="ruc">RUC (opcional)</label>
+        <input hlmInput id="ruc" name="ruc" class="w-full" inputmode="numeric" maxlength="11" [(ngModel)]="ruc" />
+        @if (error('ruc')) {
+          <p class="text-sm text-destructive">{{ error('ruc') }}</p>
+        }
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

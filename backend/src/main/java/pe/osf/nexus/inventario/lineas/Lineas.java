@@ -48,9 +48,13 @@ public class Lineas {
             "vence", "c.fecha_fin");
 
     private final NamedParameterJdbcTemplate bd;
+    private final OperadorController operadores;
+    private final PlanLineaController planes;
+    private final ContratoLineaController contratos;
 
+    /** {@code equipoEtiqueta}: el equipo donde está el chip, por su etiqueta (si no llega {@code equipoId}) */
     public record Datos(String numero, Long planId, Long contratoId, Long empresaId, Boolean aplicaDescuento, String estado, String iccid,
-                        Long equipoId, LocalDate fechaActivacion, String observaciones) {
+                        Long equipoId, String equipoEtiqueta, LocalDate fechaActivacion, String observaciones) {
     }
 
     /** {@code cargo}: lo que se paga al mes (el cargo con descuento si aplica) */
@@ -85,6 +89,13 @@ public class Lineas {
 
     public record DatosAsignacionSola(Long lineaId, Long personaId, LocalDateTime fechaAsignacion, Boolean forzar, String motivoForzar,
                                       String observaciones) {
+    }
+
+    public record Empresa(long id, String nombre) {
+    }
+
+    public record Opciones(List<Empresa> empresas, List<OperadorController.Opcion> operadores, List<PlanLineaController.Fila> planes,
+                           List<ContratoLineaController.Fila> contratos) {
     }
 
     public record DatosDevolucion(LocalDateTime fechaDevolucion, String motivoDevolucion, String observaciones) {
@@ -133,6 +144,14 @@ public class Lineas {
                 r.getString("observaciones")));
 
         return new Detalle(linea, historial);
+    }
+
+    @Transactional(readOnly = true)
+    public Opciones opciones() {
+        var empresas = bd.query("SELECT id, COALESCE(abreviatura, razon_social) AS nombre FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY 2",
+                (r, n) -> new Empresa(r.getLong("id"), r.getString("nombre")));
+
+        return new Opciones(empresas, operadores.activos(), planes.activos(null), contratos.activos(null));
     }
 
     /** Las líneas que están en un equipo (su chip), para la ficha del equipo y para proponerlas al asignarlo */
@@ -206,7 +225,7 @@ public class Lineas {
     public void actualizar(long id, Datos datos) {
         var actual = bloquear(id);
         var parametros = validar(datos, id);
-        if ("ASIGNADA".equals(actual.estado()) && !java.util.Objects.equals(actual.equipoId(), datos.equipoId())) {
+        if ("ASIGNADA".equals(actual.estado()) && !java.util.Objects.equals(actual.equipoId(), parametros.getValue("equipo"))) {
             throw new ErrorDeValidacion("equipoId", "La línea está asignada: cambia su equipo al asignar o devolver.");
         }
         bd.update("""
@@ -444,8 +463,17 @@ public class Lineas {
     }
 
     /** Valida y arma los parámetros de crear y editar */
-    private MapSqlParameterSource validar(Datos datos, Long id) {
+    private MapSqlParameterSource validar(Datos pedido, Long id) {
         var errores = new LinkedHashMap<String, String>();
+        Datos datos = pedido;
+        String etiqueta = Paginado.limpio(pedido.equipoEtiqueta());
+        if (pedido.equipoId() == null && etiqueta != null) {
+            Long equipo = bd.query("SELECT id FROM equipos WHERE UPPER(etiqueta) = UPPER(:etiqueta) AND deleted_at IS NULL",
+                    new MapSqlParameterSource("etiqueta", etiqueta), (r, n) -> r.getLong(1)).stream().findFirst()
+                    .orElseThrow(() -> new ErrorDeValidacion("equipoId", "No hay un equipo con la etiqueta " + etiqueta + "."));
+            datos = new Datos(pedido.numero(), pedido.planId(), pedido.contratoId(), pedido.empresaId(), pedido.aplicaDescuento(), pedido.estado(),
+                    pedido.iccid(), equipo, etiqueta, pedido.fechaActivacion(), pedido.observaciones());
+        }
         String numero = datos.numero() == null ? "" : datos.numero().replaceAll("\\D", "");
         if (numero.isEmpty()) {
             errores.put("numero", "El número es obligatorio.");

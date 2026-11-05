@@ -22,6 +22,8 @@ export interface TipoActivo {
   abreviatura: string;
   descripcion: string | null;
   estado: boolean;
+  /** Lleva chip: al asignarlo se ofrece una línea */
+  admiteLinea: boolean;
   creadoEn: string;
   actualizadoEn: string;
 }
@@ -48,7 +50,7 @@ export interface TipoActivo {
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './tipo-activos.html',
 })
-export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; abreviatura: string; descripcion: string | null }> {
+export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; abreviatura: string; descripcion: string | null; admiteLinea: boolean }> {
   protected readonly api = '/api/inventario/tipo-activos';
   protected readonly permisos = 'inventario.tipo-activos';
   protected readonly singular = 'tipo de activo';
@@ -56,14 +58,16 @@ export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; 
   readonly nombre = signal('');
   readonly abreviatura = signal('');
   readonly descripcion = signal('');
+  readonly admiteLinea = signal(false);
 
   protected llenarFormulario(fila: TipoActivo | null): void {
     this.nombre.set(fila?.nombre ?? '');
     this.abreviatura.set(fila?.abreviatura ?? '');
     this.descripcion.set(fila?.descripcion ?? '');
+    this.admiteLinea.set(fila?.admiteLinea ?? false);
   }
 
   protected datosDelFormulario() {
-    return { nombre: this.nombre(), abreviatura: this.abreviatura(), descripcion: this.descripcion() || null };
+    return { nombre: this.nombre(), abreviatura: this.abreviatura(), descripcion: this.descripcion() || null, admiteLinea: this.admiteLinea() };
   }
 }

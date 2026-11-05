@@ -10,6 +10,7 @@ import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/f
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { ESTADOS_FISICOS, MOTIVOS_DEVOLUCION, ahoraLocal, parteJson } from './asignaciones.modelo';
+import { numeroLegible } from '../lineas/lineas.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Accesorios que se pueden marcar al devolver (v1 no los pedía y quedaban vacíos) */
@@ -88,6 +89,19 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           </div>
         </div>
 
+        @if (lineas().length) {
+          <label class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+            <input type="checkbox" class="mt-0.5 accent-primary" name="devolverLineas" [checked]="devolverLineas()" (change)="devolverLineas.set($any($event.target).checked)" />
+            <span>
+              Devolver también {{ lineas().length === 1 ? 'la línea' : 'las líneas' }}
+              <strong class="tabular-nums">{{ numeros() }}</strong>
+              <span class="block text-xs text-muted-foreground">
+                {{ devolverLineas() ? 'Queda disponible, con el chip en el equipo.' : 'La persona se queda con su número (por ejemplo, cambia de celular): la línea sale del equipo y sigue a su nombre.' }}
+              </span>
+            </span>
+          </label>
+        }
+
         <div class="space-y-1.5">
           <label hlmLabel for="notas">Notas (salen en el acta)</label>
           <textarea hlmTextarea id="notas" name="notas" rows="3" maxlength="1000" class="w-full" [(ngModel)]="notas"></textarea>
@@ -120,6 +134,10 @@ export class Devolver implements OnInit {
   protected readonly accesoriosPosibles = ACCESORIOS;
 
   readonly resumen = signal('');
+  /** Las líneas vigentes que se entregaron con el equipo */
+  readonly lineas = signal<{ id: number; numero: string; operador: string; plan: string }[]>([]);
+  /** Desmarcado: la persona se queda con su número (cambia de celular); la línea sale del equipo */
+  readonly devolverLineas = signal(true);
   readonly accesorios = signal<string[]>([]);
   readonly fotos = signal<FotoElegida[]>([]);
   readonly errores = signal<Record<string, string>>({});
@@ -134,11 +152,20 @@ export class Devolver implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const a = await this.http.get<{ equipo: { etiqueta: string | null }; persona: { nombre: string | null } }>(`/api/inventario/asignaciones/${this.id()}`);
+      const a = await this.http.get<{
+        equipo: { etiqueta: string | null };
+        persona: { nombre: string | null };
+        lineas: { id: number; numero: string; operador: string; plan: string; vigente: boolean }[];
+      }>(`/api/inventario/asignaciones/${this.id()}`);
+      this.lineas.set((a.lineas ?? []).filter((l) => l.vigente));
       this.resumen.set(`${a.equipo.etiqueta ?? 'Equipo'} de ${a.persona.nombre ?? 'la persona'}`);
     } catch (error) {
       avisos.error(error);
     }
+  }
+
+  numeros(): string {
+    return this.lineas().map((l) => numeroLegible(l.numero)).join(', ');
   }
 
   alternar(accesorio: string): void {
@@ -164,6 +191,7 @@ export class Devolver implements OnInit {
         estadoFisico: this.estadoFisico,
         accesorios: this.accesorios(),
         notas: this.notas,
+        devolverLineas: this.devolverLineas(),
       }),
     );
     agregarFotos(envio, this.fotos());

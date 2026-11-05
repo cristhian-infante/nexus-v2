@@ -63,8 +63,9 @@ public class ContratoLineaController {
             String observaciones) {
     }
 
-    public record Fila(long id, long operadorId, String operador, Long empresaId, String empresa, String codigo, LocalDate fechaInicio,
-                       LocalDate fechaFin, String observaciones, boolean estado, long lineas, LocalDateTime actualizadoEn) {
+    /** {@code nombre}: el número del contrato (las pantallas de catálogo muestran "nombre") */
+    public record Fila(long id, long operadorId, String operador, Long empresaId, String empresa, String codigo, String nombre,
+                       LocalDate fechaInicio, LocalDate fechaFin, String observaciones, boolean estado, long lineas, LocalDateTime actualizadoEn) {
     }
 
     @GetMapping
@@ -144,7 +145,7 @@ public class ContratoLineaController {
 
     private static Fila fila(java.sql.ResultSet r) throws java.sql.SQLException {
         return new Fila(r.getLong("id"), r.getLong("operador_id"), r.getString("operador"), r.getObject("empresa_id", Long.class),
-                r.getString("empresa"), r.getString("codigo"), Paginado.fecha(r, "fecha_inicio"), Paginado.fecha(r, "fecha_fin"),
+                r.getString("empresa"), r.getString("codigo"), r.getString("codigo"), Paginado.fecha(r, "fecha_inicio"), Paginado.fecha(r, "fecha_fin"),
                 r.getString("observaciones"), r.getBoolean("estado"), r.getLong("lineas"), Paginado.fechaHora(r, "updated_at"));
     }
 

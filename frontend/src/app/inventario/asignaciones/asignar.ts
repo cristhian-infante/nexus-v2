@@ -14,6 +14,8 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { ElegirLineas } from '../lineas/elegir-lineas';
+import { LineaElegida } from '../lineas/lineas.modelo';
 
 interface AsignacionActiva {
   id: number;
@@ -35,7 +37,7 @@ interface Resultado {
  */
 @Component({
   selector: 'nx-asignar',
-  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr],
+  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr, ElegirLineas],
   templateUrl: './asignar.html',
 })
 export class Asignar implements OnInit {
@@ -52,6 +54,8 @@ export class Asignar implements OnInit {
   readonly equipoId = signal<number | null>(null);
   readonly persona = signal<PersonaEncontrada | null>(null);
   readonly fotos = signal<FotoElegida[]>([]);
+  /** Las líneas que van con un celular, tablet o módem */
+  readonly lineas = signal<LineaElegida[]>([]);
   readonly checklist = signal<Checklist>({ usuario_admin: true, vpn: false, office: false, siga: false, antivirus: false });
   fechaAsignacion = ahoraLocal();
   fechaDevolucionEstimada = '';
@@ -144,6 +148,10 @@ export class Asignar implements OnInit {
         observaciones: this.observaciones,
         checklist: this.checklist(),
         confirmarDobleAsignacion: confirmarDoble,
+        // Solo los equipos que llevan chip: una lista vacía es "sin línea" (la que tenía sale del equipo)
+        lineas: this.elegido()?.admiteLinea
+          ? this.lineas().map((l) => ({ lineaId: l.opcion.id, forzar: l.forzar, motivoForzar: l.motivoForzar || null }))
+          : null,
       }),
     );
     agregarFotos(envio, this.fotos());
