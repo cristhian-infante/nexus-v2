@@ -35,7 +35,7 @@ class LineasTest extends PruebaIntegracion {
     @BeforeEach
     void datos() throws Exception {
         empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
-        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, admite_linea) VALUES ('Smartphone', 'TLF', true) RETURNING id", Long.class);
+        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Smartphone', 'TLF', 'MOVIL') RETURNING id", Long.class);
         long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
         celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFTLF0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
         celular2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFTLF0002', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
@@ -119,7 +119,7 @@ class LineasTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.aplicaDescuento[0]").value("El plan no tiene cargo con descuento."));
         // Una laptop no lleva chip
         enviar(API, "{\"numero\":\"987654325\",\"planId\":%d,\"empresaId\":%d,\"equipoId\":%d}".formatted(plan, empresa, laptop), ti)
-                .andExpect(jsonPath("$.errors.equipoId[0]").value("Ese tipo de equipo no lleva línea (márcalo en Tipos de activo si debería)."));
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("Ese tipo de equipo no lleva línea (su tipo de activo no es Móvil ni Conectividad)."));
     }
 
     @Test
@@ -165,6 +165,27 @@ class LineasTest extends PruebaIntegracion {
         asignarEquipo(celular2, ana, "[{\"lineaId\":%d}]".formatted(numero), ti).andExpect(status().isCreated());
         assertThat(bd.queryForObject("SELECT equipo_id FROM lineas WHERE id = ?", Long.class, numero)).isEqualTo(celular2);
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM asignaciones_lineas WHERE linea_id = ? AND fecha_devolucion IS NULL", Integer.class, numero)).isEqualTo(1);
+    }
+
+    @Test
+    void unCelularNoTocaElNombreDelPcYSeEntregaNuevoSoloLaPrimeraVez() throws Exception {
+        bd.update("UPDATE equipos SET nombre_pc = 'CEL-ORIGINAL' WHERE id = ?", celular);
+        long primera = Long.parseLong(mvc.perform(multipart("/api/inventario/asignaciones").file(new MockMultipartFile("datos", "", "application/json",
+                        ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-11-05T09:00:00\",\"nombrePc\":\"PC-ANA\","
+                                + "\"checklist\":{\"vpn\":true}}").formatted(celular, ana).getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll(".*\"asignacionId\":(\\d+).*", "$1"));
+
+        assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, celular)).isEqualTo("CEL-ORIGINAL");
+        assertThat(bd.queryForObject("SELECT condicion_equipo FROM asignaciones WHERE id = ?", String.class, primera)).isEqualTo("NUEVO");
+        // El acta lo dice en su campo "Estado"; el checklist de configuración no aplica a un celular
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'equipo'->>'estado' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("NUEVO");
+        assertThat(bd.queryForObject("SELECT checklist_configuracion->>'vpn' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("false");
+
+        mvc.perform(multipart("/api/inventario/asignaciones/" + primera + "/devolver").file(new MockMultipartFile("datos", "", "application/json",
+                "{\"motivoDevolucion\":\"CESE\"}".getBytes(StandardCharsets.UTF_8))).header("Authorization", ti)).andExpect(status().isOk());
+        String segunda = asignarEquipo(celular, beto, "[]", ti).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()
+                .replaceAll(".*\"asignacionId\":(\\d+).*", "$1");
+        assertThat(bd.queryForObject("SELECT condicion_equipo FROM asignaciones WHERE id = ?", String.class, Long.parseLong(segunda))).isEqualTo("USADO");
     }
 
     @Test

@@ -12,7 +12,7 @@ import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-person
 import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
-import { Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
+import { CONDICIONES_EQUIPO, Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ElegirLineas } from '../lineas/elegir-lineas';
 import { LineaElegida } from '../lineas/lineas.modelo';
@@ -56,6 +56,10 @@ export class Asignar implements OnInit {
   readonly fotos = signal<FotoElegida[]>([]);
   /** Las líneas que van con un celular, tablet o módem */
   readonly lineas = signal<LineaElegida[]>([]);
+  /** Nuevo o usado: se sugiere según si el equipo ya se asignó antes */
+  readonly condicion = signal<'NUEVO' | 'USADO'>('USADO');
+  protected readonly condiciones = CONDICIONES_EQUIPO;
+  protected readonly clavesCondicion = ['NUEVO', 'USADO'] as const;
   readonly checklist = signal<Checklist>({ usuario_admin: true, vpn: false, office: false, siga: false, antivirus: false });
   fechaAsignacion = ahoraLocal();
   fechaDevolucionEstimada = '';
@@ -84,6 +88,8 @@ export class Asignar implements OnInit {
   }
 
   readonly elegido = computed(() => this.equipos().find((e) => e.id === this.equipoId()) ?? null);
+  /** Nombre y usuario del PC y el checklist de configuración: solo en los equipos de cómputo */
+  readonly esComputo = computed(() => (this.elegido()?.categoria ?? 'COMPUTO') === 'COMPUTO');
 
   async ngOnInit(): Promise<void> {
     try {
@@ -110,6 +116,7 @@ export class Asignar implements OnInit {
       this.checklist.set({ ...equipo.checklistSugerido });
       this.nombrePc = equipo.nombrePc ?? '';
       this.nombreUsuarioPc = equipo.nombreUsuarioPc ?? '';
+      this.condicion.set(equipo.nuevo ? 'NUEVO' : 'USADO');
     }
   }
 
@@ -141,12 +148,13 @@ export class Asignar implements OnInit {
         fechaAsignacion: this.fechaAsignacion ? `${this.fechaAsignacion}:00` : null,
         fechaDevolucionEstimada: this.fechaDevolucionEstimada || null,
         tipoAsignacion: this.tipoAsignacion,
-        nombrePc: this.nombrePc,
-        nombreUsuarioPc: this.nombreUsuarioPc,
+        nombrePc: this.esComputo() ? this.nombrePc : null,
+        nombreUsuarioPc: this.esComputo() ? this.nombreUsuarioPc : null,
+        condicionEquipo: this.condicion(),
         precioReposicion: this.precioReposicion,
         monedaReposicion: this.monedaReposicion,
         observaciones: this.observaciones,
-        checklist: this.checklist(),
+        checklist: this.esComputo() ? this.checklist() : null,
         confirmarDobleAsignacion: confirmarDoble,
         // Solo los equipos que llevan chip: una lista vacía es "sin línea" (la que tenía sale del equipo)
         lineas: this.elegido()?.admiteLinea

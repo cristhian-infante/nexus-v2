@@ -37,6 +37,7 @@ public class Asignaciones {
     public static final Set<String> CAUSAS_AVERIA = Set.of("FALLA_EQUIPO", "ERROR_USUARIO");
     public static final Set<String> ESTADOS_FISICOS = Set.of("BUENO", "REGULAR", "DAÑADO");
     public static final Set<String> MONEDAS = Set.of("PEN", "USD");
+    public static final Set<String> CONDICIONES = Set.of("NUEVO", "USADO");
     private static final Set<String> ASIGNABLES = Set.of("DISPONIBLE", "RESERVADO");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -50,7 +51,7 @@ public class Asignaciones {
     public record DatosAsignacion(Long equipoId, Long personaId, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
                                   String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
                                   String monedaReposicion, String observaciones, Map<String, Boolean> checklist,
-                                  Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas) {
+                                  Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas, String condicionEquipo) {
     }
 
     public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
@@ -103,15 +104,22 @@ public class Asignaciones {
         if (!MONEDAS.contains(moneda)) {
             errores.put("monedaReposicion", "La moneda debe ser PEN o USD.");
         }
+        String condicion = vacioANulo(datos.condicionEquipo());
+        if (condicion != null && !CONDICIONES.contains(condicion)) {
+            errores.put("condicionEquipo", "La condición del equipo debe ser NUEVO o USADO.");
+        }
         evidencias.validarFotos(fotos, errores);
         lanzarSiHay(errores);
 
         var equipo = bd.query("""
                         SELECT e.id, e.etiqueta, e.estado, e.tipo_activo_id,
                                EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL
-                                         AND a.deleted_at IS NULL AND a.tipo_asignacion = 'VENTA') AS en_venta
+                                         AND a.deleted_at IS NULL AND a.tipo_asignacion = 'VENTA') AS en_venta,
+                               COALESCE((SELECT t.categoria FROM tipo_activos t WHERE t.id = e.tipo_activo_id), 'COMPUTO') AS categoria,
+                               NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id) AS nuevo
                           FROM equipos e WHERE e.id = ? AND e.deleted_at IS NULL FOR UPDATE OF e
-                        """, (r, n) -> new Object[] {r.getLong(1), r.getString(2), r.getString(3), r.getObject(4, Long.class), r.getBoolean(5)},
+                        """, (r, n) -> new Object[] {r.getLong(1), r.getString(2), r.getString(3), r.getObject(4, Long.class), r.getBoolean(5),
+                        r.getString(6), r.getBoolean(7)},
                 datos.equipoId()).stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("equipoId", "El equipo no existe."));
         if ((Boolean) equipo[4]) {
             throw new ErrorDeValidacion("equipoId", "El equipo está reservado por una venta pendiente de firma: anúlala desde el acta si no se concretará.");
@@ -137,26 +145,31 @@ public class Asignaciones {
 
         Long usuario = UsuarioActual.id();
         String observaciones = vacioANulo(datos.observaciones());
+        // Sin indicarla: nuevo si el equipo nunca se asignó
+        String condicionFinal = condicion != null ? condicion : (Boolean) equipo[6] ? "NUEVO" : "USADO";
         long asignacionId = bd.queryForObject("""
                 INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion_estimada, motivo_asignacion, tipo_asignacion,
-                                          observaciones, precio_reposicion, moneda_reposicion, entregado_por, creado_por, actualizado_por,
-                                          created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                                          observaciones, precio_reposicion, moneda_reposicion, condicion_equipo, entregado_por, creado_por,
+                                          actualizado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, datos.equipoId(), datos.personaId(), datos.fechaAsignacion().withNano(0),
                 datos.fechaDevolucionEstimada() == null ? null : datos.fechaDevolucionEstimada().atStartOfDay(), tipo, tipo, observaciones,
-                datos.precioReposicion(), moneda, usuario, usuario, usuario);
+                datos.precioReposicion(), moneda, condicionFinal, usuario, usuario, usuario);
 
+        // El nombre y el usuario del PC solo son de los equipos de cómputo: en los demás no se tocan
+        boolean computo = "COMPUTO".equals(equipo[5]);
         bd.update("""
-                UPDATE equipos SET nombre_pc = ?, nombre_usuario_pc = ?, sede_id = COALESCE(?, sede_id), actualizado_por = ?,
-                       updated_at = date_trunc('second', now())
+                UPDATE equipos SET nombre_pc = CASE WHEN ? THEN ? ELSE nombre_pc END, nombre_usuario_pc = CASE WHEN ? THEN ? ELSE nombre_usuario_pc END,
+                       sede_id = COALESCE(?, sede_id), actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
-                """, vacioANulo(datos.nombrePc()), vacioANulo(datos.nombreUsuarioPc()), persona[2], usuario, datos.equipoId());
+                """, computo, vacioANulo(datos.nombrePc()), computo, vacioANulo(datos.nombreUsuarioPc()), persona[2], usuario, datos.equipoId());
         estados.cambiar(datos.equipoId(), "ASIGNADO", "Asignado a " + persona[4]);
 
         lineas.asignarConEquipo(asignacionId, datos.equipoId(), datos.personaId(), datos.fechaAsignacion(), datos.lineas());
         String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1]);
-        long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones);
+        // El checklist de configuración es de los equipos de cómputo
+        long actaId = actas.crearEntrega(asignacionId, computo ? datos.checklist() : null, observaciones);
         evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
 
         return new Resultado(asignacionId, actaId, codigoDe(actaId), solicitud);

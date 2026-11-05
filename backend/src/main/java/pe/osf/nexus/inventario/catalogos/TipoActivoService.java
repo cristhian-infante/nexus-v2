@@ -21,6 +21,9 @@ import pe.osf.nexus.inventario.catalogos.TipoActivoDtos.FilaPapelera;
 @RequiredArgsConstructor
 public class TipoActivoService {
 
+    /** Qué se pide al asignar un equipo del tipo: ver {@link TipoActivo#getCategoria()} */
+    public static final java.util.Set<String> CATEGORIAS = java.util.Set.of("COMPUTO", "MOVIL", "CONECTIVIDAD", "PERIFERICO");
+
     public static final int POR_PAGINA = 10;
 
     private static final String TABLA = "tipo_activos";
@@ -114,6 +117,11 @@ public class TipoActivoService {
             throw new ErrorDeValidacion("nombre", "El valor del campo nombre ya está en uso.");
         }
 
+        if (datos.categoria() != null && !datos.categoria().isBlank()
+                && !CATEGORIAS.contains(datos.categoria().trim().toUpperCase(java.util.Locale.ROOT))) {
+            throw new ErrorDeValidacion("categoria", "La categoría debe ser Cómputo, Móvil, Conectividad o Periférico.");
+        }
+
         if (tipos.abreviaturaEnUso(datos.abreviatura().trim(), exceptoId)) {
             throw new ErrorDeValidacion("abreviatura", "El valor del campo abreviatura ya está en uso.");
         }
@@ -124,8 +132,8 @@ public class TipoActivoService {
         tipo.setAbreviatura(datos.abreviatura().trim().toUpperCase());
         tipo.setDescripcion(datos.descripcion() == null || datos.descripcion().isBlank() ? null : datos.descripcion().trim());
         tipo.setEstado(datos.estado() == null || datos.estado());
-        if (datos.admiteLinea() != null) {
-            tipo.setAdmiteLinea(datos.admiteLinea());
+        if (datos.categoria() != null && !datos.categoria().isBlank()) {
+            tipo.setCategoria(datos.categoria().trim().toUpperCase(java.util.Locale.ROOT));
         }
     }
 

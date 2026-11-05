@@ -29,6 +29,7 @@ import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ESTADOS, EstadoEquipo, iconoDelTipo } from '../equipos/equipos.modelo';
 import { ESTADOS_ACTA, MOTIVOS_DEVOLUCION, TIPOS_ASIGNACION } from './asignaciones.modelo';
+import { numeroLegible } from '../lineas/lineas.modelo';
 
 interface DetalleAsignacion {
   id: number;
@@ -46,6 +47,9 @@ interface DetalleAsignacion {
   equipo: { id: number | null; etiqueta: string | null; tipo: string | null; fabricante: string | null; modelo: string | null; numeroSerie: string | null; estado: string | null; enPapelera: boolean };
   persona: { id: number | null; nombre: string | null; tipoDocumento: string | null; numeroDocumento: string | null; correo: string | null; empresa: string | null; sede: string | null; cargo: string | null };
   actas: { id: number; codigo: string; tipo: string; estado: string; version: number; creadaEn: string }[];
+  /** Las líneas que se entregaron con el equipo */
+  lineas: { id: number; numero: string; operador: string; plan: string; vigente: boolean }[];
+  condicionEquipo: 'NUEVO' | 'USADO' | null;
 }
 
 /** Ficha de una asignación: equipo, persona, fechas y sus actas (show de v1). */
@@ -179,8 +183,23 @@ interface DetalleAsignacion {
                 </li>
               }
             </ol>
-            @if (a.precioReposicion !== null || a.observaciones) {
+            @if (a.precioReposicion !== null || a.observaciones || a.condicionEquipo || a.lineas.length) {
               <dl class="mt-5 space-y-3 border-t pt-4 text-sm">
+                @if (a.condicionEquipo) {
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-muted-foreground">Condición del equipo</dt>
+                    <dd class="font-medium">{{ a.condicionEquipo === 'NUEVO' ? 'Nuevo' : 'Usado' }}</dd>
+                  </div>
+                }
+                @for (linea of a.lineas; track linea.id) {
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-muted-foreground">Línea</dt>
+                    <dd class="text-right">
+                      <a class="font-medium tabular-nums hover:underline" [routerLink]="['/inventario/lineas', linea.id]">{{ legible(linea.numero) }}</a>
+                      <span class="block text-xs text-muted-foreground">{{ linea.operador }} · {{ linea.plan }}{{ linea.vigente ? '' : ' · devuelta' }}</span>
+                    </dd>
+                  </div>
+                }
                 @if (a.precioReposicion !== null) {
                   <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Precio de reposición</dt>
@@ -238,6 +257,7 @@ export class AsignacionDetalle implements OnInit {
 
   protected readonly tipos = TIPOS_ASIGNACION;
   protected readonly motivos = MOTIVOS_DEVOLUCION;
+  protected readonly legible = numeroLegible;
   protected readonly estadosActa = ESTADOS_ACTA;
   protected readonly iconoDelTipo = iconoDelTipo;
   protected readonly iniciales = iniciales;

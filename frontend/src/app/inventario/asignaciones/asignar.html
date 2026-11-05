@@ -66,9 +66,24 @@
       </section>
     }
 
-    <!-- Datos -->
-    <section class="space-y-3 rounded-lg border p-4">
+    <!-- Datos (a todo el ancho cuando no hay checklist) -->
+    <section class="space-y-3 rounded-lg border p-4" [class]="esComputo() ? '' : 'lg:col-span-2'">
       <h2 class="font-semibold">Datos de la asignación</h2>
+      <div class="space-y-1.5">
+        <span class="text-sm font-medium" id="condicionEtiqueta">Condición del equipo</span>
+        <div class="grid grid-cols-2 gap-2 sm:max-w-sm" role="radiogroup" aria-labelledby="condicionEtiqueta">
+          @for (c of clavesCondicion; track c) {
+            <button type="button" role="radio" [attr.aria-checked]="condicion() === c"
+                    class="h-9 rounded-md border text-sm font-medium transition-colors"
+                    [class]="condicion() === c ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'"
+                    (click)="condicion.set(c)">{{ condiciones[c] }}</button>
+          }
+        </div>
+        @if (elegido(); as e) {
+          <p class="text-xs text-muted-foreground">{{ e.nuevo ? 'Nunca se asignó: se sugiere nuevo.' : 'Ya se asignó antes: se sugiere usado.' }} Sale en el acta.</p>
+        }
+        @if (error('condicionEquipo')) { <p class="text-sm text-destructive">{{ error('condicionEquipo') }}</p> }
+      </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label hlmLabel for="fechaAsignacion">Fecha de asignación</label>
@@ -101,14 +116,16 @@
           </div>
           @if (error('precioReposicion')) { <p class="text-sm text-destructive">{{ error('precioReposicion') }}</p> }
         </div>
-        <div class="space-y-1.5">
-          <label hlmLabel for="nombrePc">Nombre del PC</label>
-          <input hlmInput id="nombrePc" name="nombrePc" class="w-full" [(ngModel)]="nombrePc" />
-        </div>
-        <div class="space-y-1.5">
-          <label hlmLabel for="nombreUsuarioPc">Usuario del PC</label>
-          <input hlmInput id="nombreUsuarioPc" name="nombreUsuarioPc" class="w-full" [(ngModel)]="nombreUsuarioPc" />
-        </div>
+        @if (esComputo()) {
+          <div class="space-y-1.5">
+            <label hlmLabel for="nombrePc">Nombre del PC</label>
+            <input hlmInput id="nombrePc" name="nombrePc" class="w-full" [(ngModel)]="nombrePc" />
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="nombreUsuarioPc">Usuario del PC</label>
+            <input hlmInput id="nombreUsuarioPc" name="nombreUsuarioPc" class="w-full" [(ngModel)]="nombreUsuarioPc" />
+          </div>
+        }
       </div>
       <div class="space-y-1.5">
         <label hlmLabel for="observaciones">Observaciones (salen en el acta)</label>
@@ -117,7 +134,8 @@
       </div>
     </section>
 
-    <!-- Checklist -->
+    <!-- Checklist (solo cómputo) -->
+    @if (esComputo()) {
     <section class="space-y-3 rounded-lg border p-4">
       <h2 class="font-semibold">Checklist de configuración</h2>
       <p class="text-sm text-muted-foreground">Sale marcado según lo que ya se sabe del equipo. Revísalo antes de guardar.</p>
@@ -130,6 +148,7 @@
         }
       </div>
     </section>
+    }
 
     <!-- Fotos -->
     <section class="space-y-3 rounded-lg border p-4 lg:col-span-2">

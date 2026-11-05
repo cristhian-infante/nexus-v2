@@ -39,7 +39,7 @@ public class SnapshotActa {
         Map<String, Object> a = bd.queryForMap("""
                 SELECT a.id, a.equipo_id, a.persona_id, a.fecha_asignacion, a.fecha_devolucion, a.fecha_devolucion_estimada,
                        a.tipo_asignacion, a.motivo_asignacion, a.observaciones, a.precio_reposicion::text AS precio_reposicion,
-                       a.moneda_reposicion
+                       a.moneda_reposicion, a.condicion_equipo
                   FROM asignaciones a WHERE a.id = ?
                 """, asignacionId);
 
@@ -69,6 +69,10 @@ public class SnapshotActa {
         Object accesos = e.get("accesos_remotos");
         equipo.put("accesos_remotos", accesos == null ? List.of() : json.readValue(accesos.toString(), Object.class));
         equipo.put("notas_condicion", e.get("notas_condicion"));
+        // Nuevo o usado (el campo "Estado" del acta); las asignaciones anteriores no lo guardan y el acta dice USADO
+        if (a.get("condicion_equipo") != null) {
+            equipo.put("estado", a.get("condicion_equipo"));
+        }
         // Las líneas que se entregaron con el equipo (solo si hay: las actas sin línea quedan como en v1)
         var lineas = bd.queryForList("""
                 SELECT l.numero, l.iccid, o.nombre AS operador, p.nombre AS plan

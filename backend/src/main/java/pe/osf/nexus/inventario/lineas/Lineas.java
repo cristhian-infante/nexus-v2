@@ -283,10 +283,10 @@ public class Lineas {
         }
         if (!elegidas.isEmpty()) {
             Boolean admite = bd.queryForObject("""
-                    SELECT COALESCE(t.admite_linea, false) FROM equipos e LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id WHERE e.id = :equipo
+                    SELECT COALESCE(t.categoria IN ('MOVIL', 'CONECTIVIDAD'), false) FROM equipos e LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id WHERE e.id = :equipo
                     """, new MapSqlParameterSource("equipo", equipoId), Boolean.class);
             if (!Boolean.TRUE.equals(admite)) {
-                throw new ErrorDeValidacion("lineas", "Este tipo de equipo no lleva línea (márcalo en Tipos de activo si debería).");
+                throw new ErrorDeValidacion("lineas", "Este tipo de equipo no lleva línea (su tipo de activo no es Móvil ni Conectividad).");
             }
         }
 
@@ -519,13 +519,13 @@ public class Lineas {
         }
         if (datos.equipoId() != null) {
             var equipo = bd.query("""
-                    SELECT COALESCE(t.admite_linea, false),
+                    SELECT COALESCE(t.categoria IN ('MOVIL', 'CONECTIVIDAD'), false),
                            (SELECT COUNT(*) FROM lineas l WHERE l.equipo_id = e.id AND l.deleted_at IS NULL AND l.id <> COALESCE(CAST(:linea AS bigint), -1))
                       FROM equipos e LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id WHERE e.id = :id AND e.deleted_at IS NULL
                     """, new MapSqlParameterSource("id", datos.equipoId()).addValue("linea", id), (r, n) -> new Object[] {r.getBoolean(1), r.getLong(2)})
                     .stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("equipoId", "El equipo no existe."));
             if (!(Boolean) equipo[0]) {
-                throw new ErrorDeValidacion("equipoId", "Ese tipo de equipo no lleva línea (márcalo en Tipos de activo si debería).");
+                throw new ErrorDeValidacion("equipoId", "Ese tipo de equipo no lleva línea (su tipo de activo no es Móvil ni Conectividad).");
             }
             if ((Long) equipo[1] >= MAXIMO_POR_EQUIPO) {
                 throw new ErrorDeValidacion("equipoId", "El equipo ya lleva " + MAXIMO_POR_EQUIPO + " líneas.");

@@ -39,6 +39,7 @@
           <tr hlmTr>
             <th hlmTh nxOrden="abreviatura" [listado]="listado">Abreviatura</th>
             <th hlmTh nxOrden="nombre" [listado]="listado">Nombre</th>
+            <th hlmTh>Categoría</th>
             <th hlmTh nxOrden="descripcion" [listado]="listado">Descripción</th>
             <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
             <th hlmTh nxOrden="actualizado" [listado]="listado">Actualizado</th>
@@ -50,6 +51,7 @@
             <tr hlmTr>
               <td hlmTd class="font-mono font-semibold">{{ tipo.abreviatura }}</td>
               <td hlmTd class="font-medium">{{ tipo.nombre }}</td>
+              <td hlmTd>{{ categorias[tipo.categoria].nombre }}</td>
               <td hlmTd class="max-w-xs truncate text-muted-foreground">{{ tipo.descripcion ?? '—' }}</td>
               <td hlmTd>
                 <span hlmBadge [variant]="tipo.estado ? 'default' : 'secondary'">{{ tipo.estado ? 'Activo' : 'Inactivo' }}</span>
@@ -119,13 +121,22 @@
         <textarea hlmTextarea id="descripcion" name="descripcion" class="w-full" rows="3" [(ngModel)]="descripcion"></textarea>
       </div>
 
-      <label class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
-        <input type="checkbox" class="mt-0.5 accent-primary" name="admiteLinea" [checked]="admiteLinea()" (change)="admiteLinea.set($any($event.target).checked)" />
-        <span>
-          Lleva línea móvil
-          <span class="block text-xs text-muted-foreground">Celulares, tablets, módems: al asignarlos se ofrece una línea.</span>
-        </span>
-      </label>
+      <div class="space-y-1.5">
+        <span class="text-sm font-medium" id="categoriaEtiqueta">Categoría</span>
+        <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="categoriaEtiqueta">
+          @for (clave of clavesCategoria; track clave) {
+            <button type="button" role="radio" [attr.aria-checked]="categoria() === clave" (click)="categoria.set(clave)"
+                    class="rounded-md border px-3 py-2 text-left text-sm transition-colors"
+                    [class]="categoria() === clave ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-muted'">
+              <span class="block font-medium">{{ categorias[clave].nombre }}</span>
+              <span class="block text-xs text-muted-foreground">{{ categorias[clave].detalle }}</span>
+            </button>
+          }
+        </div>
+        @if (error('categoria')) {
+          <p class="text-sm text-destructive">{{ error('categoria') }}</p>
+        }
+      </div>
 
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>

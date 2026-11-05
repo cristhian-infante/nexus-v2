@@ -23,9 +23,25 @@ export interface EquipoAsignable {
   nombrePc: string | null;
   nombreUsuarioPc: string | null;
   checklistSugerido: Checklist;
-  /** Lleva chip (celular, tablet, módem): se ofrece una línea */
+  /** La de su tipo de activo: decide qué se pide al asignarlo */
+  categoria: CategoriaActivo;
+  /** Móvil o conectividad: se ofrece una línea */
   admiteLinea: boolean;
+  /** Nunca se asignó: se sugiere entregarlo como nuevo */
+  nuevo: boolean;
 }
+
+/** Qué se pide al asignar un equipo del tipo (nombre del PC y checklist en cómputo; línea en móvil y conectividad) */
+export type CategoriaActivo = 'COMPUTO' | 'MOVIL' | 'CONECTIVIDAD' | 'PERIFERICO';
+
+export const CATEGORIAS_ACTIVO: Record<CategoriaActivo, { nombre: string; detalle: string }> = {
+  COMPUTO: { nombre: 'Cómputo', detalle: 'Laptop, PC, servidor: nombre y usuario del PC y checklist de configuración' },
+  MOVIL: { nombre: 'Móvil', detalle: 'Celular, tablet: se le asigna una línea' },
+  CONECTIVIDAD: { nombre: 'Conectividad', detalle: 'Módem: se le asigna una línea' },
+  PERIFERICO: { nombre: 'Periférico', detalle: 'Monitor, impresora, accesorio: solo los datos de la asignación' },
+};
+
+export const CONDICIONES_EQUIPO: Record<'NUEVO' | 'USADO', string> = { NUEVO: 'Nuevo', USADO: 'Usado' };
 
 export type Checklist = Record<'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus', boolean>;
 

@@ -222,7 +222,8 @@ final class CamposAuditados {
             Map.entry("fecha_activacion", "Fecha de activación"),
             Map.entry("cargo_fijo", "Cargo fijo"),
             Map.entry("cargo_con_descuento", "Cargo con descuento"),
-            Map.entry("admite_linea", "Lleva línea"),
+            Map.entry("categoria", "Categoría"),
+            Map.entry("condicion_equipo", "Condición del equipo"),
             Map.entry("forzada", "Forzada"),
             Map.entry("motivo_forzada", "Motivo de forzarla"));
 
@@ -283,7 +284,7 @@ final class CamposAuditados {
             Map.entry("lineas", "SELECT id, numero FROM lineas WHERE id IN (:ids)"));
 
     /** Columnas con valores de un enum en MAYÚSCULAS ("EN_MANTENIMIENTO" → "En mantenimiento") */
-    private static final Set<String> ENUMS = Set.of("estado", "estado_aprobacion", "tipo_asignacion", "motivo_asignacion", "motivo_devolucion",
+    private static final Set<String> ENUMS = Set.of("estado", "estado_aprobacion", "categoria", "condicion_equipo", "tipo_asignacion", "motivo_asignacion", "motivo_devolucion",
             "estado_fisico_equipo", "causa_averia", "tipo_compra", "tipo_documento", "tipo_licencia");
 
     private static final Pattern FECHA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");

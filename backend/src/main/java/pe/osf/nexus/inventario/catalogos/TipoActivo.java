@@ -34,7 +34,10 @@ public class TipoActivo extends EntidadConPapelera {
     @Column(nullable = false)
     private boolean estado = true;
 
-    /** Lleva chip (Smartphone, Tableta, Módem): al asignarlo se ofrece una línea */
-    @Column(name = "admite_linea", nullable = false)
-    private boolean admiteLinea;
+    /**
+     * COMPUTO, MOVIL, CONECTIVIDAD o PERIFERICO: decide qué se pide al asignarlo (nombre del PC y checklist en
+     * cómputo; línea en móvil y conectividad)
+     */
+    @Column(nullable = false, length = 20)
+    private String categoria = "COMPUTO";
 }

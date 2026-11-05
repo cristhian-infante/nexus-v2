@@ -49,9 +49,13 @@ public class AsignacionController {
     private final JdbcTemplate bd;
 
     /** Equipo que se puede asignar, con el checklist sugerido para el acta (checklistInicial de v1). */
-    /** {@code admiteLinea}: lleva chip (celular, tablet, módem): al asignarlo se ofrece una línea */
+    /**
+     * {@code categoria}: la de su tipo de activo (COMPUTO, MOVIL, CONECTIVIDAD, PERIFERICO), decide qué se pide al asignarlo;
+     * {@code admiteLinea}: móvil o conectividad, se ofrece una línea; {@code nuevo}: nunca se asignó (se sugiere "Nuevo")
+     */
     public record EquipoAsignable(long id, String etiqueta, String descripcion, String estado, Long tipoActivoId, String nombrePc,
-                                  String nombreUsuarioPc, Map<String, Boolean> checklistSugerido, boolean admiteLinea) {
+                                  String nombreUsuarioPc, Map<String, Boolean> checklistSugerido, String categoria, boolean admiteLinea,
+                                  boolean nuevo) {
     }
 
     @GetMapping
@@ -79,7 +83,8 @@ public class AsignacionController {
     public List<EquipoAsignable> equiposAsignables() {
         return bd.query("""
                 SELECT e.id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS descripcion, t.nombre AS tipo, e.estado,
-                       e.tipo_activo_id, e.nombre_pc, e.nombre_usuario_pc, e.vpn, COALESCE(t.admite_linea, false) AS admite_linea,
+                       e.tipo_activo_id, e.nombre_pc, e.nombre_usuario_pc, e.vpn, COALESCE(t.categoria, 'COMPUTO') AS categoria,
+                       NOT EXISTS (SELECT 1 FROM asignaciones p WHERE p.equipo_id = e.id) AS nuevo,
                        EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
                                 WHERE es.equipo_id = e.id AND es.deleted_at IS NULL
                                   AND CONCAT(s.nombre, ' ', s.nombre_mostrar) ILIKE '%office%') AS office,
@@ -108,7 +113,7 @@ public class AsignacionController {
             return new EquipoAsignable(r.getLong("id"), r.getString("etiqueta"),
                     descripcion == null ? tipo : tipo == null ? descripcion : descripcion + " (" + tipo + ")", r.getString("estado"),
                     r.getObject("tipo_activo_id", Long.class), r.getString("nombre_pc"), r.getString("nombre_usuario_pc"), checklist,
-                    r.getBoolean("admite_linea"));
+                    r.getString("categoria"), List.of("MOVIL", "CONECTIVIDAD").contains(r.getString("categoria")), r.getBoolean("nuevo"));
         });
     }
 
