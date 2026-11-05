@@ -19,14 +19,15 @@ public final class TipoActivoDtos {
             @Size(max = 10, message = "El campo abreviatura no debe ser mayor que 10 caracteres.")
             String abreviatura,
             String descripcion,
-            Boolean estado) {
+            Boolean estado,
+            Boolean admiteLinea) {
     }
 
-    public record Fila(Long id, String nombre, String abreviatura, String descripcion, boolean estado,
+    public record Fila(Long id, String nombre, String abreviatura, String descripcion, boolean estado, boolean admiteLinea,
                        LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
 
         static Fila de(TipoActivo tipo) {
-            return new Fila(tipo.getId(), tipo.getNombre(), tipo.getAbreviatura(), tipo.getDescripcion(), tipo.isEstado(),
+            return new Fila(tipo.getId(), tipo.getNombre(), tipo.getAbreviatura(), tipo.getDescripcion(), tipo.isEstado(), tipo.isAdmiteLinea(),
                     tipo.getCreadoEn(), tipo.getActualizadoEn());
         }
     }

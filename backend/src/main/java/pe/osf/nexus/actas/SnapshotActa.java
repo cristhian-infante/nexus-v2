@@ -69,6 +69,19 @@ public class SnapshotActa {
         Object accesos = e.get("accesos_remotos");
         equipo.put("accesos_remotos", accesos == null ? List.of() : json.readValue(accesos.toString(), Object.class));
         equipo.put("notas_condicion", e.get("notas_condicion"));
+        // Las líneas que se entregaron con el equipo (solo si hay: las actas sin línea quedan como en v1)
+        var lineas = bd.queryForList("""
+                SELECT l.numero, l.iccid, o.nombre AS operador, p.nombre AS plan
+                  FROM asignaciones_lineas al
+                  JOIN lineas l ON l.id = al.linea_id
+                  JOIN planes_linea p ON p.id = l.plan_id
+                  JOIN operadores o ON o.id = p.operador_id
+                 WHERE al.asignacion_id = ? AND al.deleted_at IS NULL
+                 ORDER BY al.id
+                """, asignacionId);
+        if (!lineas.isEmpty()) {
+            equipo.put("lineas", lineas);
+        }
 
         var filasPersona = bd.queryForList("""
                 SELECT p.id, p.tipo_documento, p.numero_documento, p.nombres, p.apellidos, p.correo, c.nombre AS cargo,

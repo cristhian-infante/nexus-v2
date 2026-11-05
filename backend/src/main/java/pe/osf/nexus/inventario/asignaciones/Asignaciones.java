@@ -21,6 +21,7 @@ import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 import pe.osf.nexus.inventario.evidencias.Evidencias;
 import pe.osf.nexus.inventario.evidencias.Evidencias.FotoDeActa;
+import pe.osf.nexus.inventario.lineas.Lineas;
 
 /**
  * Asignar y devolver equipos (AsignacionService de v1), cada uno con su acta automática. Además de
@@ -44,16 +45,17 @@ public class Asignaciones {
     private final Evidencias evidencias;
     private final EstadoDelEquipo estados;
     private final Archivos archivos;
+    private final Lineas lineas;
 
     public record DatosAsignacion(Long equipoId, Long personaId, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
                                   String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
                                   String monedaReposicion, String observaciones, Map<String, Boolean> checklist,
-                                  Boolean confirmarDobleAsignacion) {
+                                  Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas) {
     }
 
     public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
                                         BigDecimal costoReparacion, String monedaReparacion, String estadoFisico, List<String> accesorios,
-                                        String notas) {
+                                        String notas, Boolean devolverLineas) {
     }
 
     /** La asignación vigente de la persona con un equipo del mismo tipo (aviso que se puede saltar). */
@@ -152,6 +154,7 @@ public class Asignaciones {
                 """, vacioANulo(datos.nombrePc()), vacioANulo(datos.nombreUsuarioPc()), persona[2], usuario, datos.equipoId());
         estados.cambiar(datos.equipoId(), "ASIGNADO", "Asignado a " + persona[4]);
 
+        lineas.asignarConEquipo(asignacionId, datos.equipoId(), datos.personaId(), datos.fechaAsignacion(), datos.lineas());
         String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1]);
         long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones);
         evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
@@ -283,13 +286,15 @@ public class Asignaciones {
 
         Long usuario = UsuarioActual.id();
         String notas = vacioANulo(datos.notas());
+        LocalDateTime fechaDevolucion = (datos.fechaDevolucion() == null ? LocalDateTime.now() : datos.fechaDevolucion()).withNano(0);
         bd.update("""
                 UPDATE asignaciones SET fecha_devolucion = ?, motivo_devolucion = ?, observaciones = COALESCE(?, observaciones),
                        recibido_por = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
-                """, (datos.fechaDevolucion() == null ? LocalDateTime.now() : datos.fechaDevolucion()).withNano(0),
+                """, fechaDevolucion,
                 motivo == null ? "Devolución de equipo" : motivo, notas, usuario, usuario, asignacionId);
 
+        lineas.devolverConEquipo(asignacionId, !Boolean.FALSE.equals(datos.devolverLineas()), fechaDevolucion);
         long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), causa,
                 cobra ? datos.costoReparacion() : null, monedaReparacion), notas);
         evidencias.guardarDeActa((Long) asignacion[1], (String) asignacion[2], asignacionId, actaId, "DEVOLUCION", fotos);

@@ -35,6 +35,11 @@ final class CamposAuditados {
         tablas.put("tipo_activos", "Tipo de activo");
         tablas.put("empresas", "Empresa");
         tablas.put("sedes", "Sede");
+        tablas.put("lineas", "Línea");
+        tablas.put("asignaciones_lineas", "Asignación de línea");
+        tablas.put("operadores", "Operador");
+        tablas.put("planes_linea", "Plan de línea");
+        tablas.put("contratos_linea", "Contrato de líneas");
         tablas.put("software", "Software");
         tablas.put("licencias", "Licencia");
         tablas.put("compras", "Compra o alquiler");
@@ -206,7 +211,20 @@ final class CamposAuditados {
             Map.entry("cargo", "Cargo"),
             Map.entry("email_contacto", "Correo de contacto"),
             Map.entry("notas", "Notas"),
-            Map.entry("activo", "Activa"));
+            Map.entry("activo", "Activa"),
+            Map.entry("lineas.numero", "Número"),
+            Map.entry("plan_id", "Plan"),
+            Map.entry("contrato_id", "Contrato"),
+            Map.entry("operador_id", "Operador"),
+            Map.entry("linea_id", "Línea"),
+            Map.entry("aplica_descuento", "Aplica descuento"),
+            Map.entry("iccid", "Chip (ICCID)"),
+            Map.entry("fecha_activacion", "Fecha de activación"),
+            Map.entry("cargo_fijo", "Cargo fijo"),
+            Map.entry("cargo_con_descuento", "Cargo con descuento"),
+            Map.entry("admite_linea", "Lleva línea"),
+            Map.entry("forzada", "Forzada"),
+            Map.entry("motivo_forzada", "Motivo de forzarla"));
 
     /** Columna → catálogo al que apunta su id (para mostrar el nombre en vez del número) */
     static final Map<String, String> REFERENCIAS = Map.ofEntries(
@@ -230,7 +248,11 @@ final class CamposAuditados {
             Map.entry("rechazado_por", "users"),
             Map.entry("aprobado_por", "users"),
             Map.entry("verificado_por", "users"),
-            Map.entry("user_id", "users"));
+            Map.entry("user_id", "users"),
+            Map.entry("plan_id", "planes_linea"),
+            Map.entry("contrato_id", "contratos_linea"),
+            Map.entry("operador_id", "operadores"),
+            Map.entry("linea_id", "lineas"));
 
     /** Catálogo → consulta de su nombre (columnas id y nombre; :ids es la lista de ids) */
     static final Map<String, String> NOMBRES = Map.ofEntries(
@@ -254,7 +276,11 @@ final class CamposAuditados {
                      WHERE a.id IN (:ids)"""),
             Map.entry("actas", "SELECT id, codigo_documento FROM actas WHERE id IN (:ids)"),
             Map.entry("solicitudes", "SELECT id, 'RQ-' || LPAD(numero::text, 5, '0') FROM solicitudes WHERE id IN (:ids)"),
-            Map.entry("users", "SELECT id, name FROM users WHERE id IN (:ids)"));
+            Map.entry("users", "SELECT id, name FROM users WHERE id IN (:ids)"),
+            Map.entry("operadores", "SELECT id, nombre FROM operadores WHERE id IN (:ids)"),
+            Map.entry("planes_linea", "SELECT id, nombre FROM planes_linea WHERE id IN (:ids)"),
+            Map.entry("contratos_linea", "SELECT id, codigo FROM contratos_linea WHERE id IN (:ids)"),
+            Map.entry("lineas", "SELECT id, numero FROM lineas WHERE id IN (:ids)"));
 
     /** Columnas con valores de un enum en MAYÚSCULAS ("EN_MANTENIMIENTO" → "En mantenimiento") */
     private static final Set<String> ENUMS = Set.of("estado", "estado_aprobacion", "tipo_asignacion", "motivo_asignacion", "motivo_devolucion",

@@ -124,6 +124,9 @@ public class TipoActivoService {
         tipo.setAbreviatura(datos.abreviatura().trim().toUpperCase());
         tipo.setDescripcion(datos.descripcion() == null || datos.descripcion().isBlank() ? null : datos.descripcion().trim());
         tipo.setEstado(datos.estado() == null || datos.estado());
+        if (datos.admiteLinea() != null) {
+            tipo.setAdmiteLinea(datos.admiteLinea());
+        }
     }
 
     private static String limpiar(String busqueda) {

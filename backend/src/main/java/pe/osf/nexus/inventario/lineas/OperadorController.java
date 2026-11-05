@@ -1,0 +1,143 @@
+package pe.osf.nexus.inventario.lineas;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.UsuarioActual;
+
+/**
+ * Operadores de telefonía (ENTEL, CLARO…). No se borran (sus planes y líneas los usan): se desactivan y dejan de
+ * ofrecerse al registrar planes, contratos y líneas.
+ */
+@RestController
+@RequestMapping("/api/inventario/operadores")
+@RequiredArgsConstructor
+public class OperadorController {
+
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "o.nombre",
+            "planes", "planes",
+            "lineas", "lineas",
+            "estado", "o.estado",
+            "actualizado", "o.updated_at");
+
+    private final NamedParameterJdbcTemplate bd;
+
+    public record Datos(
+            @NotBlank(message = "El campo nombre es obligatorio.")
+            @Size(max = 100, message = "El campo nombre no debe ser mayor que 100 caracteres.")
+            String nombre,
+            @Pattern(regexp = "^$|^\\d{11}$", message = "El RUC tiene 11 dígitos.")
+            String ruc) {
+    }
+
+    public record Fila(long id, String nombre, String ruc, boolean estado, long planes, long lineas, LocalDateTime actualizadoEn) {
+    }
+
+    public record Opcion(long id, String nombre) {
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('inventario.operadores.ver')")
+    public Pagina<Fila> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
+                               @RequestParam(required = false) String orden) {
+        var parametros = new MapSqlParameterSource("busqueda", Paginado.busqueda(busqueda));
+
+        return Paginado.pagina(bd, """
+                        SELECT o.*,
+                               (SELECT COUNT(*) FROM planes_linea p WHERE p.operador_id = o.id AND p.deleted_at IS NULL) AS planes,
+                               (SELECT COUNT(*) FROM lineas l JOIN planes_linea p ON p.id = l.plan_id
+                                 WHERE p.operador_id = o.id AND l.deleted_at IS NULL AND l.estado <> 'BAJA') AS lineas""",
+                "FROM operadores o WHERE o.deleted_at IS NULL AND (o.nombre ILIKE :busqueda OR COALESCE(o.ruc, '') ILIKE :busqueda)",
+                Orden.sql(orden, ORDEN, "o.nombre, o.id"), parametros, pagina,
+                (r, n) -> new Fila(r.getLong("id"), r.getString("nombre"), r.getString("ruc"), r.getBoolean("estado"), r.getLong("planes"),
+                        r.getLong("lineas"), Paginado.fechaHora(r, "updated_at")));
+    }
+
+    /** Los activos, para los formularios */
+    @GetMapping("/activos")
+    public List<Opcion> activos() {
+        return bd.query("SELECT id, nombre FROM operadores WHERE deleted_at IS NULL AND estado ORDER BY nombre",
+                (r, n) -> new Opcion(r.getLong("id"), r.getString("nombre")));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventario.operadores.crear')")
+    @Transactional
+    public Map<String, Long> crear(@Valid @RequestBody Datos datos) {
+        long id = bd.queryForObject("""
+                INSERT INTO operadores (nombre, ruc, estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (:nombre, :ruc, true, :usuario, :usuario, date_trunc('second', now()), date_trunc('second', now()))
+                RETURNING id
+                """, parametros(datos, null), Long.class);
+
+        return Map.of("id", id);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('inventario.operadores.editar')")
+    @Transactional
+    public void actualizar(@PathVariable long id, @Valid @RequestBody Datos datos) {
+        existe(id);
+        bd.update("""
+                UPDATE operadores SET nombre = :nombre, ruc = :ruc, actualizado_por = :usuario, updated_at = date_trunc('second', now())
+                 WHERE id = :id
+                """, parametros(datos, id));
+    }
+
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasAuthority('inventario.operadores.cambiar-estado')")
+    @Transactional
+    public void cambiarEstado(@PathVariable long id) {
+        existe(id);
+        bd.update("UPDATE operadores SET estado = NOT estado, actualizado_por = :usuario, updated_at = date_trunc('second', now()) WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
+    }
+
+    private MapSqlParameterSource parametros(Datos datos, Long id) {
+        var parametros = new MapSqlParameterSource("nombre", Paginado.limpio(datos.nombre()).toUpperCase(java.util.Locale.ROOT))
+                .addValue("ruc", Paginado.limpio(datos.ruc()))
+                .addValue("usuario", UsuarioActual.id())
+                .addValue("id", id == null ? -1L : id);
+        Boolean repetido = bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM operadores WHERE deleted_at IS NULL AND id <> :id AND LOWER(nombre) = LOWER(:nombre))", parametros, Boolean.class);
+        if (Boolean.TRUE.equals(repetido)) {
+            throw new ErrorDeValidacion("nombre", "Ya hay un operador con ese nombre.");
+        }
+
+        return parametros;
+    }
+
+    private void existe(long id) {
+        Boolean hay = bd.queryForObject("SELECT EXISTS (SELECT 1 FROM operadores WHERE id = :id AND deleted_at IS NULL)",
+                new MapSqlParameterSource("id", id), Boolean.class);
+        if (!Boolean.TRUE.equals(hay)) {
+            throw new NoEncontrado("El operador no existe.");
+        }
+    }
+}

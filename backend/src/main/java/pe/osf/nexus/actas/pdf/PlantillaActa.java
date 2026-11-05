@@ -181,6 +181,14 @@ final class PlantillaActa {
         return html.append("</body></html>").toString();
     }
 
+    /** Las líneas que se entregaron con el equipo (snapshot equipo.lineas); vacío en las actas sin línea */
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> lineas(Map<String, Object> equipo) {
+        return equipo.get("lineas") instanceof List<?> lista
+                ? lista.stream().filter(Map.class::isInstance).map(x -> (Map<String, Object>) x).toList()
+                : List.of();
+    }
+
     // ── Entrega y devolución (OSFC-TI-FT-04 + constancia OSFC-TI-FT-05) ───────────
 
     private void entregaODevolucion() {
@@ -200,8 +208,10 @@ final class PlantillaActa {
         filas.put("Serie:", valor(eq, "numero_serie", ""));
         filas.put("Capacidad:", "");
         filas.put("Estado:", valor(eq, "estado", "USADO"));
-        filas.put("Número:", "");
-        filas.put("IMEI SIM CARD:", "");
+        List<Map<String, Object>> lineas = lineas(eq);
+        filas.put("Número:", String.join(" / ", lineas.stream().map(l -> valor(l, "numero", "") + (vacio(l.get("operador")) ? ""
+                : " (" + valor(l, "operador", "") + ")")).toList()));
+        filas.put("IMEI SIM CARD:", String.join(" / ", lineas.stream().map(l -> valor(l, "iccid", "")).filter(x -> !x.isEmpty()).toList()));
         filas.put("IMEI teléfono:", "");
         filas.put("Procesador:", valor(eq, "cpu", ""));
         filas.put("Memoria RAM Y HDD:", memoria);

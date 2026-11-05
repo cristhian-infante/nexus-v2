@@ -33,4 +33,8 @@ public class TipoActivo extends EntidadConPapelera {
     /** Activo o inactivo: los inactivos no se ofrecen al registrar equipos */
     @Column(nullable = false)
     private boolean estado = true;
+
+    /** Lleva chip (Smartphone, Tableta, Módem): al asignarlo se ofrece una línea */
+    @Column(name = "admite_linea", nullable = false)
+    private boolean admiteLinea;
 }

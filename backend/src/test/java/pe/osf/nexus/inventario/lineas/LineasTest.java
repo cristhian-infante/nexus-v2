@@ -1,0 +1,192 @@
+package pe.osf.nexus.inventario.lineas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Operadores, planes y contratos; registrar líneas y asignarlas con el celular (forzando si la tiene otra persona). */
+class LineasTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/lineas";
+
+    String ti;
+    String tiQueFuerza;
+    long empresa;
+    long celular;
+    long celular2;
+    long laptop;
+    long ana;
+    long beto;
+    long entel;
+    long plan;
+
+    @BeforeEach
+    void datos() throws Exception {
+        empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, admite_linea) VALUES ('Smartphone', 'TLF', true) RETURNING id", Long.class);
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFTLF0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
+        celular2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFTLF0002', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
+        laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?) RETURNING id",
+                Long.class, empresa);
+        beto = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id) VALUES ('Beto', 'Paz', '11223344', 'DNI', ?) RETURNING id",
+                Long.class, empresa);
+
+        String permisos = "inventario.operadores.ver,inventario.operadores.crear,inventario.planes-linea.ver,inventario.planes-linea.crear,"
+                + "inventario.contratos-linea.crear,inventario.lineas.ver,inventario.lineas.crear,inventario.lineas.editar,inventario.lineas.cambiar-estado,"
+                + "inventario.lineas.asignar,inventario.lineas.devolver,inventario.asignaciones.asignar,inventario.asignaciones.devolver";
+        ti = usuarioCon(permisos.split(","));
+        tiQueFuerza = usuarioCon((permisos + ",inventario.lineas.forzar").split(","));
+
+        entel = crear("/api/inventario/operadores", "{\"nombre\":\"Entel\"}");
+        plan = crear("/api/inventario/planes-linea", "{\"operadorId\":%d,\"nombre\":\"Max Negocios + 49.90\",\"cargoFijo\":49.90,\"cargoConDescuento\":24.95}"
+                .formatted(entel));
+    }
+
+    private long crear(String ruta, String json) throws Exception {
+        String respuesta = mvc.perform(post(ruta).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+        return Long.parseLong(respuesta.replaceAll("\\D", ""));
+    }
+
+    private ResultActions enviar(String ruta, String json, String token) throws Exception {
+        return mvc.perform(post(ruta).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private long linea(String numero, String extra) throws Exception {
+        return crear(API, "{\"numero\":\"%s\",\"planId\":%d,\"empresaId\":%d%s}".formatted(numero, plan, empresa, extra));
+    }
+
+    private long otroCelular() {
+        return bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, tipo_activo_id)
+                SELECT 'OSFTLF' || LPAD(CAST(COUNT(*) + 10 AS text), 4, '0'), 'DISPONIBLE', (SELECT id FROM tipo_activos WHERE abreviatura = 'TLF') FROM equipos
+                RETURNING id
+                """, Long.class);
+    }
+
+    private ResultActions asignarEquipo(long equipo, long persona, String lineas, String token) throws Exception {
+        return mvc.perform(multipart("/api/inventario/asignaciones").file(new MockMultipartFile("datos", "", "application/json",
+                ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-11-05T09:00:00\",\"confirmarDobleAsignacion\":true,\"lineas\":%s}")
+                        .formatted(equipo, persona, lineas).getBytes(StandardCharsets.UTF_8))).header("Authorization", token));
+    }
+
+    @Test
+    void losPlanesNoSeRepitenConOtraEscrituraYElDescuentoNoSuperaAlCargoFijo() throws Exception {
+        // El mismo nombre con espacios de más (o invisibles, como los de la lista de Microsoft) es el mismo plan
+        enviar("/api/inventario/planes-linea", "{\"operadorId\":%d,\"nombre\":\"\\u00a0Max  Negocios + 49.90 \",\"cargoFijo\":49.90}".formatted(entel), ti)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Ese operador ya tiene un plan con ese nombre."));
+        enviar("/api/inventario/planes-linea", "{\"operadorId\":%d,\"nombre\":\"Empresa Plus\",\"cargoFijo\":35.90,\"cargoConDescuento\":40}".formatted(entel), ti)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.cargoConDescuento[0]").value("El cargo con descuento no puede ser mayor que el cargo fijo."));
+        enviar("/api/inventario/operadores", "{\"nombre\":\"entel\"}", ti)
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Ya hay un operador con ese nombre."));
+    }
+
+    @Test
+    void laLineaPagaElCargoDeSuPlanYElContratoDebeSerDeSuOperador() throws Exception {
+        linea("987 654 321", ",\"aplicaDescuento\":true");
+        linea("987654322", "");
+        mvc.perform(get(API).param("orden", "numero").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].numero").value("987654321"))
+                .andExpect(jsonPath("$.datos[0].operador").value("ENTEL"))
+                .andExpect(jsonPath("$.datos[0].cargo").value(24.95))
+                .andExpect(jsonPath("$.datos[1].cargo").value(49.90));
+
+        enviar(API, "{\"numero\":\"987654321\",\"planId\":%d,\"empresaId\":%d}".formatted(plan, empresa), ti)
+                .andExpect(jsonPath("$.errors.numero[0]").value("Ya hay una línea con ese número."));
+        long claro = crear("/api/inventario/operadores", "{\"nombre\":\"Claro\"}");
+        long contratoClaro = crear("/api/inventario/contratos-linea", "{\"operadorId\":%d,\"codigo\":\"C-1\",\"fechaFin\":\"2027-04-21\"}".formatted(claro));
+        enviar(API, "{\"numero\":\"987654323\",\"planId\":%d,\"empresaId\":%d,\"contratoId\":%d}".formatted(plan, empresa, contratoClaro), ti)
+                .andExpect(jsonPath("$.errors.contratoId[0]").value("El contrato es de otro operador que el plan."));
+        long sinDescuento = crear("/api/inventario/planes-linea", "{\"operadorId\":%d,\"nombre\":\"Empresa Plus 2.0\",\"cargoFijo\":35.90}".formatted(entel));
+        enviar(API, "{\"numero\":\"987654324\",\"planId\":%d,\"empresaId\":%d,\"aplicaDescuento\":true}".formatted(sinDescuento, empresa), ti)
+                .andExpect(jsonPath("$.errors.aplicaDescuento[0]").value("El plan no tiene cargo con descuento."));
+        // Una laptop no lleva chip
+        enviar(API, "{\"numero\":\"987654325\",\"planId\":%d,\"empresaId\":%d,\"equipoId\":%d}".formatted(plan, empresa, laptop), ti)
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("Ese tipo de equipo no lleva línea (márcalo en Tipos de activo si debería)."));
+    }
+
+    @Test
+    void alAsignarElCelularSuLineaVaConElYSaleEnElActa() throws Exception {
+        long enOtroCelular = linea("987654321", ",\"equipoId\":%d,\"iccid\":\"8951101130118430395F\"".formatted(celular2));
+        mvc.perform(get(API + "/para-asignar").param("numero", "9876").param("equipoId", String.valueOf(celular)).header("Authorization", ti))
+                .andExpect(jsonPath("$[0].situacion").value("EN_OTRO_EQUIPO"))
+                .andExpect(jsonPath("$[0].equipo").value("OSFTLF0002"));
+
+        long asignacion = Long.parseLong(asignarEquipo(celular, ana, "[{\"lineaId\":%d}]".formatted(enOtroCelular), ti)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll(".*\"asignacionId\":(\\d+).*", "$1"));
+
+        // El chip pasó al celular que se entregó y la línea quedó con Ana, en el acta de entrega
+        assertThat(bd.queryForMap("SELECT estado, equipo_id FROM lineas WHERE id = ?", enOtroCelular))
+                .containsEntry("estado", "ASIGNADA").containsEntry("equipo_id", celular);
+        assertThat(bd.queryForObject("SELECT persona_id FROM asignaciones_lineas WHERE linea_id = ? AND asignacion_id = ?", Long.class, enOtroCelular, asignacion))
+                .isEqualTo(ana);
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'equipo'->'lineas'->0->>'numero' FROM actas WHERE asignacion_id = ?", String.class, asignacion))
+                .isEqualTo("987654321");
+        // ASIGNADA no se pone ni se quita a mano
+        mvc.perform(patch(API + "/" + enOtroCelular + "/estado").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"DISPONIBLE\"}"))
+                .andExpect(jsonPath("$.errors.estado[0]").value("La línea está asignada: primero devuélvela."));
+
+        // Al devolver el celular la línea vuelve, disponible y en el equipo
+        mvc.perform(multipart("/api/inventario/asignaciones/" + asignacion + "/devolver").file(new MockMultipartFile("datos", "", "application/json",
+                        "{\"motivoDevolucion\":\"CESE\"}".getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForMap("SELECT estado, equipo_id FROM lineas WHERE id = ?", enOtroCelular))
+                .containsEntry("estado", "DISPONIBLE").containsEntry("equipo_id", celular);
+    }
+
+    @Test
+    void quienCambiaDeCelularPuedeQuedarseConSuNumero() throws Exception {
+        long numero = linea("987654321", "");
+        long asignacion = Long.parseLong(asignarEquipo(celular, ana, "[{\"lineaId\":%d}]".formatted(numero), ti)
+                .andReturn().getResponse().getContentAsString().replaceAll(".*\"asignacionId\":(\\d+).*", "$1"));
+        mvc.perform(multipart("/api/inventario/asignaciones/" + asignacion + "/devolver").file(new MockMultipartFile("datos", "", "application/json",
+                        "{\"motivoDevolucion\":\"ACTUALIZACION\",\"devolverLineas\":false}".getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForMap("SELECT estado, equipo_id FROM lineas WHERE id = ?", numero)).containsEntry("estado", "ASIGNADA").containsEntry("equipo_id", null);
+
+        // Con el celular nuevo, la misma persona se lleva su número sin forzar
+        asignarEquipo(celular2, ana, "[{\"lineaId\":%d}]".formatted(numero), ti).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT equipo_id FROM lineas WHERE id = ?", Long.class, numero)).isEqualTo(celular2);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM asignaciones_lineas WHERE linea_id = ? AND fecha_devolucion IS NULL", Integer.class, numero)).isEqualTo(1);
+    }
+
+    @Test
+    void laLineaDeOtraPersonaSoloSeAsignaForzandoConPermisoYMotivo() throws Exception {
+        long numero = linea("987654321", "");
+        enviar(API + "/asignar", "{\"lineaId\":%d,\"personaId\":%d}".formatted(numero, beto), ti).andExpect(status().isCreated());
+
+        // (cada intento con otro celular: la prueba corre en una sola transacción, así que un rechazo no se deshace aquí)
+        asignarEquipo(celular, ana, "[{\"lineaId\":%d}]".formatted(numero), ti)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.lineas[0]").value("La línea 987654321 la tiene Beto Paz: devuélvela primero o fuerza la asignación."));
+        asignarEquipo(celular2, ana, "[{\"lineaId\":%d,\"forzar\":true,\"motivoForzar\":\"Beto ya no la usa\"}]".formatted(numero), ti)
+                .andExpect(jsonPath("$.errors.lineas[0]").value("No tienes permiso para forzar la asignación de una línea."));
+        asignarEquipo(otroCelular(), ana, "[{\"lineaId\":%d,\"forzar\":true}]".formatted(numero), tiQueFuerza)
+                .andExpect(jsonPath("$.errors.motivoForzar[0]").value("Indica por qué se fuerza la asignación de la línea 987654321."));
+
+        asignarEquipo(otroCelular(), ana, "[{\"lineaId\":%d,\"forzar\":true,\"motivoForzar\":\"Beto ya no la usa\"}]".formatted(numero), tiQueFuerza)
+                .andExpect(status().isCreated());
+        assertThat(bd.queryForMap("SELECT motivo_devolucion, observaciones FROM asignaciones_lineas WHERE linea_id = ? AND persona_id = ?", numero, beto))
+                .containsEntry("motivo_devolucion", "FORZADA")
+                .containsEntry("observaciones", "Se asignó a otra persona sin su devolución: Beto ya no la usa");
+        assertThat(bd.queryForMap("SELECT forzada, motivo_forzada FROM asignaciones_lineas WHERE linea_id = ? AND persona_id = ?", numero, ana))
+                .containsEntry("forzada", true).containsEntry("motivo_forzada", "Beto ya no la usa");
+    }
+}

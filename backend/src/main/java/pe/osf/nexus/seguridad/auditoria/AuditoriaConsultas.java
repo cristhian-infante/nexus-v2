@@ -93,6 +93,18 @@ public class AuditoriaConsultas {
             Map.entry("tipo_activos", "SELECT id, nombre, '/inventario/tipo-activos' FROM tipo_activos WHERE id IN (:ids)"),
             Map.entry("empresas", "SELECT id, razon_social, '/inventario/empresas' FROM empresas WHERE id IN (:ids)"),
             Map.entry("sedes", "SELECT id, nombre, '/inventario/sedes' FROM sedes WHERE id IN (:ids)"),
+            Map.entry("operadores", "SELECT id, nombre, '/inventario/operadores' FROM operadores WHERE id IN (:ids)"),
+            Map.entry("planes_linea", """
+                    SELECT p.id, o.nombre || ' · ' || p.nombre, '/inventario/planes-linea'
+                      FROM planes_linea p JOIN operadores o ON o.id = p.operador_id WHERE p.id IN (:ids)"""),
+            Map.entry("contratos_linea", """
+                    SELECT c.id, o.nombre || ' · ' || c.codigo, '/inventario/contratos-linea'
+                      FROM contratos_linea c JOIN operadores o ON o.id = c.operador_id WHERE c.id IN (:ids)"""),
+            Map.entry("lineas", "SELECT id, numero, CASE WHEN deleted_at IS NULL THEN '/inventario/lineas/' || id END FROM lineas WHERE id IN (:ids)"),
+            Map.entry("asignaciones_lineas", """
+                    SELECT al.id, CONCAT_WS(' · ', l.numero, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '')), '/inventario/lineas/' || al.linea_id
+                      FROM asignaciones_lineas al JOIN lineas l ON l.id = al.linea_id LEFT JOIN personas p ON p.id = al.persona_id
+                     WHERE al.id IN (:ids)"""),
             Map.entry("software", """
                     SELECT id, TRIM(CONCAT(COALESCE(nombre_mostrar, nombre), ' ', version)),
                            CASE WHEN tipo = 'sistema_operativo' THEN '/software/sistemas-operativos' ELSE '/software/aplicaciones' END
