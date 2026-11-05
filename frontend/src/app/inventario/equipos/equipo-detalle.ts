@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -60,6 +60,7 @@ import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 import { SoporteEquipo } from './soporte-equipo';
 import { VenderEquipo } from './vender-equipo';
+import { DarDeBaja } from '../bajas/dar-de-baja';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
 import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
@@ -72,7 +73,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, DarDeBaja, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -140,6 +141,8 @@ export class EquipoDetalle implements OnInit {
   readonly guardando = signal(false);
   readonly imprimiendoEtiqueta = signal(false);
   readonly vendiendo = signal(false);
+  /** El formulario del informe de baja (al pasar el equipo a inactivo) */
+  readonly dandoDeBaja = signal(false);
 
   protected readonly pestanas: { id: Pestana; titulo: string; icono: string }[] = [
     { id: 'resumen', titulo: 'Resumen', icono: 'lucideLayoutGrid' },
@@ -195,7 +198,15 @@ export class EquipoDetalle implements OnInit {
     this.cambiandoEstado.set(true);
   }
 
+  /** Pasar a inactivo es darlo de baja: con su informe (OSFC-TI-FT-03), si tiene permiso */
+  readonly conInforme = computed(() => this.destino() === 'INACTIVO' && this.puede('dar-baja'));
+
   async cambiarEstado(): Promise<void> {
+    if (this.conInforme()) {
+      this.cambiandoEstado.set(false);
+      this.dandoDeBaja.set(true);
+      return;
+    }
     this.guardando.set(true);
     try {
       const equipo = await this.http.patch<DetalleEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/estado`, {

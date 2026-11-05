@@ -325,6 +325,7 @@
 
   <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiqueta" [parametros]="{ equipos: e.etiqueta }" />
   <nx-vender-equipo [(abierto)]="vendiendo" [etiqueta]="e.etiqueta" />
+  <nx-dar-de-baja [(abierto)]="dandoDeBaja" [etiqueta]="e.etiqueta" (hecho)="ngOnInit()" />
 
   <hlm-dialog [state]="cambiandoEstado() ? 'open' : 'closed'" (closed)="cambiandoEstado.set(false)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
@@ -346,17 +347,24 @@
           }
         </div>
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="motivo">Motivo {{ pideMotivo(destino()) ? '' : '(opcional)' }}</label>
-          <textarea hlmTextarea id="motivo" name="motivo" rows="3" class="w-full" maxlength="500" [(ngModel)]="motivo"></textarea>
-          @if (errores()['motivo']) {
-            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
-          }
-        </div>
+        @if (conInforme()) {
+          <p class="rounded-md bg-muted p-3 text-sm">
+            Darlo de baja pide el <strong>informe técnico de baja</strong> (OSFC-TI-FT-03): en el siguiente paso lo llenas y eliges al gerente
+            del área que lo firmará.
+          </p>
+        } @else {
+          <div class="space-y-1.5">
+            <label hlmLabel for="motivo">Motivo {{ pideMotivo(destino()) ? '' : '(opcional)' }}</label>
+            <textarea hlmTextarea id="motivo" name="motivo" rows="3" class="w-full" maxlength="500" [(ngModel)]="motivo"></textarea>
+            @if (errores()['motivo']) {
+              <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+            }
+          </div>
+        }
 
         <hlm-dialog-footer>
           <button hlmBtn type="button" variant="outline" (click)="cambiandoEstado.set(false)">Cancelar</button>
-          <button hlmBtn type="submit" [disabled]="!destino() || guardando()">{{ guardando() ? 'Guardando...' : 'Cambiar estado' }}</button>
+          <button hlmBtn type="submit" [disabled]="!destino() || guardando()">{{ guardando() ? 'Guardando...' : conInforme() ? 'Continuar al informe de baja' : 'Cambiar estado' }}</button>
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>

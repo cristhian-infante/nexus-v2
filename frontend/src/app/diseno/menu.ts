@@ -53,6 +53,7 @@ export const MENU: GrupoMenu[] = [
           { titulo: 'Mis Actas', icono: 'lucideFilePen', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
           { titulo: 'Todas las Actas', icono: 'lucideFiles', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
           { titulo: 'Mis mantenimientos', icono: 'lucideClipboardPen', ruta: '/inventario/mantenimientos/mios', permiso: 'inventario.actas.ver' },
+          { titulo: 'Informes de baja', icono: 'lucideFileX', ruta: '/inventario/bajas', permiso: 'inventario.actas.ver' },
         ],
       },
       {

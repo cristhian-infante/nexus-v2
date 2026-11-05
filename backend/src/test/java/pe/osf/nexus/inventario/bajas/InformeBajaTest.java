@@ -1,0 +1,123 @@
+package pe.osf.nexus.inventario.bajas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Base64;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Dar de baja un equipo con su informe OSFC-TI-FT-03: lo firma (o rechaza) el gerente elegido por su DNI. */
+class InformeBajaTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/bajas";
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+
+    String ti;
+    String gerente;
+    String otro;
+    long grace;
+    long sinUsuario;
+    long inoperativo;
+
+    @BeforeEach
+    void datos() {
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PLANTA PAITA') RETURNING id", Long.class);
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        inoperativo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id, sede_id, numero_serie) VALUES ('OSFLAP0001', 'INOPERATIVO', ?, ?, 'PF1ABC') RETURNING id",
+                Long.class, tipo, sede);
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, departamento) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', 'ADMINISTRACION') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion) VALUES (?, ?, '2024-01-10', '2026-10-01')", inoperativo, ana);
+        grace = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Grace', 'Samaniego Teque', '40112233', 'DNI') RETURNING id", Long.class);
+        sinUsuario = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Luis', 'Paz', '40998877', 'DNI') RETURNING id", Long.class);
+
+        ti = usuarioCon("inventario.equipos.dar-baja", "inventario.equipos.ver-detalle", "inventario.equipos.cambiar-estado");
+        gerente = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", grace);
+        otro = usuarioCon();
+    }
+
+    private ResultActions darDeBaja(long firmante) throws Exception {
+        return mvc.perform(post(API + "/equipos/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("""
+                {"sucursal":"PLANTA PAITA","ubicacion":"PLANTA PAITA","unidadFuncional":"ADMINISTRACION","usuarioEquipo":"Ana Ruiz",
+                 "relacionSolicitud":"BAJA POR AVERÍAS Y OBSOLESCENCIA","detalleRevision":"La placa madre no enciende.",
+                 "conceptoTecnico":"OBSOLESCENCIA","firmantePersonaId":%d}
+                """.formatted(firmante)));
+    }
+
+    @Test
+    void elBorradorProponeLaSedeYElUltimoUsuario() throws Exception {
+        mvc.perform(get(API + "/equipos/osflap0001/borrador").header("Authorization", ti))
+                .andExpect(jsonPath("$.sucursal").value("PLANTA PAITA"))
+                .andExpect(jsonPath("$.usuarioEquipo").value("Ana Ruiz"))
+                .andExpect(jsonPath("$.unidadFuncional").value("ADMINISTRACION"))
+                .andExpect(jsonPath("$.relacionSolicitud").value("BAJA POR AVERÍAS Y OBSOLESCENCIA"));
+    }
+
+    @Test
+    void darDeBajaDejaElEquipoInactivoYElGerenteLoFirma() throws Exception {
+        long id = Long.parseLong(darDeBaja(grace).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
+
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, inoperativo)).isEqualTo("INACTIVO");
+        assertThat(bd.queryForObject("SELECT codigo FROM informes_baja WHERE id = ?", String.class, id)).matches("BAJ-\\d{4}-0001");
+        // El aviso le llega a Grace
+        assertThat(bd.queryForObject("""
+                SELECT data::json->>'titulo' FROM notifications n JOIN users u ON u.id = n.notifiable_id WHERE u.email = 'prueba2@osf.pe'
+                """, String.class)).isEqualTo("Tienes un informe de baja por firmar");
+
+        // Solo ella (y TI) lo ven; otro usuario no
+        mvc.perform(get(API + "/" + id).header("Authorization", otro)).andExpect(status().isForbidden());
+        mvc.perform(get(API).header("Authorization", gerente)).andExpect(jsonPath("$[0].codigo").exists());
+        mvc.perform(get(API + "/" + id).header("Authorization", gerente))
+                .andExpect(jsonPath("$.puedeFirmar").value(true))
+                .andExpect(jsonPath("$.firmante").value("GRACE SAMANIEGO TEQUE"))
+                .andExpect(jsonPath("$.etiqueta").value("OSFLAP0001"));
+        mvc.perform(post(API + "/" + id + "/firmar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post(API + "/" + id + "/firmar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\",\"observaciones\":\"Conforme\"}"))
+                .andExpect(jsonPath("$.estado").value("FIRMADO"))
+                .andExpect(jsonPath("$.puedeFirmar").value(false))
+                .andExpect(jsonPath("$.hash").isNotEmpty());
+        mvc.perform(get(API + "/" + id + "/pdf").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        // A TI le avisan que se firmó
+        assertThat(bd.queryForObject("""
+                SELECT data::json->>'titulo' FROM notifications n JOIN users u ON u.id = n.notifiable_id WHERE u.email = 'prueba1@osf.pe'
+                """, String.class)).isEqualTo("Informe de baja firmado");
+    }
+
+    @Test
+    void elGerentePuedeRechazarloConUnMotivo() throws Exception {
+        long id = Long.parseLong(darDeBaja(grace).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
+        mvc.perform(post(API + "/" + id + "/rechazar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"corto\"}"))
+                .andExpect(jsonPath("$.errors.motivo[0]").value("El motivo debe tener al menos 10 caracteres."));
+        mvc.perform(post(API + "/" + id + "/rechazar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"El equipo aún sirve para planta\"}"))
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"))
+                .andExpect(jsonPath("$.motivoRechazo").value("El equipo aún sirve para planta"));
+    }
+
+    @Test
+    void elFirmanteDebeTenerUsuarioYElEquipoNoDebeEstarAsignado() throws Exception {
+        darDeBaja(sinUsuario)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firmantePersonaId[0]").value("Luis Paz no tiene usuario activo en Nexus: no podría recibir ni firmar el informe."));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, inoperativo)).isEqualTo("INOPERATIVO");
+
+        long ana = bd.queryForObject("SELECT id FROM personas WHERE numero_documento = '44556677'", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, '2026-10-20')", inoperativo, ana);
+        darDeBaja(grace)
+                .andExpect(jsonPath("$.errors.general[0]").value("El equipo está asignado: registra su devolución antes de darlo de baja."));
+    }
+}

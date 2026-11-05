@@ -347,6 +347,16 @@ const migradas: Routes = [
     title: 'Empresas · Nexus',
   },
   {
+    path: 'inventario/bajas',
+    loadComponent: () => import('./inventario/bajas/informes-baja').then((m) => m.InformesBaja),
+    title: 'Informes de baja · Nexus',
+  },
+  {
+    path: 'inventario/bajas/:id',
+    loadComponent: () => import('./inventario/bajas/informe-baja').then((m) => m.InformeBaja),
+    title: 'Informe de baja · Nexus',
+  },
+  {
     path: 'inventario/lineas',
     loadComponent: () => import('./inventario/lineas/lineas').then((m) => m.Lineas),
     canActivate: [conPermiso],

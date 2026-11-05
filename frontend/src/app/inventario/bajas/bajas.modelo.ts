@@ -1,0 +1,67 @@
+/** Informes técnicos de baja (formato OSFC-TI-FT-03) */
+
+export type EstadoInformeBaja = 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO';
+
+export const ESTADOS_INFORME_BAJA: Record<EstadoInformeBaja, { nombre: string; clase: string }> = {
+  POR_FIRMAR: { nombre: 'Por firmar', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+  FIRMADO: { nombre: 'Firmado', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+  RECHAZADO: { nombre: 'Rechazado', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+};
+
+export interface ResumenInformeBaja {
+  id: number;
+  codigo: string;
+  estado: EstadoInformeBaja;
+  etiqueta: string;
+  equipo: string | null;
+  firmante: string;
+  fechaInforme: string;
+  firmadoEn: string | null;
+  creadoEn: string;
+}
+
+/** Lo que se propone al dar de baja: datos del equipo, su sede y su último usuario */
+export interface BorradorBaja {
+  etiqueta: string;
+  estado: string;
+  tipo: string | null;
+  modelo: string | null;
+  serie: string | null;
+  fechaInforme: string;
+  sucursal: string | null;
+  ubicacion: string | null;
+  unidadFuncional: string | null;
+  usuarioEquipo: string | null;
+  relacionSolicitud: string;
+  asignado: boolean;
+  anteriores: ResumenInformeBaja[];
+}
+
+export interface DetalleInformeBaja {
+  id: number;
+  codigo: string;
+  estado: EstadoInformeBaja;
+  etiqueta: string;
+  tipo: string | null;
+  modelo: string | null;
+  serie: string | null;
+  fechaInforme: string;
+  sucursal: string | null;
+  ubicacion: string | null;
+  unidadFuncional: string | null;
+  usuarioEquipo: string | null;
+  relacionSolicitud: string;
+  detalleRevision: string;
+  conceptoTecnico: string;
+  tecnico: string | null;
+  firmantePersonaId: number;
+  firmante: string;
+  firmanteDocumento: string | null;
+  creadoEn: string;
+  firmadoEn: string | null;
+  observacionesFirmante: string | null;
+  rechazadoEn: string | null;
+  motivoRechazo: string | null;
+  hash: string | null;
+  puedeFirmar: boolean;
+}

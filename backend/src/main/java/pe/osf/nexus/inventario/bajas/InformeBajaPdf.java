@@ -1,0 +1,167 @@
+package pe.osf.nexus.inventario.bajas;
+
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
+import pe.osf.nexus.comun.Archivos;
+
+/**
+ * PDF del informe técnico de baja con el formato OSFC-TI-FT-03 (FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS, versión 01):
+ * encabezado con logo, código y versión; sucursal, fecha y Nº; los datos del equipo; relación de solicitud, detalle
+ * de la revisión y concepto técnico; y las firmas del técnico de TI y del gerente del área.
+ */
+@Component
+public class InformeBajaPdf {
+
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private static final String CSS = """
+            @page { size: A4 portrait; margin: 14mm 16mm 16mm 16mm; }
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #000; line-height: 1.35; }
+            table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+            td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
+            .cabecera td { padding: 4px 6px; }
+            .cabecera .logo { width: 21%; text-align: center; }
+            .cabecera .logo img { max-width: 100%; max-height: 38px; }
+            .cabecera .titulo { width: 45%; text-align: center; font-weight: bold; font-size: 10.5pt; }
+            .cabecera .meta { width: 34%; font-weight: bold; font-size: 8.5pt; }
+            .bloque { margin-top: 10px; }
+            .k { background: #d9d9d9; font-weight: bold; width: 22%; }
+            .v { width: 28%; }
+            .seccion { background: #d9d9d9; font-weight: bold; text-align: center; }
+            .texto { min-height: 22mm; vertical-align: top; white-space: pre-line; padding: 6px 8px; }
+            .texto-corto { vertical-align: top; white-space: pre-line; padding: 6px 8px; }
+            .firmas { margin-top: 22mm; page-break-inside: avoid; }
+            .firmas td { border: none; width: 50%; text-align: center; vertical-align: top; padding: 0 12mm; }
+            .firmas .imagen { height: 24mm; }
+            .firmas .imagen img { max-height: 24mm; max-width: 60mm; }
+            .firmas .linea { border-top: 1px solid #000; padding-top: 3px; font-weight: bold; }
+            .firmas .rol { font-size: 8pt; }
+            .firmas .estado { font-size: 7.5pt; color: #555; }
+            .pie { margin-top: 10mm; font-size: 7pt; color: #555; border-top: 1px solid #ccc; padding-top: 4px; }
+            """;
+
+    private final InformesBaja informes;
+    private final Archivos archivos;
+    private final String logo;
+
+    public InformeBajaPdf(InformesBaja informes, Archivos archivos) {
+        this.informes = informes;
+        this.archivos = archivos;
+        try (InputStream entrada = InformeBajaPdf.class.getClassLoader().getResourceAsStream("pdf/oceanocorp.png")) {
+            this.logo = entrada == null ? null : "data:image/png;base64," + Base64.getEncoder().encodeToString(entrada.readAllBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public byte[] generar(long id) {
+        Map<String, Object> i = informes.crudo(id);
+        Map<String, Object> s = informes.leer(i.get("snapshot"));
+        var html = new StringBuilder("<html><head><meta charset=\"utf-8\"/><style>").append(CSS).append("</style></head><body>");
+
+        html.append("<table class=\"cabecera\"><tr><td class=\"logo\" rowspan=\"3\">");
+        if (logo != null) {
+            html.append("<img src=\"").append(logo).append("\"/>");
+        }
+        html.append("</td><td class=\"titulo\" rowspan=\"3\">FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS</td><td class=\"meta\">Código:  OSFC-TI-FT-03</td></tr>")
+                .append("<tr><td class=\"meta\">Versión: 01</td></tr><tr><td class=\"meta\">Fecha de Aprobación: 30.03.2022</td></tr></table>");
+
+        html.append("<table class=\"bloque\"><tr><td class=\"k\">SUCURSAL:</td><td class=\"v\">").append(e(i.get("sucursal")))
+                .append("</td><td class=\"k\">FECHA DE INFORME:</td><td class=\"v\">").append(fecha(i.get("fecha_informe"))).append("</td></tr></table>");
+
+        html.append("<table class=\"bloque\"><tr><td class=\"k\">Nº:</td><td colspan=\"3\"><b>").append(e(i.get("codigo"))).append("</b></td></tr>");
+        fila(html, "Tipo de equipo informático:", s.get("tipo"), "Placa de inventario:", s.get("etiqueta"));
+        fila(html, "Modelo:", InformesBaja.modelo(s), "Serial:", s.get("numero_serie"));
+        fila(html, "Ubicación:", i.get("ubicacion"), "Unidad funcional:", i.get("unidad_funcional"));
+        html.append("<tr><td class=\"k\">Usuario:</td><td colspan=\"3\">").append(e(i.get("usuario_equipo"))).append("</td></tr></table>");
+
+        seccion(html, "RELACIÓN SOLICITUD", i.get("relacion_solicitud"), "texto-corto");
+        seccion(html, "DETALLE REVISIÓN DEL EQUIPO INFORMÁTICO", i.get("detalle_revision"), "texto");
+        seccion(html, "CONCEPTO TÉCNICO", i.get("concepto_tecnico"), "texto");
+
+        html.append("<table class=\"firmas\"><tr><td><div class=\"imagen\">");
+        String firmaTi = imagen((String) i.get("firma_ti_ruta"));
+        if (firmaTi != null) {
+            html.append("<img src=\"").append(firmaTi).append("\"/>");
+        }
+        html.append("</div><div class=\"linea\">").append(e(i.get("firma_ti_nombre"))).append("</div><div class=\"rol\">Técnico de TI</div></td><td><div class=\"imagen\">");
+        String firma = imagen((String) i.get("firma_ruta"));
+        if (firma != null) {
+            html.append("<img src=\"").append(firma).append("\"/>");
+        }
+        html.append("</div><div class=\"linea\">").append(e(i.get("firmante_nombre"))).append("</div><div class=\"rol\">Firma del Gerente de Área</div><div class=\"estado\">");
+        html.append(switch ((String) i.get("estado")) {
+            case InformesBaja.FIRMADO -> "Firmado el " + fechaHora(i.get("firmado_en"));
+            case InformesBaja.RECHAZADO -> "Rechazado el " + fechaHora(i.get("rechazado_en"));
+            default -> "Pendiente de firma";
+        });
+        html.append("</div></td></tr></table>");
+
+        html.append("<div class=\"pie\">Documento generado por Nexus · ").append(e(i.get("codigo")));
+        if (i.get("hash_documento") != null) {
+            html.append(" · Huella SHA-256: ").append(i.get("hash_documento"));
+        }
+        html.append("</div></body></html>");
+
+        try (var salida = new ByteArrayOutputStream()) {
+            var builder = new PdfRendererBuilder();
+            builder.withHtmlContent(html.toString(), null);
+            builder.toStream(salida);
+            builder.run();
+            return salida.toByteArray();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("No se pudo generar el PDF del informe de baja " + id, ex);
+        }
+    }
+
+    private static void fila(StringBuilder html, String k1, Object v1, String k2, Object v2) {
+        html.append("<tr><td class=\"k\">").append(e(k1)).append("</td><td class=\"v\">").append(e(v1)).append("</td><td class=\"k\">").append(e(k2))
+                .append("</td><td class=\"v\">").append(e(v2)).append("</td></tr>");
+    }
+
+    private static void seccion(StringBuilder html, String titulo, Object texto, String clase) {
+        html.append("<table class=\"bloque\"><tr><td class=\"seccion\">").append(e(titulo)).append("</td></tr><tr><td class=\"").append(clase).append("\">")
+                .append(e(texto)).append("</td></tr></table>");
+    }
+
+    /** Imagen del disco como data URI, o null si no está */
+    private String imagen(String ruta) {
+        Path archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            return null;
+        }
+        String tipo = archivo.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.jpe?g") ? "image/jpeg" : "image/png";
+        try {
+            return "data:" + tipo + ";base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(archivo));
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    private static String fecha(Object valor) {
+        return valor instanceof Date d ? d.toLocalDate().format(DIA) : "";
+    }
+
+    private static String fechaHora(Object valor) {
+        return valor instanceof Timestamp t ? t.toLocalDateTime().format(DIA_HORA) : "";
+    }
+
+    private static String e(Object texto) {
+        return texto == null ? "" : HtmlUtils.htmlEscape(texto.toString(), "UTF-8");
+    }
+}
