@@ -111,4 +111,49 @@ class ListasMicrosoftTest extends PruebaIntegracion {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.archivo[0]").value(org.hamcrest.Matchers.startsWith("Nexus ya tiene equipos")));
     }
+
+    @Test
+    void laOrdenDeCompraEsElEnlaceDelPdfYElTotalLaSumaDeSusEquipos() throws Exception {
+        String equipos = String.join("\n",
+                "Etiqueta,Estado,Tipo de activo,Propietario,Sede,Orden de compra,Fecha de compra,Precio compra $",
+                "OSFCMP0001,DISPONIBLE,Laptop,Oceano Seafood,Oficina Surco,http://storage.osf.pe/documentos/ordenes/OC-1218-10-26-08.pdf,07/09/2026,\"1.000,50\"",
+                "OSFCMP0002,DISPONIBLE,Laptop,Oceano Seafood,Oficina Surco,http://storage.osf.pe/documentos/ordenes/OC-1218-10-26-08.pdf,07/09/2026,200");
+
+        enviar(API, equipos, null).andExpect(jsonPath("$.resultado.guardado").value(true));
+
+        assertThat(bd.queryForMap("""
+                SELECT c.numero_documento, c.moneda, c.total::text AS total, d.url, (SELECT COUNT(*) FROM compra_items i WHERE i.compra_id = c.id) AS equipos
+                  FROM compras c JOIN compra_documentos d ON d.compra_id = c.id
+                """)).containsEntry("numero_documento", "OC-1218-10-26-08").containsEntry("moneda", "USD").containsEntry("total", "1200.50")
+                .containsEntry("url", "http://storage.osf.pe/documentos/ordenes/OC-1218-10-26-08.pdf").containsEntry("equipos", 2L);
+    }
+
+    @Test
+    void laMigracionArreglaLasComprasCargadasConElEnlaceComoNumero() throws Exception {
+        long mala = bd.queryForObject("""
+                INSERT INTO compras (numero_documento, fecha_compra, proveedor, moneda) VALUES ('https://storage.osf.pe/documentos/ordenes/OC-1218-22-26-11.pdf',
+                '2026-09-02', 'POR COMPLETAR', 'USD') RETURNING id
+                """, Long.class);
+        long corregida = bd.queryForObject("""
+                INSERT INTO compras (numero_documento, fecha_compra, proveedor, moneda, total) VALUES ('OC-1218-12-26-11', '2026-07-01', 'POR COMPLETAR', 'USD', 137166.02)
+                RETURNING id
+                """, Long.class);
+        long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFCMP0001', 'DISPONIBLE') RETURNING id", Long.class);
+        long equipo2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFCMP0002', 'DISPONIBLE') RETURNING id", Long.class);
+        long empresa = bd.queryForObject("SELECT id FROM empresas LIMIT 1", Long.class);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles) VALUES (?, ?, ?, 3500)", mala, equipo, empresa);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_dolares) VALUES (?, ?, ?, 999)", corregida, equipo2, empresa);
+
+        org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(
+                org.springframework.jdbc.datasource.DataSourceUtils.getConnection(bd.getDataSource()),
+                new org.springframework.core.io.ClassPathResource("db/migration/V26__compras_con_numero_y_total.sql"));
+
+        // El enlace pasa a documento, el número es el del archivo y el total la suma de sus equipos (en soles: no tenía dólares)
+        assertThat(bd.queryForMap("SELECT numero_documento, moneda, total::text AS total FROM compras WHERE id = ?", mala))
+                .containsEntry("numero_documento", "OC-1218-22-26-11").containsEntry("moneda", "PEN").containsEntry("total", "3500.00");
+        assertThat(bd.queryForObject("SELECT url FROM compra_documentos WHERE compra_id = ?", String.class, mala))
+                .isEqualTo("https://storage.osf.pe/documentos/ordenes/OC-1218-22-26-11.pdf");
+        // La que ya se corrigió a mano no se toca
+        assertThat(bd.queryForObject("SELECT total::text FROM compras WHERE id = ?", String.class, corregida)).isEqualTo("137166.02");
+    }
 }

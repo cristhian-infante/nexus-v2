@@ -428,10 +428,14 @@ public class ListasMicrosoft {
             if (orden == null && !alquiler) {
                 return;
             }
-            String numero = alquiler ? "ALQ-" + normalizar(r.get("Propietario")).toUpperCase(Locale.ROOT).replace(' ', '-') : orden;
+            // La lista guarda el enlace al PDF de la orden: el número es el nombre del archivo y el enlace, su documento
+            boolean enlace = orden != null && orden.matches("(?i)https?://.*");
+            String numero = alquiler ? "ALQ-" + normalizar(r.get("Propietario")).toUpperCase(Locale.ROOT).replace(' ', '-')
+                    : enlace ? orden.replaceAll("^.*/", "").replaceAll("\\.[A-Za-z0-9]{2,5}$", "") : orden;
             String compra = id("compras", normalizar(numero), id -> {
                 var c = new LinkedHashMap<String, String>();
                 c.put("numero_documento", numero);
+                c.put("documento_url", enlace ? orden : null);
                 c.put("tipo_compra", alquiler ? "ALQUILER" : "COMPRA");
                 c.put("fecha_compra", texto(r.get("Fecha de compra")) == null ? dia(r.get("Creado")) : r.get("Fecha de compra"));
                 c.put("proveedor", alquiler ? texto(r.get("Propietario")) : "POR COMPLETAR");
@@ -448,6 +452,16 @@ public class ListasMicrosoft {
             item.put("precio_alquiler_soles", texto(alquilerSoles));
             item.put("precio_alquiler_dolares", texto(alquilerDolares));
             fila("compra_items", item);
+
+            // El total de la compra: la suma de los precios de sus equipos, en su moneda
+            var fila = hojas.get("compras").stream().filter(c -> compra.equals(c.get("id"))).findFirst().orElseThrow();
+            BigDecimal enSuMoneda = "USD".equals(fila.get("moneda")) ? suma(compraDolares, alquilerDolares) : suma(compraSoles, alquilerSoles);
+            BigDecimal anterior = fila.get("total") == null ? BigDecimal.ZERO : new BigDecimal(fila.get("total"));
+            fila.put("total", anterior.add(enSuMoneda).toPlainString());
+        }
+
+        private static BigDecimal suma(BigDecimal a, BigDecimal b) {
+            return (a == null ? BigDecimal.ZERO : a).add(b == null ? BigDecimal.ZERO : b);
         }
 
         // ── Inventario de Líneas ──
