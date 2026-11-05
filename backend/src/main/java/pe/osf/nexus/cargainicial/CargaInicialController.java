@@ -2,6 +2,7 @@ package pe.osf.nexus.cargainicial;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -35,6 +36,7 @@ public class CargaInicialController {
     private final PlantillaConDatos plantilla;
     private final ProgresoDeCarga progreso;
     private final EquiposInactivos inactivos;
+    private final VaciadoTotal vaciado;
 
     public record Confirmacion(String confirmacion) {
     }
@@ -87,6 +89,18 @@ public class CargaInicialController {
     @PostMapping("/equipos-inactivos/eliminar")
     public EquiposInactivos.Resumen eliminarEquiposInactivos(@org.springframework.web.bind.annotation.RequestBody Confirmacion confirmacion) {
         return inactivos.eliminar(confirmacion.confirmacion());
+    }
+
+    /** Qué se vaciaría (tabla → filas) para empezar desde cero */
+    @GetMapping("/vaciar")
+    public Map<String, Long> queSeVaciaria() {
+        return vaciado.resumen();
+    }
+
+    /** Vacía la base (menos roles, permisos y catálogos base); quien lo hace queda como usuario 1, Super Administrador */
+    @PostMapping("/vaciar")
+    public void vaciar(@org.springframework.web.bind.annotation.RequestBody Confirmacion confirmacion) {
+        vaciado.vaciar(confirmacion.confirmacion(), UsuarioActual.id());
     }
 
     private static InputStream abrir(MultipartFile archivo) throws IOException {

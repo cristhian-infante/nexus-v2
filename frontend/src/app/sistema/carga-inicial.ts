@@ -286,6 +286,50 @@ interface ResumenInactivos {
           }
         </section>
       }
+
+      <!-- Empezar desde cero -->
+      @if (aVaciar(); as tablas) {
+        <section class="rounded-xl border-2 border-red-300 bg-red-50/40 p-4 dark:border-red-900 dark:bg-red-950/20">
+          <h2 class="font-semibold text-red-800 dark:text-red-300">Vaciar Nexus y empezar desde cero</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Borra <strong>todo</strong>: equipos, personas, usuarios, actas, tickets, solicitudes, líneas, vacaciones y la auditoría, y los id vuelven
+            a empezar en 1. Se conservan solo los roles, los permisos y los catálogos base. Tú quedas como único usuario, con el rol Super
+            Administrador: vuelve a iniciar sesión y carga la plantilla. Los demás usuarios se vuelven a crear cuando entren. No se puede deshacer.
+          </p>
+          @if (totalAVaciar() === 0) {
+            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">Nexus ya está vacío.</p>
+          } @else {
+            <p class="mt-3 text-sm"><strong>{{ totalAVaciar() }}</strong> filas en {{ tablasConDatos() }} tablas, entre ellas:</p>
+            <ul class="mt-2 flex flex-wrap gap-2 text-xs">
+              @for (tabla of principales(tablas); track tabla[0]) {
+                <li class="rounded-full bg-muted px-2.5 py-1">{{ tabla[0] }}: {{ tabla[1] }}</li>
+              }
+            </ul>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-lg border bg-card p-3">
+                <p class="text-xs font-semibold text-muted-foreground">Primero</p>
+                <p class="text-sm">Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus.</p>
+                <a hlmBtn variant="outline" size="sm" class="mt-2" href="/api/sistema/carga-inicial/plantilla" download="RESPALDO_NEXUS_V2.xlsx"
+                   (click)="respaldoTotal.set(true)">
+                  {{ respaldoTotal() ? '✓ Respaldo descargado' : 'Descargar respaldo' }}
+                </a>
+              </div>
+              <div class="rounded-lg border bg-card p-3" [class.opacity-50]="!respaldoTotal()">
+                <p class="text-xs font-semibold text-muted-foreground">Después</p>
+                <label class="text-sm" for="confirmarVaciar">Escribe <strong>VACIAR NEXUS</strong> para confirmar</label>
+                <div class="mt-2 flex gap-2">
+                  <input id="confirmarVaciar" class="h-8 w-full rounded-md border bg-transparent px-2 text-sm" autocomplete="off"
+                         [disabled]="!respaldoTotal() || vaciando()" [value]="textoVaciar()" (input)="textoVaciar.set($any($event.target).value)" />
+                  <button hlmBtn size="sm" variant="destructive" [disabled]="!respaldoTotal() || textoVaciar() !== 'VACIAR NEXUS' || vaciando()"
+                          (click)="vaciarTodo()">
+                    {{ vaciando() ? 'Vaciando…' : 'Vaciar' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+      }
     </div>
   `,
 })
@@ -299,6 +343,13 @@ export class CargaInicial implements OnInit {
   readonly respaldoDescargado = signal(false);
   readonly confirmarTexto = signal('');
   readonly eliminando = signal(false);
+  /** Lo que se vaciaría al empezar desde cero: tabla → filas */
+  readonly aVaciar = signal<Record<string, number> | null>(null);
+  readonly respaldoTotal = signal(false);
+  readonly textoVaciar = signal('');
+  readonly vaciando = signal(false);
+  readonly totalAVaciar = computed(() => Object.values(this.aVaciar() ?? {}).reduce((a, b) => a + b, 0));
+  readonly tablasConDatos = computed(() => Object.keys(this.aVaciar() ?? {}).length);
   readonly archivo = signal<File | null>(null);
   readonly resultado = signal<Resultado | null>(null);
   readonly procesando = signal<'revisar' | 'cargar' | null>(null);
@@ -344,6 +395,7 @@ export class CargaInicial implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.contarInactivos();
+    this.contarAVaciar();
     try {
       this.estado.set(await this.http.get<Estado>(API));
     } catch (error) {
@@ -456,6 +508,46 @@ export class CargaInicial implements OnInit {
       avisos.error(error);
     } finally {
       this.eliminando.set(false);
+    }
+  }
+
+  /** Las tablas que más le dicen al usuario, si tienen datos */
+  principales(tablas: Record<string, number>): [string, number][] {
+    const nombres: Record<string, string> = {
+      equipos: 'Equipos', personas: 'Personas', users: 'Usuarios', asignaciones: 'Asignaciones', actas: 'Actas', tickets: 'Tickets',
+      solicitudes: 'Solicitudes', lineas: 'Líneas', empresas: 'Empresas', sedes: 'Sedes', modelos: 'Modelos', compras: 'Compras',
+      vacaciones: 'Vacaciones', auditoria: 'Auditoría',
+    };
+    return Object.entries(nombres).filter(([tabla]) => tablas[tabla]).map(([tabla, nombre]) => [nombre, tablas[tabla]]);
+  }
+
+  private async contarAVaciar(): Promise<void> {
+    try {
+      this.aVaciar.set(await this.http.get<Record<string, number>>('/api/sistema/carga-inicial/vaciar'));
+    } catch {
+      this.aVaciar.set(null);
+    }
+  }
+
+  async vaciarTodo(): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Vaciar Nexus',
+      mensaje: `Se borrarán ${this.totalAVaciar()} filas: equipos, personas, usuarios, actas, tickets, todo. Quedarás como único usuario. ¿Continuar?`,
+      textoConfirmar: 'Vaciar para siempre',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    this.vaciando.set(true);
+    try {
+      await this.http.post('/api/sistema/carga-inicial/vaciar', { confirmacion: this.textoVaciar() });
+      avisos.exito('Nexus quedó vacío. Vuelve a iniciar sesión para cargar la plantilla.');
+      // La sesión apuntaba a datos que ya no existen: se vuelve a entrar
+      setTimeout(() => location.assign('/'), 1500);
+    } catch (error) {
+      avisos.error(error);
+      this.vaciando.set(false);
     }
   }
 }
