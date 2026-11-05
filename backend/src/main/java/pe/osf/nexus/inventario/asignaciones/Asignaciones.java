@@ -51,7 +51,8 @@ public class Asignaciones {
     public record DatosAsignacion(Long equipoId, Long personaId, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
                                   String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
                                   String monedaReposicion, String observaciones, Map<String, Boolean> checklist,
-                                  Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas, String condicionEquipo) {
+                                  Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas, String condicionEquipo,
+                                  String accesorios) {
     }
 
     public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
@@ -105,6 +106,10 @@ public class Asignaciones {
             errores.put("monedaReposicion", "La moneda debe ser PEN o USD.");
         }
         String condicion = vacioANulo(datos.condicionEquipo());
+        String accesorios = vacioANulo(datos.accesorios());
+        if (accesorios != null && accesorios.length() > 500) {
+            errores.put("accesorios", "Los accesorios no deben ser mayores que 500 caracteres.");
+        }
         if (condicion != null && !CONDICIONES.contains(condicion)) {
             errores.put("condicionEquipo", "La condición del equipo debe ser NUEVO o USADO.");
         }
@@ -149,13 +154,13 @@ public class Asignaciones {
         String condicionFinal = condicion != null ? condicion : (Boolean) equipo[6] ? "NUEVO" : "USADO";
         long asignacionId = bd.queryForObject("""
                 INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion_estimada, motivo_asignacion, tipo_asignacion,
-                                          observaciones, precio_reposicion, moneda_reposicion, condicion_equipo, entregado_por, creado_por,
-                                          actualizado_por, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                                          observaciones, precio_reposicion, moneda_reposicion, condicion_equipo, accesorios, entregado_por,
+                                          creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, datos.equipoId(), datos.personaId(), datos.fechaAsignacion().withNano(0),
                 datos.fechaDevolucionEstimada() == null ? null : datos.fechaDevolucionEstimada().atStartOfDay(), tipo, tipo, observaciones,
-                datos.precioReposicion(), moneda, condicionFinal, usuario, usuario, usuario);
+                datos.precioReposicion(), moneda, condicionFinal, accesorios, usuario, usuario, usuario);
 
         // El nombre y el usuario del PC solo son de los equipos de cómputo: en los demás no se tocan
         boolean computo = "COMPUTO".equals(equipo[5]);

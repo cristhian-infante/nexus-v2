@@ -69,6 +69,8 @@ export class Asignar implements OnInit {
   precioReposicion: number | null = null;
   monedaReposicion = 'PEN';
   observaciones = '';
+  /** Lo que se entrega con el equipo (cargador, funda, mouse...): sale en el acta */
+  accesorios = '';
   filtroEquipo = '';
 
   readonly errores = signal<Record<string, string>>({});
@@ -151,6 +153,7 @@ export class Asignar implements OnInit {
         nombrePc: this.esComputo() ? this.nombrePc : null,
         nombreUsuarioPc: this.esComputo() ? this.nombreUsuarioPc : null,
         condicionEquipo: this.condicion(),
+        accesorios: this.accesorios,
         precioReposicion: this.precioReposicion,
         monedaReposicion: this.monedaReposicion,
         observaciones: this.observaciones,

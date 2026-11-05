@@ -217,7 +217,8 @@ final class PlantillaActa {
         filas.put("Memoria RAM Y HDD:", memoria);
         filas.put("Sistema operativo:", valor(eq, "sistema_operativo", ""));
         filas.put("Contraseña:", "");
-        filas.put("Accesorios:", "Cargador");
+        // Los que se indicaron al asignar; sin ellos, como el formato de siempre
+        filas.put("Accesorios:", valor(asg, "accesorios", "Cargador"));
 
         if (esDevolucion) {
             String crudo = d.motivoDevolucion() == null ? "" : d.motivoDevolucion();

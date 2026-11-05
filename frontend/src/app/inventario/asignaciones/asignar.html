@@ -128,6 +128,12 @@
         }
       </div>
       <div class="space-y-1.5">
+        <label hlmLabel for="accesorios">Accesorios entregados (salen en el acta)</label>
+        <input hlmInput id="accesorios" name="accesorios" class="w-full" maxlength="500" [(ngModel)]="accesorios"
+               [placeholder]="esComputo() ? 'Cargador, mouse, mochila...' : 'Cargador, cable USB, funda, mica...'" />
+        @if (error('accesorios')) { <p class="text-sm text-destructive">{{ error('accesorios') }}</p> }
+      </div>
+      <div class="space-y-1.5">
         <label hlmLabel for="observaciones">Observaciones (salen en el acta)</label>
         <textarea hlmTextarea id="observaciones" name="observaciones" rows="3" maxlength="1000" class="w-full" [(ngModel)]="observaciones"></textarea>
         @if (error('observaciones')) { <p class="text-sm text-destructive">{{ error('observaciones') }}</p> }

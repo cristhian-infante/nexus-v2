@@ -39,7 +39,7 @@ public class SnapshotActa {
         Map<String, Object> a = bd.queryForMap("""
                 SELECT a.id, a.equipo_id, a.persona_id, a.fecha_asignacion, a.fecha_devolucion, a.fecha_devolucion_estimada,
                        a.tipo_asignacion, a.motivo_asignacion, a.observaciones, a.precio_reposicion::text AS precio_reposicion,
-                       a.moneda_reposicion, a.condicion_equipo
+                       a.moneda_reposicion, a.condicion_equipo, a.accesorios
                   FROM asignaciones a WHERE a.id = ?
                 """, asignacionId);
 
@@ -127,6 +127,10 @@ public class SnapshotActa {
         asignacion.put("observaciones", a.get("observaciones"));
         asignacion.put("precio_reposicion", a.get("precio_reposicion"));
         asignacion.put("moneda_reposicion", moneda);
+        // Solo si se indicaron: las actas anteriores quedan como en v1
+        if (a.get("accesorios") != null) {
+            asignacion.put("accesorios", a.get("accesorios"));
+        }
 
         var meta = new LinkedHashMap<String, Object>();
         meta.put("generado_en", LocalDateTime.now().format(FECHA_HORA));

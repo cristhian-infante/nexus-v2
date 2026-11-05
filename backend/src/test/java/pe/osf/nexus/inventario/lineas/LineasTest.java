@@ -172,7 +172,7 @@ class LineasTest extends PruebaIntegracion {
         bd.update("UPDATE equipos SET nombre_pc = 'CEL-ORIGINAL' WHERE id = ?", celular);
         long primera = Long.parseLong(mvc.perform(multipart("/api/inventario/asignaciones").file(new MockMultipartFile("datos", "", "application/json",
                         ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-11-05T09:00:00\",\"nombrePc\":\"PC-ANA\","
-                                + "\"checklist\":{\"vpn\":true}}").formatted(celular, ana).getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                                + "\"checklist\":{\"vpn\":true},\"accesorios\":\" Cargador, funda y mica \"}").formatted(celular, ana).getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll(".*\"asignacionId\":(\\d+).*", "$1"));
 
         assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, celular)).isEqualTo("CEL-ORIGINAL");
@@ -180,6 +180,8 @@ class LineasTest extends PruebaIntegracion {
         // El acta lo dice en su campo "Estado"; el checklist de configuración no aplica a un celular
         assertThat(bd.queryForObject("SELECT snapshot_datos->'equipo'->>'estado' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("NUEVO");
         assertThat(bd.queryForObject("SELECT checklist_configuracion->>'vpn' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("false");
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'asignacion'->>'accesorios' FROM actas WHERE asignacion_id = ?", String.class, primera))
+                .isEqualTo("Cargador, funda y mica");
 
         mvc.perform(multipart("/api/inventario/asignaciones/" + primera + "/devolver").file(new MockMultipartFile("datos", "", "application/json",
                 "{\"motivoDevolucion\":\"CESE\"}".getBytes(StandardCharsets.UTF_8))).header("Authorization", ti)).andExpect(status().isOk());

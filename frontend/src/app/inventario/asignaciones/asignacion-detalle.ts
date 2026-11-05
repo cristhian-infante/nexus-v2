@@ -50,6 +50,7 @@ interface DetalleAsignacion {
   /** Las líneas que se entregaron con el equipo */
   lineas: { id: number; numero: string; operador: string; plan: string; vigente: boolean }[];
   condicionEquipo: 'NUEVO' | 'USADO' | null;
+  accesorios: string | null;
 }
 
 /** Ficha de una asignación: equipo, persona, fechas y sus actas (show de v1). */
@@ -183,12 +184,18 @@ interface DetalleAsignacion {
                 </li>
               }
             </ol>
-            @if (a.precioReposicion !== null || a.observaciones || a.condicionEquipo || a.lineas.length) {
+            @if (a.precioReposicion !== null || a.observaciones || a.condicionEquipo || a.lineas.length || a.accesorios) {
               <dl class="mt-5 space-y-3 border-t pt-4 text-sm">
                 @if (a.condicionEquipo) {
                   <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Condición del equipo</dt>
                     <dd class="font-medium">{{ a.condicionEquipo === 'NUEVO' ? 'Nuevo' : 'Usado' }}</dd>
+                  </div>
+                }
+                @if (a.accesorios) {
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-muted-foreground">Accesorios</dt>
+                    <dd class="text-right font-medium">{{ a.accesorios }}</dd>
                   </div>
                 }
                 @for (linea of a.lineas; track linea.id) {

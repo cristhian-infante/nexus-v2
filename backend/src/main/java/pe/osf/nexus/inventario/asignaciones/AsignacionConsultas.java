@@ -37,7 +37,8 @@ public class AsignacionConsultas {
     public record Detalle(long id, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada, LocalDateTime fechaDevolucion,
                           String tipoAsignacion, String motivoDevolucion, String observaciones, BigDecimal precioReposicion,
                           String monedaReposicion, String entregadoPor, String recibidoPor, LocalDateTime eliminadaEn,
-                          Equipo equipo, Persona persona, List<ActaDeAsignacion> actas, List<LineaEntregada> lineas, String condicionEquipo) {
+                          Equipo equipo, Persona persona, List<ActaDeAsignacion> actas, List<LineaEntregada> lineas, String condicionEquipo,
+                          String accesorios) {
     }
 
     /** Una línea que se entregó con el equipo; {@code vigente}: la persona aún la tiene por esta asignación */
@@ -123,7 +124,7 @@ public class AsignacionConsultas {
     public Detalle detalle(long id) {
         var parametros = new MapSqlParameterSource("id", id);
         List<Detalle> encontrados = bd.query("""
-                SELECT a.id, a.condicion_equipo, a.fecha_asignacion, a.fecha_devolucion_estimada, a.fecha_devolucion, a.tipo_asignacion, a.motivo_devolucion,
+                SELECT a.id, a.condicion_equipo, a.accesorios, a.fecha_asignacion, a.fecha_devolucion_estimada, a.fecha_devolucion, a.tipo_asignacion, a.motivo_devolucion,
                        a.observaciones, a.precio_reposicion, a.moneda_reposicion, ue.name AS entregado_por, ur.name AS recibido_por, a.deleted_at,
                        e.id AS equipo_id, e.etiqueta, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie, e.estado,
                        e.deleted_at IS NOT NULL AS equipo_en_papelera,
@@ -145,7 +146,7 @@ public class AsignacionConsultas {
                         r.getString("modelo"), r.getString("numero_serie"), r.getString("estado"), r.getBoolean("equipo_en_papelera")),
                 new Persona(r.getObject("persona_id", Long.class), r.getString("persona"), r.getString("tipo_documento"),
                         r.getString("numero_documento"), r.getString("correo"), r.getString("empresa"), r.getString("sede"), r.getString("cargo")),
-                actas(id), lineas(id), r.getString("condicion_equipo")));
+                actas(id), lineas(id), r.getString("condicion_equipo"), r.getString("accesorios")));
 
         return encontrados.stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
     }

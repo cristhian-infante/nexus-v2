@@ -224,6 +224,7 @@ final class CamposAuditados {
             Map.entry("cargo_con_descuento", "Cargo con descuento"),
             Map.entry("categoria", "Categoría"),
             Map.entry("condicion_equipo", "Condición del equipo"),
+            Map.entry("asignaciones.accesorios", "Accesorios entregados"),
             Map.entry("forzada", "Forzada"),
             Map.entry("motivo_forzada", "Motivo de forzarla"));
 
