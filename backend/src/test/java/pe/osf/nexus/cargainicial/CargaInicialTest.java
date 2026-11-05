@@ -462,6 +462,49 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void cargaLasLineasConSuPlanSuContratoYQuienLasTiene() throws Exception {
+        var hojas = plantilla();
+        hojas.put("operadores", List.of(List.of("id", "nombre"), List.of(1, "Entel"), List.of(2, "CLARO")));
+        hojas.put("planes_linea", List.of(List.of("id", "operador_id", "nombre", "cargo_fijo", "cargo_con_descuento"),
+                List.of(1, 1, "\u00a0Empresa Plus  2.0 35.90 ", "35,90", ""), List.of(2, 2, "Max Negocios + 49.90", "49.90", "24.95")));
+        hojas.put("contratos_linea", List.of(List.of("id", "operador_id", "empresa", "codigo", "fecha_inicio", "fecha_fin"),
+                List.of(1, 1, "OSF", "ENT-2024", "21/04/2024", "21/04/2027")));
+        hojas.put("lineas", List.of(List.of("id", "numero", "plan_id", "contrato_id", "empresa_id", "aplica_descuento", "estado", "iccid", "equipo_etiqueta"),
+                List.of(1, "940 482 649", 1, 1, 10, "NO", "EN USO", "8951101130118430395f", "lap-0001"),
+                List.of(2, "964240109", 2, "", 10, "SI", "DISPONIBLE", "", "")));
+        hojas.put("asignaciones_lineas", List.of(List.of("id", "linea_id", "persona_dni", "fecha_asignacion", "fecha_devolucion"),
+                List.of(1, 1, "04455667", "15/02/2023", "")));
+
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+
+        assertThat(bd.queryForObject("SELECT nombre FROM planes_linea WHERE cargo_fijo = 35.90", String.class)).isEqualTo("Empresa Plus 2.0 35.90");
+        assertThat(bd.queryForObject("SELECT nombre FROM operadores ORDER BY id LIMIT 1", String.class)).isEqualTo("ENTEL");
+        var linea = bd.queryForMap("""
+                SELECT l.estado, l.iccid, e.etiqueta, c.codigo, p.numero_documento
+                  FROM lineas l JOIN equipos e ON e.id = l.equipo_id JOIN contratos_linea c ON c.id = l.contrato_id
+                  JOIN asignaciones_lineas a ON a.linea_id = l.id AND a.fecha_devolucion IS NULL JOIN personas p ON p.id = a.persona_id
+                 WHERE l.numero = '940482649'
+                """);
+        assertThat(linea).containsEntry("estado", "ASIGNADA").containsEntry("iccid", "8951101130118430395F").containsEntry("etiqueta", "LAP-0001")
+                .containsEntry("codigo", "ENT-2024").containsEntry("numero_documento", "04455667");
+        assertThat(bd.queryForObject("SELECT aplica_descuento FROM lineas WHERE numero = '964240109'", Boolean.class)).isTrue();
+    }
+
+    @Test
+    void unaLineaConElContratoDeOtroOperadorOUnDescuentoQueSuPlanNoTieneSeRechaza() throws Exception {
+        var hojas = plantilla();
+        hojas.put("operadores", List.of(List.of("id", "nombre"), List.of(1, "ENTEL"), List.of(2, "CLARO")));
+        hojas.put("planes_linea", List.of(List.of("id", "operador_id", "nombre", "cargo_fijo"), List.of(1, 1, "Empresa Plus 2.0", "35.90")));
+        hojas.put("contratos_linea", List.of(List.of("id", "operador_id", "codigo"), List.of(1, 2, "CL-1")));
+        hojas.put("lineas", List.of(List.of("id", "numero", "plan_id", "contrato_id", "empresa_id", "aplica_descuento"),
+                List.of(1, "940482649", 1, 1, 10, "SI")));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[?(@.columna == 'contrato_id')].mensaje").value("El contrato es de otro operador que el plan."))
+                .andExpect(jsonPath("$.problemas[?(@.columna == 'aplica_descuento')].mensaje").value("El plan no tiene cargo con descuento."));
+    }
+
+    @Test
     void conUnSoloErrorNoGuardaNadaYSeñalaHojaFilaYColumnaDeCadaUno() throws Exception {
         var hojas = plantilla();
         hojas.put("personas", List.of(hojas.get("personas").get(0), List.of(7, "DNI", "04455667", "", "Paz", "no-es-correo", 99, 5, 3)));

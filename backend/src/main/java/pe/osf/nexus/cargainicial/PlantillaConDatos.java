@@ -43,6 +43,22 @@ public class PlantillaConDatos {
             "modelos", List.of("id", "nombre"),
             "equipos", List.of("id", "etiqueta"));
 
+    /**
+     * Hojas que la plantilla base aún no trae (las de líneas móviles): se crean al final con estos encabezados, en el
+     * orden de carga.
+     */
+    static final Map<String, List<String>> HOJAS_NUEVAS = new LinkedHashMap<>();
+
+    static {
+        HOJAS_NUEVAS.put("operadores", List.of("id", "nombre", "ruc", "estado"));
+        HOJAS_NUEVAS.put("planes_linea", List.of("id", "operador_id", "nombre", "cargo_fijo", "cargo_con_descuento", "moneda", "datos", "descripcion", "estado"));
+        HOJAS_NUEVAS.put("contratos_linea", List.of("id", "operador_id", "empresa_id", "codigo", "fecha_inicio", "fecha_fin", "observaciones", "estado"));
+        HOJAS_NUEVAS.put("lineas", List.of("id", "numero", "plan_id", "contrato_id", "empresa_id", "aplica_descuento", "estado", "iccid", "equipo_id",
+                "equipo_etiqueta", "fecha_activacion", "observaciones"));
+        HOJAS_NUEVAS.put("asignaciones_lineas", List.of("id", "linea_id", "persona_id", "persona_dni", "equipo_id", "fecha_asignacion", "fecha_devolucion",
+                "motivo_devolucion", "observaciones"));
+    }
+
     /** Columnas que la plantilla base aún no trae: se agregan al final de su hoja */
     private static final Map<String, List<String>> COLUMNAS_NUEVAS = Map.of("empresas", List.of("pertenece_holding"));
 
@@ -113,6 +129,17 @@ public class PlantillaConDatos {
         CONSULTAS.put("equipo_software", "SELECT id, equipo_id, software_id, licencia_id, fecha_instalacion FROM equipo_software WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("aplicaciones_internas", "SELECT a.id, a.nombre, a.descripcion, a.plataforma, u.email AS responsable_correo, a.orden, "
                 + si("a.estado") + "estado FROM aplicaciones_internas a LEFT JOIN users u ON u.id = a.responsable_id ORDER BY a.id");
+        CONSULTAS.put("operadores", "SELECT id, nombre, ruc, " + si("estado") + "estado FROM operadores WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("planes_linea", "SELECT id, operador_id, nombre, cargo_fijo, cargo_con_descuento, moneda, datos, descripcion, " + si("estado")
+                + "estado FROM planes_linea WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("contratos_linea", "SELECT id, operador_id, empresa_id, codigo, fecha_inicio, fecha_fin, observaciones, " + si("estado")
+                + "estado FROM contratos_linea WHERE deleted_at IS NULL ORDER BY id");
+        CONSULTAS.put("lineas", "SELECT l.id, l.numero, l.plan_id, l.contrato_id, l.empresa_id, " + si("l.aplica_descuento") + "aplica_descuento, l.estado, "
+                + "l.iccid, l.equipo_id, e.etiqueta AS equipo_etiqueta, l.fecha_activacion, l.observaciones FROM lineas l "
+                + "LEFT JOIN equipos e ON e.id = l.equipo_id WHERE l.deleted_at IS NULL ORDER BY l.id");
+        CONSULTAS.put("asignaciones_lineas", "SELECT a.id, a.linea_id, a.persona_id, p.numero_documento AS persona_dni, a.equipo_id, "
+                + "CAST(a.fecha_asignacion AS date) AS fecha_asignacion, CAST(a.fecha_devolucion AS date) AS fecha_devolucion, a.motivo_devolucion, "
+                + "a.observaciones FROM asignaciones_lineas a LEFT JOIN personas p ON p.id = a.persona_id WHERE a.deleted_at IS NULL ORDER BY a.id");
     }
 
     private final JdbcTemplate bd;
@@ -135,6 +162,7 @@ public class PlantillaConDatos {
             CellStyle fechaYHora = libro.createCellStyle();
             fechaYHora.setDataFormat(libro.createDataFormat().getFormat("dd/mm/yyyy hh:mm"));
 
+            crearHojasNuevas(libro);
             CONSULTAS.forEach((hoja, sql) -> {
                 Sheet sheet = libro.getSheet(hoja);
                 if (sheet == null) {
@@ -260,6 +288,28 @@ public class PlantillaConDatos {
                 nuevo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             }
             return nuevo;
+        });
+    }
+
+    /** Crea las hojas que la plantilla base no trae, con el estilo de encabezado de la hoja equipos */
+    private static void crearHojasNuevas(XSSFWorkbook libro) {
+        Sheet modelo = libro.getSheet("equipos");
+        Cell encabezado = modelo == null || modelo.getRow(0) == null ? null : modelo.getRow(0).getCell(0);
+        HOJAS_NUEVAS.forEach((hoja, columnas) -> {
+            if (libro.getSheet(hoja) != null) {
+                return;
+            }
+            Sheet sheet = libro.createSheet(hoja);
+            Row cabecera = sheet.createRow(0);
+            for (int c = 0; c < columnas.size(); c++) {
+                Cell celda = cabecera.createCell(c);
+                celda.setCellValue(columnas.get(c));
+                if (encabezado != null) {
+                    celda.setCellStyle(encabezado.getCellStyle());
+                }
+                sheet.setColumnWidth(c, (columnas.get(c).equals("id") ? 8 : 18) * 256);
+            }
+            sheet.createFreezePane(0, 1);
         });
     }
 

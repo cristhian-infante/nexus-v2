@@ -49,7 +49,7 @@ public class CargaInicial {
     /** Hojas en el orden de carga: cada una usa los id de las anteriores */
     public static final List<String> HOJAS = List.of("empresas", "zonas", "sedes", "empresa_sede", "cargos", "personas", "users", "areas",
             "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "checklist_seguridad", "compras", "compra_items", "asignaciones", "software", "licencias",
-            "equipo_software", "aplicaciones_internas");
+            "equipo_software", "aplicaciones_internas", "operadores", "planes_linea", "contratos_linea", "lineas", "asignaciones_lineas");
 
     /** Más errores no ayudan: se corrigen estos y se vuelve a revisar */
     static final int TOPE_PROBLEMAS = 300;
@@ -88,6 +88,9 @@ public class CargaInicial {
     static final Set<String> DESPLIEGUES = Set.of("kubernetes", "docker_compose", "maquina_virtual", "bare_metal");
     static final Set<String> TIPOS_LICENCIA = Set.of("perpetua", "suscripcion", "oem", "volumen", "gratuita");
     static final Set<String> PLATAFORMAS = Set.of("web", "movil", "ambas");
+    static final Set<String> ESTADOS_LINEA = Set.of("DISPONIBLE", "ASIGNADA", "POR_TRASLADAR", "SUSPENDIDA", "BAJA");
+    static final Set<String> MOTIVOS_DEVOLUCION_LINEA = Set.of("CESE", "CAMBIO_DE_LINEA", "TRASLADO", "PORTABILIDAD", "OTRO", "DEVOLUCION_EQUIPO",
+            "CAMBIO_DE_EQUIPO", "FORZADA");
 
     /**
      * Cómo se reconoce una fila que ya está en Nexus (las grises de la plantilla descargada): su id es el
@@ -119,7 +122,13 @@ public class CargaInicial {
             Map.entry("software", new Clave("software", List.of("nombre"), List.of("nombre"))),
             Map.entry("licencias", new Clave("licencias", List.of("software_id"), List.of("software_id"))),
             Map.entry("equipo_software", new Clave("equipo_software", List.of("equipo_id", "software_id"), List.of("equipo_id", "software_id"))),
-            Map.entry("aplicaciones_internas", new Clave("aplicaciones_internas", List.of("nombre"), List.of("nombre"))));
+            Map.entry("aplicaciones_internas", new Clave("aplicaciones_internas", List.of("nombre"), List.of("nombre"))),
+            Map.entry("operadores", new Clave("operadores", List.of("nombre"), List.of("nombre"))),
+            Map.entry("planes_linea", new Clave("planes_linea", List.of("operador_id", "nombre"), List.of("operador_id", "nombre"))),
+            Map.entry("contratos_linea", new Clave("contratos_linea", List.of("operador_id", "codigo"), List.of("operador_id", "codigo"))),
+            Map.entry("lineas", new Clave("lineas", List.of("numero"), List.of("numero"))),
+            Map.entry("asignaciones_lineas", new Clave("asignaciones_lineas", List.of("linea_id", "CAST(fecha_asignacion AS date)"),
+                    List.of("linea_id", "fecha_asignacion"))));
 
     private static final Pattern CLAVE_REPETIDA = Pattern.compile("Key \\((.+?)\\)=\\((.*?)\\) already exists");
     private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
@@ -563,6 +572,169 @@ public class CargaInicial {
                         """, nombre, texto("descripcion", 200), lista("plataforma", PLATAFORMAS, "web"), usuarioPorCorreo("responsable_correo"),
                         orden == null ? 0 : orden, siNo("estado", true)));
             });
+
+            // Líneas móviles: operadores, sus planes y contratos, las líneas y quién las tuvo
+            cargar("operadores", f -> {
+                String nombre = espacios(obligatorio("nombre", 100));
+                String enMayusculas = nombre == null ? null : nombre.toUpperCase(Locale.ROOT);
+
+                return registrar(existenteOInsertar(porNombre("operadores", enMayusculas), () -> insertar("""
+                        INSERT INTO operadores (nombre, ruc, estado, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, enMayusculas, texto("ruc", 11), siNo("estado", true), actor, actor)));
+            });
+
+            cargar("planes_linea", f -> {
+                Long operador = referencia("operador_id", "operadores", true);
+                String nombre = espacios(obligatorio("nombre", 150));
+                BigDecimal cargo = decimal("cargo_fijo");
+                BigDecimal conDescuento = decimal("cargo_con_descuento");
+                if (fila.valor("cargo_fijo") == null) {
+                    problema("cargo_fijo", "Es obligatorio.");
+                }
+                if (cargo != null && conDescuento != null && conDescuento.compareTo(cargo) > 0) {
+                    problema("cargo_con_descuento", "No puede ser mayor que el cargo fijo.");
+                }
+                Long existente = operador == null || nombre == null ? null
+                        : buscar("SELECT id FROM planes_linea WHERE operador_id = ? AND lower(nombre) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        operador, nombre);
+
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO planes_linea (operador_id, nombre, cargo_fijo, cargo_con_descuento, moneda, datos, descripcion, estado,
+                                                  creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, operador, nombre, cargo, conDescuento, lista("moneda", MONEDAS, "PEN"), texto("datos", 50), texto("descripcion", 5000),
+                        siNo("estado", true), actor, actor)));
+            });
+
+            cargar("contratos_linea", f -> {
+                Long operador = referencia("operador_id", "operadores", true);
+                String codigo = espacios(obligatorio("codigo", 50));
+                LocalDate inicio = fecha("fecha_inicio", false);
+                LocalDate fin = fecha("fecha_fin", false);
+                if (inicio != null && fin != null && fin.isBefore(inicio)) {
+                    problema("fecha_fin", "No puede ser antes del inicio.");
+                }
+                Long existente = operador == null || codigo == null ? null
+                        : buscar("SELECT id FROM contratos_linea WHERE operador_id = ? AND lower(codigo) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        operador, codigo);
+
+                return registrar(existenteOInsertar(existente, () -> insertar("""
+                        INSERT INTO contratos_linea (operador_id, empresa_id, codigo, fecha_inicio, fecha_fin, observaciones, estado,
+                                                     creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, operador, empresaDeLaFila(false), codigo, inicio, fin, texto("observaciones", 5000),
+                        siNo("estado", true), actor, actor)));
+            });
+
+            cargar("lineas", f -> linea());
+
+            cargar("asignaciones_lineas", f -> asignacionDeLinea());
+        }
+
+        /** Sin espacios de más (tampoco los invisibles que trae lo copiado de una lista de Microsoft) */
+        private static String espacios(String texto) {
+            return texto == null ? null : texto.replaceAll("[\\s\\u00A0\\u2007\\u202F]+", " ").trim();
+        }
+
+        /**
+         * La empresa de la fila: por su id (empresa_id) o por su abreviatura o razón social (empresa), así las hojas de líneas
+         * sirven para cualquier base sin saber sus id.
+         */
+        private Long empresaDeLaFila(boolean obligatoria) {
+            String nombre = espacios(fila.valor("empresa"));
+            if (fila.valor("empresa_id") != null || nombre == null || nombre.isEmpty()) {
+                if (obligatoria && fila.valor("empresa_id") == null && (nombre == null || nombre.isEmpty())) {
+                    problema("empresa_id", "Es obligatorio (o la empresa por su nombre en la columna empresa).");
+                    return null;
+                }
+                return referencia("empresa_id", "empresas", false);
+            }
+            Long empresa = buscar("""
+                    SELECT id FROM empresas WHERE deleted_at IS NULL AND (lower(abreviatura) = lower(?) OR lower(razon_social) = lower(?))
+                     ORDER BY id LIMIT 1
+                    """, nombre, nombre);
+            if (empresa == null) {
+                problema("empresa", "No hay una empresa con la abreviatura o razón social \"" + nombre + "\".");
+            }
+
+            return empresa;
+        }
+
+        /** Una línea: el plan define el operador; el contrato debe ser del mismo operador. ASIGNADA viene con su asignación. */
+        private Long linea() {
+            String crudo = fila.valor("numero");
+            String numero = crudo == null ? null : crudo.replaceAll("\\D", "");
+            if (numero == null || numero.isEmpty()) {
+                problema("numero", "Es obligatorio.");
+            } else if (!numero.matches("\\d{6,15}")) {
+                problema("numero", "\"" + crudo + "\" no es un número de línea (6 a 15 dígitos).");
+            }
+            Long plan = referencia("plan_id", "planes_linea", true);
+            Long contrato = referencia("contrato_id", "contratos_linea", false);
+            if (plan != null && contrato != null && !java.util.Objects.equals(buscar("SELECT operador_id FROM planes_linea WHERE id = ?", plan),
+                    buscar("SELECT operador_id FROM contratos_linea WHERE id = ?", contrato))) {
+                problema("contrato_id", "El contrato es de otro operador que el plan.");
+            }
+            boolean descuento = siNo("aplica_descuento", false);
+            if (descuento && plan != null && buscar("SELECT id FROM planes_linea WHERE id = ? AND cargo_con_descuento IS NOT NULL", plan) == null) {
+                problema("aplica_descuento", "El plan no tiene cargo con descuento.");
+            }
+            String estadoCrudo = fila.valor("estado");
+            String estado = estadoCrudo != null && sinTildes(estadoCrudo).replace(' ', '_').equalsIgnoreCase("EN_USO") ? "ASIGNADA"
+                    : lista("estado", ESTADOS_LINEA, "DISPONIBLE");
+            Long equipo = referencia("equipo_id", "equipos", false);
+            String etiqueta = texto("equipo_etiqueta", 255);
+            if (equipo == null && fila.valor("equipo_id") == null && etiqueta != null) {
+                equipo = buscar("SELECT id FROM equipos WHERE upper(etiqueta) = upper(?) AND deleted_at IS NULL", etiqueta);
+                if (equipo == null) {
+                    problema("equipo_etiqueta", "No hay un equipo con la etiqueta " + etiqueta + ".");
+                }
+            }
+            String iccid = texto("iccid", 22);
+            Long existente = numero == null || numero.isEmpty() ? null
+                    : buscar("SELECT id FROM lineas WHERE numero = ? AND deleted_at IS NULL", numero);
+            Long equipoFinal = equipo;
+            Long empresa = empresaDeLaFila(true);
+            LocalDate activacion = fecha("fecha_activacion", false);
+
+            return registrar(existenteOInsertar(existente, () -> insertar("""
+                    INSERT INTO lineas (numero, plan_id, contrato_id, empresa_id, aplica_descuento, estado, iccid, equipo_id, fecha_activacion,
+                                        observaciones, creado_por, actualizado_por, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                    """, numero, plan, contrato, empresa, descuento, estado, iccid == null ? null : iccid.toUpperCase(Locale.ROOT), equipoFinal,
+                    activacion, texto("observaciones", 5000), actor, actor)));
+        }
+
+        /** Quién tuvo (o tiene: sin fecha de devolución) cada línea; la vigente deja la línea ASIGNADA. */
+        private Long asignacionDeLinea() {
+            Long linea = referencia("linea_id", "lineas", true);
+            boolean sinPersona = fila.valor("persona_dni") == null && fila.valor("persona_id") == null;
+            Long persona = personaDeLaAsignacion();
+            if (sinPersona) {
+                problema("persona_dni", "Indica la persona (persona_dni o persona_id).");
+            }
+            LocalDate asignada = fecha("fecha_asignacion", true);
+            LocalDate devuelta = fecha("fecha_devolucion", false);
+            if (asignada != null && devuelta != null && devuelta.isBefore(asignada)) {
+                problema("fecha_devolucion", "No puede ser antes de la asignación.");
+            }
+            Long equipo = referencia("equipo_id", "equipos", false);
+            if (equipo == null && fila.valor("equipo_id") == null && linea != null) {
+                List<Long> enLaLinea = bd.query("SELECT equipo_id FROM lineas WHERE id = ?", (r, n) -> r.getObject(1, Long.class), linea);
+                equipo = enLaLinea.isEmpty() ? null : enLaLinea.getFirst();
+            }
+            String motivo = devuelta == null ? null : lista("motivo_devolucion", MOTIVOS_DEVOLUCION_LINEA, "OTRO");
+            Long id = insertar("""
+                    INSERT INTO asignaciones_lineas (linea_id, persona_id, equipo_id, fecha_asignacion, fecha_devolucion, motivo_devolucion, observaciones,
+                                                     creado_por, actualizado_por, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                    """, linea, persona, equipo, alInicioDelDia(asignada), alInicioDelDia(devuelta), motivo, texto("observaciones", 5000), actor, actor);
+            if (id != null && devuelta == null && sinProblemasEnLaFila()) {
+                bd.update("UPDATE lineas SET estado = 'ASIGNADA' WHERE id = ?", linea);
+            }
+
+            return id;
         }
 
         // ── Hojas con reglas propias ─────────────────────────────────────────────
