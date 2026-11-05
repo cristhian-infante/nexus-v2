@@ -28,7 +28,7 @@ public class VaciadoTotal {
 
     /** Lo que trae una base nueva (db/datos) y el historial de migraciones: no se vacía */
     static final Set<String> SE_CONSERVAN = Set.of("flyway_schema_history", "migrations", "roles", "permissions", "role_has_permissions",
-            "modulos_siga", "ticket_categorias", "ticket_slas", "solicitud_opciones", "tipo_cambio");
+            "modulos_siga", "ticket_categorias", "ticket_slas", "solicitud_opciones");
 
     private final JdbcTemplate bd;
 

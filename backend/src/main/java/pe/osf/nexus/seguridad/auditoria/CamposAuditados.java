@@ -190,7 +190,6 @@ final class CamposAuditados {
             Map.entry("subtotal", "Subtotal"),
             Map.entry("igv", "IGV"),
             Map.entry("total", "Total"),
-            Map.entry("tipo_cambio_id", "Tipo de cambio"),
             Map.entry("condiciones_garantia", "Condiciones de garantía"),
             Map.entry("compra_id", "Compra"),
             Map.entry("precio_compra_soles", "Precio de compra (S/)"),

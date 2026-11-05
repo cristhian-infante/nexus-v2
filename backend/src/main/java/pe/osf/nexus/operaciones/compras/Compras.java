@@ -37,7 +37,7 @@ public class Compras {
     }
 
     public record Datos(String numeroDocumento, LocalDate fechaCompra, String proveedor, String proveedorContacto, String proveedorTelefono,
-                        String tipoCompra, String moneda, BigDecimal subtotal, BigDecimal igv, Long tipoCambioId, String condicionesGarantia,
+                        String tipoCompra, String moneda, BigDecimal subtotal, BigDecimal igv, String condicionesGarantia,
                         List<String> documentos, List<Item> items) {
     }
 
@@ -47,11 +47,11 @@ public class Compras {
         Long usuario = UsuarioActual.id();
         long id = bd.queryForObject("""
                 INSERT INTO compras (numero_documento, tipo_compra, fecha_compra, proveedor, proveedor_contacto, proveedor_telefono, moneda,
-                                     subtotal, igv, total, tipo_cambio_id, condiciones_garantia, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                                     subtotal, igv, total, condiciones_garantia, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, limpios.numero(), datos.tipoCompra(), datos.fechaCompra(), datos.proveedor().trim(), texto(datos.proveedorContacto()),
-                texto(datos.proveedorTelefono()), datos.moneda(), datos.subtotal(), datos.igv(), limpios.total(), datos.tipoCambioId(),
+                texto(datos.proveedorTelefono()), datos.moneda(), datos.subtotal(), datos.igv(), limpios.total(),
                 texto(datos.condicionesGarantia()), usuario, usuario);
         guardarHijos(id, datos, limpios.documentos(), usuario);
 
@@ -66,11 +66,11 @@ public class Compras {
         Long usuario = UsuarioActual.id();
         bd.update("""
                 UPDATE compras SET numero_documento = ?, tipo_compra = ?, fecha_compra = ?, proveedor = ?, proveedor_contacto = ?,
-                       proveedor_telefono = ?, moneda = ?, subtotal = ?, igv = ?, total = ?, tipo_cambio_id = ?, condiciones_garantia = ?,
+                       proveedor_telefono = ?, moneda = ?, subtotal = ?, igv = ?, total = ?, condiciones_garantia = ?,
                        actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, limpios.numero(), datos.tipoCompra(), datos.fechaCompra(), datos.proveedor().trim(), texto(datos.proveedorContacto()),
-                texto(datos.proveedorTelefono()), datos.moneda(), datos.subtotal(), datos.igv(), limpios.total(), datos.tipoCambioId(),
+                texto(datos.proveedorTelefono()), datos.moneda(), datos.subtotal(), datos.igv(), limpios.total(),
                 texto(datos.condicionesGarantia()), usuario, id);
         bd.update("DELETE FROM compra_items WHERE compra_id = ?", id);
         bd.update("DELETE FROM compra_documentos WHERE compra_id = ?", id);
@@ -100,36 +100,6 @@ public class Compras {
         bd.update("DELETE FROM compra_items WHERE compra_id = ?", id);
         bd.update("DELETE FROM compra_documentos WHERE compra_id = ?", id);
         bd.update("DELETE FROM compras WHERE id = ?", id);
-    }
-
-    /** Tipo de cambio rápido desde el formulario (TipoCambioController::quickStore de v1). */
-    @Transactional
-    public Map<String, Object> crearTipoCambio(LocalDate fecha, BigDecimal compra, BigDecimal venta) {
-        var errores = new LinkedHashMap<String, String>();
-        if (fecha == null) {
-            errores.put("fecha", "La fecha es obligatoria.");
-        } else if (Boolean.TRUE.equals(bd.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM tipo_cambio WHERE fecha = ? AND estado AND deleted_at IS NULL)", Boolean.class, fecha))) {
-            errores.put("fecha", "Ya existe un tipo de cambio activo para esta fecha.");
-        }
-        if (compra == null || compra.signum() < 0) {
-            errores.put("compra", "El valor de compra debe ser 0 o más.");
-        }
-        if (venta == null || (compra != null && venta.compareTo(compra) < 0)) {
-            errores.put("venta", "El valor de venta debe ser mayor o igual al de compra.");
-        }
-        if (!errores.isEmpty()) {
-            throw new ErrorDeValidacion(errores);
-        }
-
-        Long usuario = UsuarioActual.id();
-        long id = bd.queryForObject("""
-                INSERT INTO tipo_cambio (fecha, compra, venta, estado, creado_por, created_at, updated_at)
-                VALUES (?, ?, ?, true, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                """, Long.class, fecha, compra, venta, usuario);
-
-        return Map.of("id", id, "etiqueta", "C: " + compra.stripTrailingZeros().toPlainString() + " / V: " + venta.stripTrailingZeros().toPlainString(),
-                "fecha", fecha);
     }
 
     private record Limpios(String numero, BigDecimal total, List<String> documentos) {
@@ -164,10 +134,6 @@ public class Compras {
         }
         if (!MONEDAS.contains(String.valueOf(datos.moneda()))) {
             errores.put("moneda", "La moneda debe ser PEN o USD.");
-        }
-        if (datos.tipoCambioId() != null && !Boolean.TRUE.equals(bd.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM tipo_cambio WHERE id = ? AND deleted_at IS NULL)", Boolean.class, datos.tipoCambioId()))) {
-            errores.put("tipoCambioId", "El tipo de cambio no existe.");
         }
 
         var documentos = new LinkedHashSet<String>();

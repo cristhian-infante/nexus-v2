@@ -27,11 +27,24 @@ interface Progreso {
 interface Resultado {
   guardado: boolean;
   /** existentes: de las cargadas, las que ya estaban en la base (p. ej. desde RR.HH.) y se reutilizan */
-  hojas: { hoja: string; filas: number; cargadas: number; existentes: number; actualizadas: number }[];
+  hojas: {
+    hoja: string;
+    filas: number;
+    cargadas: number;
+    existentes: number;
+    actualizadas: number;
+  }[];
   problemas: { hoja: string; fila: number; columna: string | null; mensaje: string }[];
   totalProblemas: number;
   /** Correcciones a lo que ya estaba en Nexus (filas existentes de empresas, sedes, personas, modelos y equipos) */
-  cambios: { hoja: string; fila: number; registro: string; columna: string; antes: string | null; despues: string | null }[];
+  cambios: {
+    hoja: string;
+    fila: number;
+    registro: string;
+    columna: string;
+    antes: string | null;
+    despues: string | null;
+  }[];
   totalCambios: number;
 }
 
@@ -59,51 +72,92 @@ interface ResumenInactivos {
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
         <p class="text-muted-foreground">
-          Carga el inventario desde la plantilla de Excel: equipos, asignaciones y software. Lo que ya está en Nexus se reutiliza sin duplicarse y,
-          en empresas, sedes, personas, modelos y equipos, también se puede corregir desde la plantilla.
+          Carga el inventario desde la plantilla de Excel: equipos, asignaciones y software. Lo que
+          ya está en Nexus se reutiliza sin duplicarse y, en empresas, sedes, personas, modelos y
+          equipos, también se puede corregir desde la plantilla.
         </p>
       </div>
 
       @if (estado(); as e) {
         @if (!e.disponible && !resultado()?.guardado) {
-          <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <div
+            class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+          >
             {{ e.motivo }}
           </div>
         } @else {
           <!-- Primera carga: directo desde las listas de Microsoft -->
           @if (listas()?.equipos) {
             <section class="rounded-xl border border-primary/30 bg-primary/5 p-4">
-              <p class="text-xs font-semibold tracking-wide text-primary uppercase">Primera carga</p>
+              <p class="text-xs font-semibold tracking-wide text-primary uppercase">
+                Primera carga
+              </p>
               <h2 class="font-semibold">Desde las listas de Microsoft</h2>
               <p class="mt-1 text-sm text-muted-foreground">
-                Sube los CSV exportados de las listas "Inventario de Equipos" y "Inventario de Líneas". Nexus los cruza con lo que trajo la
-                sincronización (empresas, sedes, personas y usuarios): lo que coincide se reutiliza y lo que falta se agrega. Los equipos inactivos no
-                se cargan. Después, para corregir o agregar, usa la plantilla de abajo.
+                Sube los CSV exportados de las listas "Inventario de Equipos" y "Inventario de
+                Líneas". Nexus los cruza con lo que trajo la sincronización (empresas, sedes,
+                personas y usuarios): lo que coincide se reutiliza y lo que falta se agrega. Los
+                equipos inactivos no se cargan. Después, para corregir o agregar, usa la plantilla
+                de abajo.
               </p>
               <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 @for (lista of tiposDeLista; track lista.clave) {
-                  <label class="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-card px-3 py-2 text-sm hover:bg-muted">
-                    <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                  <label
+                    class="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-card px-3 py-2 text-sm hover:bg-muted"
+                  >
+                    <svg
+                      class="size-4 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                    </svg>
                     <span class="min-w-0 flex-1 truncate">
                       <span class="block text-xs text-muted-foreground">{{ lista.nombre }}</span>
                       {{ csv()[lista.clave]?.name ?? 'Elegir archivo .csv' }}
                     </span>
-                    <input type="file" accept=".csv" class="sr-only" (change)="elegirCsv(lista.clave, $event)" />
+                    <input
+                      type="file"
+                      accept=".csv"
+                      class="sr-only"
+                      (change)="elegirCsv(lista.clave, $event)"
+                    />
                   </label>
                 }
               </div>
               <div class="mt-3 flex flex-wrap gap-2">
-                <button hlmBtn size="sm" variant="outline" [disabled]="!hayCsv() || procesando()" (click)="revisarListas()">
+                <button
+                  hlmBtn
+                  size="sm"
+                  variant="outline"
+                  [disabled]="!hayCsv() || procesando()"
+                  (click)="revisarListas()"
+                >
                   {{ procesando() === 'revisar' && desdeListas() ? 'Revisando…' : 'Revisar' }}
                 </button>
-                <button hlmBtn size="sm" [disabled]="!listasRevisadas() || procesando()" (click)="cargarListas()">
+                <button
+                  hlmBtn
+                  size="sm"
+                  [disabled]="!listasRevisadas() || procesando()"
+                  (click)="cargarListas()"
+                >
                   {{ procesando() === 'cargar' && desdeListas() ? 'Cargando…' : 'Cargar' }}
                 </button>
               </div>
               @if (avisosDeListas().length) {
                 <details class="mt-3 rounded-md border bg-card p-3 text-sm">
-                  <summary class="cursor-pointer font-medium">Lo que conviene saber ({{ avisosDeListas().length }})</summary>
-                  <ul class="mt-2 max-h-64 list-disc space-y-0.5 overflow-auto pl-5 text-muted-foreground">
+                  <summary class="cursor-pointer font-medium">
+                    Lo que conviene saber ({{ avisosDeListas().length }})
+                  </summary>
+                  <ul
+                    class="mt-2 max-h-64 list-disc space-y-0.5 overflow-auto pl-5 text-muted-foreground"
+                  >
                     @for (aviso of avisosDeListas(); track $index) {
                       <li>{{ aviso }}</li>
                     }
@@ -118,32 +172,83 @@ interface ResumenInactivos {
               <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
               <h2 class="font-semibold">Llena la plantilla</h2>
               <p class="mt-1 text-sm text-muted-foreground">
-                Trae lo que ya hay en Nexus: lo amarillo se puede corregir y lo gris no. Agrega lo nuevo debajo. Cada columna se explica al pasar el mouse
-                por su encabezado.
+                Trae lo que ya hay en Nexus: lo amarillo se puede corregir y lo gris no. Agrega lo
+                nuevo debajo. Cada columna se explica al pasar el mouse por su encabezado.
               </p>
-              <a hlmBtn variant="outline" size="sm" class="mt-3" href="/api/sistema/carga-inicial/plantilla" download>
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+              <a
+                hlmBtn
+                variant="outline"
+                size="sm"
+                class="mt-3"
+                href="/api/sistema/carga-inicial/plantilla"
+                download
+              >
+                <svg
+                  class="size-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 15V3" />
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <path d="m7 10 5 5 5-5" />
+                </svg>
                 <span>Descargar plantilla</span>
               </a>
             </div>
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 2</p>
               <h2 class="font-semibold">Revísala</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Se prueba la carga completa sin guardar nada y se listan todos los errores.</p>
-              <label class="mt-3 flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted">
-                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <p class="mt-1 text-sm text-muted-foreground">
+                Se prueba la carga completa sin guardar nada y se listan todos los errores.
+              </p>
+              <label
+                class="mt-3 flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm hover:bg-muted"
+              >
+                <svg
+                  class="size-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                </svg>
                 <span class="truncate">{{ archivo()?.name ?? 'Elegir archivo .xlsx' }}</span>
                 <input type="file" accept=".xlsx" class="sr-only" (change)="elegir($event)" />
               </label>
-              <button hlmBtn size="sm" class="mt-3" [disabled]="!archivo() || procesando()" (click)="revisar()">
+              <button
+                hlmBtn
+                size="sm"
+                class="mt-3"
+                [disabled]="!archivo() || procesando()"
+                (click)="revisar()"
+              >
                 {{ procesando() === 'revisar' ? 'Revisando…' : 'Revisar' }}
               </button>
             </div>
             <div class="rounded-xl border bg-card p-4">
               <p class="text-xs font-semibold text-muted-foreground">Paso 3</p>
               <h2 class="font-semibold">Cárgala</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Se habilita cuando la revisión no tiene errores. Agrega lo nuevo y aplica las correcciones que mostró la revisión.</p>
-              <button hlmBtn size="sm" class="mt-3" [disabled]="!listaParaCargar() || procesando()" (click)="cargar()">
+              <p class="mt-1 text-sm text-muted-foreground">
+                Se habilita cuando la revisión no tiene errores. Agrega lo nuevo y aplica las
+                correcciones que mostró la revisión.
+              </p>
+              <button
+                hlmBtn
+                size="sm"
+                class="mt-3"
+                [disabled]="!listaParaCargar() || procesando()"
+                (click)="cargar()"
+              >
                 {{ procesando() === 'cargar' ? 'Cargando…' : 'Cargar datos' }}
               </button>
             </div>
@@ -156,7 +261,9 @@ interface ResumenInactivos {
       @if (procesando(); as accion) {
         <div class="rounded-xl border bg-card p-4" role="status" aria-live="polite">
           <div class="flex items-baseline justify-between gap-4">
-            <p class="font-semibold">{{ accion === 'revisar' ? 'Revisando la plantilla' : 'Cargando los datos' }}</p>
+            <p class="font-semibold">
+              {{ accion === 'revisar' ? 'Revisando la plantilla' : 'Cargando los datos' }}
+            </p>
             @if (porcentaje() !== null) {
               <span class="text-lg font-semibold tabular-nums">{{ porcentaje() }}%</span>
             }
@@ -164,7 +271,9 @@ interface ResumenInactivos {
           <hlm-progress class="mt-3 h-2" [value]="porcentaje()" aria-label="Avance">
             <hlm-progress-indicator />
           </hlm-progress>
-          <div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <div
+            class="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground"
+          >
             <span>{{ detalleDelAvance() }}</span>
             <span class="tabular-nums">{{ transcurrido() }}</span>
           </div>
@@ -173,13 +282,24 @@ interface ResumenInactivos {
 
       @if (resultado(); as r) {
         @if (r.guardado) {
-          <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            Datos cargados: {{ totalCargadas() }} filas en {{ r.hojas.length }} hojas{{ r.totalCambios ? '; ' + totalActualizadas() + ' registros corregidos' : '' }}.
+          <div
+            class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            Datos cargados: {{ totalCargadas() }} filas en {{ r.hojas.length }} hojas{{
+              r.totalCambios ? '; ' + totalActualizadas() + ' registros corregidos' : ''
+            }}.
           </div>
         } @else if (r.totalProblemas === 0) {
-          <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            La plantilla no tiene errores: {{ totalCargadas() }} filas listas para cargar{{ r.totalCambios ? ', con ' + r.totalCambios + ' correcciones a lo que ya está en Nexus (revísalas abajo)' : '' }}.
-            No se guardó nada todavía.
+          <div
+            class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            La plantilla no tiene errores: {{ totalCargadas() }} filas listas para cargar{{
+              r.totalCambios
+                ? ', con ' +
+                  r.totalCambios +
+                  ' correcciones a lo que ya está en Nexus (revísalas abajo)'
+                : ''
+            }}. No se guardó nada todavía.
           </div>
         }
 
@@ -191,8 +311,20 @@ interface ResumenInactivos {
                   <th hlmTh>Hoja</th>
                   <th hlmTh class="text-right">Filas</th>
                   <th hlmTh class="text-right">Correctas</th>
-                  <th hlmTh class="text-right" title="Ya estaban en Nexus (p. ej. desde RR.HH.) y se reutilizan">Ya existían</th>
-                  <th hlmTh class="text-right" title="De las que ya existían, las que traen correcciones">Corregidas</th>
+                  <th
+                    hlmTh
+                    class="text-right"
+                    title="Ya estaban en Nexus (p. ej. desde RR.HH.) y se reutilizan"
+                  >
+                    Ya existían
+                  </th>
+                  <th
+                    hlmTh
+                    class="text-right"
+                    title="De las que ya existían, las que traen correcciones"
+                  >
+                    Corregidas
+                  </th>
                 </tr>
               </thead>
               <tbody hlmTBody>
@@ -200,9 +332,24 @@ interface ResumenInactivos {
                   <tr hlmTr>
                     <td hlmTd class="font-mono text-xs">{{ h.hoja }}</td>
                     <td hlmTd class="text-right tabular-nums">{{ h.filas }}</td>
-                    <td hlmTd class="text-right tabular-nums" [class.text-destructive]="h.cargadas < h.filas">{{ h.cargadas }}</td>
-                    <td hlmTd class="text-right tabular-nums text-muted-foreground">{{ h.existentes }}</td>
-                    <td hlmTd class="text-right tabular-nums" [class.font-semibold]="h.actualizadas" [class.text-muted-foreground]="!h.actualizadas">{{ h.actualizadas }}</td>
+                    <td
+                      hlmTd
+                      class="text-right tabular-nums"
+                      [class.text-destructive]="h.cargadas < h.filas"
+                    >
+                      {{ h.cargadas }}
+                    </td>
+                    <td hlmTd class="text-right tabular-nums text-muted-foreground">
+                      {{ h.existentes }}
+                    </td>
+                    <td
+                      hlmTd
+                      class="text-right tabular-nums"
+                      [class.font-semibold]="h.actualizadas"
+                      [class.text-muted-foreground]="!h.actualizadas"
+                    >
+                      {{ h.actualizadas }}
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -212,8 +359,12 @@ interface ResumenInactivos {
           @if (r.totalProblemas > 0) {
             <div class="flex flex-col gap-2 max-lg:order-first">
               <p class="text-sm">
-                <span hlmBadge variant="destructive">{{ r.totalProblemas }} {{ r.totalProblemas === 1 ? 'error' : 'errores' }}</span>
-                <span class="ml-2 text-muted-foreground">No se guardó nada. Corrige la plantilla y vuelve a revisarla.</span>
+                <span hlmBadge variant="destructive"
+                  >{{ r.totalProblemas }} {{ r.totalProblemas === 1 ? 'error' : 'errores' }}</span
+                >
+                <span class="ml-2 text-muted-foreground"
+                  >No se guardó nada. Corrige la plantilla y vuelve a revisarla.</span
+                >
               </p>
               <div hlmTableContainer class="max-h-[60vh] overflow-y-auto rounded-xl border">
                 <table hlmTable>
@@ -238,7 +389,10 @@ interface ResumenInactivos {
                 </table>
               </div>
               @if (r.totalProblemas > r.problemas.length) {
-                <p class="text-xs text-muted-foreground">Se muestran los primeros {{ r.problemas.length }}: corrígelos y vuelve a revisar para ver el resto.</p>
+                <p class="text-xs text-muted-foreground">
+                  Se muestran los primeros {{ r.problemas.length }}: corrígelos y vuelve a revisar
+                  para ver el resto.
+                </p>
               }
             </div>
           }
@@ -247,8 +401,13 @@ interface ResumenInactivos {
         @if (r.totalCambios > 0) {
           <div class="flex flex-col gap-2">
             <p class="text-sm">
-              <span class="font-semibold">{{ r.guardado ? 'Correcciones aplicadas' : 'Correcciones que se aplicarán' }}</span>
-              <span class="ml-2 text-muted-foreground">{{ r.totalCambios }} {{ r.totalCambios === 1 ? 'cambio' : 'cambios' }} a lo que ya estaba en Nexus. Quedan en la auditoría.</span>
+              <span class="font-semibold">{{
+                r.guardado ? 'Correcciones aplicadas' : 'Correcciones que se aplicarán'
+              }}</span>
+              <span class="ml-2 text-muted-foreground"
+                >{{ r.totalCambios }} {{ r.totalCambios === 1 ? 'cambio' : 'cambios' }} a lo que ya
+                estaba en Nexus. Quedan en la auditoría.</span
+              >
             </p>
             <div hlmTableContainer class="max-h-[60vh] overflow-y-auto rounded-xl border">
               <table hlmTable>
@@ -269,15 +428,25 @@ interface ResumenInactivos {
                       <td hlmTd class="text-right tabular-nums">{{ c.fila }}</td>
                       <td hlmTd class="font-medium">{{ c.registro }}</td>
                       <td hlmTd class="font-mono text-xs">{{ c.columna }}</td>
-                      <td hlmTd class="text-sm whitespace-normal text-muted-foreground" [class.line-through]="c.antes !== null">{{ c.antes ?? '(vacío)' }}</td>
-                      <td hlmTd class="text-sm font-medium whitespace-normal">{{ c.despues ?? '(vacío)' }}</td>
+                      <td
+                        hlmTd
+                        class="text-sm whitespace-normal text-muted-foreground"
+                        [class.line-through]="c.antes !== null"
+                      >
+                        {{ c.antes ?? '(vacío)' }}
+                      </td>
+                      <td hlmTd class="text-sm font-medium whitespace-normal">
+                        {{ c.despues ?? '(vacío)' }}
+                      </td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
             @if (r.totalCambios > r.cambios.length) {
-              <p class="text-xs text-muted-foreground">Se muestran los primeros {{ r.cambios.length }} de {{ r.totalCambios }}.</p>
+              <p class="text-xs text-muted-foreground">
+                Se muestran los primeros {{ r.cambios.length }} de {{ r.totalCambios }}.
+              </p>
             }
           </div>
         }
@@ -288,39 +457,78 @@ interface ResumenInactivos {
         <section class="rounded-xl border border-red-200 bg-card p-4 dark:border-red-900/60">
           <h2 class="font-semibold">Eliminar los equipos inactivos</h2>
           <p class="mt-1 text-sm text-muted-foreground">
-            Para dejar Nexus solo con los equipos vigentes antes de cargar la data limpia. Se borran para siempre los equipos
-            <strong>inactivos</strong> (dados de baja) y todo lo suyo: asignaciones con sus actas y firmas, evidencias, informes de baja, compras,
-            software y mantenimientos. Los tickets que los mencionaban quedan sin equipo. No se puede deshacer.
+            Para dejar Nexus solo con los equipos vigentes antes de cargar la data limpia. Se borran
+            para siempre los equipos
+            <strong>inactivos</strong> (dados de baja) y todo lo suyo: asignaciones con sus actas y
+            firmas, evidencias, informes de baja, compras, software y mantenimientos. Los tickets
+            que los mencionaban quedan sin equipo. No se puede deshacer.
           </p>
           @if (x.equipos === 0) {
-            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">No hay equipos inactivos.</p>
+            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              No hay equipos inactivos.
+            </p>
           } @else {
             <ul class="mt-3 flex flex-wrap gap-2 text-xs">
-              <li class="rounded-full bg-red-100 px-2.5 py-1 font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">{{ x.equipos }} equipos</li>
+              <li
+                class="rounded-full bg-red-100 px-2.5 py-1 font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
+              >
+                {{ x.equipos }} equipos
+              </li>
               <li class="rounded-full bg-muted px-2.5 py-1">{{ x.asignaciones }} asignaciones</li>
               <li class="rounded-full bg-muted px-2.5 py-1">{{ x.actas }} actas</li>
               <li class="rounded-full bg-muted px-2.5 py-1">{{ x.evidencias }} evidencias</li>
-              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.informesBaja }} informes de baja</li>
-              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.mantenimientos }} mantenimientos</li>
-              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.comprasItems }} equipos en compras</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">
+                {{ x.informesBaja }} informes de baja
+              </li>
+              <li class="rounded-full bg-muted px-2.5 py-1">
+                {{ x.mantenimientos }} mantenimientos
+              </li>
+              <li class="rounded-full bg-muted px-2.5 py-1">
+                {{ x.comprasItems }} equipos en compras
+              </li>
             </ul>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
               <div class="rounded-lg border p-3">
                 <p class="text-xs font-semibold text-muted-foreground">Primero</p>
-                <p class="text-sm">Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus, inactivos incluidos.</p>
-                <a hlmBtn variant="outline" size="sm" class="mt-2" href="/api/sistema/carga-inicial/plantilla" download="RESPALDO_NEXUS_V2.xlsx"
-                   (click)="respaldoDescargado.set(true)">
+                <p class="text-sm">
+                  Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus, inactivos
+                  incluidos.
+                </p>
+                <a
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  class="mt-2"
+                  href="/api/sistema/carga-inicial/plantilla"
+                  download="RESPALDO_NEXUS_V2.xlsx"
+                  (click)="respaldoDescargado.set(true)"
+                >
                   {{ respaldoDescargado() ? '✓ Respaldo descargado' : 'Descargar respaldo' }}
                 </a>
               </div>
               <div class="rounded-lg border p-3" [class.opacity-50]="!respaldoDescargado()">
                 <p class="text-xs font-semibold text-muted-foreground">Después</p>
-                <label class="text-sm" for="confirmarEliminar">Escribe <strong>ELIMINAR</strong> para confirmar</label>
+                <label class="text-sm" for="confirmarEliminar"
+                  >Escribe <strong>ELIMINAR</strong> para confirmar</label
+                >
                 <div class="mt-2 flex gap-2">
-                  <input id="confirmarEliminar" class="h-8 w-full rounded-md border bg-transparent px-2 text-sm" autocomplete="off"
-                         [disabled]="!respaldoDescargado() || eliminando()" [value]="confirmarTexto()" (input)="confirmarTexto.set($any($event.target).value)" />
-                  <button hlmBtn size="sm" variant="destructive" [disabled]="!respaldoDescargado() || confirmarTexto() !== 'ELIMINAR' || eliminando()"
-                          (click)="eliminarInactivos()">
+                  <input
+                    id="confirmarEliminar"
+                    class="h-8 w-full rounded-md border bg-transparent px-2 text-sm"
+                    autocomplete="off"
+                    [disabled]="!respaldoDescargado() || eliminando()"
+                    [value]="confirmarTexto()"
+                    (input)="confirmarTexto.set($any($event.target).value)"
+                  />
+                  <button
+                    hlmBtn
+                    size="sm"
+                    variant="destructive"
+                    [disabled]="
+                      !respaldoDescargado() || confirmarTexto() !== 'ELIMINAR' || eliminando()
+                    "
+                    (click)="eliminarInactivos()"
+                  >
                     {{ eliminando() ? 'Eliminando…' : 'Eliminar' }}
                   </button>
                 </div>
@@ -332,17 +540,28 @@ interface ResumenInactivos {
 
       <!-- Empezar desde cero -->
       @if (aVaciar(); as tablas) {
-        <section class="rounded-xl border-2 border-red-300 bg-red-50/40 p-4 dark:border-red-900 dark:bg-red-950/20">
-          <h2 class="font-semibold text-red-800 dark:text-red-300">Vaciar Nexus y empezar desde cero</h2>
+        <section
+          class="rounded-xl border-2 border-red-300 bg-red-50/40 p-4 dark:border-red-900 dark:bg-red-950/20"
+        >
+          <h2 class="font-semibold text-red-800 dark:text-red-300">
+            Vaciar Nexus y empezar desde cero
+          </h2>
           <p class="mt-1 text-sm text-muted-foreground">
-            Borra <strong>todo</strong>: equipos, personas, usuarios, actas, tickets, solicitudes, líneas, vacaciones y la auditoría, y los id vuelven
-            a empezar en 1. Se conservan solo los roles, los permisos y los catálogos base. Tú quedas como único usuario, con el rol Super
-            Administrador: vuelve a iniciar sesión y carga la plantilla. Los demás usuarios se vuelven a crear cuando entren. No se puede deshacer.
+            Borra <strong>todo</strong>: equipos, personas, usuarios, actas, tickets, solicitudes,
+            líneas, vacaciones y la auditoría, y los id vuelven a empezar en 1. Se conservan solo
+            los roles, los permisos y los catálogos base. Tú quedas como único usuario, con el rol
+            Super Administrador: vuelve a iniciar sesión y carga la plantilla. Los demás usuarios se
+            vuelven a crear cuando entren. No se puede deshacer.
           </p>
           @if (totalAVaciar() === 0) {
-            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">Nexus ya está vacío.</p>
+            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              Nexus ya está vacío.
+            </p>
           } @else {
-            <p class="mt-3 text-sm"><strong>{{ totalAVaciar() }}</strong> filas en {{ tablasConDatos() }} tablas, entre ellas:</p>
+            <p class="mt-3 text-sm">
+              <strong>{{ totalAVaciar() }}</strong> filas en {{ tablasConDatos() }} tablas, entre
+              ellas:
+            </p>
             <ul class="mt-2 flex flex-wrap gap-2 text-xs">
               @for (tabla of principales(tablas); track tabla[0]) {
                 <li class="rounded-full bg-muted px-2.5 py-1">{{ tabla[0] }}: {{ tabla[1] }}</li>
@@ -351,20 +570,42 @@ interface ResumenInactivos {
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
               <div class="rounded-lg border bg-card p-3">
                 <p class="text-xs font-semibold text-muted-foreground">Primero</p>
-                <p class="text-sm">Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus.</p>
-                <a hlmBtn variant="outline" size="sm" class="mt-2" href="/api/sistema/carga-inicial/plantilla" download="RESPALDO_NEXUS_V2.xlsx"
-                   (click)="respaldoTotal.set(true)">
+                <p class="text-sm">
+                  Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus.
+                </p>
+                <a
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  class="mt-2"
+                  href="/api/sistema/carga-inicial/plantilla"
+                  download="RESPALDO_NEXUS_V2.xlsx"
+                  (click)="respaldoTotal.set(true)"
+                >
                   {{ respaldoTotal() ? '✓ Respaldo descargado' : 'Descargar respaldo' }}
                 </a>
               </div>
               <div class="rounded-lg border bg-card p-3" [class.opacity-50]="!respaldoTotal()">
                 <p class="text-xs font-semibold text-muted-foreground">Después</p>
-                <label class="text-sm" for="confirmarVaciar">Escribe <strong>VACIAR NEXUS</strong> para confirmar</label>
+                <label class="text-sm" for="confirmarVaciar"
+                  >Escribe <strong>VACIAR NEXUS</strong> para confirmar</label
+                >
                 <div class="mt-2 flex gap-2">
-                  <input id="confirmarVaciar" class="h-8 w-full rounded-md border bg-transparent px-2 text-sm" autocomplete="off"
-                         [disabled]="!respaldoTotal() || vaciando()" [value]="textoVaciar()" (input)="textoVaciar.set($any($event.target).value)" />
-                  <button hlmBtn size="sm" variant="destructive" [disabled]="!respaldoTotal() || textoVaciar() !== 'VACIAR NEXUS' || vaciando()"
-                          (click)="vaciarTodo()">
+                  <input
+                    id="confirmarVaciar"
+                    class="h-8 w-full rounded-md border bg-transparent px-2 text-sm"
+                    autocomplete="off"
+                    [disabled]="!respaldoTotal() || vaciando()"
+                    [value]="textoVaciar()"
+                    (input)="textoVaciar.set($any($event.target).value)"
+                  />
+                  <button
+                    hlmBtn
+                    size="sm"
+                    variant="destructive"
+                    [disabled]="!respaldoTotal() || textoVaciar() !== 'VACIAR NEXUS' || vaciando()"
+                    (click)="vaciarTodo()"
+                  >
                     {{ vaciando() ? 'Vaciando…' : 'Vaciar' }}
                   </button>
                 </div>
@@ -391,7 +632,9 @@ export class CargaInicial implements OnInit {
   readonly respaldoTotal = signal(false);
   readonly textoVaciar = signal('');
   readonly vaciando = signal(false);
-  readonly totalAVaciar = computed(() => Object.values(this.aVaciar() ?? {}).reduce((a, b) => a + b, 0));
+  readonly totalAVaciar = computed(() =>
+    Object.values(this.aVaciar() ?? {}).reduce((a, b) => a + b, 0),
+  );
   readonly tablasConDatos = computed(() => Object.keys(this.aVaciar() ?? {}).length);
   readonly archivo = signal<File | null>(null);
   readonly resultado = signal<Resultado | null>(null);
@@ -433,8 +676,12 @@ export class CargaInicial implements OnInit {
   private readonly revisado = signal<File | null>(null);
 
   readonly listaParaCargar = computed(() => !!this.archivo() && this.revisado() === this.archivo());
-  readonly totalCargadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0));
-  readonly totalActualizadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.actualizadas, 0));
+  readonly totalCargadas = computed(() =>
+    (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.cargadas, 0),
+  );
+  readonly totalActualizadas = computed(() =>
+    (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.actualizadas, 0),
+  );
 
   // ── Primera carga desde las listas de Microsoft ──
 
@@ -487,7 +734,10 @@ export class CargaInicial implements OnInit {
     }
   }
 
-  private async enviarListas(ruta: string, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
+  private async enviarListas(
+    ruta: string,
+    accion: 'revisar' | 'cargar',
+  ): Promise<Resultado | null> {
     const envio = new FormData();
     const { equipos, lineas } = this.csv();
     if (equipos) {
@@ -498,7 +748,11 @@ export class CargaInicial implements OnInit {
     }
     this.desdeListas.set(true);
     try {
-      const respuesta = await this.enviarFormulario<{ resultado: Resultado; avisos: string[] }>(ruta, envio, accion);
+      const respuesta = await this.enviarFormulario<{ resultado: Resultado; avisos: string[] }>(
+        ruta,
+        envio,
+        accion,
+      );
       this.avisosDeListas.set(respuesta?.avisos ?? []);
       if (respuesta) {
         this.resultado.set(respuesta.resultado);
@@ -512,7 +766,10 @@ export class CargaInicial implements OnInit {
   async ngOnInit(): Promise<void> {
     this.contarInactivos();
     this.contarAVaciar();
-    this.http.get<{ equipos: boolean }>(`${API}/listas`).then((listas) => this.listas.set(listas)).catch(() => this.listas.set(null));
+    this.http
+      .get<{ equipos: boolean }>(`${API}/listas`)
+      .then((listas) => this.listas.set(listas))
+      .catch(() => this.listas.set(null));
     try {
       this.estado.set(await this.http.get<Estado>(API));
     } catch (error) {
@@ -557,7 +814,11 @@ export class CargaInicial implements OnInit {
     }
   }
 
-  private async enviar(ruta: string, archivo: File, accion: 'revisar' | 'cargar'): Promise<Resultado | null> {
+  private async enviar(
+    ruta: string,
+    archivo: File,
+    accion: 'revisar' | 'cargar',
+  ): Promise<Resultado | null> {
     const envio = new FormData();
     envio.append('archivo', archivo);
     const resultado = await this.enviarFormulario<Resultado>(ruta, envio, accion);
@@ -569,7 +830,11 @@ export class CargaInicial implements OnInit {
   }
 
   /** Envía la revisión o la carga siguiendo su avance (la barra de progreso); null si falló (ya se avisó) */
-  private async enviarFormulario<T>(ruta: string, envio: FormData, accion: 'revisar' | 'cargar'): Promise<T | null> {
+  private async enviarFormulario<T>(
+    ruta: string,
+    envio: FormData,
+    accion: 'revisar' | 'cargar',
+  ): Promise<T | null> {
     const seguimiento = crypto.randomUUID();
     this.progreso.set(null);
     this.segundos.set(0);
@@ -605,7 +870,9 @@ export class CargaInicial implements OnInit {
 
   private async contarInactivos(): Promise<void> {
     try {
-      this.inactivos.set(await this.http.get<ResumenInactivos>('/api/sistema/carga-inicial/equipos-inactivos'));
+      this.inactivos.set(
+        await this.http.get<ResumenInactivos>('/api/sistema/carga-inicial/equipos-inactivos'),
+      );
     } catch {
       this.inactivos.set(null);
     }
@@ -624,7 +891,10 @@ export class CargaInicial implements OnInit {
     }
     this.eliminando.set(true);
     try {
-      const borrado = await this.http.post<ResumenInactivos>('/api/sistema/carga-inicial/equipos-inactivos/eliminar', { confirmacion: this.confirmarTexto() });
+      const borrado = await this.http.post<ResumenInactivos>(
+        '/api/sistema/carga-inicial/equipos-inactivos/eliminar',
+        { confirmacion: this.confirmarTexto() },
+      );
       avisos.exito(`Se eliminaron ${borrado.equipos} equipos inactivos.`);
       this.confirmarTexto.set('');
       await this.contarInactivos();
@@ -638,16 +908,31 @@ export class CargaInicial implements OnInit {
   /** Las tablas que más le dicen al usuario, si tienen datos */
   principales(tablas: Record<string, number>): [string, number][] {
     const nombres: Record<string, string> = {
-      equipos: 'Equipos', personas: 'Personas', users: 'Usuarios', asignaciones: 'Asignaciones', actas: 'Actas', tickets: 'Tickets',
-      solicitudes: 'Solicitudes', lineas: 'Líneas', empresas: 'Empresas', sedes: 'Sedes', modelos: 'Modelos', compras: 'Compras',
-      vacaciones: 'Vacaciones', auditoria: 'Auditoría',
+      equipos: 'Equipos',
+      personas: 'Personas',
+      users: 'Usuarios',
+      asignaciones: 'Asignaciones',
+      actas: 'Actas',
+      tickets: 'Tickets',
+      solicitudes: 'Solicitudes',
+      lineas: 'Líneas',
+      empresas: 'Empresas',
+      sedes: 'Sedes',
+      modelos: 'Modelos',
+      compras: 'Compras',
+      vacaciones: 'Vacaciones',
+      auditoria: 'Auditoría',
     };
-    return Object.entries(nombres).filter(([tabla]) => tablas[tabla]).map(([tabla, nombre]) => [nombre, tablas[tabla]]);
+    return Object.entries(nombres)
+      .filter(([tabla]) => tablas[tabla])
+      .map(([tabla, nombre]) => [nombre, tablas[tabla]]);
   }
 
   private async contarAVaciar(): Promise<void> {
     try {
-      this.aVaciar.set(await this.http.get<Record<string, number>>('/api/sistema/carga-inicial/vaciar'));
+      this.aVaciar.set(
+        await this.http.get<Record<string, number>>('/api/sistema/carga-inicial/vaciar'),
+      );
     } catch {
       this.aVaciar.set(null);
     }
@@ -665,7 +950,9 @@ export class CargaInicial implements OnInit {
     }
     this.vaciando.set(true);
     try {
-      await this.http.post('/api/sistema/carga-inicial/vaciar', { confirmacion: this.textoVaciar() });
+      await this.http.post('/api/sistema/carga-inicial/vaciar', {
+        confirmacion: this.textoVaciar(),
+      });
       avisos.exito('Nexus quedó vacío. Vuelve a iniciar sesión para cargar la plantilla.');
       // La sesión apuntaba a datos que ya no existen: se vuelve a entrar
       setTimeout(() => location.assign('/'), 1500);

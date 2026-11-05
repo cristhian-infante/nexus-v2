@@ -40,7 +40,6 @@ interface DetalleCompra {
   subtotal: number | null;
   igv: number | null;
   total: number | null;
-  tipoCambio: string | null;
   condicionesGarantia: string | null;
   documentos: string[];
   items: ItemDetalle[];
@@ -82,7 +81,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
           }
         </div>
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Tipo de cambio</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ c.tipoCambio ?? '—' }}</p></div>
+          <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Moneda</p><p class="mt-1 text-lg font-semibold">{{ c.moneda === 'USD' ? 'Dólares (US$)' : 'Soles (S/)' }}</p></div>
           <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">Subtotal</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.subtotal ?? 0 | number: '1.2-2' }}</p></div>
           <div class="rounded-xl border bg-card p-4 shadow-xs"><p class="text-xs text-muted-foreground">IGV</p><p class="mt-1 text-lg font-semibold tabular-nums">{{ simbolo(c.moneda) }} {{ c.igv ?? 0 | number: '1.2-2' }}</p></div>
           <div class="rounded-xl bg-primary p-4 text-primary-foreground shadow-sm"><p class="text-xs opacity-80">Total</p><p class="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{{ simbolo(c.moneda) }} {{ c.total ?? 0 | number: '1.2-2' }}</p></div>

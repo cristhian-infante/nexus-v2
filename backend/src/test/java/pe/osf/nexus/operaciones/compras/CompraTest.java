@@ -91,20 +91,6 @@ class CompraTest extends PruebaIntegracion {
     }
 
     @Test
-    void creaUnTipoDeCambioPorFecha() throws Exception {
-        mvc.perform(post(API + "/tipos-cambio").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fecha\":\"2026-10-01\",\"compra\":3.75,\"venta\":3.70}"))
-                .andExpect(jsonPath("$.errors.venta[0]").value("El valor de venta debe ser mayor o igual al de compra."));
-        mvc.perform(post(API + "/tipos-cambio").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fecha\":\"2026-10-01\",\"compra\":3.75,\"venta\":3.78}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.etiqueta").value("C: 3.75 / V: 3.78"));
-        mvc.perform(post(API + "/tipos-cambio").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fecha\":\"2026-10-01\",\"compra\":3.75,\"venta\":3.78}"))
-                .andExpect(jsonPath("$.errors.fecha[0]").value("Ya existe un tipo de cambio activo para esta fecha."));
-    }
-
-    @Test
     void elListadoSeOrdenaPorLaColumnaPedida() throws Exception {
         crear(compra("F001-1", "COMPRA", "PEN", "3000", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":2500}".formatted(laptop, empresa)))
                 .andExpect(status().isCreated());

@@ -50,18 +50,12 @@ public class CompraController {
     }
 
     public record Detalle(long id, String numeroDocumento, String tipoCompra, LocalDate fechaCompra, String proveedor, String proveedorContacto,
-                          String proveedorTelefono, String moneda, BigDecimal subtotal, BigDecimal igv, BigDecimal total, Long tipoCambioId,
-                          String tipoCambio, String condicionesGarantia, List<String> documentos, List<ItemDetalle> items, String creadoPor,
+                          String proveedorTelefono, String moneda, BigDecimal subtotal, BigDecimal igv, BigDecimal total,
+                          String condicionesGarantia, List<String> documentos, List<ItemDetalle> items, String creadoPor,
                           LocalDateTime creadoEn) {
     }
 
-    public record TipoCambio(long id, LocalDate fecha, String etiqueta) {
-    }
-
     public record EquipoComprable(long id, String etiqueta, String descripcion, String numeroSerie, Long empresaId, Long modeloId) {
-    }
-
-    public record NuevoTipoCambio(LocalDate fecha, BigDecimal compra, BigDecimal venta) {
     }
 
     /** Columnas por las que se puede ordenar la tabla de compras (el total no convierte la moneda) */
@@ -100,23 +94,6 @@ public class CompraController {
     public List<Empresa> empresas() {
         return bd.getJdbcTemplate().query("SELECT id, razon_social FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY razon_social",
                 (r, n) -> new Empresa(r.getLong(1), r.getString(2)));
-    }
-
-    /** Los 30 tipos de cambio activos más recientes (para el formulario). */
-    @GetMapping("/tipos-cambio")
-    @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar')")
-    public List<TipoCambio> tiposDeCambio() {
-        return bd.getJdbcTemplate().query("""
-                SELECT id, fecha, compra, venta FROM tipo_cambio WHERE estado AND deleted_at IS NULL ORDER BY fecha DESC, id DESC LIMIT 30
-                """, (r, n) -> new TipoCambio(r.getLong(1), r.getDate(2).toLocalDate(),
-                "C: " + plano(r.getBigDecimal(3)) + " / V: " + plano(r.getBigDecimal(4))));
-    }
-
-    @PostMapping("/tipos-cambio")
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar')")
-    public Map<String, Object> crearTipoCambio(@RequestBody NuevoTipoCambio datos) {
-        return compras.crearTipoCambio(datos.fecha(), datos.compra(), datos.venta());
     }
 
     /** Equipos que no están en otra compra vigente (salvo la que se edita), por etiqueta, serie o modelo. */
@@ -162,14 +139,12 @@ public class CompraController {
                 r.getString(12)));
 
         return bd.query("""
-                SELECT c.*, tc.compra AS tc_compra, tc.venta AS tc_venta, u.name AS creado_por_nombre
-                  FROM compras c LEFT JOIN tipo_cambio tc ON tc.id = c.tipo_cambio_id LEFT JOIN users u ON u.id = c.creado_por
+                SELECT c.*, u.name AS creado_por_nombre
+                  FROM compras c LEFT JOIN users u ON u.id = c.creado_por
                  WHERE c.id = :id AND c.deleted_at IS NULL
                 """, p, (r, n) -> new Detalle(r.getLong("id"), r.getString("numero_documento"), r.getString("tipo_compra"),
                 r.getDate("fecha_compra").toLocalDate(), r.getString("proveedor"), r.getString("proveedor_contacto"), r.getString("proveedor_telefono"),
                 r.getString("moneda"), r.getBigDecimal("subtotal"), r.getBigDecimal("igv"), r.getBigDecimal("total"),
-                r.getObject("tipo_cambio_id", Long.class),
-                r.getObject("tipo_cambio_id") == null ? null : "C: " + plano(r.getBigDecimal("tc_compra")) + " / V: " + plano(r.getBigDecimal("tc_venta")),
                 r.getString("condiciones_garantia"), documentos, items, r.getString("creado_por_nombre"),
                 r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime()))
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("La compra no existe."));
@@ -229,9 +204,5 @@ public class CompraController {
                 r.getTimestamp(10) == null ? null : r.getTimestamp(10).toLocalDateTime(), r.getString(11)));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
-    }
-
-    private static String plano(BigDecimal valor) {
-        return valor == null ? "—" : valor.stripTrailingZeros().toPlainString();
     }
 }

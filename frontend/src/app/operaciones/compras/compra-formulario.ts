@@ -123,13 +123,11 @@ export class CompraFormulario implements OnInit {
 
     return subtotal > 0 && monto !== null ? (Number(monto) / subtotal) * 100 : null;
   });
-  tipoCambioId: number | null = null;
   condicionesGarantia = '';
   readonly documentos = signal<string[]>(['']);
   readonly items = signal<ItemCompra[]>([]);
 
   readonly empresas = signal<{ id: number; nombre: string }[]>([]);
-  readonly tiposCambio = signal<{ id: number; fecha: string; etiqueta: string }[]>([]);
   readonly encontrados = signal<EquipoComprable[]>([]);
   readonly textoBusqueda = signal('');
 
@@ -146,8 +144,6 @@ export class CompraFormulario implements OnInit {
   });
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
-  nuevoTc = { fecha: new Date().toISOString().slice(0, 10), compra: null as number | null, venta: null as number | null };
-  readonly creandoTc = signal(false);
   private espera?: ReturnType<typeof setTimeout>;
 
   readonly campo = computed(() => campoDePrecio(this.tipoCompra(), this.moneda()));
@@ -160,12 +156,7 @@ export class CompraFormulario implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [empresas, tiposCambio] = await Promise.all([
-        this.http.get<{ id: number; nombre: string }[]>(`${API_COMPRAS}/empresas`),
-        this.http.get<{ id: number; fecha: string; etiqueta: string }[]>(`${API_COMPRAS}/tipos-cambio`),
-      ]);
-      this.empresas.set(empresas);
-      this.tiposCambio.set(tiposCambio);
+      this.empresas.set(await this.http.get<{ id: number; nombre: string }[]>(`${API_COMPRAS}/empresas`));
       if (this.id()) {
         await this.cargar();
       }
@@ -177,7 +168,7 @@ export class CompraFormulario implements OnInit {
   private async cargar(): Promise<void> {
     const c = await this.http.get<{
       numeroDocumento: string; fechaCompra: string; proveedor: string; proveedorContacto: string | null; proveedorTelefono: string | null;
-      tipoCompra: string; moneda: string; subtotal: number | null; igv: number | null; tipoCambioId: number | null; condicionesGarantia: string | null;
+      tipoCompra: string; moneda: string; subtotal: number | null; igv: number | null; condicionesGarantia: string | null;
       documentos: string[];
       items: (Omit<ItemCompra, 'descripcion' | 'modeloId' | 'observaciones' | 'etiqueta' | 'numeroSerie'> & {
         etiqueta: string | null;
@@ -198,7 +189,6 @@ export class CompraFormulario implements OnInit {
     this.modoIgv.set(porcentaje === null ? 'monto' : 'porcentaje');
     this.porcentajeIgv.set(porcentaje ?? IGV_PERU);
     this.igvMonto.set(c.igv);
-    this.tipoCambioId = c.tipoCambioId;
     this.condicionesGarantia = c.condicionesGarantia ?? '';
     this.documentos.set(c.documentos.length > 0 ? c.documentos : ['']);
     this.items.set(
@@ -309,18 +299,6 @@ export class CompraFormulario implements OnInit {
     return this.errores()[campo];
   }
 
-  async crearTipoCambio(): Promise<void> {
-    try {
-      const nuevo = await this.http.post<{ id: number; etiqueta: string; fecha: string }>(`${API_COMPRAS}/tipos-cambio`, this.nuevoTc);
-      this.tiposCambio.update((lista) => [{ id: nuevo.id, fecha: nuevo.fecha, etiqueta: nuevo.etiqueta }, ...lista]);
-      this.tipoCambioId = nuevo.id;
-      this.creandoTc.set(false);
-      avisos.exito('Tipo de cambio registrado.');
-    } catch (error) {
-      avisos.error(error);
-    }
-  }
-
   async guardar(): Promise<void> {
     this.guardando.set(true);
     this.errores.set({});
@@ -334,7 +312,6 @@ export class CompraFormulario implements OnInit {
       moneda: this.moneda(),
       subtotal: this.subtotal(),
       igv: this.igv(),
-      tipoCambioId: this.moneda() === 'USD' ? this.tipoCambioId : null,
       condicionesGarantia: this.condicionesGarantia,
       documentos: this.documentos(),
       items: this.items().map(({ etiqueta: _e, descripcion: _d, numeroSerie: _s, modeloId: _m, ...item }) => item),
