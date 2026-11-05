@@ -35,6 +35,17 @@ interface Resultado {
   totalCambios: number;
 }
 
+/** Lo que cuelga de los equipos inactivos (GET /equipos-inactivos) */
+interface ResumenInactivos {
+  equipos: number;
+  asignaciones: number;
+  actas: number;
+  evidencias: number;
+  informesBaja: number;
+  mantenimientos: number;
+  comprasItems: number;
+}
+
 /**
  * Carga inicial de una base nueva desde la plantilla de Excel (sistema.carga-inicial). Primero se
  * revisa (no guarda nada y muestra todos los errores por hoja, fila y columna); solo con la revisión
@@ -228,6 +239,53 @@ interface Resultado {
           </div>
         }
       }
+
+      <!-- Limpiar producción: los equipos dados de baja -->
+      @if (inactivos(); as x) {
+        <section class="rounded-xl border border-red-200 bg-card p-4 dark:border-red-900/60">
+          <h2 class="font-semibold">Eliminar los equipos inactivos</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Para dejar Nexus solo con los equipos vigentes antes de cargar la data limpia. Se borran para siempre los equipos
+            <strong>inactivos</strong> (dados de baja) y todo lo suyo: asignaciones con sus actas y firmas, evidencias, informes de baja, compras,
+            software y mantenimientos. Los tickets que los mencionaban quedan sin equipo. No se puede deshacer.
+          </p>
+          @if (x.equipos === 0) {
+            <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">No hay equipos inactivos.</p>
+          } @else {
+            <ul class="mt-3 flex flex-wrap gap-2 text-xs">
+              <li class="rounded-full bg-red-100 px-2.5 py-1 font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">{{ x.equipos }} equipos</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.asignaciones }} asignaciones</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.actas }} actas</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.evidencias }} evidencias</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.informesBaja }} informes de baja</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.mantenimientos }} mantenimientos</li>
+              <li class="rounded-full bg-muted px-2.5 py-1">{{ x.comprasItems }} equipos en compras</li>
+            </ul>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-lg border p-3">
+                <p class="text-xs font-semibold text-muted-foreground">Primero</p>
+                <p class="text-sm">Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus, inactivos incluidos.</p>
+                <a hlmBtn variant="outline" size="sm" class="mt-2" href="/api/sistema/carga-inicial/plantilla" download="RESPALDO_NEXUS_V2.xlsx"
+                   (click)="respaldoDescargado.set(true)">
+                  {{ respaldoDescargado() ? '✓ Respaldo descargado' : 'Descargar respaldo' }}
+                </a>
+              </div>
+              <div class="rounded-lg border p-3" [class.opacity-50]="!respaldoDescargado()">
+                <p class="text-xs font-semibold text-muted-foreground">Después</p>
+                <label class="text-sm" for="confirmarEliminar">Escribe <strong>ELIMINAR</strong> para confirmar</label>
+                <div class="mt-2 flex gap-2">
+                  <input id="confirmarEliminar" class="h-8 w-full rounded-md border bg-transparent px-2 text-sm" autocomplete="off"
+                         [disabled]="!respaldoDescargado() || eliminando()" [value]="confirmarTexto()" (input)="confirmarTexto.set($any($event.target).value)" />
+                  <button hlmBtn size="sm" variant="destructive" [disabled]="!respaldoDescargado() || confirmarTexto() !== 'ELIMINAR' || eliminando()"
+                          (click)="eliminarInactivos()">
+                    {{ eliminando() ? 'Eliminando…' : 'Eliminar' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+      }
     </div>
   `,
 })
@@ -236,6 +294,11 @@ export class CargaInicial implements OnInit {
   private readonly confirmacion = inject(ConfirmacionService);
 
   readonly estado = signal<Estado | null>(null);
+  /** Cuánto se borraría al eliminar los equipos inactivos */
+  readonly inactivos = signal<ResumenInactivos | null>(null);
+  readonly respaldoDescargado = signal(false);
+  readonly confirmarTexto = signal('');
+  readonly eliminando = signal(false);
   readonly archivo = signal<File | null>(null);
   readonly resultado = signal<Resultado | null>(null);
   readonly procesando = signal<'revisar' | 'cargar' | null>(null);
@@ -280,6 +343,7 @@ export class CargaInicial implements OnInit {
   readonly totalActualizadas = computed(() => (this.resultado()?.hojas ?? []).reduce((total, h) => total + h.actualizadas, 0));
 
   async ngOnInit(): Promise<void> {
+    this.contarInactivos();
     try {
       this.estado.set(await this.http.get<Estado>(API));
     } catch (error) {
@@ -360,6 +424,38 @@ export class CargaInicial implements OnInit {
       } catch {
         // Se vuelve a intentar en la siguiente vuelta
       }
+    }
+  }
+
+  private async contarInactivos(): Promise<void> {
+    try {
+      this.inactivos.set(await this.http.get<ResumenInactivos>('/api/sistema/carga-inicial/equipos-inactivos'));
+    } catch {
+      this.inactivos.set(null);
+    }
+  }
+
+  async eliminarInactivos(): Promise<void> {
+    const x = this.inactivos();
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Eliminar equipos inactivos',
+      mensaje: `Se borrarán para siempre ${x?.equipos} equipos inactivos con ${x?.asignaciones} asignaciones y ${x?.actas} actas. ¿Continuar?`,
+      textoConfirmar: 'Eliminar para siempre',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    this.eliminando.set(true);
+    try {
+      const borrado = await this.http.post<ResumenInactivos>('/api/sistema/carga-inicial/equipos-inactivos/eliminar', { confirmacion: this.confirmarTexto() });
+      avisos.exito(`Se eliminaron ${borrado.equipos} equipos inactivos.`);
+      this.confirmarTexto.set('');
+      await this.contarInactivos();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.eliminando.set(false);
     }
   }
 }

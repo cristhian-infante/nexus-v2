@@ -34,6 +34,10 @@ public class CargaInicialController {
     private final CargaInicial carga;
     private final PlantillaConDatos plantilla;
     private final ProgresoDeCarga progreso;
+    private final EquiposInactivos inactivos;
+
+    public record Confirmacion(String confirmacion) {
+    }
 
     @GetMapping
     public Estado estado() {
@@ -71,6 +75,18 @@ public class CargaInicialController {
         var avance = progreso.consultar(ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
 
         return avance == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(avance);
+    }
+
+    /** Cuántos equipos inactivos (y lo que cuelga de ellos) se borrarían */
+    @GetMapping("/equipos-inactivos")
+    public EquiposInactivos.Resumen equiposInactivos() {
+        return inactivos.resumen();
+    }
+
+    /** Borra para siempre los equipos inactivos; hay que escribir ELIMINAR */
+    @PostMapping("/equipos-inactivos/eliminar")
+    public EquiposInactivos.Resumen eliminarEquiposInactivos(@org.springframework.web.bind.annotation.RequestBody Confirmacion confirmacion) {
+        return inactivos.eliminar(confirmacion.confirmacion());
     }
 
     private static InputStream abrir(MultipartFile archivo) throws IOException {
