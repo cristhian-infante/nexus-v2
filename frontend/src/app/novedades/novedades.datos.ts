@@ -33,6 +33,7 @@ import {
   lucideLayoutDashboard,
   lucideMapPin,
   lucideTags,
+  lucideFileX,
 } from '@ng-icons/lucide';
 
 /**
@@ -106,9 +107,83 @@ export const ICONOS_NOVEDADES = {
   lucideLayoutDashboard,
   lucideMapPin,
   lucideTags,
+  lucideFileX,
 };
 
 export const VERSIONES: VersionNovedades[] = [
+  {
+    version: '2.4',
+    fecha: '2026-11-05',
+    titulo: 'Líneas móviles, informe de baja y la primera carga desde las listas de Microsoft',
+    resumen: 'Las líneas se registran y se entregan con el celular, dar de baja un equipo genera su informe para que lo firme el gerente y la primera carga se hace directo con las listas de Microsoft.',
+    nuevo: [
+      {
+        texto: 'Líneas: quién tiene cada número, en qué equipo está el chip, su plan, su precio (con descuento si aplica) y su contrato. Se registran, se asignan "solo chip", se devuelven y tienen su historial.',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.lineas.ver',
+        enlace: '/inventario/lineas',
+        destacado: true,
+      },
+      {
+        texto: 'Al asignar un celular, tablet o módem se elige su línea: Nexus propone la que ya tiene el equipo y avisa si la línea está en otro equipo o la tiene otra persona (solo se quita forzando, con motivo). Sale en el acta.',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/asignaciones/nueva',
+        destacado: true,
+      },
+      {
+        texto: 'Registro Maestro: Operadores, Planes de líneas (con su precio con descuento) y Contratos de líneas, para que una línea nueva no se escriba a mano con otro nombre u otro precio.',
+        icono: 'lucideFileText',
+        permiso: 'inventario.operadores.ver',
+        enlace: '/inventario/planes-linea',
+      },
+      {
+        texto: 'Informe técnico de baja (OSFC-TI-FT-03): al dar de baja un equipo se llena el formato y se envía al gerente del área, elegido por su DNI, para que lo firme. Se ven en Actas › Informes de baja.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.equipos.dar-baja',
+        enlace: '/inventario/bajas',
+        destacado: true,
+      },
+      {
+        texto: 'Si te toca firmar un informe de baja como gerente, te llega el aviso: revísalo en Actas › Informes de baja y fírmalo o recházalo con un motivo.',
+        icono: 'lucideSignature',
+        enlace: '/inventario/bajas',
+      },
+      {
+        texto: 'Carga inicial: la primera carga se hace directo con los CSV de las listas de Microsoft (equipos y líneas); Nexus los cruza con lo que trajo la sincronización. También se pueden eliminar los equipos inactivos o vaciar Nexus para empezar de cero.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+        destacado: true,
+      },
+    ],
+    mejorado: [
+      {
+        texto: 'Asignar equipo se adapta al tipo de equipo: el nombre y usuario del PC y el checklist solo en computadoras. Además se indica si el equipo se entrega nuevo o usado y los accesorios entregados; ambos salen en el acta.',
+        icono: 'lucideClipboardPen',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/asignaciones/nueva',
+        destacado: true,
+      },
+      {
+        texto: 'Tipo de activo tiene categoría (Cómputo, Móvil, Conectividad o Periférico): decide qué se pide al asignar sus equipos.',
+        icono: 'lucideTags',
+        permiso: 'inventario.tipo-activos.ver',
+        enlace: '/inventario/tipo-activos',
+      },
+      {
+        texto: 'Las listas desplegables tienen el diseño de Nexus en todas las pantallas (con buscador cuando son largas).',
+        icono: 'lucideFilter',
+      },
+      {
+        texto: 'Compras: se quitó el tipo de cambio (queda la moneda). Las compras cargadas desde la lista ya muestran el número de la orden y su total.',
+        icono: 'lucideShoppingCart',
+        permiso: 'operaciones.compras.ver',
+        enlace: '/operaciones/compras',
+      },
+    ],
+    nuevasEnElMenu: ['/inventario/lineas', '/inventario/bajas', '/inventario/operadores', '/inventario/planes-linea', '/inventario/contratos-linea'],
+  },
   {
     version: '2.3',
     fecha: '2026-11-04',

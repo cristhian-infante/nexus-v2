@@ -11,6 +11,7 @@ import {
   lucideShieldCheck,
   lucideShoppingCart,
   lucideWrench,
+  lucideSmartphone,
 } from '@ng-icons/lucide';
 
 /**
@@ -53,6 +54,7 @@ export const ICONOS_AYUDA = {
   lucideShieldCheck,
   lucideShoppingCart,
   lucideWrench,
+  lucideSmartphone,
 };
 
 export const SECCIONES_AYUDA: SeccionAyuda[] = [
@@ -244,6 +246,26 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Dar de baja un equipo',
+        permiso: 'inventario.equipos.dar-baja',
+        enlace: '/inventario/bajas',
+        pasos: [
+          'En la ficha del equipo pulsa "Cambiar estado", elige Inactivo y pulsa "Continuar al informe de baja" (un equipo asignado primero se devuelve).',
+          'Revisa los datos propuestos del informe (sucursal, ubicación, unidad funcional, usuario) y escribe el detalle de la revisión y el concepto técnico.',
+          'En "Firma del gerente de área" escribe su DNI y elígelo.',
+          'Pulsa "Dar de baja y enviar a firmar": el equipo queda inactivo y el gerente recibe el aviso para firmar el informe.',
+        ],
+      },
+      {
+        titulo: 'Firmar un informe de baja (gerente)',
+        enlace: '/inventario/bajas',
+        pasos: [
+          'Abre el aviso o entra a Actas › Informes de baja.',
+          'Revisa el informe (o pulsa "Ver PDF") y pulsa Firmar; dibuja tu firma y confirma.',
+          'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
+        ],
+      },
+      {
         titulo: 'Corregir la calidad de datos',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',
@@ -269,8 +291,9 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'Entra a Operaciones › Asignaciones y pulsa "Asignar equipo" (o "Asignar" en la ficha del equipo).',
           'Busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre.',
-          'Llena la Fecha de asignación, el Tipo y, si quieres, las Observaciones (salen en el acta).',
-          'Revisa el Checklist de configuración, agrega fotos de la entrega y pulsa "Asignar equipo".',
+          'Si es un celular, tablet o módem, en Línea elige su número: viene propuesta la que ya tiene el equipo; si la tiene otra persona, solo se asigna forzando, con un motivo.',
+          'Indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
+          'En computadoras llena el Nombre y Usuario del PC y revisa el Checklist de configuración. Agrega fotos de la entrega y pulsa "Asignar equipo".',
           'Se crea el acta de entrega y la persona recibe un aviso para firmarla.',
         ],
       },
@@ -302,7 +325,39 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Pulsa Devolver en la ficha del equipo o en el botón "⋯" de la asignación.',
           'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
           'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
+          'Si el equipo tenía línea, deja marcado "Devolver también la línea" o desmárcalo si la persona se queda con su número.',
           'Pulsa "Registrar devolución": se crea el acta de devolución y el equipo queda disponible (o inoperativo por avería).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'lineas',
+    titulo: 'Líneas',
+    icono: 'lucideSmartphone',
+    descripcion: 'Las líneas móviles: su plan, su contrato, en qué equipo está el chip y quién la tiene.',
+    rutas: ['/inventario/lineas', '/inventario/operadores', '/inventario/planes-linea', '/inventario/contratos-linea'],
+    tareas: [
+      {
+        titulo: 'Registrar una línea',
+        permiso: 'inventario.lineas.crear',
+        enlace: '/inventario/lineas',
+        pasos: [
+          'Entra a Inventario › Líneas y pulsa "Nueva línea".',
+          'Llena el Número y la Empresa; elige el Operador y luego su Plan (si el plan tiene descuento, marca "Aplica descuento").',
+          'Si quieres, elige el Contrato, el chip (ICCID) y el equipo donde está, y pulsa Guardar.',
+          'Si el plan o el contrato no existen, créalos antes en Registro Maestro › Planes de líneas o Contratos de líneas.',
+        ],
+      },
+      {
+        titulo: 'Asignar o devolver una línea',
+        permiso: 'inventario.lineas.asignar',
+        enlace: '/inventario/lineas',
+        pasos: [
+          'Con un celular, la línea se asigna en "Asignar equipo" y se devuelve con el equipo.',
+          'Sin equipo nuevo (solo chip): en Líneas, en el menú de acciones de la línea, pulsa "Asignar (solo chip)", elige a la persona y pulsa Asignar.',
+          'Para devolverla, en el menú de acciones pulsa Devolver: queda disponible.',
+          'Al pulsar el número de cada línea ves su historial: quién la tuvo, en qué equipo y si se forzó.',
         ],
       },
     ],
@@ -513,7 +568,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
         pasos: [
-          'Entra a Seguridad › Carga inicial y pulsa "Descargar plantilla".',
+          'Si es la primera carga (sin equipos), en "Desde las listas de Microsoft" elige los CSV de Inventario de Equipos y de Líneas, pulsa Revisar y luego Cargar: se cruzan con lo que trajo la sincronización. Revisa "Lo que conviene saber".',
+          'Después, para corregir o agregar, entra a Seguridad › Carga inicial y pulsa "Descargar plantilla".',
           'Llena el Excel, elígelo y pulsa Revisar: se listan los errores sin guardar nada.',
           'Cuando no haya errores, pulsa "Cargar datos".',
         ],
