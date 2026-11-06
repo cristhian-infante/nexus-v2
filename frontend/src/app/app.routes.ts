@@ -399,6 +399,13 @@ const migradas: Routes = [
     title: 'Sedes · Nexus',
   },
   {
+    path: 'inventario/personas',
+    loadComponent: () => import('./inventario/catalogos/personas').then((m) => m.Personas),
+    canActivate: [conPermiso],
+    data: { conservar: true, permiso: 'organizacion.personas.ver' },
+    title: 'Personas · Nexus',
+  },
+  {
     path: 'inventario/modelos',
     loadComponent: () => import('./inventario/catalogos/modelos').then((m) => m.Modelos),
     canActivate: [conPermiso],

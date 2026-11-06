@@ -536,8 +536,19 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       '/inventario/tipo-activos',
       '/inventario/modelos',
       '/inventario/firmas-usuarios',
+      '/inventario/personas',
     ],
     tareas: [
+      {
+        titulo: 'Activar a una persona que no aparece al asignar',
+        permiso: 'organizacion.personas.cambiar-estado',
+        enlace: '/inventario/personas',
+        pasos: [
+          'Al asignar solo aparecen las personas activas. Entra a Registro Maestro › Personas y filtra por "Inactivas".',
+          'Búscala por nombre o DNI. En "Usuario de Nexus" verás si tiene usuario y si está activo: la persona sigue el estado de su usuario.',
+          'Si su usuario está inactivo, actívalo en Seguridad › Usuarios y la persona se activa sola. Si no tiene usuario, pulsa ⋯ › Activar.',
+        ],
+      },
       {
         titulo: 'Agregar un fabricante, tipo de activo o modelo',
         permiso: 'inventario.modelos.ver',

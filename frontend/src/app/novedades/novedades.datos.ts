@@ -165,7 +165,15 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'inventario.operadores.eliminar',
         enlace: '/inventario/operadores',
       },
+      {
+        texto:
+          'Registro Maestro › Personas: quién está activo y quién no, con el estado de su usuario. Solo las activas salen al asignar; su estado sigue al de su usuario y las que no tienen usuario se activan aquí.',
+        icono: 'lucideBadgeCheck',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/personas',
+      },
     ],
+    nuevasEnElMenu: ['/inventario/personas'],
   },
   {
     version: '2.4',

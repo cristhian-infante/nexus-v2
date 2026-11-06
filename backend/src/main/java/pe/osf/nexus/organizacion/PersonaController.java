@@ -1,27 +1,116 @@
 package pe.osf.nexus.organizacion;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.Orden;
+import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.UsuarioActual;
 
 /**
- * Búsqueda de personas activas para asignar o vender un equipo. v1 buscaba solo por el DNI exacto;
- * aquí también por nombre o apellido (como mucho 10 resultados).
+ * Personas (Registro maestro): quiénes reciben equipos y líneas. Solo las activas se pueden elegir al asignar, vender o
+ * dar de baja un equipo. El estado de una persona sigue al de su usuario (un trigger de la base, V30): al activar o
+ * desactivar el usuario (a mano o por la sincronización con Microsoft) la persona queda igual. Las que no tienen
+ * usuario se activan o desactivan aquí.
  */
 @RestController
 @RequestMapping("/api/organizacion/personas")
 @RequiredArgsConstructor
 public class PersonaController {
 
+    public static final int POR_PAGINA = 10;
+
+    private static final Map<String, String> ORDEN = Map.of(
+            "nombre", "p.apellidos, p.nombres",
+            "documento", "p.numero_documento",
+            "empresa", "empresa",
+            "equipos", "equipos",
+            "estado", "p.estado",
+            "actualizado", "p.updated_at");
+
     private final JdbcTemplate bd;
+    private final NamedParameterJdbcTemplate consultas;
 
     public record PersonaEncontrada(long id, String nombre, String tipoDocumento, String numeroDocumento, String correo, String empresa,
                                     String sede, String cargo) {
+    }
+
+    /**
+     * @param usuario       el usuario de Nexus de la persona (null si no tiene)
+     * @param usuarioActivo el estado de ese usuario: la persona lo sigue
+     * @param equipos       equipos que tiene asignados ahora
+     */
+    public record FilaPersona(long id, String nombre, String tipoDocumento, String numeroDocumento, String correo, String empresa, String sede,
+                              String cargo, boolean estado, String usuario, Boolean usuarioActivo, long equipos, LocalDateTime actualizadoEn) {
+    }
+
+    /** Todas las personas, con su estado y el de su usuario; {@code estado}: "activas", "inactivas" o vacío (todas) */
+    @GetMapping
+    @PreAuthorize("hasAuthority('organizacion.personas.ver')")
+    public Pagina<FilaPersona> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) String estado,
+                                      @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
+        var parametros = new MapSqlParameterSource("busqueda", "%" + (busqueda == null ? "" : busqueda.trim()) + "%")
+                .addValue("estado", "activas".equals(estado) ? Boolean.TRUE : "inactivas".equals(estado) ? Boolean.FALSE : null);
+        String donde = """
+                 WHERE p.deleted_at IS NULL
+                   AND (CAST(:estado AS boolean) IS NULL OR p.estado = :estado)
+                   AND (CONCAT(p.nombres, ' ', p.apellidos) ILIKE :busqueda OR CONCAT(p.apellidos, ' ', p.nombres) ILIKE :busqueda
+                        OR COALESCE(p.numero_documento, '') ILIKE :busqueda OR COALESCE(p.correo, '') ILIKE :busqueda)""";
+        donde = " " + donde;
+        long total = consultas.queryForObject("SELECT COUNT(*) FROM personas p" + donde, parametros, Long.class);
+        int ultima = (int) Math.max(1, Math.ceil(total / (double) POR_PAGINA));
+        int actual = Math.min(Math.max(pagina, 1), ultima);
+        parametros.addValue("limite", POR_PAGINA).addValue("desplazamiento", (actual - 1) * POR_PAGINA);
+
+        var filas = consultas.query("""
+                SELECT p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, p.tipo_documento, p.numero_documento, p.correo, p.estado,
+                       p.updated_at, COALESCE(em.abreviatura, em.razon_social) AS empresa, s.nombre AS sede, c.nombre AS cargo,
+                       u.name AS usuario, u.estado AS usuario_activo,
+                       (SELECT COUNT(*) FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL) AS equipos
+                  FROM personas p
+                  LEFT JOIN empresas em ON em.id = p.empresa_id
+                  LEFT JOIN sedes s ON s.id = p.sede_id
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                  LEFT JOIN LATERAL (SELECT name, estado FROM users WHERE persona_id = p.id AND deleted_at IS NULL
+                                      ORDER BY estado DESC, id LIMIT 1) u ON true""" + donde
+                        + " ORDER BY " + Orden.sql(orden, ORDEN, "p.apellidos, p.nombres, p.id") + " LIMIT :limite OFFSET :desplazamiento",
+                parametros, (r, n) -> new FilaPersona(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("tipo_documento"),
+                        r.getString("numero_documento"), r.getString("correo"), r.getString("empresa"), r.getString("sede"), r.getString("cargo"),
+                        r.getBoolean("estado"), r.getString("usuario"), r.getObject("usuario_activo", Boolean.class), r.getLong("equipos"),
+                        r.getTimestamp("updated_at") == null ? null : r.getTimestamp("updated_at").toLocalDateTime()));
+
+        return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
+    }
+
+    /**
+     * Activa o desactiva la persona. Si tiene usuario, su estado vuelve a seguir al del usuario la próxima vez que este
+     * cambie (activarlo o desactivarlo en Usuarios, o la sincronización con Microsoft).
+     */
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasAuthority('organizacion.personas.cambiar-estado')")
+    @Transactional
+    public Map<String, Object> cambiarEstado(@PathVariable long id) {
+        int cambiadas = bd.update("UPDATE personas SET estado = NOT estado, actualizado_por = ?, updated_at = date_trunc('second', now()) "
+                + "WHERE id = ? AND deleted_at IS NULL", UsuarioActual.id(), id);
+        if (cambiadas == 0) {
+            throw new NoEncontrado("La persona no existe.");
+        }
+        boolean activa = Boolean.TRUE.equals(bd.queryForObject("SELECT estado FROM personas WHERE id = ?", Boolean.class, id));
+
+        return Map.of("estado", activa, "mensaje", activa ? "Persona activada: ya se le pueden asignar equipos." : "Persona desactivada.");
     }
 
     @GetMapping("/buscar")

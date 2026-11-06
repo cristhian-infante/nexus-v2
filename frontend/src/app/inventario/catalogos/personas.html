@@ -1,0 +1,85 @@
+<div class="flex flex-col gap-4">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight">Personas</h1>
+    <p class="text-muted-foreground">Quiénes reciben equipos y líneas. Solo las activas se pueden elegir al asignar; su estado sigue al de su usuario.</p>
+  </div>
+
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <input hlmInput class="sm:max-w-sm" placeholder="Buscar por nombre, DNI o correo..." [value]="listado.busqueda()" (input)="listado.buscar($any($event.target).value)" />
+    <div class="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group" aria-label="Filtrar por estado">
+      @for (f of filtros; track f.valor) {
+        <button
+          type="button"
+          class="rounded-md px-3 py-1.5 text-sm font-medium transition"
+          [class]="filtroEstado() === f.valor ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+          [attr.aria-pressed]="filtroEstado() === f.valor"
+          (click)="filtrar(f.valor)"
+        >
+          {{ f.texto }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div hlmTableContainer class="rounded-xl border">
+    <table hlmTable>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh nxOrden="nombre" [listado]="listado">Persona</th>
+          <th hlmTh nxOrden="empresa" [listado]="listado">Empresa y sede</th>
+          <th hlmTh>Cargo</th>
+          <th hlmTh>Usuario de Nexus</th>
+          <th hlmTh nxOrden="equipos" [listado]="listado" class="text-right">Equipos</th>
+          <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
+          <th hlmTh class="text-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (fila of listado.filas(); track fila.id) {
+          <tr hlmTr [class.opacity-70]="!fila.estado">
+            <td hlmTd>
+              <p class="font-medium">{{ fila.nombre }}</p>
+              <p class="text-xs text-muted-foreground">{{ fila.numeroDocumento ? (fila.tipoDocumento ?? 'DNI') + ' ' + fila.numeroDocumento : 'Sin documento' }}{{ fila.correo ? ' · ' + fila.correo : '' }}</p>
+            </td>
+            <td hlmTd>
+              <p>{{ fila.empresa ?? '—' }}</p>
+              <p class="text-xs text-muted-foreground">{{ fila.sede ?? 'Sin sede' }}</p>
+            </td>
+            <td hlmTd class="text-muted-foreground">{{ fila.cargo ?? '—' }}</td>
+            <td hlmTd>
+              @if (fila.usuario) {
+                <p class="text-sm">{{ fila.usuario }}</p>
+                <p class="text-xs" [class]="fila.usuarioActivo ? 'text-emerald-600' : 'text-muted-foreground'">{{ fila.usuarioActivo ? 'Usuario activo' : 'Usuario inactivo' }}</p>
+              } @else {
+                <span class="text-xs text-muted-foreground">Sin usuario</span>
+              }
+            </td>
+            <td hlmTd class="text-right tabular-nums">{{ fila.equipos }}</td>
+            <td hlmTd>
+              <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
+            </td>
+            <td hlmTd class="text-right">
+              @if (puede('cambiar-estado')) {
+                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+                <ng-template #acciones>
+                  <hlm-dropdown-menu class="w-48">
+                    <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                  </hlm-dropdown-menu>
+                </ng-template>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr hlmTr>
+            <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              {{ listado.cargando() ? 'Cargando...' : 'No se encontraron personas.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+</div>

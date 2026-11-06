@@ -65,6 +65,7 @@ export const MENU: GrupoMenu[] = [
           { titulo: 'Modelos', icono: 'lucideLaptop', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
           { titulo: 'Empresas', icono: 'lucideBuilding2', ruta: '/inventario/empresas', permiso: 'inventario.empresas.ver' },
           { titulo: 'Sedes', icono: 'lucideMapPin', ruta: '/inventario/sedes', permiso: 'inventario.sedes.ver' },
+          { titulo: 'Personas', icono: 'lucideUsers', ruta: '/inventario/personas', permiso: 'organizacion.personas.ver' },
           { titulo: 'Operadores', icono: 'lucideRadioTower', ruta: '/inventario/operadores', permiso: 'inventario.operadores.ver' },
           { titulo: 'Planes de líneas', icono: 'lucideReceiptText', ruta: '/inventario/planes-linea', permiso: 'inventario.planes-linea.ver' },
           { titulo: 'Contratos de líneas', icono: 'lucideFileText', ruta: '/inventario/contratos-linea', permiso: 'inventario.contratos-linea.ver' },

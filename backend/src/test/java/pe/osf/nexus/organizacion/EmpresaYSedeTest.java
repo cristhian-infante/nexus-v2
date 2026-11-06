@@ -181,6 +181,39 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
+    void lasPersonasSeListanPorEstadoYSiguenElEstadoDeSuUsuario() throws Exception {
+        String ti = usuarioCon("organizacion.personas.ver", "organizacion.personas.cambiar-estado");
+        long conUsuario = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Ruiz', '44556677') RETURNING id",
+                Long.class);
+        long sinUsuario = bd.queryForObject("""
+                INSERT INTO personas (nombres, apellidos, numero_documento, estado) VALUES ('Beto', 'Paz', '11223344', false) RETURNING id
+                """, Long.class);
+        long usuarioDeAna = bd.queryForObject("INSERT INTO users (name, email, password, estado) VALUES ('Ana Ruiz', 'ana@osf.pe', 'x', true) RETURNING id",
+                Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", conUsuario, usuarioDeAna);
+
+        // Al desactivar el usuario, la persona queda inactiva (y no sale al asignar); al activarlo, vuelve
+        bd.update("UPDATE users SET estado = false WHERE id = ?", usuarioDeAna);
+        assertThat(bd.queryForObject("SELECT estado FROM personas WHERE id = ?", Boolean.class, conUsuario)).isFalse();
+        mvc.perform(get("/api/organizacion/personas").param("estado", "inactivas").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.datos[0].nombre").value("Paz, Beto"))
+                .andExpect(jsonPath("$.datos[0].usuario").isEmpty())
+                .andExpect(jsonPath("$.datos[1].usuario").value("Ana Ruiz"))
+                .andExpect(jsonPath("$.datos[1].usuarioActivo").value(false));
+        bd.update("UPDATE users SET estado = true WHERE id = ?", usuarioDeAna);
+        assertThat(bd.queryForObject("SELECT estado FROM personas WHERE id = ?", Boolean.class, conUsuario)).isTrue();
+
+        // La que no tiene usuario se activa aquí
+        mvc.perform(patch("/api/organizacion/personas/" + sinUsuario + "/estado").header("Authorization", ti))
+                .andExpect(jsonPath("$.estado").value(true));
+        mvc.perform(get("/api/organizacion/personas").param("estado", "inactivas").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(patch("/api/organizacion/personas/" + sinUsuario + "/estado").header("Authorization", usuarioCon("organizacion.personas.ver")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void eliminaUnaSedeQueNadaUsaYAvisaQueUsaALaQueNoSePuede() throws Exception {
         String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.eliminar");
         long empresa = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OCEANO SEAFOOD S.A.') RETURNING id", Long.class);
