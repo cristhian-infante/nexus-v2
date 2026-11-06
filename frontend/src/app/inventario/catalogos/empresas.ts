@@ -16,6 +16,7 @@ import { PantallaCatalogo } from './pantalla-catalogo';
 import { TomarFoto } from '../../compartido/tomar-foto';
 import { ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { ConfirmacionService } from '../../compartido/confirmacion';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 
 export interface Empresa {
@@ -107,6 +108,28 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   readonly cargandoDetalle = signal(false);
   readonly sedeParaVincular = signal<number | null>(null);
   readonly vinculando = signal(false);
+
+  private readonly confirmarEliminar = inject(ConfirmacionService);
+
+  /** Para siempre, solo si nada la usa (el backend dice qué la usa: equipos, personas, líneas…) */
+  async eliminarEmpresa(fila: Empresa): Promise<void> {
+    const confirmado = await this.confirmarEliminar.pedir({
+      titulo: 'Eliminar empresa',
+      mensaje: `"${fila.nombre}" se eliminará para siempre, con sus vínculos a sedes y su logo. Solo se puede si no tiene equipos, personas, líneas, compras ni solicitudes.`,
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    try {
+      await this.http.delete(`${this.api}/${fila.id}`);
+      avisos.exito(`Empresa ${fila.nombre} eliminada.`);
+      await this.listado.cargar();
+    } catch (error) {
+      avisos.error(ErrorApi.desde(error));
+    }
+  }
 
   async verDetalle(fila: Empresa): Promise<void> {
     this.cargandoDetalle.set(true);

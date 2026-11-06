@@ -157,6 +157,30 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
+    void eliminaUnaEmpresaQueNadaUsaYAvisaQueUsaALaQueNoSePuede() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.eliminar");
+        long libre = bd.queryForObject("INSERT INTO empresas (razon_social, ruc) VALUES ('EMPRESA DE PRUEBA S.A.', '20111111111') RETURNING id", Long.class);
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
+        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", libre, sede);
+        long usada = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OCEANO SEAFOOD S.A.') RETURNING id", Long.class);
+        bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?), ('OSFLAP0002', 'DISPONIBLE', ?)", usada, usada);
+        bd.update("INSERT INTO personas (nombres, apellidos, empresa_id) VALUES ('Ana', 'Ruiz', ?)", usada);
+
+        mvc.perform(delete("/api/inventario/empresas/" + usada).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: la usan 2 equipos, 1 personas. Pásalos a otra empresa o desactívala."));
+
+        mvc.perform(delete("/api/inventario/empresas/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresas WHERE id = ?", Integer.class, libre)).isZero();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE empresa_id = ?", Integer.class, libre)).isZero();
+        // Su RUC queda libre para otra empresa
+        bd.update("INSERT INTO empresas (razon_social, ruc) VALUES ('OTRA S.A.', '20111111111')");
+        // Sin el permiso no se elimina
+        mvc.perform(delete("/api/inventario/empresas/" + usada).header("Authorization", usuarioCon("inventario.empresas.ver")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void creaUnaSedeSinRepetirElNombreYCuentaSusEquipos() throws Exception {
         String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.crear", "inventario.sedes.editar", "inventario.sedes.cambiar-estado");
         String api = "/api/inventario/sedes";

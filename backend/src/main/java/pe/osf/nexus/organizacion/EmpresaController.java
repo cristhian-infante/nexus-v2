@@ -244,6 +244,46 @@ public class EmpresaController {
                 new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
     }
 
+    /**
+     * Elimina la empresa (para siempre, así su RUC y su razón social quedan libres), solo si nada la usa: con equipos,
+     * personas, líneas, contratos, compras o solicitudes se pide moverlos a otra empresa o desactivarla. Sus vínculos con
+     * sedes y su logo se van con ella; la auditoría guarda que se eliminó.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.empresas.eliminar')")
+    @Transactional
+    public void eliminar(@PathVariable long id) {
+        existe(id);
+        var parametros = new MapSqlParameterSource("id", id);
+        var usos = new java.util.ArrayList<String>();
+        for (var uso : java.util.List.of(
+                new String[] {"SELECT COUNT(*) FROM equipos WHERE empresa_id = :id", "equipos"},
+                new String[] {"SELECT COUNT(*) FROM personas WHERE empresa_id = :id", "personas"},
+                new String[] {"SELECT COUNT(*) FROM lineas WHERE empresa_id = :id", "líneas"},
+                new String[] {"SELECT COUNT(*) FROM contratos_linea WHERE empresa_id = :id", "contratos de líneas"},
+                new String[] {"SELECT COUNT(*) FROM compra_items WHERE empresa_id = :id", "equipos en compras"},
+                new String[] {"""
+                        SELECT (SELECT COUNT(*) FROM solicitudes WHERE empresa_id = :id) + (SELECT COUNT(*) FROM solicitud_sap_empresa WHERE empresa_id = :id)
+                             + (SELECT COUNT(*) FROM solicitud_siga_empresa WHERE empresa_id = :id)
+                        """, "solicitudes"},
+                new String[] {"SELECT COUNT(*) FROM jerarquias WHERE empresa_id = :id", "jerarquías"})) {
+            Long cuantos = bd.queryForObject(uso[0], parametros, Long.class);
+            if (cuantos != null && cuantos > 0) {
+                usos.add(cuantos + " " + uso[1]);
+            }
+        }
+        if (!usos.isEmpty()) {
+            throw new ErrorDeValidacion("general", "No se puede eliminar: la usan " + String.join(", ", usos)
+                    + ". Pásalos a otra empresa o desactívala.");
+        }
+        String logo = rutaLogo(id);
+        bd.update("DELETE FROM empresas WHERE id = :id", parametros);
+        if (logo != null) {
+            archivos.borrar(logo);
+        }
+    }
+
     /** Pone (o reemplaza) el logo (multipart "logo"): JPG, PNG o WEBP de hasta 2 MB; el anterior se borra del disco */
     @PostMapping(value = "/{id}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('inventario.empresas.editar')")

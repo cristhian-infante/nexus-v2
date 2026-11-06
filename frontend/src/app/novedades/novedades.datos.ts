@@ -181,6 +181,12 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'operaciones.compras.ver',
         enlace: '/operaciones/compras',
       },
+      {
+        texto: 'Empresas: además de desactivarlas, ahora se pueden eliminar las que no usa nada (sin equipos, personas, líneas, compras ni solicitudes); si algo la usa, Nexus dice qué.',
+        icono: 'lucideBuilding2',
+        permiso: 'inventario.empresas.eliminar',
+        enlace: '/inventario/empresas',
+      },
     ],
     nuevasEnElMenu: ['/inventario/lineas', '/inventario/bajas', '/inventario/operadores', '/inventario/planes-linea', '/inventario/contratos-linea'],
   },
