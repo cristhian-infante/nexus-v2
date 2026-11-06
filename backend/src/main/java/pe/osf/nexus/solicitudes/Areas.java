@@ -50,8 +50,8 @@ public class Areas {
             """;
 
     /** @param personas usuarios activos de esta área (según RR.HH. o, si no, Microsoft) */
-    public record FilaArea(long id, String nombre, Long padreId, String padre, Long jefeId, String jefe, Long gerenteId, String gerente,
-                           boolean estado, long solicitudes, long personas) {
+    public record FilaArea(long id, String nombre, Long padreId, String padre, Long filtroId, String filtro, Long jefeId, String jefe, Long gerenteId,
+                           String gerente, boolean estado, long solicitudes, long personas) {
     }
 
     public record UsuarioActivo(long id, String nombre, String correo) {
@@ -64,8 +64,16 @@ public class Areas {
     public record Configuracion(List<FilaArea> areas, List<UsuarioActivo> usuarios) {
     }
 
-    public record DatosArea(String nombre, Long padreId, Long jefeId, Long gerenteId, Boolean estado) {
+    /**
+     * @param filtroId              primer filtro: aprueba antes que el jefe (opcional)
+     * @param filtroEnTodasLasAreas el mismo primer filtro se pone en todas las áreas
+     */
+    public record DatosArea(String nombre, Long padreId, Long filtroId, Long jefeId, Long gerenteId, Boolean estado, Boolean filtroEnTodasLasAreas) {
     }
+
+    /** El primer filtro que más áreas tienen: lo heredan las áreas nuevas */
+    private static final String FILTRO_COMUN = """
+            (SELECT filtro_id FROM areas WHERE filtro_id IS NOT NULL GROUP BY filtro_id ORDER BY COUNT(*) DESC, filtro_id LIMIT 1)""";
 
     /**
      * @param gerentes áreas que recibieron un gerente propuesto
@@ -83,15 +91,16 @@ public class Areas {
         bd.query("SELECT " + areaDelUsuario() + " AS area " + CON_PERSONA,
                 r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString("area")), 1L, Long::sum); });
         List<FilaArea> areas = bd.query("""
-                SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.jefe_id, uj.name AS jefe, a.gerente_id, ug.name AS gerente, a.estado,
-                       (SELECT COUNT(*) FROM solicitudes s WHERE s.area_id = a.id) AS solicitudes
+                SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.filtro_id, uf.name AS filtro, a.jefe_id, uj.name AS jefe, a.gerente_id,
+                       ug.name AS gerente, a.estado, (SELECT COUNT(*) FROM solicitudes s WHERE s.area_id = a.id) AS solicitudes
                   FROM areas a
                   LEFT JOIN areas p ON p.id = a.padre_id
+                  LEFT JOIN users uf ON uf.id = a.filtro_id
                   LEFT JOIN users uj ON uj.id = a.jefe_id
                   LEFT JOIN users ug ON ug.id = a.gerente_id
                  ORDER BY a.nombre
                 """, (r, n) -> new FilaArea(r.getLong("id"), r.getString("nombre"), r.getObject("padre_id", Long.class), r.getString("padre"),
-                r.getObject("jefe_id", Long.class), r.getString("jefe"), r.getObject("gerente_id", Long.class), r.getString("gerente"),
+                r.getObject("filtro_id", Long.class), r.getString("filtro"), r.getObject("jefe_id", Long.class), r.getString("jefe"), r.getObject("gerente_id", Long.class), r.getString("gerente"),
                 r.getBoolean("estado"), r.getLong("solicitudes"), personas.getOrDefault(OpcionesSolicitud.normalizar(r.getString("nombre")), 0L)));
         List<UsuarioActivo> usuarios = bd.query("SELECT id, name, email FROM users WHERE estado AND deleted_at IS NULL ORDER BY name",
                 (r, n) -> new UsuarioActivo(r.getLong(1), r.getString(2), r.getString(3)));
@@ -118,10 +127,22 @@ public class Areas {
     public long crear(DatosArea datos) {
         validar(null, datos);
 
-        return bd.queryForObject("""
-                INSERT INTO areas (nombre, padre_id, jefe_id, gerente_id, estado, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                """, Long.class, datos.nombre().trim(), datos.padreId(), datos.jefeId(), datos.gerenteId(), datos.estado() == null || datos.estado());
+        long id = bd.queryForObject("""
+                INSERT INTO areas (nombre, padre_id, filtro_id, jefe_id, gerente_id, estado, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                """, Long.class, datos.nombre().trim(), datos.padreId(), datos.filtroId(), datos.jefeId(), datos.gerenteId(),
+                datos.estado() == null || datos.estado());
+        filtroEnTodas(datos);
+
+        return id;
+    }
+
+    /** Pone el primer filtro del formulario en todas las áreas, si se pidió */
+    private void filtroEnTodas(DatosArea datos) {
+        if (Boolean.TRUE.equals(datos.filtroEnTodasLasAreas())) {
+            bd.update("UPDATE areas SET filtro_id = ?, updated_at = date_trunc('second', now()) WHERE filtro_id IS DISTINCT FROM ?",
+                    datos.filtroId(), datos.filtroId());
+        }
     }
 
     /** Los cambios valen para las solicitudes nuevas: las ya enviadas conservan sus aprobadores. */
@@ -131,9 +152,11 @@ public class Areas {
         validar(id, datos);
 
         bd.update("""
-                UPDATE areas SET nombre = ?, padre_id = ?, jefe_id = ?, gerente_id = ?, estado = ?, updated_at = date_trunc('second', now())
+                UPDATE areas SET nombre = ?, padre_id = ?, filtro_id = ?, jefe_id = ?, gerente_id = ?, estado = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
-                """, datos.nombre().trim(), datos.padreId(), datos.jefeId(), datos.gerenteId(), datos.estado() == null || datos.estado(), id);
+                """, datos.nombre().trim(), datos.padreId(), datos.filtroId(), datos.jefeId(), datos.gerenteId(), datos.estado() == null || datos.estado(),
+                id);
+        filtroEnTodas(datos);
     }
 
     @Transactional
@@ -166,8 +189,8 @@ public class Areas {
             if (clave.isEmpty() || !existentes.add(clave)) {
                 continue;
             }
-            bd.update("INSERT INTO areas (nombre, estado, created_at, updated_at) VALUES (?, true, date_trunc('second', now()), date_trunc('second', now()))",
-                    nombre);
+            bd.update("INSERT INTO areas (nombre, filtro_id, estado, created_at, updated_at) VALUES (?, " + FILTRO_COMUN
+                    + ", true, date_trunc('second', now()), date_trunc('second', now()))", nombre);
             creadas++;
         }
         int[] propuestos = proponerAprobadores();
@@ -331,6 +354,9 @@ public class Areas {
             }
         }
 
+        if (datos.filtroId() != null && !usuarioActivo(datos.filtroId())) {
+            errores.put("filtroId", "El primer filtro debe ser un usuario activo.");
+        }
         if (datos.jefeId() != null && !usuarioActivo(datos.jefeId())) {
             errores.put("jefeId", "El jefe debe ser un usuario activo.");
         }

@@ -163,6 +163,10 @@
               @if (area(); as a) {
                 <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
                   <span class="font-medium text-foreground">Aprobarán:</span>
+                  @if (a.filtro) {
+                    <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.filtro }} · primer filtro</span>
+                    <ng-icon name="lucideArrowRight" size="12" />
+                  }
                   @if (a.jefe && a.jefe !== a.gerente) {
                     <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.jefe }} · jefe</span>
                     <ng-icon name="lucideArrowRight" size="12" />

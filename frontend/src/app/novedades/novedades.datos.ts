@@ -112,45 +112,108 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.5',
+    fecha: '2026-11-06',
+    titulo:
+      'Primer filtro e importación de solicitudes, eliminar del registro maestro y Excel de líneas',
+    resumen:
+      'Las solicitudes pasan primero por un primer filtro antes del jefe y el gerente y se importan desde la lista de Microsoft, las sedes y los catálogos de líneas que nada usa se pueden eliminar y las líneas se exportan a Excel.',
+    nuevo: [
+      {
+        texto:
+          'Solicitudes: cada área puede tener un primer filtro que aprueba antes que el jefe y el gerente (3 aprobaciones). Se configura en Áreas de solicitudes, y con un clic se pone en todas las áreas.',
+        icono: 'lucideShieldCheck',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+        destacado: true,
+      },
+      {
+        texto:
+          'Si eres el primer filtro de un área, sus solicitudes te llegan primero: las ves en "Por aprobar" y, al aprobarlas, pasan al jefe del área.',
+        icono: 'lucideBadgeCheck',
+        enlace: '/soporte/solicitudes',
+      },
+      {
+        texto:
+          'Solicitudes: "Importar lista" crea las solicitudes del CSV de la lista de Microsoft con su número, su estado y sus vistos buenos. Las que no tenían quién las apruebe quedan en "Requiere atención" para que TI elija su área y las envíe a sus aprobadores.',
+        icono: 'lucideClipboardPen',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes',
+        destacado: true,
+      },
+      {
+        texto:
+          'Líneas: botón Excel para descargar todas las líneas de la búsqueda y los filtros que tengas puestos.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'inventario.lineas.ver',
+        enlace: '/inventario/lineas',
+        destacado: true,
+      },
+    ],
+    mejorado: [
+      {
+        texto:
+          'Sedes: además de desactivarlas, ahora se pueden eliminar las que no usa nada (sin equipos, personas, solicitudes ni tickets); si algo la usa, Nexus dice qué.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.sedes.eliminar',
+        enlace: '/inventario/sedes',
+      },
+      {
+        texto:
+          'Operadores, Planes y Contratos de líneas también se pueden eliminar si nada los usa (sin planes, contratos ni líneas).',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.operadores.eliminar',
+        enlace: '/inventario/operadores',
+      },
+    ],
+  },
+  {
     version: '2.4',
     fecha: '2026-11-05',
     titulo: 'Líneas móviles, informe de baja y la primera carga desde las listas de Microsoft',
-    resumen: 'Las líneas se registran y se entregan con el celular, dar de baja un equipo genera su informe para que lo firme el gerente y la primera carga se hace directo con las listas de Microsoft.',
+    resumen:
+      'Las líneas se registran y se entregan con el celular, dar de baja un equipo genera su informe para que lo firme el gerente y la primera carga se hace directo con las listas de Microsoft.',
     nuevo: [
       {
-        texto: 'Líneas: quién tiene cada número, en qué equipo está el chip, su plan, su precio (con descuento si aplica) y su contrato. Se registran, se asignan "solo chip", se devuelven y tienen su historial.',
+        texto:
+          'Líneas: quién tiene cada número, en qué equipo está el chip, su plan, su precio (con descuento si aplica) y su contrato. Se registran, se asignan "solo chip", se devuelven y tienen su historial.',
         icono: 'lucideSmartphone',
         permiso: 'inventario.lineas.ver',
         enlace: '/inventario/lineas',
         destacado: true,
       },
       {
-        texto: 'Al asignar un celular, tablet o módem se elige su línea: Nexus propone la que ya tiene el equipo y avisa si la línea está en otro equipo o la tiene otra persona (solo se quita forzando, con motivo). Sale en el acta.',
+        texto:
+          'Al asignar un celular, tablet o módem se elige su línea: Nexus propone la que ya tiene el equipo y avisa si la línea está en otro equipo o la tiene otra persona (solo se quita forzando, con motivo). Sale en el acta.',
         icono: 'lucideSmartphone',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/asignaciones/nueva',
         destacado: true,
       },
       {
-        texto: 'Registro Maestro: Operadores, Planes de líneas (con su precio con descuento) y Contratos de líneas, para que una línea nueva no se escriba a mano con otro nombre u otro precio.',
+        texto:
+          'Registro Maestro: Operadores, Planes de líneas (con su precio con descuento) y Contratos de líneas, para que una línea nueva no se escriba a mano con otro nombre u otro precio.',
         icono: 'lucideFileText',
         permiso: 'inventario.operadores.ver',
         enlace: '/inventario/planes-linea',
       },
       {
-        texto: 'Informe técnico de baja (OSFC-TI-FT-03): al dar de baja un equipo se llena el formato y se envía al gerente del área, elegido por su DNI, para que lo firme. Se ven en Actas › Informes de baja.',
+        texto:
+          'Informe técnico de baja (OSFC-TI-FT-03): al dar de baja un equipo se llena el formato y se envía al gerente del área, elegido por su DNI, para que lo firme. Se ven en Actas › Informes de baja.',
         icono: 'lucideFileX',
         permiso: 'inventario.equipos.dar-baja',
         enlace: '/inventario/bajas',
         destacado: true,
       },
       {
-        texto: 'Si te toca firmar un informe de baja como gerente, te llega el aviso: revísalo en Actas › Informes de baja y fírmalo o recházalo con un motivo.',
+        texto:
+          'Si te toca firmar un informe de baja como gerente, te llega el aviso: revísalo en Actas › Informes de baja y fírmalo o recházalo con un motivo.',
         icono: 'lucideSignature',
         enlace: '/inventario/bajas',
       },
       {
-        texto: 'Carga inicial: la primera carga se hace directo con los CSV de las listas de Microsoft (equipos y líneas); Nexus los cruza con lo que trajo la sincronización. También se pueden eliminar los equipos inactivos o vaciar Nexus para empezar de cero.',
+        texto:
+          'Carga inicial: la primera carga se hace directo con los CSV de las listas de Microsoft (equipos y líneas); Nexus los cruza con lo que trajo la sincronización. También se pueden eliminar los equipos inactivos o vaciar Nexus para empezar de cero.',
         icono: 'lucideFileSpreadsheet',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
@@ -159,76 +222,94 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        texto: 'Asignar equipo se adapta al tipo de equipo: el nombre y usuario del PC y el checklist solo en computadoras. Además se indica si el equipo se entrega nuevo o usado y los accesorios entregados; ambos salen en el acta.',
+        texto:
+          'Asignar equipo se adapta al tipo de equipo: el nombre y usuario del PC y el checklist solo en computadoras. Además se indica si el equipo se entrega nuevo o usado y los accesorios entregados; ambos salen en el acta.',
         icono: 'lucideClipboardPen',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/asignaciones/nueva',
         destacado: true,
       },
       {
-        texto: 'Tipo de activo tiene categoría (Cómputo, Móvil, Conectividad o Periférico): decide qué se pide al asignar sus equipos.',
+        texto:
+          'Tipo de activo tiene categoría (Cómputo, Móvil, Conectividad o Periférico): decide qué se pide al asignar sus equipos.',
         icono: 'lucideTags',
         permiso: 'inventario.tipo-activos.ver',
         enlace: '/inventario/tipo-activos',
       },
       {
-        texto: 'Las listas desplegables tienen el diseño de Nexus en todas las pantallas (con buscador cuando son largas).',
+        texto:
+          'Las listas desplegables tienen el diseño de Nexus en todas las pantallas (con buscador cuando son largas).',
         icono: 'lucideFilter',
       },
       {
-        texto: 'Compras: se quitó el tipo de cambio (queda la moneda). Las compras cargadas desde la lista ya muestran el número de la orden y su total.',
+        texto:
+          'Compras: se quitó el tipo de cambio (queda la moneda). Las compras cargadas desde la lista ya muestran el número de la orden y su total.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.ver',
         enlace: '/operaciones/compras',
       },
       {
-        texto: 'Empresas: además de desactivarlas, ahora se pueden eliminar las que no usa nada (sin equipos, personas, líneas, compras ni solicitudes); si algo la usa, Nexus dice qué.',
+        texto:
+          'Empresas: además de desactivarlas, ahora se pueden eliminar las que no usa nada (sin equipos, personas, líneas, compras ni solicitudes); si algo la usa, Nexus dice qué.',
         icono: 'lucideBuilding2',
         permiso: 'inventario.empresas.eliminar',
         enlace: '/inventario/empresas',
       },
     ],
-    nuevasEnElMenu: ['/inventario/lineas', '/inventario/bajas', '/inventario/operadores', '/inventario/planes-linea', '/inventario/contratos-linea'],
+    nuevasEnElMenu: [
+      '/inventario/lineas',
+      '/inventario/bajas',
+      '/inventario/operadores',
+      '/inventario/planes-linea',
+      '/inventario/contratos-linea',
+    ],
   },
   {
     version: '2.3',
     fecha: '2026-11-04',
     titulo: 'Empresas y Sedes, fotos con la cámara y la carga de datos que corrige',
-    resumen: 'Empresas y sedes se administran en Nexus, las fotos se toman desde la cámara, las etiquetas se imprimen a medida y la carga de datos corrige lo que ya está en Nexus.',
+    resumen:
+      'Empresas y sedes se administran en Nexus, las fotos se toman desde la cámara, las etiquetas se imprimen a medida y la carga de datos corrige lo que ya está en Nexus.',
     nuevo: [
       {
-        texto: 'Empresas en el Registro Maestro: crear, editar y activar o desactivar, con su logo para las etiquetas. Al hacer clic en la razón social se abre su ficha con sus datos y sus sedes, que se vinculan o desvinculan ahí mismo.',
+        texto:
+          'Empresas en el Registro Maestro: crear, editar y activar o desactivar, con su logo para las etiquetas. Al hacer clic en la razón social se abre su ficha con sus datos y sus sedes, que se vinculan o desvinculan ahí mismo.',
         icono: 'lucideBuilding2',
         permiso: 'inventario.empresas.ver',
         enlace: '/inventario/empresas',
         destacado: true,
       },
       {
-        texto: 'Las empresas que no pertenecen al holding (leasing, alquiler) se marcan como externas: sus equipos salen como "Alquilado" en Equipos y en el filtro Modalidad.',
+        texto:
+          'Las empresas que no pertenecen al holding (leasing, alquiler) se marcan como externas: sus equipos salen como "Alquilado" en Equipos y en el filtro Modalidad.',
         icono: 'lucideBuilding2',
         permiso: 'inventario.empresas.ver',
         enlace: '/inventario/empresas',
       },
       {
-        texto: 'Sedes en el Registro Maestro: crear, editar y activar o desactivar, con cuántos equipos y personas tiene cada una.',
+        texto:
+          'Sedes en el Registro Maestro: crear, editar y activar o desactivar, con cuántos equipos y personas tiene cada una.',
         icono: 'lucideMapPin',
         permiso: 'inventario.sedes.ver',
         enlace: '/inventario/sedes',
       },
       {
-        texto: '"Tomar foto": en el celular abre la cámara y en la computadora la cámara web, en las fotos del acta, las evidencias del equipo, el informe de mantenimiento y los adjuntos de tickets.',
+        texto:
+          '"Tomar foto": en el celular abre la cámara y en la computadora la cámara web, en las fotos del acta, las evidencias del equipo, el informe de mantenimiento y los adjuntos de tickets.',
         icono: 'lucideCamera',
         destacado: true,
       },
       {
-        texto: 'Etiquetas: marca los equipos que quieras y imprime solo sus etiquetas, o escribe una etiqueta a mano con vista previa. Ahora llevan la marca y el modelo, y el logo de su empresa.',
+        texto:
+          'Etiquetas: marca los equipos que quieras y imprime solo sus etiquetas, o escribe una etiqueta a mano con vista previa. Ahora llevan la marca y el modelo, y el logo de su empresa.',
         icono: 'lucideTags',
         permiso: 'inventario.equipos.ver',
         enlace: '/inventario/equipos',
         destacado: true,
       },
       {
-        texto: 'Carga de datos: lo que ya está en Nexus se corrige desde la plantilla (celdas amarillas). La revisión muestra cada cambio, antes y después, y también se cargan quién y cuándo creó y modificó cada registro (p. ej. desde la lista de Microsoft).',
+        texto:
+          'Carga de datos: lo que ya está en Nexus se corrige desde la plantilla (celdas amarillas). La revisión muestra cada cambio, antes y después, y también se cargan quién y cuándo creó y modificó cada registro (p. ej. desde la lista de Microsoft).',
         icono: 'lucideFileSpreadsheet',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
@@ -237,18 +318,21 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        texto: 'Dashboard más limpio: un saludo sencillo, un resumen con las cifras que importan y "Requiere tu atención" al lado. Nexus trae su propia letra (Inter), igual en todas las computadoras y celulares.',
+        texto:
+          'Dashboard más limpio: un saludo sencillo, un resumen con las cifras que importan y "Requiere tu atención" al lado. Nexus trae su propia letra (Inter), igual en todas las computadoras y celulares.',
         icono: 'lucideLayoutDashboard',
         destacado: true,
       },
       {
-        texto: 'Carga de datos: una barra de progreso muestra en qué hoja y fila va la revisión o la carga, y cuánto tiempo lleva.',
+        texto:
+          'Carga de datos: una barra de progreso muestra en qué hoja y fila va la revisión o la carga, y cuánto tiempo lleva.',
         icono: 'lucideFileSpreadsheet',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
       },
       {
-        texto: 'En Empresas y Sedes, los equipos que se cuentan son los que están en uso o disponibles: ya no se suman los inactivos.',
+        texto:
+          'En Empresas y Sedes, los equipos que se cuentan son los que están en uso o disponibles: ya no se suman los inactivos.',
         icono: 'lucideMapPin',
         permiso: 'inventario.sedes.ver',
       },
@@ -259,33 +343,39 @@ export const VERSIONES: VersionNovedades[] = [
     version: '2.2',
     fecha: '2026-11-03',
     titulo: 'Más cómoda en el celular, actas más claras y compras más rápidas',
-    resumen: 'Filtros que se ajustan solos, actas que se leen antes de firmar, documentos sin salir de Nexus y compras más fáciles de llenar.',
+    resumen:
+      'Filtros que se ajustan solos, actas que se leen antes de firmar, documentos sin salir de Nexus y compras más fáciles de llenar.',
     nuevo: [
       {
-        texto: 'Filtros en cascada en Equipos: cada filtro solo muestra lo que tiene equipos con los demás filtros (al elegir "Impresora", solo sus fabricantes, modelos y sedes) y cuántos hay de cada uno.',
+        texto:
+          'Filtros en cascada en Equipos: cada filtro solo muestra lo que tiene equipos con los demás filtros (al elegir "Impresora", solo sus fabricantes, modelos y sedes) y cuántos hay de cada uno.',
         icono: 'lucideFilter',
         permiso: 'inventario.equipos.ver',
         enlace: '/inventario/equipos',
         destacado: true,
       },
       {
-        texto: 'Antes de firmar un acta se leen sus términos (lo que aceptas con tu firma) y se aceptan; recién después se firma.',
+        texto:
+          'Antes de firmar un acta se leen sus términos (lo que aceptas con tu firma) y se aceptan; recién después se firma.',
         icono: 'lucideSignature',
         destacado: true,
       },
       {
-        texto: 'Los documentos y PDF (actas, informes, compras, licencias, adjuntos de tickets) se ven dentro de Nexus, sin abrir otra pestaña, con "Descargar" a mano.',
+        texto:
+          'Los documentos y PDF (actas, informes, compras, licencias, adjuntos de tickets) se ven dentro de Nexus, sin abrir otra pestaña, con "Descargar" a mano.',
         icono: 'lucideFileText',
         destacado: true,
       },
       {
-        texto: 'Un acta que aún no se firma se puede editar: corregir sus datos y agregar o quitar fotos. Desde Calidad de datos, "Editar acta (agregar fotos)".',
+        texto:
+          'Un acta que aún no se firma se puede editar: corregir sus datos y agregar o quitar fotos. Desde Calidad de datos, "Editar acta (agregar fotos)".',
         icono: 'lucidePencil',
         permiso: 'inventario.actas.regenerar',
         destacado: true,
       },
       {
-        texto: 'Compras: "Aplicar a todos" pone la misma empresa, precio o garantía (meses) en todos los equipos de una vez.',
+        texto:
+          'Compras: "Aplicar a todos" pone la misma empresa, precio o garantía (meses) en todos los equipos de una vez.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.editar',
         enlace: '/operaciones/compras',
@@ -299,38 +389,52 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        texto: 'En el celular: las listas cargan solas al bajar, el botón "+" se encoge al desplazarte, los filtros y el menú "⋯" se abren como hojas desde abajo y puedes jalar hacia abajo para actualizar.',
+        texto:
+          'En el celular: las listas cargan solas al bajar, el botón "+" se encoge al desplazarte, los filtros y el menú "⋯" se abren como hojas desde abajo y puedes jalar hacia abajo para actualizar.',
         icono: 'lucideSmartphone',
         destacado: true,
       },
       {
-        texto: 'La ficha del acta dice claro en qué estado está y qué falta, muestra la foto del equipo y ya no repite datos; en el celular, firmar y rechazar quedan siempre a mano.',
+        texto:
+          'La ficha del acta dice claro en qué estado está y qué falta, muestra la foto del equipo y ya no repite datos; en el celular, firmar y rechazar quedan siempre a mano.',
         icono: 'lucideFileCheck',
         permiso: 'inventario.actas.ver',
       },
       {
-        texto: 'Las tarjetas de resumen filtran la tabla al tocarlas (Todas las actas) y los conteos de Mesa de ayuda del Dashboard abren Tickets con esa bandeja.',
+        texto:
+          'Las tarjetas de resumen filtran la tabla al tocarlas (Todas las actas) y los conteos de Mesa de ayuda del Dashboard abren Tickets con esa bandeja.',
         icono: 'lucideLayoutGrid',
       },
       {
-        texto: 'Detalle de una compra: los equipos van de a 10 con buscador y con su serie; al editar, "Volver" y "Guardar" regresan al detalle, y la suma de los equipos frente al total se ve siempre.',
+        texto:
+          'Detalle de una compra: los equipos van de a 10 con buscador y con su serie; al editar, "Volver" y "Guardar" regresan al detalle, y la suma de los equipos frente al total se ve siempre.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.ver-detalles',
         enlace: '/operaciones/compras',
       },
-      { texto: 'En la conversación de un ticket se lee "tomó el ticket" o "reasignó el ticket de X a Y".', icono: 'lucideHeadset' },
+      {
+        texto:
+          'En la conversación de un ticket se lee "tomó el ticket" o "reasignó el ticket de X a Y".',
+        icono: 'lucideHeadset',
+      },
     ],
     corregido: [
-      { texto: 'Compras: el aviso "la suma de los equipos supera el total" ya no aparece cuando la suma es igual al total.', permiso: 'operaciones.compras.editar' },
+      {
+        texto:
+          'Compras: el aviso "la suma de los equipos supera el total" ya no aparece cuando la suma es igual al total.',
+        permiso: 'operaciones.compras.editar',
+      },
     ],
     movido: [
       {
-        texto: 'Los PDF se abren con "Ver PDF" (antes "Imprimir / PDF"): para imprimir, usa el botón de imprimir del visor.',
+        texto:
+          'Los PDF se abren con "Ver PDF" (antes "Imprimir / PDF"): para imprimir, usa el botón de imprimir del visor.',
         icono: 'lucideFileText',
         permiso: 'inventario.actas.descargar-pdf',
       },
       {
-        texto: 'En el celular, Equipos ya no repite el botón de escanear arriba: está en la barra de abajo. Los filtros están en el botón junto al buscador.',
+        texto:
+          'En el celular, Equipos ya no repite el botón de escanear arriba: está en la barra de abajo. Los filtros están en el botón junto al buscador.',
         icono: 'lucideSmartphone',
         permiso: 'inventario.equipos.ver',
       },
@@ -340,80 +444,130 @@ export const VERSIONES: VersionNovedades[] = [
     version: '2.1',
     fecha: '2026-11-02',
     titulo: 'Mantenimientos programados y una app más cómoda',
-    resumen: 'Programa mantenimientos con informe y firma, encuentra todo con Ctrl K e instala Nexus en tu celular.',
+    resumen:
+      'Programa mantenimientos con informe y firma, encuentra todo con Ctrl K e instala Nexus en tu celular.',
     nuevo: [
       {
-        texto: 'Mantenimientos programados: programa los equipos y el técnico, avisa a los usuarios, llena el informe con fotos y recibe la firma o el rechazo, con PDF e historial en la ficha del equipo.',
+        texto:
+          'Mantenimientos programados: programa los equipos y el técnico, avisa a los usuarios, llena el informe con fotos y recibe la firma o el rechazo, con PDF e historial en la ficha del equipo.',
         icono: 'lucideWrench',
         permiso: 'inventario.mantenimientos.ver',
         enlace: '/inventario/mantenimientos',
         destacado: true,
       },
       {
-        texto: '"Mis mantenimientos": revisa y firma (o rechaza) los informes de mantenimiento de tus equipos.',
+        texto:
+          '"Mis mantenimientos": revisa y firma (o rechaza) los informes de mantenimiento de tus equipos.',
         icono: 'lucideClipboardPen',
         permiso: 'inventario.actas.ver',
         enlace: '/inventario/mantenimientos/mios',
         destacado: true,
       },
       {
-        texto: 'Búsqueda global: pulsa Ctrl K (o ⌘ K) para encontrar equipos, personas, tickets y pantallas desde cualquier lugar.',
+        texto:
+          'Búsqueda global: pulsa Ctrl K (o ⌘ K) para encontrar equipos, personas, tickets y pantallas desde cualquier lugar.',
         icono: 'lucideSearch',
         destacado: true,
       },
       {
-        texto: 'Nexus se instala como app en el celular o la computadora y te avisa con notificaciones.',
+        texto:
+          'Nexus se instala como app en el celular o la computadora y te avisa con notificaciones.',
         icono: 'lucideSmartphone',
         destacado: true,
       },
       {
-        texto: 'El informe de mantenimiento se puede llenar sin conexión: se guarda en el equipo y se envía al volver la señal.',
+        texto:
+          'El informe de mantenimiento se puede llenar sin conexión: se guarda en el equipo y se envía al volver la señal.',
         icono: 'lucideWifiOff',
         permiso: 'inventario.mantenimientos.atender',
       },
       {
-        texto: 'Foto de cada modelo (Registro maestro › Modelos): la ficha del equipo muestra su propia foto o, si no tiene, la de su modelo.',
+        texto:
+          'Foto de cada modelo (Registro maestro › Modelos): la ficha del equipo muestra su propia foto o, si no tiene, la de su modelo.',
         icono: 'lucideImage',
         permiso: 'inventario.equipos.ver-detalle',
         enlace: '/inventario/modelos',
       },
       { texto: 'Aviso cuando te reasignan un ticket.', icono: 'lucideBellRing' },
-      { texto: 'Aviso cuando cambian las fechas de tus vacaciones.', icono: 'lucideCalendarClock', permiso: 'operaciones.vacaciones.colaborador' },
-      { texto: 'Aviso de licencias por vencer.', icono: 'lucideBellRing', permiso: 'inventario.licencias.ver', enlace: '/software/licencias' },
-      { texto: 'TI recibe un aviso cuando un acta se firma o se rechaza.', icono: 'lucideFileCheck', permiso: 'inventario.actas.ver-todas' },
-      { texto: 'Aviso al usuario cuando se anula la venta de su equipo.', icono: 'lucideShoppingCart' },
       {
-        texto: 'Equipos asignados sin acta firmada (Calidad de datos): genera el acta para que el usuario la firme, una por una o varias a la vez con el tipo y el precio de reposición, o sube el PDF del acta firmada en papel.',
+        texto: 'Aviso cuando cambian las fechas de tus vacaciones.',
+        icono: 'lucideCalendarClock',
+        permiso: 'operaciones.vacaciones.colaborador',
+      },
+      {
+        texto: 'Aviso de licencias por vencer.',
+        icono: 'lucideBellRing',
+        permiso: 'inventario.licencias.ver',
+        enlace: '/software/licencias',
+      },
+      {
+        texto: 'TI recibe un aviso cuando un acta se firma o se rechaza.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.actas.ver-todas',
+      },
+      {
+        texto: 'Aviso al usuario cuando se anula la venta de su equipo.',
+        icono: 'lucideShoppingCart',
+      },
+      {
+        texto:
+          'Equipos asignados sin acta firmada (Calidad de datos): genera el acta para que el usuario la firme, una por una o varias a la vez con el tipo y el precio de reposición, o sube el PDF del acta firmada en papel.',
         icono: 'lucideFileCheck',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/calidad-datos',
       },
       {
-        texto: 'Historial de cambios del equipo: en la pestaña Historial de su ficha, "Cambios en los datos" muestra quién cambió qué y cuándo, con el valor anterior y el nuevo.',
+        texto:
+          'Historial de cambios del equipo: en la pestaña Historial de su ficha, "Cambios en los datos" muestra quién cambió qué y cuándo, con el valor anterior y el nuevo.',
         icono: 'lucideHistory',
         permiso: 'inventario.equipos.ver-detalle',
       },
       {
-        texto: 'Auditoría (Seguridad › Auditoría): todos los cambios en los datos de Nexus, con usuario, fecha, valor anterior y nuevo; filtra por tipo de dato, usuario y fechas.',
+        texto:
+          'Auditoría (Seguridad › Auditoría): todos los cambios en los datos de Nexus, con usuario, fecha, valor anterior y nuevo; filtra por tipo de dato, usuario y fechas.',
         icono: 'lucideHistory',
         permiso: 'seguridad.auditoria.ver',
         enlace: '/seguridad/auditoria',
       },
     ],
     mejorado: [
-      { texto: 'Las tablas se ordenan con un clic en el título de cada columna.', icono: 'lucideArrowUpDown', destacado: true },
-      { texto: 'Al volver de una ficha, la tabla queda como estaba: misma búsqueda, filtros, página y orden.', icono: 'lucideUndo2' },
-      { texto: 'El dashboard muestra los mantenimientos pendientes.', icono: 'lucideLayoutGrid', permiso: 'inventario.mantenimientos.ver', enlace: '/' },
-      { texto: 'Las actas guardan la firma de TI con la que se emitieron, para auditoría.', icono: 'lucideSignature', permiso: 'inventario.actas.ver-todas' },
+      {
+        texto: 'Las tablas se ordenan con un clic en el título de cada columna.',
+        icono: 'lucideArrowUpDown',
+        destacado: true,
+      },
+      {
+        texto:
+          'Al volver de una ficha, la tabla queda como estaba: misma búsqueda, filtros, página y orden.',
+        icono: 'lucideUndo2',
+      },
+      {
+        texto: 'El dashboard muestra los mantenimientos pendientes.',
+        icono: 'lucideLayoutGrid',
+        permiso: 'inventario.mantenimientos.ver',
+        enlace: '/',
+      },
+      {
+        texto: 'Las actas guardan la firma de TI con la que se emitieron, para auditoría.',
+        icono: 'lucideSignature',
+        permiso: 'inventario.actas.ver-todas',
+      },
     ],
     corregido: [
-      { texto: 'Al editar un equipo se ven su tipo y su modelo.', permiso: 'inventario.equipos.editar' },
+      {
+        texto: 'Al editar un equipo se ven su tipo y su modelo.',
+        permiso: 'inventario.equipos.editar',
+      },
       { texto: 'El RUC de las empresas se muestra correctamente.' },
-      { texto: 'El estado "ACTIVO O SUBSIDIADO" de RR.HH. cuenta como activo.', permiso: 'seguridad.usuarios.ver' },
+      {
+        texto: 'El estado "ACTIVO O SUBSIDIADO" de RR.HH. cuenta como activo.',
+        permiso: 'seguridad.usuarios.ver',
+      },
     ],
     movido: [
       {
-        texto: 'Las acciones de cada fila de las tablas (Ver, Editar, etc.) ahora están en el botón "⋯" al final de la fila.',
+        texto:
+          'Las acciones de cada fila de las tablas (Ver, Editar, etc.) ahora están en el botón "⋯" al final de la fila.',
         icono: 'lucideEllipsis',
         destacado: true,
       },
@@ -424,36 +578,59 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/inventario/mantenimientos/mios',
       },
     ],
-    nuevasEnElMenu: ['/inventario/mantenimientos', '/inventario/mantenimientos/mios', '/seguridad/auditoria'],
+    nuevasEnElMenu: [
+      '/inventario/mantenimientos',
+      '/inventario/mantenimientos/mios',
+      '/seguridad/auditoria',
+    ],
   },
   {
     version: '2.0',
     fecha: '2026-10-21',
     titulo: 'La nueva Nexus',
-    resumen: 'Nexus renovada: más rápida, se ve bien en el celular y entras con tu cuenta de Microsoft.',
+    resumen:
+      'Nexus renovada: más rápida, se ve bien en el celular y entras con tu cuenta de Microsoft.',
     nuevo: [
-      { texto: 'Dashboard con tus pendientes, tus equipos, tus tickets y tus solicitudes.', icono: 'lucideLayoutGrid', enlace: '/' },
       {
-        texto: 'Mesa de ayuda: tickets con conversación y archivos, solicitudes con aprobación del jefe y la gerencia, reportes y catálogos.',
+        texto: 'Dashboard con tus pendientes, tus equipos, tus tickets y tus solicitudes.',
+        icono: 'lucideLayoutGrid',
+        enlace: '/',
+      },
+      {
+        texto:
+          'Mesa de ayuda: tickets con conversación y archivos, solicitudes con aprobación del jefe y la gerencia, reportes y catálogos.',
         icono: 'lucideHeadset',
         enlace: '/soporte/tickets',
       },
       {
-        texto: 'Inventario: equipos con QR y etiquetas, calidad de datos, software y licencias, registro maestro y firmas de usuarios.',
+        texto:
+          'Inventario: equipos con QR y etiquetas, calidad de datos, software y licencias, registro maestro y firmas de usuarios.',
         icono: 'lucideBox',
         permiso: 'inventario.equipos.ver',
         enlace: '/inventario/equipos',
       },
-      { texto: 'Actas de entrega y devolución con firma en pantalla y PDF.', icono: 'lucideFileCheck', permiso: 'inventario.actas.ver', enlace: '/inventario/actas' },
       {
-        texto: 'Operaciones: asignaciones y devoluciones de equipos, vacaciones con formato en Excel y firma, y compras o alquileres.',
+        texto: 'Actas de entrega y devolución con firma en pantalla y PDF.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.actas.ver',
+        enlace: '/inventario/actas',
+      },
+      {
+        texto:
+          'Operaciones: asignaciones y devoluciones de equipos, vacaciones con formato en Excel y firma, y compras o alquileres.',
         icono: 'lucideBadgeCheck',
         permiso: 'inventario.asignaciones.ver',
         enlace: '/inventario/asignaciones',
       },
-      { texto: 'Mis vacaciones: sube tu formato y sigue su estado.', icono: 'lucideCalendarClock', permiso: 'operaciones.vacaciones.colaborador', enlace: '/operaciones/vacaciones/mias' },
       {
-        texto: 'Seguridad: usuarios desde Microsoft y RR.HH., roles y permisos, y carga inicial desde Excel.',
+        texto: 'Mis vacaciones: sube tu formato y sigue su estado.',
+        icono: 'lucideCalendarClock',
+        permiso: 'operaciones.vacaciones.colaborador',
+        enlace: '/operaciones/vacaciones/mias',
+      },
+      {
+        texto:
+          'Seguridad: usuarios desde Microsoft y RR.HH., roles y permisos, y carga inicial desde Excel.',
         icono: 'lucideShieldCheck',
         permiso: 'seguridad.usuarios.ver',
         enlace: '/seguridad/usuarios',

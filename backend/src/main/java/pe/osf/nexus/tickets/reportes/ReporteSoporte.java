@@ -257,7 +257,7 @@ public class ReporteSoporte {
         long completadas = contar("SELECT COUNT(*) FROM solicitudes WHERE completada_at BETWEEN ? AND ? AND aprobada_gerente_at IS NOT NULL",
                 inicio, fin);
         long rechazadas = contar("SELECT COUNT(*) FROM solicitud_historial WHERE accion = 'rechazada' AND created_at BETWEEN ? AND ?", inicio, fin);
-        long porAprobar = contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('pend_jefe', 'pend_gerencia')");
+        long porAprobar = contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia')");
         long porAtender = contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('aprobada', 'en_atencion')");
 
         List<Double> aprobacion = bd.query("""

@@ -37,17 +37,18 @@ public class SolicitudAvisos {
     private record Tipo(String titulo, String icono, boolean conCorreo) {
     }
 
-    private static final Map<String, Tipo> TIPOS = Map.of(
-            "enviada", new Tipo("Recibimos tu solicitud", "inbox", true),
-            "por_aprobar", new Tipo("Solicitud por aprobar", "clipboard-check", true),
-            "avance", new Tipo("Tu solicitud avanzó", "circle-check", false),
-            "aprobada", new Tipo("Tu solicitud fue aprobada", "circle-check", true),
-            "para_ti", new Tipo("Nueva solicitud aprobada", "clipboard-list", true),
-            "rechazada", new Tipo("Tu solicitud fue rechazada", "circle-x", true),
-            "en_atencion", new Tipo("Tu solicitud está en atención", "hand", false),
-            "asignada", new Tipo("Te asignaron una solicitud", "user-check", true),
-            "reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true),
-            "completada", new Tipo("Tu solicitud fue completada", "party-popper", true));
+    private static final Map<String, Tipo> TIPOS = Map.ofEntries(
+            Map.entry("enviada", new Tipo("Recibimos tu solicitud", "inbox", true)),
+            Map.entry("por_aprobar", new Tipo("Solicitud por aprobar", "clipboard-check", true)),
+            Map.entry("avance", new Tipo("Tu solicitud avanzó", "circle-check", false)),
+            Map.entry("avance_jefe", new Tipo("Tu solicitud avanzó", "circle-check", false)),
+            Map.entry("aprobada", new Tipo("Tu solicitud fue aprobada", "circle-check", true)),
+            Map.entry("para_ti", new Tipo("Nueva solicitud aprobada", "clipboard-list", true)),
+            Map.entry("rechazada", new Tipo("Tu solicitud fue rechazada", "circle-x", true)),
+            Map.entry("en_atencion", new Tipo("Tu solicitud está en atención", "hand", false)),
+            Map.entry("asignada", new Tipo("Te asignaron una solicitud", "user-check", true)),
+            Map.entry("reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true)),
+            Map.entry("completada", new Tipo("Tu solicitud fue completada", "party-popper", true)));
 
     /**
      * Lo que el aviso necesita saber de la solicitud.
@@ -55,7 +56,7 @@ public class SolicitudAvisos {
      * @param resumen lo pedido en una línea ("Correo; SAP; Equipos (Laptop)")
      */
     public record Contexto(long id, String codigo, String persona, Long solicitanteId, String solicitante, String resumen,
-                           String motivoRechazo, Long jefeId, Long gerenteId) {
+                           String motivoRechazo, Long filtroId, Long jefeId, Long gerenteId) {
     }
 
     private final Notificaciones notificaciones;
@@ -76,15 +77,26 @@ public class SolicitudAvisos {
             return;
         }
 
-        Long aprobador = estado == EstadoSolicitud.PEND_JEFE ? s.jefeId() : s.gerenteId();
-        avisar(listaDe(aprobador), s, "por_aprobar", null, s.solicitanteId());
+        avisar(listaDe(SolicitudConsultas.aprobadorActual(estado, s.filtroId(), s.jefeId(), s.gerenteId())), s, "por_aprobar", null,
+                s.solicitanteId());
     }
 
-    /** El aprobador de turno aprobó: si pasó al gerente, se le avisa; si quedó aprobada, a TI. */
+    /** TI la envió a los aprobadores de su área (requería atención): se avisa a quien le toca, o a TI si quedó aprobada. */
+    public void redirigida(Contexto s, EstadoSolicitud estado) {
+        if (estado == EstadoSolicitud.APROBADA) {
+            avisar(notificaciones.conPermiso(Actor.ATENDER), s, "para_ti", null, null);
+
+            return;
+        }
+        avisar(listaDe(SolicitudConsultas.aprobadorActual(estado, s.filtroId(), s.jefeId(), s.gerenteId())), s, "por_aprobar", null, null);
+    }
+
+    /** El aprobador de turno aprobó: si pasó al jefe o al gerente, se le avisa; si quedó aprobada, a TI. */
     public void aprobada(Contexto s, EstadoSolicitud estado, Actor actor) {
-        if (estado == EstadoSolicitud.PEND_GERENCIA) {
-            avisar(listaDe(s.gerenteId()), s, "por_aprobar", actor.nombre(), actor.id());
-            avisar(listaDe(s.solicitanteId()), s, "avance", actor.nombre(), actor.id());
+        if (estado == EstadoSolicitud.PEND_JEFE || estado == EstadoSolicitud.PEND_GERENCIA) {
+            avisar(listaDe(SolicitudConsultas.aprobadorActual(estado, s.filtroId(), s.jefeId(), s.gerenteId())), s, "por_aprobar", actor.nombre(),
+                    actor.id());
+            avisar(listaDe(s.solicitanteId()), s, estado == EstadoSolicitud.PEND_JEFE ? "avance_jefe" : "avance", actor.nombre(), actor.id());
 
             return;
         }
@@ -151,6 +163,7 @@ public class SolicitudAvisos {
             case "enviada" -> "Registramos tu solicitud " + codigo + ". Te avisaremos cuando la aprueben.";
             case "por_aprobar" -> s.solicitante() + " pide accesos o equipos para " + persona + " (" + codigo + "). Revísala para aprobarla o rechazarla.";
             case "avance" -> quien + " aprobó tu solicitud " + codigo + ". Ahora la revisa gerencia.";
+            case "avance_jefe" -> quien + " aprobó tu solicitud " + codigo + ". Ahora la revisa el jefe del área.";
             case "aprobada" -> "Tu solicitud " + codigo + " fue aprobada. TI se encargará de atenderla.";
             case "para_ti" -> "La solicitud " + codigo + " para " + persona + " fue aprobada y espera atención de TI.";
             case "rechazada" -> quien + " rechazó tu solicitud " + codigo + ".";

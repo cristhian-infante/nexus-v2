@@ -1,5 +1,6 @@
 package pe.osf.nexus.solicitudes;
 
+import java.io.IOException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,8 +13,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.solicitudes.ImportacionSolicitudes.Resultado;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Bandeja;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Detalle;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Formulario;
@@ -33,6 +38,30 @@ public class SolicitudController {
 
     private final Solicitudes solicitudes;
     private final SolicitudConsultas consultas;
+    private final ImportacionSolicitudes importacion;
+
+    public record Redireccion(Long areaId) {
+    }
+
+    /** Crea las solicitudes del CSV de la lista de Microsoft (las que ya están, por su número, no se repiten) */
+    @PostMapping("/importar")
+    @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
+    public Resultado importar(@RequestPart(value = "archivo", required = false) MultipartFile archivo, Authentication autenticacion) throws IOException {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new ErrorDeValidacion("archivo", "Elige el CSV de la lista de solicitudes.");
+        }
+
+        return importacion.importar(archivo.getInputStream(), Actor.de(autenticacion));
+    }
+
+    /** TI envía una solicitud que requiere atención a los aprobadores del área elegida. */
+    @PostMapping("/{id}/redirigir")
+    public Detalle redirigir(@PathVariable long id, @RequestBody(required = false) Redireccion redireccion, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.redirigir(id, redireccion == null ? null : redireccion.areaId(), actor);
+
+        return consultas.detalle(id, actor);
+    }
 
     public record Aprobacion(String comentario) {
     }

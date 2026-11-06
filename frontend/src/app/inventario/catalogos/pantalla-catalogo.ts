@@ -128,6 +128,24 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
     }
   }
 
+  /**
+   * Para siempre (sin papelera), solo si nada lo usa: si algo lo usa, el backend dice qué y cuántos.
+   *
+   * @param queLoImpide "tiene equipos, personas ni solicitudes": se lee tras "Solo se puede si no"
+   */
+  async eliminarSiNadaLoUsa(fila: Fila, queLoImpide: string): Promise<void> {
+    const confirmado = await this.confirmacion.pedir({
+      titulo: `Eliminar ${this.singular}`,
+      mensaje: `"${fila.nombre}" se eliminará para siempre. Solo se puede si no ${queLoImpide}; si no, desactíval${this.femenino ? 'a' : 'o'}.`,
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+
+    if (confirmado) {
+      await this.ejecutar(() => this.http.delete(`${this.api}/${fila.id}`), `${this.mayuscula(this.singular)} ${this.genero('eliminado')}.`);
+    }
+  }
+
   async restaurar(fila: FilaPapelera): Promise<void> {
     await this.ejecutar(() => this.http.patch(`${this.api}/${fila.id}/restaurar`), `${this.mayuscula(this.singular)} restaurado exitosamente.`);
   }

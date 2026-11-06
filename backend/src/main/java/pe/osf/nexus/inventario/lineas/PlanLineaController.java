@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,11 +32,12 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.SinUsos;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
  * Planes de cada operador, con su cargo fijo y, si el operador da descuento, el cargo con descuento: una línea
- * elige el plan (no escribe el precio) y marca si aplica el descuento. No se borran: se desactivan.
+ * elige el plan (no escribe el precio) y marca si aplica el descuento. Con líneas no se eliminan: se desactivan.
  */
 @RestController
 @RequestMapping("/api/inventario/planes-linea")
@@ -180,6 +182,21 @@ public class PlanLineaController {
         }
 
         return parametros;
+    }
+
+    /**
+     * Elimina el plan para siempre, solo si ninguna línea lo tiene (aunque esté dada de baja); si no, se desactiva.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.planes-linea.eliminar')")
+    @Transactional
+    public void eliminar(@PathVariable long id) {
+        existe(id);
+        var usos = new java.util.LinkedHashMap<String, String>();
+        usos.put("SELECT COUNT(*) FROM lineas WHERE plan_id = :id", "líneas");
+        SinUsos.exigir(bd, id, usos, "lo usan", "Pasa esas líneas a otro plan o desactívalo.");
+        bd.update("DELETE FROM planes_linea WHERE id = :id", new MapSqlParameterSource("id", id));
     }
 
     private void existe(long id) {

@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,11 +28,12 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.SinUsos;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
- * Operadores de telefonía (ENTEL, CLARO…). No se borran (sus planes y líneas los usan): se desactivan y dejan de
- * ofrecerse al registrar planes, contratos y líneas.
+ * Operadores de telefonía (ENTEL, CLARO…). Con planes o contratos no se eliminan: se desactivan y dejan de
+ * ofrecerse al registrar planes, contratos y líneas. Uno que nada usa se puede eliminar.
  */
 @RestController
 @RequestMapping("/api/inventario/operadores")
@@ -131,6 +133,22 @@ public class OperadorController {
         }
 
         return parametros;
+    }
+
+    /**
+     * Elimina el operador para siempre, solo si no tiene planes ni contratos (ni, por ellos, líneas); si no, se desactiva.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.operadores.eliminar')")
+    @Transactional
+    public void eliminar(@PathVariable long id) {
+        existe(id);
+        var usos = new java.util.LinkedHashMap<String, String>();
+        usos.put("SELECT COUNT(*) FROM planes_linea WHERE operador_id = :id", "planes");
+        usos.put("SELECT COUNT(*) FROM contratos_linea WHERE operador_id = :id", "contratos");
+        SinUsos.exigir(bd, id, usos, "lo usan", "Elimina o pasa primero sus planes y contratos, o desactívalo.");
+        bd.update("DELETE FROM operadores WHERE id = :id", new MapSqlParameterSource("id", id));
     }
 
     private void existe(long id) {

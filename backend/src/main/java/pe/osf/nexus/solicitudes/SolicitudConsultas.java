@@ -44,7 +44,7 @@ public class SolicitudConsultas {
     // ── Registros que viajan al frontend ───────────────────────────────────────
 
     public record Fila(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
-                       String resumen, String aprobadorActual, String jefe, String gerente, String tecnico, LocalDateTime creadaEn) {
+                       String resumen, String aprobadorActual, String filtro, String jefe, String gerente, String tecnico, LocalDateTime creadaEn) {
     }
 
     public record Resumen(long porAprobar, long miasActivas, Long tiSinTomar, Long tiEnAtencion) {
@@ -81,23 +81,23 @@ public class SolicitudConsultas {
     public record Historial(long id, String accion, String detalle, String usuario, LocalDateTime creadaEn) {
     }
 
-    public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar) {
+    public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar, boolean redirigir) {
     }
 
     public record Usuario(long id, String nombre) {
     }
 
     public record Detalle(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
-                          String resumen, String aprobadorActual, String jefe, String gerente, String tecnico, LocalDateTime creadaEn,
+                          String resumen, String aprobadorActual, String filtro, String jefe, String gerente, String tecnico, LocalDateTime creadaEn,
                           String paraQuien, String paraQuienEtiqueta, LocalDate fechaIngreso, String documento, String cargo, String empresa,
                           String sede, String supervisor, String contacto, String canal, String solicitanteCorreo,
-                          LocalDateTime aprobadaJefeEn, LocalDateTime aprobadaGerenteEn, boolean autoaprobada, String rechazadaPor,
+                          LocalDateTime aprobadaFiltroEn, LocalDateTime aprobadaJefeEn, LocalDateTime aprobadaGerenteEn, boolean autoaprobada, String rechazadaPor,
                           String motivoRechazo, LocalDateTime enAtencionEn, LocalDateTime completadaEn, String notasAtencion, Bloques bloques,
                           boolean pideEquipos, List<AsignacionVinculada> asignaciones, List<Historial> historial, Puede puede,
-                          List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles) {
+                          List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles, List<Catalogo> areasParaRedirigir) {
     }
 
-    public record AreaFormulario(long id, String nombre, String jefe, String gerente) {
+    public record AreaFormulario(long id, String nombre, String filtro, String jefe, String gerente) {
     }
 
     public record EmpresaFormulario(long id, String razonSocial, String abreviatura, boolean aplicaSiga, boolean aplicaSap) {
@@ -134,36 +134,38 @@ public class SolicitudConsultas {
 
     private static final String COLUMNAS_FILA = """
             s.id, s.numero, s.persona_nombre, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
-            uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico,
+            uf.name AS filtro, uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico,
             """ + COLUMNAS_BLOQUES;
 
     private static final String DESDE = """
               FROM solicitudes s
               LEFT JOIN users us ON us.id = s.solicitante_id
               LEFT JOIN areas ar ON ar.id = s.area_id
+              LEFT JOIN users uf ON uf.id = s.filtro_id
               LEFT JOIN users uj ON uj.id = s.jefe_id
               LEFT JOIN users ug ON ug.id = s.gerente_id
               LEFT JOIN users ut ON ut.id = s.atendido_por
             """;
 
     /** Las que esperan la decisión de :usuario (scopePorAprobarDe de v1). */
-    private static final String POR_APROBAR = "((s.estado = 'pend_jefe' AND s.jefe_id = :usuario) OR (s.estado = 'pend_gerencia' AND s.gerente_id = :usuario))";
+    private static final String POR_APROBAR = "((s.estado = 'pend_filtro' AND s.filtro_id = :usuario) OR (s.estado = 'pend_jefe' AND s.jefe_id = :usuario)"
+            + " OR (s.estado = 'pend_gerencia' AND s.gerente_id = :usuario))";
 
     /** Sin ver-todas: las suyas y las que le toca (o le tocó) aprobar (scopeVisiblesPara de v1). */
-    private static final String VISIBLES = "(s.solicitante_id = :usuario OR s.jefe_id = :usuario OR s.gerente_id = :usuario)";
+    private static final String VISIBLES = "(s.solicitante_id = :usuario OR s.filtro_id = :usuario OR s.jefe_id = :usuario OR s.gerente_id = :usuario)";
 
     // ── Bandeja ────────────────────────────────────────────────────────────────
 
     /**
      * Columnas por las que se puede ordenar la tabla de la bandeja. El estado sigue el recorrido
-     * (jefe → gerencia → TI → cierre) y "siguiente" es quien la tiene ahora: el aprobador
+     * (primer filtro → jefe → gerencia → TI → cierre) y "siguiente" es quien la tiene ahora: el aprobador
      * pendiente o el técnico.
      */
     private static final Map<String, String> ORDEN = Map.of(
             "persona", "s.persona_nombre",
-            "estado", "CASE s.estado WHEN 'pend_jefe' THEN 0 WHEN 'pend_gerencia' THEN 1 WHEN 'aprobada' THEN 2 WHEN 'en_atencion' THEN 3"
+            "estado", "CASE s.estado WHEN 'requiere_atencion' THEN -2 WHEN 'pend_filtro' THEN -1 WHEN 'pend_jefe' THEN 0 WHEN 'pend_gerencia' THEN 1 WHEN 'aprobada' THEN 2 WHEN 'en_atencion' THEN 3"
                     + " WHEN 'completada' THEN 4 WHEN 'rechazada' THEN 5 ELSE 6 END",
-            "siguiente", "CASE s.estado WHEN 'pend_jefe' THEN uj.name WHEN 'pend_gerencia' THEN ug.name ELSE ut.name END",
+            "siguiente", "CASE s.estado WHEN 'pend_filtro' THEN uf.name WHEN 'pend_jefe' THEN uj.name WHEN 'pend_gerencia' THEN ug.name ELSE ut.name END",
             "solicitante", "us.name",
             "enviada", "s.created_at");
 
@@ -187,7 +189,7 @@ public class SolicitudConsultas {
         switch (vista) {
             case "mias" -> condiciones.add("s.solicitante_id = :usuario");
             case "por_aprobar" -> condiciones.add(POR_APROBAR);
-            case "ti" -> condiciones.add("s.estado IN ('aprobada', 'en_atencion')");
+            case "ti" -> condiciones.add("s.estado IN ('requiere_atencion', 'aprobada', 'en_atencion')");
             default -> {
             }
         }
@@ -238,11 +240,12 @@ public class SolicitudConsultas {
         var parametros = new MapSqlParameterSource("id", id);
         List<Map<String, Object>> encontradas = bd.queryForList("""
                 SELECT s.*, us.name AS solicitante_nombre, us.email AS solicitante_correo, us.persona_id AS solicitante_persona_id,
-                       ar.nombre AS area_nombre, uj.name AS jefe_nombre, ug.name AS gerente_nombre, ut.name AS tecnico_nombre,
+                       ar.nombre AS area_nombre, uf.name AS filtro_nombre, uj.name AS jefe_nombre, ug.name AS gerente_nombre, ut.name AS tecnico_nombre,
                        ur.name AS rechazada_por_nombre, em.razon_social AS empresa_nombre, sd.nombre AS sede_nombre
                   FROM solicitudes s
                   LEFT JOIN users us ON us.id = s.solicitante_id
                   LEFT JOIN areas ar ON ar.id = s.area_id
+                  LEFT JOIN users uf ON uf.id = s.filtro_id
                   LEFT JOIN users uj ON uj.id = s.jefe_id
                   LEFT JOIN users ug ON ug.id = s.gerente_id
                   LEFT JOIN users ut ON ut.id = s.atendido_por
@@ -257,9 +260,10 @@ public class SolicitudConsultas {
         Map<String, Object> s = encontradas.getFirst();
 
         Long solicitanteId = numero(s.get("solicitante_id"));
+        Long filtroId = numero(s.get("filtro_id"));
         Long jefeId = numero(s.get("jefe_id"));
         Long gerenteId = numero(s.get("gerente_id"));
-        if (!actor.verTodas() && !List.of(nulo(solicitanteId), nulo(jefeId), nulo(gerenteId)).contains(actor.id())) {
+        if (!actor.verTodas() && !List.of(nulo(solicitanteId), nulo(filtroId), nulo(jefeId), nulo(gerenteId)).contains(actor.id())) {
             throw new AccessDeniedException("No puedes ver esta solicitud.");
         }
 
@@ -270,10 +274,11 @@ public class SolicitudConsultas {
         boolean pideEquipos = pideEquiposFisicos(id);
 
         var puede = new Puede(
-                estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(aprobadorActual(estado, jefeId, gerenteId)),
+                estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(aprobadorActual(estado, filtroId, jefeId, gerenteId)),
                 estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(solicitanteId),
                 actor.atender() && estado.seAtiende(),
-                actor.atender() && estado.seAtiende() && (atendidoPor == null || atendidoPor == actor.id()));
+                actor.atender() && estado.seAtiende() && (atendidoPor == null || atendidoPor == actor.id()),
+                actor.atender() && estado == EstadoSolicitud.REQUIERE_ATENCION);
 
         List<AsignacionVinculada> asignaciones = bd.query("""
                 SELECT a.id, e.etiqueta, a.fecha_asignacion,
@@ -301,20 +306,23 @@ public class SolicitudConsultas {
             disponibles = asignacionesDisponibles(personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")));
         }
 
+        String filtro = (String) s.get("filtro_nombre");
         String jefe = (String) s.get("jefe_nombre");
         String gerente = (String) s.get("gerente_nombre");
         long numero = ((Number) s.get("numero")).longValue();
 
         return new Detalle(id, OpcionesSolicitud.codigo(numero), (String) s.get("persona_nombre"), (String) s.get("solicitante_nombre"),
-                (String) s.get("area_nombre"), estado.valor(), estado.etiqueta(), resumen(id), nombreAprobador(estado, jefe, gerente), jefe, gerente,
+                (String) s.get("area_nombre"), estado.valor(), estado.etiqueta(), resumen(id), nombreAprobador(estado, filtro, jefe, gerente), filtro, jefe, gerente,
                 (String) s.get("tecnico_nombre"), fecha(s.get("created_at")), paraQuien, OpcionesSolicitud.PARA_QUIEN.getOrDefault(paraQuien, paraQuien),
                 s.get("fecha_ingreso") == null ? null : ((java.sql.Date) s.get("fecha_ingreso")).toLocalDate(), (String) s.get("documento"),
                 (String) s.get("cargo"), (String) s.get("empresa_nombre"), (String) s.get("sede_nombre"), (String) s.get("supervisor"),
                 (String) s.get("contacto"), OpcionesSolicitud.CANALES.getOrDefault((String) s.get("canal_notificacion"), (String) s.get("canal_notificacion")),
-                (String) s.get("solicitante_correo"), fecha(s.get("aprobada_jefe_at")), fecha(s.get("aprobada_gerente_at")),
+                (String) s.get("solicitante_correo"), fecha(s.get("aprobada_filtro_at")), fecha(s.get("aprobada_jefe_at")), fecha(s.get("aprobada_gerente_at")),
                 Boolean.TRUE.equals(s.get("autoaprobada")), (String) s.get("rechazada_por_nombre"), (String) s.get("motivo_rechazo"),
                 fecha(s.get("en_atencion_at")), fecha(s.get("completada_at")), (String) s.get("notas_atencion"), bloques, pideEquipos, asignaciones,
-                historial, puede, tecnicos, disponibles);
+                historial, puede, tecnicos, disponibles, puede.redirigir()
+                        ? bd.query("SELECT id, nombre FROM areas WHERE estado ORDER BY nombre", (r, n) -> new Catalogo(r.getLong(1), r.getString(2)))
+                        : List.of());
     }
 
     // ── Formulario ─────────────────────────────────────────────────────────────
@@ -333,10 +341,12 @@ public class SolicitudConsultas {
                 r.getObject("empresa_id", Long.class), r.getObject("sede_id", Long.class), r.getString("area_ad"), r.getString("jefe_ad_nombre"))));
 
         List<AreaFormulario> areas = bd.query("""
-                SELECT a.id, a.nombre, uj.name AS jefe, ug.name AS gerente
-                  FROM areas a LEFT JOIN users uj ON uj.id = a.jefe_id LEFT JOIN users ug ON ug.id = a.gerente_id
+                SELECT a.id, a.nombre, uf.name AS filtro, uj.name AS jefe, ug.name AS gerente
+                  FROM areas a LEFT JOIN users uf ON uf.id = a.filtro_id LEFT JOIN users uj ON uj.id = a.jefe_id
+                  LEFT JOIN users ug ON ug.id = a.gerente_id
                  WHERE a.estado ORDER BY a.nombre
-                """, (r, n) -> new AreaFormulario(r.getLong("id"), r.getString("nombre"), r.getString("jefe"), r.getString("gerente")));
+                """, (r, n) -> new AreaFormulario(r.getLong("id"), r.getString("nombre"), r.getString("filtro"), r.getString("jefe"),
+                r.getString("gerente")));
 
         String claveAd = OpcionesSolicitud.normalizar(yo == null ? null : yo.areaAd());
         Long sugerida = claveAd.isEmpty() ? null : areas.stream().filter(area -> OpcionesSolicitud.normalizar(area.nombre()).equals(claveAd))
@@ -422,11 +432,12 @@ public class SolicitudConsultas {
 
     private Fila fila(ResultSet r) throws SQLException {
         var estado = EstadoSolicitud.de(r.getString("estado"));
+        String filtro = r.getString("filtro");
         String jefe = r.getString("jefe");
         String gerente = r.getString("gerente");
 
         return new Fila(r.getLong("id"), OpcionesSolicitud.codigo(r.getLong("numero")), r.getString("persona_nombre"), r.getString("solicitante"),
-                r.getString("area"), estado.valor(), estado.etiqueta(), resumen(r), nombreAprobador(estado, jefe, gerente), jefe, gerente,
+                r.getString("area"), estado.valor(), estado.etiqueta(), resumen(r), nombreAprobador(estado, filtro, jefe, gerente), filtro, jefe, gerente,
                 r.getString("tecnico"), fecha(r.getTimestamp("created_at")));
     }
 
@@ -507,16 +518,19 @@ public class SolicitudConsultas {
     }
 
 
-    static Long aprobadorActual(EstadoSolicitud estado, Long jefeId, Long gerenteId) {
+    /** Quien decide ahora: el primer filtro, el jefe o el gerente según el estado (null si no espera aprobación). */
+    static Long aprobadorActual(EstadoSolicitud estado, Long filtroId, Long jefeId, Long gerenteId) {
         return switch (estado) {
+            case PEND_FILTRO -> filtroId;
             case PEND_JEFE -> jefeId;
             case PEND_GERENCIA -> gerenteId;
             default -> null;
         };
     }
 
-    private static String nombreAprobador(EstadoSolicitud estado, String jefe, String gerente) {
+    private static String nombreAprobador(EstadoSolicitud estado, String filtro, String jefe, String gerente) {
         return switch (estado) {
+            case PEND_FILTRO -> filtro;
             case PEND_JEFE -> jefe;
             case PEND_GERENCIA -> gerente;
             default -> null;

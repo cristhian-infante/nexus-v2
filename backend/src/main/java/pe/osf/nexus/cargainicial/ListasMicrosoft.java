@@ -685,7 +685,7 @@ public class ListasMicrosoft {
         return v.isEmpty() ? null : v;
     }
 
-    static String normalizar(String texto) {
+    public static String normalizar(String texto) {
         if (texto == null) {
             return "";
         }
@@ -710,7 +710,7 @@ public class ListasMicrosoft {
     }
 
     /** Las filas de un CSV de lista de Microsoft (UTF-8, coma, comillas): columna → valor, con su línea en "__fila" */
-    static List<Map<String, String>> leerCsv(InputStream archivo, String lista, String columnaClave) throws IOException {
+    public static List<Map<String, String>> leerCsv(InputStream archivo, String lista, String columnaClave) throws IOException {
         String texto = new String(archivo.readAllBytes(), StandardCharsets.UTF_8);
         if (texto.startsWith("﻿")) {
             texto = texto.substring(1);

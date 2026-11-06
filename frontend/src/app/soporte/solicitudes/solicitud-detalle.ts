@@ -123,7 +123,7 @@ export class SolicitudDetalle {
     ].filter((dato) => !!dato.valor);
   });
 
-  /** El recorrido: enviada → jefe → gerencia → TI → completada */
+  /** El recorrido: enviada → primer filtro → jefe → gerencia → TI → completada */
   readonly pasos = computed<Paso[]>(() => {
     const s = this.solicitud();
     if (!s) {
@@ -133,12 +133,26 @@ export class SolicitudDetalle {
     const cancelada = s.estado === 'cancelada';
     const pasos: Paso[] = [{ titulo: 'Enviada', quien: s.solicitante, fecha: s.creadaEn, estado: 'hecho' }];
 
+    if (s.filtro) {
+      pasos.push({
+        titulo: 'Primer filtro',
+        quien: s.filtro,
+        fecha: s.aprobadaFiltroEn,
+        estado: s.aprobadaFiltroEn ? 'hecho' : s.estado === 'pend_filtro' ? 'actual' : rechazada || cancelada ? 'rechazado' : 'pendiente',
+      });
+    }
     if (s.jefe) {
       pasos.push({
         titulo: 'Jefe',
         quien: s.jefe,
         fecha: s.aprobadaJefeEn,
-        estado: s.aprobadaJefeEn ? 'hecho' : s.estado === 'pend_jefe' ? 'actual' : rechazada || (cancelada && !s.aprobadaJefeEn) ? 'rechazado' : 'pendiente',
+        estado: s.aprobadaJefeEn
+          ? 'hecho'
+          : s.estado === 'pend_jefe'
+            ? 'actual'
+            : (rechazada || cancelada) && (!s.filtro || s.aprobadaFiltroEn)
+              ? 'rechazado'
+              : 'pendiente',
       });
     }
     pasos.push({
@@ -149,7 +163,7 @@ export class SolicitudDetalle {
         ? 'hecho'
         : s.estado === 'pend_gerencia'
           ? 'actual'
-          : (rechazada || cancelada) && (!s.jefe || s.aprobadaJefeEn)
+          : (rechazada || cancelada) && (!s.filtro || s.aprobadaFiltroEn) && (!s.jefe || s.aprobadaJefeEn)
             ? 'rechazado'
             : 'pendiente',
     });
@@ -208,6 +222,18 @@ export class SolicitudDetalle {
     if (confirmado) {
       await this.ejecutar('cancelar', {}, `Cancelaste la solicitud ${s.codigo}.`);
     }
+  }
+
+  /** Área a la que TI envía una solicitud que requiere atención */
+  areaParaRedirigir: number | null = null;
+
+  async redirigir(): Promise<void> {
+    const s = this.solicitud()!;
+    const area = s.areasParaRedirigir.find((a) => a.id === this.areaParaRedirigir);
+    if (!area) {
+      return;
+    }
+    await this.ejecutar('redirigir', { areaId: area.id }, `${s.codigo} enviada a los aprobadores de ${area.nombre}.`);
   }
 
   async tomar(): Promise<void> {

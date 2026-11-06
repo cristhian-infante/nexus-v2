@@ -198,6 +198,13 @@ export class ElegirUsuario {
                   </td>
                   <td hlmTd>
                     <div class="flex flex-wrap items-center gap-1.5 text-sm">
+                      @if (a.filtro) {
+                        <span class="inline-flex items-center gap-1.5" title="Primer filtro">
+                          <span class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{{ iniciales(a.filtro) }}</span>
+                          {{ a.filtro }}
+                        </span>
+                        <ng-icon name="lucideArrowRight" size="12" class="text-muted-foreground" />
+                      }
                       @if (a.jefe && a.jefeId !== a.gerenteId) {
                         <span class="inline-flex items-center gap-1.5">
                           <span class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">{{ iniciales(a.jefe) }}</span>
@@ -320,12 +327,23 @@ export class ElegirUsuario {
               @if (errores()['nombre']) { <p class="text-sm text-destructive">{{ errores()['nombre'] }}</p> }
             </div>
             <div class="grid gap-1.5">
-              <span hlmLabel>Jefe (primer nivel)</span>
+              <span hlmLabel>Primer filtro (aprueba antes que el jefe)</span>
+              <nx-elegir-usuario [usuarios]="usuarios()" [(valor)]="datos.filtroId" placeholder="Sin primer filtro: empieza en el jefe" />
+              @if (datos.filtroId) {
+                <label class="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" name="filtroEnTodasLasAreas" class="size-4 accent-primary" [(ngModel)]="datos.filtroEnTodasLasAreas" />
+                  Usar este primer filtro en todas las áreas
+                </label>
+              }
+              @if (errores()['filtroId']) { <p class="text-sm text-destructive">{{ errores()['filtroId'] }}</p> }
+            </div>
+            <div class="grid gap-1.5">
+              <span hlmLabel>Jefe</span>
               <nx-elegir-usuario [usuarios]="usuarios()" [(valor)]="datos.jefeId" placeholder="Sin jefe: va directo al gerente" />
               @if (errores()['jefeId']) { <p class="text-sm text-destructive">{{ errores()['jefeId'] }}</p> }
             </div>
             <div class="grid gap-1.5">
-              <span hlmLabel>Gerente (segundo nivel)</span>
+              <span hlmLabel>Gerente</span>
               <nx-elegir-usuario [usuarios]="usuarios()" [(valor)]="datos.gerenteId" placeholder="Elige al gerente" />
               @if (!datos.gerenteId) {
                 <p class="text-xs text-amber-600">Sin gerente el área no puede recibir solicitudes.</p>
@@ -406,7 +424,15 @@ export class AreasSolicitudes implements OnInit {
     return this.visibles().slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   });
 
-  datos = { nombre: '', padreId: null as number | null, jefeId: null as number | null, gerenteId: null as number | null, estado: true };
+  datos = {
+    nombre: '',
+    padreId: null as number | null,
+    filtroId: null as number | null,
+    jefeId: null as number | null,
+    gerenteId: null as number | null,
+    estado: true,
+    filtroEnTodasLasAreas: false,
+  };
 
   async ngOnInit(): Promise<void> {
     await this.cargar();
@@ -416,9 +442,11 @@ export class AreasSolicitudes implements OnInit {
     this.datos = {
       nombre: area?.nombre ?? '',
       padreId: area?.padreId ?? null,
+      filtroId: area?.filtroId ?? null,
       jefeId: area?.jefeId ?? null,
       gerenteId: area?.gerenteId ?? null,
       estado: area?.estado ?? true,
+      filtroEnTodasLasAreas: false,
     };
     this.errores.set({});
     this.editando.set(area ?? 'nueva');
@@ -483,7 +511,15 @@ export class AreasSolicitudes implements OnInit {
 
   /** Pone a la persona de jefe o gerente del área (el resto del área queda igual). */
   async asignar(area: AreaConfig, campo: 'jefeId' | 'gerenteId', persona: PersonaDelArea): Promise<void> {
-    const datos = { nombre: area.nombre, padreId: area.padreId, jefeId: area.jefeId, gerenteId: area.gerenteId, estado: area.estado, [campo]: persona.id };
+    const datos = {
+      nombre: area.nombre,
+      padreId: area.padreId,
+      filtroId: area.filtroId,
+      jefeId: area.jefeId,
+      gerenteId: area.gerenteId,
+      estado: area.estado,
+      [campo]: persona.id,
+    };
     this.asignando.set(true);
     try {
       await this.http.put(`${API}/${area.id}`, datos);

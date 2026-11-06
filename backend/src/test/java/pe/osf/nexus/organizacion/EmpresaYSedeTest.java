@@ -181,6 +181,27 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
+    void eliminaUnaSedeQueNadaUsaYAvisaQueUsaALaQueNoSePuede() throws Exception {
+        String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.eliminar");
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OCEANO SEAFOOD S.A.') RETURNING id", Long.class);
+        long libre = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Tienda Lima') RETURNING id", Long.class);
+        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", empresa, libre);
+        long usada = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Planta Paita') RETURNING id", Long.class);
+        bd.update("INSERT INTO equipos (etiqueta, estado, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?)", usada);
+        bd.update("INSERT INTO personas (nombres, apellidos, sede_id) VALUES ('Ana', 'Ruiz', ?), ('Beto', 'Paz', ?)", usada, usada);
+
+        mvc.perform(delete("/api/inventario/sedes/" + usada).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: la usan 1 equipos, 2 personas. Pásalos a otra sede o desactívala."));
+
+        mvc.perform(delete("/api/inventario/sedes/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM sedes WHERE id = ?", Integer.class, libre)).isZero();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE sede_id = ?", Integer.class, libre)).isZero();
+        mvc.perform(delete("/api/inventario/sedes/" + usada).header("Authorization", usuarioCon("inventario.sedes.ver")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void creaUnaSedeSinRepetirElNombreYCuentaSusEquipos() throws Exception {
         String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.crear", "inventario.sedes.editar", "inventario.sedes.cambiar-estado");
         String api = "/api/inventario/sedes";

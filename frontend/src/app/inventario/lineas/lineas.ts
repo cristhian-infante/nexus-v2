@@ -3,7 +3,16 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeftRight, lucideEllipsis, lucideHistory, lucidePencil, lucidePower, lucideTrash2, lucideUndo2 } from '@ng-icons/lucide';
+import {
+  lucideArrowLeftRight,
+  lucideEllipsis,
+  lucideFileSpreadsheet,
+  lucideHistory,
+  lucidePencil,
+  lucidePower,
+  lucideTrash2,
+  lucideUndo2,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -19,6 +28,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ahoraLocal } from '../asignaciones/asignaciones.modelo';
 import { OpcionesLineas, diasHasta } from '../catalogos/contratos-linea';
@@ -57,7 +67,18 @@ import {
     SelectorBuscable,
     BuscarPersona,
   ],
-  providers: [provideIcons({ lucideArrowLeftRight, lucideEllipsis, lucideHistory, lucidePencil, lucidePower, lucideTrash2, lucideUndo2 })],
+  providers: [
+    provideIcons({
+      lucideArrowLeftRight,
+      lucideEllipsis,
+      lucideFileSpreadsheet,
+      lucideHistory,
+      lucidePencil,
+      lucidePower,
+      lucideTrash2,
+      lucideUndo2,
+    }),
+  ],
   templateUrl: './lineas.html',
 })
 export class Lineas implements OnInit {
@@ -70,10 +91,26 @@ export class Lineas implements OnInit {
 
   protected readonly estados = ESTADOS_LINEA;
   protected readonly estadosManuales = ESTADOS_MANUALES;
-  protected readonly todosLosEstados: EstadoLinea[] = ['DISPONIBLE', 'ASIGNADA', 'POR_TRASLADAR', 'SUSPENDIDA', 'BAJA'];
-  protected readonly estadosIniciales: EstadoLinea[] = ['DISPONIBLE', 'POR_TRASLADAR', 'SUSPENDIDA'];
+  protected readonly todosLosEstados: EstadoLinea[] = [
+    'DISPONIBLE',
+    'ASIGNADA',
+    'POR_TRASLADAR',
+    'SUSPENDIDA',
+    'BAJA',
+  ];
+  protected readonly estadosIniciales: EstadoLinea[] = [
+    'DISPONIBLE',
+    'POR_TRASLADAR',
+    'SUSPENDIDA',
+  ];
   protected readonly motivos = MOTIVOS_DEVOLUCION_LINEA;
-  protected readonly motivosDevolucion = ['CESE', 'CAMBIO_DE_LINEA', 'TRASLADO', 'PORTABILIDAD', 'OTRO'];
+  protected readonly motivosDevolucion = [
+    'CESE',
+    'CAMBIO_DE_LINEA',
+    'TRASLADO',
+    'PORTABILIDAD',
+    'OTRO',
+  ];
   protected readonly simbolo = simboloMoneda;
   protected readonly legible = numeroLegible;
   protected readonly diasHasta = diasHasta;
@@ -94,6 +131,23 @@ export class Lineas implements OnInit {
     }),
   );
 
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+
+  /** El Excel con todas las líneas de la búsqueda y los filtros de ahora */
+  readonly urlExcel = computed(() => {
+    const filtros: Record<string, string> = {
+      busqueda: this.listado.busqueda(),
+      operadorId: this.filtroOperador()?.toString() ?? '',
+      empresaId: this.filtroEmpresa()?.toString() ?? '',
+      estado: this.filtroEstado(),
+    };
+    const consulta = new URLSearchParams(
+      Object.entries(filtros).filter(([, valor]) => valor !== ''),
+    ).toString();
+
+    return `${this.apiUrl}/api/inventario/lineas/exportar${consulta ? '?' + consulta : ''}`;
+  });
+
   // ── Registrar / editar ──
   readonly editando = signal<Linea | 'nueva' | null>(null);
   readonly errores = signal<Record<string, string>>({});
@@ -110,9 +164,15 @@ export class Lineas implements OnInit {
   readonly fechaActivacion = signal('');
   readonly observaciones = signal('');
 
-  readonly planesDelOperador = computed(() => (this.opciones()?.planes ?? []).filter((p) => p.operadorId === this.operadorId()));
-  readonly contratosDelOperador = computed(() => (this.opciones()?.contratos ?? []).filter((c) => c.operadorId === this.operadorId()));
-  readonly planElegido = computed(() => this.planesDelOperador().find((p) => p.id === this.planId()) ?? null);
+  readonly planesDelOperador = computed(() =>
+    (this.opciones()?.planes ?? []).filter((p) => p.operadorId === this.operadorId()),
+  );
+  readonly contratosDelOperador = computed(() =>
+    (this.opciones()?.contratos ?? []).filter((c) => c.operadorId === this.operadorId()),
+  );
+  readonly planElegido = computed(
+    () => this.planesDelOperador().find((p) => p.id === this.planId()) ?? null,
+  );
 
   // ── Historial ──
   readonly historialDe = signal<Linea | null>(null);
@@ -242,7 +302,10 @@ export class Lineas implements OnInit {
         return;
       }
     }
-    await this.ejecutar(() => this.http.patch(`/api/inventario/lineas/${linea.id}/estado`, { estado }), `Línea ${ESTADOS_LINEA[estado].nombre.toLowerCase()}.`);
+    await this.ejecutar(
+      () => this.http.patch(`/api/inventario/lineas/${linea.id}/estado`, { estado }),
+      `Línea ${ESTADOS_LINEA[estado].nombre.toLowerCase()}.`,
+    );
   }
 
   async eliminar(linea: Linea): Promise<void> {
@@ -253,7 +316,10 @@ export class Lineas implements OnInit {
       peligroso: true,
     });
     if (confirmado) {
-      await this.ejecutar(() => this.http.delete(`/api/inventario/lineas/${linea.id}`), 'Línea eliminada.');
+      await this.ejecutar(
+        () => this.http.delete(`/api/inventario/lineas/${linea.id}`),
+        'Línea eliminada.',
+      );
     }
   }
 
@@ -261,7 +327,9 @@ export class Lineas implements OnInit {
 
   async verHistorial(id: number): Promise<void> {
     try {
-      const detalle = await this.http.get<{ linea: Linea; historial: HistorialLinea[] }>(`/api/inventario/lineas/${id}`);
+      const detalle = await this.http.get<{ linea: Linea; historial: HistorialLinea[] }>(
+        `/api/inventario/lineas/${id}`,
+      );
       this.historial.set(detalle.historial);
       this.historialDe.set(detalle.linea);
     } catch (error) {

@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucidePencil, lucidePower } from '@ng-icons/lucide';
+import { lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -72,7 +72,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
     NgIcon,
     HlmDropdownMenuImports,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower })],
+  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './planes-linea.html',
 })
 export class PlanesLinea extends PantallaCatalogo<PlanLinea, DatosPlan> implements OnInit {

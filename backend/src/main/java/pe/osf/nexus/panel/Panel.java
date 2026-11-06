@@ -33,7 +33,9 @@ public class Panel {
     private static final Map<String, String> ESTADOS_TICKET = Map.of("nuevo", "Nuevo", "en_progreso", "En progreso",
             "esperando_usuario", "Esperando usuario", "resuelto", "Resuelto", "cerrado", "Cerrado");
     private static final Map<String, String> PRIORIDADES = Map.of("baja", "Baja", "media", "Media", "alta", "Alta", "critica", "Crítica");
-    private static final Map<String, String> ESTADOS_SOLICITUD = Map.of("pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
+    private static final Map<String, String> ESTADOS_SOLICITUD = Map.of("requiere_atencion", "Requiere atención",
+            "pend_filtro", "Pendiente del primer filtro",
+            "pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
             "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "completada", "Completada", "rechazada", "Rechazada", "cancelada", "Cancelada");
 
     private final NamedParameterJdbcTemplate bd;
@@ -132,10 +134,11 @@ public class Panel {
         mios.put("ticketsEsperandoRespuesta", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'esperando_usuario'", p));
         mios.put("ticketsPorConfirmar", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'resuelto'", p));
         mios.put("solicitudesEnCurso", contar("""
-                SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado IN ('pend_jefe', 'pend_gerencia', 'aprobada', 'en_atencion')
+                SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia', 'aprobada', 'en_atencion')
                 """, p));
         mios.put("solicitudesPorAprobar", contar("""
-                SELECT COUNT(*) FROM solicitudes WHERE (estado = 'pend_jefe' AND jefe_id = :usuario) OR (estado = 'pend_gerencia' AND gerente_id = :usuario)
+                SELECT COUNT(*) FROM solicitudes WHERE (estado = 'pend_filtro' AND filtro_id = :usuario) OR (estado = 'pend_jefe' AND jefe_id = :usuario)
+                    OR (estado = 'pend_gerencia' AND gerente_id = :usuario)
                 """, p));
         // Informes de mantenimiento por firmar y el próximo mantenimiento de sus equipos
         var persona = new MapSqlParameterSource("persona", lector.personaId()).addValue("hoy", LocalDate.now());

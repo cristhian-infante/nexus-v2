@@ -1,6 +1,7 @@
 package pe.osf.nexus.inventario.lineas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -83,6 +84,53 @@ class LineasTest extends PruebaIntegracion {
         return mvc.perform(multipart("/api/inventario/asignaciones").file(new MockMultipartFile("datos", "", "application/json",
                 ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-11-05T09:00:00\",\"confirmarDobleAsignacion\":true,\"lineas\":%s}")
                         .formatted(equipo, persona, lineas).getBytes(StandardCharsets.UTF_8))).header("Authorization", token));
+    }
+
+    @Test
+    void exportaLasLineasDelListadoConSusFiltrosAExcel() throws Exception {
+        linea("940000001", ",\"aplicaDescuento\":true");
+        linea("940000002", "");
+
+        byte[] excel = mvc.perform(get(API + "/exportar").param("busqueda", "940000001").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("lineas_")))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(excel))) {
+            var hoja = libro.getSheetAt(0);
+            assertThat(hoja.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Número");
+            assertThat(hoja.getLastRowNum()).isEqualTo(1);
+            assertThat(hoja.getRow(1).getCell(0).getStringCellValue()).isEqualTo("940000001");
+            assertThat(hoja.getRow(1).getCell(2).getStringCellValue()).isEqualTo("ENTEL");
+            assertThat(hoja.getRow(1).getCell(4).getNumericCellValue()).isEqualTo(24.95);
+        }
+        mvc.perform(get(API + "/exportar").header("Authorization", usuarioCon("inventario.operadores.ver"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void operadoresPlanesYContratosSeEliminanSoloSiNadaLosUsa() throws Exception {
+        String quienElimina = usuarioCon("inventario.operadores.eliminar", "inventario.planes-linea.eliminar", "inventario.contratos-linea.eliminar");
+        long contrato = bd.queryForObject("INSERT INTO contratos_linea (operador_id, codigo) VALUES (?, 'ENTEL-2027') RETURNING id", Long.class, entel);
+        linea("940000001", ",\"contratoId\":" + contrato);
+
+        mvc.perform(delete("/api/inventario/planes-linea/" + plan).header("Authorization", quienElimina))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: lo usan 1 líneas. Pasa esas líneas a otro plan o desactívalo."));
+        mvc.perform(delete("/api/inventario/contratos-linea/" + contrato).header("Authorization", quienElimina))
+                .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: lo usan 1 líneas. Pasa esas líneas a otro contrato o desactívalo."));
+        mvc.perform(delete("/api/inventario/operadores/" + entel).header("Authorization", quienElimina))
+                .andExpect(jsonPath("$.errors.general[0]")
+                        .value("No se puede eliminar: lo usan 1 planes, 1 contratos. Elimina o pasa primero sus planes y contratos, o desactívalo."));
+
+        // Sin líneas: el plan, el contrato y el operador se eliminan
+        long claro = crear("/api/inventario/operadores", "{\"nombre\":\"Claro\"}");
+        long planLibre = crear("/api/inventario/planes-linea", "{\"operadorId\":%d,\"nombre\":\"Claro 29.90\",\"cargoFijo\":29.90}".formatted(claro));
+        long contratoLibre = bd.queryForObject("INSERT INTO contratos_linea (operador_id, codigo) VALUES (?, 'CLARO-2027') RETURNING id", Long.class, claro);
+        mvc.perform(delete("/api/inventario/operadores/" + claro).header("Authorization", ti)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/inventario/planes-linea/" + planLibre).header("Authorization", quienElimina)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/inventario/contratos-linea/" + contratoLibre).header("Authorization", quienElimina)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/inventario/operadores/" + claro).header("Authorization", quienElimina)).andExpect(status().isNoContent());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM operadores WHERE id = ?", Integer.class, claro)).isZero();
     }
 
     @Test

@@ -69,6 +69,26 @@
     </div>
 
     <!-- Te toca aprobar -->
+    @if (s.puede.redirigir) {
+      <div class="flex flex-col gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-rose-900 dark:bg-rose-950/30">
+        <div class="flex items-start gap-3">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-600"><ng-icon name="lucideClipboardCheck" size="20" /></span>
+          <div>
+            <p class="font-semibold">Requiere atención: no tiene quién la apruebe</p>
+            <p class="text-sm text-muted-foreground">Elige su área: se enviará a su primer filtro, jefe y gerente, como si se acabara de pedir.</p>
+          </div>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          <select class="h-9 min-w-56 rounded-md border bg-background px-2 text-sm" aria-label="Área de la solicitud" [(ngModel)]="areaParaRedirigir">
+            <option [ngValue]="null">Elige el área…</option>
+            @for (a of s.areasParaRedirigir; track a.id) {
+              <option [ngValue]="a.id">{{ a.nombre }}</option>
+            }
+          </select>
+          <button hlmBtn [disabled]="!areaParaRedirigir || ocupado()" (click)="redirigir()">Enviar a aprobar</button>
+        </div>
+      </div>
+    }
     @if (s.puede.aprobar) {
       <div
         class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30"
@@ -78,7 +98,11 @@
           <div>
             <p class="font-semibold">Te toca aprobar esta solicitud</p>
             <p class="text-sm text-muted-foreground">
-              {{ s.estado === 'pend_jefe' ? 'Como jefe del área. Después la revisará el gerente.' : 'Como gerente del área. Al aprobarla pasa a TI.' }}
+              @switch (s.estado) {
+                @case ('pend_filtro') { Como primer filtro. Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente' }}. }
+                @case ('pend_jefe') { Como jefe del área. Después la revisará el gerente. }
+                @default { Como gerente del área. Al aprobarla pasa a TI. }
+              }
             </p>
           </div>
         </div>
@@ -371,7 +395,11 @@
             <p hlmDialogDescription>
               @switch (d) {
                 @case ('aprobar') {
-                  {{ s.estado === 'pend_jefe' ? 'Después la revisará el gerente del área.' : 'Al aprobarla pasa a TI para su atención.' }}
+                  @switch (s.estado) {
+                    @case ('pend_filtro') { Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente del área' }}. }
+                    @case ('pend_jefe') { Después la revisará el gerente del área. }
+                    @default { Al aprobarla pasa a TI para su atención. }
+                  }
                 }
                 @case ('rechazar') {
                   Quien la pidió verá el motivo: dile qué corregir o por qué no procede.

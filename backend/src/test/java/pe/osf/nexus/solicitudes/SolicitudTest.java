@@ -367,6 +367,130 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
+    void conPrimerFiltroApruebaElFiltroLuegoElJefeYLuegoElGerente() throws Exception {
+        String filtro = usuarioCon("soporte.solicitudes.crear");
+        long idFiltro = id(7);
+        bd.update("UPDATE users SET name = 'Alonso Filtro' WHERE id = ?", idFiltro);
+        bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idFiltro, area);
+
+        long id = crear(solicitante, PARA_MI_CORREO);
+        assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo("pend_filtro");
+        assertThat(bd.queryForObject("SELECT filtro_id FROM solicitudes WHERE id = ?", Long.class, id)).isEqualTo(idFiltro);
+        assertThat(avisosDe(idFiltro)).containsExactly("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
+
+        // El jefe todavía no: primero el filtro
+        accion(jefe, id, "aprobar", "{}").andExpect(status().isForbidden());
+        accion(filtro, id, "aprobar", "{\"comentario\":\"Revisado\"}")
+                .andExpect(jsonPath("$.estado").value("pend_jefe"))
+                .andExpect(jsonPath("$.aprobadorActual").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.filtro").value("Alonso Filtro"))
+                .andExpect(jsonPath("$.aprobadaFiltroEn").isNotEmpty())
+                .andExpect(jsonPath("$.aprobadaJefeEn").isEmpty());
+        assertThat(avisosDe(idJefe)).containsExactly("por_aprobar");
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance_jefe");
+        accion(filtro, id, "aprobar", "{}").andExpect(status().isForbidden());
+
+        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
+        accion(gerente, id, "aprobar", "{}")
+                .andExpect(jsonPath("$.estado").value("aprobada"))
+                .andExpect(jsonPath("$.historial[1].accion").value("aprobada_filtro"))
+                .andExpect(jsonPath("$.historial[1].detalle").value("Revisado"))
+                .andExpect(jsonPath("$.historial[2].accion").value("aprobada_jefe"))
+                .andExpect(jsonPath("$.historial[3].accion").value("aprobada_gerente"));
+    }
+
+    @Test
+    void elPrimerFiltroPuedeRechazarYNoApruebaDosVecesSiTambienEsJefeOGerente() throws Exception {
+        bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idJefe, area);
+
+        // El filtro es también el jefe: al aprobar como filtro queda aprobado el nivel del jefe
+        long id = crear(solicitante, PARA_MI_CORREO);
+        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
+        assertThat(bd.queryForObject("SELECT aprobada_jefe_at IS NOT NULL FROM solicitudes WHERE id = ?", Boolean.class, id)).isTrue();
+
+        long rechazada = crear(solicitante, PARA_MI_CORREO);
+        accion(jefe, rechazada, "rechazar", "{\"motivo\":\"Falta el sustento\"}").andExpect(jsonPath("$.estado").value("rechazada"));
+
+        // Sin jefe: del filtro al gerente; si el gerente es el filtro o quien la pidió, queda aprobada
+        assertThat(Solicitudes.trasElFiltro(null, idGerente, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.PEND_GERENCIA);
+        assertThat(Solicitudes.trasElFiltro(null, idJefe, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
+        assertThat(Solicitudes.trasElFiltro(null, idGerente, idGerente, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
+        assertThat(Solicitudes.trasElFiltro(idTi, idGerente, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.PEND_JEFE);
+    }
+
+    @Test
+    void quienEsElPrimerFiltroNoSeApruebaASiMismo() throws Exception {
+        bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idSolicitante, area);
+
+        long id = crear(solicitante, PARA_MI_CORREO);
+        assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo("pend_jefe");
+        assertThat(bd.queryForObject("SELECT filtro_id FROM solicitudes WHERE id = ?", Long.class, id)).isNull();
+    }
+
+    /** Encabezado de la lista de Microsoft "Solicitudes" */
+    private static final String CABECERA_LISTA = "﻿\"Descripción\",\"Estado\",\"Solicitante\",\"Correo electrónico\",\"Usuario\",\"DNI\",\"Cargo\","
+            + "\"Empresa\",\"Sede\",\"Supervisor\",\"Contacto\",\"Acceso a Email\",\"Tipo de Email\",\"Cuenta de Email\",\"Power BI\",\"MS Project\","
+            + "\"MS Visio\",\"Comentarios Email\",\"Acceso a SIGA\",\"Acceso a SAP\",\"Línea Móvil\",\"Laptop\",\"Celular\",\"Impresora\",\"PC\","
+            + "\"Comentarios Equipos\",\"Creado\",\"VB Administración\",\"Revisado por (Adm.)\",\"Fecha VB Adm.\",\"Comentarios Administración\","
+            + "\"VB Gerencia\",\"Revisado por (Gte.)\",\"Fecha VB Gte.\",\"Comentarios Gerencia\",\"Estado de aprobación\",\"Datos adjuntos\"\n";
+
+    private ResultActions importar(String token, String filas) throws Exception {
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", "solicitudes.csv", "text/csv",
+                (CABECERA_LISTA + filas).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(API + "/importar").file(archivo)
+                .header("Authorization", token));
+    }
+
+    @Test
+    void importaLaListaDeMicrosoftConSusEstadosYDejaParaRedirigirLasQueNoTienenAprobador() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar", "soporte.solicitudes.ver-todas", "soporte.solicitudes.atender");
+        String filas = """
+                "Solicitud Nro 3839","ATENDIDO","Ana Ruiz","prueba1@osf.pe","Beto Paz"," 73103053","Asistente","Oceano Seafood","Paita","Ana","999","Verdadero","Personal",,"Verdadero","False","False",,"Verdadero","False","False","Verdadero","Verdadero","False","False",,"03/11/2026 10:08","Approve","Jorge Jefe (PLX-LIM)","03/11/2026 11:14","Ok proceder","Approve","Gina Gerente","04/11/2026 6:58",,,"0"
+                "Solicitud Nro 3841","PENDIENTE","Ana Ruiz","prueba1@osf.pe","Ana Ruiz","44556677","Practicante","Oceano Seafood","Paita","Manuel","999","False",,,"False","False","False",,"Verdadero","False","False","False","False","False","False",,"05/11/2026 6:36",,,,,"Pending","Gina Gerente (OCP-LIM)",,,,"0"
+                "Solicitud Nro 3842","PENDIENTE","Eduardo Castillo","eduardo@otra.pe","Wilfredo Carrion","15342148","Vigilante","Pesfasa","Cañete","Jefe","940","False",,,"False","False","False",,"False","False","Verdadero","False","Verdadero","False","False","Cambio de celular","05/11/2026 9:01",,,,,,,,,,"0"
+                "Solicitud Nro 3829","RECHAZADO","Ana Ruiz","prueba1@osf.pe","Iris Diaz","46677741","Asistente","Oceano Seafood","Paita","Samy","999","False",,,"False","False","False",,"False","False","False","False","False","False","False",,"26/10/2026 14:22",,,,,"Reject","Gina Gerente","26/10/2026 14:32","No especifica qué pide",,"0"
+                """;
+
+        importar(solicitante, filas).andExpect(status().isForbidden());
+        importar(configurador, filas)
+                .andExpect(jsonPath("$.creadas").value(4))
+                .andExpect(jsonPath("$.requierenAtencion").value(1))
+                .andExpect(jsonPath("$.avisos[0]").value("Solicitante sin usuario en Nexus (queda a tu nombre, con una nota): Eduardo Castillo."));
+
+        // Atendida: con su número, sus vistos buenos (Administración = primer filtro) y lo que pidió
+        long atendida = bd.queryForObject("SELECT id FROM solicitudes WHERE numero = 3839", Long.class);
+        assertThat(bd.queryForMap("SELECT estado, solicitante_id, filtro_id, gerente_id, documento, para_quien FROM solicitudes WHERE id = ?", atendida))
+                .containsEntry("estado", "completada").containsEntry("solicitante_id", idSolicitante).containsEntry("filtro_id", idJefe)
+                .containsEntry("gerente_id", idGerente).containsEntry("documento", "73103053").containsEntry("para_quien", "ingreso_nuevo");
+        assertThat(bd.queryForObject("SELECT telefonia FROM solicitud_equipos WHERE solicitud_id = ?", String.class, atendida)).isEqualTo("linea_y_equipo");
+        assertThat(bd.queryForList("SELECT accion FROM solicitud_historial WHERE solicitud_id = ? ORDER BY created_at, id", String.class, atendida))
+                .containsExactly("creada", "aprobada_filtro", "aprobada_gerente", "completada");
+
+        // Pendiente de gerencia: espera a quien tenía el visto bueno en "Pending"
+        assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE numero = 3841", String.class)).isEqualTo("pend_gerencia");
+        assertThat(bd.queryForMap("SELECT estado, rechazada_por, motivo_rechazo FROM solicitudes WHERE numero = 3829"))
+                .containsEntry("estado", "rechazada").containsEntry("rechazada_por", idGerente).containsEntry("motivo_rechazo", "No especifica qué pide");
+
+        // Sin aprobador: requiere atención y TI la envía a los aprobadores del área elegida
+        long sinAprobador = bd.queryForObject("SELECT id FROM solicitudes WHERE numero = 3842", Long.class);
+        mvc.perform(get(API + "/" + sinAprobador).header("Authorization", configurador))
+                .andExpect(jsonPath("$.estado").value("requiere_atencion"))
+                .andExpect(jsonPath("$.puede.redirigir").value(true))
+                .andExpect(jsonPath("$.areasParaRedirigir[0].nombre").value("Tecnología de la Información"));
+        accion(configurador, sinAprobador, "redirigir", "{}")
+                .andExpect(jsonPath("$.errors.areaId[0]").value("Elige un área activa: de ella salen quienes aprueban."));
+        accion(jefe, sinAprobador, "redirigir", "{\"areaId\":%d}".formatted(area)).andExpect(status().isForbidden());
+        accion(configurador, sinAprobador, "redirigir", "{\"areaId\":%d}".formatted(area))
+                .andExpect(jsonPath("$.estado").value("pend_jefe"))
+                .andExpect(jsonPath("$.aprobadorActual").value("Jorge Jefe"));
+        assertThat(avisosDe(idJefe)).containsExactly("por_aprobar");
+
+        // Se puede volver a subir: las que ya están no se repiten
+        importar(configurador, filas).andExpect(jsonPath("$.creadas").value(0)).andExpect(jsonPath("$.omitidas").value(4));
+    }
+
+    @Test
     void rechazaElAprobadorConMotivoYCancelaSoloQuienLaPidio() throws Exception {
         long id = crear(solicitante, PARA_MI_CORREO);
 
@@ -714,5 +838,28 @@ class SolicitudTest extends PruebaIntegracion {
                 .containsExactly("finanzas", "recursos humanos", "tecnología de la información");
         mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador))
                 .andExpect(jsonPath("$.mensaje").value("Todas las áreas de RR.HH. y Microsoft ya existen."));
+    }
+
+    @Test
+    void elPrimerFiltroSePoneEnTodasLasAreasYLoHeredanLasNuevas() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        String areas = API + "/areas";
+        long otra = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(areas + "/" + area).header("Authorization", configurador)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Tecnología de la Información\",\"filtroId\":999999}"))
+                .andExpect(jsonPath("$.errors.filtroId[0]").value("El primer filtro debe ser un usuario activo."));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(areas + "/" + area).header("Authorization", configurador)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nombre":"Tecnología de la Información","filtroId":%d,"jefeId":%d,"gerenteId":%d,"filtroEnTodasLasAreas":true}
+                                """.formatted(idTecnico, idJefe, idGerente)))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT filtro_id FROM areas WHERE id = ?", Long.class, otra)).isEqualTo(idTecnico);
+        mvc.perform(get(areas).header("Authorization", configurador))
+                .andExpect(jsonPath("$.areas[?(@.nombre == 'Logística')].filtro").value("Tito Técnico"));
+
+        bd.update("UPDATE users SET area_ad = 'Finanzas' WHERE id = ?", idJefe);
+        mvc.perform(post(areas + "/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.creadas").value(1));
+        assertThat(bd.queryForObject("SELECT filtro_id FROM areas WHERE nombre = 'Finanzas'", Long.class)).isEqualTo(idTecnico);
     }
 }

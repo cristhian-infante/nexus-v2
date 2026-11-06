@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,10 +29,11 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.SinUsos;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
- * Contratos con los operadores: su fin es el fin de permanencia de las líneas que cubre. No se borran: se
+ * Contratos con los operadores: su fin es el fin de permanencia de las líneas que cubre. Con líneas no se eliminan: se
  * desactivan (un contrato vencido sigue en el historial de sus líneas).
  */
 @RestController
@@ -181,6 +183,21 @@ public class ContratoLineaController {
         }
 
         return parametros;
+    }
+
+    /**
+     * Elimina el contrato para siempre, solo si ninguna línea lo tiene (aunque esté dada de baja); si no, se desactiva.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.contratos-linea.eliminar')")
+    @Transactional
+    public void eliminar(@PathVariable long id) {
+        existe(id);
+        var usos = new java.util.LinkedHashMap<String, String>();
+        usos.put("SELECT COUNT(*) FROM lineas WHERE contrato_id = :id", "líneas");
+        SinUsos.exigir(bd, id, usos, "lo usan", "Pasa esas líneas a otro contrato o desactívalo.");
+        bd.update("DELETE FROM contratos_linea WHERE id = :id", new MapSqlParameterSource("id", id));
     }
 
     private void existe(long id) {

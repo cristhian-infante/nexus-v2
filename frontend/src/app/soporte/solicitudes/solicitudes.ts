@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 } from '@ng-icons/lucide';
+import { lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -32,17 +32,21 @@ interface Tarjeta {
 @Component({
   selector: 'nx-solicitudes',
   imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoSolicitudInsignia, OrdenColumna],
-  providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2 })],
+  providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX })],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
           <h1 class="text-2xl font-bold tracking-tight">Solicitudes de accesos y equipos</h1>
-          <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el jefe y el gerente del área; luego atiende TI.</p>
+          <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el primer filtro, el jefe y el gerente del área; luego atiende TI.</p>
         </div>
         <div class="flex items-center gap-2">
           @if (sesion.puede('soporte.solicitudes.configurar')) {
+            <input #archivoLista type="file" accept=".csv,text/csv" class="hidden" (change)="importar($event)" />
+            <button hlmBtn variant="outline" [disabled]="importando()" title="Crear las solicitudes del CSV de la lista de Microsoft" (click)="archivoLista.click()">
+              <ng-icon name="lucideUpload" class="mr-1.5" /> {{ importando() ? 'Importando…' : 'Importar lista' }}
+            </button>
             <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/areas"><ng-icon name="lucideSettings2" class="mr-1.5" /> Áreas y aprobadores</a>
           }
           @if (sesion.puede('soporte.solicitudes.crear')) {
@@ -50,6 +54,25 @@ interface Tarjeta {
           }
         </div>
       </div>
+
+      @if (importacion(); as i) {
+        <div class="flex items-start justify-between gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
+          <div class="space-y-1">
+            <p class="font-medium">{{ i.mensaje }}</p>
+            @if (i.requierenAtencion > 0) {
+              <p class="text-muted-foreground">Las que requieren atención están en <a class="font-medium text-primary underline" [routerLink]="[]" [queryParams]="{ vista: 'ti' }">Por atender</a>: ábrelas y elige su área para enviarlas a sus aprobadores.</p>
+            }
+            @if (i.avisos.length) {
+              <ul class="list-disc space-y-0.5 pl-5 text-muted-foreground">
+                @for (aviso of i.avisos; track aviso) {
+                  <li>{{ aviso }}</li>
+                }
+              </ul>
+            }
+          </div>
+          <button hlmBtn variant="ghost" size="icon-sm" aria-label="Cerrar" (click)="importacion.set(null)"><ng-icon name="lucideX" /></button>
+        </div>
+      }
 
       @if (bandeja(); as b) {
         <div class="grid grid-cols-2 gap-3" [class]="b.esTi ? 'xl:grid-cols-4' : 'lg:max-w-2xl'">
@@ -203,8 +226,49 @@ export class Solicitudes {
     });
   }
 
+  /** Resultado de la última importación de la lista de Microsoft */
+  readonly importacion = signal<{ creadas: number; requierenAtencion: number; omitidas: number; avisos: string[]; mensaje: string } | null>(null);
+  readonly importando = signal(false);
+
+  /** Crea las solicitudes del CSV de la lista de Microsoft (las que ya están, por su número, no se repiten) */
+  async importar(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!archivo) {
+      return;
+    }
+    const envio = new FormData();
+    envio.append('archivo', archivo);
+    this.importando.set(true);
+    try {
+      const resultado = await this.http.post<{ creadas: number; requierenAtencion: number; omitidas: number; avisos: string[]; mensaje: string }>(
+        `${API_SOLICITUDES}/importar`,
+        envio,
+      );
+      this.importacion.set(resultado);
+      avisos.exito(resultado.mensaje);
+      await this.listado.cargar(1);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.importando.set(false);
+    }
+  }
+
   rol(s: FilaSolicitud): string {
-    return s.estado === 'pend_jefe' ? 'Aprueba (jefe)' : s.estado === 'pend_gerencia' ? 'Aprueba (gerente)' : 'Atiende (TI)';
+    switch (s.estado) {
+      case 'requiere_atencion':
+        return 'Redirige (TI)';
+      case 'pend_filtro':
+        return 'Aprueba (primer filtro)';
+      case 'pend_jefe':
+        return 'Aprueba (jefe)';
+      case 'pend_gerencia':
+        return 'Aprueba (gerente)';
+      default:
+        return 'Atiende (TI)';
+    }
   }
 
   filtrarEstados(estados: string[]): void {

@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,11 +26,12 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.SinUsos;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
- * Sedes (Registro maestro): oficinas y plantas donde están los equipos y las personas. No se borran
- * (los equipos y las personas las usan): se desactivan y dejan de ofrecerse en los formularios.
+ * Sedes (Registro maestro): oficinas y plantas donde están los equipos y las personas. Si algo las usa
+ * no se eliminan: se desactivan y dejan de ofrecerse en los formularios. Una sede que nada usa se puede eliminar.
  */
 @RestController
 @RequestMapping("/api/inventario/sedes")
@@ -138,6 +140,27 @@ public class SedeController {
 
     private static String vacioANulo(String texto) {
         return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    /**
+     * Elimina la sede para siempre (su nombre queda libre), solo si nada la usa: con equipos, personas, solicitudes o tickets
+     * se pide moverlos a otra sede o desactivarla. Sus vínculos con empresas se van con ella.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.sedes.eliminar')")
+    @Transactional
+    public void eliminar(@PathVariable long id) {
+        existe(id);
+        var usos = new java.util.LinkedHashMap<String, String>();
+        usos.put("SELECT COUNT(*) FROM equipos WHERE sede_id = :id", "equipos");
+        usos.put("SELECT COUNT(*) FROM personas WHERE sede_id = :id", "personas");
+        usos.put("SELECT COUNT(*) FROM solicitudes WHERE sede_id = :id", "solicitudes");
+        usos.put("SELECT COUNT(*) FROM tickets WHERE sede_id = :id", "tickets");
+        usos.put("SELECT COUNT(*) FROM jerarquias WHERE sede_id = :id", "jerarquías");
+        SinUsos.exigir(bd, id, usos, "la usan", "Pásalos a otra sede o desactívala.");
+        bd.update("DELETE FROM empresa_sede WHERE sede_id = :id", new MapSqlParameterSource("id", id));
+        bd.update("DELETE FROM sedes WHERE id = :id", new MapSqlParameterSource("id", id));
     }
 
     private void existe(long id) {

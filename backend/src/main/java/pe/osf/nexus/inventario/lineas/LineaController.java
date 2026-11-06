@@ -1,9 +1,16 @@
 package pe.osf.nexus.inventario.lineas;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.TablaExcel;
 import pe.osf.nexus.inventario.lineas.Lineas.Datos;
 import pe.osf.nexus.inventario.lineas.Lineas.DatosAsignacionSola;
 import pe.osf.nexus.inventario.lineas.Lineas.DatosDevolucion;
@@ -39,6 +47,21 @@ public class LineaController {
                                @RequestParam(required = false) Long contratoId, @RequestParam(required = false) String estado,
                                @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
         return lineas.listar(busqueda, operadorId, planId, empresaId, contratoId, estado, pagina, orden);
+    }
+
+    /** Excel con todas las líneas del listado y sus filtros (lineas_{fecha}_{hora}.xlsx, hora de Lima) */
+    @GetMapping("/exportar")
+    @PreAuthorize("hasAuthority('inventario.lineas.ver')")
+    public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) Long operadorId,
+                                           @RequestParam(required = false) Long planId, @RequestParam(required = false) Long empresaId,
+                                           @RequestParam(required = false) Long contratoId, @RequestParam(required = false) String estado) {
+        var filas = lineas.paraExportar(busqueda, operadorId, planId, empresaId, contratoId, estado);
+        String nombre = "lineas_" + LocalDateTime.now(ZoneId.of("America/Lima")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".xlsx";
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(TablaExcel.TIPO))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre).build().toString())
+                .body(TablaExcel.generar("Líneas", Lineas.COLUMNAS_EXCEL, filas));
     }
 
     /** Empresas, operadores, planes y contratos activos, para los formularios de líneas y contratos */

@@ -36,7 +36,7 @@
               <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
             </td>
               <td hlmTd class="text-right">
-                @if (puede('editar') || puede('cambiar-estado')) {
+                @if (puede('editar') || puede('cambiar-estado') || puede('eliminar')) {
                   <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
                     <ng-icon name="lucideEllipsis" />
                   </button>
@@ -47,6 +47,9 @@
                       }
                       @if (puede('cambiar-estado')) {
                         <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                      }
+                      @if (puede('eliminar')) {
+                        <button hlmDropdownMenuItem class="text-destructive" (click)="eliminarSiNadaLoUsa(fila, 'tiene equipos, personas, solicitudes ni tickets')"><ng-icon name="lucideTrash2" />Eliminar</button>
                       }
                     </hlm-dropdown-menu>
                   </ng-template>

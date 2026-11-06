@@ -85,7 +85,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       },
       {
         titulo: 'Buscar desde cualquier pantalla',
-        pasos: ['Pulsa Ctrl K (⌘ K en Mac) o el buscador de la barra de arriba.', 'Escribe una etiqueta, un nombre o un código.', 'Elige el resultado para abrirlo.'],
+        pasos: [
+          'Pulsa Ctrl K (⌘ K en Mac) o el buscador de la barra de arriba.',
+          'Escribe una etiqueta, un nombre o un código.',
+          'Elige el resultado para abrirlo.',
+        ],
       },
       {
         titulo: 'Ver tus avisos',
@@ -183,9 +187,19 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Cómo se aprueba',
         pasos: [
-          'La aprueba el jefe del área, luego el gerente y después TI la atiende.',
+          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba el jefe del área, después el gerente y al final TI la atiende.',
           'Si te toca aprobar verás "Te toca aprobar esta solicitud": pulsa Aprobar o Rechazar (con un motivo).',
           'Mientras no se atienda, quien la pidió puede "Cancelar solicitud".',
+        ],
+      },
+      {
+        titulo: 'Importar las solicitudes de la lista de Microsoft (TI)',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes',
+        pasos: [
+          'Exporta la lista "Solicitudes" de Microsoft a CSV.',
+          'En Mesa de ayuda › Solicitudes pulsa "Importar lista" y elige el CSV: se crean con su número, su estado y sus vistos buenos (VB Administración es el primer filtro y VB Gerencia, el gerente). Las que ya están no se repiten.',
+          'Las que no tenían quién las apruebe quedan en "Requiere atención" (en Por atender): ábrelas, elige su área y pulsa "Enviar a aprobar".',
         ],
       },
       {
@@ -195,7 +209,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Abre la solicitud aprobada y pulsa "Tomarla yo" o elige un Responsable y pulsa Asignar.',
           'Si pidió equipos, vincula los equipos entregados.',
           'Pulsa "Marcar como completada" y luego Completar.',
-          'Los aprobadores de cada área se configuran en Mesa de ayuda › Áreas de solicitudes.',
+          'Los aprobadores de cada área (primer filtro, jefe y gerente) se configuran en Mesa de ayuda › Áreas de solicitudes.',
         ],
       },
     ],
@@ -335,8 +349,14 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     id: 'lineas',
     titulo: 'Líneas',
     icono: 'lucideSmartphone',
-    descripcion: 'Las líneas móviles: su plan, su contrato, en qué equipo está el chip y quién la tiene.',
-    rutas: ['/inventario/lineas', '/inventario/operadores', '/inventario/planes-linea', '/inventario/contratos-linea'],
+    descripcion:
+      'Las líneas móviles: su plan, su contrato, en qué equipo está el chip y quién la tiene.',
+    rutas: [
+      '/inventario/lineas',
+      '/inventario/operadores',
+      '/inventario/planes-linea',
+      '/inventario/contratos-linea',
+    ],
     tareas: [
       {
         titulo: 'Registrar una línea',
@@ -434,7 +454,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Subir tu formato',
         permiso: 'operaciones.vacaciones.colaborador',
         enlace: '/operaciones/vacaciones/mias',
-        pasos: ['Entra a Operaciones › Mis vacaciones y abre tus vacaciones.', 'Pulsa "Subir mi formato" y elige el Excel firmado.', 'Sigue el estado: Registrado › Por revisar › Aprobado › Gozando › Gozado.'],
+        pasos: [
+          'Entra a Operaciones › Mis vacaciones y abre tus vacaciones.',
+          'Pulsa "Subir mi formato" y elige el Excel firmado.',
+          'Sigue el estado: Registrado › Por revisar › Aprobado › Gozando › Gozado.',
+        ],
       },
       {
         titulo: 'Revisar y aprobar (TI)',
@@ -487,12 +511,18 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Asignar una licencia a equipos',
         permiso: 'inventario.licencias.editar',
-        pasos: ['En Licencias, botón "⋯" › Ver.', 'Pulsa "Asignar equipos", marca los equipos y pulsa Asignar.'],
+        pasos: [
+          'En Licencias, botón "⋯" › Ver.',
+          'Pulsa "Asignar equipos", marca los equipos y pulsa Asignar.',
+        ],
       },
       {
         titulo: 'Agregar un sistema operativo o una aplicación',
         permiso: 'inventario.aplicaciones.ver',
-        pasos: ['Entra a Software › Sistemas Operativos o Aplicaciones.', 'Pulsa "Nuevo sistema operativo" o "Nueva aplicación", llena los datos y guarda.'],
+        pasos: [
+          'Entra a Software › Sistemas Operativos o Aplicaciones.',
+          'Pulsa "Nuevo sistema operativo" o "Nueva aplicación", llena los datos y guarda.',
+        ],
       },
     ],
   },
@@ -501,7 +531,12 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     titulo: 'Registro maestro y firmas',
     icono: 'lucideDatabase',
     descripcion: 'Fabricantes, tipos de activo, modelos y firmas de las actas.',
-    rutas: ['/inventario/fabricantes', '/inventario/tipo-activos', '/inventario/modelos', '/inventario/firmas-usuarios'],
+    rutas: [
+      '/inventario/fabricantes',
+      '/inventario/tipo-activos',
+      '/inventario/modelos',
+      '/inventario/firmas-usuarios',
+    ],
     tareas: [
       {
         titulo: 'Agregar un fabricante, tipo de activo o modelo',
@@ -544,13 +579,20 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Cambiar los roles o permisos de un usuario',
         permiso: 'seguridad.permisos.asignar',
-        pasos: ['Abre la ficha del usuario.', 'Pulsa "Cambiar roles" o "Cambiar permisos", marca los que correspondan y guarda.'],
+        pasos: [
+          'Abre la ficha del usuario.',
+          'Pulsa "Cambiar roles" o "Cambiar permisos", marca los que correspondan y guarda.',
+        ],
       },
       {
         titulo: 'Editar un rol',
         permiso: 'seguridad.roles.ver',
         enlace: '/seguridad/roles',
-        pasos: ['Entra a Seguridad › Roles y Permisos.', 'Pulsa "Nuevo rol" o, en el botón "⋯", "Editar permisos".', 'Busca y marca los permisos y pulsa Guardar.'],
+        pasos: [
+          'Entra a Seguridad › Roles y Permisos.',
+          'Pulsa "Nuevo rol" o, en el botón "⋯", "Editar permisos".',
+          'Busca y marca los permisos y pulsa Guardar.',
+        ],
       },
       {
         titulo: 'Revisar quién cambió un dato',

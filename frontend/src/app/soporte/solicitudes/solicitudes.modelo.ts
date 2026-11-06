@@ -8,7 +8,7 @@ export interface Opcion {
   etiqueta: string;
 }
 
-export type EstadoSolicitud = 'pend_jefe' | 'pend_gerencia' | 'aprobada' | 'en_atencion' | 'completada' | 'rechazada' | 'cancelada';
+export type EstadoSolicitud = 'requiere_atencion' | 'pend_filtro' | 'pend_jefe' | 'pend_gerencia' | 'aprobada' | 'en_atencion' | 'completada' | 'rechazada' | 'cancelada';
 export type Vista = 'mias' | 'por_aprobar' | 'ti' | 'todas';
 export type Bloque = 'correo' | 'siga' | 'sap' | 'ia' | 'equipo';
 
@@ -23,6 +23,8 @@ export interface FilaSolicitud {
   estadoEtiqueta: string;
   resumen: string;
   aprobadorActual: string | null;
+  /** Primer filtro: aprueba antes que el jefe */
+  filtro: string | null;
   jefe: string | null;
   gerente: string | null;
   tecnico: string | null;
@@ -66,6 +68,7 @@ export interface DetalleSolicitud extends FilaSolicitud {
   contacto: string | null;
   canal: string;
   solicitanteCorreo: string | null;
+  aprobadaFiltroEn: string | null;
   aprobadaJefeEn: string | null;
   aprobadaGerenteEn: string | null;
   autoaprobada: boolean;
@@ -79,14 +82,17 @@ export interface DetalleSolicitud extends FilaSolicitud {
   pideEquipos: boolean;
   asignaciones: { id: number; equipo: string | null; fecha: string | null; actaId: number | null }[];
   historial: HistorialSolicitud[];
-  puede: { aprobar: boolean; cancelar: boolean; atender: boolean; completar: boolean };
+  puede: { aprobar: boolean; cancelar: boolean; atender: boolean; completar: boolean; redirigir: boolean };
   tecnicos: { id: number; nombre: string }[];
   asignacionesDisponibles: { id: number; equipo: string | null; fecha: string | null }[];
+  /** Áreas activas para enviarla a sus aprobadores (solo si requiere atención y quien la ve es de TI) */
+  areasParaRedirigir: { id: number; nombre: string }[];
 }
 
 export interface AreaFormulario {
   id: number;
   nombre: string;
+  filtro: string | null;
   jefe: string | null;
   gerente: string | null;
 }
@@ -125,6 +131,9 @@ export interface AreaConfig {
   nombre: string;
   padreId: number | null;
   padre: string | null;
+  /** Primer filtro: aprueba antes que el jefe */
+  filtroId: number | null;
+  filtro: string | null;
   jefeId: number | null;
   jefe: string | null;
   gerenteId: number | null;
@@ -137,6 +146,14 @@ export interface AreaConfig {
 
 /** Colores de cada estado (EstadoSolicitudBadge de v1) */
 export const ESTILOS_ESTADO: Record<EstadoSolicitud, { insignia: string; punto: string }> = {
+  requiere_atencion: {
+    insignia: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300',
+    punto: 'bg-rose-500',
+  },
+  pend_filtro: {
+    insignia: 'border-yellow-200 bg-yellow-50 text-yellow-700 dark:border-yellow-900 dark:bg-yellow-950/60 dark:text-yellow-300',
+    punto: 'bg-yellow-500',
+  },
   pend_jefe: {
     insignia: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
     punto: 'bg-amber-500',
@@ -181,6 +198,9 @@ export const LISTA_BLOQUES = Object.keys(BLOQUES) as Bloque[];
 /** Cómo se lee cada acción del historial */
 export const ACCIONES_HISTORIAL: Record<string, string> = {
   creada: 'envió la solicitud',
+  requiere_atencion: 'quedó sin aprobador: requiere atención',
+  redirigida: 'la envió a los aprobadores de su área',
+  aprobada_filtro: 'aprobó como primer filtro',
   aprobada_jefe: 'aprobó como jefe',
   aprobada_gerente: 'aprobó como gerente',
   rechazada: 'rechazó la solicitud',

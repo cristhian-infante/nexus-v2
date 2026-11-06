@@ -22,15 +22,19 @@ import tools.jackson.databind.json.JsonMapper;
  * Recorrido de una solicitud de accesos y equipos (SolicitudService + SolicitudPolicy de v1):
  *
  * <pre>
- *   pend_jefe ──► pend_gerencia ──► aprobada ──► en_atencion ──► completada
- *        └────────────┴──► rechazada          (cancelada: la retira quien la pidió)
+ *   pend_filtro ──► pend_jefe ──► pend_gerencia ──► aprobada ──► en_atencion ──► completada
+ *        └─────────────┴──────────────┴──► rechazada          (cancelada: la retira quien la pidió)
  * </pre>
  *
  * Los aprobadores se copian del área al crear (si mañana cambia el jefe del área, las solicitudes ya
  * enviadas siguen con quien estaba). Se salta un nivel cuando no hay a quién preguntarle:
  * <ul>
+ * <li>El área no tiene primer filtro, o quien pide es el primer filtro → empieza en el jefe.</li>
  * <li>Sin jefe, o el jefe es el mismo gerente, o quien pide es el jefe → va directo al gerente.</li>
- * <li>Quien pide es el gerente del área → nace aprobada (autoaprobada) y pasa a TI.</li>
+ * <li>Quien pide es el gerente del área → sin primer filtro nace aprobada (autoaprobada) y pasa a TI; con primer filtro,
+ * pasa a TI cuando el filtro la aprueba.</li>
+ * <li>Quien aprobó un nivel no aprueba otra vez el siguiente: si el filtro es también el jefe o el gerente, ese nivel se
+ * da por aprobado.</li>
  * </ul>
  * A diferencia de v1, cada cambio bloquea la fila y revisa el estado dentro de la transacción (dos
  * clics a la vez no aprueban dos veces) y el número se calcula con un candado de la base en vez de
@@ -89,7 +93,7 @@ public class Solicitudes {
 
     /** Lo que se lee de la solicitud antes de cambiarla (bloqueada con FOR UPDATE). */
     private record Actual(long id, long numero, long solicitanteId, String solicitante, String personaNombre, EstadoSolicitud estado,
-                          Long jefeId, Long gerenteId, Long atendidoPor, String motivoRechazo) {
+                          Long filtroId, Long jefeId, Long gerenteId, Long atendidoPor, String motivoRechazo) {
     }
 
     // ── Crear ──────────────────────────────────────────────────────────────────
@@ -113,7 +117,8 @@ public class Solicitudes {
         String areaAd = (String) usuario.get("area_ad");
         Map<String, Object> area = paraMi ? areaPorNombreAproximado(areaAd) : null;
         if (area == null && datos.areaId() != null) {
-            area = Filas.primeraONula(bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE id = ? AND estado", datos.areaId()));
+            area = Filas.primeraONula(bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas WHERE id = ? AND estado",
+                    datos.areaId()));
         }
         if (area == null) {
             throw new ErrorDeValidacion("areaId", areaAd != null && !areaAd.isBlank()
@@ -121,25 +126,12 @@ public class Solicitudes {
                     : "No encontramos tu área en RR.HH. ni en Microsoft. Elige tu área.");
         }
 
-        Long gerenteId = numero(area.get("gerente_id"));
-        Long jefeArea = numero(area.get("jefe_id"));
-        if (gerenteId == null) {
-            throw new ErrorDeValidacion("areaId", "El área " + area.get("nombre") + " no tiene gerente aprobador. Pide a TI que la configure.");
-        }
-
-        // Estado inicial, jefe que aprueba y si nace aprobada
-        EstadoSolicitud estado;
-        Long jefeId = null;
-        boolean autoaprobada = false;
-        if (gerenteId == actor.id()) {
-            estado = EstadoSolicitud.APROBADA;
-            autoaprobada = true;
-        } else if (jefeArea == null || jefeArea.equals(gerenteId) || jefeArea == actor.id()) {
-            estado = EstadoSolicitud.PEND_GERENCIA;
-        } else {
-            estado = EstadoSolicitud.PEND_JEFE;
-            jefeId = jefeArea;
-        }
+        Recorrido recorrido = recorrido(area, actor.id());
+        EstadoSolicitud estado = recorrido.estado();
+        Long filtroId = recorrido.filtroId();
+        Long jefeId = recorrido.jefeId();
+        Long gerenteId = recorrido.gerenteId();
+        boolean autoaprobada = recorrido.autoaprobada();
 
         // Para uno mismo, los datos de la persona salen de su ficha: no se pueden cambiar al pedir
         String personaNombre = paraMi ? (String) usuario.get("name") : datos.personaNombre().trim();
@@ -155,29 +147,95 @@ public class Solicitudes {
 
         long id = bd.queryForObject("""
                 INSERT INTO solicitudes (numero, solicitante_id, para_quien, persona_nombre, fecha_ingreso, documento, cargo, empresa_id, area_id,
-                                         sede_id, supervisor, contacto, canal_notificacion, estado, jefe_id, gerente_id, autoaprobada,
+                                         sede_id, supervisor, contacto, canal_notificacion, estado, filtro_id, jefe_id, gerente_id, autoaprobada,
                                          aprobada_gerente_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN date_trunc('second', now()) END,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN date_trunc('second', now()) END,
                         date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, numero, actor.id(), datos.paraQuien(), personaNombre, datos.fechaIngreso(), documento, cargo, empresaId,
-                numero(area.get("id")), sedeId, supervisor, vacioANulo(datos.contacto()), datos.canalNotificacion(), estado.valor(), jefeId, gerenteId,
-                autoaprobada, autoaprobada);
+                numero(area.get("id")), sedeId, supervisor, vacioANulo(datos.contacto()), datos.canalNotificacion(), estado.valor(), filtroId, jefeId,
+                gerenteId, autoaprobada, autoaprobada);
 
         guardarBloques(id, datos);
         registrar(id, actor.id(), "creada", autoaprobada ? "La pidió el gerente del área: queda aprobada." : null);
 
         String codigo = OpcionesSolicitud.codigo(numero);
-        avisos.creada(new Contexto(id, codigo, personaNombre, actor.id(), actor.nombre(), consultas.resumen(id), null, jefeId, gerenteId), estado);
+        avisos.creada(new Contexto(id, codigo, personaNombre, actor.id(), actor.nombre(), consultas.resumen(id), null, filtroId, jefeId, gerenteId),
+                estado);
 
         return new Creada(id, codigo, autoaprobada, autoaprobada
                 ? "Solicitud " + codigo + " registrada y aprobada: pasó directo a TI."
                 : "Solicitud " + codigo + " enviada para aprobación.");
     }
 
+    /** Por dónde va una solicitud nueva (o redirigida) de un área: su estado inicial y quiénes la aprueban */
+    private record Recorrido(EstadoSolicitud estado, Long filtroId, Long jefeId, Long gerenteId, boolean autoaprobada) {
+    }
+
+    /** Los aprobadores del área para lo que pide {@code solicitanteId}, saltando los niveles que no aplican (ver la clase) */
+    private static Recorrido recorrido(Map<String, Object> area, long solicitanteId) {
+        Long gerenteId = numero(area.get("gerente_id"));
+        Long jefeArea = numero(area.get("jefe_id"));
+        if (gerenteId == null) {
+            throw new ErrorDeValidacion("areaId", "El área " + area.get("nombre") + " no tiene gerente aprobador. Pide a TI que la configure.");
+        }
+
+        EstadoSolicitud estado;
+        Long jefeId = null;
+        boolean autoaprobada = false;
+        if (gerenteId == solicitanteId) {
+            estado = EstadoSolicitud.APROBADA;
+            autoaprobada = true;
+        } else if (jefeArea == null || jefeArea.equals(gerenteId) || jefeArea == solicitanteId) {
+            estado = EstadoSolicitud.PEND_GERENCIA;
+        } else {
+            estado = EstadoSolicitud.PEND_JEFE;
+            jefeId = jefeArea;
+        }
+
+        // Con primer filtro (y si no es quien pide) empieza en él; al aprobarlo sigue el recorrido de arriba
+        Long filtroArea = numero(area.get("filtro_id"));
+        Long filtroId = filtroArea != null && filtroArea != solicitanteId ? filtroArea : null;
+        if (filtroId != null) {
+            estado = EstadoSolicitud.PEND_FILTRO;
+            autoaprobada = false;
+        }
+
+        return new Recorrido(estado, filtroId, jefeId, gerenteId, autoaprobada);
+    }
+
+    /**
+     * TI envía una solicitud que requiere atención (importada sin a quién le toca aprobar) a los aprobadores del área
+     * elegida, como si se acabara de pedir: primer filtro, jefe y gerente según el área y quién la pidió.
+     */
+    @Transactional
+    public void redirigir(long id, Long areaId, Actor actor) {
+        Actual s = bloquear(id);
+        if (!actor.atender() || s.estado() != EstadoSolicitud.REQUIERE_ATENCION) {
+            throw new AccessDeniedException("Solo TI redirige, y solo las solicitudes que requieren atención.");
+        }
+        var area = areaId == null ? null
+                : Filas.primeraONula(bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas WHERE id = ? AND estado", areaId));
+        if (area == null) {
+            throw new ErrorDeValidacion("areaId", "Elige un área activa: de ella salen quienes aprueban.");
+        }
+
+        Recorrido r = recorrido(area, s.solicitanteId());
+        bd.update("""
+                UPDATE solicitudes SET area_id = ?, estado = ?, filtro_id = ?, jefe_id = ?, gerente_id = ?, autoaprobada = ?,
+                       aprobada_filtro_at = NULL, aprobada_jefe_at = NULL,
+                       aprobada_gerente_at = CASE WHEN ? THEN date_trunc('second', now()) END, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, area.get("id"), r.estado().valor(), r.filtroId(), r.jefeId(), r.gerenteId(), r.autoaprobada(), r.autoaprobada(), id);
+        registrar(id, actor.id(), "redirigida", "A los aprobadores de " + area.get("nombre") + ".");
+
+        avisos.redirigida(new Contexto(s.id(), OpcionesSolicitud.codigo(s.numero()), s.personaNombre(), s.solicitanteId(), s.solicitante(),
+                consultas.resumen(s.id()), null, r.filtroId(), r.jefeId(), r.gerenteId()), r.estado());
+    }
+
     // ── Aprobación ─────────────────────────────────────────────────────────────
 
-    /** El aprobador de turno aprueba: del jefe pasa al gerente; del gerente, a TI. */
+    /** El aprobador de turno aprueba: del primer filtro pasa al jefe (o al gerente); del jefe, al gerente; del gerente, a TI. */
     @Transactional
     public void aprobar(long id, String comentario, Actor actor) {
         if (comentario != null && comentario.length() > 1000) {
@@ -187,7 +245,17 @@ public class Solicitudes {
         exigirAprobador(s, actor);
 
         EstadoSolicitud nuevo;
-        if (s.estado() == EstadoSolicitud.PEND_JEFE) {
+        if (s.estado() == EstadoSolicitud.PEND_FILTRO) {
+            nuevo = trasElFiltro(s, actor.id());
+            bd.update("""
+                    UPDATE solicitudes SET estado = ?, aprobada_filtro_at = date_trunc('second', now()),
+                           aprobada_jefe_at = CASE WHEN ? THEN date_trunc('second', now()) ELSE aprobada_jefe_at END,
+                           aprobada_gerente_at = CASE WHEN ? THEN date_trunc('second', now()) ELSE aprobada_gerente_at END,
+                           updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, nuevo.valor(), s.jefeId() != null && nuevo != EstadoSolicitud.PEND_JEFE, nuevo == EstadoSolicitud.APROBADA, id);
+            registrar(id, actor.id(), "aprobada_filtro", vacioANulo(comentario));
+        } else if (s.estado() == EstadoSolicitud.PEND_JEFE) {
             // Si el gerente es la misma persona, no se le pregunta dos veces
             nuevo = Objects.equals(s.gerenteId(), actor.id()) ? EstadoSolicitud.APROBADA : EstadoSolicitud.PEND_GERENCIA;
             bd.update("""
@@ -500,6 +568,25 @@ public class Solicitudes {
 
     // ── Utilidades ─────────────────────────────────────────────────────────────
 
+    /**
+     * Adónde pasa cuando el primer filtro aprueba: al jefe; si no hay jefe (o es el mismo filtro), al gerente; si el gerente
+     * es quien la pidió o el mismo filtro, ya está aprobada.
+     */
+    static EstadoSolicitud trasElFiltro(Long jefeId, Long gerenteId, long solicitanteId, long filtroId) {
+        if (jefeId != null && jefeId != filtroId) {
+            return EstadoSolicitud.PEND_JEFE;
+        }
+        if (gerenteId == null || gerenteId == solicitanteId || gerenteId == filtroId) {
+            return EstadoSolicitud.APROBADA;
+        }
+
+        return EstadoSolicitud.PEND_GERENCIA;
+    }
+
+    private static EstadoSolicitud trasElFiltro(Actual s, long filtroId) {
+        return trasElFiltro(s.jefeId(), s.gerenteId(), s.solicitanteId(), filtroId);
+    }
+
     /** El área activa cuyo nombre coincide con el texto (sin mayúsculas, tildes ni signos). */
     private Map<String, Object> areaPorNombreAproximado(String texto) {
         String clave = OpcionesSolicitud.normalizar(texto);
@@ -507,18 +594,19 @@ public class Solicitudes {
             return null;
         }
 
-        return bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE estado ORDER BY id").stream()
+        return bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas WHERE estado ORDER BY id").stream()
                 .filter(area -> OpcionesSolicitud.normalizar((String) area.get("nombre")).equals(clave))
                 .findFirst().orElse(null);
     }
 
     private Actual bloquear(long id) {
         Actual actual = Filas.primeraONula(bd.query("""
-                SELECT s.id, s.numero, s.solicitante_id, u.name, s.persona_nombre, s.estado, s.jefe_id, s.gerente_id, s.atendido_por, s.motivo_rechazo
+                SELECT s.id, s.numero, s.solicitante_id, u.name, s.persona_nombre, s.estado, s.filtro_id, s.jefe_id, s.gerente_id, s.atendido_por,
+                       s.motivo_rechazo
                   FROM solicitudes s LEFT JOIN users u ON u.id = s.solicitante_id
                  WHERE s.id = ? FOR UPDATE OF s
                 """, (r, n) -> new Actual(r.getLong(1), r.getLong(2), r.getLong(3), r.getString(4), r.getString(5), EstadoSolicitud.de(r.getString(6)),
-                r.getObject(7, Long.class), r.getObject(8, Long.class), r.getObject(9, Long.class), r.getString(10)), id));
+                r.getObject(7, Long.class), r.getObject(8, Long.class), r.getObject(9, Long.class), r.getObject(10, Long.class), r.getString(11)), id));
         if (actual == null) {
             throw new NoEncontrado("La solicitud no existe.");
         }
@@ -526,9 +614,10 @@ public class Solicitudes {
         return actual;
     }
 
-    /** Aprueba o rechaza solo quien toca ahora: el jefe en el primer nivel, el gerente en el segundo. */
+    /** Aprueba o rechaza solo quien toca ahora: el primer filtro, luego el jefe, luego el gerente. */
     private static void exigirAprobador(Actual s, Actor actor) {
-        if (!s.estado().esperaAprobacion() || !Objects.equals(SolicitudConsultas.aprobadorActual(s.estado(), s.jefeId(), s.gerenteId()), actor.id())) {
+        if (!s.estado().esperaAprobacion()
+                || !Objects.equals(SolicitudConsultas.aprobadorActual(s.estado(), s.filtroId(), s.jefeId(), s.gerenteId()), actor.id())) {
             throw new AccessDeniedException("No te toca aprobar esta solicitud.");
         }
     }
@@ -542,7 +631,7 @@ public class Solicitudes {
 
     private Contexto contexto(Actual s, String motivoRechazo) {
         return new Contexto(s.id(), OpcionesSolicitud.codigo(s.numero()), s.personaNombre(), s.solicitanteId(), s.solicitante(),
-                consultas.resumen(s.id()), motivoRechazo, s.jefeId(), s.gerenteId());
+                consultas.resumen(s.id()), motivoRechazo, s.filtroId(), s.jefeId(), s.gerenteId());
     }
 
     private void registrar(long id, Long usuarioId, String accion, String detalle) {

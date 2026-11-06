@@ -4,10 +4,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Recorrido de una solicitud (EstadoSolicitud de v1): jefe → gerente → TI. El valor es el que se
- * guarda en solicitudes.estado.
+ * Recorrido de una solicitud (EstadoSolicitud de v1 más el primer filtro): primer filtro → jefe → gerente → TI. El valor
+ * es el que se guarda en solicitudes.estado.
  */
 public enum EstadoSolicitud {
+    /** Importada sin a quién le toca aprobar (o sin poder reconocerlo): TI la redirige a los aprobadores de su área */
+    REQUIERE_ATENCION("requiere_atencion", "Requiere atención"),
+    PEND_FILTRO("pend_filtro", "Pendiente del primer filtro"),
     PEND_JEFE("pend_jefe", "Pendiente del jefe"),
     PEND_GERENCIA("pend_gerencia", "Pendiente de gerencia"),
     APROBADA("aprobada", "Aprobada"),
@@ -32,9 +35,9 @@ public enum EstadoSolicitud {
         return etiqueta;
     }
 
-    /** Espera la decisión del jefe o del gerente. */
+    /** Espera la decisión del primer filtro, del jefe o del gerente. */
     public boolean esperaAprobacion() {
-        return this == PEND_JEFE || this == PEND_GERENCIA;
+        return this == PEND_FILTRO || this == PEND_JEFE || this == PEND_GERENCIA;
     }
 
     /** TI puede tomarla, reasignarla o completarla. */

@@ -65,7 +65,12 @@ export class NuevaSolicitud implements OnInit {
 
   protected readonly bloques = BLOQUES;
   protected readonly listaBloques = LISTA_BLOQUES;
-  protected readonly pasos = ['La aprueba el jefe del área.', 'Luego la aprueba el gerente.', 'TI la atiende y te avisa cuando esté lista.'];
+  protected readonly pasos = [
+    'La revisa el primer filtro del área (si tiene).',
+    'La aprueba el jefe del área.',
+    'Luego la aprueba el gerente.',
+    'TI la atiende y te avisa cuando esté lista.',
+  ];
 
   readonly formulario = signal<FormularioSolicitud | null>(null);
 

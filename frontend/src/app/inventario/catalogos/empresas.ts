@@ -2,7 +2,17 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideImage, lucideImagePlus, lucideLink, lucideMapPin, lucidePencil, lucidePower, lucideTrash2, lucideUnlink } from '@ng-icons/lucide';
+import {
+  lucideEllipsis,
+  lucideImage,
+  lucideImagePlus,
+  lucideLink,
+  lucideMapPin,
+  lucidePencil,
+  lucidePower,
+  lucideTrash2,
+  lucideUnlink,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -85,7 +95,19 @@ interface DatosEmpresa {
     HlmDropdownMenuImports,
     TomarFoto,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucideLink, lucideMapPin, lucidePencil, lucidePower, lucideTrash2, lucideUnlink })],
+  providers: [
+    provideIcons({
+      lucideEllipsis,
+      lucideImage,
+      lucideImagePlus,
+      lucideLink,
+      lucideMapPin,
+      lucidePencil,
+      lucidePower,
+      lucideTrash2,
+      lucideUnlink,
+    }),
+  ],
   templateUrl: './empresas.html',
 })
 export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
@@ -164,7 +186,10 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   async vincularSede(sedeId: number | null): Promise<void> {
     const empresa = this.detalle()?.empresa;
     if (empresa && sedeId) {
-      await this.cambiarSedes(() => this.http.post<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sedeId}`), 'Sede vinculada.');
+      await this.cambiarSedes(
+        () => this.http.post<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sedeId}`),
+        'Sede vinculada.',
+      );
       this.sedeParaVincular.set(null);
     }
   }
@@ -172,11 +197,17 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   async desvincularSede(sede: SedeDeEmpresa): Promise<void> {
     const empresa = this.detalle()?.empresa;
     if (empresa) {
-      await this.cambiarSedes(() => this.http.delete<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sede.id}`), 'Sede desvinculada.');
+      await this.cambiarSedes(
+        () => this.http.delete<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sede.id}`),
+        'Sede desvinculada.',
+      );
     }
   }
 
-  private async cambiarSedes(pedido: () => Promise<DetalleEmpresa>, mensaje: string): Promise<void> {
+  private async cambiarSedes(
+    pedido: () => Promise<DetalleEmpresa>,
+    mensaje: string,
+  ): Promise<void> {
     this.vinculando.set(true);
     try {
       this.detalle.set(await pedido());
@@ -216,13 +247,19 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
     }
     const envio = new FormData();
     envio.append('logo', archivo);
-    await this.cambiarLogo(() => this.http.post<Empresa>(`${this.api}/${empresa.id}/logo`, envio), 'Logo guardado.');
+    await this.cambiarLogo(
+      () => this.http.post<Empresa>(`${this.api}/${empresa.id}/logo`, envio),
+      'Logo guardado.',
+    );
   }
 
   async quitarLogo(): Promise<void> {
     const empresa = this.empresaEditada();
     if (empresa) {
-      await this.cambiarLogo(() => this.http.delete<Empresa>(`${this.api}/${empresa.id}/logo`), 'Logo quitado.');
+      await this.cambiarLogo(
+        () => this.http.delete<Empresa>(`${this.api}/${empresa.id}/logo`),
+        'Logo quitado.',
+      );
     }
   }
 
@@ -235,7 +272,11 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       // El motivo exacto (formato, tamaño) viene en el campo "logo"
-      avisos.error(errorApi.errores['logo'] ? new ErrorApi(errorApi.estado, errorApi.errores['logo']) : errorApi);
+      avisos.error(
+        errorApi.errores['logo']
+          ? new ErrorApi(errorApi.estado, errorApi.errores['logo'])
+          : errorApi,
+      );
     } finally {
       this.subiendoLogo.set(false);
     }

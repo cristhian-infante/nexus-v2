@@ -216,7 +216,7 @@ public class BusquedaGlobal {
                  WHERE (s.persona_nombre ILIKE :patron OR us.name ILIKE :patron%s)%s
                  ORDER BY exacto DESC, s.created_at DESC, s.id DESC
                  LIMIT :limite
-                """.formatted(exacto, porNumero, todas ? "" : " AND (s.solicitante_id = :usuario OR s.jefe_id = :usuario OR s.gerente_id = :usuario)");
+                """.formatted(exacto, porNumero, todas ? "" : " AND (s.solicitante_id = :usuario OR s.filtro_id = :usuario OR s.jefe_id = :usuario OR s.gerente_id = :usuario)");
 
         return new Grupo("solicitudes", "Solicitudes", bd.query(sql, p, (r, n) -> {
             var estado = EstadoSolicitud.de(r.getString("estado"));

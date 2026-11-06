@@ -106,21 +106,43 @@ public class Lineas {
     @Transactional(readOnly = true)
     public Pagina<Fila> listar(String busqueda, Long operadorId, Long planId, Long empresaId, Long contratoId, String estado, int pagina,
                                String orden) {
-        var parametros = new MapSqlParameterSource("busqueda", Paginado.busqueda(busqueda))
+        return Paginado.pagina(bd, SELECT, DESDE + " " + FILTROS, Orden.sql(orden, ORDEN, "l.numero, l.id"),
+                filtros(busqueda, operadorId, planId, empresaId, contratoId, estado), pagina, (r, n) -> fila(r));
+    }
+
+    /** Columnas del Excel de líneas */
+    public static final List<String> COLUMNAS_EXCEL = List.of("Número", "Estado", "Operador", "Plan", "Cargo mensual", "Moneda", "Con descuento",
+            "Empresa", "Contrato", "Vence contrato", "Equipo", "Persona", "DNI", "Chip (ICCID)", "Activación", "Observaciones");
+
+    /** Todas las líneas del listado con sus filtros (sin paginar), para el Excel */
+    @Transactional(readOnly = true)
+    public List<List<Object>> paraExportar(String busqueda, Long operadorId, Long planId, Long empresaId, Long contratoId, String estado) {
+        List<Fila> filas = bd.query(SELECT + " " + DESDE + " " + FILTROS + " ORDER BY l.numero, l.id",
+                filtros(busqueda, operadorId, planId, empresaId, contratoId, estado), (r, n) -> fila(r));
+
+        return filas.stream().map(l -> java.util.Arrays.<Object>asList(l.numero(), ESTADOS.getOrDefault(l.estado(), l.estado()), l.operador(),
+                l.plan(), l.cargo(), l.moneda(), l.aplicaDescuento() ? "Sí" : "No", l.empresa(), l.contrato(), l.venceContrato(), l.equipo(),
+                l.persona(), l.personaDocumento(), l.iccid(), l.fechaActivacion(), l.observaciones())).toList();
+    }
+
+    private static final Map<String, String> ESTADOS = Map.of("DISPONIBLE", "Disponible", "ASIGNADA", "Asignada", "SUSPENDIDA", "Suspendida",
+            "POR_TRASLADAR", "Por trasladar", "BAJA", "De baja");
+
+    private static final String FILTROS = """
+             WHERE l.deleted_at IS NULL
+               AND (l.numero ILIKE :busqueda OR COALESCE(l.iccid, '') ILIKE :busqueda OR p.nombre ILIKE :busqueda
+                    OR COALESCE(q.etiqueta, '') ILIKE :busqueda OR COALESCE(pe.numero_documento, '') ILIKE :busqueda
+                    OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :busqueda OR CONCAT(pe.apellidos, ' ', pe.nombres) ILIKE :busqueda)
+               AND (CAST(:operador AS bigint) IS NULL OR p.operador_id = :operador)
+               AND (CAST(:plan AS bigint) IS NULL OR l.plan_id = :plan)
+               AND (CAST(:empresa AS bigint) IS NULL OR l.empresa_id = :empresa)
+               AND (CAST(:contrato AS bigint) IS NULL OR l.contrato_id = :contrato)
+               AND (CAST(:estado AS varchar) IS NULL OR l.estado = :estado)""";
+
+    private static MapSqlParameterSource filtros(String busqueda, Long operadorId, Long planId, Long empresaId, Long contratoId, String estado) {
+        return new MapSqlParameterSource("busqueda", Paginado.busqueda(busqueda))
                 .addValue("operador", operadorId).addValue("plan", planId).addValue("empresa", empresaId).addValue("contrato", contratoId)
                 .addValue("estado", estado == null || estado.isBlank() ? null : estado);
-
-        return Paginado.pagina(bd, SELECT, DESDE + " " + """
-                         WHERE l.deleted_at IS NULL
-                           AND (l.numero ILIKE :busqueda OR COALESCE(l.iccid, '') ILIKE :busqueda OR p.nombre ILIKE :busqueda
-                                OR COALESCE(q.etiqueta, '') ILIKE :busqueda OR COALESCE(pe.numero_documento, '') ILIKE :busqueda
-                                OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :busqueda OR CONCAT(pe.apellidos, ' ', pe.nombres) ILIKE :busqueda)
-                           AND (CAST(:operador AS bigint) IS NULL OR p.operador_id = :operador)
-                           AND (CAST(:plan AS bigint) IS NULL OR l.plan_id = :plan)
-                           AND (CAST(:empresa AS bigint) IS NULL OR l.empresa_id = :empresa)
-                           AND (CAST(:contrato AS bigint) IS NULL OR l.contrato_id = :contrato)
-                           AND (CAST(:estado AS varchar) IS NULL OR l.estado = :estado)""",
-                Orden.sql(orden, ORDEN, "l.numero, l.id"), parametros, pagina, (r, n) -> fila(r));
     }
 
     @Transactional(readOnly = true)

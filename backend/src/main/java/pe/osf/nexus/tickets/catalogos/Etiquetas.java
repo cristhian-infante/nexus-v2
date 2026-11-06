@@ -29,7 +29,9 @@ public final class Etiquetas {
 
     public static final Map<String, String> PLATAFORMAS = mapa("web", "Web", "movil", "Móvil", "ambas", "Web y móvil");
 
-    public static final Map<String, String> ESTADOS_SOLICITUD = mapa("pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
+    public static final Map<String, String> ESTADOS_SOLICITUD = mapa("requiere_atencion", "Requiere atención",
+            "pend_filtro", "Pendiente del primer filtro",
+            "pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
             "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "completada", "Completada", "rechazada", "Rechazada",
             "cancelada", "Cancelada");
 
