@@ -357,6 +357,10 @@ public class Tickets {
         if (!esInterno && ticket.creadorId == quien.id() && ticket.estado == EstadoTicket.ESPERANDO_USUARIO) {
             cambiarEstado(ticket, EstadoTicket.EN_PROGRESO, quien.id(), ahora);
         }
+        // Si quien lo atiende le escribe al usuario, queda esperando su respuesta (el plazo se pausa y se le recuerda)
+        if (!esInterno && ticket.creadorId != quien.id() && ticket.estado == EstadoTicket.EN_PROGRESO && PoliticaTickets.gestionar(quien, ticket)) {
+            cambiarEstado(ticket, EstadoTicket.ESPERANDO_USUARIO, quien.id(), ahora);
+        }
         fichas.guardar(ticket, ahora);
 
         notificador.comentado(ticket, quien, cuerpo.isEmpty() ? null : cuerpo, esInterno);
@@ -418,6 +422,47 @@ public class Tickets {
         ticket.avisoVencimientoAt = ahora;
         fichas.guardar(ticket, ticket.actualizadoEn == null ? ahora : ticket.actualizadoEn);
         notificador.vencido(ticket);
+
+        return true;
+    }
+
+    /** Cada cuántas horas de oficina se le recuerda a quien reportó que TI espera su respuesta */
+    static final int HORAS_ENTRE_RECORDATORIOS_ESPERA = 4;
+    /** Recordatorios antes de avisar al técnico que el usuario no responde */
+    static final int RECORDATORIOS_ESPERA = 3;
+
+    /**
+     * Ticket esperando al usuario: cada 4 horas de oficina se le recuerda (hasta 3 veces); si sigue sin responder, se avisa
+     * a quien lo atiende para que decida. La cuenta empieza cuando pasó a "Esperando usuario" (pausado_desde). false si
+     * todavía no toca.
+     */
+    @Transactional
+    public boolean recordarEspera(long id) {
+        FichaTicket ticket = fichas.cargar(id, true);
+        LocalDateTime ahora = ahora();
+        if (ticket.estado != EstadoTicket.ESPERANDO_USUARIO || ticket.pausadoDesde == null) {
+            return false;
+        }
+        var fila = bd.queryForMap("SELECT recordatorio_espera_at, recordatorios_espera FROM tickets WHERE id = ?", id);
+        LocalDateTime ultimo = fila.get("recordatorio_espera_at") == null ? null : ((java.sql.Timestamp) fila.get("recordatorio_espera_at")).toLocalDateTime();
+        boolean esperaNueva = ultimo == null || ultimo.isBefore(ticket.pausadoDesde);
+        int enviados = esperaNueva ? 0 : ((Number) fila.get("recordatorios_espera")).intValue();
+        LocalDateTime desde = esperaNueva ? ticket.pausadoDesde : ultimo;
+        if (enviados > RECORDATORIOS_ESPERA || HorarioLaboral.minutosEntre(desde, ahora) < HORAS_ENTRE_RECORDATORIOS_ESPERA * 60L) {
+            return false;
+        }
+
+        int numero = enviados + 1;
+        bd.update("UPDATE tickets SET recordatorio_espera_at = ?, recordatorios_espera = ? WHERE id = ?", ahora, numero, id);
+        if (numero <= RECORDATORIOS_ESPERA) {
+            fichas.registrar(id, null, "recordatorio", null,
+                    "Se le recordó al usuario que esperamos su respuesta (" + numero + " de " + RECORDATORIOS_ESPERA + ")", ahora);
+            notificador.esperaRespuesta(ticket);
+        } else {
+            fichas.registrar(id, null, "recordatorio", null, "El usuario no respondió a " + RECORDATORIOS_ESPERA + " recordatorios: se avisó al técnico",
+                    ahora);
+            notificador.sinRespuesta(ticket);
+        }
 
         return true;
     }

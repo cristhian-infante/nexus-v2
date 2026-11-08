@@ -254,6 +254,10 @@ export class Campana implements OnInit, OnDestroy {
     this.dejarDeEscuchar = this.tiempoReal.escuchar((evento) => {
       if (evento.tipo === 'notificacion') {
         this.cargar();
+        // El acuse de lo que uno mismo acaba de hacer solo actualiza la campana: la pantalla ya lo confirmó
+        if (evento.datos['silencioso'] === true) {
+          return;
+        }
         this.enPantalla.mostrar({
           titulo: String(evento.datos['titulo'] || 'Nueva notificación'),
           mensaje: String(evento.datos['mensaje'] ?? ''),

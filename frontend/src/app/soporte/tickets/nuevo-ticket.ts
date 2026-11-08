@@ -12,6 +12,7 @@ import { avisos } from '../../nucleo/avisos';
 import { IconoCategoria, SelectorAdjuntos } from './piezas';
 import { ACTUALIZACIONES_SIGA, API_TICKETS, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, imagenesPegadas, parteJson, revisarArchivos } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { BotonRecorrido } from '../../ayuda/recorridos';
 
 const PASOS_ATENCION = ['TI recibe tu ticket y lo asigna a un técnico.', 'Te escribimos aquí si necesitamos más datos.', 'Cuando esté resuelto, te pediremos confirmarlo.'];
 
@@ -27,7 +28,7 @@ const CONSEJOS = [
  */
 @Component({
   selector: 'nx-nuevo-ticket',
-  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, IconoCategoria, SelectorAdjuntos],
+  imports: [BotonRecorrido, SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, IconoCategoria, SelectorAdjuntos],
   providers: [provideIcons({ lucideArrowLeft, lucideSend, lucideLightbulb, lucideWrench, lucideLayoutGrid })],
   templateUrl: './nuevo-ticket.html',
 })

@@ -4,6 +4,10 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAppWindow,
+  lucideArrowDown,
+  lucideArrowUp,
+  lucideEqual,
+  lucideTriangleAlert,
   lucideDatabase,
   lucideDownload,
   lucideEllipsis,
@@ -58,16 +62,14 @@ export class EstadoTicketInsignia {
   protected readonly clases = computed(() => CLASES_ESTADO[this.estado()] ?? CLASES_ESTADO.cerrado);
 }
 
-/** Prioridad como indicador de señal (1 a 4 barras): se lee sin depender solo del color */
+/** Prioridad con su ícono (flecha abajo, igual, flecha arriba, alerta) y su color: se lee sin depender solo del color */
 @Component({
   selector: 'nx-prioridad-ticket',
+  imports: [NgIcon],
+  providers: [provideIcons({ lucideArrowDown, lucideEqual, lucideArrowUp, lucideTriangleAlert })],
   template: `
-    <span class="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap" [class]="clases().texto">
-      <span class="flex h-3 items-end gap-px" aria-hidden="true">
-        @for (n of [1, 2, 3, 4]; track n) {
-          <span class="w-[3px] rounded-sm" [class]="n <= clases().barras ? 'bg-current' : 'bg-current/20'" [style.height.%]="n * 25"></span>
-        }
-      </span>
+    <span class="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap" [class]="clases().texto">
+      <ng-icon [name]="clases().icono" size="14" aria-hidden="true" />
       {{ etiqueta() }}
     </span>
   `,

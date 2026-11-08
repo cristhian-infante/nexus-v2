@@ -28,6 +28,8 @@ export interface TareaAyuda {
   permiso?: string;
   /** La pantalla donde empieza */
   enlace?: string;
+  /** Recorrido guiado ("Muéstrame cómo") por la pantalla real (ver recorridos.ts) */
+  recorrido?: string;
 }
 
 export interface SeccionAyuda {
@@ -126,6 +128,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     tareas: [
       {
         titulo: 'Crear un ticket',
+        recorrido: 'crear-ticket',
         permiso: 'soporte.tickets.crear',
         enlace: '/soporte/tickets/nuevo',
         pasos: [
@@ -138,10 +141,12 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       },
       {
         titulo: 'Seguir y cerrar tu ticket',
+        recorrido: 'bandeja-tickets',
         pasos: [
           'Abre el ticket desde Tickets o desde el dashboard.',
-          'Responde en la Conversación si TI te pide algo.',
+          'Cuando TI te escribe, el ticket queda "Esperando usuario": respóndele en la Conversación. Si no respondes, te lo recordamos cada 4 horas de oficina (campana, correo y Teams).',
           'Cuando TI lo resuelva, responde "¿Se solucionó tu problema?": "Sí, cerrar ticket" o "No, sigue fallando".',
+          'Un ticket cerrado se puede reabrir durante una semana; después, reporta uno nuevo.',
         ],
       },
       {
@@ -175,6 +180,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     tareas: [
       {
         titulo: 'Crear una solicitud',
+        recorrido: 'nueva-solicitud',
         permiso: 'soporte.solicitudes.crear',
         enlace: '/soporte/solicitudes/nueva',
         pasos: [
@@ -300,6 +306,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
     tareas: [
       {
         titulo: 'Asignar un equipo',
+        recorrido: 'asignar-equipo',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/asignaciones/nueva',
         pasos: [

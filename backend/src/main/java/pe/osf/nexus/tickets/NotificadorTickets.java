@@ -49,7 +49,7 @@ public class NotificadorTickets {
             Map.entry("asignado", new Tipo("Te asignaron un ticket", "user-check", true)),
             Map.entry("desasignado", new Tipo("Ya no tienes este ticket", "user-minus", true)),
             Map.entry("sin_asignar", new Tipo("Ticket sin asignar", "user-x", true)),
-            Map.entry("en_atencion", new Tipo("Tu ticket está en atención", "hand", false)),
+            Map.entry("en_atencion", new Tipo("Tu ticket está en atención", "hand", true)),
             Map.entry("respuesta", new Tipo("Nueva respuesta", "message-square", true)),
             Map.entry("nota_interna", new Tipo("Nueva nota interna", "lock", false)),
             Map.entry("esperando", new Tipo("TI necesita tu respuesta", "message-circle-question", true)),
@@ -58,7 +58,9 @@ public class NotificadorTickets {
             Map.entry("reabierto", new Tipo("Ticket reabierto", "rotate-ccw", true)),
             Map.entry("recordatorio", new Tipo("¿Se solucionó tu problema?", "bell-ring", true)),
             Map.entry("cerrado_silencio", new Tipo("Ticket cerrado automáticamente", "archive", true)),
-            Map.entry("vencido", new Tipo("Ticket vencido", "alarm-clock", true)));
+            Map.entry("vencido", new Tipo("Ticket vencido", "alarm-clock", true)),
+            Map.entry("espera_respuesta", new Tipo("Seguimos esperando tu respuesta", "message-circle-question", true)),
+            Map.entry("sin_respuesta", new Tipo("El usuario no responde", "user-x", true)));
 
     private final Notificaciones notificaciones;
     private final Teams teams;
@@ -77,7 +79,7 @@ public class NotificadorTickets {
 
     void creado(FichaTicket ticket, Quien actor) {
         actualizado(ticket, "creado", actor, false);
-        avisar(List.of(ticket.creadorId), ticket, "creado", null, null, null);
+        avisarConMensaje(List.of(ticket.creadorId), ticket, "creado", mensaje("creado", null, ticket.codigo()), null, null, true);
 
         if (ticket.asignadoId != null) {
             avisar(lista(ticket.asignadoId), ticket, "asignado", "La asignación automática", actor.id(), null);
@@ -155,6 +157,18 @@ public class NotificadorTickets {
         avisar(List.of(ticket.creadorId), ticket, "cerrado_silencio", null, null, null);
     }
 
+    /** A quien reportó: TI sigue esperando su respuesta */
+    void esperaRespuesta(FichaTicket ticket) {
+        actualizado(ticket, "gestionado", null, false);
+        avisar(List.of(ticket.creadorId), ticket, "espera_respuesta", null, null, null);
+    }
+
+    /** A quien lo atiende: el usuario no respondió a los recordatorios */
+    void sinRespuesta(FichaTicket ticket) {
+        actualizado(ticket, "gestionado", null, false);
+        avisar(atiende(ticket), ticket, "sin_respuesta", null, null, null);
+    }
+
     void vencido(FichaTicket ticket) {
         actualizado(ticket, "gestionado", null, false);
         var destino = new ArrayList<Long>(lista(ticket.asignadoId));
@@ -182,6 +196,8 @@ public class NotificadorTickets {
             case "recordatorio" -> "Tu ticket " + codigo + " está resuelto y espera tu confirmación. Si no respondes, se cerrará automáticamente.";
             case "cerrado_silencio" -> "Tu ticket " + codigo + " se cerró porque no se confirmó a tiempo. Si el problema sigue, puedes reabrirlo.";
             case "vencido" -> "El ticket " + codigo + " pasó su plazo de resolución.";
+            case "espera_respuesta" -> "TI sigue esperando tu respuesta en el ticket " + codigo + " para continuar. Respóndele desde Nexus.";
+            case "sin_respuesta" -> "Quien reportó el ticket " + codigo + " no respondió a los recordatorios. Decide si lo cierras o lo llamas.";
             default -> "Hay novedades en el ticket " + codigo + ".";
         };
     }
@@ -196,7 +212,7 @@ public class NotificadorTickets {
     /** Las pantallas abiertas del ticket y de la bandeja se recargan (TicketActualizado de v1). */
     private void actualizado(FichaTicket ticket, String accion, Quien actor, boolean interno) {
         eventos.ticket(ticket.id, ticket.codigo(), accion, actor == null ? null : actor.id(), actor == null ? null : actor.nombre(),
-                ticket.creadorId, interno);
+                ticket.creadorId, ticket.asignadoId, interno);
     }
 
     private void avisar(List<Long> destinatarios, FichaTicket ticket, String tipo, String actor, Long excluir, String detalle) {
@@ -204,6 +220,12 @@ public class NotificadorTickets {
     }
 
     private void avisarConMensaje(List<Long> destinatarios, FichaTicket ticket, String tipo, String mensaje, Long excluir, String detalle) {
+        avisarConMensaje(destinatarios, ticket, tipo, mensaje, excluir, detalle, false);
+    }
+
+    /** @param acuse a quien acaba de hacerlo: campana y correo, sin aviso en pantalla (ver Notificaciones.enviarAcuse) */
+    private void avisarConMensaje(List<Long> destinatarios, FichaTicket ticket, String tipo, String mensaje, Long excluir, String detalle,
+                                  boolean acuse) {
         Tipo datosTipo = TIPOS.get(tipo);
         String codigo = ticket.codigo();
         String url = url(ticket.id);
@@ -221,7 +243,11 @@ public class NotificadorTickets {
                 ? new Correo("[" + codigo + "] " + datosTipo.titulo(), mensaje, codigo + " · " + ticket.titulo, detalle, "Ver ticket", url,
                 "Mesa de ayuda de TI")
                 : null;
-        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
+        if (acuse) {
+            destinatarios.forEach(usuario -> notificaciones.enviarAcuse(new Aviso(CLASE_V1, datos, correo), usuario));
+        } else {
+            notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
+        }
     }
 
     /** Quien atiende: el asignado, o quien reparte si nadie lo tiene. */

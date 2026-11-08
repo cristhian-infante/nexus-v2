@@ -1,7 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideAlarmClock, lucideCircleCheckBig, lucideInbox, lucideMessageSquare, lucidePlus, lucideUserCheck, lucideUserX } from '@ng-icons/lucide';
+import { lucideAlarmClock, lucideArchive, lucideCircleCheckBig, lucideInbox, lucideInfo, lucideMessageSquare, lucidePlus, lucideUserCheck, lucideUserX } from '@ng-icons/lucide';
+import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -22,6 +23,8 @@ interface TarjetaBandeja {
   clave: string;
   titulo: string;
   ayuda: string;
+  /** Qué muestra la tarjeta, explicado (el botón ⓘ) */
+  explicacion: string;
   valor: number;
   icono: string;
   color: string;
@@ -39,6 +42,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
   sin_asignar: { vista: 'sin_asignar', estados: [] },
   vencidos: { vista: 'vencidos', estados: [] },
   por_confirmar: { vista: 'reportados', estados: ['resuelto'] },
+  cerrados: { vista: null, estados: ['cerrado'] },
 };
 
 /**
@@ -47,8 +51,8 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
  */
 @Component({
   selector: 'nx-tickets',
-  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria, OrdenColumna],
-  providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare })],
+  imports: [SelectorBuscable, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, HlmPopoverImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoTicketInsignia, PrioridadTicketInsignia, PlazoTicket, IconoCategoria, OrdenColumna],
+  providers: [provideIcons({ lucideInbox, lucideUserCheck, lucideUserX, lucideAlarmClock, lucideCircleCheckBig, lucidePlus, lucideMessageSquare, lucideArchive, lucideInfo })],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -65,34 +69,52 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
             <button hlmBtn variant="ghost" size="sm" (click)="elegir(null)">Ver todos</button>
           }
           @if (puedeCrear()) {
-            <a hlmBtn class="nx-fab" routerLink="/soporte/tickets/nuevo"><ng-icon name="lucidePlus" size="16" /><span>Nuevo ticket</span></a>
+            <a hlmBtn class="nx-fab" routerLink="/soporte/tickets/nuevo" data-recorrido="tickets-nuevo"><ng-icon name="lucidePlus" size="16" /><span>Nuevo ticket</span></a>
           }
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3" [class]="esTi() ? 'sm:grid-cols-3 xl:grid-cols-5' : 'lg:max-w-2xl'">
+      <div class="grid grid-cols-2 gap-3" data-recorrido="tickets-tarjetas" [class]="esTi() ? 'sm:grid-cols-3 2xl:grid-cols-6' : 'sm:grid-cols-3 lg:max-w-3xl'">
         @for (tarjeta of tarjetas(); track tarjeta.clave) {
+          <div class="relative min-w-0">
           <button
             type="button"
-            class="flex items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition"
+            class="flex h-full w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition"
             [class]="esActiva(tarjeta) ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
             (click)="elegir(esActiva(tarjeta) ? null : tarjeta)"
           >
             <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="tarjeta.color"><ng-icon [name]="tarjeta.icono" size="20" /></span>
             <span class="min-w-0">
-              <span class="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+              <span class="flex flex-col pr-5 sm:flex-row sm:items-baseline sm:gap-2">
                 <span class="text-2xl leading-none font-bold tabular-nums">{{ tarjeta.valor }}</span>
                 <span class="mt-1 text-xs leading-tight font-medium sm:mt-0 sm:truncate sm:text-sm">{{ tarjeta.titulo }}</span>
               </span>
               <span class="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{{ tarjeta.ayuda }}</span>
             </span>
           </button>
+          <hlm-popover sideOffset="6" align="end" class="absolute top-1.5 right-1.5">
+            <button
+              hlmPopoverTrigger
+              data-recorrido="tickets-info"
+              type="button"
+              class="grid size-6 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              [attr.aria-label]="'Qué es ' + tarjeta.titulo"
+            >
+              <ng-icon name="lucideInfo" size="14" />
+            </button>
+            <hlm-popover-content class="w-64 p-3 text-sm" *hlmPopoverPortal="let ctx">
+              <p class="font-semibold">{{ tarjeta.titulo }}</p>
+              <p class="mt-1 text-muted-foreground">{{ tarjeta.explicacion }}</p>
+            </hlm-popover-content>
+          </hlm-popover>
+          </div>
         }
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <input
           hlmInput
+          data-recorrido="tickets-buscar"
           class="w-full max-w-sm"
           [placeholder]="esTi() ? 'Buscar por código (TK-12), título o solicitante…' : 'Buscar por código o título…'"
           [value]="listado.busqueda()"
@@ -108,7 +130,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
       </div>
 
       <!-- En el celular: tarjetas; desde md, la tabla -->
-      <div class="space-y-2 md:hidden">
+      <div class="space-y-2 md:hidden" data-recorrido="tickets-lista">
         @for (t of listado.filas(); track t.id) {
           <a class="flex gap-3 rounded-xl border bg-card p-3.5 shadow-xs active:bg-muted" [routerLink]="['/soporte/tickets', t.id]">
             <span class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -123,7 +145,9 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
               <span class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" />
                 <span>{{ t.categoria ?? 'Sin categoría' }}</span>
-                <nx-plazo-ticket [sla]="t.sla" />
+                @if (esTi()) {
+                  <nx-plazo-ticket [sla]="t.sla" />
+                }
               </span>
             </span>
           </a>
@@ -135,7 +159,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
         }
       </div>
 
-      <div hlmTableContainer class="hidden rounded-xl border md:block">
+      <div hlmTableContainer class="hidden rounded-xl border md:block" data-recorrido="tickets-lista">
         <table hlmTable>
           <thead hlmTHead>
             <tr hlmTr>
@@ -170,7 +194,9 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
                 </td>
                 <td hlmTd>
                   <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
-                  <div class="mt-1"><nx-plazo-ticket [sla]="t.sla" /></div>
+                  @if (esTi()) {
+                    <div class="mt-1"><nx-plazo-ticket [sla]="t.sla" /></div>
+                  }
                 </td>
                 <td hlmTd><nx-prioridad-ticket [prioridad]="t.prioridad" [etiqueta]="t.prioridadEtiqueta" /></td>
                 @if (esTi()) {
@@ -268,6 +294,9 @@ export class Tickets implements OnInit, OnDestroy {
         clave: 'activos',
         titulo: 'En atención',
         ayuda: esTi ? 'Todos los tickets abiertos' : 'Tus tickets abiertos',
+        explicacion: esTi
+          ? 'Todos los tickets que siguen abiertos (nuevos, en atención o esperando al usuario), de cualquier técnico.'
+          : 'Tus tickets que TI todavía está atendiendo. Entra a cada uno para ver la conversación.',
         valor: r?.activos ?? 0,
         icono: 'lucideInbox',
         color: 'text-sky-600 bg-sky-500/10',
@@ -277,20 +306,64 @@ export class Tickets implements OnInit, OnDestroy {
     ];
     if (esTi) {
       tarjetas.push(
-        { clave: 'asignados', titulo: 'Asignados a mí', ayuda: 'Pendientes de tu atención', valor: r?.asignados ?? 0, icono: 'lucideUserCheck', color: 'text-indigo-600 bg-indigo-500/10', vista: 'asignados', estados: ['activos'] },
-        { clave: 'sin_asignar', titulo: 'Sin asignar', ayuda: 'Esperan un responsable', valor: r?.sinAsignar ?? 0, icono: 'lucideUserX', color: 'text-amber-600 bg-amber-500/10', vista: 'sin_asignar', estados: [] },
-        { clave: 'vencidos', titulo: 'Vencidos', ayuda: 'Pasaron su plazo de resolución', valor: r?.vencidos ?? 0, icono: 'lucideAlarmClock', color: 'text-red-600 bg-red-500/10', vista: 'vencidos', estados: [] },
+        {
+          clave: 'asignados',
+          titulo: 'Asignados a mí',
+          ayuda: 'Pendientes de tu atención',
+          explicacion: 'Los tickets abiertos que tienes a tu cargo. Tómalos, responde y márcalos como resueltos.',
+          valor: r?.asignados ?? 0,
+          icono: 'lucideUserCheck',
+          color: 'text-indigo-600 bg-indigo-500/10',
+          vista: 'asignados',
+          estados: ['activos'],
+        },
+        {
+          clave: 'sin_asignar',
+          titulo: 'Sin asignar',
+          ayuda: 'Esperan un responsable',
+          explicacion: 'Tickets abiertos que todavía no tiene ningún técnico. Quien reparte los asigna, o un técnico los toma.',
+          valor: r?.sinAsignar ?? 0,
+          icono: 'lucideUserX',
+          color: 'text-amber-600 bg-amber-500/10',
+          vista: 'sin_asignar',
+          estados: [],
+        },
+        {
+          clave: 'vencidos',
+          titulo: 'Vencidos',
+          ayuda: 'Pasaron su plazo de resolución',
+          explicacion: 'Tickets abiertos que pasaron el plazo de resolución de su prioridad. Son los primeros que hay que atender.',
+          valor: r?.vencidos ?? 0,
+          icono: 'lucideAlarmClock',
+          color: 'text-red-600 bg-red-500/10',
+          vista: 'vencidos',
+          estados: [],
+        },
       );
     }
     tarjetas.push({
       clave: 'por_confirmar',
       titulo: 'Por confirmar',
       ayuda: 'Resueltos que esperan tu visto bueno',
+      explicacion:
+        'Tickets que reportaste y TI ya resolvió. Entra y confirma si quedó bien (se cierra) o di qué sigue fallando. Si no respondes, se cierran solos.',
       valor: r?.resueltosPorConfirmar ?? 0,
       icono: 'lucideCircleCheckBig',
       color: 'text-emerald-600 bg-emerald-500/10',
       vista: 'reportados',
       estados: ['resuelto'],
+    });
+    tarjetas.push({
+      clave: 'cerrados',
+      titulo: 'Cerrados',
+      ayuda: esTi ? 'Tickets terminados' : 'Tus tickets terminados',
+      explicacion:
+        'Tickets ya terminados: confirmados o cerrados automáticamente. Durante una semana desde el cierre, quien lo reportó puede reabrirlo; después queda como constancia.',
+      valor: r?.cerrados ?? 0,
+      icono: 'lucideArchive',
+      color: 'text-slate-600 bg-slate-500/10',
+      vista: null,
+      estados: ['cerrado'],
     });
 
     return tarjetas;
@@ -335,8 +408,12 @@ export class Tickets implements OnInit, OnDestroy {
         return;
       }
       this.recargar();
-      // A TI solo se le avisa de los tickets nuevos (como v1)
-      if (evento.datos['accion'] === 'creado' && this.sesion.puede('soporte.tickets.ver-todos') && evento.datos['actorId'] !== this.sesion.usuario()?.id) {
+      // A TI solo se le avisa de los tickets nuevos (como v1), y no a quien ya le llegó su notificación por ese ticket:
+      // el técnico asignado ("Te asignaron un ticket") o, si no tiene responsable, quien reparte ("Ticket sin asignar")
+      const yo = this.sesion.usuario()?.id;
+      const asignadoId = Number(evento.datos['asignadoId'] ?? 0);
+      const yaNotificado = asignadoId ? asignadoId === yo : this.sesion.puede('soporte.tickets.repartir');
+      if (evento.datos['accion'] === 'creado' && this.sesion.puede('soporte.tickets.ver-todos') && evento.datos['actorId'] !== yo && !yaNotificado) {
         avisos.info(`Nuevo ticket ${evento.datos['codigo']}`);
       }
     });

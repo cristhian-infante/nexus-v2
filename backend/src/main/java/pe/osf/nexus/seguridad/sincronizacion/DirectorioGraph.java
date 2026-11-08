@@ -199,7 +199,8 @@ public class DirectorioGraph implements DirectorioEntra {
 
         try {
             publicar(url, mensaje, tokenVigente());
-        } catch (HttpClientErrorException.Unauthorized e) {
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
+            // 403: el permiso Mail.Send pudo darse después de emitido el token (dura una hora): se pide otro y se reintenta
             olvidarToken();
             try {
                 publicar(url, mensaje, tokenVigente());
@@ -307,6 +308,55 @@ public class DirectorioGraph implements DirectorioEntra {
         } catch (RestClientException e) {
             throw new ErrorDeSincronizacion("No se pudo obtener el token de Microsoft: " + e.getMessage(), e);
         }
+    }
+
+    /** Tokens de aplicación para otros recursos de Microsoft (p. ej. Power Automate): scope → [token, vence] */
+    private final Map<String, Object[]> otrosTokens = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Token de aplicación (client credentials, con la app del login) para otro recurso de Microsoft, p. ej.
+     * "https://api.powerplatform.com/.default" para llamar un flujo de Power Automate restringido al inquilino. Se guarda
+     * mientras dure.
+     *
+     * @throws ErrorDeSincronizacion si Microsoft no lo entrega (el mensaje trae el motivo)
+     */
+    public String tokenDeAplicacion(String scope) {
+        Object[] guardado = otrosTokens.get(scope);
+        if (guardado != null && Instant.now().isBefore((Instant) guardado[1])) {
+            return (String) guardado[0];
+        }
+
+        var formulario = new LinkedMultiValueMap<String, String>();
+        formulario.add("grant_type", "client_credentials");
+        formulario.add("client_id", credenciales.clientId());
+        formulario.add("client_secret", credenciales.clientSecret());
+        formulario.add("scope", scope);
+        try {
+            Map<String, Object> respuesta = http.post()
+                    .uri(URI.create(propiedades.tokenUrl() + "/" + credenciales.tenant().trim() + "/oauth2/v2.0/token"))
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(formulario)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() { });
+            if (respuesta == null || !(respuesta.get("access_token") instanceof String nuevo) || nuevo.isBlank()) {
+                throw new ErrorDeSincronizacion("Microsoft no entregó un token para " + scope + ".");
+            }
+            long segundos = respuesta.get("expires_in") instanceof Number n ? n.longValue() : 3599;
+            otrosTokens.put(scope, new Object[] {nuevo, Instant.now().plusSeconds(Math.max(segundos - MARGEN_SEGUNDOS, 30))});
+
+            return nuevo;
+        } catch (HttpStatusCodeException e) {
+            String detalle = campo(e, "error_description");
+            throw new ErrorDeSincronizacion("No se pudo obtener el token de Microsoft para " + scope + ": "
+                    + (detalle != null ? detalle : e.getStatusText()), e);
+        } catch (RestClientException e) {
+            throw new ErrorDeSincronizacion("No se pudo obtener el token de Microsoft para " + scope + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Olvida el token de ese recurso (p. ej. si el destino lo rechazó) */
+    public void olvidarTokenDeAplicacion(String scope) {
+        otrosTokens.remove(scope);
     }
 
     private synchronized void olvidarToken() {

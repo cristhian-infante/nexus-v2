@@ -35,8 +35,8 @@ class EventosTest extends PruebaIntegracion {
 
         enOtroHilo(() -> {
             eventos.notificacion(List.of(anaId), "Nueva respuesta", "TI respondió", "/soporte/tickets/1");
-            eventos.ticket(1, "TK-00001", "nota_interna", null, null, anaId, true);
-            eventos.ticket(1, "TK-00001", "comentado", null, null, anaId, false);
+            eventos.ticket(1, "TK-00001", "nota_interna", null, null, anaId, null, true);
+            eventos.ticket(1, "TK-00001", "comentado", null, null, anaId, null, false);
         });
 
         String paraAna = deAna.getResponse().getContentAsString();

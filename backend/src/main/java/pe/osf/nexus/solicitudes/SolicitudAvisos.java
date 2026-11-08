@@ -40,12 +40,12 @@ public class SolicitudAvisos {
     private static final Map<String, Tipo> TIPOS = Map.ofEntries(
             Map.entry("enviada", new Tipo("Recibimos tu solicitud", "inbox", true)),
             Map.entry("por_aprobar", new Tipo("Solicitud por aprobar", "clipboard-check", true)),
-            Map.entry("avance", new Tipo("Tu solicitud avanzó", "circle-check", false)),
-            Map.entry("avance_jefe", new Tipo("Tu solicitud avanzó", "circle-check", false)),
+            Map.entry("avance", new Tipo("Tu solicitud avanzó", "circle-check", true)),
+            Map.entry("avance_jefe", new Tipo("Tu solicitud avanzó", "circle-check", true)),
             Map.entry("aprobada", new Tipo("Tu solicitud fue aprobada", "circle-check", true)),
             Map.entry("para_ti", new Tipo("Nueva solicitud aprobada", "clipboard-list", true)),
             Map.entry("rechazada", new Tipo("Tu solicitud fue rechazada", "circle-x", true)),
-            Map.entry("en_atencion", new Tipo("Tu solicitud está en atención", "hand", false)),
+            Map.entry("en_atencion", new Tipo("Tu solicitud está en atención", "hand", true)),
             Map.entry("asignada", new Tipo("Te asignaron una solicitud", "user-check", true)),
             Map.entry("reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true)),
             Map.entry("completada", new Tipo("Tu solicitud fue completada", "party-popper", true)));
@@ -69,7 +69,7 @@ public class SolicitudAvisos {
 
     /** Recién creada: acuse a quien la pidió y aviso al aprobador de turno (o a TI si nació aprobada). */
     public void creada(Contexto s, EstadoSolicitud estado) {
-        avisar(List.of(s.solicitanteId()), s, "enviada", null, null);
+        avisar(List.of(s.solicitanteId()), s, "enviada", null, null, null, true);
 
         if (estado == EstadoSolicitud.APROBADA) {
             avisar(notificaciones.conPermiso(Actor.ATENDER), s, "para_ti", null, s.solicitanteId());
@@ -131,6 +131,11 @@ public class SolicitudAvisos {
 
     /** @param tecnicoNuevo a quién pasó la solicitud (solo en "reasignada") */
     private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir, String tecnicoNuevo) {
+        avisar(destinatarios, s, tipo, quien, excluir, tecnicoNuevo, false);
+    }
+
+    /** @param acuse a quien acaba de pedirla: campana y correo, sin aviso en pantalla (ver Notificaciones.enviarAcuse) */
+    private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir, String tecnicoNuevo, boolean acuse) {
         Tipo datosTipo = TIPOS.get(tipo);
         String mensaje = "reasignada".equals(tipo)
                 ? (quien == null ? "TI" : quien) + " pasó la solicitud " + s.codigo() + " a " + tecnicoNuevo + ". Ya no está a tu cargo."
@@ -152,7 +157,11 @@ public class SolicitudAvisos {
                         "por_aprobar".equals(tipo) ? "Revisar y aprobar" : "Ver solicitud", url, "Mesa de ayuda de TI")
                 : null;
 
-        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
+        if (acuse) {
+            destinatarios.forEach(usuario -> notificaciones.enviarAcuse(new Aviso(CLASE_V1, datos, correo), usuario));
+        } else {
+            notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
+        }
     }
 
     static String mensaje(String tipo, Contexto s, String quien) {

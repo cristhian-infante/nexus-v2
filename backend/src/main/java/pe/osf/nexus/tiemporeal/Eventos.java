@@ -58,8 +58,14 @@ public class Eventos {
 
     /** Una notificación nueva para estos usuarios (NotificacionRecibida de v1). */
     public void notificacion(Collection<Long> usuarios, String titulo, String mensaje, String url) {
+        notificacion(usuarios, titulo, mensaje, url, false);
+    }
+
+    /** @param silencioso la campana se actualiza sin mostrar el aviso (el acuse de lo que uno mismo acaba de hacer) */
+    public void notificacion(Collection<Long> usuarios, String titulo, String mensaje, String url, boolean silencioso) {
         var ids = Set.copyOf(usuarios);
         var datos = new ConcurrentHashMap<String, Object>();
+        datos.put("silencioso", silencioso);
         datos.put("titulo", titulo == null ? "" : titulo);
         datos.put("mensaje", mensaje == null ? "" : mensaje);
         datos.put("url", url == null ? "" : url);
@@ -70,9 +76,11 @@ public class Eventos {
      * Un ticket cambió (TicketActualizado de v1): lo reciben quien lo reportó y quienes ven todos los
      * tickets; una nota interna, solo estos últimos.
      */
-    public void ticket(long ticketId, String codigo, String accion, Long actorId, String actor, long creadorId, boolean interno) {
+    public void ticket(long ticketId, String codigo, String accion, Long actorId, String actor, long creadorId, Long asignadoId, boolean interno) {
         var datos = new ConcurrentHashMap<String, Object>();
         datos.put("ticketId", ticketId);
+        // A quién quedó asignado (0 si a nadie): la bandeja no repite el aviso a quien ya recibió su notificación
+        datos.put("asignadoId", asignadoId == null ? 0 : asignadoId);
         datos.put("codigo", codigo);
         datos.put("accion", accion);
         datos.put("actorId", actorId == null ? 0 : actorId);

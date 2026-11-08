@@ -290,6 +290,12 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.puede.reabrir").value(true));
         assertThat(avisos(tecnico1, "confirmado")).isEqualTo(1);
         assertThat(bd.queryForObject("SELECT cerrado_at FROM tickets WHERE id = ?", LocalDateTime.class, ticket)).isNotNull();
+
+        // Pasada una semana desde el cierre ya no se reabre: queda como constancia y se reporta uno nuevo
+        bd.update("UPDATE tickets SET cerrado_at = now() - interval '8 days' WHERE id = ?", ticket);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(API + "/" + ticket).header("Authorization", reportante))
+                .andExpect(jsonPath("$.puede.reabrir").value(false));
+        accion(reportante, ticket, "reabrir", "{\"motivo\":\"Se volvió a apagar\"}").andExpect(status().isForbidden());
     }
 
     @Test

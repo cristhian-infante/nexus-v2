@@ -7,7 +7,7 @@
 
   <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="guardar()">
     <!-- Equipo -->
-    <section class="space-y-3 rounded-lg border p-4">
+    <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-equipo">
       <h2 class="font-semibold">Equipo</h2>
       @if (elegido(); as e) {
         <div class="flex items-start justify-between gap-3 rounded-md border bg-muted/40 p-3">
@@ -44,7 +44,7 @@
     </section>
 
     <!-- Persona -->
-    <section class="space-y-3 rounded-lg border p-4">
+    <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-persona">
       <h2 class="font-semibold">Persona</h2>
       <nx-buscar-persona [(elegida)]="persona" />
       @if (error('personaId')) {
@@ -67,7 +67,7 @@
     }
 
     <!-- Datos (a todo el ancho cuando no hay checklist) -->
-    <section class="space-y-3 rounded-lg border p-4" [class]="esComputo() ? '' : 'lg:col-span-2'">
+    <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-datos" [class]="esComputo() ? '' : 'lg:col-span-2'">
       <h2 class="font-semibold">Datos de la asignación</h2>
       <div class="space-y-1.5">
         <span class="text-sm font-medium" id="condicionEtiqueta">Condición del equipo</span>
@@ -164,7 +164,7 @@
 
     <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
       <a hlmBtn variant="outline" routerLink="/inventario/asignaciones">Cancelar</a>
-      <button hlmBtn type="submit" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
+      <button hlmBtn type="submit" data-recorrido="asignar-guardar" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
     </div>
   </form>
 </div>

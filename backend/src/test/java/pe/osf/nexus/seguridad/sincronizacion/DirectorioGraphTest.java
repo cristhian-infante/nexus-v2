@@ -220,10 +220,13 @@ class DirectorioGraphTest {
 
     @Test
     void sinElPermisoMailSendDaElMensajeDeMicrosoft() {
-        esperarToken();
-        servidor.expect(once(), requestTo(GRAPH + "/v1.0/users/nexus@osf.pe/sendMail"))
-                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
-                        .body("{\"error\":{\"code\":\"ErrorAccessDenied\",\"message\":\"Access is denied.\"}}"));
+        // Un 403 puede ser un token de antes de dar el permiso: pide otro y reintenta una vez; si sigue, el mensaje de Microsoft
+        for (int intento = 0; intento < 2; intento++) {
+            esperarToken();
+            servidor.expect(once(), requestTo(GRAPH + "/v1.0/users/nexus@osf.pe/sendMail"))
+                    .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"code\":\"ErrorAccessDenied\",\"message\":\"Access is denied.\"}}"));
+        }
 
         assertThatThrownBy(() -> directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", null, "Asunto", "<p>x</p>"))
                 .isInstanceOf(ErrorDeSincronizacion.class)

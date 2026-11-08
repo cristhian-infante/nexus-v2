@@ -399,7 +399,7 @@
         }
 
         <!-- Plazos -->
-        @if (t.sla.resolucion.estado !== 'sin_plazo') {
+        @if (t.sla.resolucion.estado !== 'sin_plazo' && puede()?.verNotasInternas) {
           <section class="rounded-xl border bg-card shadow-xs">
             <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold"><ng-icon name="lucideTimer" size="16" class="text-primary" /> Plazos</h2>
             <div class="px-4 py-1">

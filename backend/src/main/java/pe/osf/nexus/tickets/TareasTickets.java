@@ -32,6 +32,11 @@ public class TareasTickets {
         log.info("{} tickets vencidos avisados.", avisarVencidos().size());
     }
 
+    @Scheduled(cron = "0 */15 * * * *", zone = "America/Lima")
+    void recordarEsperandoProgramado() {
+        log.info("{} recordatorios de tickets que esperan al usuario.", recordarEsperando().size());
+    }
+
     @Scheduled(cron = "0 0 2 * * *", zone = "America/Lima")
     void cerrarResueltosProgramado() {
         var resultado = cerrarResueltos(false);
@@ -58,6 +63,29 @@ public class TareasTickets {
         }
 
         return avisados;
+    }
+
+    /**
+     * A quien reportó un ticket que espera su respuesta, cada 4 horas de oficina (hasta 3 veces; luego al técnico). Solo en
+     * horario de oficina: de noche o el fin de semana no se envía nada.
+     */
+    public List<String> recordarEsperando() {
+        if (!HorarioLaboral.esLaboral(Tickets.ahora())) {
+            return List.of();
+        }
+        var recordados = new ArrayList<String>();
+        for (var fila : bd.queryForList("""
+                SELECT id, grupo, numero FROM tickets
+                 WHERE estado = 'esperando_usuario' AND pausado_desde IS NOT NULL AND recordatorios_espera <= 3
+                 ORDER BY id
+                """)) {
+            long id = ((Number) fila.get("id")).longValue();
+            if (procesar(() -> tickets.recordarEspera(id), id)) {
+                recordados.add(codigo(fila));
+            }
+        }
+
+        return recordados;
     }
 
     /**

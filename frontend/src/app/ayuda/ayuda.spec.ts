@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { routes } from '../app.routes';
 import { ICONOS_AYUDA, SECCIONES_AYUDA } from './ayuda.datos';
 import { seccionDeAyuda, seccionesParaElUsuario } from './ayuda';
+import { RECORRIDOS } from './recorridos';
 
 describe('seccionDeAyuda', () => {
   it('lleva cada pantalla a su sección (la ruta más larga que la contiene)', () => {
@@ -46,7 +47,19 @@ describe('guía', () => {
         if (tarea.enlace) {
           expect(patrones.some((p) => p.test(tarea.enlace!)), tarea.enlace).toBe(true);
         }
+        if (tarea.recorrido) {
+          expect(Object.keys(RECORRIDOS), tarea.recorrido).toContain(tarea.recorrido);
+        }
       }
+    }
+  });
+
+  it('cada recorrido guiado empieza en una pantalla que existe y tiene pasos', () => {
+    const hijas = routes.find((r) => r.children)?.children ?? [];
+    const patrones = hijas.map((r) => new RegExp('^/' + (r.path ?? '').replace(/:[^/]+/g, '[^/]+') + '$'));
+    for (const [id, recorrido] of Object.entries(RECORRIDOS)) {
+      expect(patrones.some((p) => p.test(recorrido.ruta)), id).toBe(true);
+      expect(recorrido.pasos.length, id).toBeGreaterThan(1);
     }
   });
 });

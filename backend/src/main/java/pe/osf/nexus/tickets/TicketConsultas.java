@@ -54,7 +54,7 @@ public class TicketConsultas {
     public record Filtros(String busqueda, List<String> estado, List<String> prioridad, List<String> grupo, String vista) {
     }
 
-    public record Contadores(long activos, long resueltosPorConfirmar, Long asignados, Long sinAsignar, Long vencidos) {
+    public record Contadores(long activos, long resueltosPorConfirmar, Long asignados, Long sinAsignar, Long vencidos, long cerrados) {
     }
 
     public record Bandeja(Pagina<Resumen> tickets, Filtros filtros, boolean esTi, boolean puedeRepartir, boolean puedeCrear,
@@ -227,12 +227,14 @@ public class TicketConsultas {
                        COUNT(*) FILTER (WHERE t.creador_id = :yo AND t.estado = 'resuelto') AS por_confirmar,
                        COUNT(*) FILTER (WHERE t.estado IN %1$s AND t.asignado_id = :yo) AS asignados,
                        COUNT(*) FILTER (WHERE t.estado IN %1$s AND t.asignado_id IS NULL) AS sin_asignar,
-                       COUNT(*) FILTER (WHERE %2$s) AS vencidos
+                       COUNT(*) FILTER (WHERE %2$s) AS vencidos,
+                       COUNT(*) FILTER (WHERE t.estado = 'cerrado') AS cerrados
                   FROM tickets t WHERE 1 = 1 %3$s
                 """.formatted(ACTIVOS, VENCIDO, visibles), parametros);
 
         return new Contadores(numero(fila.get("activos")), numero(fila.get("por_confirmar")),
-                esTi ? numero(fila.get("asignados")) : null, esTi ? numero(fila.get("sin_asignar")) : null, esTi ? numero(fila.get("vencidos")) : null);
+                esTi ? numero(fila.get("asignados")) : null, esTi ? numero(fila.get("sin_asignar")) : null, esTi ? numero(fila.get("vencidos")) : null,
+                numero(fila.get("cerrados")));
     }
 
     // ── Detalle ────────────────────────────────────────────────────────────────

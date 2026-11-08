@@ -11,6 +11,60 @@ class TareasTicketsTest extends BaseTickets {
     @Autowired
     TareasTickets tareas;
 
+    @Autowired
+    Tickets tickets;
+
+    @Test
+    void alResponderElTecnicoEsperaAlUsuarioYSeLeRecuerdaCadaCuatroHorasDeOficina() throws Exception {
+        long ticket = ticketDe(reportante);
+        bd.update("UPDATE tickets SET asignado_id = ? WHERE id = ?", id(tecnico1), ticket);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(API + "/" + ticket + "/tomar")
+                .header("Authorization", tecnico1).contentType("application/json").content("{}"));
+
+        // El técnico le escribe: espera al usuario (el plazo se pausa); el usuario responde: vuelve a atención
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"¿Qué mensaje de error te aparece?\"}");
+        assertThat(estado(ticket)).isEqualTo("esperando_usuario");
+        comentar(reportante, ticket, "{\"cuerpo\":\"Dice que no hay conexión\"}");
+        assertThat(estado(ticket)).isEqualTo("en_progreso");
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"¿Y si reinicias el router?\"}");
+        assertThat(estado(ticket)).isEqualTo("esperando_usuario");
+
+        // Recién empezó a esperar: todavía no se le recuerda
+        assertThat(tickets.recordarEspera(ticket)).isFalse();
+
+        // Lleva días esperando: 3 recordatorios (cada 4 horas de oficina) y después se avisa al técnico
+        bd.update("UPDATE tickets SET pausado_desde = date_trunc('second', now()) - interval '7 days' WHERE id = ?", ticket);
+        for (int i = 1; i <= 3; i++) {
+            assertThat(tickets.recordarEspera(ticket)).isTrue();
+            assertThat(tickets.recordarEspera(ticket)).isFalse();
+            bd.update("UPDATE tickets SET recordatorio_espera_at = recordatorio_espera_at - interval '7 days' WHERE id = ?", ticket);
+        }
+        assertThat(avisos(reportante, "espera_respuesta")).isEqualTo(3);
+        assertThat(tickets.recordarEspera(ticket)).isTrue();
+        assertThat(avisos(tecnico1, "sin_respuesta")).isEqualTo(1);
+        bd.update("UPDATE tickets SET recordatorio_espera_at = recordatorio_espera_at - interval '7 days' WHERE id = ?", ticket);
+        assertThat(tickets.recordarEspera(ticket)).isFalse();
+
+        // Si vuelve a esperar, la cuenta empieza de nuevo
+        comentar(reportante, ticket, "{\"cuerpo\":\"Ya lo reinicié\"}");
+        comentar(tecnico1, ticket, "{\"cuerpo\":\"¿Funciona ahora?\"}");
+        bd.update("UPDATE tickets SET pausado_desde = now() - interval '7 days' + interval '1 second' WHERE id = ?", ticket);
+        bd.update("UPDATE tickets SET recordatorio_espera_at = now() - interval '8 days' WHERE id = ?", ticket);
+        assertThat(tickets.recordarEspera(ticket)).isTrue();
+        assertThat(bd.queryForObject("SELECT recordatorios_espera FROM tickets WHERE id = ?", Integer.class, ticket)).isEqualTo(1);
+    }
+
+    @Test
+    void elHorarioDeOficinaEsDeLunesAViernesDeOchoASeis() {
+        var viernes = java.time.LocalDateTime.of(2026, 11, 6, 16, 0);
+        var lunes = java.time.LocalDateTime.of(2026, 11, 9, 10, 0);
+        // Viernes de 16:00 a 18:00 y lunes de 8:00 a 10:00: 4 horas (el fin de semana no cuenta)
+        assertThat(HorarioLaboral.minutosEntre(viernes, lunes)).isEqualTo(240);
+        assertThat(HorarioLaboral.esLaboral(viernes)).isTrue();
+        assertThat(HorarioLaboral.esLaboral(java.time.LocalDateTime.of(2026, 11, 7, 10, 0))).isFalse();
+        assertThat(HorarioLaboral.esLaboral(java.time.LocalDateTime.of(2026, 11, 9, 18, 0))).isFalse();
+    }
+
     @Test
     void avisaUnaVezPorVencimientoYNoLosPausados() throws Exception {
         long vencido = ticketDe(reportante);

@@ -112,6 +112,63 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.6',
+    fecha: '2026-11-07',
+    titulo: 'Avisos por correo y Teams, tickets más claros y guías paso a paso',
+    resumen:
+      'Los avisos de tickets y solicitudes llegan también por correo y al chat de Teams (en el celular), los tickets esperan y recuerdan tu respuesta, y la Ayuda te muestra en la pantalla real dónde hacer clic.',
+    nuevo: [
+      {
+        texto:
+          'Avisos por correo y Teams: cuando tu ticket o solicitud avanza (en atención, te respondieron, aprobada, resuelta…) te llega un correo de Nexus y un mensaje en tu chat de Teams, también en el celular.',
+        icono: 'lucideBellRing',
+        destacado: true,
+      },
+      {
+        texto:
+          'Ayuda con guía en pantalla: en la Ayuda y en los formularios, "Muéstrame cómo" te lleva paso a paso por la pantalla real, resaltando dónde hacer clic (crear un ticket, seguir tus tickets, pedir una solicitud, asignar un equipo).',
+        icono: 'lucideSparkles',
+        enlace: '/ayuda/tickets',
+        destacado: true,
+      },
+      {
+        texto:
+          'Tickets "Esperando usuario": cuando TI te escribe, el ticket espera tu respuesta y te lo recuerda cada 4 horas de oficina (hasta 3 veces); si no respondes, se avisa al técnico.',
+        icono: 'lucideHeadset',
+        enlace: '/soporte/tickets',
+        destacado: true,
+      },
+      {
+        texto: 'Tickets: nueva tarjeta "Cerrados" y un botón ⓘ en cada tarjeta que explica qué tickets cuenta.',
+        icono: 'lucideLayoutGrid',
+        enlace: '/soporte/tickets',
+      },
+    ],
+    mejorado: [
+      {
+        texto: 'La prioridad del ticket se muestra con flechas (baja ↓, media =, alta ↑, crítica ⚠) en vez de barras que parecían señal de celular.',
+        icono: 'lucideArrowUpDown',
+        enlace: '/soporte/tickets',
+      },
+      {
+        texto: 'Un ticket cerrado se puede reabrir durante una semana; después queda como constancia y se reporta uno nuevo.',
+        icono: 'lucideUndo2',
+        enlace: '/soporte/tickets',
+      },
+      {
+        texto: 'Los plazos ("Vence en…", "A tiempo") solo los ve TI.',
+        icono: 'lucideCalendarClock',
+        enlace: '/soporte/tickets',
+      },
+    ],
+    corregido: [
+      {
+        texto: 'Al crear un ticket o una solicitud ya no salen dos avisos en pantalla, ni al técnico que recibe el ticket.',
+        icono: 'lucideBug',
+      },
+    ],
+  },
+  {
     version: '2.5',
     fecha: '2026-11-06',
     titulo:

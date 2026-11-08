@@ -47,6 +47,7 @@ export interface TicketResumen {
 export interface Contadores {
   activos: number;
   resueltosPorConfirmar: number;
+  cerrados: number;
   asignados: number | null;
   sinAsignar: number | null;
   vencidos: number | null;
@@ -239,11 +240,11 @@ export const CLASES_ESTADO: Record<EstadoTicket, { insignia: string; punto: stri
   cerrado: { insignia: 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400', punto: 'bg-slate-400' },
 };
 
-export const CLASES_PRIORIDAD: Record<PrioridadTicket, { texto: string; barras: number }> = {
-  baja: { texto: 'text-slate-500', barras: 1 },
-  media: { texto: 'text-sky-600 dark:text-sky-400', barras: 2 },
-  alta: { texto: 'text-orange-600 dark:text-orange-400', barras: 3 },
-  critica: { texto: 'text-red-600 dark:text-red-400', barras: 4 },
+export const CLASES_PRIORIDAD: Record<PrioridadTicket, { texto: string; icono: string }> = {
+  baja: { texto: 'text-slate-500', icono: 'lucideArrowDown' },
+  media: { texto: 'text-sky-600 dark:text-sky-400', icono: 'lucideEqual' },
+  alta: { texto: 'text-orange-600 dark:text-orange-400', icono: 'lucideArrowUp' },
+  critica: { texto: 'text-red-600 dark:text-red-400', icono: 'lucideTriangleAlert' },
 };
 
 /** Ícono de lucide (ng-icons) de cada nombre guardado en ticket_categorias.icono */

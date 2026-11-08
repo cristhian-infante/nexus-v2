@@ -27,7 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
  * versiones las muestra. El correo sale después de confirmar la transacción y en otro hilo (en v1,
  * por la cola), solo si hay remitente (MAIL_FROM_ADDRESS): por Microsoft Graph desde ese buzón
  * (NEXUS_CORREO_ENVIO=graph, lo normal) o por un servidor SMTP (=smtp, con MAIL_HOST). También sale, igual
- * en segundo plano, un push a los dispositivos donde el usuario activó las notificaciones ({@link PushWeb}).
+ * en segundo plano, un push a los dispositivos donde el usuario activó las notificaciones ({@link PushWeb}) y, si el aviso
+ * es importante (lleva correo), un mensaje a su chat de Teams ({@link ChatTeams}): así le llega al celular aunque no
+ * tenga Nexus abierto.
  */
 @Service
 @Slf4j
@@ -48,15 +50,17 @@ public class Notificaciones {
     /** "graph" o "smtp" */
     private final String envio;
     private final PushWeb push;
+    private final ChatTeams chatTeams;
 
     public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, ObjectProvider<DirectorioGraph> graph,
-                          PushWeb push,
+                          PushWeb push, ChatTeams chatTeams,
                           @Value("${nexus.correo.remitente:}") String remitente,
                           @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente,
                           @Value("${nexus.correo.envio:graph}") String envio) {
         this.bd = bd;
         this.graph = graph;
         this.push = push;
+        this.chatTeams = chatTeams;
         this.envio = envio == null ? "graph" : envio.trim().toLowerCase(java.util.Locale.ROOT);
         this.eventos = eventos;
         this.json = json;
@@ -84,6 +88,18 @@ public class Notificaciones {
      * (excepto si es null: eventos del sistema).
      */
     public void enviar(Aviso aviso, Collection<Long> usuarios, Long actor) {
+        enviar(aviso, usuarios, actor, false);
+    }
+
+    /**
+     * El acuse de lo que el usuario acaba de hacer ("Recibimos tu ticket"): queda en su campana y le llega el correo,
+     * pero sin aviso en pantalla ni push: la pantalla ya le confirmó la acción (si no, le saldría dos veces).
+     */
+    public void enviarAcuse(Aviso aviso, long usuario) {
+        enviar(aviso, List.of(usuario), null, true);
+    }
+
+    private void enviar(Aviso aviso, Collection<Long> usuarios, Long actor, boolean acuse) {
         var destinatarios = new LinkedHashSet<Long>();
         for (Long usuario : usuarios) {
             if (usuario != null && !usuario.equals(actor)) {
@@ -107,10 +123,10 @@ public class Notificaciones {
 
         // La campana de quien tenga Nexus abierto se actualiza al instante
         List<Long> ids = activos.stream().map(u -> ((Number) u.get("id")).longValue()).toList();
-        eventos.notificacion(ids, texto(aviso.datos().get("titulo")), texto(aviso.datos().get("mensaje")), texto(aviso.datos().get("url")));
+        eventos.notificacion(ids, texto(aviso.datos().get("titulo")), texto(aviso.datos().get("mensaje")), texto(aviso.datos().get("url")), acuse);
 
         // Y llega al celular o la computadora donde activó las notificaciones, aunque no tenga Nexus abierto
-        if (push.configurado()) {
+        if (push.configurado() && !acuse) {
             despuesDeConfirmar(() -> push.enviar(ids, texto(aviso.datos().get("titulo")), texto(aviso.datos().get("mensaje")),
                     texto(aviso.datos().get("url"))));
         }
@@ -120,6 +136,10 @@ public class Notificaciones {
                 String email = (String) usuario.get("email");
                 if (email != null && !email.isBlank()) {
                     despuesDeConfirmar(() -> enviarCorreo(email, (String) usuario.get("name"), aviso.correo()));
+                    if (chatTeams.configurado()) {
+                        despuesDeConfirmar(() -> chatTeams.enviar(email, texto(aviso.datos().get("titulo")), aviso.correo().mensaje(),
+                                aviso.correo().textoBoton(), aviso.correo().url()));
+                    }
                 }
             }
         }

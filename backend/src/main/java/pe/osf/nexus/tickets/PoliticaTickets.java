@@ -91,9 +91,20 @@ public final class PoliticaTickets {
         return ticket.creadorId == quien.id() && ticket.estado == EstadoTicket.RESUELTO;
     }
 
-    /** Cerrar no es enterrar: si el problema vuelve, se sigue en el mismo hilo. */
+    /** Días desde que se resolvió (o cerró) en los que quien reportó puede reabrirlo; después, se abre uno nuevo */
+    static final int DIAS_PARA_REABRIR = 7;
+
+    /**
+     * Cerrar no es enterrar: si el problema vuelve, se sigue en el mismo hilo, pero solo durante una semana desde que se
+     * resolvió o cerró. Pasado ese plazo el ticket queda como constancia y se reporta uno nuevo (trazabilidad).
+     */
     static boolean reabrir(Quien quien, FichaTicket ticket) {
-        return ticket.creadorId == quien.id() && (ticket.estado == EstadoTicket.RESUELTO || ticket.estado == EstadoTicket.CERRADO);
+        if (ticket.creadorId != quien.id() || (ticket.estado != EstadoTicket.RESUELTO && ticket.estado != EstadoTicket.CERRADO)) {
+            return false;
+        }
+        java.time.LocalDateTime desde = ticket.cerradoAt != null ? ticket.cerradoAt : ticket.resueltoAt;
+
+        return desde == null || desde.isAfter(java.time.LocalDateTime.now().minusDays(DIAS_PARA_REABRIR));
     }
 
     /** Lo que la pantalla del ticket puede mostrar (botones y paneles). */

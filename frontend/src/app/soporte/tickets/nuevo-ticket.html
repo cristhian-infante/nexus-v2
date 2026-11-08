@@ -7,13 +7,14 @@
       <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
       <h1 class="text-2xl font-bold tracking-tight">Nuevo ticket</h1>
       <p class="text-sm text-muted-foreground">Cuéntanos qué pasa y el equipo de TI se encargará.</p>
+      <nx-boton-recorrido class="mt-2 block" recorrido="crear-ticket" texto="¿Cómo se llena?" />
     </div>
   </div>
 
   <div class="grid items-start gap-5 lg:grid-cols-[1fr_18rem]">
     <form class="flex min-w-0 flex-col gap-5" (ngSubmit)="enviar()">
       <!-- 1. Tipo y categoría -->
-      <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <section class="overflow-hidden rounded-xl border bg-card shadow-xs" data-recorrido="ticket-que">
         <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
           <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
           <div>
@@ -152,7 +153,7 @@
             }
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
-            <div class="grid gap-1.5">
+            <div class="grid gap-1.5" data-recorrido="ticket-sede">
               <label hlmLabel for="sedeId">Sede</label>
               <select id="sedeId" name="sedeId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="sedeId">
                 <option [ngValue]="null">Elige tu sede</option>
@@ -179,7 +180,7 @@
               </div>
             }
           </div>
-          <div class="grid gap-1.5">
+          <div class="grid gap-1.5" data-recorrido="ticket-adjuntos">
             <span hlmLabel>Archivos adjuntos</span>
             <nx-selector-adjuntos [(archivos)]="adjuntos" [limites]="opciones()?.limitesAdjuntos ?? null" [error]="errorAdjuntos()" />
           </div>
@@ -188,7 +189,7 @@
 
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
         <a hlmBtn variant="ghost" routerLink="/soporte/tickets">Cancelar</a>
-        <button hlmBtn type="submit" size="lg" [disabled]="guardando() || !categoriaId()">
+        <button hlmBtn type="submit" size="lg" data-recorrido="ticket-enviar" [disabled]="guardando() || !categoriaId()">
           <ng-icon name="lucideSend" size="16" class="mr-1.5" />
           {{ guardando() ? 'Enviando…' : 'Enviar ticket' }}
         </button>

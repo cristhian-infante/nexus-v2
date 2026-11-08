@@ -147,6 +147,10 @@ nexus:
   # Webhook del canal de Teams de TI (Workflows): avisos de tickets nuevos, sin asignar y vencidos
   teams:
     webhook: ${TEAMS_WEBHOOK_URL:}
+    # Flujo de Power Automate que publica cada aviso importante en el chat de Teams de la persona (ver ChatTeams)
+    chat-webhook: ${TEAMS_CHAT_WEBHOOK_URL:}
+    # Si el flujo solo acepta usuarios del inquilino: recursos para el token de la app del login (se prueban en orden)
+    chat-scopes: ${TEAMS_CHAT_SCOPES:https://api.powerplatform.com/.default,https://service.flow.microsoft.com//.default}
 
   # Tareas programadas (avisar vencidos, cerrar resueltos…). Apagadas mientras v1 siga en uso,
   # para que no se ejecuten dos veces; se encienden al pasar a la v2.

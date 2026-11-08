@@ -15,7 +15,7 @@ import {
   lucidePencilLine,
   lucideRotateCcw,
   lucideSend,
-  lucideSignal,
+  lucideFlag,
   lucideSparkles,
   lucideTimer,
   lucideUserPlus,
@@ -63,7 +63,7 @@ const PASOS: { estado: EstadoTicket; etiqueta: string }[] = [
 
 const ICONOS_EVENTO: Record<string, string> = {
   estado: 'lucideCircleDot',
-  prioridad: 'lucideSignal',
+  prioridad: 'lucideFlag',
   asignado: 'lucideUserPlus',
   solucion: 'lucideCircleCheckBig',
   equipo: 'lucideMonitor',
@@ -112,7 +112,7 @@ const ACTUALIZAR_CADA_MS = 60_000;
       lucidePencilLine,
       lucideRotateCcw,
       lucideSend,
-      lucideSignal,
+      lucideFlag,
       lucideSparkles,
       lucideTimer,
       lucideUserPlus,

@@ -6,6 +6,7 @@
 @import '@spartan-ng/brain/hlm-tailwind-preset.css';
 /* Inter incluida en Nexus (se sirve con la app: igual en todas las computadoras y celulares, también sin internet) */
 @import '@fontsource-variable/inter';
+@import 'driver.js/dist/driver.css';
 /* You can add global styles to this file, and also import other style files */
 
 :root {
@@ -582,3 +583,47 @@ main router-outlet + * {
     animation: none;
   }
 }
+
+/* Recorridos guiados (driver.js) con los colores de Nexus */
+.driver-popover.nx-recorrido {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  font-family: inherit;
+  max-width: 22rem;
+}
+.driver-popover.nx-recorrido .driver-popover-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.driver-popover.nx-recorrido .driver-popover-description {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.driver-popover.nx-recorrido .driver-popover-progress-text {
+  color: var(--muted-foreground);
+}
+.driver-popover.nx-recorrido .driver-popover-footer button {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  text-shadow: none;
+  font-size: 0.8rem;
+  padding: 0.35rem 0.75rem;
+}
+.driver-popover.nx-recorrido .driver-popover-footer .driver-popover-next-btn {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.driver-popover.nx-recorrido .driver-popover-close-btn {
+  color: var(--muted-foreground);
+}
+.driver-popover.nx-recorrido .driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--popover); }
+.driver-popover.nx-recorrido .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--popover); }
+.driver-popover.nx-recorrido .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--popover); }
+.driver-popover.nx-recorrido .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--popover); }

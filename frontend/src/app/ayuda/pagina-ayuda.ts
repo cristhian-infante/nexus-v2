@@ -5,6 +5,7 @@ import { lucideArrowRight, lucideChevronLeft, lucideChevronRight, lucideSparkles
 import { SesionService } from '../nucleo/sesion.service';
 import { ICONOS_AYUDA } from './ayuda.datos';
 import { seccionesParaElUsuario } from './ayuda';
+import { BotonRecorrido } from './recorridos';
 
 /**
  * Guía "Cómo funciona": portada con las secciones que el usuario puede usar y, en /ayuda/{seccion},
@@ -12,7 +13,7 @@ import { seccionesParaElUsuario } from './ayuda';
  */
 @Component({
   selector: 'nx-pagina-ayuda',
-  imports: [RouterLink, NgIcon],
+  imports: [RouterLink, NgIcon, BotonRecorrido],
   providers: [provideIcons({ ...ICONOS_AYUDA, lucideArrowRight, lucideChevronLeft, lucideChevronRight, lucideSparkles })],
   template: `
     <div class="flex flex-col gap-6">
@@ -61,6 +62,9 @@ import { seccionesParaElUsuario } from './ayuda';
                     </li>
                   }
                 </ol>
+                @if (tarea.recorrido) {
+                  <nx-boton-recorrido class="mt-auto pt-1" [recorrido]="tarea.recorrido" />
+                }
                 @if (tarea.enlace) {
                   <a [routerLink]="tarea.enlace" class="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-sm font-medium text-primary hover:underline">
                     Ir a la pantalla <ng-icon name="lucideArrowRight" size="14" />
