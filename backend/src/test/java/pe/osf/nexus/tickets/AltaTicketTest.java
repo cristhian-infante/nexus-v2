@@ -126,6 +126,47 @@ class AltaTicketTest extends BaseTickets {
     }
 
     @Test
+    void alEnviarGuardaLosAccesosRemotosQueConfirmaEnSuEquipoOEnElTicketSiNoTieneEquipo() throws Exception {
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Ana', 'Ruiz', '11223344', 'DNI') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
+        long laptop = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, accesos_remotos) VALUES ('OSFLAP0001', 'ASIGNADO', '[{"herramienta":"Anydesk","codigo":"111 222 333"}]') RETURNING id
+                """, Long.class);
+        long ajeno = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0002', 'DISPONIBLE') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
+
+        // El formulario trae los accesos de su equipo y las herramientas para elegir
+        mvc.perform(get(API + "/formulario").header("Authorization", reportante))
+                .andExpect(jsonPath("$.misEquipos[0].accesos[0].herramienta").value("Anydesk"))
+                .andExpect(jsonPath("$.misEquipos[0].accesos[0].codigo").value("111 222 333"))
+                .andExpect(jsonPath("$.herramientasRemotas.Rustdesk").value("RustDesk"));
+
+        String json = "{\"categoriaId\":%d,\"titulo\":\"No enciende\",\"descripcion\":\"La laptop no enciende.\",\"equipoAccesoId\":%s,\"accesosRemotos\":%s}";
+        crear(reportante, json.formatted(hardware, ajeno, "[{\"herramienta\":\"Rustdesk\",\"codigo\":\"1\"}]"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipoAccesoId[0]").value("Solo puedes vincular un equipo que tengas asignado."));
+        crear(reportante, json.formatted(hardware, laptop, "[{\"herramienta\":\"Rustdesk\",\"codigo\":\"\"}]"))
+                .andExpect(jsonPath("$.errors.accesosRemotos[0]").value("Escribe el ID de RustDesk."));
+        crear(reportante, json.formatted(hardware, laptop, "[{\"herramienta\":\"Zoom\",\"codigo\":\"1\"}]"))
+                .andExpect(jsonPath("$.errors.accesosRemotos[0]").value("Elige el programa de acceso remoto de la lista."));
+        crear(reportante, json.formatted(hardware, laptop, "[{\"herramienta\":\"Rustdesk\",\"codigo\":\"1\"},{\"herramienta\":\"Rustdesk\",\"codigo\":\"2\"}]"))
+                .andExpect(jsonPath("$.errors.accesosRemotos[0]").value("Elegiste RustDesk dos veces."));
+
+        // Corrige: AnyDesk con otro ID y además RustDesk; quedan en su equipo
+        crear(reportante, json.formatted(hardware, laptop, "[{\"herramienta\":\"Anydesk\",\"codigo\":\" 999 888 777 \"},{\"herramienta\":\"Rustdesk\",\"codigo\":\"123456789\"}]"))
+                .andExpect(status().isCreated());
+        mvc.perform(get(API + "/formulario").header("Authorization", reportante))
+                .andExpect(jsonPath("$.misEquipos[0].accesos.length()").value(2))
+                .andExpect(jsonPath("$.misEquipos[0].accesos[0].codigo").value("999 888 777"))
+                .andExpect(jsonPath("$.misEquipos[0].accesos[1].herramienta").value("Rustdesk"));
+
+        // Sin equipo: quedan escritos en el ticket para TI
+        crear(reportante, json.formatted(hardware, "null", "[{\"herramienta\":\"Rustdesk\",\"codigo\":\"555\"}]")).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT descripcion FROM tickets ORDER BY id DESC LIMIT 1", String.class))
+                .isEqualTo("La laptop no enciende.\n\nAcceso remoto: RustDesk 555");
+    }
+
+    @Test
     void asignaAlResponsableDeLaAplicacionSiSigueActivo() throws Exception {
         long app = bd.queryForObject("INSERT INTO aplicaciones_internas (nombre, responsable_id) VALUES ('Portal', ?) RETURNING id", Long.class, id(tecnico2));
         String json = "{\"categoriaId\":%d,\"titulo\":\"Portal caído\",\"descripcion\":\"El portal no carga desde hoy.\",\"aplicacionInternaId\":%d}";

@@ -2,15 +2,16 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideLayoutGrid, lucideLightbulb, lucideSend, lucideWrench } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideLayoutGrid, lucideLightbulb, lucideMonitorSmartphone, lucidePlus, lucideSend, lucideTrash2, lucideWrench } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { IconoCategoria, SelectorAdjuntos } from './piezas';
-import { ACTUALIZACIONES_SIGA, API_TICKETS, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, imagenesPegadas, parteJson, revisarArchivos } from './tickets.modelo';
+import { ACTUALIZACIONES_SIGA, API_TICKETS, AccesoRemoto, EquipoElegible, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, imagenesPegadas, parteJson, revisarArchivos } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { BotonRecorrido } from '../../ayuda/recorridos';
 
@@ -28,8 +29,8 @@ const CONSEJOS = [
  */
 @Component({
   selector: 'nx-nuevo-ticket',
-  imports: [BotonRecorrido, SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, IconoCategoria, SelectorAdjuntos],
-  providers: [provideIcons({ lucideArrowLeft, lucideSend, lucideLightbulb, lucideWrench, lucideLayoutGrid })],
+  imports: [BotonRecorrido, SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, IconoCategoria, SelectorAdjuntos],
+  providers: [provideIcons({ lucideArrowLeft, lucideSend, lucideLightbulb, lucideWrench, lucideLayoutGrid, lucideMonitorSmartphone, lucidePlus, lucideTrash2 })],
   templateUrl: './nuevo-ticket.html',
 })
 export class NuevoTicket implements OnInit {
@@ -97,6 +98,81 @@ export class NuevoTicket implements OnInit {
     this.errores.update(({ adjuntos: _anterior, ...resto }) => (error ? { ...resto, adjuntos: error } : resto));
   }
 
+  // ── Acceso remoto: antes de enviar se confirma (o se completa) para que TI pueda conectarse
+
+  /** La ventana del acceso remoto: confirmar los guardados o escribirlos */
+  readonly remoto = signal<'confirmar' | 'editar' | null>(null);
+  /** El equipo al que corresponden los accesos (null: no tiene equipo; quedan escritos en el ticket) */
+  equipoAccesoId: number | null = null;
+  /** Lo que se escribe en la ventana: programa e ID */
+  accesos: AccesoRemoto[] = [];
+  readonly errorRemoto = signal<string | null>(null);
+
+  readonly herramientas = computed(() => Object.entries(this.opciones()?.herramientasRemotas ?? {}).map(([valor, nombre]) => ({ valor, nombre })));
+
+  nombreHerramienta(valor: string): string {
+    return this.opciones()?.herramientasRemotas[valor] ?? valor;
+  }
+
+  equipoDeAcceso(): EquipoElegible | null {
+    return this.opciones()?.misEquipos.find((e) => e.id === this.equipoAccesoId) ?? null;
+  }
+
+  /** Abre la ventana: con el equipo elegido (o el único que tiene) muestra sus accesos para confirmarlos */
+  private abrirRemoto(): void {
+    const mios = this.opciones()?.misEquipos ?? [];
+    this.equipoAccesoId = this.equipoId ?? (mios.length === 1 ? mios[0].id : null);
+    this.prepararAccesos();
+  }
+
+  /** Al cambiar de equipo en la ventana: sus accesos, o una fila vacía para escribirlos */
+  prepararAccesos(): void {
+    const guardados = this.equipoDeAcceso()?.accesos ?? [];
+    this.errorRemoto.set(null);
+    this.accesos = guardados.length ? guardados.map((a) => ({ ...a })) : [{ herramienta: 'Rustdesk', codigo: '' }];
+    this.remoto.set(guardados.length ? 'confirmar' : 'editar');
+  }
+
+  agregarAcceso(): void {
+    const usadas = new Set(this.accesos.map((a) => a.herramienta));
+    const libre = this.herramientas().find((h) => !usadas.has(h.valor));
+    if (libre) {
+      this.accesos = [...this.accesos, { herramienta: libre.valor, codigo: '' }];
+    }
+  }
+
+  quitarAcceso(indice: number): void {
+    this.accesos = this.accesos.filter((_, i) => i !== indice);
+  }
+
+  cerrarRemoto(): void {
+    if (!this.guardando()) {
+      this.remoto.set(null);
+    }
+  }
+
+  /** "Sí, están bien": se envía sin tocar los accesos del equipo */
+  async confirmarRemoto(): Promise<void> {
+    await this.crear(null);
+  }
+
+  /** Envía con los accesos escritos: al menos uno, cada programa una vez y con su ID */
+  async guardarRemoto(): Promise<void> {
+    const accesos = this.accesos.map((a) => ({ herramienta: a.herramienta, codigo: a.codigo.trim() }));
+    const programas = accesos.map((a) => a.herramienta);
+    if (accesos.length === 0) {
+      this.errorRemoto.set('Agrega al menos un acceso remoto.');
+    } else if (accesos.some((a) => !a.codigo)) {
+      this.errorRemoto.set('Escribe el ID de cada programa.');
+    } else if (new Set(programas).size !== programas.length) {
+      this.errorRemoto.set('Elegiste el mismo programa dos veces.');
+    } else if ((this.opciones()?.misEquipos.length ?? 0) > 1 && this.equipoAccesoId === null) {
+      this.errorRemoto.set('Elige de qué equipo son estos datos.');
+    } else {
+      await this.crear(accesos);
+    }
+  }
+
   async enviar(): Promise<void> {
     const opciones = this.opciones();
     const categoria = this.categoria();
@@ -109,7 +185,12 @@ export class NuevoTicket implements OnInit {
       this.errores.set({ adjuntos: errorArchivos });
       return;
     }
+    this.abrirRemoto();
+  }
 
+  /** Crea el ticket; con accesos, se guardan en el equipo elegido (o se escriben en el ticket si no tiene) */
+  private async crear(accesos: AccesoRemoto[] | null): Promise<void> {
+    const categoria = this.categoria()!;
     this.guardando.set(true);
     this.errores.set({});
     const envio = new FormData();
@@ -124,6 +205,8 @@ export class NuevoTicket implements OnInit {
         aplicacionInternaId: categoria.pregunta === 'aplicacion' ? this.aplicacionInternaId : null,
         sedeId: this.sedeId,
         equipoId: this.equipoId,
+        equipoAccesoId: accesos ? this.equipoAccesoId : null,
+        accesosRemotos: accesos,
       }),
     );
     for (const archivo of this.adjuntos()) {
@@ -132,13 +215,22 @@ export class NuevoTicket implements OnInit {
 
     try {
       const creado = await this.http.post<{ id: number; codigo: string }>(API_TICKETS, envio);
+      this.remoto.set(null);
       avisos.exito(`Ticket ${creado.codigo} registrado. TI ya lo tiene en su bandeja.`);
       this.router.navigate(['/soporte/tickets', creado.id]);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.estado === 422) {
         this.errores.set(errorApi.errores);
+        // Lo del acceso remoto se corrige en la ventana; lo demás, en el formulario
+        const delRemoto = errorApi.errores['accesosRemotos'] ?? errorApi.errores['equipoAccesoId'];
+        if (delRemoto) {
+          this.errorRemoto.set(delRemoto);
+          this.remoto.set('editar');
+          return;
+        }
       }
+      this.remoto.set(null);
       avisos.error(errorApi);
     } finally {
       this.guardando.set(false);

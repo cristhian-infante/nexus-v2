@@ -120,6 +120,13 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Acceso remoto al reportar: antes de enviar un ticket confirmas el ID de tu RustDesk, AnyDesk u otro programa (o lo escribes si no lo tenía); queda en la ficha de tu equipo para que TI se conecte sin preguntarte.',
+        icono: 'lucideHeadset',
+        enlace: '/soporte/tickets/nuevo',
+        destacado: true,
+      },
+      {
+        texto:
           'Aprobar con un clic: en "Por aprobar" cada solicitud trae los botones Aprobar y Rechazar, y el botón del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
         icono: 'lucideCircleCheck',
         enlace: '/soporte/solicitudes',

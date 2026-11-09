@@ -136,7 +136,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'En "¿Con qué necesitas ayuda?" elige Soporte técnico o SIGA y aplicaciones, y luego la Categoría.',
           'Escribe el Título y la Descripción; puedes pegar capturas con Ctrl V y adjuntar archivos.',
           'Elige la Sede y, si aplica, el Equipo.',
-          'Pulsa "Enviar ticket". Te avisaremos cuando TI responda.',
+          'Pulsa "Enviar ticket": confirma el ID de tu programa de acceso remoto (RustDesk, AnyDesk…) o escríbelo si no aparece; lo ves al abrir el programa. Te avisaremos cuando TI responda.',
         ],
       },
       {

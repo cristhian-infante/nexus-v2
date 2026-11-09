@@ -182,10 +182,18 @@ export interface Opcion {
   descripcion: string | null;
 }
 
+/** Un programa de acceso remoto con su ID (herramienta como se guarda: Anydesk, Rustdesk, Teamviewer, Otro) */
+export interface AccesoRemoto {
+  herramienta: string;
+  codigo: string;
+}
+
 export interface EquipoElegible {
   id: number;
   etiqueta: string;
   descripcion: string;
+  /** Sus accesos remotos guardados (solo en "mis equipos" del formulario) */
+  accesos?: AccesoRemoto[];
 }
 
 export interface FormularioTicket {
@@ -196,6 +204,8 @@ export interface FormularioTicket {
   sedeUsuario: number | null;
   misEquipos: EquipoElegible[];
   limitesAdjuntos: LimitesAdjuntos;
+  /** Programas de acceso remoto: valor guardado → nombre visible */
+  herramientasRemotas: Record<string, string>;
 }
 
 export const API_TICKETS = '/api/soporte/tickets';

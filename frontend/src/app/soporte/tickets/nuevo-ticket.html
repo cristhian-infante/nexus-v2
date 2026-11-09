@@ -196,6 +196,90 @@
       </div>
     </form>
 
+    <!-- Antes de enviar: confirmar o completar el acceso remoto para que TI pueda conectarse -->
+    <hlm-dialog [state]="remoto() ? 'open' : 'closed'" (closed)="cerrarRemoto()">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        @if (remoto(); as modo) {
+          <div class="space-y-4">
+            <hlm-dialog-header>
+              <h3 hlmDialogTitle class="flex items-center gap-2"><ng-icon name="lucideMonitorSmartphone" class="text-primary" /> Acceso remoto</h3>
+              <p hlmDialogDescription>
+                @if (modo === 'confirmar') {
+                  TI puede conectarse a tu equipo para ayudarte. ¿Estos datos siguen siendo correctos?
+                } @else {
+                  Para que TI pueda conectarse a tu equipo, escribe el ID de tu programa de acceso remoto (RustDesk, AnyDesk…). Lo ves al abrir el programa.
+                }
+              </p>
+            </hlm-dialog-header>
+
+            @if ((opciones()?.misEquipos ?? []).length > 1) {
+              <div class="grid gap-1.5">
+                <label hlmLabel for="equipoAcceso">Equipo</label>
+                <select id="equipoAcceso" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="equipoAccesoId" (ngModelChange)="prepararAccesos()">
+                  <option [ngValue]="null">Elige de qué equipo son los datos</option>
+                  @for (e of opciones()?.misEquipos ?? []; track e.id) {
+                    <option [ngValue]="e.id">{{ e.etiqueta }}{{ e.descripcion ? ' · ' + e.descripcion : '' }}</option>
+                  }
+                </select>
+              </div>
+            } @else if (equipoDeAcceso(); as e) {
+              <p class="text-sm text-muted-foreground">Equipo: <span class="font-mono font-medium text-foreground">{{ e.etiqueta }}</span> {{ e.descripcion }}</p>
+            }
+
+            @if (modo === 'confirmar') {
+              <ul class="divide-y rounded-lg border">
+                @for (a of accesos; track a.herramienta) {
+                  <li class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                    <span class="text-muted-foreground">{{ nombreHerramienta(a.herramienta) }}</span>
+                    <span class="font-mono font-semibold">{{ a.codigo }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <div class="space-y-2">
+                @for (a of accesos; track $index; let i = $index) {
+                  <div class="flex gap-2">
+                    <select class="h-9 w-36 shrink-0 rounded-md border bg-background px-2 text-sm" [attr.aria-label]="'Programa ' + (i + 1)" [(ngModel)]="a.herramienta">
+                      @for (h of herramientas(); track h.valor) {
+                        <option [ngValue]="h.valor">{{ h.nombre }}</option>
+                      }
+                    </select>
+                    <input hlmInput class="min-w-0 flex-1 font-mono" placeholder="ID, p. ej. 123 456 789" maxlength="255" [attr.aria-label]="'ID de ' + nombreHerramienta(a.herramienta)" [(ngModel)]="a.codigo" />
+                    @if (accesos.length > 1) {
+                      <button hlmBtn type="button" variant="ghost" size="icon" [attr.aria-label]="'Quitar ' + nombreHerramienta(a.herramienta)" (click)="quitarAcceso(i)">
+                        <ng-icon name="lucideTrash2" />
+                      </button>
+                    }
+                  </div>
+                }
+                @if (accesos.length < herramientas().length) {
+                  <button hlmBtn type="button" variant="ghost" size="sm" (click)="agregarAcceso()"><ng-icon name="lucidePlus" class="mr-1" /> Agregar otro programa</button>
+                }
+              </div>
+            }
+
+            @if (errorRemoto()) {
+              <p class="text-sm text-destructive">{{ errorRemoto() }}</p>
+            }
+
+            <hlm-dialog-footer>
+              @if (modo === 'confirmar') {
+                <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="remoto.set('editar')">No, corregir</button>
+                <button hlmBtn type="button" [disabled]="guardando()" (click)="confirmarRemoto()">
+                  <ng-icon name="lucideSend" class="mr-1.5" /> {{ guardando() ? 'Enviando…' : 'Sí, enviar ticket' }}
+                </button>
+              } @else {
+                <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrarRemoto()">Volver</button>
+                <button hlmBtn type="button" [disabled]="guardando()" (click)="guardarRemoto()">
+                  <ng-icon name="lucideSend" class="mr-1.5" /> {{ guardando() ? 'Enviando…' : 'Guardar y enviar ticket' }}
+                </button>
+              }
+            </hlm-dialog-footer>
+          </div>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
+
     <!-- Guía lateral -->
     <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
       <div class="rounded-xl border bg-card p-5 shadow-xs">
