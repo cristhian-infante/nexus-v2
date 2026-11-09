@@ -3,9 +3,27 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideCircle, lucideCircleCheck, lucideClipboardCheck, lucideClipboardList, lucideClock, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX } from '@ng-icons/lucide';
+import {
+  lucideCheck,
+  lucideCircle,
+  lucideCircleCheck,
+  lucideCircleCheckBig,
+  lucideClipboardCheck,
+  lucideClipboardList,
+  lucideClock,
+  lucideFileText,
+  lucideHand,
+  lucideHourglass,
+  lucideInfo,
+  lucideList,
+  lucidePlus,
+  lucideSettings2,
+  lucideTriangleAlert,
+  lucideX,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -24,14 +42,34 @@ import { API_SOLICITUDES, Bandeja, FilaSolicitud, MINUTOS_ESPERA_LARGA, Vista, f
 interface Tarjeta {
   clave: Vista;
   titulo: string;
-  valor: number | null;
+  valor: number;
+  /** Debajo del título: qué cuenta, en pocas palabras */
+  ayuda: string;
+  /** Lo urgente, en rojo en vez de la ayuda ("2 hace más de 2 días") */
+  alerta?: string;
+  /** Qué muestra la tarjeta, explicado (el botón ⓘ) */
+  explicacion: string;
   icono: string;
   color: string;
 }
 
+/** Qué dice la tabla vacía en cada bandeja */
+const SIN_SOLICITUDES: Record<Vista, string> = {
+  por_aprobar: 'No tienes solicitudes por aprobar.',
+  mias: 'No tienes solicitudes en curso.',
+  completadas: 'No hay solicitudes completadas.',
+  esperan: 'Ninguna solicitud espera aprobación.',
+  sin_aprobador: 'Todas las solicitudes tienen quién las apruebe.',
+  ti: 'No hay solicitudes aprobadas esperando a TI.',
+  en_atencion: 'Ninguna solicitud está en atención.',
+  todas: 'No hay solicitudes.',
+};
+
 /**
- * Bandeja de solicitudes (Index de v1): mis solicitudes, por aprobar y, para TI, por atender y
- * todas. La vista viaja en la URL (?vista=...) para que los avisos y enlaces lleguen a la correcta.
+ * Bandeja de solicitudes (Index de v1). Cada tarjeta es una bandeja: te toca aprobar, mis solicitudes y completadas
+ * para todos; para TI además las que esperan aprobación, las que no tienen aprobador, por atender, en atención y
+ * todas. La vista viaja en la URL (?vista=...) para que los avisos y enlaces lleguen a la correcta. La lista de
+ * Microsoft se importa desde Carga inicial.
  */
 @Component({
   selector: 'nx-solicitudes',
@@ -42,6 +80,7 @@ interface Tarjeta {
     NgIcon,
     HlmButtonImports,
     HlmDialogImports,
+    HlmPopoverImports,
     HlmInputImports,
     HlmLabelImports,
     HlmTableImports,
@@ -52,21 +91,36 @@ interface Tarjeta {
     EstadoSolicitudInsignia,
     OrdenColumna,
   ],
-  providers: [provideIcons({ lucideCheck, lucideCircle, lucideCircleCheck, lucideClipboardCheck, lucideClipboardList, lucideClock, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX })],
+  providers: [
+    provideIcons({
+      lucideCheck,
+      lucideCircle,
+      lucideCircleCheck,
+      lucideCircleCheckBig,
+      lucideClipboardCheck,
+      lucideClipboardList,
+      lucideClock,
+      lucideFileText,
+      lucideHand,
+      lucideHourglass,
+      lucideInfo,
+      lucideList,
+      lucidePlus,
+      lucideSettings2,
+      lucideTriangleAlert,
+      lucideX,
+    }),
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
+          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Soporte · Solicitudes</p>
           <h1 class="text-2xl font-bold tracking-tight">Solicitudes de accesos y equipos</h1>
           <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el primer filtro, el jefe y el gerente del área; luego atiende TI.</p>
         </div>
         <div class="flex items-center gap-2">
           @if (sesion.puede('soporte.solicitudes.configurar')) {
-            <input #archivoLista type="file" accept=".csv,text/csv" class="hidden" (change)="importar($event)" />
-            <button hlmBtn variant="outline" [disabled]="importando()" title="Crear las solicitudes del CSV de la lista de Microsoft" (click)="archivoLista.click()">
-              <ng-icon name="lucideUpload" class="mr-1.5" /> {{ importando() ? 'Importando…' : 'Importar lista' }}
-            </button>
             <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/areas"><ng-icon name="lucideSettings2" class="mr-1.5" /> Áreas y aprobadores</a>
           }
           @if (sesion.puede('soporte.solicitudes.crear')) {
@@ -75,42 +129,45 @@ interface Tarjeta {
         </div>
       </div>
 
-      @if (importacion(); as i) {
-        <div class="flex items-start justify-between gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
-          <div class="space-y-1">
-            <p class="font-medium">{{ i.mensaje }}</p>
-            @if (i.requierenAtencion > 0) {
-              <p class="text-muted-foreground">Las que requieren atención están en <a class="font-medium text-primary underline" [routerLink]="[]" [queryParams]="{ vista: 'ti' }">Por atender</a>: ábrelas y elige su área para enviarlas a sus aprobadores.</p>
-            }
-            @if (i.avisos.length) {
-              <ul class="list-disc space-y-0.5 pl-5 text-muted-foreground">
-                @for (aviso of i.avisos; track aviso) {
-                  <li>{{ aviso }}</li>
-                }
-              </ul>
-            }
-          </div>
-          <button hlmBtn variant="ghost" size="icon-sm" aria-label="Cerrar" (click)="importacion.set(null)"><ng-icon name="lucideX" /></button>
-        </div>
-      }
-
       @if (bandeja(); as b) {
-        <div class="grid grid-cols-2 gap-3" [class]="b.esTi ? 'xl:grid-cols-4' : 'lg:max-w-2xl'">
+        <div class="grid grid-cols-2 gap-3" [class]="b.esTi ? 'md:grid-cols-4' : 'sm:grid-cols-3 lg:max-w-3xl'">
           @for (t of tarjetas(); track t.clave) {
-            <a
-              [routerLink]="[]"
-              [queryParams]="{ vista: t.clave }"
-              class="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-xs transition"
-              [class]="b.vista === t.clave ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
-            >
-              <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="t.color"><ng-icon [name]="t.icono" size="20" /></span>
-              <div class="min-w-0">
-                @if (t.valor !== null) {
-                  <span class="block text-2xl leading-none font-bold tabular-nums">{{ t.valor }}</span>
-                }
-                <span class="block leading-tight font-medium" [class]="t.valor !== null ? 'mt-1 line-clamp-2 text-xs text-muted-foreground' : 'text-sm'">{{ t.titulo }}</span>
-              </div>
-            </a>
+            <div class="relative min-w-0">
+              <a
+                [routerLink]="[]"
+                [queryParams]="{ vista: t.clave }"
+                class="flex h-full w-full items-center gap-3 rounded-xl border bg-card p-4 shadow-xs transition"
+                [class]="b.vista === t.clave ? 'border-primary ring-2 ring-primary/15' : 'hover:border-primary/40 hover:shadow-sm'"
+                [attr.aria-current]="b.vista === t.clave ? 'page' : null"
+              >
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" [class]="t.color"><ng-icon [name]="t.icono" size="20" /></span>
+                <span class="min-w-0 pr-5">
+                  <span class="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                    <span class="text-2xl leading-none font-bold tabular-nums">{{ t.valor }}</span>
+                    <span class="mt-1 text-xs leading-tight font-medium sm:mt-0 sm:truncate sm:text-sm">{{ t.titulo }}</span>
+                  </span>
+                  @if (t.alerta) {
+                    <span class="mt-1 block truncate text-xs font-medium text-red-600 dark:text-red-400">{{ t.alerta }}</span>
+                  } @else {
+                    <span class="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{{ t.ayuda }}</span>
+                  }
+                </span>
+              </a>
+              <hlm-popover sideOffset="6" align="end" class="absolute top-1.5 right-1.5">
+                <button
+                  hlmPopoverTrigger
+                  type="button"
+                  class="grid size-6 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  [attr.aria-label]="'Qué es ' + t.titulo"
+                >
+                  <ng-icon name="lucideInfo" size="14" />
+                </button>
+                <hlm-popover-content class="w-64 p-3 text-sm" *hlmPopoverPortal="let ctx">
+                  <p class="font-semibold">{{ t.titulo }}</p>
+                  <p class="mt-1 text-muted-foreground">{{ t.explicacion }}</p>
+                </hlm-popover-content>
+              </hlm-popover>
+            </div>
           }
         </div>
       }
@@ -222,7 +279,7 @@ interface Tarjeta {
             } @empty {
               <tr hlmTr>
                 <td hlmTd [attr.colspan]="hayParaAprobar() ? 4 : 3" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
-                  {{ listado.cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
+                  {{ listado.cargando() ? 'Cargando...' : sinSolicitudes[bandeja()?.vista ?? 'todas'] }}
                 </td>
               </tr>
             }
@@ -287,23 +344,102 @@ export class Solicitudes {
   readonly listado: ListadoServidor<FilaSolicitud> = new ListadoServidor<FilaSolicitud>((busqueda, pagina, orden) => this.traer(busqueda, pagina, orden));
   readonly filas = this.listado.filas;
   readonly opcionesEstado = computed(() => this.bandeja()?.estados ?? []);
+  protected readonly sinSolicitudes = SIN_SOLICITUDES;
+
+  /** Una tarjeta por bandeja: las de todos y, para TI, una por cada paso de la atención */
   readonly tarjetas = computed<Tarjeta[]>(() => {
     const b = this.bandeja();
     if (!b) {
       return [];
     }
-    const tarjetas: Tarjeta[] = [
-      { clave: 'por_aprobar', titulo: 'Por aprobar', valor: b.resumen.porAprobar, icono: 'lucideClipboardCheck', color: 'text-amber-600 bg-amber-500/10' },
-      { clave: 'mias', titulo: 'Mis solicitudes', valor: b.resumen.miasActivas, icono: 'lucideFileText', color: 'text-sky-600 bg-sky-500/10' },
-    ];
-    if (b.esTi) {
-      tarjetas.push(
-        { clave: 'ti', titulo: 'Por atender', valor: b.resumen.tiSinTomar, icono: 'lucideClipboardList', color: 'text-indigo-600 bg-indigo-500/10' },
-        { clave: 'todas', titulo: 'Todas', valor: null, icono: 'lucideHand', color: 'text-slate-600 bg-slate-500/10' },
-      );
+    const r = b.resumen;
+    const teTocaAprobar: Tarjeta = {
+      clave: 'por_aprobar',
+      titulo: 'Te toca aprobar',
+      valor: r.porAprobar,
+      ayuda: 'Esperan tu decisión',
+      explicacion: 'Solicitudes en las que eres el primer filtro, el jefe o el gerente que debe aprobar ahora. Apruébalas o recházalas desde la lista.',
+      icono: 'lucideClipboardCheck',
+      color: 'text-amber-600 bg-amber-500/10',
+    };
+    const mias: Tarjeta = {
+      clave: 'mias',
+      titulo: 'Mis solicitudes',
+      valor: r.miasActivas,
+      ayuda: 'Las que pediste, en curso',
+      explicacion: 'Las solicitudes que pediste y aún no terminan: en aprobación, esperando a TI o en atención.',
+      icono: 'lucideFileText',
+      color: 'text-sky-600 bg-sky-500/10',
+    };
+    const completadas: Tarjeta = {
+      clave: 'completadas',
+      titulo: 'Completadas',
+      valor: r.completadas,
+      ayuda: b.esTi ? 'Este mes' : 'Las tuyas ya atendidas',
+      explicacion: b.esTi
+        ? 'Solicitudes que TI completó este mes: los accesos y equipos pedidos ya se entregaron.'
+        : 'Tus solicitudes que TI ya completó: los accesos y equipos pedidos ya están listos.',
+      icono: 'lucideCircleCheckBig',
+      color: 'text-emerald-600 bg-emerald-500/10',
+    };
+    if (!b.esTi) {
+      return [teTocaAprobar, mias, completadas];
     }
 
-    return tarjetas;
+    const atrasadas = r.esperanAtrasadas ?? 0;
+    const enAtencionMias = r.enAtencionMias ?? 0;
+    return [
+      teTocaAprobar,
+      {
+        clave: 'esperan',
+        titulo: 'Esperan aprobación',
+        valor: r.esperanAprobacion ?? 0,
+        ayuda: 'En el filtro, el jefe o el gerente',
+        alerta: atrasadas ? `${atrasadas} hace más de 2 días` : undefined,
+        explicacion:
+          'Todas las solicitudes que esperan a su primer filtro, jefe o gerente. En rojo, las que llevan 2 días de oficina o más: Nexus ya le recuerda al aprobador cada día.',
+        icono: 'lucideHourglass',
+        color: 'text-orange-600 bg-orange-500/10',
+      },
+      {
+        clave: 'sin_aprobador',
+        titulo: 'Sin aprobador',
+        valor: r.sinAprobador ?? 0,
+        ayuda: 'Elige su área para enviarlas',
+        explicacion: 'Solicitudes que llegaron sin quién las apruebe (por ejemplo, importadas de la lista de Microsoft). Ábrelas y elige su área: se envían a su primer filtro, jefe y gerente.',
+        icono: 'lucideTriangleAlert',
+        color: 'text-rose-600 bg-rose-500/10',
+      },
+      {
+        clave: 'ti',
+        titulo: 'Por atender',
+        valor: r.tiSinTomar ?? 0,
+        ayuda: 'Aprobadas, nadie las tomó',
+        explicacion: 'Solicitudes ya aprobadas que esperan a TI. Ábrelas y pulsa "Tomarla yo" o asígnalas a un técnico.',
+        icono: 'lucideClipboardList',
+        color: 'text-indigo-600 bg-indigo-500/10',
+      },
+      {
+        clave: 'en_atencion',
+        titulo: 'En atención',
+        valor: r.tiEnAtencion ?? 0,
+        ayuda: enAtencionMias ? (enAtencionMias === 1 ? '1 la atiendes tú' : `${enAtencionMias} las atiendes tú`) : 'Un técnico las está atendiendo',
+        explicacion: 'Solicitudes que un técnico tomó y está atendiendo. Se completan al marcar su última tarea.',
+        icono: 'lucideHand',
+        color: 'text-violet-600 bg-violet-500/10',
+      },
+      completadas,
+      mias,
+      {
+        clave: 'todas',
+        titulo: 'Todas',
+        valor: r.todas ?? 0,
+        ayuda: 'Cualquier estado',
+        explicacion: 'Todas las solicitudes, en cualquier estado. Usa el buscador y el filtro de estado para encontrar una.',
+        icono: 'lucideList',
+        color: 'text-slate-600 bg-slate-500/10',
+      },
+    ];
   });
 
   private pedidoActual = 0;
@@ -314,36 +450,6 @@ export class Solicitudes {
       this.vista();
       untracked(() => this.listado.cargar(1));
     });
-  }
-
-  /** Resultado de la última importación de la lista de Microsoft */
-  readonly importacion = signal<{ creadas: number; requierenAtencion: number; omitidas: number; avisos: string[]; mensaje: string } | null>(null);
-  readonly importando = signal(false);
-
-  /** Crea las solicitudes del CSV de la lista de Microsoft (las que ya están, por su número, no se repiten) */
-  async importar(evento: Event): Promise<void> {
-    const entrada = evento.target as HTMLInputElement;
-    const archivo = entrada.files?.[0];
-    entrada.value = '';
-    if (!archivo) {
-      return;
-    }
-    const envio = new FormData();
-    envio.append('archivo', archivo);
-    this.importando.set(true);
-    try {
-      const resultado = await this.http.post<{ creadas: number; requierenAtencion: number; omitidas: number; avisos: string[]; mensaje: string }>(
-        `${API_SOLICITUDES}/importar`,
-        envio,
-      );
-      this.importacion.set(resultado);
-      avisos.exito(resultado.mensaje);
-      await this.listado.cargar(1);
-    } catch (error) {
-      avisos.error(error);
-    } finally {
-      this.importando.set(false);
-    }
   }
 
   /** Alguna fila le toca aprobarla a quien mira: aparece la columna para aprobar o rechazar */

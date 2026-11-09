@@ -9,7 +9,8 @@ export interface Opcion {
 }
 
 export type EstadoSolicitud = 'requiere_atencion' | 'pend_filtro' | 'pend_jefe' | 'pend_gerencia' | 'aprobada' | 'en_atencion' | 'completada' | 'rechazada' | 'cancelada';
-export type Vista = 'mias' | 'por_aprobar' | 'ti' | 'todas';
+/** Las bandejas (VISTAS de SolicitudConsultas): las de TI son esperan, sin_aprobador, ti, en_atencion y todas */
+export type Vista = 'mias' | 'por_aprobar' | 'completadas' | 'esperan' | 'sin_aprobador' | 'ti' | 'en_atencion' | 'todas';
 export type Bloque = 'correo' | 'siga' | 'sap' | 'ia' | 'equipo';
 
 /** Una fila de la bandeja (Fila de SolicitudConsultas) */
@@ -51,7 +52,21 @@ export interface Bandeja {
   solicitudes: Pagina<FilaSolicitud>;
   vista: Vista;
   esTi: boolean;
-  resumen: { porAprobar: number; miasActivas: number; tiSinTomar: number | null; tiEnAtencion: number | null };
+  /** Contadores de las tarjetas; los de TI llegan null a los demás */
+  resumen: {
+    porAprobar: number;
+    miasActivas: number;
+    /** Las tuyas completadas; para TI, las completadas este mes */
+    completadas: number;
+    esperanAprobacion: number | null;
+    /** De las que esperan aprobación, las que llevan 2 días de oficina o más */
+    esperanAtrasadas: number | null;
+    sinAprobador: number | null;
+    tiSinTomar: number | null;
+    tiEnAtencion: number | null;
+    enAtencionMias: number | null;
+    todas: number | null;
+  };
   estados: Opcion[];
 }
 

@@ -162,6 +162,18 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Solicitudes con una tarjeta por bandeja: te toca aprobar, esperan aprobación (en rojo las de más de 2 días), sin aprobador, por atender, en atención, completadas, mis solicitudes y todas. Cada una explica qué cuenta con su ⓘ.',
+        icono: 'lucideLayoutGrid',
+        enlace: '/soporte/solicitudes',
+      },
+      {
+        texto: 'Carga inicial ordenada en pestañas: Inventario, Listas de Microsoft, Solicitudes (aquí está ahora "Importar lista") y Limpieza.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+      },
+      {
+        texto:
           'Mis equipos en el dashboard: cada equipo con la foto de su modelo y su nombre (Lenovo ThinkPad E15, Honor X5C Plus), el número de tu celular, si tiene acceso remoto y si su acta espera tu firma; desde ahí reportas un problema con ese equipo ya elegido.',
         icono: 'lucideLayoutDashboard',
         enlace: '/',

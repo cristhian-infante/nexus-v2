@@ -719,6 +719,44 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Visibilidad y bandeja ──────────────────────────────────────────────────
 
     @Test
+    void tiTieneUnaBandejaYUnContadorPorCadaPasoDeLaAtencion() throws Exception {
+        long atrasada = crear(solicitante, PARA_MI_CORREO);
+        bd.update("UPDATE solicitudes SET created_at = created_at - interval '10 days' WHERE id = ?", atrasada);
+        crear(solicitante, PARA_MI_CORREO);
+        long porAtender = aprobada(PARA_MI_CORREO);
+        long enAtencion = aprobada(PARA_MI_CORREO);
+        accion(ti, enAtencion, "tomar", "{}").andExpect(status().isOk());
+        long completada = aprobada(PARA_MI_CORREO);
+        accion(ti, completada, "tomar", "{}").andExpect(status().isOk());
+        accion(ti, completada, "completar", "{}").andExpect(status().isOk());
+        bd.update("INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, created_at) VALUES (900, ?, 'Importada', 'requiere_atencion', now())", idSolicitante);
+
+        mvc.perform(get(API).header("Authorization", ti))
+                .andExpect(jsonPath("$.vista").value("ti"))
+                .andExpect(jsonPath("$.solicitudes.total").value(1))
+                .andExpect(jsonPath("$.solicitudes.datos[0].id").value(porAtender))
+                .andExpect(jsonPath("$.resumen.esperanAprobacion").value(2))
+                .andExpect(jsonPath("$.resumen.esperanAtrasadas").value(1))
+                .andExpect(jsonPath("$.resumen.sinAprobador").value(1))
+                .andExpect(jsonPath("$.resumen.tiSinTomar").value(1))
+                .andExpect(jsonPath("$.resumen.tiEnAtencion").value(1))
+                .andExpect(jsonPath("$.resumen.enAtencionMias").value(1))
+                .andExpect(jsonPath("$.resumen.completadas").value(1))
+                .andExpect(jsonPath("$.resumen.todas").value(6));
+        for (var vista : Map.of("esperan", 2, "sin_aprobador", 1, "en_atencion", 1, "completadas", 1, "todas", 6).entrySet()) {
+            mvc.perform(get(API).param("vista", vista.getKey()).header("Authorization", ti))
+                    .andExpect(jsonPath("$.vista").value(vista.getKey()))
+                    .andExpect(jsonPath("$.solicitudes.total").value(vista.getValue()));
+        }
+
+        // Quien pidió: sus completadas, sin contadores de TI
+        mvc.perform(get(API).param("vista", "completadas").header("Authorization", solicitante))
+                .andExpect(jsonPath("$.solicitudes.total").value(1))
+                .andExpect(jsonPath("$.resumen.completadas").value(1))
+                .andExpect(jsonPath("$.resumen.esperanAprobacion").doesNotExist());
+    }
+
+    @Test
     void laBandejaDiceDesdeCuandoEsperaYSiLeTocaAprobarYElAvisoAbreLaAprobacion() throws Exception {
         long id = crear(solicitante, PARA_MI_CORREO);
         bd.update("UPDATE solicitudes SET created_at = created_at - interval '10 days' WHERE id = ?", id);
@@ -772,6 +810,7 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(get(API).param("vista", "todas").header("Authorization", extrano))
                 .andExpect(jsonPath("$.vista").value("mias"))
                 .andExpect(jsonPath("$.solicitudes.total").value(0));
+        mvc.perform(get(API).param("vista", "esperan").header("Authorization", extrano)).andExpect(jsonPath("$.vista").value("mias"));
 
         // Búsqueda por número (RQ-00001, rq1, 1), por persona y filtro de estados
         for (String texto : List.of("RQ-00001", "rq1", "1", "ana")) {

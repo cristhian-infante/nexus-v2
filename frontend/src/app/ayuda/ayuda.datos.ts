@@ -215,11 +215,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Importar las solicitudes de la lista de Microsoft (TI)',
         permiso: 'soporte.solicitudes.configurar',
-        enlace: '/soporte/solicitudes',
+        enlace: '/sistema/carga-inicial',
         pasos: [
           'Exporta la lista "Solicitudes" de Microsoft a CSV.',
-          'En Mesa de ayuda › Solicitudes pulsa "Importar lista" y elige el CSV: se crean con su número, su estado y sus vistos buenos (VB Administración es el primer filtro y VB Gerencia, el gerente). Las que ya están no se repiten.',
-          'Las que no tenían quién las apruebe quedan en "Requiere atención" (en Por atender): ábrelas, elige su área y pulsa "Enviar a aprobar".',
+          'En Sistema › Carga inicial abre la pestaña "Solicitudes", elige el CSV y pulsa "Importar": se crean con su número, su estado y sus vistos buenos (VB Administración es el primer filtro y VB Gerencia, el gerente). Las que ya están no se repiten.',
+          'Las que no tenían quién las apruebe quedan en la tarjeta "Sin aprobador" de Solicitudes: ábrelas, elige su área y pulsa "Enviar a aprobar".',
         ],
       },
       {

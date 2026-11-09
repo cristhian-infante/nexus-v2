@@ -75,7 +75,7 @@ public class SolicitudController {
     public record Cierre(String notas) {
     }
 
-    /** Bandeja: vista mias | por_aprobar | ti | todas; estado se repite para filtrar por varios. */
+    /** Bandeja: vista de {@link SolicitudConsultas#VISTAS}; estado se repite para filtrar por varios. */
     @GetMapping
     public Bandeja listar(@RequestParam(required = false) String vista, @RequestParam(required = false) String busqueda,
                           @RequestParam(required = false) List<String> estado, @RequestParam(defaultValue = "1") int pagina,

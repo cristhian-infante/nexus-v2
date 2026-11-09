@@ -195,7 +195,7 @@ export class Inicio implements OnInit {
       { texto: 'Tickets resueltos por confirmar', total: r.mios.ticketsPorConfirmar, ruta: '/soporte/tickets', parametros: { estado: 'resuelto' }, icono: 'lucideUserCheck' },
       { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' }, icono: 'lucideInbox' },
       { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' }, icono: 'lucideTriangleAlert', urgente: true },
-      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { estado: 'aprobada' }, icono: 'lucideHourglass' },
+      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { vista: 'ti' }, icono: 'lucideHourglass' },
       { texto: 'Informes de mantenimiento por firmar', total: r.mios.mantenimientosPorFirmar, ruta: '/inventario/mantenimientos/mios', icono: 'lucideWrench' },
       { texto: 'Mantenimientos atrasados', total: r.mantenimientos?.atrasados ?? 0, ruta: this.rutaDeMantenimientos(r), icono: 'lucideWrench', urgente: true },
       { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' }, icono: 'lucideCalendarX', urgente: true },

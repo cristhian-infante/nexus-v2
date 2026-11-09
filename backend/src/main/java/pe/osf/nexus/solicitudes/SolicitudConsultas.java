@@ -32,7 +32,17 @@ import tools.jackson.databind.json.JsonMapper;
 public class SolicitudConsultas {
 
     public static final int POR_PAGINA = 15;
-    public static final List<String> VISTAS = List.of("mias", "por_aprobar", "ti", "todas");
+    /**
+     * Las bandejas: mias, por_aprobar (te toca), completadas (las tuyas; para TI, las del mes) y, solo para TI, esperan (en
+     * aprobación), sin_aprobador (requieren atención), ti (aprobadas sin tomar), en_atencion y todas.
+     */
+    public static final List<String> VISTAS = List.of("mias", "por_aprobar", "completadas", "esperan", "sin_aprobador", "ti", "en_atencion", "todas");
+
+    /** Las bandejas que solo ve TI */
+    private static final List<String> VISTAS_TI = List.of("esperan", "sin_aprobador", "ti", "en_atencion", "todas");
+
+    /** Desde aquí la espera de una aprobación se marca como atrasada: 2 días de oficina */
+    public static final long MINUTOS_ESPERA_ATRASADA = 2 * HorarioLaboral.MINUTOS_POR_DIA;
 
     /** "RQ-00012", "rq12" o "12" */
     private static final Pattern NUMERO = Pattern.compile("^(?:rq-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
@@ -60,7 +70,15 @@ public class SolicitudConsultas {
     public record Tarea(long id, String bloque, String titulo, boolean hecha, String hechaPor, LocalDateTime hechaEn) {
     }
 
-    public record Resumen(long porAprobar, long miasActivas, Long tiSinTomar, Long tiEnAtencion) {
+    /**
+     * Los contadores de las tarjetas de la bandeja (los de TI, null para los demás).
+     *
+     * @param completadas       las tuyas completadas; para TI, todas las completadas este mes
+     * @param esperanAtrasadas  de las que esperan aprobación, cuántas llevan 2 días de oficina o más
+     * @param enAtencionMias    de las que están en atención, cuántas atiende quien mira
+     */
+    public record Resumen(long porAprobar, long miasActivas, long completadas, Long esperanAprobacion, Long esperanAtrasadas, Long sinAprobador,
+                          Long tiSinTomar, Long tiEnAtencion, Long enAtencionMias, Long todas) {
     }
 
     public record Bandeja(Pagina<Fila> solicitudes, String vista, boolean esTi, Resumen resumen, List<Opcion> estados) {
@@ -208,7 +226,7 @@ public class SolicitudConsultas {
         if (vista == null) {
             vista = esTi ? "ti" : contar("SELECT COUNT(*) FROM solicitudes s WHERE " + POR_APROBAR, parametros) > 0 ? "por_aprobar" : "mias";
         }
-        if ((vista.equals("ti") || vista.equals("todas")) && !esTi) {
+        if (VISTAS_TI.contains(vista) && !esTi) {
             vista = "mias";
         }
 
@@ -219,7 +237,12 @@ public class SolicitudConsultas {
         switch (vista) {
             case "mias" -> condiciones.add("s.solicitante_id = :usuario");
             case "por_aprobar" -> condiciones.add(POR_APROBAR);
-            case "ti" -> condiciones.add("s.estado IN ('requiere_atencion', 'aprobada', 'en_atencion')");
+            case "completadas" -> condiciones.add(esTi ? "s.estado = 'completada' AND s.completada_at >= date_trunc('month', now())"
+                    : "s.solicitante_id = :usuario AND s.estado = 'completada'");
+            case "esperan" -> condiciones.add("s.estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia')");
+            case "sin_aprobador" -> condiciones.add("s.estado = 'requiere_atencion'");
+            case "ti" -> condiciones.add("s.estado = 'aprobada'");
+            case "en_atencion" -> condiciones.add("s.estado = 'en_atencion'");
             default -> {
             }
         }
@@ -253,14 +276,33 @@ public class SolicitudConsultas {
                 + " ORDER BY " + Orden.sql(orden, ORDEN, "s.created_at DESC NULLS LAST, s.id DESC") + " LIMIT :limite OFFSET :desde",
                 parametros, (r, n) -> fila(r, actor.id()));
 
-        var soloUsuario = new MapSqlParameterSource("usuario", actor.id());
-        var resumen = new Resumen(
-                contar("SELECT COUNT(*) FROM solicitudes s WHERE " + POR_APROBAR, soloUsuario),
-                contar("SELECT COUNT(*) FROM solicitudes s WHERE s.solicitante_id = :usuario AND s.estado NOT IN ('completada', 'rechazada', 'cancelada')", soloUsuario),
-                esTi ? contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", soloUsuario) : null,
-                esTi ? contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", soloUsuario) : null);
+        return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), vista, esTi, resumen(actor.id(), esTi), EstadoSolicitud.opciones());
+    }
 
-        return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), vista, esTi, resumen, EstadoSolicitud.opciones());
+    /** Los contadores de las tarjetas: los de todos y, para TI, los de cada bandeja de la atención. */
+    private Resumen resumen(long usuario, boolean esTi) {
+        var soloUsuario = new MapSqlParameterSource("usuario", usuario);
+        long porAprobar = contar("SELECT COUNT(*) FROM solicitudes s WHERE " + POR_APROBAR, soloUsuario);
+        long miasActivas = contar("SELECT COUNT(*) FROM solicitudes s WHERE s.solicitante_id = :usuario AND s.estado NOT IN ('completada', 'rechazada', 'cancelada')",
+                soloUsuario);
+        long completadas = contar(esTi ? "SELECT COUNT(*) FROM solicitudes WHERE estado = 'completada' AND completada_at >= date_trunc('month', now())"
+                : "SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado = 'completada'", soloUsuario);
+        if (!esTi) {
+            return new Resumen(porAprobar, miasActivas, completadas, null, null, null, null, null, null, null);
+        }
+
+        // Las atrasadas se cuentan en horas de oficina: por eso se calcula aquí y no en SQL
+        LocalDateTime ahora = LocalDateTime.now().withNano(0);
+        List<LocalDateTime> esperando = bd.query("SELECT " + ESPERA_DESDE + " FROM solicitudes s WHERE s.estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia')",
+                (r, n) -> fecha(r.getTimestamp(1)));
+        long atrasadas = esperando.stream().filter(desde -> desde != null && HorarioLaboral.minutosEntre(desde, ahora) >= MINUTOS_ESPERA_ATRASADA).count();
+
+        return new Resumen(porAprobar, miasActivas, completadas, (long) esperando.size(), atrasadas,
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'requiere_atencion'", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion' AND atendido_por = :usuario", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes", soloUsuario));
     }
 
     // ── Detalle ────────────────────────────────────────────────────────────────
