@@ -229,42 +229,42 @@ interface Tarjeta {
           </tbody>
         </table>
       </div>
-      <!-- Aprobar o rechazar sin abrir la solicitud -->
-      <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="cerrarDialogo()">
-        <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
-          @if (dialogo(); as d) {
-            <form class="space-y-4" (ngSubmit)="confirmar()">
-              <hlm-dialog-header>
-                <h3 hlmDialogTitle>{{ d.accion === 'aprobar' ? 'Aprobar' : 'Rechazar' }} {{ d.fila.codigo }}</h3>
-                <p hlmDialogDescription>
-                  {{ d.fila.resumen }} para {{ d.fila.personaNombre }}.
-                  {{ d.accion === 'aprobar' ? siguientePaso(d.fila) : 'Quien la pidió verá el motivo: dile qué corregir o por qué no procede.' }}
-                </p>
-              </hlm-dialog-header>
-              <div class="grid gap-1.5">
-                <label hlmLabel for="texto-bandeja">{{ d.accion === 'aprobar' ? 'Comentario (opcional)' : 'Motivo' }}</label>
-                <textarea hlmTextarea id="texto-bandeja" name="texto" class="w-full" rows="3" maxlength="1000" [disabled]="ocupado()" [(ngModel)]="texto"></textarea>
-                @if (errorDialogo()) {
-                  <p class="text-sm text-destructive">{{ errorDialogo() }}</p>
-                }
-              </div>
-              <hlm-dialog-footer>
-                <button hlmBtn type="button" variant="outline" [disabled]="ocupado()" (click)="cerrarDialogo()">Volver</button>
-                @if (d.accion === 'aprobar') {
-                  <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="ocupado()">{{ ocupado() ? 'Guardando...' : 'Aprobar' }}</button>
-                } @else {
-                  <button hlmBtn type="submit" variant="destructive" [disabled]="ocupado() || texto.trim().length < 5">{{ ocupado() ? 'Guardando...' : 'Rechazar solicitud' }}</button>
-                }
-              </hlm-dialog-footer>
-            </form>
-          }
-        </hlm-dialog-content>
-      </hlm-dialog>
-
       @if (bandeja()) {
         <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
       }
     </div>
+
+    <!-- Aprobar o rechazar sin abrir la solicitud -->
+    <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="cerrarDialogo()">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        @if (dialogo(); as d) {
+          <form class="space-y-4" (ngSubmit)="confirmar()">
+            <hlm-dialog-header>
+              <h3 hlmDialogTitle>{{ d.accion === 'aprobar' ? 'Aprobar' : 'Rechazar' }} {{ d.fila.codigo }}</h3>
+              <p hlmDialogDescription>
+                {{ d.fila.resumen }} para {{ d.fila.personaNombre }}.
+                {{ d.accion === 'aprobar' ? siguientePaso(d.fila) : 'Quien la pidió verá el motivo: dile qué corregir o por qué no procede.' }}
+              </p>
+            </hlm-dialog-header>
+            <div class="grid gap-1.5">
+              <label hlmLabel for="texto-bandeja">{{ d.accion === 'aprobar' ? 'Comentario (opcional)' : 'Motivo' }}</label>
+              <textarea hlmTextarea id="texto-bandeja" name="texto" class="w-full" rows="3" maxlength="1000" [disabled]="ocupado()" [(ngModel)]="texto"></textarea>
+              @if (errorDialogo()) {
+                <p class="text-sm text-destructive">{{ errorDialogo() }}</p>
+              }
+            </div>
+            <hlm-dialog-footer>
+              <button hlmBtn type="button" variant="outline" [disabled]="ocupado()" (click)="cerrarDialogo()">Volver</button>
+              @if (d.accion === 'aprobar') {
+                <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="ocupado()">{{ ocupado() ? 'Guardando...' : 'Aprobar' }}</button>
+              } @else {
+                <button hlmBtn type="submit" variant="destructive" [disabled]="ocupado() || texto.trim().length < 5">{{ ocupado() ? 'Guardando...' : 'Rechazar solicitud' }}</button>
+              }
+            </hlm-dialog-footer>
+          </form>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class Solicitudes {

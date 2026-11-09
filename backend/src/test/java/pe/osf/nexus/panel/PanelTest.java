@@ -52,6 +52,44 @@ class PanelTest extends PruebaIntegracion {
     }
 
     @Test
+    void misEquiposTraeLoQueSirveParaReconocerlos() throws Exception {
+        long fabricante = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        long modelo = bd.queryForObject("INSERT INTO modelos (nombre, fabricante_id, tipo_activo_id, ruta_imagen) VALUES ('ThinkPad E15', ?, (SELECT id FROM tipo_activos WHERE abreviatura = 'LAP'), 'modelos/e15.png') RETURNING id",
+                Long.class, fabricante);
+        bd.update("UPDATE equipos SET modelo_id = ?, nombre_pc = 'PC-ANA', accesos_remotos = '[{\"herramienta\":\"Rustdesk\",\"codigo\":\"123\"}]' WHERE id = ?",
+                modelo, laptop);
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+        bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion, created_at) VALUES (?, 'ENTREGA', 'AE-1', 1, 'PENDIENTE', now())",
+                asignacion);
+        long celular = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, tipo_activo_id, accesos_remotos)
+                VALUES ('OSFTLF0001', 'ASIGNADO', (SELECT id FROM tipo_activos WHERE abreviatura = 'LAP'), '[{"herramienta":"Anydesk","codigo":" "}]') RETURNING id
+                """, Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now() - interval '1 day')", celular, ana);
+        long operador = bd.queryForObject("INSERT INTO operadores (nombre) VALUES ('Claro') RETURNING id", Long.class);
+        long plan = bd.queryForObject("INSERT INTO planes_linea (nombre, operador_id, cargo_fijo) VALUES ('Plan 1', ?, 50) RETURNING id", Long.class, operador);
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OSF') RETURNING id", Long.class);
+        bd.update("INSERT INTO lineas (numero, plan_id, empresa_id, equipo_id) VALUES ('987654321', ?, ?, ?)", plan, empresa, celular);
+
+        mvc.perform(get("/api/panel").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.misEquipos[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.misEquipos[0].fabricante").value("Lenovo"))
+                .andExpect(jsonPath("$.misEquipos[0].abreviaturaTipo").value("LAP"))
+                .andExpect(jsonPath("$.misEquipos[0].categoria").value("COMPUTO"))
+                .andExpect(jsonPath("$.misEquipos[0].nombrePc").value("PC-ANA"))
+                .andExpect(jsonPath("$.misEquipos[0].imagen").value(org.hamcrest.Matchers.startsWith("/api/inventario/modelos/" + modelo + "/imagen?v=")))
+                .andExpect(jsonPath("$.misEquipos[0].accesoRemoto").value(true))
+                .andExpect(jsonPath("$.misEquipos[0].actaPendiente").value(true))
+                .andExpect(jsonPath("$.misEquipos[0].actaId").isNumber())
+                // Sin foto, con un acceso vacío (no cuenta) y con su línea
+                .andExpect(jsonPath("$.misEquipos[1].imagen").isEmpty())
+                .andExpect(jsonPath("$.misEquipos[1].accesoRemoto").value(false))
+                .andExpect(jsonPath("$.misEquipos[1].lineaNumero").value("987654321"))
+                .andExpect(jsonPath("$.misEquipos[1].lineaOperador").value("Claro"))
+                .andExpect(jsonPath("$.misEquipos[1].actaId").isEmpty());
+    }
+
+    @Test
     void elEmpleadoSoloAbreLosEquiposQueTuvoAsignados() throws Exception {
         mvc.perform(get("/api/panel/equipos/OSFLAP0001").header("Authorization", tokenAna))
                 .andExpect(status().isOk())

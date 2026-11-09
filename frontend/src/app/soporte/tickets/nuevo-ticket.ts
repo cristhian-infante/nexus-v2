@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -34,6 +34,9 @@ const CONSEJOS = [
   templateUrl: './nuevo-ticket.html',
 })
 export class NuevoTicket implements OnInit {
+  /** ?equipo=OSFLAP0001 desde "Tiene un problema" de Mis equipos: ese equipo ya elegido */
+  readonly equipo = input<string>();
+
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
 
@@ -65,6 +68,7 @@ export class NuevoTicket implements OnInit {
       const opciones = await this.http.get<FormularioTicket>(`${API_TICKETS}/formulario`);
       this.opciones.set(opciones);
       this.sedeId = opciones.sedeUsuario;
+      this.equipoId = opciones.misEquipos.find((e) => e.etiqueta === this.equipo())?.id ?? null;
     } catch (error) {
       avisos.error(error);
     }

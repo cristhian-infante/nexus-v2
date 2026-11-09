@@ -196,6 +196,30 @@
       </div>
     </form>
 
+    <!-- Guía lateral -->
+    <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+      <div class="rounded-xl border bg-card p-5 shadow-xs">
+        <h2 class="text-sm font-semibold">¿Qué pasa después?</h2>
+        <ol class="mt-3 space-y-3">
+          @for (paso of pasos; track paso; let i = $index) {
+            <li class="flex gap-3 text-sm">
+              <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{{ i + 1 }}</span>
+              <span class="text-muted-foreground">{{ paso }}</span>
+            </li>
+          }
+        </ol>
+      </div>
+      <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/20">
+        <h2 class="flex items-center gap-2 text-sm font-semibold"><ng-icon name="lucideLightbulb" size="16" class="text-amber-500" /> Para un buen reporte</h2>
+        <ul class="mt-3 space-y-2">
+          @for (consejo of consejos; track consejo) {
+            <li class="flex gap-2 text-sm text-muted-foreground"><span class="mt-2 size-1 shrink-0 rounded-full bg-amber-500"></span>{{ consejo }}</li>
+          }
+        </ul>
+      </div>
+    </aside>
+  </div>
+
     <!-- Antes de enviar: confirmar o completar el acceso remoto para que TI pueda conectarse -->
     <hlm-dialog [state]="remoto() ? 'open' : 'closed'" (closed)="cerrarRemoto()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
@@ -279,28 +303,4 @@
         }
       </hlm-dialog-content>
     </hlm-dialog>
-
-    <!-- Guía lateral -->
-    <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
-      <div class="rounded-xl border bg-card p-5 shadow-xs">
-        <h2 class="text-sm font-semibold">¿Qué pasa después?</h2>
-        <ol class="mt-3 space-y-3">
-          @for (paso of pasos; track paso; let i = $index) {
-            <li class="flex gap-3 text-sm">
-              <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{{ i + 1 }}</span>
-              <span class="text-muted-foreground">{{ paso }}</span>
-            </li>
-          }
-        </ol>
-      </div>
-      <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/20">
-        <h2 class="flex items-center gap-2 text-sm font-semibold"><ng-icon name="lucideLightbulb" size="16" class="text-amber-500" /> Para un buen reporte</h2>
-        <ul class="mt-3 space-y-2">
-          @for (consejo of consejos; track consejo) {
-            <li class="flex gap-2 text-sm text-muted-foreground"><span class="mt-2 size-1 shrink-0 rounded-full bg-amber-500"></span>{{ consejo }}</li>
-          }
-        </ul>
-      </div>
-    </aside>
-  </div>
 </div>

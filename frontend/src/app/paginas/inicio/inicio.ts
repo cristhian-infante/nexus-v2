@@ -29,7 +29,7 @@ import { ESTADOS, EstadoEquipo, ORDEN_ESTADOS } from '../../inventario/equipos/e
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
-import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { MiEquipo, MisEquipos } from './mis-equipos';
 
 interface TicketResumido {
   id: number;
@@ -56,7 +56,7 @@ interface Resumen {
     activos: number;
     estados: { estado: EstadoEquipo; total: number; porcentaje: number; porTipo: { tipo: string; total: number }[] }[];
   } | null;
-  misEquipos: { asignacionId: number; etiqueta: string; tipo: string | null; fabricante: string | null; modelo: string | null; numeroSerie: string | null; desde: string }[];
+  misEquipos: MiEquipo[];
   acciones: { crearTicket: boolean; crearSolicitud: boolean };
   mios: {
     ticketsActivos: number;
@@ -128,7 +128,7 @@ interface Pendiente {
  */
 @Component({
   selector: 'nx-inicio',
-  imports: [SelectorBuscable, RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion],
+  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion, MisEquipos],
   providers: [
     provideIcons({
       lucideArrowUpRight,
@@ -159,15 +159,9 @@ export class Inicio implements OnInit {
   protected readonly estados = ESTADOS;
 
   readonly resumen = signal<Resumen | null>(null);
-  readonly filtroTipo = signal('');
   readonly estadoElegido = signal<EstadoEquipo | null>(null);
   readonly equiposDelEstado = new ListadoServidor<EquipoDeEstado>((buscar, pagina) =>
     this.http.get<Pagina<EquipoDeEstado>>('/api/panel/equipos-por-estado', { estado: this.estadoElegido(), buscar, pagina }),
-  );
-
-  readonly tiposDeMisEquipos = computed(() => [...new Set((this.resumen()?.misEquipos ?? []).map((e) => e.tipo ?? 'Sin tipo'))]);
-  readonly misEquiposFiltrados = computed(() =>
-    (this.resumen()?.misEquipos ?? []).filter((e) => !this.filtroTipo() || (e.tipo ?? 'Sin tipo') === this.filtroTipo()),
   );
 
   /** Primer nombre para el saludo */

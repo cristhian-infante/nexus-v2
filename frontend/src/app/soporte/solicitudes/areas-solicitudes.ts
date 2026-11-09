@@ -183,9 +183,9 @@ export class ElegirUsuario {
           </a>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
           <p class="text-muted-foreground">
-            Primero aprueba el jefe y luego el gerente. Si el área no tiene jefe, va directo al
-            gerente. Las áreas, su jefe y su gerente salen de RR.HH. (y de Microsoft cuando RR.HH.
-            no los tiene).
+            Aprueba el primer filtro (si el área lo tiene), luego el jefe y al final el gerente. Si
+            el área no tiene jefe, va directo al gerente. Las áreas, su jefe y su gerente salen de
+            RR.HH. (y de Microsoft cuando RR.HH. no los tiene).
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">

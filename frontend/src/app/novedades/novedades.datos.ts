@@ -162,6 +162,13 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Mis equipos en el dashboard: cada equipo con la foto de su modelo y su nombre (Lenovo ThinkPad E15, Honor X5C Plus), el número de tu celular, si tiene acceso remoto y si su acta espera tu firma; desde ahí reportas un problema con ese equipo ya elegido.',
+        icono: 'lucideLayoutDashboard',
+        enlace: '/',
+        destacado: true,
+      },
+      {
+        texto:
           'La bandeja de solicitudes es más clara: dice qué se pide y para quién, una línea con los pasos (Filtro, Jefe, Gerencia, TI) marca en cuál va, a quién espera y desde hace cuánto (en rojo desde 2 días).',
         icono: 'lucideLayoutGrid',
         enlace: '/soporte/solicitudes',

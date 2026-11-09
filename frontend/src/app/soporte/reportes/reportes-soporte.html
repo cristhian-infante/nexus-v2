@@ -172,7 +172,7 @@
                   <span class="flex items-center gap-2">
                     <span
                       class="h-3.5 rounded-r-[4px]"
-                      [class]="p.horasPromedio === pasoMasLento() ? 'bg-amber-500' : 'bg-[var(--serie-1)]'"
+                      [class]="p.horasPromedio === pasoMasLento() ? 'bg-amber-500' : 'bg-[#2a78d6] dark:bg-[#3987e5]'"
                       [style.width.%]="anchoPaso(p.horasPromedio)"
                     ></span>
                     <span class="shrink-0 text-xs font-medium tabular-nums">{{ horasDeOficina(p.horasPromedio) }}</span>
@@ -206,7 +206,7 @@
                   <td hlmTd class="text-right tabular-nums">
                     @if (a.pendientes) {
                       <span [class]="(a.diasMasAntigua ?? 0) >= 2 ? 'font-semibold text-red-600 dark:text-red-400' : ''">{{ a.pendientes }}</span>
-                      <span class="block text-[11px] text-muted-foreground">la más antigua: {{ a.diasMasAntigua === 1 ? '1 día' : a.diasMasAntigua + ' días' }}</span>
+                      <span class="block text-[11px] text-muted-foreground">{{ !a.diasMasAntigua ? 'la más antigua es de hoy' : 'la más antigua: ' + (a.diasMasAntigua === 1 ? '1 día' : a.diasMasAntigua + ' días') }}</span>
                     } @else {
                       <span class="text-muted-foreground">0</span>
                     }

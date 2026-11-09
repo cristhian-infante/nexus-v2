@@ -56,8 +56,20 @@ public class Panel {
     public record SolicitudResumida(long id, String codigo, String persona, String estado, String estadoEtiqueta, LocalDateTime creadaAt) {
     }
 
+    /**
+     * Un equipo a cargo de quien mira el dashboard, con lo que le sirve para reconocerlo.
+     *
+     * @param abreviaturaTipo LAP, PC, TLF, TBL, IMP… (para el ícono cuando el modelo no tiene foto)
+     * @param categoria       COMPUTO, MOVIL, CONECTIVIDAD o PERIFERICO
+     * @param imagen          la foto de su modelo (null si no tiene)
+     * @param accesoRemoto    tiene al menos un acceso remoto guardado (AnyDesk, RustDesk…)
+     * @param linea           el número de la línea del equipo y su operador ("987654321 · Claro"), si tiene
+     * @param actaId          el acta de entrega vigente de la asignación
+     * @param actaPendiente   esa acta espera su firma
+     */
     public record MiEquipo(long asignacionId, String etiqueta, String tipo, Long tipoActivoId, String fabricante, String modelo,
-                           String numeroSerie, LocalDateTime desde) {
+                           String numeroSerie, LocalDateTime desde, String abreviaturaTipo, String categoria, String nombrePc, String imagen,
+                           boolean accesoRemoto, String lineaNumero, String lineaOperador, Long actaId, boolean actaPendiente) {
     }
 
     public record EquipoDeEstado(long id, String etiqueta, String tipo, String fabricante, String modelo, String numeroSerie, String nombrePc,
@@ -116,15 +128,29 @@ public class Panel {
 
         return bd.query("""
                 SELECT a.id, e.etiqueta, t.nombre AS tipo, e.tipo_activo_id, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie,
-                       a.fecha_asignacion
+                       a.fecha_asignacion, t.abreviatura, t.categoria, e.nombre_pc,
+                       CASE WHEN m.ruta_imagen IS NOT NULL
+                            THEN '/api/inventario/modelos/' || m.id || '/imagen?v=' || COALESCE(EXTRACT(EPOCH FROM m.updated_at)::bigint, 0) END AS imagen,
+                       EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN json_typeof(e.accesos_remotos) = 'array' THEN e.accesos_remotos ELSE '[]'::json END) x
+                                WHERE NULLIF(TRIM(x->>'codigo'), '') IS NOT NULL) AS acceso_remoto,
+                       li.numero AS linea_numero, li.operador AS linea_operador, ac.id AS acta_id, ac.estado_aprobacion = 'PENDIENTE' AS acta_pendiente
                   FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
-                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                  LEFT JOIN LATERAL (SELECT l.numero, o.nombre AS operador FROM lineas l JOIN planes_linea pl ON pl.id = l.plan_id
+                                       JOIN operadores o ON o.id = pl.operador_id
+                                      WHERE l.equipo_id = e.id AND l.deleted_at IS NULL ORDER BY l.id LIMIT 1) li ON true
+                  LEFT JOIN LATERAL (SELECT x.id, x.estado_aprobacion FROM actas x
+                                      WHERE x.asignacion_id = a.id AND x.tipo_documento = 'ENTREGA' AND x.deleted_at IS NULL
+                                        AND x.estado_aprobacion IN ('PENDIENTE', 'APROBADO')
+                                      ORDER BY x.id DESC LIMIT 1) ac ON true
                  WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL AND e.deleted_at IS NULL
                  ORDER BY a.fecha_asignacion DESC
                 """, new MapSqlParameterSource("persona", lector.personaId()), (r, n) -> new MiEquipo(r.getLong(1), r.getString(2), r.getString(3),
-                r.getObject(4, Long.class), r.getString(5), r.getString(6), r.getString(7), fecha(r.getTimestamp(8))));
+                r.getObject(4, Long.class), r.getString(5), r.getString(6), r.getString(7), fecha(r.getTimestamp(8)), r.getString("abreviatura"),
+                r.getString("categoria"), r.getString("nombre_pc"), r.getString("imagen"), r.getBoolean("acceso_remoto"), r.getString("linea_numero"),
+                r.getString("linea_operador"), r.getObject("acta_id", Long.class), r.getBoolean("acta_pendiente")));
     }
 
     private Map<String, Object> mios(Lector lector) {
