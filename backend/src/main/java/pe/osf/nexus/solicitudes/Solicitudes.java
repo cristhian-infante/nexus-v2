@@ -1,6 +1,8 @@
 package pe.osf.nexus.solicitudes;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.HorarioLaboral;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.solicitudes.SolicitudAvisos.Contexto;
@@ -333,6 +336,7 @@ public class Solicitudes {
                  WHERE id = ?
                 """, tecnico, id);
         registrar(id, actor.id(), "en_atencion", tecnico == actor.id() ? null : "Asignada a " + nombreTecnico);
+        crearTareas(id);
 
         var contexto = contexto(s, null);
         avisos.enAtencion(contexto, actor, tecnico, nombreTecnico);
@@ -353,15 +357,69 @@ public class Solicitudes {
             throw new AccessDeniedException("La está atendiendo otro técnico.");
         }
 
-        // Si pidió equipos, la solicitud tiene que decir con cuáles se atendió
+        exigirEquiposEntregados(id);
+        // Completarla a mano da por hechas las tareas que falten
+        bd.update("UPDATE solicitud_tareas SET hecha_por = ?, hecha_at = date_trunc('second', now()) WHERE solicitud_id = ? AND hecha_at IS NULL",
+                actor.id(), id);
+
+        cerrar(s, vacioANulo(notas), actor);
+    }
+
+    /**
+     * El técnico marca (o desmarca) una tarea de la atención. La de equipos pide antes registrar qué se entregó. Cuando
+     * quedan todas hechas, la solicitud se completa sola y se avisa a quien la pidió.
+     *
+     * @return true si con esta tarea se completó la solicitud
+     */
+    @Transactional
+    public boolean marcarTarea(long id, long tareaId, boolean hecha, Actor actor) {
+        Actual s = bloquear(id);
+        if (!actor.atender() || s.estado() != EstadoSolicitud.EN_ATENCION) {
+            throw new AccessDeniedException("Las tareas se marcan mientras la solicitud está en atención.");
+        }
+        if (s.atendidoPor() != null && s.atendidoPor() != actor.id()) {
+            throw new AccessDeniedException("La está atendiendo otro técnico.");
+        }
+        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, titulo, hecha_at FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
+                tareaId, id));
+        if (tarea == null) {
+            throw new NoEncontrado("La tarea no existe.");
+        }
+        if (hecha == (tarea.get("hecha_at") != null)) {
+            return false;
+        }
+        if (hecha && "equipo".equals(tarea.get("bloque"))) {
+            exigirEquiposEntregados(id);
+        }
+
+        bd.update("UPDATE solicitud_tareas SET hecha_por = ?, hecha_at = CASE WHEN ? THEN date_trunc('second', now()) END WHERE id = ?",
+                hecha ? actor.id() : null, hecha, tareaId);
+        registrar(id, actor.id(), hecha ? "tarea_hecha" : "tarea_pendiente", (String) tarea.get("titulo"));
+
+        boolean faltan = Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NULL)",
+                Boolean.class, id));
+        if (!hecha || faltan) {
+            return false;
+        }
+        List<String> hechas = bd.queryForList("SELECT titulo FROM solicitud_tareas WHERE solicitud_id = ? ORDER BY orden", String.class, id);
+        cerrar(s, "Se hizo todo lo pedido: " + String.join("; ", hechas) + ".", actor);
+
+        return true;
+    }
+
+    /** Si pidió equipos, la solicitud tiene que decir con cuáles se atendió. */
+    private void exigirEquiposEntregados(long id) {
         boolean conAsignaciones = Boolean.TRUE.equals(bd.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM asignaciones WHERE solicitud_id = ? AND deleted_at IS NULL)", Boolean.class, id));
         if (consultas.pideEquiposFisicos(id) && !conAsignaciones) {
             throw new ErrorDeValidacion("equipos",
-                    "Registra qué equipos se entregaron antes de completar: asígnalos desde Inventario o vincula una asignación de la persona.");
+                    "Registra qué equipos se entregaron antes de completar: asígnalos desde la solicitud o vincula una asignación de la persona.");
         }
+    }
 
-        String texto = vacioANulo(notas);
+    /** La da por atendida (a mano o al marcar la última tarea) y avisa a quien la pidió. */
+    private void cerrar(Actual s, String texto, Actor actor) {
+        long id = s.id();
         bd.update("""
                 UPDATE solicitudes SET estado = 'completada', atendido_por = COALESCE(atendido_por, ?),
                        en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())), completada_at = date_trunc('second', now()),
@@ -371,6 +429,86 @@ public class Solicitudes {
         registrar(id, actor.id(), "completada", texto);
 
         avisos.completada(contexto(s, null), actor);
+    }
+
+    /**
+     * Una tarea por cada cosa pedida, al pasar a atención (si ya tiene su lista, no se repite). Los títulos dicen qué
+     * hacer: "Crear la cuenta de correo (Nueva)", "Dar los accesos de SIGA (3 módulos)"...
+     */
+    private void crearTareas(long id) {
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM solicitud_tareas WHERE solicitud_id = ?)", Boolean.class, id))) {
+            return;
+        }
+        var b = consultas.bloques(id);
+        var tareas = new LinkedHashMap<String, String>();
+        if (b.correo() != null) {
+            tareas.put("correo", "Crear la cuenta de correo (" + b.correo().tipo()
+                    + (b.correo().licencias().isEmpty() ? "" : "; licencias: " + String.join(", ", b.correo().licencias())) + ")");
+        }
+        if (b.siga() != null) {
+            int modulos = b.siga().accesos().size();
+            tareas.put("siga", "Dar los accesos de SIGA (" + modulos + (modulos == 1 ? " módulo" : " módulos")
+                    + (b.siga().empresas().isEmpty() ? "" : " en " + String.join(", ", b.siga().empresas())) + ")");
+        }
+        if (b.sap() != null) {
+            tareas.put("sap", "Dar el acceso a SAP (" + b.sap().modo()
+                    + (b.sap().empresas().isEmpty() ? "" : " en " + String.join(", ", b.sap().empresas())) + ")");
+        }
+        if (b.ia() != null) {
+            tareas.put("ia", b.ia().items().isEmpty() ? "Activar las herramientas de IA" : "Activar " + String.join(", ", b.ia().items()));
+        }
+        if (b.equipo() != null) {
+            tareas.put("equipo", b.equipo().items().isEmpty() ? "Entregar los equipos" : "Entregar " + String.join(", ", b.equipo().items()));
+        }
+        int orden = 0;
+        for (var tarea : tareas.entrySet()) {
+            String titulo = tarea.getValue().length() > 200 ? tarea.getValue().substring(0, 197) + "..." : tarea.getValue();
+            bd.update("INSERT INTO solicitud_tareas (solicitud_id, bloque, titulo, orden) VALUES (?, ?, ?, ?)", id, tarea.getKey(), titulo, ++orden);
+        }
+    }
+
+    // ── Recordatorios ─────────────────────────────────────────────────────────
+
+    /** Recordatorios al aprobador que no responde; con el último también se avisa a TI. */
+    public static final int RECORDATORIOS_APROBACION = 3;
+
+    /**
+     * Le recuerda al aprobador de turno que la solicitud espera su decisión: cada día de oficina (10 horas, ver
+     * {@link HorarioLaboral}) y hasta {@value #RECORDATORIOS_APROBACION} veces por paso. Con el último se avisa también a
+     * TI, para que hable con él o la redirija.
+     *
+     * @return true si se envió un recordatorio
+     */
+    @Transactional
+    public boolean recordarAprobacion(long id) {
+        Actual s = bloquear(id);
+        if (!s.estado().esperaAprobacion()) {
+            return false;
+        }
+        var fila = bd.queryForMap("SELECT " + SolicitudConsultas.ESPERA_DESDE + " AS desde, s.recordatorio_aprobacion_at, s.recordatorios_aprobacion"
+                + " FROM solicitudes s WHERE s.id = ?", id);
+        LocalDateTime esperaDesde = ((Timestamp) fila.get("desde")).toLocalDateTime();
+        LocalDateTime ultimo = fila.get("recordatorio_aprobacion_at") == null ? null : ((Timestamp) fila.get("recordatorio_aprobacion_at")).toLocalDateTime();
+        boolean esperaNueva = ultimo == null || ultimo.isBefore(esperaDesde);
+        int enviados = esperaNueva ? 0 : ((Number) fila.get("recordatorios_aprobacion")).intValue();
+        LocalDateTime ahora = LocalDateTime.now().withNano(0);
+        if (enviados >= RECORDATORIOS_APROBACION
+                || HorarioLaboral.minutosEntre(esperaNueva ? esperaDesde : ultimo, ahora) < HorarioLaboral.MINUTOS_POR_DIA) {
+            return false;
+        }
+
+        int numero = enviados + 1;
+        boolean ultimoRecordatorio = numero == RECORDATORIOS_APROBACION;
+        Long aprobador = SolicitudConsultas.aprobadorActual(s.estado(), s.filtroId(), s.jefeId(), s.gerenteId());
+        String nombre = aprobador == null ? "el aprobador" : bd.queryForObject("SELECT name FROM users WHERE id = ?", String.class, aprobador);
+        bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = ?, recordatorios_aprobacion = ? WHERE id = ?", ahora, numero, id);
+        registrar(id, null, "recordatorio", "Se le recordó a " + nombre + " que tiene pendiente aprobarla (" + numero + " de "
+                + RECORDATORIOS_APROBACION + ")" + (ultimoRecordatorio ? ". También se avisó a TI." : "."));
+
+        long dias = Math.max(1, HorarioLaboral.minutosEntre(esperaDesde, ahora) / HorarioLaboral.MINUTOS_POR_DIA);
+        avisos.recordatorio(contexto(s, null), s.estado(), dias, ultimoRecordatorio, nombre);
+
+        return true;
     }
 
     /**

@@ -11,6 +11,9 @@ import {
   lucideCheck,
   lucideCircleCheckBig,
   lucideClipboardCheck,
+  lucidePackagePlus,
+  lucideSquare,
+  lucideSquareCheck,
   lucideDatabase,
   lucideFileText,
   lucideHand,
@@ -28,7 +31,8 @@ import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { EstadoSolicitudInsignia } from './estado-solicitud';
-import { ACCIONES_HISTORIAL, API_SOLICITUDES, BLOQUES, Bloque, DetalleSolicitud, LISTA_BLOQUES, iniciales } from './solicitudes.modelo';
+import { SesionService } from '../../nucleo/sesion.service';
+import { ACCIONES_HISTORIAL, API_SOLICITUDES, BLOQUES, Bloque, DetalleSolicitud, LISTA_BLOQUES, MINUTOS_ESPERA_LARGA, TareaSolicitud, iniciales, textoEspera } from './solicitudes.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'completar';
@@ -56,6 +60,9 @@ interface Paso {
       lucideCheck,
       lucideCircleCheckBig,
       lucideClipboardCheck,
+      lucidePackagePlus,
+      lucideSquare,
+      lucideSquareCheck,
       lucideDatabase,
       lucideFileText,
       lucideHand,
@@ -71,9 +78,14 @@ interface Paso {
 export class SolicitudDetalle {
   /** De la ruta /soporte/solicitudes/:id */
   readonly id = input.required<string>();
+  /** ?accion=aprobar|rechazar desde el correo o Teams: abre esa ventana si le toca aprobar */
+  readonly accion = input<string>();
 
   private readonly http = inject(ApiService);
   private readonly confirmacion = inject(ConfirmacionService);
+  private readonly sesion = inject(SesionService);
+  protected readonly textoEspera = textoEspera;
+  protected readonly esperaLarga = MINUTOS_ESPERA_LARGA;
 
   protected readonly bloques = BLOQUES;
   protected readonly acciones = ACCIONES_HISTORIAL;
@@ -99,6 +111,15 @@ export class SolicitudDetalle {
     const s = this.solicitud();
     return !!s && s.pideEquipos && s.asignaciones.length === 0;
   });
+
+  /** TI asigna el equipo desde aquí: abre la asignación con la persona y la solicitud ya puestas */
+  readonly puedeAsignarEquipo = computed(() => {
+    const s = this.solicitud();
+    return !!s && s.puede.atender && s.pideEquipos && this.sesion.puede('inventario.asignaciones.asignar');
+  });
+
+  /** Tareas que aún faltan (al marcar la última, la solicitud se completa sola) */
+  readonly tareasPendientes = computed(() => this.solicitud()?.tareas.filter((t) => !t.hecha).length ?? 0);
 
   readonly verEquipos = computed(() => {
     const s = this.solicitud();
@@ -249,6 +270,16 @@ export class SolicitudDetalle {
     await this.ejecutar('tomar', { tecnicoId: tecnico.id }, `${s.codigo} asignada a ${tecnico.nombre}.`);
   }
 
+  /** Marca o desmarca una tarea; con la última hecha, el servidor completa la solicitud */
+  async marcarTarea(tarea: TareaSolicitud): Promise<void> {
+    const s = this.solicitud()!;
+    const completa = !tarea.hecha && this.tareasPendientes() === 1;
+    await this.pedir(
+      () => this.http.post<DetalleSolicitud>(`${API_SOLICITUDES}/${s.id}/tareas/${tarea.id}`, { hecha: !tarea.hecha }),
+      completa ? `Todo listo: ${s.codigo} completada y avisada a quien la pidió.` : tarea.hecha ? 'Tarea pendiente otra vez.' : 'Tarea hecha.',
+    );
+  }
+
   async vincular(asignacionId: number): Promise<void> {
     await this.pedir(() => this.http.post<DetalleSolicitud>(`${API_SOLICITUDES}/${this.solicitud()!.id}/asignaciones/${asignacionId}`), 'Asignación vinculada.');
   }
@@ -292,7 +323,13 @@ export class SolicitudDetalle {
     this.error.set(null);
     this.dialogo.set(null);
     try {
-      this.actualizar(await this.http.get<DetalleSolicitud>(`${API_SOLICITUDES}/${encodeURIComponent(id)}`));
+      const solicitud = await this.http.get<DetalleSolicitud>(`${API_SOLICITUDES}/${encodeURIComponent(id)}`);
+      this.actualizar(solicitud);
+      // Desde el aviso: la ventana de aprobar (o rechazar) ya abierta, si aún le toca
+      const accion = untracked(() => this.accion());
+      if (solicitud.puede.aprobar && (accion === 'aprobar' || accion === 'rechazar')) {
+        this.abrir(accion);
+      }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       this.error.set(

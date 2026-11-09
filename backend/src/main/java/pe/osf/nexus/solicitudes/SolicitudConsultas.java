@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Filas;
+import pe.osf.nexus.comun.HorarioLaboral;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
@@ -43,8 +44,20 @@ public class SolicitudConsultas {
 
     // ── Registros que viajan al frontend ───────────────────────────────────────
 
+    /**
+     * Una fila de la bandeja.
+     *
+     * @param esperaDesde   desde cuándo espera en el paso actual (null si ya terminó)
+     * @param minutosEspera minutos de oficina que lleva esperando (ver {@link HorarioLaboral})
+     * @param puedoAprobar  le toca aprobarla a quien mira (aprueba o rechaza desde la bandeja)
+     */
     public record Fila(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
-                       String resumen, String aprobadorActual, String filtro, String jefe, String gerente, String tecnico, LocalDateTime creadaEn) {
+                       String resumen, String aprobadorActual, String filtro, String jefe, String gerente, String tecnico, LocalDateTime creadaEn,
+                       LocalDateTime esperaDesde, Long minutosEspera, boolean puedoAprobar) {
+    }
+
+    /** Una tarea de TI al atender (una por cada cosa pedida) */
+    public record Tarea(long id, String bloque, String titulo, boolean hecha, String hechaPor, LocalDateTime hechaEn) {
     }
 
     public record Resumen(long porAprobar, long miasActivas, Long tiSinTomar, Long tiEnAtencion) {
@@ -94,7 +107,8 @@ public class SolicitudConsultas {
                           LocalDateTime aprobadaFiltroEn, LocalDateTime aprobadaJefeEn, LocalDateTime aprobadaGerenteEn, boolean autoaprobada, String rechazadaPor,
                           String motivoRechazo, LocalDateTime enAtencionEn, LocalDateTime completadaEn, String notasAtencion, Bloques bloques,
                           boolean pideEquipos, List<AsignacionVinculada> asignaciones, List<Historial> historial, Puede puede,
-                          List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles, List<Catalogo> areasParaRedirigir) {
+                          List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles, List<Catalogo> areasParaRedirigir,
+                          Long personaId, LocalDateTime esperaDesde, Long minutosEspera, List<Tarea> tareas) {
     }
 
     public record AreaFormulario(long id, String nombre, String filtro, String jefe, String gerente) {
@@ -132,10 +146,26 @@ public class SolicitudConsultas {
             se.id AS equipo_id, %s AS equipo_nombres, se.telefonia
             """.formatted(OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.IA), OpcionesConfigurables.nombresElegidos(OpcionesConfigurables.EQUIPO));
 
+    /**
+     * Desde cuándo espera la solicitud "s" en su paso actual: lo que aprobó el paso anterior, la última vez que TI la
+     * redirigió o, si no, cuando se pidió. Null cuando ya terminó (completada, rechazada o cancelada).
+     */
+    public static final String ESPERA_DESDE = """
+            CASE s.estado
+                WHEN 'requiere_atencion' THEN s.created_at
+                WHEN 'pend_filtro' THEN GREATEST(s.created_at, (SELECT MAX(hr.created_at) FROM solicitud_historial hr WHERE hr.solicitud_id = s.id AND hr.accion = 'redirigida'))
+                WHEN 'pend_jefe' THEN COALESCE(s.aprobada_filtro_at,
+                    GREATEST(s.created_at, (SELECT MAX(hr.created_at) FROM solicitud_historial hr WHERE hr.solicitud_id = s.id AND hr.accion = 'redirigida')))
+                WHEN 'pend_gerencia' THEN COALESCE(s.aprobada_jefe_at, s.aprobada_filtro_at,
+                    GREATEST(s.created_at, (SELECT MAX(hr.created_at) FROM solicitud_historial hr WHERE hr.solicitud_id = s.id AND hr.accion = 'redirigida')))
+                WHEN 'aprobada' THEN COALESCE(s.aprobada_gerente_at, s.aprobada_jefe_at, s.updated_at)
+                WHEN 'en_atencion' THEN COALESCE(s.en_atencion_at, s.updated_at)
+            END""";
+
     private static final String COLUMNAS_FILA = """
             s.id, s.numero, s.persona_nombre, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
-            uf.name AS filtro, uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico,
-            """ + COLUMNAS_BLOQUES;
+            uf.name AS filtro, uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico, s.filtro_id, s.jefe_id, s.gerente_id,
+            """ + ESPERA_DESDE + " AS espera_desde,\n" + COLUMNAS_BLOQUES;
 
     private static final String DESDE = """
               FROM solicitudes s
@@ -221,7 +251,7 @@ public class SolicitudConsultas {
 
         List<Fila> filas = bd.query("SELECT " + COLUMNAS_FILA + DESDE + JOIN_BLOQUES + donde
                 + " ORDER BY " + Orden.sql(orden, ORDEN, "s.created_at DESC NULLS LAST, s.id DESC") + " LIMIT :limite OFFSET :desde",
-                parametros, (r, n) -> fila(r));
+                parametros, (r, n) -> fila(r, actor.id()));
 
         var soloUsuario = new MapSqlParameterSource("usuario", actor.id());
         var resumen = new Resumen(
@@ -239,7 +269,8 @@ public class SolicitudConsultas {
     public Detalle detalle(long id, Actor actor) {
         var parametros = new MapSqlParameterSource("id", id);
         List<Map<String, Object>> encontradas = bd.queryForList("""
-                SELECT s.*, us.name AS solicitante_nombre, us.email AS solicitante_correo, us.persona_id AS solicitante_persona_id,
+                SELECT s.*, """ + ESPERA_DESDE + """
+                        AS espera_desde, us.name AS solicitante_nombre, us.email AS solicitante_correo, us.persona_id AS solicitante_persona_id,
                        ar.nombre AS area_nombre, uf.name AS filtro_nombre, uj.name AS jefe_nombre, ug.name AS gerente_nombre, ut.name AS tecnico_nombre,
                        ur.name AS rechazada_por_nombre, em.razon_social AS empresa_nombre, sd.nombre AS sede_nombre
                   FROM solicitudes s
@@ -306,6 +337,14 @@ public class SolicitudConsultas {
             disponibles = asignacionesDisponibles(personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")));
         }
 
+        List<Tarea> tareas = bd.query("""
+                SELECT t.id, t.bloque, t.titulo, t.hecha_at, u.name AS hecha_por
+                  FROM solicitud_tareas t LEFT JOIN users u ON u.id = t.hecha_por
+                 WHERE t.solicitud_id = :id ORDER BY t.orden, t.id
+                """, parametros, (r, n) -> new Tarea(r.getLong("id"), r.getString("bloque"), r.getString("titulo"), r.getTimestamp("hecha_at") != null,
+                r.getString("hecha_por"), fecha(r.getTimestamp("hecha_at"))));
+        LocalDateTime esperaDesde = fecha(s.get("espera_desde"));
+
         String filtro = (String) s.get("filtro_nombre");
         String jefe = (String) s.get("jefe_nombre");
         String gerente = (String) s.get("gerente_nombre");
@@ -322,7 +361,9 @@ public class SolicitudConsultas {
                 fecha(s.get("en_atencion_at")), fecha(s.get("completada_at")), (String) s.get("notas_atencion"), bloques, pideEquipos, asignaciones,
                 historial, puede, tecnicos, disponibles, puede.redirigir()
                         ? bd.query("SELECT id, nombre FROM areas WHERE estado ORDER BY nombre", (r, n) -> new Catalogo(r.getLong(1), r.getString(2)))
-                        : List.of());
+                        : List.of(),
+                personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")), esperaDesde,
+                minutosEspera(esperaDesde), tareas);
     }
 
     // ── Formulario ─────────────────────────────────────────────────────────────
@@ -430,18 +471,26 @@ public class SolicitudConsultas {
 
     // ── Privados ───────────────────────────────────────────────────────────────
 
-    private Fila fila(ResultSet r) throws SQLException {
+    private Fila fila(ResultSet r, long actorId) throws SQLException {
         var estado = EstadoSolicitud.de(r.getString("estado"));
         String filtro = r.getString("filtro");
         String jefe = r.getString("jefe");
         String gerente = r.getString("gerente");
+        LocalDateTime esperaDesde = fecha(r.getTimestamp("espera_desde"));
+        Long aprobador = aprobadorActual(estado, r.getObject("filtro_id", Long.class), r.getObject("jefe_id", Long.class), r.getObject("gerente_id", Long.class));
 
         return new Fila(r.getLong("id"), OpcionesSolicitud.codigo(r.getLong("numero")), r.getString("persona_nombre"), r.getString("solicitante"),
                 r.getString("area"), estado.valor(), estado.etiqueta(), resumen(r), nombreAprobador(estado, filtro, jefe, gerente), filtro, jefe, gerente,
-                r.getString("tecnico"), fecha(r.getTimestamp("created_at")));
+                r.getString("tecnico"), fecha(r.getTimestamp("created_at")), esperaDesde, minutosEspera(esperaDesde),
+                aprobador != null && aprobador == actorId);
     }
 
-    private Bloques bloques(long id) {
+    /** Minutos de oficina desde {@code desde} hasta ahora (null si no espera) */
+    static Long minutosEspera(LocalDateTime desde) {
+        return desde == null ? null : HorarioLaboral.minutosEntre(desde, LocalDateTime.now().withNano(0));
+    }
+
+    Bloques bloques(long id) {
         var parametros = new MapSqlParameterSource("id", id);
 
         Correo correo = Filas.primeraONula(bd.query("SELECT tipo, licencias::text AS licencias, detalle FROM solicitud_correos WHERE solicitud_id = :id",

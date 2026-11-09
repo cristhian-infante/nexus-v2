@@ -97,6 +97,35 @@ class AltaTicketTest extends BaseTickets {
     }
 
     @Test
+    void sinElegirEquipoSeVinculaElUnicoDeQuienReportaYTiVeSusEquipos() throws Exception {
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Ana', 'Ruiz', '11223344', 'DNI') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
+        long laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'ASIGNADO') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
+
+        // Soporte técnico: con un solo equipo asignado, el ticket es de ese equipo
+        long ticket = ticketDe(reportante);
+        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE id = ?", Long.class, ticket)).isEqualTo(laptop);
+        // SIGA no es de un equipo
+        long modulo = bd.queryForObject("INSERT INTO modulos_siga (nombre) VALUES ('Módulo de prueba equipo') RETURNING id", Long.class);
+        crear(reportante, "{\"categoriaId\":%d,\"titulo\":\"No entra al SIGA\",\"descripcion\":\"Me sale error.\",\"moduloSigaId\":%d}"
+                .formatted(siga, modulo)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE grupo = 'apps' ORDER BY id DESC LIMIT 1", Long.class)).isNull();
+
+        // Con dos equipos no se adivina: queda sin equipo y TI ve los dos para elegir con un clic
+        long celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFTLF0001', 'ASIGNADO') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", celular, persona);
+        long otro = ticketDe(reportante);
+        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE id = ?", Long.class, otro)).isNull();
+        bd.update("UPDATE tickets SET asignado_id = ? WHERE id = ?", id(tecnico1), otro);
+        mvc.perform(get(API + "/" + otro).header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.equiposDelSolicitante.length()").value(2))
+                .andExpect(jsonPath("$.equiposDelSolicitante[0].etiqueta").value("OSFLAP0001"));
+        // Quien reportó no gestiona: no le llegan
+        mvc.perform(get(API + "/" + otro).header("Authorization", reportante)).andExpect(jsonPath("$.equiposDelSolicitante.length()").value(0));
+    }
+
+    @Test
     void asignaAlResponsableDeLaAplicacionSiSigueActivo() throws Exception {
         long app = bd.queryForObject("INSERT INTO aplicaciones_internas (nombre, responsable_id) VALUES ('Portal', ?) RETURNING id", Long.class, id(tecnico2));
         String json = "{\"categoriaId\":%d,\"titulo\":\"Portal caído\",\"descripcion\":\"El portal no carga desde hoy.\",\"aplicacionInternaId\":%d}";

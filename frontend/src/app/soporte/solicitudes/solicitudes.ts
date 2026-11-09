@@ -1,9 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX } from '@ng-icons/lucide';
+import { lucideCheck, lucideCircle, lucideCircleCheck, lucideClipboardCheck, lucideClipboardList, lucideClock, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { FiltroMultiple } from '../../compartido/filtro-multiple';
@@ -11,11 +15,11 @@ import { PanelFiltros } from '../../compartido/panel-filtros';
 import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
-import { ApiService, Pagina } from '../../nucleo/api.service';
+import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { EstadoSolicitudInsignia } from './estado-solicitud';
-import { API_SOLICITUDES, Bandeja, FilaSolicitud, Vista, iniciales } from './solicitudes.modelo';
+import { API_SOLICITUDES, Bandeja, FilaSolicitud, MINUTOS_ESPERA_LARGA, Vista, fechaCorta, mismaPersona, pasosAvance, textoAvance, textoEspera } from './solicitudes.modelo';
 
 interface Tarjeta {
   clave: Vista;
@@ -31,8 +35,24 @@ interface Tarjeta {
  */
 @Component({
   selector: 'nx-solicitudes',
-  imports: [DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, FiltroMultiple, PanelFiltros, Paginacion, EstadoSolicitudInsignia, OrdenColumna],
-  providers: [provideIcons({ lucideClipboardCheck, lucideClipboardList, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX })],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    NgIcon,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTableImports,
+    HlmTextareaImports,
+    FiltroMultiple,
+    PanelFiltros,
+    Paginacion,
+    EstadoSolicitudInsignia,
+    OrdenColumna,
+  ],
+  providers: [provideIcons({ lucideCheck, lucideCircle, lucideCircleCheck, lucideClipboardCheck, lucideClipboardList, lucideClock, lucideFileText, lucideHand, lucidePlus, lucideSettings2, lucideUpload, lucideX })],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -113,12 +133,11 @@ interface Tarjeta {
           <thead hlmTHead>
             <tr hlmTr>
               <th hlmTh nxOrden="persona" [listado]="listado">Solicitud</th>
-              <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
-              <th hlmTh nxOrden="siguiente" [listado]="listado">Siguiente paso</th>
-              @if (bandeja()?.esTi) {
-                <th hlmTh nxOrden="solicitante" [listado]="listado">Pidió</th>
+              <th hlmTh nxOrden="estado" [listado]="listado">Avance</th>
+              <th hlmTh nxOrden="enviada" [listado]="listado" class="w-28">Enviada</th>
+              @if (hayParaAprobar()) {
+                <th hlmTh class="w-px"><span class="sr-only">Aprobar o rechazar</span></th>
               }
-              <th hlmTh nxOrden="enviada" [listado]="listado">Enviada</th>
             </tr>
           </thead>
           <tbody hlmTBody>
@@ -128,47 +147,81 @@ interface Tarjeta {
                   <a [routerLink]="['/soporte/solicitudes', s.id]" class="group flex max-w-[30rem] items-center gap-3">
                     <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ng-icon name="lucideFileText" size="18" /></span>
                     <div class="min-w-0">
-                      <div class="truncate font-medium group-hover:text-primary">{{ s.personaNombre }}</div>
-                      <div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <div class="truncate font-medium group-hover:text-primary" [title]="s.resumen">{{ s.resumen }}</div>
+                      <div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                         <span class="shrink-0 rounded bg-muted px-1.5 py-px font-mono text-[11px] font-medium whitespace-nowrap text-foreground/80">{{ s.codigo }}</span>
-                        <span class="truncate" [title]="s.resumen">{{ s.resumen }}</span>
+                        <span class="truncate">
+                          para <span class="text-foreground/80">{{ s.personaNombre }}</span>
+                          @if (s.solicitante && !mismaPersona(s.solicitante, s.personaNombre)) {
+                            · pidió {{ s.solicitante }}
+                          }
+                          @if (s.area) {
+                            · {{ s.area }}
+                          }
+                        </span>
                       </div>
                     </div>
                   </a>
                 </td>
-                <td hlmTd><nx-estado-solicitud [estado]="s.estado" [etiqueta]="s.estadoEtiqueta" /></td>
                 <td hlmTd>
-                  @if (s.aprobadorActual ?? s.tecnico; as quien) {
-                    <div class="flex max-w-[13rem] items-center gap-2">
-                      <span
-                        class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
-                        [class]="s.tecnico && !s.aprobadorActual ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'"
-                        >{{ iniciales(quien) }}</span
-                      >
-                      <div class="min-w-0">
-                        <div class="truncate text-sm">{{ quien }}</div>
-                        <div class="text-[11px] text-muted-foreground">{{ rol(s) }}</div>
-                      </div>
-                    </div>
-                  } @else {
-                    <span class="text-xs text-muted-foreground">{{ s.estado === 'aprobada' ? 'Espera que TI la tome' : '—' }}</span>
-                  }
-                </td>
-                @if (bandeja()?.esTi) {
-                  <td hlmTd>
-                    <div class="max-w-[12rem]">
-                      <div class="truncate text-sm">{{ s.solicitante }}</div>
-                      @if (s.area) {
-                        <div class="truncate text-xs text-muted-foreground">{{ s.area }}</div>
+                  @let pasos = pasosAvance(s);
+                  @let falta = textoAvance(s);
+                  @if (pasos.length) {
+                    <div class="flex items-center gap-1 text-[11px]" [attr.aria-label]="'Estado: ' + s.estadoEtiqueta">
+                      @for (p of pasos; track p.nombre; let ultimo = $last) {
+                        <span
+                          class="inline-flex items-center gap-1 whitespace-nowrap"
+                          [class]="p.estado === 'hecho' ? 'text-emerald-600' : p.estado === 'actual' ? (p.nombre === 'TI' ? 'font-semibold text-primary' : 'font-semibold text-amber-600') : 'text-muted-foreground'"
+                        >
+                          <ng-icon [name]="p.estado === 'hecho' ? 'lucideCircleCheck' : p.estado === 'actual' ? 'lucideClock' : 'lucideCircle'" size="13" />
+                          {{ p.nombre }}
+                        </span>
+                        @if (!ultimo) {
+                          <span class="h-px w-3 shrink-0" [class]="p.estado === 'hecho' ? 'bg-emerald-500/60' : 'bg-border'"></span>
+                        }
                       }
                     </div>
+                    <div class="mt-1 truncate text-sm">
+                      @if (falta.quien) {
+                        Espera a <span class="font-medium">{{ falta.quien }}</span> <span class="ml-1 text-muted-foreground">{{ falta.texto }}</span>
+                      } @else {
+                        <span [class]="s.estado === 'completada' ? 'text-muted-foreground' : ''">{{ falta.texto }}</span>
+                      }
+                      @if (s.esperaDesde && s.minutosEspera !== null) {
+                        <span
+                          class="ml-1.5 text-xs"
+                          [class]="s.minutosEspera >= esperaLarga ? 'font-semibold text-red-600 dark:text-red-400' : 'text-muted-foreground'"
+                          [title]="'Espera desde el ' + (s.esperaDesde | date: 'dd/MM/yyyy HH:mm') + ' (en horario de oficina)'"
+                          >· {{ textoEspera(s.minutosEspera) }}</span
+                        >
+                      }
+                    </div>
+                  } @else {
+                    <nx-estado-solicitud [estado]="s.estado" [etiqueta]="s.estadoEtiqueta" />
+                    @if (falta.texto) {
+                      <div class="mt-1 text-xs text-muted-foreground">{{ falta.texto }}</div>
+                    }
+                  }
+                </td>
+                <td hlmTd class="text-xs whitespace-nowrap text-muted-foreground" [title]="s.creadaEn | date: 'dd/MM/yyyy HH:mm'">{{ fechaCorta(s.creadaEn) }}</td>
+                @if (hayParaAprobar()) {
+                  <td hlmTd class="text-right">
+                    @if (s.puedoAprobar) {
+                      <div class="flex justify-end gap-1.5">
+                        <button hlmBtn size="icon-sm" variant="outline" [attr.aria-label]="'Rechazar ' + s.codigo" title="Rechazar" (click)="abrir('rechazar', s)">
+                          <ng-icon name="lucideX" />
+                        </button>
+                        <button hlmBtn size="icon-sm" class="bg-emerald-600 text-white hover:bg-emerald-700" [attr.aria-label]="'Aprobar ' + s.codigo" title="Aprobar" (click)="abrir('aprobar', s)">
+                          <ng-icon name="lucideCheck" />
+                        </button>
+                      </div>
+                    }
                   </td>
                 }
-                <td hlmTd class="text-xs whitespace-nowrap text-muted-foreground">{{ s.creadaEn | date: 'dd/MM/yyyy HH:mm' }}</td>
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd [attr.colspan]="bandeja()?.esTi ? 5 : 4" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+                <td hlmTd [attr.colspan]="hayParaAprobar() ? 4 : 3" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
                   {{ listado.cargando() ? 'Cargando...' : bandeja()?.vista === 'por_aprobar' ? 'No tienes solicitudes por aprobar' : 'No hay solicitudes' }}
                 </td>
               </tr>
@@ -176,6 +229,38 @@ interface Tarjeta {
           </tbody>
         </table>
       </div>
+      <!-- Aprobar o rechazar sin abrir la solicitud -->
+      <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="cerrarDialogo()">
+        <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+          @if (dialogo(); as d) {
+            <form class="space-y-4" (ngSubmit)="confirmar()">
+              <hlm-dialog-header>
+                <h3 hlmDialogTitle>{{ d.accion === 'aprobar' ? 'Aprobar' : 'Rechazar' }} {{ d.fila.codigo }}</h3>
+                <p hlmDialogDescription>
+                  {{ d.fila.resumen }} para {{ d.fila.personaNombre }}.
+                  {{ d.accion === 'aprobar' ? siguientePaso(d.fila) : 'Quien la pidió verá el motivo: dile qué corregir o por qué no procede.' }}
+                </p>
+              </hlm-dialog-header>
+              <div class="grid gap-1.5">
+                <label hlmLabel for="texto-bandeja">{{ d.accion === 'aprobar' ? 'Comentario (opcional)' : 'Motivo' }}</label>
+                <textarea hlmTextarea id="texto-bandeja" name="texto" class="w-full" rows="3" maxlength="1000" [disabled]="ocupado()" [(ngModel)]="texto"></textarea>
+                @if (errorDialogo()) {
+                  <p class="text-sm text-destructive">{{ errorDialogo() }}</p>
+                }
+              </div>
+              <hlm-dialog-footer>
+                <button hlmBtn type="button" variant="outline" [disabled]="ocupado()" (click)="cerrarDialogo()">Volver</button>
+                @if (d.accion === 'aprobar') {
+                  <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="ocupado()">{{ ocupado() ? 'Guardando...' : 'Aprobar' }}</button>
+                } @else {
+                  <button hlmBtn type="submit" variant="destructive" [disabled]="ocupado() || texto.trim().length < 5">{{ ocupado() ? 'Guardando...' : 'Rechazar solicitud' }}</button>
+                }
+              </hlm-dialog-footer>
+            </form>
+          }
+        </hlm-dialog-content>
+      </hlm-dialog>
+
       @if (bandeja()) {
         <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
       }
@@ -188,7 +273,12 @@ export class Solicitudes {
 
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
-  protected readonly iniciales = iniciales;
+  protected readonly pasosAvance = pasosAvance;
+  protected readonly textoAvance = textoAvance;
+  protected readonly fechaCorta = fechaCorta;
+  protected readonly mismaPersona = mismaPersona;
+  protected readonly textoEspera = textoEspera;
+  protected readonly esperaLarga = MINUTOS_ESPERA_LARGA;
 
   readonly bandeja = signal<Bandeja | null>(null);
   readonly estados = signal<string[]>([]);
@@ -256,18 +346,58 @@ export class Solicitudes {
     }
   }
 
-  rol(s: FilaSolicitud): string {
-    switch (s.estado) {
-      case 'requiere_atencion':
-        return 'Redirige (TI)';
-      case 'pend_filtro':
-        return 'Aprueba (primer filtro)';
-      case 'pend_jefe':
-        return 'Aprueba (jefe)';
-      case 'pend_gerencia':
-        return 'Aprueba (gerente)';
-      default:
-        return 'Atiende (TI)';
+  /** Alguna fila le toca aprobarla a quien mira: aparece la columna para aprobar o rechazar */
+  readonly hayParaAprobar = computed(() => this.filas().some((s) => s.puedoAprobar));
+
+  readonly dialogo = signal<{ accion: 'aprobar' | 'rechazar'; fila: FilaSolicitud } | null>(null);
+  readonly ocupado = signal(false);
+  readonly errorDialogo = signal<string | null>(null);
+  texto = '';
+
+  abrir(accion: 'aprobar' | 'rechazar', fila: FilaSolicitud): void {
+    this.texto = '';
+    this.errorDialogo.set(null);
+    this.dialogo.set({ accion, fila });
+  }
+
+  cerrarDialogo(): void {
+    if (!this.ocupado()) {
+      this.dialogo.set(null);
+    }
+  }
+
+  /** Qué pasa al aprobar, según el paso en que está */
+  siguientePaso(fila: FilaSolicitud): string {
+    if (fila.estado === 'pend_filtro') {
+      return `Después la revisará ${fila.jefe ? 'el jefe del área' : 'el gerente'}.`;
+    }
+    return fila.estado === 'pend_jefe' ? 'Después la revisará el gerente.' : 'Al aprobarla pasa a TI.';
+  }
+
+  /** Aprueba o rechaza y recarga la bandeja (la fila sale de "Por aprobar") */
+  async confirmar(): Promise<void> {
+    const d = this.dialogo();
+    if (!d) {
+      return;
+    }
+    this.ocupado.set(true);
+    this.errorDialogo.set(null);
+    try {
+      const cuerpo = d.accion === 'aprobar' ? { comentario: this.texto.trim() || null } : { motivo: this.texto.trim() };
+      await this.http.post(`${API_SOLICITUDES}/${d.fila.id}/${d.accion}`, cuerpo);
+      avisos.exito(`${d.accion === 'aprobar' ? 'Aprobaste' : 'Rechazaste'} la solicitud ${d.fila.codigo}.`);
+      this.ocupado.set(false);
+      this.dialogo.set(null);
+      await this.listado.cargar(this.listado.pagina());
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      if (errorApi.estado === 422) {
+        this.errorDialogo.set(Object.values(errorApi.errores)[0] ?? errorApi.message);
+      } else {
+        avisos.error(errorApi);
+      }
+    } finally {
+      this.ocupado.set(false);
     }
   }
 

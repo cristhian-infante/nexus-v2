@@ -1,5 +1,6 @@
 package pe.osf.nexus.tickets;
 
+import pe.osf.nexus.comun.HorarioLaboral;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

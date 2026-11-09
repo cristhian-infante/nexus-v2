@@ -26,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.HorarioLaboral;
+import pe.osf.nexus.solicitudes.SolicitudConsultas;
 import pe.osf.nexus.tickets.catalogos.Etiquetas;
 import pe.osf.nexus.tickets.catalogos.Tecnicos;
 
@@ -82,8 +84,27 @@ public class ReporteSoporte {
                              Integer promResolucionMin) {
     }
 
+    /**
+     * Solicitudes del período.
+     *
+     * @param porPaso     cuánto tarda cada paso del recorrido, en horas de oficina (dónde se demoran)
+     * @param aprobadores quién aprueba, cuánto tarda y cuántas tiene pendientes ahora
+     */
     public record Solicitudes(long creadas, long completadas, long rechazadas, long porAprobar, long porAtender,
-                              Integer promAprobacionMin, Integer promAtencionMin, List<Conteo> porBloque) {
+                              Integer promAprobacionMin, Integer promAtencionMin, List<Conteo> porBloque, List<PasoSolicitud> porPaso,
+                              List<Aprobador> aprobadores) {
+    }
+
+    /** Un paso del recorrido de las solicitudes: cuántas lo pasaron en el período y cuánto tardaron en promedio. */
+    public record PasoSolicitud(String paso, long veces, Double horasPromedio) {
+    }
+
+    /**
+     * Un aprobador: las que aprobó en el período y en cuánto tiempo, y las que esperan su decisión ahora.
+     *
+     * @param diasMasAntigua días de oficina que lleva esperando la pendiente más antigua (null sin pendientes)
+     */
+    public record Aprobador(String nombre, long aprobadas, Double horasPromedio, long pendientes, Long diasMasAntigua) {
     }
 
     public record Reporte(Periodo periodo, Kpis kpis, Serie serie, List<Conteo> porCategoria, List<ConteoPrioridad> porPrioridad,
@@ -279,8 +300,123 @@ public class ReporteSoporte {
                         """.formatted(b.getKey()), inicio, fin)))
                 .sorted(Comparator.comparingLong(Conteo::total).reversed()).toList();
 
+        var demoras = demorasDeSolicitudes(inicio, fin);
+
         return new Solicitudes(creadas, completadas, rechazadas, porAprobar, porAtender, promedio(aprobacion, m -> m), promedio(atencion, m -> m),
-                porBloque);
+                porBloque, demoras.porPaso(), demoras.aprobadores());
+    }
+
+    /** Pasos del recorrido de una solicitud, en orden, con la acción del historial que lo cierra. */
+    private static final Map<String, String> PASOS = new LinkedHashMap<>();
+
+    static {
+        PASOS.put("aprobada_filtro", "Primer filtro");
+        PASOS.put("aprobada_jefe", "Jefe");
+        PASOS.put("aprobada_gerente", "Gerencia");
+        PASOS.put("en_atencion", "TI la toma");
+        PASOS.put("completada", "TI la atiende");
+    }
+
+    record Demoras(List<PasoSolicitud> porPaso, List<Aprobador> aprobadores) {
+    }
+
+    /**
+     * Cuánto tarda cada paso, en horas de oficina ({@link HorarioLaboral}), de los pasos cerrados en el período: desde
+     * que llegó al paso (se pidió, la redirigieron o aprobó el anterior) hasta que se aprobó, TI la tomó o la completó.
+     * Si TI la reasigna, cuenta la primera toma. Los aprobadores suman además lo que esperan ahora.
+     */
+    Demoras demorasDeSolicitudes(LocalDateTime inicio, LocalDateTime fin) {
+        record Evento(long solicitud, String accion, String usuario, LocalDateTime fecha) {
+        }
+        List<Evento> eventos = bd.query("""
+                SELECT h.solicitud_id, h.accion, u.name, h.created_at
+                  FROM solicitud_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                 WHERE h.accion IN ('creada', 'redirigida', 'aprobada_filtro', 'aprobada_jefe', 'aprobada_gerente', 'en_atencion', 'completada')
+                   AND h.solicitud_id IN (SELECT x.solicitud_id FROM solicitud_historial x
+                                           WHERE x.accion IN ('aprobada_filtro', 'aprobada_jefe', 'aprobada_gerente', 'en_atencion', 'completada')
+                                             AND x.created_at BETWEEN ? AND ?)
+                 ORDER BY h.solicitud_id, h.created_at, h.id
+                """, (r, n) -> new Evento(r.getLong(1), r.getString(2), r.getString(3), fecha(r, "created_at")), inicio, fin);
+
+        Map<String, List<Double>> porPaso = new LinkedHashMap<>();
+        PASOS.values().forEach(paso -> porPaso.put(paso, new ArrayList<>()));
+        Map<String, List<Double>> porAprobador = new HashMap<>();
+        long actual = -1;
+        LocalDateTime desde = null;
+        boolean tomada = false;
+        for (Evento e : eventos) {
+            if (e.solicitud() != actual) {
+                actual = e.solicitud();
+                desde = null;
+                tomada = false;
+            }
+            boolean enPeriodo = !e.fecha().isBefore(inicio) && !e.fecha().isAfter(fin);
+            switch (e.accion()) {
+                case "creada", "redirigida" -> {
+                    desde = e.fecha();
+                    tomada = false;
+                }
+                case "en_atencion" -> {
+                    if (!tomada && desde != null) {
+                        if (enPeriodo) {
+                            porPaso.get(PASOS.get(e.accion())).add(horas(desde, e.fecha()));
+                        }
+                        desde = e.fecha();
+                    }
+                    tomada = true;
+                }
+                default -> {
+                    if (desde != null && enPeriodo) {
+                        double horas = horas(desde, e.fecha());
+                        porPaso.get(PASOS.get(e.accion())).add(horas);
+                        if (!"completada".equals(e.accion()) && e.usuario() != null) {
+                            porAprobador.computeIfAbsent(e.usuario(), k -> new ArrayList<>()).add(horas);
+                        }
+                    }
+                    desde = e.fecha();
+                }
+            }
+        }
+
+        List<PasoSolicitud> pasos = porPaso.entrySet().stream()
+                .map(p -> new PasoSolicitud(p.getKey(), p.getValue().size(), promedioHoras(p.getValue()))).toList();
+
+        // Lo que espera ahora a cada aprobador (y desde cuándo la más antigua)
+        record Pendiente(String nombre, LocalDateTime desde) {
+        }
+        List<Pendiente> pendientes = bd.query("""
+                SELECT CASE s.estado WHEN 'pend_filtro' THEN uf.name WHEN 'pend_jefe' THEN uj.name ELSE ug.name END AS nombre,
+                       """ + SolicitudConsultas.ESPERA_DESDE + """
+                        AS desde
+                  FROM solicitudes s
+                  LEFT JOIN users uf ON uf.id = s.filtro_id LEFT JOIN users uj ON uj.id = s.jefe_id LEFT JOIN users ug ON ug.id = s.gerente_id
+                 WHERE s.estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia')
+                """, (r, n) -> new Pendiente(r.getString("nombre"), fecha(r, "desde")));
+        LocalDateTime ahora = LocalDateTime.now().withNano(0);
+        Map<String, List<LocalDateTime>> esperan = pendientes.stream().filter(p -> p.nombre() != null)
+                .collect(Collectors.groupingBy(Pendiente::nombre, Collectors.mapping(Pendiente::desde, Collectors.toList())));
+
+        var nombres = new java.util.TreeSet<String>(porAprobador.keySet());
+        nombres.addAll(esperan.keySet());
+        List<Aprobador> aprobadores = nombres.stream().map(nombre -> {
+            List<Double> tiempos = porAprobador.getOrDefault(nombre, List.of());
+            List<LocalDateTime> suyas = esperan.getOrDefault(nombre, List.of());
+            LocalDateTime masAntigua = suyas.stream().filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+            return new Aprobador(nombre, tiempos.size(), promedioHoras(tiempos), suyas.size(),
+                    masAntigua == null ? null : HorarioLaboral.minutosEntre(masAntigua, ahora) / HorarioLaboral.MINUTOS_POR_DIA);
+        }).sorted(Comparator.comparingLong(Aprobador::pendientes).reversed()
+                .thenComparing(a -> a.horasPromedio() == null ? 0 : -a.horasPromedio())).toList();
+
+        return new Demoras(pasos, aprobadores);
+    }
+
+    private static double horas(LocalDateTime desde, LocalDateTime hasta) {
+        return HorarioLaboral.minutosEntre(desde, hasta) / 60.0;
+    }
+
+    /** Promedio con un decimal (null si no hay datos) */
+    private static Double promedioHoras(List<Double> horas) {
+        return horas.isEmpty() ? null : Math.round(horas.stream().mapToDouble(Double::doubleValue).average().orElse(0) * 10) / 10.0;
     }
 
     // =========================================================

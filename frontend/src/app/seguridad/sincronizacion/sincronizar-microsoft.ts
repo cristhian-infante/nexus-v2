@@ -9,6 +9,7 @@ import {
   EstadoSincronizacion,
   ResultadoSincronizacion,
   TOTALES,
+  type AccionSincronizacion,
   pideForzar,
   resumenUltima,
 } from './sincronizacion.modelo';
@@ -51,14 +52,34 @@ import {
 
             <div class="grid grid-cols-3 gap-2 sm:grid-cols-7">
               @for (total of totales; track total.clave) {
-                <div class="rounded-lg border p-2 text-center">
-                  <p class="text-xl font-bold tabular-nums">{{ r.totales[total.clave] ?? 0 }}</p>
-                  <p class="text-xs text-muted-foreground">{{ total.etiqueta }}</p>
-                </div>
+                @if (total.accion && (r.totales[total.clave] ?? 0) > 0) {
+                  <button
+                    type="button"
+                    class="rounded-lg border p-2 text-center transition"
+                    [class]="filtro() === total.accion ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'hover:border-primary/40 hover:bg-muted/50'"
+                    [attr.aria-pressed]="filtro() === total.accion"
+                    [title]="filtro() === total.accion ? 'Ver todos' : 'Ver solo ' + total.etiqueta.toLowerCase()"
+                    (click)="filtrar(total.accion)"
+                  >
+                    <p class="text-xl font-bold tabular-nums">{{ r.totales[total.clave] ?? 0 }}</p>
+                    <p class="text-xs text-muted-foreground">{{ total.etiqueta }}</p>
+                  </button>
+                } @else {
+                  <div class="rounded-lg border p-2 text-center">
+                    <p class="text-xl font-bold tabular-nums">{{ r.totales[total.clave] ?? 0 }}</p>
+                    <p class="text-xs text-muted-foreground">{{ total.etiqueta }}</p>
+                  </div>
+                }
               }
             </div>
 
-            @if (r.cambios.length > 0) {
+            @if (filtro(); as f) {
+              <p class="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Mostrando solo: <span class="font-medium text-foreground">{{ acciones[f].etiqueta }}</span> ({{ cambiosVisibles().length }})</span>
+                <button type="button" class="font-medium text-primary hover:underline" (click)="filtrar(null)">Ver todos</button>
+              </p>
+            }
+            @if (cambiosVisibles().length > 0) {
               <div class="max-h-80 overflow-y-auto rounded-lg border">
                 <table class="w-full text-sm">
                   <thead class="sticky top-0 bg-muted text-xs text-muted-foreground">
@@ -69,7 +90,7 @@ import {
                     </tr>
                   </thead>
                   <tbody class="divide-y">
-                    @for (c of r.cambios; track $index) {
+                    @for (c of cambiosVisibles(); track $index) {
                       <tr>
                         <td class="px-3 py-1.5 align-top">
                           <span class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="acciones[c.accion].clase">
@@ -123,6 +144,18 @@ export class SincronizarMicrosoft {
   readonly forzar = signal(false);
 
   readonly forzable = computed(() => pideForzar(this.error()));
+
+  /** La acción que se ve en la tabla (al pulsar una tarjeta); null, todas */
+  readonly filtro = signal<AccionSincronizacion | null>(null);
+  readonly cambiosVisibles = computed(() => {
+    const cambios = this.resultado()?.cambios ?? [];
+    const filtro = this.filtro();
+    return filtro ? cambios.filter((c) => c.accion === filtro) : cambios;
+  });
+
+  filtrar(accion: AccionSincronizacion | null | undefined): void {
+    this.filtro.set(!accion || this.filtro() === accion ? null : accion);
+  }
   readonly aplicado = computed(() => this.resultado()?.simulado === false);
 
   async ejecutar(simular: boolean): Promise<void> {
@@ -131,6 +164,7 @@ export class SincronizarMicrosoft {
     try {
       const resultado = await this.http.post<ResultadoSincronizacion>(API_SINCRONIZACION, { simular, forzar: this.forzar() });
       this.resultado.set(resultado);
+      this.filtro.set(null);
       if (!simular) {
         this.sincronizado.emit(resultado);
       }
@@ -144,6 +178,7 @@ export class SincronizarMicrosoft {
   cerrar(): void {
     this.abierto.set(false);
     this.resultado.set(null);
+    this.filtro.set(null);
     this.error.set(null);
     this.forzar.set(false);
   }

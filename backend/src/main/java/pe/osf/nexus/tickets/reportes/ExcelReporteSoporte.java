@@ -52,6 +52,9 @@ public class ExcelReporteSoporte {
                             "Primera respuesta", "Resuelto", "Plazo", "A tiempo"), tickets(inicio, fin, grupo))
                     .hoja("Solicitudes", List.of("Código", "Persona", "Área", "Estado", "Pidió", "Pedido", "Creada", "Aprobada", "Completada",
                             "Atendió"), solicitudes(inicio, fin))
+                    .hoja("Aprobadores", List.of("Aprobador", "Aprobadas en el período", "Promedio para aprobar (h de oficina)", "Pendientes hoy",
+                            "La más antigua espera (días de oficina)"), datos.solicitudes().aprobadores().stream()
+                            .map(a -> fila(a.nombre(), a.aprobadas(), a.horasPromedio(), a.pendientes(), a.diasMasAntigua())).toList())
                     .bytes();
         }
     }
@@ -60,7 +63,7 @@ public class ExcelReporteSoporte {
         Kpis k = datos.kpis();
         var s = datos.solicitudes();
 
-        return List.of(
+        var filas = new ArrayList<>(List.of(
                 fila("Período", datos.periodo().desde() + " a " + datos.periodo().hasta()),
                 fila("Tipo de ticket", grupo == null ? "Todos" : Etiquetas.GRUPOS.get(grupo)),
                 fila("Tickets creados", k.creados()),
@@ -77,7 +80,11 @@ public class ExcelReporteSoporte {
                 fila("Solicitudes completadas", s.completadas()),
                 fila("Solicitudes rechazadas", s.rechazadas()),
                 fila("Promedio de aprobación (h)", horas(s.promAprobacionMin())),
-                fila("Promedio de atención de TI (h)", horas(s.promAtencionMin())));
+                fila("Promedio de atención de TI (h)", horas(s.promAtencionMin()))));
+        // Dónde se demoran: cada paso del recorrido, en horas de oficina
+        s.porPaso().forEach(p -> filas.add(fila("Solicitudes · " + p.paso() + " (h de oficina, " + p.veces() + ")", p.horasPromedio())));
+
+        return filas;
     }
 
     /** Tickets creados en el período, del más antiguo al más nuevo. */

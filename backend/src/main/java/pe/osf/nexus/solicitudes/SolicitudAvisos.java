@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.notificaciones.Notificaciones;
@@ -25,6 +26,8 @@ import pe.osf.nexus.notificaciones.Notificaciones.Correo;
  * | reasignada        | el técnico que la tenía (ya no está a su cargo)          |
  * | completada        | quien la pidió                                           |
  * | cancelada         | nadie                                                    |
+ * | sin respuesta     | el aprobador de turno, cada día de oficina (hasta 3);    |
+ * |                   | con el último, también TI                                |
  * </pre>
  */
 @Component
@@ -48,7 +51,12 @@ public class SolicitudAvisos {
             Map.entry("en_atencion", new Tipo("Tu solicitud está en atención", "hand", true)),
             Map.entry("asignada", new Tipo("Te asignaron una solicitud", "user-check", true)),
             Map.entry("reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true)),
-            Map.entry("completada", new Tipo("Tu solicitud fue completada", "party-popper", true)));
+            Map.entry("completada", new Tipo("Tu solicitud fue completada", "party-popper", true)),
+            Map.entry("recordatorio_aprobacion", new Tipo("Tienes una solicitud por aprobar", "alarm-clock", true)),
+            Map.entry("sin_aprobar", new Tipo("Solicitud sin aprobar", "triangle-alert", true)));
+
+    /** Los avisos que piden aprobar llevan a la solicitud con la ventana de aprobar ya abierta */
+    private static final Set<String> PIDEN_APROBAR = Set.of("por_aprobar", "recordatorio_aprobacion");
 
     /**
      * Lo que el aviso necesita saber de la solicitud.
@@ -123,6 +131,20 @@ public class SolicitudAvisos {
         avisar(listaDe(s.solicitanteId()), s, "completada", actor.nombre(), actor.id());
     }
 
+    /**
+     * El aprobador de turno no responde: se le recuerda; con el último recordatorio se avisa también a TI.
+     *
+     * @param dias      días de oficina que lleva esperando
+     * @param aprobador nombre de quien debe aprobarla (para el aviso a TI)
+     */
+    public void recordatorio(Contexto s, EstadoSolicitud estado, long dias, boolean avisarTi, String aprobador) {
+        String espera = dias == 1 ? "1 día" : dias + " días";
+        avisar(listaDe(SolicitudConsultas.aprobadorActual(estado, s.filtroId(), s.jefeId(), s.gerenteId())), s, "recordatorio_aprobacion", espera, null);
+        if (avisarTi) {
+            avisar(notificaciones.conPermiso(Actor.ATENDER), s, "sin_aprobar", aprobador + "|" + espera, null);
+        }
+    }
+
     // ── Armado del aviso ──────────────────────────────────────────────────────
 
     private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir) {
@@ -140,7 +162,7 @@ public class SolicitudAvisos {
         String mensaje = "reasignada".equals(tipo)
                 ? (quien == null ? "TI" : quien) + " pasó la solicitud " + s.codigo() + " a " + tecnicoNuevo + ". Ya no está a tu cargo."
                 : mensaje(tipo, s, quien == null ? "TI" : quien);
-        String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id());
+        String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id() + (PIDEN_APROBAR.contains(tipo) ? "?accion=aprobar" : ""));
 
         var datos = new LinkedHashMap<String, Object>();
         datos.put("tipo", tipo);
@@ -154,7 +176,7 @@ public class SolicitudAvisos {
                 ? new Correo("[" + s.codigo() + "] " + datosTipo.titulo(), mensaje,
                         s.codigo() + " · " + s.persona() + " — Pedido: " + s.resumen(),
                         "rechazada".equals(tipo) ? s.motivoRechazo() : null,
-                        "por_aprobar".equals(tipo) ? "Revisar y aprobar" : "Ver solicitud", url, "Mesa de ayuda de TI")
+                        PIDEN_APROBAR.contains(tipo) ? "Revisar y aprobar" : "Ver solicitud", url, "Mesa de ayuda de TI")
                 : null;
 
         if (acuse) {
@@ -179,6 +201,10 @@ public class SolicitudAvisos {
             case "en_atencion" -> quien + " está atendiendo tu solicitud " + codigo + ".";
             case "asignada" -> quien + " te asignó la solicitud " + codigo + " para " + persona + ".";
             case "completada" -> "TI completó tu solicitud " + codigo + ". Los accesos y equipos pedidos ya están listos.";
+            case "recordatorio_aprobacion" -> "La solicitud " + codigo + " para " + persona + " espera tu aprobación desde hace " + quien
+                    + " de oficina. Apruébala o recházala para que siga su camino.";
+            case "sin_aprobar" -> quien.substring(0, quien.indexOf('|')) + " no aprueba la solicitud " + codigo + " para " + persona + " desde hace "
+                    + quien.substring(quien.indexOf('|') + 1) + " de oficina, pese a los recordatorios. Escríbele o redirígela.";
             default -> "Hay novedades en la solicitud " + codigo + ".";
         };
     }

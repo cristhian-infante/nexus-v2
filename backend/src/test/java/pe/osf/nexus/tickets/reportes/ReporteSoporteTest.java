@@ -194,7 +194,54 @@ class ReporteSoporteTest extends FixturasSoporte {
     }
 
     @Test
-    void exportaElReporteAExcelConSusCuatroHojas() throws Exception {
+    void midePorPasoYPorAprobadorCuantoTardanLasSolicitudesEnHorasDeOficina() throws Exception {
+        LocalDateTime lunes = hoy.minusWeeks(1).with(java.time.DayOfWeek.MONDAY).atTime(8, 0);
+        long solicitante = idDe(usuarioCon());
+        long filtro = idDe(usuarioCon());
+        long jorge = idDe(usuarioCon());
+        long gina = idDe(usuarioCon());
+        bd.update("UPDATE users SET name = 'Alonso Filtro' WHERE id = ?", filtro);
+        bd.update("UPDATE users SET name = 'Jorge Jefe' WHERE id = ?", jorge);
+        bd.update("UPDATE users SET name = 'Gina Gerente' WHERE id = ?", gina);
+        String solicitud = """
+                INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, jefe_id, created_at) VALUES (?, ?, 'Ana Pérez', ?, ?, ?) RETURNING id
+                """;
+        long completa = bd.queryForObject(solicitud, Long.class, 1, solicitante, "completada", jorge, lunes);
+        long soloJefe = bd.queryForObject(solicitud, Long.class, 2, solicitante, "aprobada", jorge, lunes);
+        bd.queryForObject(solicitud, Long.class, 3, solicitante, "pend_jefe", jorge, lunes);   // espera a Jorge desde el lunes pasado
+        String evento = "INSERT INTO solicitud_historial (solicitud_id, usuario_id, accion, created_at) VALUES (?, ?, ?, ?)";
+        bd.update(evento, completa, solicitante, "creada", lunes);
+        bd.update(evento, completa, filtro, "aprobada_filtro", lunes.plusHours(2));          // 2 h
+        bd.update(evento, completa, jorge, "aprobada_jefe", lunes.plusHours(6));             // 4 h
+        bd.update(evento, completa, gina, "aprobada_gerente", lunes.plusDays(1).plusHours(1)); // 4 h del lunes + 1 h del martes
+        bd.update(evento, completa, tecnico, "en_atencion", lunes.plusDays(1).plusHours(2));  // 1 h
+        bd.update(evento, completa, tecnico, "en_atencion", lunes.plusDays(1).plusHours(3));  // reasignada: no cuenta
+        bd.update(evento, completa, tecnico, "completada", lunes.plusDays(1).plusHours(4));   // 2 h desde que la tomó
+        bd.update(evento, soloJefe, solicitante, "creada", lunes);
+        bd.update(evento, soloJefe, jorge, "aprobada_jefe", lunes.plusHours(4));             // 4 h
+
+        mvc.perform(get(API).param("desde", hoy.minusDays(20).toString()).param("hasta", hoy.toString()).header("Authorization", jefe))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[0].paso").value("Primer filtro"))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[0].horasPromedio").value(2.0))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[1].paso").value("Jefe"))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[1].veces").value(2))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[1].horasPromedio").value(4.0))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[2].horasPromedio").value(5.0))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[3].paso").value("TI la toma"))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[3].veces").value(1))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[3].horasPromedio").value(1.0))
+                .andExpect(jsonPath("$.reporte.solicitudes.porPaso[4].horasPromedio").value(2.0))
+                // Primero quien tiene pendientes
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[0].nombre").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[0].aprobadas").value(2))
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[0].pendientes").value(1))
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[0].diasMasAntigua").value(org.hamcrest.Matchers.greaterThanOrEqualTo(4)))
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[1].nombre").value("Gina Gerente"))
+                .andExpect(jsonPath("$.reporte.solicitudes.aprobadores[1].horasPromedio").value(5.0));
+    }
+
+    @Test
+    void exportaElReporteAExcelConSusCincoHojas() throws Exception {
         resuelto(5, 8, 4, 0);
         long solicitante = idDe(usuarioCon());
         long solicitud = bd.queryForObject("""
@@ -210,7 +257,8 @@ class ReporteSoporteTest extends FixturasSoporte {
                 .andReturn().getResponse().getContentAsByteArray();
 
         try (var libro = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
-            assertThat(libro.getNumberOfSheets()).isEqualTo(4);
+            assertThat(libro.getNumberOfSheets()).isEqualTo(5);
+            assertThat(libro.getSheetName(4)).isEqualTo("Aprobadores");
             assertThat(libro.getSheetName(0)).isEqualTo("Resumen");
             assertThat(libro.getSheetName(1)).isEqualTo("Técnicos");
             assertThat(libro.getSheetName(2)).isEqualTo("Tickets");

@@ -319,12 +319,22 @@
             <h2 class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold"><ng-icon name="lucidePencilLine" size="16" class="text-primary" /> Gestión</h2>
             <form class="space-y-3 px-4 py-3" (ngSubmit)="guardarGestion()">
               <div class="grid gap-1.5">
-                <label hlmLabel for="estado" class="text-xs">Estado</label>
-                <select id="estado" name="estado" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="estadoElegido()" (ngModelChange)="estadoElegido.set($event)">
-                  @for (e of opcionesEstado(); track e.valor) {
-                    <option [value]="e.valor">{{ e.etiqueta }}</option>
+                <span hlmLabel class="text-xs">Estado</span>
+                <div class="flex items-center justify-between gap-2">
+                  <nx-estado-ticket [estado]="t.estado" [etiqueta]="t.estadoEtiqueta" />
+                  @if (estadoElegido() === 'resuelto' && t.estado !== 'resuelto') {
+                    <button type="button" class="text-xs text-muted-foreground hover:text-foreground" (click)="cancelarResolucion()">Cancelar</button>
                   }
-                </select>
+                </div>
+                <p class="text-[11px] text-muted-foreground">Cambia solo: al tomarlo, al escribirle al usuario y cuando él responde o confirma.</p>
+                @if (puedeResolver() && estadoElegido() !== 'resuelto') {
+                  <button hlmBtn type="button" variant="outline" class="w-full border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-400 dark:hover:bg-emerald-950/40" (click)="marcarResuelto()">
+                    <ng-icon name="lucideCircleCheckBig" size="16" class="mr-1.5" /> Marcar como resuelto
+                  </button>
+                }
+                @if (t.estado === 'resuelto' && puede()?.cerrar && estadoElegido() !== 'cerrado') {
+                  <button hlmBtn type="button" variant="outline" class="w-full" (click)="estadoElegido.set('cerrado')">Cerrar ticket sin esperar confirmación</button>
+                }
                 @if (erroresGestion()['estado']) {
                   <p class="text-sm text-destructive">{{ erroresGestion()['estado'] }}</p>
                 }
@@ -336,6 +346,7 @@
                     <option [value]="p.valor">{{ p.etiqueta }}</option>
                   }
                 </select>
+                <p class="text-[11px] text-muted-foreground">Automática según la categoría; cámbiala solo para escalar el caso.</p>
               </div>
               <div class="grid gap-1.5">
                 <span hlmLabel class="text-xs">Equipo relacionado</span>
@@ -348,7 +359,18 @@
                     <button type="button" class="text-xs text-muted-foreground hover:text-destructive" (click)="elegirEquipo(null)">Quitar</button>
                   </div>
                 } @else {
-                  <input hlmInput class="w-full" placeholder="Etiqueta, serie o modelo…" [value]="busquedaEquipo()" (input)="buscarEquipos($any($event.target).value)" />
+                  @if ((detalle()?.equiposDelSolicitante ?? []).length > 0) {
+                    <p class="text-[11px] text-muted-foreground">Equipos de quien reportó:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      @for (e of detalle()?.equiposDelSolicitante ?? []; track e.id) {
+                        <button type="button" class="rounded-md border bg-background px-2 py-1 text-left text-xs transition hover:border-primary/50 hover:bg-primary/5" [title]="e.descripcion" (click)="elegirEquipo(e)">
+                          <span class="font-mono font-semibold">{{ e.etiqueta }}</span>
+                          <span class="block max-w-40 truncate text-muted-foreground">{{ e.descripcion }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                  <input hlmInput class="w-full" placeholder="Otro equipo: etiqueta, serie o modelo…" [value]="busquedaEquipo()" (input)="buscarEquipos($any($event.target).value)" />
                   @if (equiposEncontrados().length > 0) {
                     <ul class="max-h-48 divide-y overflow-auto rounded-md border">
                       @for (e of equiposEncontrados(); track e.id) {
@@ -393,7 +415,7 @@
                   }
                 </p>
               }
-              <button hlmBtn type="submit" class="w-full" [disabled]="ocupado()">Guardar cambios</button>
+              <button hlmBtn type="submit" class="w-full" [disabled]="ocupado()">{{ estadoElegido() === 'resuelto' && t.estado !== 'resuelto' ? 'Resolver ticket' : estadoElegido() === 'cerrado' && t.estado !== 'cerrado' ? 'Cerrar ticket' : 'Guardar cambios' }}</button>
             </form>
           </section>
         }

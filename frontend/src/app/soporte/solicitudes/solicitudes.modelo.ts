@@ -29,6 +29,22 @@ export interface FilaSolicitud {
   gerente: string | null;
   tecnico: string | null;
   creadaEn: string;
+  /** Desde cuándo espera en el paso actual (null si ya terminó) */
+  esperaDesde: string | null;
+  /** Minutos de oficina que lleva esperando (lunes a viernes, 8:00 a 18:00) */
+  minutosEspera: number | null;
+  /** Le toca aprobarla a quien mira: aprueba o rechaza desde la bandeja */
+  puedoAprobar: boolean;
+}
+
+/** Una tarea de TI al atender (una por cada cosa pedida) */
+export interface TareaSolicitud {
+  id: number;
+  bloque: Bloque;
+  titulo: string;
+  hecha: boolean;
+  hechaPor: string | null;
+  hechaEn: string | null;
 }
 
 export interface Bandeja {
@@ -56,7 +72,7 @@ export interface HistorialSolicitud {
 }
 
 /** La solicitud completa (Detalle de SolicitudConsultas) */
-export interface DetalleSolicitud extends FilaSolicitud {
+export interface DetalleSolicitud extends Omit<FilaSolicitud, 'puedoAprobar'> {
   paraQuien: 'para_mi' | 'ingreso_nuevo';
   paraQuienEtiqueta: string;
   fechaIngreso: string | null;
@@ -87,6 +103,10 @@ export interface DetalleSolicitud extends FilaSolicitud {
   asignacionesDisponibles: { id: number; equipo: string | null; fecha: string | null }[];
   /** Áreas activas para enviarla a sus aprobadores (solo si requiere atención y quien la ve es de TI) */
   areasParaRedirigir: { id: number; nombre: string }[];
+  /** La persona que recibe lo pedido (su ficha), si se encontró: para asignarle los equipos */
+  personaId: number | null;
+  /** Lo que TI tiene que hacer al atenderla; al marcar la última, se completa sola */
+  tareas: TareaSolicitud[];
 }
 
 export interface AreaFormulario {
@@ -210,6 +230,9 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   asignacion_vinculada: 'vinculó una asignación',
   asignacion_desvinculada: 'desvinculó una asignación',
   renumerada: 'renumeró la solicitud',
+  recordatorio: 'envió un recordatorio',
+  tarea_hecha: 'marcó como hecho',
+  tarea_pendiente: 'volvió a dejar pendiente',
 };
 
 /** Iniciales para el avatar de una persona ("Ana Ruiz" → "AR") */
@@ -221,4 +244,108 @@ export function iniciales(nombre: string | null): string {
     .slice(0, 2)
     .map((parte) => parte[0]?.toUpperCase() ?? '')
     .join('');
+}
+
+/** Un paso del recorrido de una solicitud, para la línea de avance de la bandeja */
+export interface PasoAvance {
+  nombre: string;
+  estado: 'hecho' | 'actual' | 'pendiente';
+}
+
+/**
+ * Los pasos por los que pasa la solicitud (primer filtro, jefe y gerencia solo si el área los tiene; TI
+ * siempre) y en cuál está. Requiere atención, rechazada y cancelada no tienen línea: se cortaron o aún
+ * no empiezan.
+ */
+export function pasosAvance(s: Pick<FilaSolicitud, 'estado' | 'filtro' | 'jefe' | 'gerente'>): PasoAvance[] {
+  const posicion: Partial<Record<EstadoSolicitud, string>> = {
+    pend_filtro: 'Filtro',
+    pend_jefe: 'Jefe',
+    pend_gerencia: 'Gerencia',
+    aprobada: 'TI',
+    en_atencion: 'TI',
+  };
+  if (!posicion[s.estado] && s.estado !== 'completada') {
+    return [];
+  }
+  const nombres = [
+    s.filtro || s.estado === 'pend_filtro' ? 'Filtro' : null,
+    s.jefe || s.estado === 'pend_jefe' ? 'Jefe' : null,
+    s.gerente || s.estado === 'pend_gerencia' ? 'Gerencia' : null,
+    'TI',
+  ].filter((nombre): nombre is string => nombre !== null);
+  const actual = s.estado === 'completada' ? nombres.length : nombres.indexOf(posicion[s.estado]!);
+
+  return nombres.map((nombre, i) => ({ nombre, estado: i < actual ? 'hecho' : i === actual ? 'actual' : 'pendiente' }));
+}
+
+/** Qué falta, en palabras: "Espera a Ana (jefe)", "Falta que TI la tome", "En atención con Jorge"... */
+export function textoAvance(s: Pick<FilaSolicitud, 'estado' | 'aprobadorActual' | 'tecnico'>): { quien: string | null; texto: string } {
+  switch (s.estado) {
+    case 'pend_filtro':
+      return { quien: s.aprobadorActual, texto: '(primer filtro)' };
+    case 'pend_jefe':
+      return { quien: s.aprobadorActual, texto: '(jefe)' };
+    case 'pend_gerencia':
+      return { quien: s.aprobadorActual, texto: '(gerente)' };
+    case 'aprobada':
+      return { quien: null, texto: 'Aprobada · falta que TI la tome' };
+    case 'en_atencion':
+      return { quien: null, texto: s.tecnico ? `En atención con ${s.tecnico}` : 'En atención' };
+    case 'completada':
+      return { quien: null, texto: s.tecnico ? `Atendida por ${s.tecnico}` : 'Atendida' };
+    case 'requiere_atencion':
+      return { quien: null, texto: 'TI debe elegir el área para enviarla a sus aprobadores' };
+    default:
+      return { quien: null, texto: '' };
+  }
+}
+
+/** Fecha corta para listas: "Hoy 11:59", "Ayer 08:10", "03/11 10:08" o, de otro año, "03/11/2025" */
+export function fechaCorta(iso: string, ahora = new Date()): string {
+  const fecha = new Date(iso);
+  const dos = (n: number): string => String(n).padStart(2, '0');
+  const hora = `${dos(fecha.getHours())}:${dos(fecha.getMinutes())}`;
+  const dia = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((dia(ahora) - dia(fecha)) / 86_400_000);
+  if (dias === 0) {
+    return `Hoy ${hora}`;
+  }
+  if (dias === 1) {
+    return `Ayer ${hora}`;
+  }
+  if (fecha.getFullYear() === ahora.getFullYear()) {
+    return `${dos(fecha.getDate())}/${dos(fecha.getMonth() + 1)} ${hora}`;
+  }
+
+  return `${dos(fecha.getDate())}/${dos(fecha.getMonth() + 1)}/${fecha.getFullYear()}`;
+}
+
+/** Misma persona aunque cambien mayúsculas o tildes (para no repetir "para X · pidió X") */
+export function mismaPersona(a: string | null, b: string | null): boolean {
+  const limpio = (t: string | null): string => (t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+  return limpio(a) === limpio(b);
+}
+
+/** Un día de oficina (8:00 a 18:00), en minutos */
+const MINUTOS_POR_DIA = 600;
+
+/** Desde los 2 días de oficina esperando, la espera se marca en rojo */
+export const MINUTOS_ESPERA_LARGA = 2 * MINUTOS_POR_DIA;
+
+/** Cuánto lleva esperando, en tiempo de oficina: "menos de 1 h", "3 h", "1 día", "4 días" */
+export function textoEspera(minutos: number | null): string {
+  if (minutos === null) {
+    return '';
+  }
+  if (minutos < 60) {
+    return 'menos de 1 h';
+  }
+  if (minutos < MINUTOS_POR_DIA) {
+    return `${Math.floor(minutos / 60)} h`;
+  }
+  const dias = Math.floor(minutos / MINUTOS_POR_DIA);
+
+  return dias === 1 ? '1 día' : `${dias} días`;
 }

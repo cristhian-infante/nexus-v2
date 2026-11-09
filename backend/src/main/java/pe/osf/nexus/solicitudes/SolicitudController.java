@@ -142,6 +142,19 @@ public class SolicitudController {
         return consultas.detalle(id, actor);
     }
 
+    public record MarcaTarea(boolean hecha) {
+    }
+
+    /** Marca (o desmarca) una tarea de la atención; con la última hecha, la solicitud se completa sola. */
+    @PostMapping("/{id}/tareas/{tareaId}")
+    public Detalle marcarTarea(@PathVariable long id, @PathVariable long tareaId, @RequestBody(required = false) MarcaTarea marca,
+                               Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.marcarTarea(id, tareaId, marca == null || marca.hecha(), actor);
+
+        return consultas.detalle(id, actor);
+    }
+
     @PostMapping("/{id}/asignaciones/{asignacionId}")
     public Detalle vincularAsignacion(@PathVariable long id, @PathVariable long asignacionId, Authentication autenticacion) {
         var actor = Actor.de(autenticacion);

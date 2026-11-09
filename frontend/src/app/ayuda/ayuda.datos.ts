@@ -194,8 +194,22 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Cómo se aprueba',
         pasos: [
           'Si el área tiene primer filtro, él la revisa primero; luego la aprueba el jefe del área, después el gerente y al final TI la atiende.',
-          'Si te toca aprobar verás "Te toca aprobar esta solicitud": pulsa Aprobar o Rechazar (con un motivo).',
+          'Si te toca aprobar, en Solicitudes › "Por aprobar" cada fila tiene ✓ (Aprobar) y ✕ (Rechazar, con un motivo); también puedes abrirla y usar "Te toca aprobar esta solicitud".',
+          'El botón "Revisar y aprobar" del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
+          'Si no respondes en un día de oficina, Nexus te lo recuerda (hasta 3 veces); con el último también avisa a TI.',
+          'En la bandeja, la columna Avance dice en qué paso va, a quién espera y desde hace cuánto (en rojo desde 2 días de oficina).',
           'Mientras no se atienda, quien la pidió puede "Cancelar solicitud".',
+        ],
+      },
+      {
+        titulo: 'Atender una solicitud (TI)',
+        permiso: 'soporte.solicitudes.atender',
+        enlace: '/soporte/solicitudes',
+        pasos: [
+          'En Solicitudes › "Por atender" abre una aprobada y pulsa "Tomarla yo" (o asígnala a un técnico).',
+          'En "Tareas de TI" marca cada cosa a medida que la haces (crear el correo, dar los accesos, entregar el equipo).',
+          'Si pidió equipos, pulsa "Asignar equipo": se abre la asignación con la persona ya puesta y queda vinculada a la solicitud.',
+          'Al marcar la última tarea, la solicitud se completa sola y se avisa a quien la pidió.',
         ],
       },
       {

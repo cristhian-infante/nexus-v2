@@ -43,6 +43,10 @@ interface Resultado {
 export class Asignar implements OnInit {
   /** ?equipo=OSFLAP0001 desde la ficha del equipo */
   readonly equipo = input<string>();
+  /** ?solicitud=12 desde una solicitud de equipos: la persona ya puesta y la asignación vinculada a ella */
+  readonly solicitud = input<string>();
+  /** La solicitud de la que se viene (código y lo que pide) */
+  readonly desdeSolicitud = signal<{ id: number; codigo: string; resumen: string; personaNombre: string } | null>(null);
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
@@ -94,11 +98,30 @@ export class Asignar implements OnInit {
   readonly esComputo = computed(() => (this.elegido()?.categoria ?? 'COMPUTO') === 'COMPUTO');
 
   async ngOnInit(): Promise<void> {
+    if (this.solicitud()) {
+      await this.cargarSolicitud(this.solicitud()!);
+    }
     try {
       this.equipos.set(await this.http.get<EquipoAsignable[]>('/api/inventario/asignaciones/equipos-asignables'));
       const desdeFicha = this.equipos().find((e) => e.etiqueta === this.equipo());
       if (desdeFicha) {
         this.elegirEquipo(desdeFicha.id);
+      }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Trae la solicitud y deja elegida a su persona (si tiene ficha); si no, se busca a mano */
+  private async cargarSolicitud(id: string): Promise<void> {
+    try {
+      const s = await this.http.get<{ id: number; codigo: string; resumen: string; personaNombre: string; personaId: number | null; documento: string | null }>(
+        `/api/soporte/solicitudes/${encodeURIComponent(id)}`,
+      );
+      this.desdeSolicitud.set({ id: s.id, codigo: s.codigo, resumen: s.resumen, personaNombre: s.personaNombre });
+      if (s.personaId !== null) {
+        const encontradas = await this.http.get<PersonaEncontrada[]>('/api/organizacion/personas/buscar', { texto: s.documento || s.personaNombre });
+        this.persona.set(encontradas.find((p) => p.id === s.personaId) ?? null);
       }
     } catch (error) {
       avisos.error(error);
@@ -159,6 +182,7 @@ export class Asignar implements OnInit {
         observaciones: this.observaciones,
         checklist: this.esComputo() ? this.checklist() : null,
         confirmarDobleAsignacion: confirmarDoble,
+        solicitudId: this.desdeSolicitud()?.id ?? null,
         // Solo los equipos que llevan chip: una lista vacía es "sin línea" (la que tenía sale del equipo)
         lineas: this.elegido()?.admiteLinea
           ? this.lineas().map((l) => ({ lineaId: l.opcion.id, forzar: l.forzar, motivoForzar: l.motivoForzar || null }))
@@ -174,7 +198,9 @@ export class Asignar implements OnInit {
         `Equipo ${this.elegido()?.etiqueta} asignado. Acta ${resultado.codigoActa} pendiente de firma.` +
           (resultado.solicitudVinculada ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.` : ''),
       );
-      this.router.navigate(['/inventario/asignaciones', resultado.asignacionId]);
+      // Desde una solicitud se vuelve a ella para seguir atendiéndola
+      const solicitud = this.desdeSolicitud();
+      this.router.navigate(solicitud ? ['/soporte/solicitudes', solicitud.id] : ['/inventario/asignaciones', resultado.asignacionId]);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.errores['tieneAsignacionActiva']) {

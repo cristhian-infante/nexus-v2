@@ -600,7 +600,7 @@ class SolicitudTest extends PruebaIntegracion {
         accion(ti, id, "completar", "{}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.equipos[0]").value(
-                        "Registra qué equipos se entregaron antes de completar: asígnalos desde Inventario o vincula una asignación de la persona."));
+                        "Registra qué equipos se entregaron antes de completar: asígnalos desde la solicitud o vincula una asignación de la persona."));
 
         mvc.perform(get(API + "/" + id).header("Authorization", ti))
                 .andExpect(jsonPath("$.pideEquipos").value(true))
@@ -632,7 +632,113 @@ class SolicitudTest extends PruebaIntegracion {
                 .isEqualTo(1);
     }
 
+    // ── Tareas de la atención ──────────────────────────────────────────────────
+
+    @Test
+    void alTomarlaSeArmaUnaTareaPorCadaCosaPedidaYConLaUltimaSeCompletaSola() throws Exception {
+        long id = aprobada(PARA_MI_CORREO);
+        mvc.perform(get(API + "/" + id).header("Authorization", ti)).andExpect(jsonPath("$.tareas", hasSize(0)));
+
+        accion(ti, id, "tomar", "{}")
+                .andExpect(jsonPath("$.tareas", hasSize(1)))
+                .andExpect(jsonPath("$.tareas[0].bloque").value("correo"))
+                .andExpect(jsonPath("$.tareas[0].titulo").value(org.hamcrest.Matchers.startsWith("Crear la cuenta de correo (")))
+                .andExpect(jsonPath("$.tareas[0].hecha").value(false));
+        long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
+
+        // Solo el responsable la marca
+        accion(tecnico, id, "tareas/" + tarea, "{\"hecha\":true}").andExpect(status().isForbidden());
+        accion(ti, id, "tareas/" + tarea, "{\"hecha\":true}")
+                .andExpect(jsonPath("$.estado").value("completada"))
+                .andExpect(jsonPath("$.tareas[0].hecha").value(true))
+                .andExpect(jsonPath("$.tareas[0].hechaPor").value("Usuario de prueba 4"))
+                .andExpect(jsonPath("$.notasAtencion").value(org.hamcrest.Matchers.startsWith("Se hizo todo lo pedido: Crear la cuenta de correo")));
+        assertThat(avisosDe(idSolicitante)).contains("completada");
+        // Completada, ya no se marca nada; la lista no se repite
+        accion(ti, id, "tareas/" + tarea, "{\"hecha\":false}").andExpect(status().isForbidden());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_tareas WHERE solicitud_id = ?", Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    void laTareaDeEquiposPideLaAsignacionYCompletarAManoMarcaLasQueFalten() throws Exception {
+        long id = aprobada(PARA_MI_LAPTOP);
+        accion(ti, id, "tomar", "{}").andExpect(jsonPath("$.tareas[0].titulo").value(org.hamcrest.Matchers.startsWith("Entregar ")));
+        long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
+
+        accion(ti, id, "tareas/" + tarea, "{\"hecha\":true}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipos[0]").exists());
+
+        long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
+        long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0009', 'ASIGNADO') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, solicitud_id, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', ?, now())",
+                equipo, persona, id);
+        accion(ti, id, "completar", "{\"notas\":\"Entregada\"}")
+                .andExpect(jsonPath("$.estado").value("completada"))
+                .andExpect(jsonPath("$.tareas[0].hecha").value(true));
+    }
+
+    // ── Recordatorios al aprobador ─────────────────────────────────────────────
+
+    @org.springframework.beans.factory.annotation.Autowired
+    Solicitudes solicitudes;
+
+    @Test
+    void recuerdaAlAprobadorUnaVezPorDiaDeOficinaHastaTresVecesYConElUltimoAvisaATi() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+        // Recién pedida: aún no pasa un día de oficina
+        assertThat(solicitudes.recordarAprobacion(id)).isFalse();
+
+        bd.update("UPDATE solicitudes SET created_at = created_at - interval '10 days' WHERE id = ?", id);
+        assertThat(solicitudes.recordarAprobacion(id)).isTrue();
+        assertThat(solicitudes.recordarAprobacion(id)).isFalse();   // el mismo día no se repite
+        for (int i = 0; i < 2; i++) {
+            bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = recordatorio_aprobacion_at - interval '10 days' WHERE id = ?", id);
+            assertThat(solicitudes.recordarAprobacion(id)).isTrue();
+        }
+        bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = recordatorio_aprobacion_at - interval '10 days' WHERE id = ?", id);
+        assertThat(solicitudes.recordarAprobacion(id)).isFalse();   // ya van tres
+
+        assertThat(avisosDe(idJefe)).filteredOn("recordatorio_aprobacion"::equals).hasSize(3);
+        assertThat(avisosDe(idTi)).containsOnlyOnce("sin_aprobar");
+        assertThat(avisos()).filteredOn(a -> "recordatorio_aprobacion".equals(a.get("tipo")))
+                .allSatisfy(a -> assertThat((String) a.get("url")).endsWith("/soporte/solicitudes/" + id + "?accion=aprobar"));
+        assertThat(avisos()).filteredOn(a -> "sin_aprobar".equals(a.get("tipo")) && ((Number) a.get("usuario")).longValue() == idTi).singleElement()
+                .satisfies(a -> assertThat((String) a.get("mensaje")).startsWith("Jorge Jefe no aprueba la solicitud"));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'recordatorio'", Integer.class, id))
+                .isEqualTo(3);
+
+        // Al pasar al gerente la espera es nueva: se cuenta de cero, pero aún no pasa un día
+        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
+        assertThat(solicitudes.recordarAprobacion(id)).isFalse();
+        bd.update("UPDATE solicitudes SET aprobada_jefe_at = aprobada_jefe_at - interval '5 days' WHERE id = ?", id);
+        assertThat(solicitudes.recordarAprobacion(id)).isTrue();
+        assertThat(avisosDe(idGerente)).contains("recordatorio_aprobacion");
+    }
+
     // ── Visibilidad y bandeja ──────────────────────────────────────────────────
+
+    @Test
+    void laBandejaDiceDesdeCuandoEsperaYSiLeTocaAprobarYElAvisoAbreLaAprobacion() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+        bd.update("UPDATE solicitudes SET created_at = created_at - interval '10 days' WHERE id = ?", id);
+
+        mvc.perform(get(API).param("vista", "por_aprobar").header("Authorization", jefe))
+                .andExpect(jsonPath("$.solicitudes.datos[0].puedoAprobar").value(true))
+                .andExpect(jsonPath("$.solicitudes.datos[0].esperaDesde").isNotEmpty())
+                .andExpect(jsonPath("$.solicitudes.datos[0].minutosEspera").value(org.hamcrest.Matchers.greaterThanOrEqualTo(3000)));
+        mvc.perform(get(API).param("vista", "mias").header("Authorization", solicitante))
+                .andExpect(jsonPath("$.solicitudes.datos[0].puedoAprobar").value(false));
+        assertThat(avisos()).filteredOn(a -> "por_aprobar".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("url")).endsWith("?accion=aprobar"));
+        assertThat(avisos()).filteredOn(a -> "enviada".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("url")).doesNotContain("accion"));
+
+        // Terminada, ya no espera
+        accion(jefe, id, "rechazar", "{\"motivo\":\"No corresponde\"}").andExpect(status().isOk());
+        mvc.perform(get(API).param("vista", "mias").header("Authorization", solicitante))
+                .andExpect(jsonPath("$.solicitudes.datos[0].esperaDesde").isEmpty());
+    }
 
     @Test
     void cadaUnoVeLoSuyoYLoQueLeTocaAprobarTiVeTodo() throws Exception {

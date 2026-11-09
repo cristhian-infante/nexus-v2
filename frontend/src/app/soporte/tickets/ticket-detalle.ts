@@ -34,7 +34,6 @@ import {
   API_TICKETS,
   Comentario,
   DetalleTicket,
-  ESTADOS,
   EquipoElegible,
   EstadoTicket,
   Historial,
@@ -174,8 +173,16 @@ export class TicketDetalle implements OnDestroy {
   /** El código de acceso remoto recién copiado (para mostrar el check) */
   readonly codigoCopiado = signal<string | null>(null);
 
-  /** El técnico llega hasta "Resuelto"; cerrar es de quien reportó (o de quien reparte) */
-  readonly opcionesEstado = computed(() => ESTADOS.filter((e) => e.valor !== 'cerrado' || this.puede()?.cerrar || this.ticket()?.estado === 'cerrado'));
+  /** El estado cambia solo con las acciones; a mano, el técnico solo lo resuelve (y quien reparte lo cierra) */
+  readonly puedeResolver = computed(() => ['nuevo', 'en_progreso', 'esperando_usuario'].includes(this.ticket()?.estado ?? ''));
+
+  marcarResuelto(): void {
+    this.estadoElegido.set('resuelto');
+  }
+
+  cancelarResolucion(): void {
+    this.estadoElegido.set(this.ticket()?.estado ?? 'nuevo');
+  }
   readonly pideSolucion = computed(() => this.estadoElegido() === 'resuelto' || this.estadoElegido() === 'cerrado' || !!this.ticket()?.solucion);
   /** Al marcarlo Resuelto se describe también cuál fue el problema: queda como constancia en el equipo */
   readonly pideProblema = computed(() => this.estadoElegido() === 'resuelto' && this.ticket()?.estado !== 'resuelto');
@@ -344,7 +351,10 @@ export class TicketDetalle implements OnDestroy {
     if (!t) {
       return;
     }
-    const cambios: Record<string, unknown> = { estado: this.estadoElegido(), prioridad: this.prioridadElegida, solucion: this.solucion };
+    const cambios: Record<string, unknown> = { prioridad: this.prioridadElegida, solucion: this.solucion };
+    if (this.estadoElegido() !== t.estado) {
+      cambios['estado'] = this.estadoElegido();
+    }
     if (this.pideProblema()) {
       cambios['problema'] = this.problema;
     }

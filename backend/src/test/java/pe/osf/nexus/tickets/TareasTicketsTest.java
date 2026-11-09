@@ -1,5 +1,6 @@
 package pe.osf.nexus.tickets;
 
+import pe.osf.nexus.comun.HorarioLaboral;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

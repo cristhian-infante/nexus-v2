@@ -68,6 +68,31 @@ class AsignacionYActaTest extends PruebaIntegracion {
         return mvc.perform(pedido.param("categorias", "FRONTAL").header("Authorization", ti));
     }
 
+    @Test
+    void desdeUnaSolicitudLaAsignacionQuedaVinculadaAEsaAunqueLaPersonaTengaVarias() throws Exception {
+        long usuarioAna = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba2@osf.pe'", Long.class);
+        String solicitud = "INSERT INTO solicitudes (numero, solicitante_id, para_quien, persona_nombre, estado, created_at) VALUES (?, ?, 'para_mi', 'Ana Ruiz', ?, now()) RETURNING id";
+        long primera = bd.queryForObject(solicitud, Long.class, 51, usuarioAna, "aprobada");
+        long segunda = bd.queryForObject(solicitud, Long.class, 52, usuarioAna, "en_atencion");
+        long cerrada = bd.queryForObject(solicitud, Long.class, 53, usuarioAna, "completada");
+        bd.update("INSERT INTO solicitud_equipos (solicitud_id, laptop) VALUES (?, true), (?, true), (?, true)", primera, segunda, cerrada);
+
+        // Una que ya no espera equipos no se puede elegir
+        asignar(laptop, ",\"solicitudId\":" + cerrada)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.solicitudId[0]").value("La solicitud ya no espera equipos: debe estar aprobada o en atención."));
+
+        // Con dos pendientes no se adivina; desde la solicitud, queda en esa
+        asignar(laptop, ",\"solicitudId\":" + segunda)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.solicitudVinculada").value("52"));
+        assertThat(bd.queryForObject("SELECT solicitud_id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop)).isEqualTo(segunda);
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'asignacion_vinculada'", String.class, segunda))
+                .isEqualTo("Equipo OSFLAP0001");
+
+        asignar(celular, "").andExpect(status().isCreated()).andExpect(jsonPath("$.solicitudVinculada").isEmpty());
+    }
+
     /** Título del último aviso de la campana de un usuario de prueba (por su correo). */
     private String ultimoAviso(String correo) {
         return bd.queryForObject("""

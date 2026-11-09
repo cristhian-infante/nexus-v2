@@ -41,6 +41,8 @@ class FlujoTicketTest extends BaseTickets {
                 INSERT INTO equipos (etiqueta, accesos_remotos) VALUES ('OSFLAP0002', '[{"herramienta":"Anydesk","codigo":"999"}]') RETURNING id
                 """, Long.class);
         bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", otro, persona);
+        // Tiene dos equipos: el ticket no se vincula solo a ninguno
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
         long ticket = ticketDe(reportante);
 
         mvc.perform(get(API + "/" + ticket).header("Authorization", tecnico1))

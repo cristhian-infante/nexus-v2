@@ -56,6 +56,10 @@ interface Reporte {
     promAprobacionMin: number | null;
     promAtencionMin: number | null;
     porBloque: Conteo[];
+    /** Cuánto tarda cada paso del recorrido, en horas de oficina */
+    porPaso: { paso: string; veces: number; horasPromedio: number | null }[];
+    /** Quién aprueba, cuánto tarda y cuántas tiene pendientes hoy */
+    aprobadores: { nombre: string; aprobadas: number; horasPromedio: number | null; pendientes: number; diasMasAntigua: number | null }[];
   };
 }
 
@@ -198,6 +202,28 @@ export class ReportesSoporte implements OnInit {
       { titulo: 'Reabiertos', valor: String(k.reabiertos), detalle: `${k.cerradosSilencio} cerrados sin confirmar`, tono: (k.reabiertos ? 'alerta' : 'neutro') as Tono },
     ];
   });
+
+  /** El paso más lento del período (para resaltarlo) */
+  readonly pasoMasLento = computed(() => {
+    const pasos = this.respuesta()?.reporte.solicitudes.porPaso ?? [];
+    return pasos.reduce<number>((maximo, p) => Math.max(maximo, p.horasPromedio ?? 0), 0);
+  });
+
+  /** "4,5 h"; desde 10 h de oficina, en días: "1,5 días" */
+  horasDeOficina(horas: number | null): string {
+    if (horas === null) {
+      return '—';
+    }
+    if (horas >= 10) {
+      const dias = horas / 10;
+      return `${dias.toLocaleString('es-PE', { maximumFractionDigits: 1 })} ${dias === 1 ? 'día' : 'días'}`;
+    }
+    return `${horas.toLocaleString('es-PE', { maximumFractionDigits: 1 })} h`;
+  }
+
+  anchoPaso(horas: number | null): number {
+    return horas ? Math.max(2, (horas / Math.max(1, this.pasoMasLento())) * 85) : 0;
+  }
 
   /** Tarjetas del bloque de solicitudes */
   readonly tarjetasSolicitudes = computed(() => {

@@ -96,7 +96,14 @@
         <div class="flex items-start gap-3">
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600"><ng-icon name="lucideClipboardCheck" size="20" /></span>
           <div>
-            <p class="font-semibold">Te toca aprobar esta solicitud</p>
+            <p class="font-semibold">
+              Te toca aprobar esta solicitud
+              @if (s.minutosEspera !== null) {
+                <span class="ml-1 text-xs font-medium" [class]="s.minutosEspera >= esperaLarga ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'"
+                  >· espera hace {{ textoEspera(s.minutosEspera) }} de oficina</span
+                >
+              }
+            </p>
             <p class="text-sm text-muted-foreground">
               @switch (s.estado) {
                 @case ('pend_filtro') { Como primer filtro. Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente' }}. }
@@ -279,14 +286,48 @@
                 <button hlmBtn variant="secondary" class="w-full" [disabled]="ocupado()" (click)="tomar()"><ng-icon name="lucideHand" class="mr-1.5" /> Tomarla yo</button>
               }
               @if (s.puede.completar) {
-                <button hlmBtn class="w-full" [disabled]="faltanEquipos() || ocupado()" (click)="abrir('completar')">
-                  <ng-icon name="lucideCircleCheckBig" class="mr-1.5" /> Marcar como completada
+                <button hlmBtn [variant]="tareasPendientes() ? 'outline' : 'default'" class="w-full" [disabled]="faltanEquipos() || ocupado()" (click)="abrir('completar')">
+                  <ng-icon name="lucideCircleCheckBig" class="mr-1.5" /> {{ tareasPendientes() ? 'Completar todo de una vez' : 'Marcar como completada' }}
                 </button>
                 @if (faltanEquipos()) {
                   <p class="text-center text-xs text-amber-600 dark:text-amber-400">Antes registra con qué equipos se atendió.</p>
                 }
               }
             </div>
+          </div>
+        }
+
+        <!-- Lo que TI tiene que hacer: una tarea por cada cosa pedida -->
+        @if (s.tareas.length) {
+          <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <p class="flex items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">
+              <span class="flex items-center gap-2"><ng-icon name="lucideSquareCheck" class="text-primary" size="16" /> Tareas de TI</span>
+              <span class="text-xs font-medium text-muted-foreground">{{ s.tareas.length - tareasPendientes() }} de {{ s.tareas.length }}</span>
+            </p>
+            <ul class="divide-y">
+              @for (t of s.tareas; track t.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="flex w-full items-start gap-2.5 px-4 py-2.5 text-left text-sm transition enabled:hover:bg-muted/40 disabled:cursor-default"
+                    [disabled]="!s.puede.completar || s.estado !== 'en_atencion' || ocupado()"
+                    [attr.aria-pressed]="t.hecha"
+                    (click)="marcarTarea(t)"
+                  >
+                    <ng-icon [name]="t.hecha ? 'lucideSquareCheck' : 'lucideSquare'" size="18" class="mt-px shrink-0" [class]="t.hecha ? 'text-emerald-600' : 'text-muted-foreground'" />
+                    <span class="min-w-0">
+                      <span class="block" [class]="t.hecha ? 'text-muted-foreground line-through' : ''">{{ t.titulo }}</span>
+                      @if (t.hecha && t.hechaPor) {
+                        <span class="block text-[11px] text-muted-foreground">{{ t.hechaPor }} · {{ t.hechaEn | date: 'dd/MM HH:mm' }}</span>
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (s.puede.completar && s.estado === 'en_atencion' && tareasPendientes()) {
+              <p class="border-t bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground">Al marcar la última, la solicitud se completa sola y se avisa a quien la pidió.</p>
+            }
           </div>
         }
 
@@ -302,14 +343,7 @@
                   class="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
                 >
                   @if (s.puede.atender) {
-                    Aún no se registra qué equipos se entregaron. Asígnalos desde Inventario a esta persona: quedan vinculados a la solicitud solos.
-                    <a
-                      routerLink="/inventario/equipos"
-                      [queryParams]="{ estado: 'DISPONIBLE' }"
-                      class="mt-1.5 flex items-center gap-1 font-medium text-primary hover:underline"
-                    >
-                      <ng-icon name="lucideLink2" size="14" /> Ver equipos disponibles
-                    </a>
+                    Aún no se registra qué equipos se entregaron. Asígnalos desde aquí: la asignación y su acta quedan vinculadas a esta solicitud.
                   } @else {
                     TI todavía no registra los equipos entregados.
                   }
@@ -336,6 +370,11 @@
                     }
                   </span>
                 </div>
+              }
+              @if (puedeAsignarEquipo()) {
+                <a hlmBtn variant="outline" class="w-full" routerLink="/inventario/asignaciones/nueva" [queryParams]="{ solicitud: s.id }">
+                  <ng-icon name="lucidePackagePlus" class="mr-1.5" /> Asignar equipo
+                </a>
               }
               @if (s.puede.atender && s.asignacionesDisponibles.length > 0) {
                 <div class="space-y-1.5 pt-1">

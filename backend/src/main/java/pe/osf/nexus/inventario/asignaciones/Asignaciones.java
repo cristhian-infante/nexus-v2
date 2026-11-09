@@ -52,7 +52,7 @@ public class Asignaciones {
                                   String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
                                   String monedaReposicion, String observaciones, Map<String, Boolean> checklist,
                                   Boolean confirmarDobleAsignacion, List<Lineas.Pedido> lineas, String condicionEquipo,
-                                  String accesorios) {
+                                  String accesorios, Long solicitudId) {
     }
 
     public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
@@ -114,6 +114,13 @@ public class Asignaciones {
             errores.put("condicionEquipo", "La condición del equipo debe ser NUEVO o USADO.");
         }
         evidencias.validarFotos(fotos, errores);
+        // Desde una solicitud: tiene que estar aprobada o en atención y pedir equipos
+        if (datos.solicitudId() != null && !Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM solicitudes s WHERE s.id = ? AND s.estado IN ('aprobada', 'en_atencion')
+                                 AND EXISTS (SELECT 1 FROM solicitud_equipos se WHERE se.solicitud_id = s.id))
+                """, Boolean.class, datos.solicitudId()))) {
+            errores.put("solicitudId", "La solicitud ya no espera equipos: debe estar aprobada o en atención.");
+        }
         lanzarSiHay(errores);
 
         var equipo = bd.query("""
@@ -172,7 +179,7 @@ public class Asignaciones {
         estados.cambiar(datos.equipoId(), "ASIGNADO", "Asignado a " + persona[4]);
 
         lineas.asignarConEquipo(asignacionId, datos.equipoId(), datos.personaId(), datos.fechaAsignacion(), datos.lineas());
-        String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1]);
+        String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1], datos.solicitudId());
         // El checklist de configuración es de los equipos de cómputo
         long actaId = actas.crearEntrega(asignacionId, computo ? datos.checklist() : null, observaciones);
         evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
@@ -232,10 +239,12 @@ public class Asignaciones {
     /**
      * Si la persona tiene UNA solicitud de equipos aprobada o en atención (suya o de ingreso nuevo con
      * su DNI), la asignación queda vinculada y se anota en el historial de la solicitud. Con varias
-     * no se adivina.
+     * no se adivina. Si se asigna desde una solicitud ({@code solicitudElegida}), se vincula a esa.
      */
-    private String vincularASolicitudPendiente(long asignacionId, long personaId, String documento, String etiqueta) {
-        List<Map<String, Object>> pendientes = bd.queryForList("""
+    private String vincularASolicitudPendiente(long asignacionId, long personaId, String documento, String etiqueta, Long solicitudElegida) {
+        List<Map<String, Object>> pendientes = solicitudElegida != null
+                ? bd.queryForList("SELECT s.id, s.numero FROM solicitudes s WHERE s.id = ?", solicitudElegida)
+                : bd.queryForList("""
                 SELECT s.id, s.numero FROM solicitudes s
                  WHERE s.estado IN ('aprobada', 'en_atencion')
                    AND EXISTS (SELECT 1 FROM solicitud_equipos se WHERE se.solicitud_id = s.id)

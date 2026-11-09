@@ -95,8 +95,9 @@ public class TicketConsultas {
      *                       notas internas (TI y quien gestiona el ticket), null para los demás o si el
      *                       ticket no tiene equipo: los códigos dan acceso a la máquina
      */
+    /** @param equiposDelSolicitante los equipos que tiene asignados quien reportó: se ofrecen al técnico para vincular con un clic */
     public record Detalle(Ticket ticket, List<Comentario> comentarios, List<Historial> historial, Map<String, Boolean> puede,
-                          List<Tecnico> tecnicos, Limites limitesAdjuntos, EquipoRemoto conexionRemota) {
+                          List<Tecnico> tecnicos, Limites limitesAdjuntos, EquipoRemoto conexionRemota, List<EquipoElegible> equiposDelSolicitante) {
     }
 
     public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono) {
@@ -305,8 +306,15 @@ public class TicketConsultas {
 
         Map<String, Boolean> puede = PoliticaTickets.puede(quien, ficha);
 
+        List<EquipoElegible> equiposDelSolicitante = List.of();
+        if (Boolean.TRUE.equals(puede.get("gestionar"))) {
+            Long personaCreador = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = :creador",
+                    new MapSqlParameterSource("creador", ficha.creadorId), (r, n) -> r.getObject(1, Long.class)));
+            equiposDelSolicitante = equiposDe(personaCreador);
+        }
+
         return new Detalle(ticket, comentarios, historial, puede, puede.get("asignar") ? fichas.tecnicos() : List.of(), AdjuntosTickets.limites(),
-                verNotas ? conexionRemota(id) : null);
+                verNotas ? conexionRemota(id) : null, equiposDelSolicitante);
     }
 
     /**
@@ -386,16 +394,7 @@ public class TicketConsultas {
                 : Filas.primeraONula(bd.query("SELECT sede_id FROM personas WHERE id = :persona", new MapSqlParameterSource("persona", personaId),
                 (r, n) -> r.getObject(1, Long.class)));
 
-        List<EquipoElegible> misEquipos = personaId == null ? List.of() : bd.query("""
-                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion
-                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
-                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
-                  LEFT JOIN modelos m ON m.id = e.modelo_id
-                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
-                 WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
-                 ORDER BY e.etiqueta
-                """, new MapSqlParameterSource("persona", personaId), (r, n) -> new EquipoElegible(r.getLong(1), r.getString(2),
-                r.getString(3).replaceAll("\\s+", " ")));
+        List<EquipoElegible> misEquipos = equiposDe(personaId);
 
         return new Formulario(
                 bd.query("""
@@ -411,6 +410,20 @@ public class TicketConsultas {
 
     /** Equipos por etiqueta, serie o modelo (mínimo 2 caracteres, 15 resultados), para vincular desde la gestión. */
     @Transactional(readOnly = true)
+    /** Los equipos que una persona tiene asignados ahora (vacío si no hay persona) */
+    List<EquipoElegible> equiposDe(Long personaId) {
+        return personaId == null ? List.of() : bd.query("""
+                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+                  LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
+                 WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                 ORDER BY e.etiqueta
+                """, new MapSqlParameterSource("persona", personaId), (r, n) -> new EquipoElegible(r.getLong(1), r.getString(2),
+                r.getString(3).replaceAll("\\s+", " ")));
+    }
+
     public List<EquipoElegible> buscarEquipos(String termino) {
         String texto = termino == null ? "" : termino.trim();
         if (texto.codePointCount(0, texto.length()) < 2) {

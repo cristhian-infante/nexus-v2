@@ -163,6 +163,8 @@ export interface DetalleTicket {
   limitesAdjuntos: LimitesAdjuntos;
   /** Solo llega a TI (quien ve las notas internas); null para los demás o si el ticket no tiene equipo */
   conexionRemota: EquipoRemoto | null;
+  /** Equipos asignados a quien reportó (solo para quien gestiona): se vinculan con un clic */
+  equiposDelSolicitante: EquipoElegible[];
 }
 
 export interface CategoriaFormulario {

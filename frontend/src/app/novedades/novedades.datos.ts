@@ -112,6 +112,77 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.7',
+    fecha: '2026-11-09',
+    titulo: 'Solicitudes que no se quedan trabadas',
+    resumen:
+      'La bandeja de solicitudes dice en qué paso va cada una y cuánto lleva esperando, se aprueba con un clic desde la lista o el correo, Nexus le recuerda al aprobador que no responde y TI atiende con una lista de tareas.',
+    nuevo: [
+      {
+        texto:
+          'Aprobar con un clic: en "Por aprobar" cada solicitud trae los botones Aprobar y Rechazar, y el botón del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
+        icono: 'lucideCircleCheck',
+        enlace: '/soporte/solicitudes',
+        destacado: true,
+      },
+      {
+        texto:
+          'Recordatorios al aprobador: si una solicitud espera un día de oficina sin respuesta, Nexus se lo recuerda por campana, correo y Teams (hasta 3 veces); con el último también avisa a TI.',
+        icono: 'lucideBellRing',
+        destacado: true,
+      },
+      {
+        texto:
+          'Tareas de TI: al tomar una solicitud se arma una tarea por cada cosa pedida (correo, SIGA, SAP, IA, equipos); al marcar la última, la solicitud se completa sola y se avisa a quien la pidió.',
+        icono: 'lucideClipboardPen',
+        permiso: 'soporte.solicitudes.atender',
+        enlace: '/soporte/solicitudes',
+      },
+      {
+        texto:
+          'Asignar el equipo desde la solicitud: "Asignar equipo" abre la asignación con la persona ya puesta; la asignación y su acta quedan vinculadas a la solicitud.',
+        icono: 'lucideBox',
+        permiso: 'inventario.asignaciones.asignar',
+      },
+      {
+        texto:
+          'Reportes de soporte: cuánto tarda cada paso de las solicitudes (filtro, jefe, gerencia, TI) y una tabla de aprobadores con lo que tardan y lo que tienen pendiente; también en el Excel.',
+        icono: 'lucideLayoutDashboard',
+        permiso: 'soporte.reportes.ver',
+        enlace: '/soporte/reportes',
+      },
+    ],
+    mejorado: [
+      {
+        texto:
+          'La bandeja de solicitudes es más clara: dice qué se pide y para quién, una línea con los pasos (Filtro, Jefe, Gerencia, TI) marca en cuál va, a quién espera y desde hace cuánto (en rojo desde 2 días).',
+        icono: 'lucideLayoutGrid',
+        enlace: '/soporte/solicitudes',
+        destacado: true,
+      },
+      {
+        texto:
+          'Tickets: el estado cambia solo (al responder o al marcar como resuelto) y el panel Gestión muestra los equipos de quien reportó para elegirlos con un clic.',
+        icono: 'lucideWrench',
+        permiso: 'soporte.tickets.atender',
+        enlace: '/soporte/tickets',
+      },
+      {
+        texto: 'Sincronizar con Microsoft: al pulsar una tarjeta (nuevos, actualizados, omitidos…) la tabla muestra solo esas cuentas.',
+        icono: 'lucideFilter',
+        permiso: 'seguridad.usuarios.crear',
+      },
+    ],
+    corregido: [
+      {
+        texto: 'Al crear o editar un área de solicitudes, el buscador de usuarios (primer filtro, jefe y gerente) vuelve a filtrar por nombre o correo.',
+        icono: 'lucideSearch',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+      },
+    ],
+  },
+  {
     version: '2.6',
     fecha: '2026-11-07',
     titulo: 'Avisos por correo y Teams, tickets más claros y guías paso a paso',
@@ -139,19 +210,22 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
-        texto: 'Tickets: nueva tarjeta "Cerrados" y un botón ⓘ en cada tarjeta que explica qué tickets cuenta.',
+        texto:
+          'Tickets: nueva tarjeta "Cerrados" y un botón ⓘ en cada tarjeta que explica qué tickets cuenta.',
         icono: 'lucideLayoutGrid',
         enlace: '/soporte/tickets',
       },
     ],
     mejorado: [
       {
-        texto: 'La prioridad del ticket se muestra con flechas (baja ↓, media =, alta ↑, crítica ⚠) en vez de barras que parecían señal de celular.',
+        texto:
+          'La prioridad del ticket se muestra con flechas (baja ↓, media =, alta ↑, crítica ⚠) en vez de barras que parecían señal de celular.',
         icono: 'lucideArrowUpDown',
         enlace: '/soporte/tickets',
       },
       {
-        texto: 'Un ticket cerrado se puede reabrir durante una semana; después queda como constancia y se reporta uno nuevo.',
+        texto:
+          'Un ticket cerrado se puede reabrir durante una semana; después queda como constancia y se reporta uno nuevo.',
         icono: 'lucideUndo2',
         enlace: '/soporte/tickets',
       },
@@ -163,7 +237,8 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
-        texto: 'Al crear un ticket o una solicitud ya no salen dos avisos en pantalla, ni al técnico que recibe el ticket.',
+        texto:
+          'Al crear un ticket o una solicitud ya no salen dos avisos en pantalla, ni al técnico que recibe el ticket.',
         icono: 'lucideBug',
       },
     ],

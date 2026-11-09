@@ -46,15 +46,15 @@ export const ACCIONES: Record<AccionSincronizacion, { etiqueta: string; clase: s
   error: { etiqueta: 'Error', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
 };
 
-/** Los contadores del resumen, en orden. */
-export const TOTALES: { clave: keyof TotalesSincronizacion; etiqueta: string }[] = [
-  { clave: 'creados', etiqueta: 'Nuevos' },
-  { clave: 'vinculados', etiqueta: 'Vinculados' },
-  { clave: 'actualizados', etiqueta: 'Actualizados' },
-  { clave: 'desactivados', etiqueta: 'Desactivados' },
-  { clave: 'omitidos', etiqueta: 'Omitidos' },
+/** Los contadores del resumen, en orden; con su acción, la tarjeta filtra la tabla (las cuentas sin cambios no se listan). */
+export const TOTALES: { clave: keyof TotalesSincronizacion; etiqueta: string; accion?: AccionSincronizacion }[] = [
+  { clave: 'creados', etiqueta: 'Nuevos', accion: 'creado' },
+  { clave: 'vinculados', etiqueta: 'Vinculados', accion: 'vinculado' },
+  { clave: 'actualizados', etiqueta: 'Actualizados', accion: 'actualizado' },
+  { clave: 'desactivados', etiqueta: 'Desactivados', accion: 'desactivado' },
+  { clave: 'omitidos', etiqueta: 'Omitidos', accion: 'omitido' },
   { clave: 'sinCambios', etiqueta: 'Sin cambios' },
-  { clave: 'errores', etiqueta: 'Errores' },
+  { clave: 'errores', etiqueta: 'Errores', accion: 'error' },
 ];
 
 /**

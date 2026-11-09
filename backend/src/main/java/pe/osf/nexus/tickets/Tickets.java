@@ -1,5 +1,6 @@
 package pe.osf.nexus.tickets;
 
+import pe.osf.nexus.comun.HorarioLaboral;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,6 +119,17 @@ public class Tickets {
                 : personaId == null ? null
                 : Filas.primeraONula(bd.query("SELECT sede_id FROM personas WHERE id = ?", (r, n) -> r.getObject(1, Long.class), personaId));
         Long aplicacionId = esApp ? datos.aplicacionInternaId() : null;
+        // Soporte técnico sin equipo elegido: si quien reporta tiene un solo equipo asignado, el ticket es de ese equipo
+        Long equipoId = datos.equipoId();
+        if (equipoId == null && grupo == GrupoTicket.SOPORTE && personaId != null) {
+            List<Long> suyos = bd.queryForList("""
+                    SELECT a.equipo_id FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+                     WHERE a.persona_id = ? AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                    """, Long.class, personaId);
+            if (suyos.size() == 1) {
+                equipoId = suyos.getFirst();
+            }
+        }
         Long responsableApp = aplicacionId == null ? null
                 : Filas.primeraONula(bd.query("SELECT responsable_id FROM aplicaciones_internas WHERE id = ?", (r, n) -> r.getObject(1, Long.class),
                 aplicacionId));
@@ -131,7 +143,7 @@ public class Tickets {
                 VALUES (?, ?, ?, ?, 'nuevo', ?, ?, ?, ?, ?, ?, ?, ?, 0, false, ?, ?)
                 RETURNING id
                 """, Long.class, grupo.valor(), numero, titulo, descripcion, (prioridad == null ? PrioridadTicket.MEDIA : prioridad).valor(),
-                datos.categoriaId(), esSiga ? datos.moduloSigaId() : null, esSiga ? actualizacion : null, aplicacionId, sedeId, datos.equipoId(),
+                datos.categoriaId(), esSiga ? datos.moduloSigaId() : null, esSiga ? actualizacion : null, aplicacionId, sedeId, equipoId,
                 quien.id(), ahora, ahora);
 
         FichaTicket ticket = fichas.cargar(id, true);
