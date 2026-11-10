@@ -37,7 +37,7 @@ import {
 } from '@ng-icons/lucide';
 
 /**
- * Notas de versión de Nexus: alimentan la página Novedades, el aviso "¿Qué hay de nuevo?" y la etiqueta
+ * Notas de versión de Nexus: alimentan la página Novedades (se abre desde la versión del menú) y la etiqueta
  * "Nuevo" del menú. Cada cambio que el usuario note agrega aquí su punto, en la versión que lo trae
  * (la primera de la lista es la más reciente). La versión que corre la dice el backend (pom.xml).
  */
@@ -51,7 +51,7 @@ export interface PuntoNovedad {
   permiso?: string;
   /** Pantalla donde se usa */
   enlace?: string;
-  /** Sale en el aviso "¿Qué hay de nuevo?" (se muestran hasta 6, de los que el usuario puede usar) */
+  /** Punto principal de la versión (antes salía en el aviso "¿Qué hay de nuevo?", que ya no se muestra) */
   destacado?: boolean;
   /** La versión exacta que lo trajo ("2.7.2"): las correcciones (2.7.x) suman sus puntos a la versión 2.7 */
   desde?: string;
@@ -131,6 +131,13 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        desde: '2.8.3',
+        texto:
+          'Las novedades ya no salen en una ventana al entrar: púlsalas en la versión del menú ("Nexus v…"). Un punto celeste te indica que hay novedades que aún no viste.',
+        icono: 'lucideSparkles',
+        enlace: '/novedades',
+      },
       {
         desde: '2.8.2',
         texto:

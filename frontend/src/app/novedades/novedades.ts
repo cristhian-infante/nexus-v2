@@ -105,8 +105,9 @@ function leerRutasVistas(): Set<string> {
 }
 
 /**
- * Versión de Nexus y novedades del usuario: el aviso "¿Qué hay de nuevo?" (lo que vio se guarda en la
- * base, así no reaparece en otro dispositivo) y la etiqueta "Nuevo" del menú (por dispositivo).
+ * Versión de Nexus y novedades del usuario: si ya abrió las novedades de la versión (se guarda en la base, para
+ * todos sus dispositivos) y la etiqueta "Nuevo" del menú (por dispositivo). Las novedades no salen solas en una
+ * ventana: se ven al pulsar la versión en el menú.
  */
 @Injectable({ providedIn: 'root' })
 export class NovedadesService {
@@ -123,6 +124,12 @@ export class NovedadesService {
 
   /** La versión exacta que corre, para el pie del menú: "2.7.3" (sin "-SNAPSHOT" ni otros sufijos) */
   readonly versionCompleta = computed(() => versionExacta(this.estadoActual()?.version) ?? this.versionCorta());
+
+  /** La versión que corre trae novedades que el usuario aún no abrió (un punto junto a la versión del menú) */
+  readonly hayNovedadSinVer = computed(() => {
+    const estado = this.estadoActual();
+    return !!estado && !!versionMenor(estado.version) && versionMenor(estado.version) !== versionMenor(estado.versionVista);
+  });
 
   /** Pantallas nuevas del menú a las que ya se entró en este dispositivo */
   readonly rutasVistas = signal<ReadonlySet<string>>(leerRutasVistas());

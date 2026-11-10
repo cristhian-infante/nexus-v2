@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowRight, lucideBookOpen } from '@ng-icons/lucide';
@@ -92,9 +92,19 @@ interface SeccionDeVersion {
     </div>
   `,
 })
-export class PaginaNovedades {
+export class PaginaNovedades implements OnInit {
   protected readonly novedades = inject(NovedadesService);
   private readonly sesion = inject(SesionService);
+
+  /** Abrir las novedades las da por vistas: se apaga el punto junto a la versión del menú */
+  async ngOnInit(): Promise<void> {
+    if (!this.novedades.estado()) {
+      await this.novedades.cargar();
+    }
+    if (this.novedades.hayNovedadSinVer()) {
+      await this.novedades.marcarVista();
+    }
+  }
 
   /** Cada versión con sus secciones, solo con lo que el usuario puede usar (las secciones vacías no salen) */
   protected readonly versiones = computed(() => {

@@ -82,8 +82,15 @@
       </div>
       <!-- La versión lleva a sus novedades -->
       <div class="mt-2 flex items-center justify-between gap-2 px-1 text-xs text-sidebar-foreground/55">
-        <a routerLink="/novedades" class="rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none" title="Novedades de esta versión">
+        <a
+          routerLink="/novedades"
+          class="inline-flex items-center gap-1.5 rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          [title]="novedades.hayNovedadSinVer() ? 'Hay novedades en esta versión: púlsala para verlas' : 'Novedades de esta versión'"
+        >
           Nexus v{{ novedades.versionCompleta() }}
+          @if (novedades.hayNovedadSinVer()) {
+            <span class="size-1.5 rounded-full bg-sky-400" aria-label="con novedades sin ver"></span>
+          }
         </a>
         <a routerLink="/ayuda" class="rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none">Cómo funciona</a>
       </div>
@@ -216,6 +223,3 @@
 @defer (when escaneando()) {
   <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEquipo($event)" />
 }
-
-<!-- "¿Qué hay de nuevo?": la primera vez que el usuario entra con una versión que no vio -->
-<nx-que-hay-de-nuevo />

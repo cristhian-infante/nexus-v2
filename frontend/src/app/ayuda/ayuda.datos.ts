@@ -114,7 +114,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Ver tu perfil y la versión',
         pasos: [
           'Haz clic en tu nombre, al pie del menú lateral: verás tus datos, que vienen de Microsoft y de RR.HH.',
-          'Debajo de tu nombre, "Nexus v…" abre las Novedades de cada versión.',
+          'Debajo de tu nombre, "Nexus v…" abre las Novedades de cada versión; un punto celeste junto a ella indica que hay novedades que aún no viste.',
           'El botón "?" de la barra de arriba abre esta guía en la sección de la pantalla en la que estás.',
         ],
       },

@@ -66,7 +66,6 @@ import { NotificacionesPush } from '../nucleo/notificaciones-push';
 import { SesionService } from '../nucleo/sesion.service';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
 import { NovedadesService } from '../novedades/novedades';
-import { QueHayDeNuevo } from '../novedades/que-hay-de-nuevo';
 import { BuscadorGlobal } from './buscador-global';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
@@ -90,7 +89,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr, QueHayDeNuevo],
+  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr],
   providers: [
     provideIcons({
       lucideRefreshCw,
@@ -187,6 +186,9 @@ export class Diseno {
   constructor() {
     // Una conexión de tiempo real por pestaña, desde que el usuario entra
     inject(TiempoRealService).conectar();
+
+    // La versión que corre (pie del menú). Sus novedades no salen en una ventana: se ven al pulsar la versión
+    void this.novedades.cargar();
 
     // Al bajar por la pantalla, el título pasa a la barra de arriba (celular)
     // y el botón flotante se encoge a un "+" al bajar y vuelve a mostrar su texto al subir (como en Android)
