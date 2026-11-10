@@ -130,7 +130,7 @@ export const RECORRIDOS: Record<string, Recorrido> = {
         elemento: '[data-recorrido="solicitud-area"]',
         titulo: 'El área',
         texto:
-          'De ella sale quién aprueba: el gerente del área (y antes el primer filtro, si tiene). Debajo verás sus nombres.',
+          'Aprueba tu gerente según RR.HH. (y antes el primer filtro del área, si tiene). Debajo verás sus nombres.',
       },
       {
         elemento: '[data-recorrido="solicitud-siguiente"]',

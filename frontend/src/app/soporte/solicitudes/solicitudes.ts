@@ -116,7 +116,7 @@ const SIN_SOLICITUDES: Record<Vista, string> = {
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Solicitudes de accesos y equipos</h1>
-          <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el primer filtro, el jefe y el gerente del área; luego atiende TI.</p>
+          <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueba el gerente de quien pide según RR.HH. (antes el primer filtro, si el área lo tiene); luego atiende TI.</p>
         </div>
         <div class="flex items-center gap-2">
           @if (sesion.puede('soporte.solicitudes.configurar')) {

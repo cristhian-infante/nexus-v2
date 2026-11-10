@@ -18,6 +18,8 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.HorarioLaboral;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.rrhh.RrhhNoDisponible;
+import pe.osf.nexus.seguridad.sincronizacion.PersonasDesdeRrhh;
 import pe.osf.nexus.solicitudes.SolicitudAvisos.Contexto;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,12 +31,14 @@ import tools.jackson.databind.json.JsonMapper;
  *        └────────────────┴──► rechazada          (cancelada: la retira quien la pidió)
  * </pre>
  *
- * Aprueba el gerente del área (antes, si el área lo tiene, su primer filtro); el jefe del área ya no aprueba, y pend_jefe
- * queda solo en el historial. Los aprobadores se copian del área al crear (si mañana cambia el gerente del área, las
+ * Aprueba el gerente de quien pide según RR.HH. (codigoGerente / nombresGerente de la API de Planillas, refrescado al
+ * enviar); solo si RR.HH. no lo tiene, el gerente configurado en el área. Para uno mismo el área también sale de RR.HH.
+ * (campo "area"): si aún no existe en Nexus, se crea. Antes aprueba el primer filtro del área, si lo tiene; el jefe ya no
+ * aprueba y pend_jefe queda solo en el historial. Los aprobadores se copian al crear (si mañana cambia el gerente, las
  * solicitudes ya enviadas siguen con quien estaba). Se salta un nivel cuando no hay a quién preguntarle:
  * <ul>
  * <li>El área no tiene primer filtro, o quien pide es el primer filtro → va directo al gerente.</li>
- * <li>Quien pide es el gerente del área → sin primer filtro nace aprobada (autoaprobada) y pasa a TI; con primer filtro,
+ * <li>Quien pide es su propio gerente → sin primer filtro nace aprobada (autoaprobada) y pasa a TI; con primer filtro,
  * pasa a TI cuando el filtro la aprueba.</li>
  * <li>Quien aprobó un nivel no aprueba otra vez el siguiente: si el filtro es también el gerente, queda aprobada.</li>
  * </ul>
@@ -52,6 +56,7 @@ public class Solicitudes {
     private final Notificaciones notificaciones;
     private final JsonMapper json;
     private final OpcionesConfigurables opciones;
+    private final PersonasDesdeRrhh personas;
 
     // ── Lo que llega del formulario ────────────────────────────────────────────
 
@@ -104,6 +109,7 @@ public class Solicitudes {
     public Creada crear(DatosSolicitud datos, Actor actor) {
         validar(datos);
         boolean paraMi = datos.paraQuien().equals("para_mi");
+        refrescarDesdeRrhh(actor.id());
 
         var usuario = bd.queryForMap("""
                 SELECT u.name, COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad) AS area_ad, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe_ad_nombre,
@@ -114,10 +120,10 @@ public class Solicitudes {
                  WHERE u.id = ?
                 """, actor.id());
 
-        // Área que decide quién aprueba. Para uno mismo sale de su área en RR.HH. (o, si no la tiene, del
-        // departamento de Microsoft); solo si no coincide con ningún área se acepta la que eligió la persona.
+        // Para uno mismo el área sale de RR.HH. (o, si no la tiene, del departamento de Microsoft) y se crea si
+        // aún no existe; solo sin área en ninguno de los dos se acepta la que eligió la persona.
         String areaAd = (String) usuario.get("area_ad");
-        Map<String, Object> area = paraMi ? areaPorNombreAproximado(areaAd) : null;
+        Map<String, Object> area = paraMi ? areaDeRrhh(areaAd) : null;
         if (area == null && datos.areaId() != null) {
             area = Filas.primeraONula(bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas WHERE id = ? AND estado",
                     datos.areaId()));
@@ -128,7 +134,7 @@ public class Solicitudes {
                     : "No encontramos tu área en RR.HH. ni en Microsoft. Elige tu área.");
         }
 
-        Recorrido recorrido = recorrido(area, actor.id());
+        Recorrido recorrido = recorrido(area, actor.id(), gerenteSegunRrhh(actor.id()));
         EstadoSolicitud estado = recorrido.estado();
         Long filtroId = recorrido.filtroId();
         Long jefeId = recorrido.jefeId();
@@ -159,7 +165,7 @@ public class Solicitudes {
                 gerenteId, autoaprobada, autoaprobada);
 
         guardarBloques(id, datos);
-        registrar(id, actor.id(), "creada", autoaprobada ? "La pidió el gerente del área: queda aprobada." : null);
+        registrar(id, actor.id(), "creada", autoaprobada ? "La pidió su propio gerente aprobador: queda aprobada." : null);
 
         String codigo = OpcionesSolicitud.codigo(numero);
         avisos.creada(new Contexto(id, codigo, personaNombre, actor.id(), actor.nombre(), consultas.resumen(id), null, filtroId, jefeId, gerenteId),
@@ -174,11 +180,55 @@ public class Solicitudes {
     private record Recorrido(EstadoSolicitud estado, Long filtroId, Long jefeId, Long gerenteId, boolean autoaprobada) {
     }
 
-    /** Los aprobadores del área para lo que pide {@code solicitanteId}, saltando los niveles que no aplican (ver la clase) */
-    private static Recorrido recorrido(Map<String, Object> area, long solicitanteId) {
-        Long gerenteId = numero(area.get("gerente_id"));
+    /**
+     * El gerente de quien pide según RR.HH.
+     *
+     * @param usuarioId el usuario de Nexus de ese gerente (por su DNI), o null si no tiene
+     * @param nombre    como lo trae RR.HH. ("ZAVALAGA ZAVALAGA CARLA LUCIANA"), o null si RR.HH. no tiene gerente
+     */
+    record GerenteRrhh(Long usuarioId, String nombre) {
+    }
+
+    /** El gerente (codigoGerente) de la persona del usuario y su usuario activo en Nexus. */
+    GerenteRrhh gerenteSegunRrhh(long usuarioId) {
+        var persona = Filas.primeraONula(bd.queryForList("""
+                SELECT NULLIF(trim(p.gerente_documento), '') AS documento, NULLIF(trim(p.gerente_nombre), '') AS nombre
+                  FROM users u JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL WHERE u.id = ?
+                """, usuarioId));
+        if (persona == null || persona.get("documento") == null) {
+            return new GerenteRrhh(null, null);
+        }
+        Long gerente = Filas.primeraONula(bd.queryForList("""
+                SELECT u.id FROM users u JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
+                 WHERE p.numero_documento = ? AND u.estado AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1
+                """, Long.class, persona.get("documento")));
+
+        return new GerenteRrhh(gerente, (String) persona.get("nombre"));
+    }
+
+    /** Trae de la API de RR.HH. el área y el gerente de hoy de quien pide; si RR.HH. falla, se usa lo último sincronizado. */
+    private void refrescarDesdeRrhh(long usuarioId) {
+        Long personaId = Filas.primeraONula(bd.queryForList("SELECT persona_id FROM users WHERE id = ? AND persona_id IS NOT NULL", Long.class, usuarioId));
+        if (personaId == null) {
+            return;
+        }
+        try {
+            personas.actualizarDesdeRrhh(personaId);
+        } catch (RrhhNoDisponible e) {
+            // Se sigue con los datos de la última sincronización
+        }
+    }
+
+    /**
+     * Los aprobadores para lo que pide {@code solicitanteId}, saltando los niveles que no aplican (ver la clase): el
+     * gerente de RR.HH. y, si RR.HH. no lo tiene, el del área.
+     */
+    private static Recorrido recorrido(Map<String, Object> area, long solicitanteId, GerenteRrhh gerenteRrhh) {
+        Long gerenteId = gerenteRrhh.usuarioId() != null ? gerenteRrhh.usuarioId() : numero(area.get("gerente_id"));
         if (gerenteId == null) {
-            throw new ErrorDeValidacion("areaId", "El área " + area.get("nombre") + " no tiene gerente aprobador. Pide a TI que la configure.");
+            throw new ErrorDeValidacion("areaId", gerenteRrhh.nombre() != null
+                    ? "Tu gerente según RR.HH. (" + gerenteRrhh.nombre() + ") todavía no tiene usuario en Nexus. Pide a TI que lo sincronice."
+                    : "RR.HH. no tiene tu gerente y el área " + area.get("nombre") + " tampoco tiene gerente aprobador. Pide a TI que lo revise.");
         }
 
         // El jefe del área ya no aprueba: va al gerente (o nace aprobada si la pide él)
@@ -212,7 +262,7 @@ public class Solicitudes {
             throw new ErrorDeValidacion("areaId", "Elige un área activa: de ella salen quienes aprueban.");
         }
 
-        Recorrido r = recorrido(area, s.solicitanteId());
+        Recorrido r = recorrido(area, s.solicitanteId(), gerenteSegunRrhh(s.solicitanteId()));
         bd.update("""
                 UPDATE solicitudes SET area_id = ?, estado = ?, filtro_id = ?, jefe_id = ?, gerente_id = ?, autoaprobada = ?,
                        aprobada_filtro_at = NULL, aprobada_jefe_at = NULL,
@@ -708,15 +758,31 @@ public class Solicitudes {
     }
 
     /** El área activa cuyo nombre coincide con el texto (sin mayúsculas, tildes ni signos). */
-    private Map<String, Object> areaPorNombreAproximado(String texto) {
+    /**
+     * El área de RR.HH. ("TI PAITA") comparando sin mayúsculas, tildes ni signos (también una desactivada: el área
+     * ya no decide quién aprueba). Si no existe se crea con el primer filtro que tienen casi todas.
+     */
+    private Map<String, Object> areaDeRrhh(String texto) {
         String clave = OpcionesSolicitud.normalizar(texto);
         if (clave.isEmpty()) {
             return null;
         }
 
-        return bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas WHERE estado ORDER BY id").stream()
+        var existente = bd.queryForList("SELECT id, nombre, filtro_id, jefe_id, gerente_id FROM areas ORDER BY estado DESC, id").stream()
                 .filter(area -> OpcionesSolicitud.normalizar((String) area.get("nombre")).equals(clave))
                 .findFirst().orElse(null);
+        if (existente != null) {
+            return existente;
+        }
+        String nombre = texto.trim().replaceAll("\\s+", " ");
+        nombre = nombre.length() > 150 ? nombre.substring(0, 150) : nombre;
+
+        return bd.queryForMap("""
+                INSERT INTO areas (nombre, filtro_id, estado, created_at, updated_at)
+                VALUES (?, (SELECT filtro_id FROM areas WHERE filtro_id IS NOT NULL GROUP BY filtro_id ORDER BY COUNT(*) DESC, filtro_id LIMIT 1),
+                        true, date_trunc('second', now()), date_trunc('second', now()))
+                RETURNING id, nombre, filtro_id, jefe_id, gerente_id
+                """, nombre);
     }
 
     private Actual bloquear(long id) {

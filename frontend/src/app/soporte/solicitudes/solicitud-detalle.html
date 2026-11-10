@@ -108,7 +108,7 @@
               @switch (s.estado) {
                 @case ('pend_filtro') { Como primer filtro. Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente' }}. }
                 @case ('pend_jefe') { Como jefe del área. Después la revisará el gerente. }
-                @default { Como gerente del área. Al aprobarla pasa a TI. }
+                @default { Como gerente de quien la pide. Al aprobarla pasa a TI. }
               }
             </p>
           </div>
@@ -435,7 +435,7 @@
               @switch (d) {
                 @case ('aprobar') {
                   @switch (s.estado) {
-                    @case ('pend_filtro') { Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente del área' }}. }
+                    @case ('pend_filtro') { Después la revisará {{ s.jefe ? 'el jefe del área' : 'el gerente' }}. }
                     @case ('pend_jefe') { Después la revisará el gerente del área. }
                     @default { Al aprobarla pasa a TI para su atención. }
                   }

@@ -3,7 +3,7 @@ import { Component, OnInit, computed, effect, inject, input, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideBox, lucideCamera, lucideNetwork, lucideSave, lucideScreenShare, lucideWrench } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideBox, lucideCamera, lucideInfo, lucideNetwork, lucideSave, lucideScreenShare, lucideTag, lucideTriangleAlert, lucideWrench } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -11,19 +11,20 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FotoElegida, FotosConCategoria } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
-import { DetalleEquipo, OpcionesEquipo, formatearMac } from './equipos.modelo';
+import { CampoDeRed, DATOS_POR_CATEGORIA, DetalleEquipo, OpcionesEquipo, SiguienteEtiqueta, formatearMac } from './equipos.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const API = '/api/inventario/equipos';
 
 /**
  * Alta y edición de equipos (mismas secciones que v1). La etiqueta no se escribe: al crear se
- * muestra la que se generará; el estado no se edita aquí (se cambia desde la ficha).
+ * muestra la que se generará; el estado no se edita aquí (se cambia desde la ficha). Los datos de
+ * red y sistema dependen de la categoría del tipo: un celular no lleva dominio ni nombre de PC.
  */
 @Component({
   selector: 'nx-equipo-formulario',
   imports: [SelectorBuscable, FormsModule, RouterLink, KeyValuePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
-  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideNetwork, lucideSave, lucideScreenShare, lucideWrench })],
+  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideInfo, lucideNetwork, lucideSave, lucideScreenShare, lucideTag, lucideTriangleAlert, lucideWrench })],
   templateUrl: './equipo-formulario.html',
 })
 export class EquipoFormulario implements OnInit {
@@ -35,7 +36,7 @@ export class EquipoFormulario implements OnInit {
 
   readonly opciones = signal<OpcionesEquipo | null>(null);
   readonly equipo = signal<DetalleEquipo | null>(null);
-  readonly siguienteEtiqueta = signal<{ etiqueta: string | null; ultima: string | null } | null>(null);
+  readonly siguienteEtiqueta = signal<SiguienteEtiqueta | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
 
@@ -75,6 +76,16 @@ export class EquipoFormulario implements OnInit {
     (this.opciones()?.modelos ?? []).filter((m) => m.fabricanteId === this.fabricanteId() && m.tipoActivoId === this.tipoActivoId()),
   );
 
+  /** Categoría del tipo elegido; sin tipo se piden los datos de una computadora (como el backend) */
+  readonly categoria = computed(() => this.opciones()?.tiposActivo.find((t) => t.id === this.tipoActivoId())?.categoria ?? 'COMPUTO');
+  readonly datosDeLaCategoria = computed(() => DATOS_POR_CATEGORIA[this.categoria()]);
+  /** Dominio, MAC WiFi y sistema operativo solo son obligatorios al crear una computadora */
+  readonly pideDatosDePc = computed(() => !this.editando() && this.categoria() === 'COMPUTO');
+
+  lleva(campo: CampoDeRed): boolean {
+    return this.datosDeLaCategoria().campos.includes(campo);
+  }
+
   /** v1 deshabilitaba nombre y usuario del PC con el equipo DISPONIBLE (sin persona asignada) */
   readonly sinUsuario = computed(() => (this.equipo()?.estado ?? 'DISPONIBLE') === 'DISPONIBLE');
 
@@ -86,7 +97,10 @@ export class EquipoFormulario implements OnInit {
 
       if (!this.editando() && empresaId && tipoActivoId) {
         untracked(() =>
-          this.http.get<{ etiqueta: string | null; ultima: string | null }>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId }).then((s) => this.siguienteEtiqueta.set(s)),
+          this.http
+            .get<SiguienteEtiqueta>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId })
+            .then((s) => this.siguienteEtiqueta.set(s))
+            .catch(() => this.siguienteEtiqueta.set(null)),
         );
       } else {
         untracked(() => this.siguienteEtiqueta.set(null));
@@ -117,6 +131,38 @@ export class EquipoFormulario implements OnInit {
   elegirTipo(valor: string): void {
     this.tipoActivoId.set(valor ? Number(valor) : null);
     this.modeloId.set(null);
+    this.limpiarLoQueNoLleva();
+  }
+
+  /** Al pasar, por ejemplo, de laptop a celular no se guarda el dominio ni el nombre de PC que se escribió antes */
+  private limpiarLoQueNoLleva(): void {
+    if (!this.lleva('ip')) {
+      this.ip.set('');
+    }
+    if (!this.lleva('macWifi')) {
+      this.macWifi.set('');
+    }
+    if (!this.lleva('macEthernet')) {
+      this.macEthernet.set('');
+    }
+    if (!this.lleva('pc')) {
+      this.nombrePc.set('');
+      this.nombreUsuarioPc.set('');
+    }
+    if (!this.lleva('dominio')) {
+      this.dominio.set('');
+    }
+    if (!this.lleva('sistemaOperativo')) {
+      this.sistemaOperativoId.set(null);
+      this.osLicenciado.set(false);
+    }
+    if (!this.lleva('aplicaciones')) {
+      this.aplicaciones.set(new Set());
+    }
+    if (!this.lleva('remoto')) {
+      this.accesos.set({});
+      this.vpn.set('');
+    }
   }
 
   alternarAplicacion(id: number): void {

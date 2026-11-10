@@ -125,7 +125,7 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   protected readonly listaBloques = LISTA_BLOQUES;
   protected readonly pasos = [
     'La revisa el primer filtro del área (si tiene).',
-    'La aprueba el gerente del área.',
+    'La aprueba tu gerente según RR.HH.',
     'TI la atiende y te avisa cuando esté lista.',
   ];
 
@@ -185,7 +185,18 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       return null;
     }
     const delAd = this.areaDelAd();
-    return this.paraQuien() === 'para_mi' && delAd ? delAd : (f.areas.find((area) => area.id === this.areaId()) ?? null);
+    if (this.paraQuien() === 'para_mi' && f.yo.areaAd) {
+      // El área sale de RR.HH.; si aún no existe en Nexus se crea al enviar
+      return delAd ?? { id: 0, nombre: f.yo.areaAd, filtro: null, jefe: null, gerente: null };
+    }
+    return f.areas.find((area) => area.id === this.areaId()) ?? null;
+  });
+  /** Quien aprueba: el gerente de RR.HH. de quien pide; si RR.HH. no lo tiene, el del área */
+  readonly gerenteAprobador = computed(() => this.formulario()?.yo.gerente ?? this.area()?.gerente ?? null);
+  /** El gerente de RR.HH. no tiene usuario en Nexus: no podría aprobar */
+  readonly gerenteSinUsuario = computed(() => {
+    const yo = this.formulario()?.yo;
+    return !!yo?.gerente && !yo.gerenteEnNexus;
   });
   readonly empresasSiga = computed(() => this.opcionesEmpresa((e) => e.aplicaSiga));
   readonly empresasSap = computed(() => this.opcionesEmpresa((e) => e.aplicaSap));
@@ -201,8 +212,9 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       { etiqueta: 'Cargo', valor: yo.cargo },
       { etiqueta: 'Empresa', valor: f.empresas.find((e) => e.id === yo.empresaId)?.razonSocial ?? null },
       { etiqueta: 'Sede', valor: f.sedes.find((s) => s.id === yo.sedeId)?.nombre ?? null },
-      { etiqueta: 'Área', valor: this.areaDelAd()?.nombre ?? null },
+      { etiqueta: 'Área (RR.HH.)', valor: yo.areaAd },
       { etiqueta: 'Jefe inmediato', valor: yo.jefe },
+      { etiqueta: 'Gerente que aprueba (RR.HH.)', valor: yo.gerente, ancho: true },
     ];
   });
 
@@ -396,6 +408,16 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     this.siga.accesos = [...this.siga.accesos, { moduloSigaId: null, permiso: 'lectura' }];
   }
 
+  /** Un módulo ya elegido en otra fila no se ofrece de nuevo */
+  moduloElegidoEnOtraFila(moduloId: number, fila: number): boolean {
+    return this.siga.accesos.some((acceso, i) => i !== fila && acceso.moduloSigaId === moduloId);
+  }
+
+  /** Ya no queda módulo por agregar */
+  todosLosModulosElegidos(): boolean {
+    return this.siga.accesos.length >= (this.formulario()?.modulosSiga.length ?? 0);
+  }
+
   quitarAcceso(indice: number): void {
     this.siga.accesos = this.siga.accesos.filter((_, i) => i !== indice);
   }
@@ -455,7 +477,7 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   }
 
   private opcionesEmpresa(filtro: (e: FormularioSolicitud['empresas'][number]) => boolean): { id: number; etiqueta: string }[] {
-    return (this.formulario()?.empresas ?? []).filter(filtro).map((e) => ({ id: e.id, etiqueta: e.abreviatura || e.razonSocial }));
+    return (this.formulario()?.empresas ?? []).filter(filtro).map((e) => ({ id: e.id, etiqueta: e.razonSocial }));
   }
 }
 

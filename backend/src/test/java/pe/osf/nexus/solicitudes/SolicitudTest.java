@@ -159,6 +159,35 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
+    void apruebaElGerenteQueRrhhTieneParaQuienPideYSuAreaDeRrhhSeCreaSiFalta() throws Exception {
+        // Como en la API de Planillas: "area":"TI PAITA", "codigoGerente":"43662377", "nombresGerente":"ZAVALAGA ZAVALAGA CARLA LUCIANA"
+        long carla = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Carla', 'Zavalaga', '43662377') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", carla, idJefe);
+        bd.update("""
+                UPDATE personas SET departamento = 'TI PAITA', gerente_documento = '43662377', gerente_nombre = 'ZAVALAGA ZAVALAGA CARLA LUCIANA'
+                 WHERE numero_documento = '44556677'
+                """);
+
+        mvc.perform(get(API + "/formulario").header("Authorization", solicitante))
+                .andExpect(jsonPath("$.yo.areaAd").value("TI PAITA"))
+                .andExpect(jsonPath("$.yo.gerente").value("ZAVALAGA ZAVALAGA CARLA LUCIANA"))
+                .andExpect(jsonPath("$.yo.gerenteEnNexus").value(true));
+
+        long s = crear(solicitante, PARA_MI_CORREO);
+        // Aprueba su gerente de RR.HH. aunque el área configurada tenga otro; el área TI PAITA se creó
+        assertThat(bd.queryForObject("SELECT gerente_id FROM solicitudes WHERE id = ?", Long.class, s)).isEqualTo(idJefe);
+        assertThat(bd.queryForObject("SELECT a.nombre FROM solicitudes s JOIN areas a ON a.id = s.area_id WHERE s.id = ?", String.class, s))
+                .isEqualTo("TI PAITA");
+
+        // Un gerente de RR.HH. sin usuario en Nexus no puede aprobar: se avisa
+        bd.update("UPDATE personas SET gerente_documento = '99999999', gerente_nombre = 'OTRO GERENTE' WHERE numero_documento = '44556677'");
+        mvc.perform(get(API + "/formulario").header("Authorization", solicitante)).andExpect(jsonPath("$.yo.gerenteEnNexus").value(false));
+        pedir(solicitante, PARA_MI_CORREO)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.areaId[0]").value("Tu gerente según RR.HH. (OTRO GERENTE) todavía no tiene usuario en Nexus. Pide a TI que lo sincronice."));
+    }
+
+    @Test
     void elGerenteDelAreaLaPideYNaceAprobadaParaTi() throws Exception {
         bd.update("UPDATE users SET area_ad = 'Tecnología de la información' WHERE id = ?", idGerente);
 
@@ -171,7 +200,7 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(s.get("autoaprobada")).isEqualTo(true);
         assertThat(s.get("aprobada_gerente_at")).isNotNull();
         assertThat(s.get("jefe_id")).isNull();
-        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial", String.class)).isEqualTo("La pidió el gerente del área: queda aprobada.");
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial", String.class)).isEqualTo("La pidió su propio gerente aprobador: queda aprobada.");
         assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("enviada");
         assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
         assertThat(avisosDe(idTecnico)).containsExactlyInAnyOrder("para_ti");
@@ -221,15 +250,18 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors['siga.accesos'][0]").value("Hay un módulo de SIGA repetido."))
                 .andExpect(jsonPath("$.errors['sap.empresas'][0]").value("Elige al menos una sociedad para SAP."));
 
-        // El AD no coincide con ningún área y no eligió una
+        // Su área no existe en Nexus: se crea, pero sin gerente en RR.HH. ni en el área no hay quién apruebe
         bd.update("UPDATE users SET area_ad = 'Marketing' WHERE id = ?", idSolicitante);
         pedir(solicitante, PARA_MI_CORREO)
-                .andExpect(jsonPath("$.errors.areaId[0]").value("Tu área (Marketing) no coincide con ningún área de Nexus. Elige tu área."));
+                .andExpect(jsonPath("$.errors.areaId[0]").value(
+                        "RR.HH. no tiene tu gerente y el área Marketing tampoco tiene gerente aprobador. Pide a TI que lo revise."));
 
-        // Eligió un área sin gerente
+        // Sin área en RR.HH. ni Microsoft, eligió un área sin gerente
+        bd.update("UPDATE users SET area_ad = NULL WHERE id = ?", idSolicitante);
         long sinGerente = bd.queryForObject("INSERT INTO areas (nombre) VALUES ('Marketing digital') RETURNING id", Long.class);
         pedir(solicitante, PARA_MI_CORREO.replace("\"para_mi\",", "\"para_mi\",\"areaId\":" + sinGerente + ","))
-                .andExpect(jsonPath("$.errors.areaId[0]").value("El área Marketing digital no tiene gerente aprobador. Pide a TI que la configure."));
+                .andExpect(jsonPath("$.errors.areaId[0]").value(
+                        "RR.HH. no tiene tu gerente y el área Marketing digital tampoco tiene gerente aprobador. Pide a TI que lo revise."));
 
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitudes", Integer.class)).isZero();
 

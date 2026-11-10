@@ -138,7 +138,13 @@ public class SolicitudConsultas {
     public record Catalogo(long id, String nombre) {
     }
 
-    public record Yo(String nombre, String documento, String cargo, Long empresaId, Long sedeId, String areaAd, String jefe) {
+    /**
+     * @param areaAd         el área de RR.HH. (o, si no tiene, el departamento de Microsoft)
+     * @param gerente        su gerente según RR.HH.: es quien aprueba
+     * @param gerenteEnNexus si ese gerente tiene usuario activo en Nexus (si no, no puede aprobar)
+     */
+    public record Yo(String nombre, String documento, String cargo, Long empresaId, Long sedeId, String areaAd, String jefe, String gerente,
+                     boolean gerenteEnNexus) {
     }
 
     public record Formulario(List<AreaFormulario> areas, Long areaSugerida, List<EmpresaFormulario> empresas, List<Catalogo> sedes,
@@ -415,13 +421,17 @@ public class SolicitudConsultas {
         var parametros = new MapSqlParameterSource("usuario", actor.id());
         Yo yo = Filas.primeraONula(bd.query("""
                 SELECT u.name, COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad) AS area_ad, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe_ad_nombre,
-                       p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id
+                       p.numero_documento, c.nombre AS cargo, p.empresa_id, p.sede_id,
+                       CASE WHEN NULLIF(trim(p.gerente_documento), '') IS NOT NULL THEN NULLIF(trim(p.gerente_nombre), '') END AS gerente,
+                       EXISTS (SELECT 1 FROM users ug JOIN personas pg ON pg.id = ug.persona_id AND pg.deleted_at IS NULL
+                                WHERE pg.numero_documento = trim(p.gerente_documento) AND ug.estado AND ug.deleted_at IS NULL) AS gerente_en_nexus
                   FROM users u
                   LEFT JOIN personas p ON p.id = u.persona_id AND p.deleted_at IS NULL
                   LEFT JOIN cargos c ON c.id = p.cargo_id
                  WHERE u.id = :usuario
                 """, parametros, (r, n) -> new Yo(r.getString("name"), r.getString("numero_documento"), r.getString("cargo"),
-                r.getObject("empresa_id", Long.class), r.getObject("sede_id", Long.class), r.getString("area_ad"), r.getString("jefe_ad_nombre"))));
+                r.getObject("empresa_id", Long.class), r.getObject("sede_id", Long.class), r.getString("area_ad"), r.getString("jefe_ad_nombre"),
+                r.getString("gerente"), r.getBoolean("gerente_en_nexus"))));
 
         List<AreaFormulario> areas = bd.query("""
                 SELECT a.id, a.nombre, uf.name AS filtro, uj.name AS jefe, ug.name AS gerente

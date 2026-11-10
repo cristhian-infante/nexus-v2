@@ -3,22 +3,57 @@
     <div>
       <a [routerLink]="editando() ? ['/inventario/equipos', etiqueta()] : '/inventario/equipos'" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><ng-icon name="lucideArrowLeft" size="14" />Volver</a>
       <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ editando() ? 'Editar ' + etiqueta() : 'Nuevo equipo' }}</h1>
-      @if (!editando() && siguienteEtiqueta()?.etiqueta) {
-        <p class="text-sm text-muted-foreground">
-          Etiqueta: <span class="font-mono font-semibold text-foreground">{{ siguienteEtiqueta()?.etiqueta }}</span>
-          @if (siguienteEtiqueta()?.ultima) {
-            · última: <span class="font-mono">{{ siguienteEtiqueta()?.ultima }}</span>
-          }
-        </p>
-      }
+      <p class="text-sm text-muted-foreground">
+        {{ editando() ? 'La etiqueta y el estado no se cambian aquí.' : 'Los datos que se piden dependen del tipo de activo: un celular no lleva los mismos que una laptop.' }}
+        @if (!editando()) { Los marcados con <span class="text-destructive">*</span> son obligatorios. }
+      </p>
     </div>
   </div>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideBox" class="text-muted-foreground" />Información básica</h2>
+    @if (!editando()) {
+      <div class="mb-4 rounded-lg border border-dashed p-3" data-etiqueta>
+        @if (siguienteEtiqueta(); as s) {
+          @if (s.etiqueta) {
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span class="flex items-center gap-2 text-sm text-muted-foreground"><ng-icon name="lucideTag" />Etiqueta que tendrá</span>
+              <span class="font-mono text-lg font-semibold text-emerald-700 dark:text-emerald-400">{{ s.etiqueta }}</span>
+              <span class="text-sm text-muted-foreground">
+                @if (s.ultima) {
+                  Última: <span class="font-mono">{{ s.ultima }}</span>
+                } @else {
+                  Es la primera con este prefijo
+                }
+              </span>
+            </div>
+            @if (s.ultimaRegistrada && s.ultimaRegistrada !== s.ultima) {
+              <p class="mt-1 text-xs text-muted-foreground">
+                El último equipo de esta empresa y tipo se registró como <span class="font-mono">{{ s.ultimaRegistrada }}</span>. Si debe seguir esa numeración, ajusta la abreviatura en
+                <a routerLink="/inventario/empresas" class="underline">Empresas</a> o <a routerLink="/inventario/tipo-activos" class="underline">Tipos de activo</a>.
+              </p>
+            }
+          } @else if (s.aviso) {
+            <div class="flex gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <ng-icon name="lucideTriangleAlert" class="mt-0.5 shrink-0" />
+              <div>
+                <p>{{ s.aviso }} Agrégala en <a routerLink="/inventario/empresas" class="font-medium underline">Empresas</a> o <a routerLink="/inventario/tipo-activos" class="font-medium underline">Tipos de activo</a>; luego vuelve a elegirla aquí.</p>
+                @if (s.ultimaRegistrada) {
+                  <p class="mt-1 text-xs">Último equipo registrado de esta empresa y tipo: <span class="font-mono">{{ s.ultimaRegistrada }}</span></p>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          <p class="flex items-center gap-2 text-sm text-muted-foreground">
+            <ng-icon name="lucideTag" />Elige la empresa y el tipo de activo para ver la etiqueta que tendrá. Se genera sola al crear el equipo.
+          </p>
+        }
+      </div>
+    }
     <div class="grid gap-4 md:grid-cols-3">
       <div class="space-y-1.5">
-        <label hlmLabel for="empresa">Empresa</label>
+        <label hlmLabel for="empresa">Empresa @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <select id="empresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="empresaId() ?? ''" (change)="empresaId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
@@ -29,7 +64,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="sede">Sede</label>
+        <label hlmLabel for="sede">Sede @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <select id="sede" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sedeId() ?? ''" (change)="sedeId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (sede of opciones()?.sedes ?? []; track sede.id) {
@@ -40,7 +75,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="fabricante">Fabricante</label>
+        <label hlmLabel for="fabricante">Fabricante @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
           <option value="">Seleccionar...</option>
           @for (fabricante of opciones()?.fabricantes ?? []; track fabricante.id) {
@@ -51,7 +86,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="tipo">Tipo de activo</label>
+        <label hlmLabel for="tipo">Tipo de activo @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <select id="tipo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!fabricanteId()" [value]="tipoActivoId() ?? ''" (change)="elegirTipo($any($event.target).value)">
           <option value="">{{ fabricanteId() ? 'Seleccionar...' : 'Primero el fabricante' }}</option>
           @for (tipo of tiposDelFabricante(); track tipo.id) {
@@ -62,7 +97,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="modelo">Modelo</label>
+        <label hlmLabel for="modelo">Modelo @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <select id="modelo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!tipoActivoId()" [value]="modeloId() ?? ''" (change)="modeloId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">{{ tipoActivoId() ? 'Seleccionar...' : 'Primero el tipo' }}</option>
           @for (modelo of modelosDisponibles(); track modelo.id) {
@@ -73,13 +108,13 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="serie">N° de serie</label>
+        <label hlmLabel for="serie">N° de serie @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <input hlmInput id="serie" name="serie" class="w-full font-mono" [(ngModel)]="numeroSerie" />
         @if (error('numeroSerie')) { <p class="text-sm text-destructive">{{ error('numeroSerie') }}</p> }
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="color">Color</label>
+        <label hlmLabel for="color">Color @if (!editando()) { <span class="text-destructive">*</span> }</label>
         <input hlmInput id="color" name="color" class="w-full" [(ngModel)]="color" />
         @if (error('color')) { <p class="text-sm text-destructive">{{ error('color') }}</p> }
       </div>
@@ -92,38 +127,54 @@
   </section>
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
-    <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideNetwork" class="text-muted-foreground" />Red y sistema</h2>
+    <h2 class="mb-1 flex items-center gap-2 font-semibold"><ng-icon name="lucideNetwork" class="text-muted-foreground" />{{ lleva('pc') ? 'Red y sistema' : 'Datos de red' }}</h2>
+    @if (datosDeLaCategoria().nota) {
+      <p class="mb-4 flex items-start gap-1.5 text-sm text-muted-foreground"><ng-icon name="lucideInfo" class="mt-0.5 shrink-0" />{{ datosDeLaCategoria().nota }}</p>
+    } @else {
+      <div class="mb-4"></div>
+    }
     <div class="grid gap-4 md:grid-cols-3">
+      @if (lleva('ip')) {
+        <div class="space-y-1.5">
+          <label hlmLabel for="ip">IP</label>
+          <input hlmInput id="ip" name="ip" class="w-full font-mono" placeholder="192.168.1.10" [(ngModel)]="ip" />
+          @if (error('ip')) { <p class="text-sm text-destructive">{{ error('ip') }}</p> }
+        </div>
+      }
+      @if (lleva('macWifi')) {
+        <div class="space-y-1.5">
+          <label hlmLabel for="macWifi">MAC WiFi @if (pideDatosDePc()) { <span class="text-destructive">*</span> }</label>
+          <input hlmInput #wifi id="macWifi" class="w-full font-mono" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" [value]="macWifi()" (input)="mac('macWifi', wifi.value, wifi)" />
+          @if (error('macWifi')) { <p class="text-sm text-destructive">{{ error('macWifi') }}</p> }
+        </div>
+      }
+      @if (lleva('macEthernet')) {
+        <div class="space-y-1.5">
+          <label hlmLabel for="macEthernet">MAC Ethernet</label>
+          <input hlmInput #ethernet id="macEthernet" class="w-full font-mono" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" [value]="macEthernet()" (input)="mac('macEthernet', ethernet.value, ethernet)" />
+          @if (error('macEthernet')) { <p class="text-sm text-destructive">{{ error('macEthernet') }}</p> }
+        </div>
+      }
+      @if (lleva('pc')) {
+        <div class="space-y-1.5">
+          <label hlmLabel for="nombrePc">Nombre del PC</label>
+          <input hlmInput id="nombrePc" name="nombrePc" class="w-full" [disabled]="sinUsuario()" [(ngModel)]="nombrePc" [placeholder]="sinUsuario() ? 'Se llena al asignar el equipo' : ''" />
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="usuarioPc">Usuario del PC</label>
+          <input hlmInput id="usuarioPc" name="usuarioPc" class="w-full" [disabled]="sinUsuario()" [(ngModel)]="nombreUsuarioPc" [placeholder]="sinUsuario() ? 'Se llena al asignar el equipo' : ''" />
+        </div>
+      }
+      @if (lleva('dominio')) {
+        <div class="space-y-1.5">
+          <label hlmLabel for="dominio">Dominio @if (pideDatosDePc()) { <span class="text-destructive">*</span> }</label>
+          <input hlmInput id="dominio" name="dominio" class="w-full" [(ngModel)]="dominio" />
+          @if (error('dominio')) { <p class="text-sm text-destructive">{{ error('dominio') }}</p> }
+        </div>
+      }
+      @if (lleva('sistemaOperativo')) {
       <div class="space-y-1.5">
-        <label hlmLabel for="ip">IP</label>
-        <input hlmInput id="ip" name="ip" class="w-full font-mono" placeholder="192.168.1.10" [(ngModel)]="ip" />
-        @if (error('ip')) { <p class="text-sm text-destructive">{{ error('ip') }}</p> }
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="macWifi">MAC WiFi</label>
-        <input hlmInput #wifi id="macWifi" class="w-full font-mono" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" [value]="macWifi()" (input)="mac('macWifi', wifi.value, wifi)" />
-        @if (error('macWifi')) { <p class="text-sm text-destructive">{{ error('macWifi') }}</p> }
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="macEthernet">MAC Ethernet</label>
-        <input hlmInput #ethernet id="macEthernet" class="w-full font-mono" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" [value]="macEthernet()" (input)="mac('macEthernet', ethernet.value, ethernet)" />
-        @if (error('macEthernet')) { <p class="text-sm text-destructive">{{ error('macEthernet') }}</p> }
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="nombrePc">Nombre del PC</label>
-        <input hlmInput id="nombrePc" name="nombrePc" class="w-full" [disabled]="sinUsuario()" [(ngModel)]="nombrePc" [placeholder]="sinUsuario() ? 'Se llena al asignar el equipo' : ''" />
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="usuarioPc">Usuario del PC</label>
-        <input hlmInput id="usuarioPc" name="usuarioPc" class="w-full" [disabled]="sinUsuario()" [(ngModel)]="nombreUsuarioPc" [placeholder]="sinUsuario() ? 'Se llena al asignar el equipo' : ''" />
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="dominio">Dominio</label>
-        <input hlmInput id="dominio" name="dominio" class="w-full" [(ngModel)]="dominio" />
-        @if (error('dominio')) { <p class="text-sm text-destructive">{{ error('dominio') }}</p> }
-      </div>
-      <div class="space-y-1.5">
-        <label hlmLabel for="so">Sistema operativo</label>
+        <label hlmLabel for="so">Sistema operativo @if (pideDatosDePc()) { <span class="text-destructive">*</span> }</label>
         <select id="so" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sistemaOperativoId() ?? ''" (change)="sistemaOperativoId.set($any($event.target).value ? +$any($event.target).value : null)">
           <option value="">Seleccionar...</option>
           @for (so of opciones()?.sistemasOperativos ?? []; track so.id) {
@@ -136,6 +187,8 @@
           Sistema operativo licenciado
         </label>
       </div>
+      }
+      @if (lleva('aplicaciones')) {
       <div class="space-y-1.5 md:col-span-2">
         <span hlmLabel>Aplicaciones instaladas</span>
         <div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto rounded-md border p-2">
@@ -149,9 +202,11 @@
         <p class="text-xs text-muted-foreground">Incluye aquí el antivirus del equipo.</p>
         @if (error('aplicaciones')) { <p class="text-sm text-destructive">{{ error('aplicaciones') }}</p> }
       </div>
+      }
     </div>
   </section>
 
+  @if (lleva('remoto')) {
   <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideScreenShare" class="text-muted-foreground" />Acceso remoto y VPN</h2>
     <div class="flex flex-wrap gap-2">
@@ -185,6 +240,7 @@
       </select>
     </div>
   </section>
+  }
 
   <section class="rounded-xl border bg-card p-5 shadow-xs">
     <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideWrench" class="text-muted-foreground" />Mantenimiento</h2>

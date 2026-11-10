@@ -184,9 +184,10 @@ export class ElegirUsuario {
           </a>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
           <p class="text-sm text-muted-foreground">
-            Las solicitudes las aprueba el gerente del área (antes, el primer filtro si el área lo
-            tiene) y luego TI las atiende. Las áreas y su gerente salen de RR.HH. (y de Microsoft
-            cuando RR.HH. no los tiene).
+            Cada solicitud la aprueba el gerente que RR.HH. tiene para quien la pide (antes, el primer
+            filtro si el área lo tiene) y luego TI la atiende. Las áreas y su gerente salen de RR.HH.:
+            al actualizar, el gerente de RR.HH. reemplaza al que haya. El gerente del área solo se usa
+            para quien no tiene gerente en RR.HH.
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
@@ -194,7 +195,7 @@ export class ElegirUsuario {
             hlmBtn
             variant="outline"
             [disabled]="sincronizando()"
-            title="Crea las áreas que faltan y propone el gerente de las que no lo tienen, según RR.HH. y Microsoft"
+            title="Crea las áreas que faltan y pone como gerente de cada área el que tiene RR.HH. (Microsoft solo si RR.HH. no lo tiene)"
             (click)="sincronizar()"
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Actualizar

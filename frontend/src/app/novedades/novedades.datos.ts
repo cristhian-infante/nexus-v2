@@ -132,6 +132,21 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.4',
+        texto:
+          'Las solicitudes las aprueba tu gerente según RR.HH. (el de tu ficha de Planillas) y tu área también sale de RR.HH.; al enviar se consultan tus datos de hoy. En SIGA, las empresas se ven con su razón social y un módulo ya elegido no se puede repetir.',
+        icono: 'lucideShieldCheck',
+        enlace: '/soporte/solicitudes/nueva',
+      },
+      {
+        desde: '2.8.4',
+        texto:
+          'Al registrar un equipo ves la etiqueta que tendrá y la última usada; si no se puede armar, te dice qué abreviatura falta. Un celular, una impresora o un módem ya no piden dominio, MAC ni sistema operativo: el formulario muestra solo los datos de su tipo.',
+        icono: 'lucideBox',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/nuevo',
+      },
+      {
         desde: '2.8.3',
         texto:
           'Las novedades ya no salen en una ventana al entrar: púlsalas en la versión del menú ("Nexus v…"). Un punto celeste te indica que hay novedades que aún no viste.',

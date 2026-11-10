@@ -61,12 +61,20 @@ public final class EquipoDtos {
     public record ImagenDelEquipo(String fuente, String url) {
     }
 
-    /** Siguiente etiqueta para un prefijo (vista previa en el formulario de alta). */
-    public record SiguienteEtiqueta(String etiqueta, String ultima) {
+    /**
+     * Vista previa de la etiqueta en el alta. {@code aviso} dice qué falta cuando no se puede armar (la
+     * empresa o el tipo sin abreviatura); {@code ultimaRegistrada} es la del último equipo de esa empresa
+     * y tipo, tenga el prefijo que tenga (las etiquetas antiguas pueden no seguir las abreviaturas).
+     */
+    public record SiguienteEtiqueta(String etiqueta, String ultima, String aviso, String ultimaRegistrada) {
+    }
+
+    /** Tipo de activo con su categoría: decide qué datos se piden en el formulario del equipo. */
+    public record TipoOpcion(Long id, String nombre, String categoria) {
     }
 
     /** Opciones de los formularios y filtros. */
-    public record Opciones(List<Referencia> tiposActivo, List<FabricanteConTipos> fabricantes, List<ModeloOpcion> modelos,
+    public record Opciones(List<TipoOpcion> tiposActivo, List<FabricanteConTipos> fabricantes, List<ModeloOpcion> modelos,
                            List<Referencia> empresas, List<Referencia> sedes, List<Referencia> sistemasOperativos,
                            List<AplicacionOpcion> aplicaciones, List<String> estados, Map<String, String> herramientasRemotas) {
     }

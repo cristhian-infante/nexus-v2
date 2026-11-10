@@ -42,6 +42,7 @@ import pe.osf.nexus.inventario.equipos.EquipoDtos.ModeloOpcion;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.Opciones;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.Referencia;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.SiguienteEtiqueta;
+import pe.osf.nexus.inventario.equipos.EquipoDtos.TipoOpcion;
 import pe.osf.nexus.organizacion.EmpresaRepository;
 import pe.osf.nexus.organizacion.SedeRepository;
 import pe.osf.nexus.seguridad.auditoria.AuditoriaConsultas;
@@ -167,7 +168,7 @@ public class EquipoController {
                         java.util.stream.Collectors.mapping(FabricanteRepository.TipoDeFabricante::getTipoActivoId, java.util.stream.Collectors.toList())));
 
         return new Opciones(
-                listaTipos.stream().map(t -> new Referencia(t.getId(), t.getNombre())).toList(),
+                listaTipos.stream().map(t -> new TipoOpcion(t.getId(), t.getNombre(), t.getCategoria())).toList(),
                 listaFabricantes.stream().map(f -> new FabricanteConTipos(f.getId(), f.getNombre(), tiposPorFabricante.getOrDefault(f.getId(), List.of()))).toList(),
                 listaModelos.stream().map(m -> new ModeloOpcion(m.getId(), m.getNombre(), m.getFabricante().getId(), m.getTipoActivo().getId())).toList(),
                 listaEmpresas.stream().map(e -> new Referencia(e.getId(), e.getRazonSocial())).toList(),

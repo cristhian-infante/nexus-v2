@@ -152,8 +152,12 @@ export interface FormularioSolicitud {
     cargo: string | null;
     empresaId: number | null;
     sedeId: number | null;
+    /** El área de RR.HH. (o, si no tiene, la de Microsoft) */
     areaAd: string | null;
     jefe: string | null;
+    /** Su gerente según RR.HH.: es quien aprueba */
+    gerente: string | null;
+    gerenteEnNexus: boolean;
   };
   opciones: Record<
     'paraQuien' | 'canales' | 'tiposCorreo' | 'licencias' | 'permisosSiga' | 'modosSap' | 'herramientasIa' | 'equipos' | 'telefonia',

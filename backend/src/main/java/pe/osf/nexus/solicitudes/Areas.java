@@ -250,11 +250,13 @@ public class Areas {
     }
 
     /**
-     * Gerente y jefe de las áreas activas que no los tienen (nunca cambia uno puesto a mano):
+     * Gerente y jefe de las áreas activas:
      * <ol>
-     *   <li>Gerente: el gerente de RR.HH. de la mayoría de la gente del área. Si RR.HH. no lo tiene, la
-     *       persona a quien reporta en Microsoft la mayoría (al menos 2 y sin empate). En v1 se ponían a mano.</li>
-     *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente.</li>
+     *   <li>Gerente: el gerente de RR.HH. (nombresGerente) de la mayoría de la gente del área; reemplaza al que haya,
+     *       porque RR.HH. manda. Solo si RR.HH. no lo tiene y el área está sin gerente, la persona a quien reporta en
+     *       Microsoft la mayoría (al menos 2 y sin empate). Las solicitudes las aprueba el gerente de RR.HH. de quien
+     *       pide; el del área queda para quien no lo tiene en RR.HH.</li>
+     *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente (solo si el área no tiene).</li>
      * </ol>
      * Sin empates, y solo si es un usuario activo de Nexus (por su DNI en RR.HH. o su correo en Microsoft).
      *
@@ -279,15 +281,12 @@ public class Areas {
                 continue;
             }
             Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
-            if (gerente == null) {
-                gerente = usuarioPorDocumento(ganador(votos.gerentesRrhh, 1));
-                if (gerente == null) {
-                    gerente = usuarioPorCorreo(ganador(votos.jefesAd, 2));
-                }
-                if (gerente != null) {
-                    gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ? AND gerente_id IS NULL",
-                            gerente, area.get("id"));
-                }
+            // RR.HH. manda: su gerente reemplaza al que haya; Microsoft solo llena el que falta
+            Long deRrhh = usuarioPorDocumento(ganador(votos.gerentesRrhh, 1));
+            Long propuesto = deRrhh != null ? deRrhh : (gerente == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
+            if (propuesto != null && !propuesto.equals(gerente)) {
+                gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", propuesto, area.get("id"));
+                gerente = propuesto;
             }
             if (area.get("jefe_id") == null) {
                 Long jefe = usuarioPorDocumento(ganador(votos.supervisoresRrhh, 1));

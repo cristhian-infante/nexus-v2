@@ -1,6 +1,15 @@
 /** Tipos de la API de equipos (EquipoDtos y EquipoConsultas del backend). */
 
-export type EstadoEquipo = 'DISPONIBLE' | 'ASIGNADO' | 'RESERVADO' | 'INOPERATIVO' | 'EN_MANTENIMIENTO' | 'EN_REPARACION' | 'INACTIVO';
+import { CategoriaActivo } from '../asignaciones/asignaciones.modelo';
+
+export type EstadoEquipo =
+  | 'DISPONIBLE'
+  | 'ASIGNADO'
+  | 'RESERVADO'
+  | 'INOPERATIVO'
+  | 'EN_MANTENIMIENTO'
+  | 'EN_REPARACION'
+  | 'INACTIVO';
 
 export interface Referencia {
   id: number;
@@ -73,10 +82,33 @@ export interface DetalleEquipo {
     gpu: string | null;
     motherboard: string | null;
   } | null;
-  asignacionActual: { id: number; persona: string | null; dni: string | null; desde: string } | null;
-  historialDeEstados: { estadoAnterior: string | null; estadoNuevo: string; motivo: string | null; fecha: string; usuario: string | null }[];
-  historialDeAsignaciones: { id: number; persona: string | null; dni: string | null; desde: string; hasta: string | null; tipo: string | null; motivoDevolucion: string | null;
-    actas: { id: number; codigo: string; tipo: 'ENTREGA' | 'DEVOLUCION' | 'VENTA'; estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' }[];
+  asignacionActual: {
+    id: number;
+    persona: string | null;
+    dni: string | null;
+    desde: string;
+  } | null;
+  historialDeEstados: {
+    estadoAnterior: string | null;
+    estadoNuevo: string;
+    motivo: string | null;
+    fecha: string;
+    usuario: string | null;
+  }[];
+  historialDeAsignaciones: {
+    id: number;
+    persona: string | null;
+    dni: string | null;
+    desde: string;
+    hasta: string | null;
+    tipo: string | null;
+    motivoDevolucion: string | null;
+    actas: {
+      id: number;
+      codigo: string;
+      tipo: 'ENTREGA' | 'DEVOLUCION' | 'VENTA';
+      estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+    }[];
   }[];
   /** Informes de mantenimiento del equipo, del más reciente al más antiguo */
   historialDeMantenimientos?: {
@@ -105,8 +137,60 @@ export interface FacetasEquipo {
   modalidades: Record<string, number>;
 }
 
+/** Vista previa de la etiqueta del alta; "aviso" dice qué abreviatura falta cuando no se puede armar */
+export interface SiguienteEtiqueta {
+  etiqueta: string | null;
+  ultima: string | null;
+  aviso: string | null;
+  /** La del último equipo de esa empresa y tipo, siga o no las abreviaturas actuales */
+  ultimaRegistrada: string | null;
+}
+
+export type CampoDeRed =
+  | 'ip'
+  | 'macWifi'
+  | 'macEthernet'
+  | 'pc'
+  | 'dominio'
+  | 'sistemaOperativo'
+  | 'aplicaciones'
+  | 'remoto';
+
+/**
+ * Qué datos de red y sistema lleva cada categoría de tipo de activo. Solo una computadora exige MAC WiFi,
+ * dominio y sistema operativo (igual que el backend); un celular no tiene dominio ni nombre de PC.
+ */
+export const DATOS_POR_CATEGORIA: Record<CategoriaActivo, { campos: CampoDeRed[]; nota: string }> =
+  {
+    COMPUTO: {
+      campos: [
+        'ip',
+        'macWifi',
+        'macEthernet',
+        'pc',
+        'dominio',
+        'sistemaOperativo',
+        'aplicaciones',
+        'remoto',
+      ],
+      nota: '',
+    },
+    MOVIL: {
+      campos: ['macWifi', 'sistemaOperativo'],
+      nota: 'Un celular o tablet no lleva dominio, nombre de PC ni acceso remoto; su línea se asigna al entregarlo.',
+    },
+    CONECTIVIDAD: {
+      campos: ['ip', 'macWifi', 'macEthernet'],
+      nota: 'Un módem solo lleva sus datos de red, todos opcionales; su línea se asigna al entregarlo.',
+    },
+    PERIFERICO: {
+      campos: ['ip', 'macWifi', 'macEthernet'],
+      nota: 'Un periférico no lleva dominio ni sistema operativo; la IP y las MAC solo si se conecta a la red (por ejemplo, una impresora).',
+    },
+  };
+
 export interface OpcionesEquipo {
-  tiposActivo: Referencia[];
+  tiposActivo: (Referencia & { categoria: CategoriaActivo })[];
   fabricantes: { id: number; nombre: string; tipoActivoIds: number[] }[];
   modelos: { id: number; nombre: string; fabricanteId: number; tipoActivoId: number }[];
   empresas: Referencia[];
@@ -122,17 +206,53 @@ export interface OpcionesEquipo {
  * dashboard: validado para daltonismo en el orden de ORDEN_ESTADOS (Inactivo es gris a propósito).
  */
 export const ESTADOS: Record<EstadoEquipo, { nombre: string; clase: string; barra: string }> = {
-  DISPONIBLE: { nombre: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300', barra: 'bg-emerald-500 dark:bg-emerald-600' },
-  ASIGNADO: { nombre: 'Asignado', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', barra: 'bg-sky-500 dark:bg-sky-600' },
-  RESERVADO: { nombre: 'Reservado', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300', barra: 'bg-violet-500' },
-  INOPERATIVO: { nombre: 'Inoperativo', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300', barra: 'bg-red-600' },
-  EN_MANTENIMIENTO: { nombre: 'En mantenimiento', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300', barra: 'bg-amber-500 dark:bg-amber-600' },
-  EN_REPARACION: { nombre: 'En reparación', clase: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300', barra: 'bg-orange-600' },
-  INACTIVO: { nombre: 'Inactivo', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300', barra: 'bg-zinc-400 dark:bg-zinc-500' },
+  DISPONIBLE: {
+    nombre: 'Disponible',
+    clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+    barra: 'bg-emerald-500 dark:bg-emerald-600',
+  },
+  ASIGNADO: {
+    nombre: 'Asignado',
+    clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+    barra: 'bg-sky-500 dark:bg-sky-600',
+  },
+  RESERVADO: {
+    nombre: 'Reservado',
+    clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+    barra: 'bg-violet-500',
+  },
+  INOPERATIVO: {
+    nombre: 'Inoperativo',
+    clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    barra: 'bg-red-600',
+  },
+  EN_MANTENIMIENTO: {
+    nombre: 'En mantenimiento',
+    clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+    barra: 'bg-amber-500 dark:bg-amber-600',
+  },
+  EN_REPARACION: {
+    nombre: 'En reparación',
+    clase: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
+    barra: 'bg-orange-600',
+  },
+  INACTIVO: {
+    nombre: 'Inactivo',
+    clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+    barra: 'bg-zinc-400 dark:bg-zinc-500',
+  },
 };
 
 /** Orden fijo de los estados en el gráfico del dashboard (los colores vecinos se distinguen entre sí) */
-export const ORDEN_ESTADOS: EstadoEquipo[] = ['ASIGNADO', 'DISPONIBLE', 'EN_MANTENIMIENTO', 'RESERVADO', 'EN_REPARACION', 'INACTIVO', 'INOPERATIVO'];
+export const ORDEN_ESTADOS: EstadoEquipo[] = [
+  'ASIGNADO',
+  'DISPONIBLE',
+  'EN_MANTENIMIENTO',
+  'RESERVADO',
+  'EN_REPARACION',
+  'INACTIVO',
+  'INOPERATIVO',
+];
 
 /** Al escribir: solo hexadecimales, en mayúsculas y de dos en dos (como formatearMac de v1) */
 export function formatearMac(valor: string): string {

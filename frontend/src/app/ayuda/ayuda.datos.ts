@@ -206,7 +206,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Cómo se aprueba',
         pasos: [
-          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba el gerente del área y al final TI la atiende. El jefe del área no aprueba.',
+          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba tu gerente según RR.HH. (el que figura en tu ficha de Planillas) y al final TI la atiende. Tu área también sale de RR.HH. El jefe no aprueba.',
           'Si te toca aprobar, en Solicitudes › "Por aprobar" cada fila tiene ✓ (Aprobar) y ✕ (Rechazar, con un motivo); también puedes abrirla y usar "Te toca aprobar esta solicitud".',
           'El botón "Revisar y aprobar" del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
           'Si no respondes en un día de oficina, Nexus te lo recuerda (hasta 3 veces); con el último también avisa a TI.',
@@ -260,9 +260,10 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/equipos/nuevo',
         pasos: [
           'Entra a Inventario › Equipos y pulsa "Nuevo equipo".',
-          'En Información básica llena Empresa, Sede, Fabricante, Tipo de activo, Modelo y N° de serie.',
-          'Si quieres, completa Red y sistema, Acceso remoto y VPN y las fotos del registro inicial.',
-          'Pulsa "Crear equipo": se le asigna su etiqueta.',
+          'En Información básica llena los campos marcados con *: Empresa, Sede, Fabricante, Tipo de activo, Modelo, N° de serie y Color.',
+          'Al elegir la empresa y el tipo verás la etiqueta que tendrá y la última usada. Si sale un aviso, a la empresa o al tipo le falta su abreviatura: agrégala en Empresas o Tipos de activo.',
+          'Los datos de red dependen del tipo: una computadora pide MAC WiFi, dominio y sistema operativo; un celular, una impresora o un módem no tienen dominio ni acceso remoto y sus datos de red son opcionales.',
+          'Si quieres, agrega las fotos del registro inicial y pulsa "Crear equipo": se le asigna su etiqueta.',
         ],
       },
       {

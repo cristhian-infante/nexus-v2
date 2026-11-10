@@ -226,6 +226,41 @@ class EquipoTest extends PruebaIntegracion {
     }
 
     @Test
+    void unCelularNoPideDominioNiMacNiSistemaOperativoPeroUnaLaptopSi() throws Exception {
+        long celular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Smartphone', 'TLF', 'MOVIL') RETURNING id", Long.class);
+        bd.update("INSERT INTO fabricante_tipo_activo (fabricante_id, tipo_activo_id) VALUES (?, ?)", lenovo, celular);
+        long moto = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre) VALUES (?, ?, 'Moto G') RETURNING id", Long.class, celular, lenovo);
+
+        crear("""
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"IMEI1","color":"Negro"}
+                """.formatted(celular, lenovo, moto, empresa, sede))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etiqueta").value("OSFTLF0001"));
+
+        crear("""
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"PF1","color":"Negro"}
+                """.formatted(laptop, lenovo, e14, empresa, sede))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.dominio[0]").value("El campo dominio es obligatorio."))
+                .andExpect(jsonPath("$.errors.macWifi[0]").value("El campo MAC WiFi es obligatorio."))
+                .andExpect(jsonPath("$.errors.sistemaOperativoId[0]").value("Selecciona el sistema operativo del equipo."));
+    }
+
+    @Test
+    void laVistaPreviaDeLaEtiquetaDiceQueAbreviaturaFalta() throws Exception {
+        long sinAbreviatura = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('PLX LOGISTICS S.A.C.') RETURNING id", Long.class);
+        bd.update("INSERT INTO equipos (etiqueta, empresa_id, tipo_activo_id) VALUES ('PLXCMP0169', ?, ?)", sinAbreviatura, laptop);
+
+        mvc.perform(get(API + "/siguiente-etiqueta").param("empresaId", "" + sinAbreviatura).param("tipoActivoId", "" + laptop).header("Authorization", ti))
+                .andExpect(jsonPath("$.etiqueta").doesNotExist())
+                .andExpect(jsonPath("$.aviso").value("La empresa PLX LOGISTICS S.A.C. no tiene abreviatura (por ejemplo OSF): con ella empieza la etiqueta."))
+                .andExpect(jsonPath("$.ultimaRegistrada").value("PLXCMP0169"));
+
+        mvc.perform(get(API + "/opciones").header("Authorization", ti))
+                .andExpect(jsonPath("$.tiposActivo[?(@.nombre == 'Laptop')].categoria").value("COMPUTO"));
+    }
+
+    @Test
     void validaLasHerramientasRemotas() throws Exception {
         crear(datosEquipo("S1", "AABBCCDDEE01",
                 ",\"accesosRemotos\":[{\"herramienta\":\"Anydesk\",\"codigo\":\"1\"},{\"herramienta\":\"Anydesk\",\"codigo\":\"\"},{\"herramienta\":\"Chrome\",\"codigo\":\"3\"}]"))

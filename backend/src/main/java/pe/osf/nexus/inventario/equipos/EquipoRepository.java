@@ -47,6 +47,12 @@ public interface EquipoRepository extends JpaRepository<Equipo, Long> {
             """)
     int mayorNumeroDeEtiqueta(@Param("prefijo") String prefijo);
 
+    /** La etiqueta del último equipo registrado de esa empresa y tipo (papelera incluida), sea cual sea su prefijo */
+    @Query(nativeQuery = true, value = """
+            SELECT etiqueta FROM equipos WHERE empresa_id = :empresa AND tipo_activo_id = :tipo ORDER BY id DESC LIMIT 1
+            """)
+    String ultimaEtiquetaDe(@Param("empresa") long empresaId, @Param("tipo") long tipoActivoId);
+
     /** Bloquea la generación de etiquetas de un prefijo hasta el fin de la transacción (dos altas a la vez). */
     @Query(nativeQuery = true, value = "SELECT pg_advisory_xact_lock(hashtext(CONCAT('etiqueta:', :prefijo)))")
     Object bloquearPrefijo(@Param("prefijo") String prefijo);

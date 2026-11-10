@@ -80,21 +80,43 @@ public class EquipoService {
         return detalle(buscar(etiqueta));
     }
 
-    /** La etiqueta que tendría el próximo equipo de esa empresa y tipo (vista previa del alta). */
+    /**
+     * La etiqueta que tendría el próximo equipo de esa empresa y tipo (vista previa del alta). Si no se
+     * puede armar, dice qué abreviatura falta: antes la vista previa quedaba vacía sin explicar por qué.
+     */
     @Transactional(readOnly = true)
     public SiguienteEtiqueta siguienteEtiqueta(Long empresaId, Long tipoActivoId) {
         if (empresaId == null || tipoActivoId == null) {
-            return new SiguienteEtiqueta(null, null);
+            return new SiguienteEtiqueta(null, null, null, null);
         }
 
-        String prefijo = prefijo(empresas.findById(empresaId).orElse(null), tipos.findById(tipoActivoId).orElse(null));
+        var empresa = empresas.findById(empresaId).orElse(null);
+        var tipo = tipos.findById(tipoActivoId).orElse(null);
+        if (empresa == null || tipo == null) {
+            return new SiguienteEtiqueta(null, null, null, null);
+        }
+
+        String ultimaRegistrada = equipos.ultimaEtiquetaDe(empresaId, tipoActivoId);
+        String prefijo = prefijo(empresa, tipo);
         if (prefijo == null) {
-            return new SiguienteEtiqueta(null, null);
+            return new SiguienteEtiqueta(null, null, faltaAbreviatura(empresa, tipo), ultimaRegistrada);
         }
 
         int mayor = equipos.mayorNumeroDeEtiqueta(prefijo);
 
-        return new SiguienteEtiqueta(formatoEtiqueta(prefijo, mayor + 1), mayor == 0 ? null : formatoEtiqueta(prefijo, mayor));
+        return new SiguienteEtiqueta(formatoEtiqueta(prefijo, mayor + 1), mayor == 0 ? null : formatoEtiqueta(prefijo, mayor), null, ultimaRegistrada);
+    }
+
+    private static String faltaAbreviatura(Empresa empresa, TipoActivo tipo) {
+        boolean sinEmpresa = texto(empresa.getAbreviatura()) == null;
+        boolean sinTipo = texto(tipo.getAbreviatura()) == null;
+        if (sinEmpresa && sinTipo) {
+            return "La empresa " + empresa.getRazonSocial() + " y el tipo " + tipo.getNombre() + " no tienen abreviatura: con ellas se arma la etiqueta.";
+        }
+
+        return sinEmpresa
+                ? "La empresa " + empresa.getRazonSocial() + " no tiene abreviatura (por ejemplo OSF): con ella empieza la etiqueta."
+                : "El tipo " + tipo.getNombre() + " no tiene abreviatura (por ejemplo LAP): va después de la de la empresa.";
     }
 
     // ── Alta y edición ─────────────────────────────────────────────────────────
@@ -107,7 +129,7 @@ public class EquipoService {
 
         String prefijo = prefijo(referencias.empresa(), referencias.tipo());
         if (prefijo == null) {
-            throw new ErrorDeValidacion("empresaId", "La empresa y el tipo de activo necesitan abreviatura para generar la etiqueta.");
+            throw new ErrorDeValidacion("empresaId", faltaAbreviatura(referencias.empresa(), referencias.tipo()));
         }
 
         // Dos altas a la vez del mismo prefijo esperan su turno: no se repite la etiqueta
@@ -245,9 +267,11 @@ public class EquipoService {
     }
 
     /**
-     * Mismas reglas que v1. Al crear son obligatorios tipo, fabricante, modelo, empresa, sede, serie,
-     * color, MAC WiFi, dominio y sistema operativo; al editar pueden quedar vacíos (equipos antiguos
-     * cargados sin esos datos), pero lo que se escriba se valida igual.
+     * Reglas de v1, según la categoría del tipo. Al crear son obligatorios tipo, fabricante, modelo,
+     * empresa, sede, serie y color; una computadora (o sin tipo aún) pide además MAC WiFi, dominio y
+     * sistema operativo. Un celular, una impresora o un módem no tienen dominio ni se unen a la red como
+     * una PC: esos datos son opcionales. Al editar pueden quedar vacíos (equipos antiguos cargados sin
+     * esos datos), pero lo que se escriba se valida igual.
      */
     private Referencias validar(Datos datos, Long equipoId, boolean alCrear, Map<String, String> errores) {
         var tipo = referencia(datos.tipoActivoId(), tipos::findById, "tipoActivoId", "tipo de activo", alCrear, errores);
@@ -272,7 +296,8 @@ public class EquipoService {
         }
 
         obligatorio(datos.color(), "color", "color", alCrear, errores);
-        obligatorio(datos.dominio(), "dominio", "dominio", alCrear, errores);
+        boolean computadora = tipo == null || "COMPUTO".equals(tipo.getCategoria());
+        obligatorio(datos.dominio(), "dominio", "dominio", alCrear && computadora, errores);
 
         String ip = texto(datos.ip());
         if (ip != null && !esIp(ip)) {
@@ -283,7 +308,7 @@ public class EquipoService {
             errores.put("vpn", "El campo vpn seleccionado no es válido.");
         }
 
-        validarMac(datos.macWifi(), "macWifi", equipoId, alCrear, errores);
+        validarMac(datos.macWifi(), "macWifi", equipoId, alCrear && computadora, errores);
         validarMac(datos.macEthernet(), "macEthernet", equipoId, false, errores);
         if (texto(datos.macEthernet()) != null && Mac.normalizar(datos.macEthernet()).equals(Mac.normalizar(datos.macWifi()))) {
             errores.putIfAbsent("macEthernet", "La MAC Ethernet no puede ser igual a la MAC WiFi.");
@@ -291,7 +316,7 @@ public class EquipoService {
 
         Software sistemaOperativo = null;
         if (datos.sistemaOperativoId() == null) {
-            if (alCrear) {
+            if (alCrear && computadora) {
                 errores.put("sistemaOperativoId", "Selecciona el sistema operativo del equipo.");
             }
         } else {
