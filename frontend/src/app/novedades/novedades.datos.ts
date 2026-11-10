@@ -53,6 +53,8 @@ export interface PuntoNovedad {
   enlace?: string;
   /** Sale en el aviso "¿Qué hay de nuevo?" (se muestran hasta 6, de los que el usuario puede usar) */
   destacado?: boolean;
+  /** La versión exacta que lo trajo ("2.7.2"): las correcciones (2.7.x) suman sus puntos a la versión 2.7 */
+  desde?: string;
 }
 
 export interface VersionNovedades {
@@ -119,6 +121,7 @@ export const VERSIONES: VersionNovedades[] = [
       'La bandeja de solicitudes dice en qué paso va cada una y cuánto lleva esperando, se aprueba con un clic desde la lista o el correo, Nexus le recuerda al aprobador que no responde y TI atiende con una lista de tareas.',
     nuevo: [
       {
+        desde: '2.7.1',
         texto:
           'Acceso remoto al reportar: antes de enviar un ticket confirmas el ID de tu RustDesk, AnyDesk u otro programa (o lo escribes si no lo tenía); queda en la ficha de tu equipo para que TI se conecte sin preguntarte.',
         icono: 'lucideHeadset',
@@ -126,6 +129,7 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
+        desde: '2.7.0',
         texto:
           'Aprobar con un clic: en "Por aprobar" cada solicitud trae los botones Aprobar y Rechazar, y el botón del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
         icono: 'lucideCircleCheck',
@@ -133,12 +137,14 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
+        desde: '2.7.0',
         texto:
           'Recordatorios al aprobador: si una solicitud espera un día de oficina sin respuesta, Nexus se lo recuerda por campana, correo y Teams (hasta 3 veces); con el último también avisa a TI.',
         icono: 'lucideBellRing',
         destacado: true,
       },
       {
+        desde: '2.7.0',
         texto:
           'Tareas de TI: al tomar una solicitud se arma una tarea por cada cosa pedida (correo, SIGA, SAP, IA, equipos); al marcar la última, la solicitud se completa sola y se avisa a quien la pidió.',
         icono: 'lucideClipboardPen',
@@ -146,12 +152,14 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/soporte/solicitudes',
       },
       {
+        desde: '2.7.0',
         texto:
           'Asignar el equipo desde la solicitud: "Asignar equipo" abre la asignación con la persona ya puesta; la asignación y su acta quedan vinculadas a la solicitud.',
         icono: 'lucideBox',
         permiso: 'inventario.asignaciones.asignar',
       },
       {
+        desde: '2.7.0',
         texto:
           'Reportes de soporte: cuánto tarda cada paso de las solicitudes (filtro, jefe, gerencia, TI) y una tabla de aprobadores con lo que tardan y lo que tienen pendiente; también en el Excel.',
         icono: 'lucideLayoutDashboard',
@@ -161,18 +169,27 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.7.4',
+        texto: 'El menú muestra la versión exacta de Nexus (por ejemplo, v2.7.4) y en Novedades cada cambio dice en qué versión llegó.',
+        icono: 'lucideHistory',
+        enlace: '/novedades',
+      },
+      {
+        desde: '2.7.3',
         texto:
           'Solicitudes con una tarjeta por bandeja: te toca aprobar, esperan aprobación (en rojo las de más de 2 días), sin aprobador, por atender, en atención, completadas, mis solicitudes y todas. Cada una explica qué cuenta con su ⓘ.',
         icono: 'lucideLayoutGrid',
         enlace: '/soporte/solicitudes',
       },
       {
+        desde: '2.7.3',
         texto: 'Carga inicial ordenada en pestañas: Inventario, Listas de Microsoft, Solicitudes (aquí está ahora "Importar lista") y Limpieza.',
         icono: 'lucideFileSpreadsheet',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
       },
       {
+        desde: '2.7.2',
         texto:
           'Mis equipos en el dashboard: cada equipo con la foto de su modelo y su nombre (Lenovo ThinkPad E15, Honor X5C Plus), el número de tu celular, si tiene acceso remoto y si su acta espera tu firma; desde ahí reportas un problema con ese equipo ya elegido.',
         icono: 'lucideLayoutDashboard',
@@ -180,6 +197,7 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
+        desde: '2.7.0',
         texto:
           'La bandeja de solicitudes es más clara: dice qué se pide y para quién, una línea con los pasos (Filtro, Jefe, Gerencia, TI) marca en cuál va, a quién espera y desde hace cuánto (en rojo desde 2 días).',
         icono: 'lucideLayoutGrid',
@@ -187,6 +205,7 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
+        desde: '2.7.0',
         texto:
           'Tickets: el estado cambia solo (al responder o al marcar como resuelto) y el panel Gestión muestra los equipos de quien reportó para elegirlos con un clic.',
         icono: 'lucideWrench',
@@ -194,6 +213,7 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/soporte/tickets',
       },
       {
+        desde: '2.7.0',
         texto: 'Sincronizar con Microsoft: al pulsar una tarjeta (nuevos, actualizados, omitidos…) la tabla muestra solo esas cuentas.',
         icono: 'lucideFilter',
         permiso: 'seguridad.usuarios.crear',
@@ -201,6 +221,7 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.7.0',
         texto: 'Al crear o editar un área de solicitudes, el buscador de usuarios (primer filtro, jefe y gerente) vuelve a filtrar por nombre o correo.',
         icono: 'lucideSearch',
         permiso: 'soporte.solicitudes.configurar',
@@ -324,6 +345,7 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/inventario/operadores',
       },
       {
+        desde: '2.5.1',
         texto:
           'Registro Maestro › Personas: quién está activo y quién no, con el estado de su usuario. Solo las activas salen al asignar; su estado sigue al de su usuario y las que no tienen usuario se activan aquí.',
         icono: 'lucideBadgeCheck',

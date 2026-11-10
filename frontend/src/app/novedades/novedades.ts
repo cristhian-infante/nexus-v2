@@ -28,6 +28,12 @@ export function versionMenor(version: string | null | undefined): string | null 
 }
 
 /** Las novedades de la versión que corre; sin versión reconocible (desarrollo), la más reciente */
+/** "2.7.3" de "2.7.3", "v2.7.3" o "2.7.3-SNAPSHOT"; null si no hay versión */
+export function versionExacta(version: string | null | undefined): string | null {
+  const partes = /^v?(\d+\.\d+(?:\.\d+)?)/.exec(version ?? '');
+  return partes ? partes[1] : null;
+}
+
 export function novedadesDe(version: string | null | undefined, versiones: VersionNovedades[] = VERSIONES): VersionNovedades | null {
   const menor = versionMenor(version);
   if (!menor) {
@@ -114,6 +120,9 @@ export class NovedadesService {
 
   /** Para el pie del menú: "2.1" */
   readonly versionCorta = computed(() => versionMenor(this.estadoActual()?.version) ?? VERSIONES[0]?.version ?? '');
+
+  /** La versión exacta que corre, para el pie del menú: "2.7.3" (sin "-SNAPSHOT" ni otros sufijos) */
+  readonly versionCompleta = computed(() => versionExacta(this.estadoActual()?.version) ?? this.versionCorta());
 
   /** Pantallas nuevas del menú a las que ya se entró en este dispositivo */
   readonly rutasVistas = signal<ReadonlySet<string>>(leerRutasVistas());

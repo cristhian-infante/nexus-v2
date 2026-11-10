@@ -44,7 +44,7 @@ interface SeccionDeVersion {
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-lg font-semibold">Nexus v{{ v.version }}</h2>
               @if (v.version === novedades.versionCorta()) {
-                <span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Tu versión</span>
+                <span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Tu versión · {{ novedades.versionCompleta() }}</span>
               }
               <span class="text-sm text-muted-foreground">{{ v.fecha + 'T00:00:00' | date: "d 'de' MMMM 'de' yyyy" }}</span>
             </div>
@@ -66,6 +66,13 @@ interface SeccionDeVersion {
                       <li class="flex gap-2.5 text-sm">
                         <ng-icon [name]="punto.icono ?? seccion.icono" size="16" class="mt-0.5 shrink-0 text-muted-foreground" />
                         <span class="min-w-0 flex-1">
+                          @if (punto.desde) {
+                            <span
+                              class="mr-1 inline-block rounded bg-muted px-1.5 py-px align-[1px] font-mono text-[10px] font-medium text-muted-foreground"
+                              [title]="'Llegó en la versión ' + punto.desde"
+                              >{{ punto.desde }}</span
+                            >
+                          }
                           {{ punto.texto }}
                           @if (punto.enlace) {
                             <a [routerLink]="punto.enlace" class="ml-1 inline-flex items-center gap-0.5 font-medium whitespace-nowrap text-primary hover:underline">
