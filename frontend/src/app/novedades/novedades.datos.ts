@@ -132,6 +132,30 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.2',
+        texto:
+          'Las solicitudes las aprueba solo el gerente del área (antes, el primer filtro si el área lo tiene): el jefe ya no aprueba. Las que esperaban al jefe pasaron al gerente.',
+        icono: 'lucideShieldCheck',
+        enlace: '/soporte/solicitudes',
+        destacado: true,
+      },
+      {
+        desde: '2.8.2',
+        texto:
+          'Nuevo ticket: el acceso remoto se pide solo si eliges una computadora, y al enviar te dice qué falta completar. Si no eliges el equipo, el técnico lo elige entre los tuyos.',
+        icono: 'lucideHeadset',
+        enlace: '/soporte/tickets/nuevo',
+        destacado: true,
+      },
+      {
+        desde: '2.8.2',
+        texto:
+          'Los programas de acceso remoto (RustDesk, AnyDesk…) se administran en Catálogos de soporte › Acceso remoto: agrega, ordena o desactiva sin cambiar el sistema.',
+        icono: 'lucideWrench',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/soporte/catalogos',
+      },
+      {
         desde: '2.8.1',
         texto:
           'La campana agrupa tus avisos por día (Hoy, Ayer, Esta semana), con pestañas "Todas" y "Sin leer", el módulo de cada aviso con su color y "Ver más" para los anteriores.',

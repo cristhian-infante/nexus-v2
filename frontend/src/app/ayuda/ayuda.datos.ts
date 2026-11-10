@@ -136,8 +136,19 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Entra a Mesa de ayuda › Tickets y pulsa "Nuevo ticket" (o "Reportar un problema" en el dashboard).',
           'En "¿Con qué necesitas ayuda?" elige Soporte técnico o SIGA y aplicaciones, y luego la Categoría.',
           'Escribe el Título y la Descripción; puedes pegar capturas con Ctrl V y adjuntar archivos.',
-          'Elige la Sede y, si aplica, el Equipo.',
-          'Pulsa "Enviar ticket": confirma el ID de tu programa de acceso remoto (RustDesk, AnyDesk…) o escríbelo si no aparece; lo ves al abrir el programa. Te avisaremos cuando TI responda.',
+          'Elige la Sede y, si aplica, el Equipo. Si no lo eliges, el técnico lo elegirá entre tus equipos.',
+          'Pulsa "Enviar ticket". Si falta algo, se marca en rojo y te avisamos qué completar.',
+          'Si elegiste una computadora, confirma el ID de tu programa de acceso remoto (RustDesk, AnyDesk…) o escríbelo si no aparece; lo ves al abrir el programa. Te avisaremos cuando TI responda.',
+        ],
+      },
+      {
+        titulo: 'Programas de acceso remoto (TI)',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/soporte/catalogos',
+        pasos: [
+          'Entra a Mesa de ayuda › Catálogos de soporte, pestaña "Acceso remoto".',
+          'Con "Nuevo programa" agregas uno; el Orden define cuál se propone primero al reportar un ticket.',
+          'Desactívalo para que deje de ofrecerse: los equipos que ya lo tienen lo conservan. Solo se elimina si ningún equipo lo usa.',
         ],
       },
       {
@@ -195,7 +206,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Cómo se aprueba',
         pasos: [
-          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba el jefe del área, después el gerente y al final TI la atiende.',
+          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba el gerente del área y al final TI la atiende. El jefe del área no aprueba.',
           'Si te toca aprobar, en Solicitudes › "Por aprobar" cada fila tiene ✓ (Aprobar) y ✕ (Rechazar, con un motivo); también puedes abrirla y usar "Te toca aprobar esta solicitud".',
           'El botón "Revisar y aprobar" del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
           'Si no respondes en un día de oficina, Nexus te lo recuerda (hasta 3 veces); con el último también avisa a TI.',
@@ -231,7 +242,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Abre la solicitud aprobada y pulsa "Tomarla yo" o elige un Responsable y pulsa Asignar.',
           'Si pidió equipos, vincula los equipos entregados.',
           'Pulsa "Marcar como completada" y luego Completar.',
-          'Los aprobadores de cada área (primer filtro, jefe y gerente) se configuran en Mesa de ayuda › Áreas y aprobadores.',
+          'Los aprobadores de cada área (primer filtro y gerente) se configuran en Mesa de ayuda › Áreas y aprobadores.',
         ],
       },
     ],

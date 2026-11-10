@@ -2,6 +2,7 @@ package pe.osf.nexus.tickets;
 
 import pe.osf.nexus.comun.HorarioLaboral;
 import pe.osf.nexus.inventario.equipos.AccesoRemoto;
+import pe.osf.nexus.inventario.equipos.HerramientasRemotas;
 import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -42,6 +43,7 @@ public class Tickets {
     private final AdjuntosTickets adjuntos;
     private final ConfiguracionTickets configuracion;
     private final JsonMapper json;
+    private final HerramientasRemotas herramientasRemotas;
 
     /**
      * Un ticket nuevo.
@@ -53,9 +55,6 @@ public class Tickets {
     public record DatosTicket(Long categoriaId, String titulo, String descripcion, Long moduloSigaId, String actualizacionSiga,
                               Long aplicacionInternaId, Long sedeId, Long equipoId, Long equipoAccesoId, List<AccesoRemoto> accesosRemotos) {
     }
-
-    /** Herramientas remotas por equipo (una de cada) */
-    private static final int MAX_ACCESOS_REMOTOS = AccesoRemoto.HERRAMIENTAS.size();
 
     public record DatosComentario(String cuerpo, Boolean esInterno) {
     }
@@ -131,7 +130,7 @@ public class Tickets {
         // Sin equipo, los accesos quedan escritos en el ticket para que TI los vea
         if (accesos != null && !accesos.isEmpty() && datos.equipoAccesoId() == null) {
             descripcion = descripcion + "\n\nAcceso remoto: " + accesos.stream()
-                    .map(a -> AccesoRemoto.HERRAMIENTAS.get(a.herramienta()) + " " + a.codigo()).collect(java.util.stream.Collectors.joining(" · "));
+                    .map(a -> herramientasRemotas.nombre(a.herramienta()) + " " + a.codigo()).collect(java.util.stream.Collectors.joining(" · "));
         }
 
         // Lo que no corresponde a la pregunta de la categoría no se guarda
@@ -144,17 +143,8 @@ public class Tickets {
                 : personaId == null ? null
                 : Filas.primeraONula(bd.query("SELECT sede_id FROM personas WHERE id = ?", (r, n) -> r.getObject(1, Long.class), personaId));
         Long aplicacionId = esApp ? datos.aplicacionInternaId() : null;
-        // Soporte técnico sin equipo elegido: si quien reporta tiene un solo equipo asignado, el ticket es de ese equipo
+        // Sin equipo elegido queda sin equipo: el técnico lo elige entre los equipos de quien reportó
         Long equipoId = datos.equipoId();
-        if (equipoId == null && grupo == GrupoTicket.SOPORTE && personaId != null) {
-            List<Long> suyos = bd.queryForList("""
-                    SELECT a.equipo_id FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
-                     WHERE a.persona_id = ? AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
-                    """, Long.class, personaId);
-            if (suyos.size() == 1) {
-                equipoId = suyos.getFirst();
-            }
-        }
         Long responsableApp = aplicacionId == null ? null
                 : Filas.primeraONula(bd.query("SELECT responsable_id FROM aplicaciones_internas WHERE id = ?", (r, n) -> r.getObject(1, Long.class),
                 aplicacionId));
@@ -596,12 +586,13 @@ public class Tickets {
      * Los accesos remotos que confirmó quien reporta: herramienta de la lista, una de cada y con su código. Null si no
      * llegaron (no se tocan los del equipo).
      */
-    private static List<AccesoRemoto> accesosRemotos(List<AccesoRemoto> accesos, Map<String, String> errores) {
+    private List<AccesoRemoto> accesosRemotos(List<AccesoRemoto> accesos, Map<String, String> errores) {
         if (accesos == null) {
             return null;
         }
-        if (accesos.size() > MAX_ACCESOS_REMOTOS) {
-            errores.put("accesosRemotos", "Indica como máximo " + MAX_ACCESOS_REMOTOS + " accesos remotos, uno por herramienta.");
+        Map<String, String> catalogo = herramientasRemotas.todas();
+        if (accesos.size() > catalogo.size()) {
+            errores.put("accesosRemotos", "Indica como máximo " + catalogo.size() + " accesos remotos, uno por herramienta.");
             return null;
         }
         var limpios = new java.util.ArrayList<AccesoRemoto>();
@@ -609,12 +600,12 @@ public class Tickets {
         for (AccesoRemoto acceso : accesos) {
             String herramienta = acceso == null ? null : recortar(acceso.herramienta());
             String codigo = acceso == null ? null : recortar(acceso.codigo());
-            if (herramienta == null || !AccesoRemoto.HERRAMIENTAS.containsKey(herramienta)) {
+            if (herramienta == null || !catalogo.containsKey(herramienta)) {
                 errores.put("accesosRemotos", "Elige el programa de acceso remoto de la lista.");
             } else if (!vistas.add(herramienta)) {
-                errores.put("accesosRemotos", "Elegiste " + AccesoRemoto.HERRAMIENTAS.get(herramienta) + " dos veces.");
+                errores.put("accesosRemotos", "Elegiste " + catalogo.get(herramienta) + " dos veces.");
             } else if (codigo == null) {
-                errores.put("accesosRemotos", "Escribe el ID de " + AccesoRemoto.HERRAMIENTAS.get(herramienta) + ".");
+                errores.put("accesosRemotos", "Escribe el ID de " + catalogo.get(herramienta) + ".");
             } else if (codigo.length() > 255) {
                 errores.put("accesosRemotos", "El ID no debe tener más de 255 caracteres.");
             } else {

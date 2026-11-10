@@ -20,10 +20,12 @@ import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Categoria;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosAplicacion;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosCategoria;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosCobertura;
+import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosHerramienta;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosModulo;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosTiempos;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosZona;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.FilaSla;
+import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Herramienta;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Modulo;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Opciones;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.SedeZona;
@@ -34,7 +36,7 @@ import pe.osf.nexus.tickets.catalogos.Etiquetas.Opcion;
 
 /**
  * Catálogos de la mesa de ayuda (CatalogoService de v1): categorías, módulos de SIGA, aplicaciones
- * internas, zonas, cobertura de los técnicos y tiempos de atención.
+ * internas, zonas, cobertura de los técnicos, tiempos de atención y programas de acceso remoto.
  *
  * No hay papelera (v1 no la tenía): lo que ya tiene tickets no se elimina, se desactiva, y así deja
  * de ofrecerse en el formulario sin tocar los tickets existentes.
@@ -51,7 +53,7 @@ public class CatalogosSoporte {
 
     @Transactional(readOnly = true)
     public Catalogos listar() {
-        return new Catalogos(categorias(), modulos(), aplicaciones(), zonas(), sedes(), tecnicos(), slas(), opciones());
+        return new Catalogos(categorias(), modulos(), aplicaciones(), zonas(), sedes(), tecnicos(), slas(), opciones(), herramientas());
     }
 
     private List<Categoria> categorias() {
@@ -75,6 +77,21 @@ public class CatalogosSoporte {
                 SELECT m.id, m.nombre, m.estado, (SELECT COUNT(*) FROM tickets t WHERE t.modulo_siga_id = m.id) AS tickets_count
                   FROM modulos_siga m ORDER BY m.nombre
                 """, (r, n) -> new Modulo(r.getLong("id"), r.getString("nombre"), r.getBoolean("estado"), r.getLong("tickets_count")));
+    }
+
+    /** Equipos que tienen guardado un acceso remoto con la herramienta (%s: la clave o un parámetro) */
+    private static final String EQUIPOS_CON_HERRAMIENTA = """
+            SELECT COUNT(*) FROM equipos e
+             WHERE e.deleted_at IS NULL
+               AND EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN json_typeof(e.accesos_remotos) = 'array' THEN e.accesos_remotos ELSE '[]'::json END) x
+                            WHERE x->>'herramienta' = %s)
+            """;
+
+    private List<Herramienta> herramientas() {
+        return bd.query("SELECT h.id, h.clave, h.nombre, h.orden, h.estado, (" + EQUIPOS_CON_HERRAMIENTA.formatted("h.clave") + ") AS equipos_count"
+                        + " FROM herramientas_remotas h ORDER BY h.orden, h.nombre",
+                (r, n) -> new Herramienta(r.getLong("id"), r.getString("clave"), r.getString("nombre"), r.getInt("orden"), r.getBoolean("estado"),
+                        r.getLong("equipos_count")));
     }
 
     private List<Aplicacion> aplicaciones() {
@@ -216,6 +233,75 @@ public class CatalogosSoporte {
         existe("modulos_siga", id, "El módulo no existe.");
         String nombre = validarNombre("modulos_siga", datos.nombre(), id, "Ya existe un módulo con ese nombre.");
         bd.update("UPDATE modulos_siga SET nombre = ?, estado = COALESCE(?, estado), updated_at = now() WHERE id = ?", nombre, datos.estado(), id);
+    }
+
+    // =========================================================
+    //  PROGRAMAS DE ACCESO REMOTO
+    // =========================================================
+
+    /** Un programa nuevo: su clave (lo que se guarda en los equipos) es el nombre con que se crea */
+    @Transactional
+    public long crearHerramienta(DatosHerramienta datos) {
+        String nombre = validarHerramienta(datos.nombre(), null);
+
+        return bd.queryForObject("""
+                INSERT INTO herramientas_remotas (clave, nombre, orden, estado, created_at, updated_at) VALUES (?, ?, ?, ?, now(), now()) RETURNING id
+                """, Long.class, nombre, nombre, datos.orden(), datos.estado() == null || datos.estado());
+    }
+
+    @Transactional
+    public void actualizarHerramienta(long id, DatosHerramienta datos) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        String nombre = validarHerramienta(datos.nombre(), id);
+        if (Boolean.FALSE.equals(datos.estado())) {
+            exigirOtraHerramientaActiva(id);
+        }
+        bd.update("UPDATE herramientas_remotas SET nombre = ?, orden = ?, estado = COALESCE(?, estado), updated_at = now() WHERE id = ?",
+                nombre, datos.orden(), datos.estado(), id);
+    }
+
+    /** Activa o desactiva; devuelve el estado nuevo. Desactivado deja de ofrecerse, pero los equipos que lo tienen lo conservan. */
+    @Transactional
+    public boolean cambiarEstadoHerramienta(long id) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT estado FROM herramientas_remotas WHERE id = ?", Boolean.class, id))) {
+            exigirOtraHerramientaActiva(id);
+        }
+
+        return bd.queryForObject("UPDATE herramientas_remotas SET estado = NOT estado, updated_at = now() WHERE id = ? RETURNING estado", Boolean.class, id);
+    }
+
+    /** Solo se elimina si ningún equipo lo tiene guardado (si no, se desactiva) */
+    @Transactional
+    public void eliminarHerramienta(long id) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        String clave = bd.queryForObject("SELECT clave FROM herramientas_remotas WHERE id = ?", String.class, id);
+        long equipos = bd.queryForObject(EQUIPOS_CON_HERRAMIENTA.formatted("?"), Long.class, clave);
+        if (equipos > 0) {
+            throw new ErrorDeValidacion("eliminar", "No se puede eliminar: %d %s. Desactívalo para que deje de ofrecerse."
+                    .formatted(equipos, equipos == 1 ? "equipo lo tiene guardado" : "equipos lo tienen guardado"));
+        }
+        exigirOtraHerramientaActiva(id);
+        bd.update("DELETE FROM herramientas_remotas WHERE id = ?", id);
+    }
+
+    /** Sin distinguir mayúsculas, ni con el nombre ni con la clave de otro programa */
+    private String validarHerramienta(String nombre, Long id) {
+        String limpio = nombre.trim();
+        if (Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM herramientas_remotas WHERE (LOWER(nombre) = LOWER(?) OR LOWER(clave) = LOWER(?)) AND id <> ?)
+                """, Boolean.class, limpio, limpio, id == null ? -1L : id))) {
+            throw new ErrorDeValidacion("nombre", "Ya existe un programa con ese nombre.");
+        }
+
+        return limpio;
+    }
+
+    /** Siempre queda al menos uno activo: es lo que se ofrece al reportar un ticket y en la ficha del equipo */
+    private void exigirOtraHerramientaActiva(long id) {
+        if (!Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM herramientas_remotas WHERE estado AND id <> ?)", Boolean.class, id))) {
+            throw new ErrorDeValidacion("estado", "Deja al menos un programa activo: es el que se ofrece al reportar un ticket.");
+        }
     }
 
     // =========================================================

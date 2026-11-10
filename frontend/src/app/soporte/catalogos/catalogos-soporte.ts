@@ -1,18 +1,19 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin } from '@ng-icons/lucide';
+import { lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin, lucideMonitorSmartphone } from '@ng-icons/lucide';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { AplicacionesTab } from './aplicaciones-tab';
 import { API_CATALOGOS, CatalogosDatos } from './catalogos-soporte.modelo';
 import { CategoriasTab } from './categorias-tab';
+import { HerramientasTab } from './herramientas-tab';
 import { ModulosTab } from './modulos-tab';
 import { OpcionesSolicitudTab } from './opciones-solicitud-tab';
 import { TecnicosTab } from './tecnicos-tab';
 import { TiemposTab } from './tiempos-tab';
 import { ZonasTab } from './zonas-tab';
 
-type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' | 'tiempos' | 'solicitudes';
+type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'remoto' | 'zonas' | 'tecnicos' | 'tiempos' | 'solicitudes';
 
 /**
  * Catálogos de la mesa de ayuda (soporte.catalogos.gestionar): qué elige el usuario al reportar,
@@ -20,8 +21,8 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
  */
 @Component({
   selector: 'nx-catalogos-soporte',
-  imports: [NgIcon, CategoriasTab, ModulosTab, AplicacionesTab, ZonasTab, TecnicosTab, TiemposTab, OpcionesSolicitudTab],
-  providers: [provideIcons({ lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin })],
+  imports: [NgIcon, CategoriasTab, ModulosTab, AplicacionesTab, HerramientasTab, ZonasTab, TecnicosTab, TiemposTab, OpcionesSolicitudTab],
+  providers: [provideIcons({ lucideAppWindow, lucideBlocks, lucideClock, lucideFolderTree, lucideHeadset, lucideListChecks, lucideMapPin, lucideMonitorSmartphone })],
   template: `
     <div class="flex flex-col gap-5">
       <div>
@@ -66,6 +67,9 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
             @case ('aplicaciones') {
               <nx-aplicaciones-internas [aplicaciones]="d.aplicaciones" [opciones]="d.opciones" (cambio)="cargar()" />
             }
+            @case ('remoto') {
+              <nx-herramientas-remotas [herramientas]="d.herramientas" (cambio)="cargar()" />
+            }
             @case ('zonas') {
               <nx-zonas-soporte [zonas]="d.zonas" [sedes]="d.sedes" (cambio)="cargar()" />
             }
@@ -103,6 +107,7 @@ export class CatalogosSoporte implements OnInit {
       { valor: 'categorias' as Pestana, titulo: 'Categorías', icono: 'lucideFolderTree', extra: d ? d.categorias.length : null, alerta: false, aviso: '' },
       { valor: 'modulos' as Pestana, titulo: 'Módulos SIGA', icono: 'lucideBlocks', extra: d ? d.modulos.length : null, alerta: false, aviso: '' },
       { valor: 'aplicaciones' as Pestana, titulo: 'Aplicaciones', icono: 'lucideAppWindow', extra: d ? d.aplicaciones.length : null, alerta: false, aviso: '' },
+      { valor: 'remoto' as Pestana, titulo: 'Acceso remoto', icono: 'lucideMonitorSmartphone', extra: d ? d.herramientas.length : null, alerta: false, aviso: '' },
       { valor: 'zonas' as Pestana, titulo: 'Zonas y sedes', icono: 'lucideMapPin', extra: d ? d.zonas.length : null, alerta: false, aviso: '' },
       {
         valor: 'tecnicos' as Pestana,

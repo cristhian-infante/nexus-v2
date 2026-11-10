@@ -5,5 +5,7 @@ import { ErrorApi } from './api.service';
 export const avisos = {
   exito: (mensaje: string) => toast.success(mensaje),
   info: (mensaje: string) => toast.info(mensaje),
-  error: (error: unknown) => toast.error(ErrorApi.desde(error).message),
+  /** Un texto se muestra tal cual; un error del servidor, con su mensaje */
+  error: (error: unknown) =>
+    toast.error(typeof error === 'string' ? error : ErrorApi.desde(error).message),
 };

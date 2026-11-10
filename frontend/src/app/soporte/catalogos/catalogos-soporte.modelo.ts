@@ -50,6 +50,16 @@ export interface Modulo {
   ticketsCount: number;
 }
 
+/** Programa de acceso remoto (AnyDesk, RustDesk…); la clave es lo que se guarda en los equipos */
+export interface Herramienta {
+  id: number;
+  clave: string;
+  nombre: string;
+  orden: number;
+  estado: boolean;
+  equiposCount: number;
+}
+
 export interface Aplicacion {
   id: number;
   nombre: string;
@@ -111,6 +121,7 @@ export interface CatalogosDatos {
   tecnicos: TecnicoCobertura[];
   slas: Sla[];
   opciones: OpcionesCatalogo;
+  herramientas: Herramienta[];
 }
 
 /** Íconos de lucide que puede tener una categoría (los mismos 15 de v1), por su nombre en la base. */

@@ -25,19 +25,18 @@ import tools.jackson.databind.json.JsonMapper;
  * Recorrido de una solicitud de accesos y equipos (SolicitudService + SolicitudPolicy de v1):
  *
  * <pre>
- *   pend_filtro ──► pend_jefe ──► pend_gerencia ──► aprobada ──► en_atencion ──► completada
- *        └─────────────┴──────────────┴──► rechazada          (cancelada: la retira quien la pidió)
+ *   pend_filtro ──► pend_gerencia ──► aprobada ──► en_atencion ──► completada
+ *        └────────────────┴──► rechazada          (cancelada: la retira quien la pidió)
  * </pre>
  *
- * Los aprobadores se copian del área al crear (si mañana cambia el jefe del área, las solicitudes ya
- * enviadas siguen con quien estaba). Se salta un nivel cuando no hay a quién preguntarle:
+ * Aprueba el gerente del área (antes, si el área lo tiene, su primer filtro); el jefe del área ya no aprueba, y pend_jefe
+ * queda solo en el historial. Los aprobadores se copian del área al crear (si mañana cambia el gerente del área, las
+ * solicitudes ya enviadas siguen con quien estaba). Se salta un nivel cuando no hay a quién preguntarle:
  * <ul>
- * <li>El área no tiene primer filtro, o quien pide es el primer filtro → empieza en el jefe.</li>
- * <li>Sin jefe, o el jefe es el mismo gerente, o quien pide es el jefe → va directo al gerente.</li>
+ * <li>El área no tiene primer filtro, o quien pide es el primer filtro → va directo al gerente.</li>
  * <li>Quien pide es el gerente del área → sin primer filtro nace aprobada (autoaprobada) y pasa a TI; con primer filtro,
  * pasa a TI cuando el filtro la aprueba.</li>
- * <li>Quien aprobó un nivel no aprueba otra vez el siguiente: si el filtro es también el jefe o el gerente, ese nivel se
- * da por aprobado.</li>
+ * <li>Quien aprobó un nivel no aprueba otra vez el siguiente: si el filtro es también el gerente, queda aprobada.</li>
  * </ul>
  * A diferencia de v1, cada cambio bloquea la fila y revisa el estado dentro de la transacción (dos
  * clics a la vez no aprueban dos veces) y el número se calcula con un candado de la base en vez de
@@ -178,23 +177,13 @@ public class Solicitudes {
     /** Los aprobadores del área para lo que pide {@code solicitanteId}, saltando los niveles que no aplican (ver la clase) */
     private static Recorrido recorrido(Map<String, Object> area, long solicitanteId) {
         Long gerenteId = numero(area.get("gerente_id"));
-        Long jefeArea = numero(area.get("jefe_id"));
         if (gerenteId == null) {
             throw new ErrorDeValidacion("areaId", "El área " + area.get("nombre") + " no tiene gerente aprobador. Pide a TI que la configure.");
         }
 
-        EstadoSolicitud estado;
-        Long jefeId = null;
-        boolean autoaprobada = false;
-        if (gerenteId == solicitanteId) {
-            estado = EstadoSolicitud.APROBADA;
-            autoaprobada = true;
-        } else if (jefeArea == null || jefeArea.equals(gerenteId) || jefeArea == solicitanteId) {
-            estado = EstadoSolicitud.PEND_GERENCIA;
-        } else {
-            estado = EstadoSolicitud.PEND_JEFE;
-            jefeId = jefeArea;
-        }
+        // El jefe del área ya no aprueba: va al gerente (o nace aprobada si la pide él)
+        boolean autoaprobada = gerenteId == solicitanteId;
+        EstadoSolicitud estado = autoaprobada ? EstadoSolicitud.APROBADA : EstadoSolicitud.PEND_GERENCIA;
 
         // Con primer filtro (y si no es quien pide) empieza en él; al aprobarlo sigue el recorrido de arriba
         Long filtroArea = numero(area.get("filtro_id"));
@@ -204,12 +193,12 @@ public class Solicitudes {
             autoaprobada = false;
         }
 
-        return new Recorrido(estado, filtroId, jefeId, gerenteId, autoaprobada);
+        return new Recorrido(estado, filtroId, null, gerenteId, autoaprobada);
     }
 
     /**
      * TI envía una solicitud que requiere atención (importada sin a quién le toca aprobar) a los aprobadores del área
-     * elegida, como si se acabara de pedir: primer filtro, jefe y gerente según el área y quién la pidió.
+     * elegida, como si se acabara de pedir: primer filtro y gerente según el área y quién la pidió.
      */
     @Transactional
     public void redirigir(long id, Long areaId, Actor actor) {
@@ -238,7 +227,7 @@ public class Solicitudes {
 
     // ── Aprobación ─────────────────────────────────────────────────────────────
 
-    /** El aprobador de turno aprueba: del primer filtro pasa al jefe (o al gerente); del jefe, al gerente; del gerente, a TI. */
+    /** El aprobador de turno aprueba: del primer filtro pasa al gerente; del gerente, a TI (pend_jefe: solo las de antes). */
     @Transactional
     public void aprobar(long id, String comentario, Actor actor) {
         if (comentario != null && comentario.length() > 1000) {
@@ -251,12 +240,11 @@ public class Solicitudes {
         if (s.estado() == EstadoSolicitud.PEND_FILTRO) {
             nuevo = trasElFiltro(s, actor.id());
             bd.update("""
-                    UPDATE solicitudes SET estado = ?, aprobada_filtro_at = date_trunc('second', now()),
-                           aprobada_jefe_at = CASE WHEN ? THEN date_trunc('second', now()) ELSE aprobada_jefe_at END,
+                    UPDATE solicitudes SET estado = ?, aprobada_filtro_at = date_trunc('second', now()), jefe_id = NULL,
                            aprobada_gerente_at = CASE WHEN ? THEN date_trunc('second', now()) ELSE aprobada_gerente_at END,
                            updated_at = date_trunc('second', now())
                      WHERE id = ?
-                    """, nuevo.valor(), s.jefeId() != null && nuevo != EstadoSolicitud.PEND_JEFE, nuevo == EstadoSolicitud.APROBADA, id);
+                    """, nuevo.valor(), nuevo == EstadoSolicitud.APROBADA, id);
             registrar(id, actor.id(), "aprobada_filtro", vacioANulo(comentario));
         } else if (s.estado() == EstadoSolicitud.PEND_JEFE) {
             // Si el gerente es la misma persona, no se le pregunta dos veces
@@ -706,14 +694,8 @@ public class Solicitudes {
 
     // ── Utilidades ─────────────────────────────────────────────────────────────
 
-    /**
-     * Adónde pasa cuando el primer filtro aprueba: al jefe; si no hay jefe (o es el mismo filtro), al gerente; si el gerente
-     * es quien la pidió o el mismo filtro, ya está aprobada.
-     */
-    static EstadoSolicitud trasElFiltro(Long jefeId, Long gerenteId, long solicitanteId, long filtroId) {
-        if (jefeId != null && jefeId != filtroId) {
-            return EstadoSolicitud.PEND_JEFE;
-        }
+    /** Adónde pasa cuando el primer filtro aprueba: al gerente; si el gerente es quien la pidió o el mismo filtro, ya está aprobada. */
+    static EstadoSolicitud trasElFiltro(Long gerenteId, long solicitanteId, long filtroId) {
         if (gerenteId == null || gerenteId == solicitanteId || gerenteId == filtroId) {
             return EstadoSolicitud.APROBADA;
         }
@@ -722,7 +704,7 @@ public class Solicitudes {
     }
 
     private static EstadoSolicitud trasElFiltro(Actual s, long filtroId) {
-        return trasElFiltro(s.jefeId(), s.gerenteId(), s.solicitanteId(), filtroId);
+        return trasElFiltro(s.gerenteId(), s.solicitanteId(), filtroId);
     }
 
     /** El área activa cuyo nombre coincide con el texto (sin mayúsculas, tildes ni signos). */

@@ -141,7 +141,8 @@ export class ElegirUsuario {
 }
 
 /**
- * Áreas y sus aprobadores de solicitudes (Areas de v1): primero aprueba el jefe y luego el gerente.
+ * Áreas y sus aprobadores de solicitudes (Areas de v1): aprueba el gerente (antes, el primer filtro si el área lo tiene);
+ * el jefe del área ya no aprueba.
  * Pide soporte.solicitudes.configurar.
  */
 @Component({
@@ -183,9 +184,9 @@ export class ElegirUsuario {
           </a>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">Áreas y aprobadores</h1>
           <p class="text-sm text-muted-foreground">
-            Aprueba el primer filtro (si el área lo tiene), luego el jefe y al final el gerente. Si
-            el área no tiene jefe, va directo al gerente. Las áreas, su jefe y su gerente salen de
-            RR.HH. (y de Microsoft cuando RR.HH. no los tiene).
+            Las solicitudes las aprueba el gerente del área (antes, el primer filtro si el área lo
+            tiene) y luego TI las atiende. Las áreas y su gerente salen de RR.HH. (y de Microsoft
+            cuando RR.HH. no los tiene).
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
@@ -193,7 +194,7 @@ export class ElegirUsuario {
             hlmBtn
             variant="outline"
             [disabled]="sincronizando()"
-            title="Crea las áreas que faltan y propone el jefe y el gerente de las que no los tienen, según RR.HH. y Microsoft"
+            title="Crea las áreas que faltan y propone el gerente de las que no lo tienen, según RR.HH. y Microsoft"
             (click)="sincronizar()"
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Actualizar
@@ -238,7 +239,7 @@ export class ElegirUsuario {
           <input
             hlmInput
             class="w-full sm:max-w-sm"
-            placeholder="Buscar área, jefe o gerente..."
+            placeholder="Buscar área o gerente..."
             [ngModel]="busqueda()"
             (ngModelChange)="busqueda.set($event); pagina.set(1)"
           />
@@ -299,16 +300,6 @@ export class ElegirUsuario {
                             >{{ iniciales(a.filtro) }}</span
                           >
                           {{ a.filtro }}
-                        </span>
-                        <ng-icon name="lucideArrowRight" size="12" class="text-muted-foreground" />
-                      }
-                      @if (a.jefe && a.jefeId !== a.gerenteId) {
-                        <span class="inline-flex items-center gap-1.5">
-                          <span
-                            class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold"
-                            >{{ iniciales(a.jefe) }}</span
-                          >
-                          {{ a.jefe }}
                         </span>
                         <ng-icon name="lucideArrowRight" size="12" class="text-muted-foreground" />
                       }
@@ -407,8 +398,8 @@ export class ElegirUsuario {
             <h3 hlmDialogTitle>{{ area.nombre }}</h3>
             <p hlmDialogDescription>
               {{ area.personas === 1 ? '1 persona es' : area.personas + ' personas son' }} de esta
-              área según RR.HH. (o Microsoft, si RR.HH. no las tiene). Puedes ponerlas de jefe o
-              gerente desde aquí.
+              área según RR.HH. (o Microsoft, si RR.HH. no las tiene). Puedes poner a una de gerente
+              desde aquí.
             </p>
           </hlm-dialog-header>
           @if (personas().length > 8) {
@@ -435,30 +426,16 @@ export class ElegirUsuario {
                         class="ml-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
                         >Gerente</span
                       >
-                    } @else if (p.id === area.jefeId) {
-                      <span
-                        class="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold"
-                        >Jefe</span
-                      >
                     }
                   </p>
                   <p class="truncate text-xs text-muted-foreground">
                     {{ p.cargo ? p.cargo + ' · ' : '' }}{{ p.correo }}
                   </p>
                   <p class="truncate text-xs text-muted-foreground">
-                    Jefe: {{ p.jefe ?? '—' }} · Gerente: {{ p.gerente ?? '—' }}
+                    Jefe inmediato: {{ p.jefe ?? '—' }} · Gerente: {{ p.gerente ?? '—' }}
                   </p>
                 </div>
                 <div class="flex shrink-0 gap-1">
-                  <button
-                    hlmBtn
-                    size="sm"
-                    variant="outline"
-                    [disabled]="asignando() || p.id === area.jefeId"
-                    (click)="asignar(area, 'jefeId', p)"
-                  >
-                    Jefe
-                  </button>
                   <button
                     hlmBtn
                     size="sm"
@@ -507,11 +484,11 @@ export class ElegirUsuario {
               }
             </div>
             <div class="grid gap-1.5">
-              <span hlmLabel>Primer filtro (aprueba antes que el jefe)</span>
+              <span hlmLabel>Primer filtro (aprueba antes que el gerente)</span>
               <nx-elegir-usuario
                 [usuarios]="usuarios()"
                 [(valor)]="datos.filtroId"
-                placeholder="Sin primer filtro: empieza en el jefe"
+                placeholder="Sin primer filtro: va directo al gerente"
               />
               @if (datos.filtroId) {
                 <label class="flex items-center gap-2 text-xs text-muted-foreground">
@@ -526,17 +503,6 @@ export class ElegirUsuario {
               }
               @if (errores()['filtroId']) {
                 <p class="text-sm text-destructive">{{ errores()['filtroId'] }}</p>
-              }
-            </div>
-            <div class="grid gap-1.5">
-              <span hlmLabel>Jefe</span>
-              <nx-elegir-usuario
-                [usuarios]="usuarios()"
-                [(valor)]="datos.jefeId"
-                placeholder="Sin jefe: va directo al gerente"
-              />
-              @if (errores()['jefeId']) {
-                <p class="text-sm text-destructive">{{ errores()['jefeId'] }}</p>
               }
             </div>
             <div class="grid gap-1.5">
@@ -633,7 +599,7 @@ export class AreasSolicitudes implements OnInit {
       (a) =>
         (!this.soloSinGerente() || (a.estado && !a.gerenteId)) &&
         (!texto ||
-          [a.nombre, a.jefe, a.gerente, a.padre].some((valor) =>
+          [a.nombre, a.filtro, a.gerente, a.padre].some((valor) =>
             valor?.toLowerCase().includes(texto),
           )),
     );

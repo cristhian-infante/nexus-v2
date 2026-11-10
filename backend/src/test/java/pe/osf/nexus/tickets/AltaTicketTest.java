@@ -97,22 +97,16 @@ class AltaTicketTest extends BaseTickets {
     }
 
     @Test
-    void sinElegirEquipoSeVinculaElUnicoDeQuienReportaYTiVeSusEquipos() throws Exception {
+    void sinElegirEquipoQuedaSinEquipoYTiEligeEntreLosDeQuienReporta() throws Exception {
         long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Ana', 'Ruiz', '11223344', 'DNI') RETURNING id", Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
         long laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'ASIGNADO') RETURNING id", Long.class);
         bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, persona);
 
-        // Soporte técnico: con un solo equipo asignado, el ticket es de ese equipo
+        // Aunque tenga un solo equipo, si no lo eligió no se adivina: el técnico lo elige
         long ticket = ticketDe(reportante);
-        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE id = ?", Long.class, ticket)).isEqualTo(laptop);
-        // SIGA no es de un equipo
-        long modulo = bd.queryForObject("INSERT INTO modulos_siga (nombre) VALUES ('Módulo de prueba equipo') RETURNING id", Long.class);
-        crear(reportante, "{\"categoriaId\":%d,\"titulo\":\"No entra al SIGA\",\"descripcion\":\"Me sale error.\",\"moduloSigaId\":%d}"
-                .formatted(siga, modulo)).andExpect(status().isCreated());
-        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE grupo = 'apps' ORDER BY id DESC LIMIT 1", Long.class)).isNull();
+        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets WHERE id = ?", Long.class, ticket)).isNull();
 
-        // Con dos equipos no se adivina: queda sin equipo y TI ve los dos para elegir con un clic
         long celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFTLF0001', 'ASIGNADO') RETURNING id", Long.class);
         bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", celular, persona);
         long otro = ticketDe(reportante);
@@ -123,6 +117,32 @@ class AltaTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.equiposDelSolicitante[0].etiqueta").value("OSFLAP0001"));
         // Quien reportó no gestiona: no le llegan
         mvc.perform(get(API + "/" + otro).header("Authorization", reportante)).andExpect(jsonPath("$.equiposDelSolicitante.length()").value(0));
+    }
+
+    @Test
+    void soloLasComputadorasAdmitenAccesoRemotoYLosProgramasSalenDelCatalogo() throws Exception {
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Ana', 'Ruiz', '11223344', 'DNI') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", persona, id(reportante));
+        long movil = bd.queryForObject("INSERT INTO tipo_activos (nombre, categoria, estado) VALUES ('Smartphone de prueba', 'MOVIL', true) RETURNING id", Long.class);
+        long laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0001', 'ASIGNADO') RETURNING id", Long.class);
+        long celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFTLF0001', 'ASIGNADO', ?) RETURNING id", Long.class, movil);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now()), (?, ?, now())", laptop, persona, celular, persona);
+
+        // Un programa desactivado ya no se ofrece; uno nuevo del catálogo sí, y se acepta al enviar
+        bd.update("UPDATE herramientas_remotas SET estado = false WHERE clave = 'Teamviewer'");
+        bd.update("INSERT INTO herramientas_remotas (clave, nombre, orden) VALUES ('Chrome', 'Chrome Remote Desktop', 5)");
+        mvc.perform(get(API + "/formulario").header("Authorization", reportante))
+                .andExpect(jsonPath("$.misEquipos[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.misEquipos[0].admiteRemoto").value(true))
+                .andExpect(jsonPath("$.misEquipos[1].admiteRemoto").value(false))
+                .andExpect(jsonPath("$.herramientasRemotas.Chrome").value("Chrome Remote Desktop"))
+                .andExpect(jsonPath("$.herramientasRemotas.Teamviewer").doesNotExist());
+
+        crear(reportante, ("{\"categoriaId\":%d,\"titulo\":\"No enciende\",\"descripcion\":\"La laptop no enciende.\",\"equipoId\":%d,"
+                + "\"equipoAccesoId\":%d,\"accesosRemotos\":[{\"herramienta\":\"Chrome\",\"codigo\":\"abc-123\"}]}").formatted(hardware, laptop, laptop))
+                .andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT equipo_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(laptop);
+        assertThat(bd.queryForObject("SELECT accesos_remotos::text FROM equipos WHERE id = ?", String.class, laptop)).contains("Chrome");
     }
 
     @Test

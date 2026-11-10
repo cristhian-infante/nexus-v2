@@ -132,9 +132,10 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.mensaje").value("Solicitud RQ-00042 enviada para aprobación."));
 
         var s = bd.queryForMap("SELECT * FROM solicitudes WHERE numero = 42");
-        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(s.get("estado")).isEqualTo("pend_gerencia");
         assertThat(((Number) s.get("area_id")).longValue()).isEqualTo(area);
-        assertThat(((Number) s.get("jefe_id")).longValue()).isEqualTo(idJefe);
+        // El área tiene jefe, pero ya no aprueba
+        assertThat(s.get("jefe_id")).isNull();
         assertThat(((Number) s.get("gerente_id")).longValue()).isEqualTo(idGerente);
         // Para uno mismo los datos salen de la ficha; el AD solo llena el supervisor
         assertThat(s.get("persona_nombre")).isEqualTo("Ana Ruiz");
@@ -146,13 +147,13 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT accion FROM solicitud_historial", String.class)).isEqualTo("creada");
 
         // Los cambios posteriores del área no tocan a las solicitudes ya enviadas
-        bd.update("UPDATE areas SET jefe_id = NULL WHERE id = ?", area);
-        assertThat(bd.queryForObject("SELECT jefe_id FROM solicitudes WHERE numero = 42", Long.class)).isEqualTo(idJefe);
+        bd.update("UPDATE areas SET gerente_id = NULL WHERE id = ?", area);
+        assertThat(bd.queryForObject("SELECT gerente_id FROM solicitudes WHERE numero = 42", Long.class)).isEqualTo(idGerente);
 
-        // Acuse a quien la pidió y aviso al jefe, como v1 (clase, url y datos de la campana)
+        // Acuse a quien la pidió y aviso al gerente, como v1 (clase, url y datos de la campana)
         assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada");
-        assertThat(avisosDe(idJefe)).containsExactlyInAnyOrder("por_aprobar");
-        assertThat(avisosDe(idGerente)).isEmpty();
+        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
         assertThat(avisos().stream().filter(a -> "por_aprobar".equals(a.get("tipo"))).findFirst().orElseThrow().get("mensaje")).isEqualTo("Ana Ruiz pide accesos o equipos para Ana Ruiz (RQ-00042). Revísala para aprobarla o rechazarla.");
         assertThat((String) avisos().getFirst().get("url")).endsWith("/soporte/solicitudes/" + s.get("id"));
     }
@@ -178,13 +179,14 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
-    void vaDirectoAGerenciaSiPideElJefeOElAreaNoTieneJefe() throws Exception {
-        bd.update("UPDATE users SET area_ad = 'Tecnologia de la Informacion' WHERE id = ?", idJefe);
-        pedir(jefe, PARA_MI_CORREO).andExpect(status().isCreated());
+    void elJefeDelAreaYaNoApruebaVaDirectoAlGerente() throws Exception {
+        // El área tiene jefe, pero ya no aprueba: va directo al gerente
+        pedir(solicitante, PARA_MI_CORREO).andExpect(status().isCreated());
         var s = bd.queryForMap("SELECT estado, jefe_id FROM solicitudes");
         assertThat(s.get("estado")).isEqualTo("pend_gerencia");
         assertThat(s.get("jefe_id")).isNull();
         assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
 
         // Ingreso nuevo en un área sin jefe
         long sinJefe = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
@@ -276,7 +278,7 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.codigo").value("RQ-00001"));
 
         var s = bd.queryForMap("SELECT id, estado, area_id, persona_nombre, contacto FROM solicitudes");
-        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(s.get("estado")).isEqualTo("pend_gerencia");
         assertThat(((Number) s.get("area_id")).longValue()).isEqualTo(area);
         assertThat(s.get("persona_nombre")).isEqualTo("Ana Ruiz");
         long id = ((Number) s.get("id")).longValue();
@@ -318,7 +320,7 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(status().isCreated());
 
         var s = bd.queryForMap("SELECT estado, persona_nombre, documento, cargo FROM solicitudes");
-        assertThat(s.get("estado")).isEqualTo("pend_jefe");
+        assertThat(s.get("estado")).isEqualTo("pend_gerencia");
         assertThat(s.get("persona_nombre")).isEqualTo("Pedro Nuevo");
         assertThat(s.get("documento")).isEqualTo("70000001");
         assertThat(s.get("cargo")).isEqualTo("Asistente");
@@ -327,47 +329,42 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Aprobación ─────────────────────────────────────────────────────────────
 
     @Test
-    void apruebaElJefeLuegoElGerenteYSoloElDeTurno() throws Exception {
+    void soloApruebaElGerenteYSoloUnaVez() throws Exception {
         long id = crear(solicitante, PARA_MI_CORREO);
 
-        // Ni el gerente (aún no le toca), ni TI, ni quien la pidió aprueban en el primer nivel
-        accion(gerente, id, "aprobar", "{}").andExpect(status().isForbidden());
+        // El jefe del área ya no aprueba; tampoco TI ni quien la pidió
+        accion(jefe, id, "aprobar", "{}").andExpect(status().isForbidden());
         accion(ti, id, "aprobar", "{}").andExpect(status().isForbidden());
         accion(solicitante, id, "aprobar", "{}").andExpect(status().isForbidden());
 
-        accion(jefe, id, "aprobar", "{\"comentario\":\"Conforme\"}")
+        accion(gerente, id, "aprobar", "{\"comentario\":\"Conforme\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("pend_gerencia"))
-                .andExpect(jsonPath("$.aprobadorActual").value("Gina Gerente"))
-                .andExpect(jsonPath("$.aprobadaJefeEn").isNotEmpty())
-                .andExpect(jsonPath("$.puede.aprobar").value(false));
-        assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
-        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance");
-        accion(jefe, id, "aprobar", "{}").andExpect(status().isForbidden());
-
-        accion(gerente, id, "aprobar", "{}")
                 .andExpect(jsonPath("$.estado").value("aprobada"))
                 .andExpect(jsonPath("$.aprobadaGerenteEn").isNotEmpty())
-                .andExpect(jsonPath("$.historial[1].accion").value("aprobada_jefe"))
-                .andExpect(jsonPath("$.historial[1].detalle").value("Conforme"))
-                .andExpect(jsonPath("$.historial[2].accion").value("aprobada_gerente"));
-        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance", "aprobada");
+                .andExpect(jsonPath("$.aprobadaJefeEn").isEmpty())
+                .andExpect(jsonPath("$.puede.aprobar").value(false))
+                .andExpect(jsonPath("$.historial[1].accion").value("aprobada_gerente"))
+                .andExpect(jsonPath("$.historial[1].detalle").value("Conforme"));
+        accion(gerente, id, "aprobar", "{}").andExpect(status().isForbidden());
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "aprobada");
         assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
         assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
     }
 
     @Test
-    void siElJefeTambienEsElGerenteApruebaUnaSolaVez() throws Exception {
+    void unaQueYaEsperabaAlJefeLaApruebaElYPasaAlGerente() throws Exception {
         long id = crear(solicitante, PARA_MI_CORREO);
-        bd.update("UPDATE solicitudes SET gerente_id = ? WHERE id = ?", idJefe, id);
+        // Como las enviadas antes de que el jefe dejara de aprobar
+        bd.update("UPDATE solicitudes SET estado = 'pend_jefe', jefe_id = ? WHERE id = ?", idJefe, id);
 
-        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("aprobada"));
-        assertThat(bd.queryForObject("SELECT aprobada_gerente_at IS NOT NULL FROM solicitudes WHERE id = ?", Boolean.class, id)).isTrue();
-        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "aprobada");
+        accion(gerente, id, "aprobar", "{}").andExpect(status().isForbidden());
+        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
+        accion(gerente, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("aprobada"));
     }
 
     @Test
-    void conPrimerFiltroApruebaElFiltroLuegoElJefeYLuegoElGerente() throws Exception {
+    void conPrimerFiltroApruebaElFiltroYLuegoElGerente() throws Exception {
         String filtro = usuarioCon("soporte.solicitudes.crear");
         long idFiltro = id(7);
         bd.update("UPDATE users SET name = 'Alonso Filtro' WHERE id = ?", idFiltro);
@@ -377,46 +374,43 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo("pend_filtro");
         assertThat(bd.queryForObject("SELECT filtro_id FROM solicitudes WHERE id = ?", Long.class, id)).isEqualTo(idFiltro);
         assertThat(avisosDe(idFiltro)).containsExactly("por_aprobar");
-        assertThat(avisosDe(idJefe)).isEmpty();
+        assertThat(avisosDe(idGerente)).isEmpty();
 
-        // El jefe todavía no: primero el filtro
-        accion(jefe, id, "aprobar", "{}").andExpect(status().isForbidden());
+        // El gerente todavía no: primero el filtro; después va directo al gerente, sin pasar por el jefe
+        accion(gerente, id, "aprobar", "{}").andExpect(status().isForbidden());
         accion(filtro, id, "aprobar", "{\"comentario\":\"Revisado\"}")
-                .andExpect(jsonPath("$.estado").value("pend_jefe"))
-                .andExpect(jsonPath("$.aprobadorActual").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.estado").value("pend_gerencia"))
+                .andExpect(jsonPath("$.aprobadorActual").value("Gina Gerente"))
                 .andExpect(jsonPath("$.filtro").value("Alonso Filtro"))
-                .andExpect(jsonPath("$.aprobadaFiltroEn").isNotEmpty())
-                .andExpect(jsonPath("$.aprobadaJefeEn").isEmpty());
-        assertThat(avisosDe(idJefe)).containsExactly("por_aprobar");
-        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance_jefe");
+                .andExpect(jsonPath("$.aprobadaFiltroEn").isNotEmpty());
+        assertThat(avisosDe(idGerente)).containsExactly("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
+        assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "avance");
         accion(filtro, id, "aprobar", "{}").andExpect(status().isForbidden());
 
-        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
         accion(gerente, id, "aprobar", "{}")
                 .andExpect(jsonPath("$.estado").value("aprobada"))
                 .andExpect(jsonPath("$.historial[1].accion").value("aprobada_filtro"))
                 .andExpect(jsonPath("$.historial[1].detalle").value("Revisado"))
-                .andExpect(jsonPath("$.historial[2].accion").value("aprobada_jefe"))
-                .andExpect(jsonPath("$.historial[3].accion").value("aprobada_gerente"));
+                .andExpect(jsonPath("$.historial[2].accion").value("aprobada_gerente"));
     }
 
     @Test
-    void elPrimerFiltroPuedeRechazarYNoApruebaDosVecesSiTambienEsJefeOGerente() throws Exception {
-        bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idJefe, area);
+    void elPrimerFiltroPuedeRechazarYNoApruebaDosVecesSiTambienEsGerente() throws Exception {
+        bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idGerente, area);
 
-        // El filtro es también el jefe: al aprobar como filtro queda aprobado el nivel del jefe
+        // El filtro es también el gerente: al aprobar como filtro queda aprobada
         long id = crear(solicitante, PARA_MI_CORREO);
-        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
-        assertThat(bd.queryForObject("SELECT aprobada_jefe_at IS NOT NULL FROM solicitudes WHERE id = ?", Boolean.class, id)).isTrue();
+        accion(gerente, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("aprobada"));
+        assertThat(bd.queryForObject("SELECT aprobada_gerente_at IS NOT NULL FROM solicitudes WHERE id = ?", Boolean.class, id)).isTrue();
 
         long rechazada = crear(solicitante, PARA_MI_CORREO);
-        accion(jefe, rechazada, "rechazar", "{\"motivo\":\"Falta el sustento\"}").andExpect(jsonPath("$.estado").value("rechazada"));
+        accion(gerente, rechazada, "rechazar", "{\"motivo\":\"Falta el sustento\"}").andExpect(jsonPath("$.estado").value("rechazada"));
 
-        // Sin jefe: del filtro al gerente; si el gerente es el filtro o quien la pidió, queda aprobada
-        assertThat(Solicitudes.trasElFiltro(null, idGerente, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.PEND_GERENCIA);
-        assertThat(Solicitudes.trasElFiltro(null, idJefe, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
-        assertThat(Solicitudes.trasElFiltro(null, idGerente, idGerente, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
-        assertThat(Solicitudes.trasElFiltro(idTi, idGerente, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.PEND_JEFE);
+        // Del filtro al gerente; si el gerente es el filtro o quien la pidió, queda aprobada
+        assertThat(Solicitudes.trasElFiltro(idGerente, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.PEND_GERENCIA);
+        assertThat(Solicitudes.trasElFiltro(idJefe, idSolicitante, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
+        assertThat(Solicitudes.trasElFiltro(idGerente, idGerente, idJefe)).isEqualTo(EstadoSolicitud.APROBADA);
     }
 
     @Test
@@ -424,7 +418,7 @@ class SolicitudTest extends PruebaIntegracion {
         bd.update("UPDATE areas SET filtro_id = ? WHERE id = ?", idSolicitante, area);
 
         long id = crear(solicitante, PARA_MI_CORREO);
-        assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo("pend_jefe");
+        assertThat(bd.queryForObject("SELECT estado FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo("pend_gerencia");
         assertThat(bd.queryForObject("SELECT filtro_id FROM solicitudes WHERE id = ?", Long.class, id)).isNull();
     }
 
@@ -482,9 +476,10 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.areaId[0]").value("Elige un área activa: de ella salen quienes aprueban."));
         accion(jefe, sinAprobador, "redirigir", "{\"areaId\":%d}".formatted(area)).andExpect(status().isForbidden());
         accion(configurador, sinAprobador, "redirigir", "{\"areaId\":%d}".formatted(area))
-                .andExpect(jsonPath("$.estado").value("pend_jefe"))
-                .andExpect(jsonPath("$.aprobadorActual").value("Jorge Jefe"));
-        assertThat(avisosDe(idJefe)).containsExactly("por_aprobar");
+                .andExpect(jsonPath("$.estado").value("pend_gerencia"))
+                .andExpect(jsonPath("$.aprobadorActual").value("Gina Gerente"));
+        assertThat(avisosDe(idGerente)).contains("por_aprobar");
+        assertThat(avisosDe(idJefe)).isEmpty();
 
         // Se puede volver a subir: las que ya están no se repiten
         importar(configurador, filas).andExpect(jsonPath("$.creadas").value(0)).andExpect(jsonPath("$.omitidas").value(4));
@@ -494,16 +489,16 @@ class SolicitudTest extends PruebaIntegracion {
     void rechazaElAprobadorConMotivoYCancelaSoloQuienLaPidio() throws Exception {
         long id = crear(solicitante, PARA_MI_CORREO);
 
-        accion(jefe, id, "rechazar", "{\"motivo\":\"no\"}")
+        accion(gerente, id, "rechazar", "{\"motivo\":\"no\"}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.motivo[0]").value("El motivo debe tener al menos 5 caracteres."));
-        accion(jefe, id, "rechazar", "{}")
+        accion(gerente, id, "rechazar", "{}")
                 .andExpect(jsonPath("$.errors.motivo[0]").value("Indica el motivo del rechazo: quien la pidió necesita saber qué corregir."));
         accion(extrano, id, "rechazar", "{\"motivo\":\"No corresponde\"}").andExpect(status().isForbidden());
 
-        accion(jefe, id, "rechazar", "{\"motivo\":\"No corresponde a tu puesto\"}")
+        accion(gerente, id, "rechazar", "{\"motivo\":\"No corresponde a tu puesto\"}")
                 .andExpect(jsonPath("$.estado").value("rechazada"))
-                .andExpect(jsonPath("$.rechazadaPor").value("Jorge Jefe"))
+                .andExpect(jsonPath("$.rechazadaPor").value("Gina Gerente"))
                 .andExpect(jsonPath("$.motivoRechazo").value("No corresponde a tu puesto"));
         assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada", "rechazada");
         // Ya no se puede cancelar una rechazada
@@ -511,19 +506,18 @@ class SolicitudTest extends PruebaIntegracion {
 
         long otra = crear(solicitante, PARA_MI_CORREO);
         int antes = avisos().size();
-        accion(jefe, otra, "cancelar", "{}").andExpect(status().isForbidden());
+        accion(gerente, otra, "cancelar", "{}").andExpect(status().isForbidden());
         accion(solicitante, otra, "cancelar", "{}")
                 .andExpect(jsonPath("$.estado").value("cancelada"))
                 .andExpect(jsonPath("$.puede.cancelar").value(false));
         assertThat(avisos()).hasSize(antes);
-        accion(jefe, otra, "aprobar", "{}").andExpect(status().isForbidden());
+        accion(gerente, otra, "aprobar", "{}").andExpect(status().isForbidden());
     }
 
     // ── Atención de TI ─────────────────────────────────────────────────────────
 
     private long aprobada(String cuerpo) throws Exception {
         long id = crear(solicitante, cuerpo);
-        accion(jefe, id, "aprobar", "{}");
         accion(gerente, id, "aprobar", "{}");
 
         return id;
@@ -544,7 +538,7 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.estado").value("en_atencion"))
                 .andExpect(jsonPath("$.tecnico").value("Tito Técnico"))
                 .andExpect(jsonPath("$.puede.completar").value(false))
-                .andExpect(jsonPath("$.historial[3].detalle").value("Asignada a Tito Técnico"));
+                .andExpect(jsonPath("$.historial[2].detalle").value("Asignada a Tito Técnico"));
         assertThat(avisosDe(idSolicitante)).contains("en_atencion");
         assertThat(avisosDe(idTecnico)).containsExactlyInAnyOrder("para_ti", "asignada");
         String enAtencion = bd.queryForObject("SELECT en_atencion_at::text FROM solicitudes WHERE id = ?", String.class, id);
@@ -699,21 +693,19 @@ class SolicitudTest extends PruebaIntegracion {
         bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = recordatorio_aprobacion_at - interval '10 days' WHERE id = ?", id);
         assertThat(solicitudes.recordarAprobacion(id)).isFalse();   // ya van tres
 
-        assertThat(avisosDe(idJefe)).filteredOn("recordatorio_aprobacion"::equals).hasSize(3);
+        assertThat(avisosDe(idGerente)).filteredOn("recordatorio_aprobacion"::equals).hasSize(3);
         assertThat(avisosDe(idTi)).containsOnlyOnce("sin_aprobar");
         assertThat(avisos()).filteredOn(a -> "recordatorio_aprobacion".equals(a.get("tipo")))
                 .allSatisfy(a -> assertThat((String) a.get("url")).endsWith("/soporte/solicitudes/" + id + "?accion=aprobar"));
         assertThat(avisos()).filteredOn(a -> "sin_aprobar".equals(a.get("tipo")) && ((Number) a.get("usuario")).longValue() == idTi).singleElement()
-                .satisfies(a -> assertThat((String) a.get("mensaje")).startsWith("Jorge Jefe no aprueba la solicitud"));
+                .satisfies(a -> assertThat((String) a.get("mensaje")).startsWith("Gina Gerente no aprueba la solicitud"));
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'recordatorio'", Integer.class, id))
                 .isEqualTo(3);
 
-        // Al pasar al gerente la espera es nueva: se cuenta de cero, pero aún no pasa un día
-        accion(jefe, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("pend_gerencia"));
+        // Aprobada, ya no se recuerda
+        accion(gerente, id, "aprobar", "{}").andExpect(jsonPath("$.estado").value("aprobada"));
+        bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = recordatorio_aprobacion_at - interval '10 days' WHERE id = ?", id);
         assertThat(solicitudes.recordarAprobacion(id)).isFalse();
-        bd.update("UPDATE solicitudes SET aprobada_jefe_at = aprobada_jefe_at - interval '5 days' WHERE id = ?", id);
-        assertThat(solicitudes.recordarAprobacion(id)).isTrue();
-        assertThat(avisosDe(idGerente)).contains("recordatorio_aprobacion");
     }
 
     // ── Visibilidad y bandeja ──────────────────────────────────────────────────
@@ -761,7 +753,7 @@ class SolicitudTest extends PruebaIntegracion {
         long id = crear(solicitante, PARA_MI_CORREO);
         bd.update("UPDATE solicitudes SET created_at = created_at - interval '10 days' WHERE id = ?", id);
 
-        mvc.perform(get(API).param("vista", "por_aprobar").header("Authorization", jefe))
+        mvc.perform(get(API).param("vista", "por_aprobar").header("Authorization", gerente))
                 .andExpect(jsonPath("$.solicitudes.datos[0].puedoAprobar").value(true))
                 .andExpect(jsonPath("$.solicitudes.datos[0].esperaDesde").isNotEmpty())
                 .andExpect(jsonPath("$.solicitudes.datos[0].minutosEspera").value(org.hamcrest.Matchers.greaterThanOrEqualTo(3000)));
@@ -773,7 +765,7 @@ class SolicitudTest extends PruebaIntegracion {
                 .satisfies(a -> assertThat((String) a.get("url")).doesNotContain("accion"));
 
         // Terminada, ya no espera
-        accion(jefe, id, "rechazar", "{\"motivo\":\"No corresponde\"}").andExpect(status().isOk());
+        accion(gerente, id, "rechazar", "{\"motivo\":\"No corresponde\"}").andExpect(status().isOk());
         mvc.perform(get(API).param("vista", "mias").header("Authorization", solicitante))
                 .andExpect(jsonPath("$.solicitudes.datos[0].esperaDesde").isEmpty());
     }
@@ -792,8 +784,8 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.canal").value("Chat de Teams"));
         mvc.perform(get(API + "/999999").header("Authorization", ti)).andExpect(status().isNotFound());
 
-        // Vista por defecto: el jefe entra a "por aprobar"; quien pidió, a las suyas; TI, a su cola
-        mvc.perform(get(API).header("Authorization", jefe))
+        // Vista por defecto: el gerente entra a "por aprobar"; quien pidió, a las suyas; TI, a su cola
+        mvc.perform(get(API).header("Authorization", gerente))
                 .andExpect(jsonPath("$.vista").value("por_aprobar"))
                 .andExpect(jsonPath("$.resumen.porAprobar").value(1))
                 .andExpect(jsonPath("$.resumen.tiSinTomar").doesNotExist())
@@ -801,7 +793,7 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(get(API).header("Authorization", solicitante))
                 .andExpect(jsonPath("$.vista").value("mias"))
                 .andExpect(jsonPath("$.resumen.miasActivas").value(1))
-                .andExpect(jsonPath("$.solicitudes.datos[0].aprobadorActual").value("Jorge Jefe"));
+                .andExpect(jsonPath("$.solicitudes.datos[0].aprobadorActual").value("Gina Gerente"));
         mvc.perform(get(API).header("Authorization", ti))
                 .andExpect(jsonPath("$.vista").value("ti"))
                 .andExpect(jsonPath("$.esTi").value(true))
@@ -819,8 +811,8 @@ class SolicitudTest extends PruebaIntegracion {
         }
         mvc.perform(get(API).param("vista", "todas").param("estado", "aprobada", "completada").header("Authorization", ti))
                 .andExpect(jsonPath("$.solicitudes.total").value(0));
-        mvc.perform(get(API).param("vista", "todas").param("estado", "pend_jefe").header("Authorization", ti))
-                .andExpect(jsonPath("$.solicitudes.datos[0].estadoEtiqueta").value("Pendiente del jefe"));
+        mvc.perform(get(API).param("vista", "todas").param("estado", "pend_gerencia").header("Authorization", ti))
+                .andExpect(jsonPath("$.solicitudes.datos[0].estadoEtiqueta").value("Pendiente de gerencia"));
     }
 
     @Test
@@ -895,7 +887,7 @@ class SolicitudTest extends PruebaIntegracion {
         var solicitud = bd.queryForMap("SELECT area_id, supervisor, estado FROM solicitudes");
         assertThat(((Number) solicitud.get("area_id")).longValue()).isEqualTo(((Number) tiPaita.get("id")).longValue());
         assertThat(solicitud.get("supervisor")).isEqualTo("JORGE JEFE");
-        assertThat(solicitud.get("estado")).isEqualTo("pend_jefe");
+        assertThat(solicitud.get("estado")).isEqualTo("pend_gerencia");
     }
 
     @Test

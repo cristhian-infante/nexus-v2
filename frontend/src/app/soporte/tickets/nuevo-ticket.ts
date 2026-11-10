@@ -25,7 +25,8 @@ const CONSEJOS = [
 
 /**
  * Nuevo ticket (Create de v1): grupo → categoría, las preguntas propias de la categoría (módulo de
- * SIGA o aplicación), título, descripción, sede, equipo y adjuntos.
+ * SIGA o aplicación), título, descripción, sede, equipo y adjuntos. Al enviar dice qué falta; si el equipo elegido es una
+ * computadora, antes confirma su acceso remoto. Sin equipo elegido, el técnico lo elige entre los de quien reporta.
  */
 @Component({
   selector: 'nx-nuevo-ticket',
@@ -102,12 +103,15 @@ export class NuevoTicket implements OnInit {
     this.errores.update(({ adjuntos: _anterior, ...resto }) => (error ? { ...resto, adjuntos: error } : resto));
   }
 
-  // ── Acceso remoto: antes de enviar se confirma (o se completa) para que TI pueda conectarse
+  /** El equipo elegido en el formulario */
+  equipoElegido(): EquipoElegible | null {
+    return this.opciones()?.misEquipos.find((e) => e.id === this.equipoId) ?? null;
+  }
+
+  // ── Acceso remoto: si el equipo elegido es una computadora, antes de enviar se confirma (o se completa)
 
   /** La ventana del acceso remoto: confirmar los guardados o escribirlos */
   readonly remoto = signal<'confirmar' | 'editar' | null>(null);
-  /** El equipo al que corresponden los accesos (null: no tiene equipo; quedan escritos en el ticket) */
-  equipoAccesoId: number | null = null;
   /** Lo que se escribe en la ventana: programa e ID */
   accesos: AccesoRemoto[] = [];
   readonly errorRemoto = signal<string | null>(null);
@@ -118,22 +122,11 @@ export class NuevoTicket implements OnInit {
     return this.opciones()?.herramientasRemotas[valor] ?? valor;
   }
 
-  equipoDeAcceso(): EquipoElegible | null {
-    return this.opciones()?.misEquipos.find((e) => e.id === this.equipoAccesoId) ?? null;
-  }
-
-  /** Abre la ventana: con el equipo elegido (o el único que tiene) muestra sus accesos para confirmarlos */
+  /** Abre la ventana con los accesos guardados del equipo elegido, o una fila vacía (con el primer programa) para escribirlos */
   private abrirRemoto(): void {
-    const mios = this.opciones()?.misEquipos ?? [];
-    this.equipoAccesoId = this.equipoId ?? (mios.length === 1 ? mios[0].id : null);
-    this.prepararAccesos();
-  }
-
-  /** Al cambiar de equipo en la ventana: sus accesos, o una fila vacía para escribirlos */
-  prepararAccesos(): void {
-    const guardados = this.equipoDeAcceso()?.accesos ?? [];
+    const guardados = this.equipoElegido()?.accesos ?? [];
     this.errorRemoto.set(null);
-    this.accesos = guardados.length ? guardados.map((a) => ({ ...a })) : [{ herramienta: 'Rustdesk', codigo: '' }];
+    this.accesos = guardados.length ? guardados.map((a) => ({ ...a })) : [{ herramienta: this.herramientas()[0]?.valor ?? 'Otro', codigo: '' }];
     this.remoto.set(guardados.length ? 'confirmar' : 'editar');
   }
 
@@ -170,29 +163,60 @@ export class NuevoTicket implements OnInit {
       this.errorRemoto.set('Escribe el ID de cada programa.');
     } else if (new Set(programas).size !== programas.length) {
       this.errorRemoto.set('Elegiste el mismo programa dos veces.');
-    } else if ((this.opciones()?.misEquipos.length ?? 0) > 1 && this.equipoAccesoId === null) {
-      this.errorRemoto.set('Elige de qué equipo son estos datos.');
     } else {
       await this.crear(accesos);
     }
   }
 
-  async enviar(): Promise<void> {
+  /** Lo que falta o está mal antes de enviar (lo mismo que revisa el servidor) */
+  private revisar(): Record<string, string> {
+    const errores: Record<string, string> = {};
+    if (!this.categoria()) {
+      errores['categoriaId'] = 'Elige de qué se trata tu problema.';
+    }
+    const titulo = this.titulo.trim();
+    if (!titulo) {
+      errores['titulo'] = 'Escribe un título corto para tu problema.';
+    } else if (titulo.length < 5) {
+      errores['titulo'] = 'El título debe tener al menos 5 caracteres.';
+    }
+    const descripcion = this.descripcion.trim();
+    if (!descripcion) {
+      errores['descripcion'] = 'Cuéntanos qué pasa.';
+    } else if (descripcion.length < 10) {
+      errores['descripcion'] = 'Describe el problema con un poco más de detalle.';
+    }
     const opciones = this.opciones();
-    const categoria = this.categoria();
-    if (!opciones || !categoria) {
-      this.errores.set({ categoriaId: 'Elige de qué se trata tu problema.' });
-      return;
-    }
-    const errorArchivos = revisarArchivos(this.adjuntos(), opciones.limitesAdjuntos);
+    const errorArchivos = opciones ? revisarArchivos(this.adjuntos(), opciones.limitesAdjuntos) : null;
     if (errorArchivos) {
-      this.errores.set({ adjuntos: errorArchivos });
-      return;
+      errores['adjuntos'] = errorArchivos;
     }
-    this.abrirRemoto();
+
+    return errores;
   }
 
-  /** Crea el ticket; con accesos, se guardan en el equipo elegido (o se escriben en el ticket si no tiene) */
+  /** "Enviar ticket": dice qué falta; con una computadora elegida, antes confirma su acceso remoto */
+  async enviar(): Promise<void> {
+    if (!this.opciones()) {
+      return;
+    }
+    const errores = this.revisar();
+    this.errores.set(errores);
+    const pendientes = Object.values(errores);
+    if (pendientes.length) {
+      avisos.error(pendientes.length === 1 ? pendientes[0] : `Completa lo que falta (${pendientes.length}): ${pendientes.join(' ')}`);
+      // Lleva al primer campo con observación
+      setTimeout(() => document.querySelector('[data-error-ticket]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
+    }
+    if (this.equipoElegido()?.admiteRemoto) {
+      this.abrirRemoto();
+    } else {
+      await this.crear(null);
+    }
+  }
+
+  /** Crea el ticket; con accesos, se guardan en el equipo elegido */
   private async crear(accesos: AccesoRemoto[] | null): Promise<void> {
     const categoria = this.categoria()!;
     this.guardando.set(true);
@@ -209,7 +233,7 @@ export class NuevoTicket implements OnInit {
         aplicacionInternaId: categoria.pregunta === 'aplicacion' ? this.aplicacionInternaId : null,
         sedeId: this.sedeId,
         equipoId: this.equipoId,
-        equipoAccesoId: accesos ? this.equipoAccesoId : null,
+        equipoAccesoId: accesos ? this.equipoId : null,
         accesosRemotos: accesos,
       }),
     );

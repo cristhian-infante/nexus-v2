@@ -22,6 +22,7 @@ import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.equipos.AccesoRemoto;
+import pe.osf.nexus.inventario.equipos.HerramientasRemotas;
 import pe.osf.nexus.tickets.AdjuntosTickets.Limites;
 import pe.osf.nexus.tickets.FichasTicket.Tecnico;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,6 +44,7 @@ public class TicketConsultas {
     private final ConfiguracionTickets configuracion;
     private final AdjuntosTickets adjuntos;
     private final JsonMapper json;
+    private final HerramientasRemotas herramientasRemotas;
 
     // ── Respuestas ─────────────────────────────────────────────────────────────
 
@@ -109,9 +111,10 @@ public class TicketConsultas {
     /**
      * Un equipo para elegir en el ticket.
      *
-     * @param accesos sus accesos remotos guardados (herramienta como se guarda: Anydesk, Rustdesk…); vacío en el buscador de TI
+     * @param accesos      sus accesos remotos guardados (herramienta como se guarda: Anydesk, Rustdesk…); vacío en el buscador de TI
+     * @param admiteRemoto es una computadora (tipo de activo de cómputo): solo a esas se conecta TI por acceso remoto
      */
-    public record EquipoElegible(long id, String etiqueta, String descripcion, List<AccesoRemoto> accesos) {
+    public record EquipoElegible(long id, String etiqueta, String descripcion, List<AccesoRemoto> accesos, boolean admiteRemoto) {
     }
 
     public record Formulario(List<Categoria> categorias, List<Opcion> modulosSiga, List<Opcion> aplicaciones, List<Opcion> sedes, Long sedeUsuario,
@@ -348,12 +351,13 @@ public class TicketConsultas {
             return List.of();
         }
         List<Map<String, Object>> guardados = json.readValue(texto, List.class);
+        Map<String, String> nombres = herramientasRemotas.todas();
 
         return guardados.stream()
                 .filter(a -> a.get("codigo") != null && !a.get("codigo").toString().isBlank())
                 .map(a -> {
                     String herramienta = a.get("herramienta") == null ? "Otro" : a.get("herramienta").toString();
-                    return new Acceso(AccesoRemoto.HERRAMIENTAS.getOrDefault(herramienta, herramienta), a.get("codigo").toString().trim());
+                    return new Acceso(nombres.getOrDefault(herramienta, herramienta), a.get("codigo").toString().trim());
                 })
                 .toList();
     }
@@ -410,7 +414,7 @@ public class TicketConsultas {
                 bd.query("SELECT id, nombre, descripcion FROM aplicaciones_internas WHERE estado ORDER BY orden, nombre",
                         (r, n) -> new Opcion(r.getLong(1), r.getString(2), r.getString(3))),
                 bd.query("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
-                sedeUsuario, misEquipos, AdjuntosTickets.limites(), AccesoRemoto.HERRAMIENTAS);
+                sedeUsuario, misEquipos, AdjuntosTickets.limites(), herramientasRemotas.activas());
     }
 
     /** Equipos por etiqueta, serie o modelo (mínimo 2 caracteres, 15 resultados), para vincular desde la gestión. */
@@ -418,7 +422,8 @@ public class TicketConsultas {
     /** Los equipos que una persona tiene asignados ahora (vacío si no hay persona) */
     List<EquipoElegible> equiposDe(Long personaId) {
         return personaId == null ? List.of() : bd.query("""
-                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion, e.accesos_remotos::text AS accesos
+                SELECT e.id, e.etiqueta, TRIM(CONCAT(ta.nombre, ' ', f.nombre, ' ', m.nombre)) AS descripcion, e.accesos_remotos::text AS accesos,
+                       COALESCE(ta.categoria, 'COMPUTO') = 'COMPUTO' AS admite_remoto
                   FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
                   LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
@@ -426,7 +431,7 @@ public class TicketConsultas {
                  WHERE a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
                  ORDER BY e.etiqueta
                 """, new MapSqlParameterSource("persona", personaId), (r, n) -> new EquipoElegible(r.getLong(1), r.getString(2),
-                r.getString(3).replaceAll("\\s+", " "), accesosGuardados(r.getString("accesos"))));
+                r.getString(3).replaceAll("\\s+", " "), accesosGuardados(r.getString("accesos")), r.getBoolean("admite_remoto")));
     }
 
     /** accesos_remotos tal como se guardan ([{herramienta, codigo}]), sin los vacíos */
@@ -450,7 +455,8 @@ public class TicketConsultas {
         }
 
         return bd.query("""
-                SELECT e.id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo, e.numero_serie
+                SELECT e.id, e.etiqueta, ta.nombre AS tipo, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS modelo, e.numero_serie,
+                       COALESCE(ta.categoria, 'COMPUTO') = 'COMPUTO' AS admite_remoto
                   FROM equipos e
                   LEFT JOIN tipo_activos ta ON ta.id = e.tipo_activo_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
@@ -459,7 +465,7 @@ public class TicketConsultas {
                  ORDER BY e.etiqueta LIMIT 15
                 """, new MapSqlParameterSource("patron", "%" + texto + "%"), (r, n) -> new EquipoElegible(r.getLong("id"), r.getString("etiqueta"),
                 Stream.of(r.getString("tipo"), r.getString("modelo"), r.getString("numero_serie") == null ? null : "S/N " + r.getString("numero_serie"))
-                        .filter(v -> v != null && !v.isBlank()).collect(Collectors.joining(" · ")), List.of()));
+                        .filter(v -> v != null && !v.isBlank()).collect(Collectors.joining(" · ")), List.of(), r.getBoolean("admite_remoto")));
     }
 
     // ── Auxiliares ─────────────────────────────────────────────────────────────

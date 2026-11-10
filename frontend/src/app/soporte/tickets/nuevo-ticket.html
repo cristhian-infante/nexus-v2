@@ -64,7 +64,7 @@
               }
             </div>
             @if (error('categoriaId')) {
-              <p class="text-sm text-destructive">{{ error('categoriaId') }}</p>
+              <p class="text-sm text-destructive" data-error-ticket>{{ error('categoriaId') }}</p>
             }
           </div>
 
@@ -126,9 +126,9 @@
         <div class="space-y-5 p-5">
           <div class="grid gap-1.5">
             <label hlmLabel for="titulo">Título</label>
-            <input hlmInput id="titulo" name="titulo" maxlength="200" class="w-full" placeholder="Ej.: La impresora del segundo piso no imprime" [(ngModel)]="titulo" />
+            <input hlmInput id="titulo" name="titulo" maxlength="200" class="w-full" placeholder="Ej.: La impresora del segundo piso no imprime" [class.border-destructive]="error('titulo')" [(ngModel)]="titulo" />
             <div class="flex justify-between">
-              <p class="text-sm text-destructive">{{ error('titulo') ?? '' }}</p>
+              <p class="text-sm text-destructive" [attr.data-error-ticket]="error('titulo') ? '' : null">{{ error('titulo') ?? '' }}</p>
               <span class="text-xs text-muted-foreground tabular-nums">{{ titulo.length }}/200</span>
             </div>
           </div>
@@ -142,11 +142,12 @@
               maxlength="10000"
               class="w-full"
               placeholder="¿Qué pasa? ¿Desde cuándo? ¿Aparece algún mensaje de error? Puedes pegar capturas con Ctrl+V."
+              [class.border-destructive]="error('descripcion')"
               [(ngModel)]="descripcion"
               (paste)="pegar($event)"
             ></textarea>
             @if (error('descripcion')) {
-              <p class="text-sm text-destructive">{{ error('descripcion') }}</p>
+              <p class="text-sm text-destructive" data-error-ticket>{{ error('descripcion') }}</p>
             }
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
@@ -171,6 +172,13 @@
                     <option [ngValue]="e.id">{{ e.etiqueta }}{{ e.descripcion ? ' · ' + e.descripcion : '' }}</option>
                   }
                 </select>
+                <p class="text-xs text-muted-foreground">
+                  @if (equipoElegido()?.admiteRemoto) {
+                    Al enviar te pediremos su acceso remoto para que TI pueda conectarse.
+                  } @else if (equipoId === null) {
+                    Si no lo eliges, el técnico lo elegirá entre tus equipos.
+                  }
+                </p>
                 @if (error('equipoId')) {
                   <p class="text-sm text-destructive">{{ error('equipoId') }}</p>
                 }
@@ -186,7 +194,7 @@
 
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
         <a hlmBtn variant="ghost" routerLink="/soporte/tickets">Cancelar</a>
-        <button hlmBtn type="submit" size="lg" data-recorrido="ticket-enviar" [disabled]="guardando() || !categoriaId()">
+        <button hlmBtn type="submit" size="lg" data-recorrido="ticket-enviar" [disabled]="guardando()">
           <ng-icon name="lucideSend" size="16" class="mr-1.5" />
           {{ guardando() ? 'Enviando…' : 'Enviar ticket' }}
         </button>
@@ -233,17 +241,7 @@
               </p>
             </hlm-dialog-header>
 
-            @if ((opciones()?.misEquipos ?? []).length > 1) {
-              <div class="grid gap-1.5">
-                <label hlmLabel for="equipoAcceso">Equipo</label>
-                <select id="equipoAcceso" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="equipoAccesoId" (ngModelChange)="prepararAccesos()">
-                  <option [ngValue]="null">Elige de qué equipo son los datos</option>
-                  @for (e of opciones()?.misEquipos ?? []; track e.id) {
-                    <option [ngValue]="e.id">{{ e.etiqueta }}{{ e.descripcion ? ' · ' + e.descripcion : '' }}</option>
-                  }
-                </select>
-              </div>
-            } @else if (equipoDeAcceso(); as e) {
+            @if (equipoElegido(); as e) {
               <p class="text-sm text-muted-foreground">Equipo: <span class="font-mono font-medium text-foreground">{{ e.etiqueta }}</span> {{ e.descripcion }}</p>
             }
 

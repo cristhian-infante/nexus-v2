@@ -63,6 +63,7 @@ public class EquipoController {
     private final SedeRepository sedes;
     private final SoftwareRepository software;
     private final Configuraciones configuraciones;
+    private final HerramientasRemotas herramientasRemotas;
     private final AuditoriaConsultas auditoria;
 
     /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
@@ -174,7 +175,7 @@ public class EquipoController {
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.SISTEMA_OPERATIVO).stream().map(s -> new Referencia(s.getId(), s.getNombreCompleto())).toList(),
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.APLICACION).stream().map(s -> new AplicacionOpcion(s.getId(), s.getNombreCompleto(), s.isEsAntivirus())).toList(),
                 Arrays.stream(EstadoEquipo.values()).map(Enum::name).toList(),
-                AccesoRemoto.HERRAMIENTAS);
+                herramientasRemotas.activas());
     }
 
     @GetMapping("/siguiente-etiqueta")

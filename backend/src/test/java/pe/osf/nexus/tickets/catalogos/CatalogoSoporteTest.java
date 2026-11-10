@@ -104,6 +104,42 @@ class CatalogoSoporteTest extends FixturasSoporte {
     }
 
     @Test
+    void administraLosProgramasDeAccesoRemotoSinPerderLosQueTienenLosEquipos() throws Exception {
+        mvc.perform(get(API).header("Authorization", jefe))
+                .andExpect(jsonPath("$.herramientas[0].nombre").value("RustDesk"))
+                .andExpect(jsonPath("$.herramientas.length()").value(4));
+
+        pedir(post(API + "/herramientas-remotas"), "{\"nombre\":\" Chrome Remote Desktop \",\"orden\":4}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.message").value("Programa creado."));
+        long id = bd.queryForObject("SELECT id FROM herramientas_remotas WHERE clave = 'Chrome Remote Desktop'", Long.class);
+        // Ni el nombre ni la clave de otro, sin importar mayúsculas
+        pedir(post(API + "/herramientas-remotas"), "{\"nombre\":\"anydesk\",\"orden\":1}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Ya existe un programa con ese nombre."));
+        pedir(post(API + "/herramientas-remotas"), "{\"nombre\":\"\"}")
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Escribe el nombre del programa."))
+                .andExpect(jsonPath("$.errors.orden[0]").value("Indica el orden."));
+
+        // Renombrar no cambia la clave guardada en los equipos
+        pedir(put(API + "/herramientas-remotas/" + id), "{\"nombre\":\"Chrome Remoto\",\"orden\":4,\"estado\":true}").andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT clave FROM herramientas_remotas WHERE id = ?", String.class, id)).isEqualTo("Chrome Remote Desktop");
+
+        // Lo que tiene un equipo no se elimina: se desactiva y deja de ofrecerse
+        bd.update("INSERT INTO equipos (etiqueta, estado, accesos_remotos) VALUES ('OSFLAP0009', 'ASIGNADO', '[{\"herramienta\":\"Chrome Remote Desktop\",\"codigo\":\"1\"}]')");
+        pedir(delete(API + "/herramientas-remotas/" + id), "")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.eliminar[0]").value("No se puede eliminar: 1 equipo lo tiene guardado. Desactívalo para que deje de ofrecerse."));
+        pedir(patch(API + "/herramientas-remotas/" + id + "/estado"), "").andExpect(jsonPath("$.message").value("Programa desactivado: ya no se ofrece."));
+
+        // Siempre queda uno activo
+        bd.update("UPDATE herramientas_remotas SET estado = false WHERE clave <> 'Otro'");
+        long otro = bd.queryForObject("SELECT id FROM herramientas_remotas WHERE clave = 'Otro'", Long.class);
+        pedir(patch(API + "/herramientas-remotas/" + otro + "/estado"), "")
+                .andExpect(jsonPath("$.errors.estado[0]").value("Deja al menos un programa activo: es el que se ofrece al reportar un ticket."));
+        pedir(delete(API + "/herramientas-remotas/" + otro), "").andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void creaYRenombraModulosSinRepetirYNoEliminaLosQuePidenLasSolicitudes() throws Exception {
         pedir(post(API + "/modulos-siga"), "{\"nombre\":\"Logística\"}").andExpect(status().isCreated());
         long id = bd.queryForObject("SELECT id FROM modulos_siga WHERE nombre = 'Logística'", Long.class);

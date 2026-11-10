@@ -194,6 +194,8 @@ export interface EquipoElegible {
   descripcion: string;
   /** Sus accesos remotos guardados (solo en "mis equipos" del formulario) */
   accesos?: AccesoRemoto[];
+  /** Es una computadora: solo a esas se conecta TI por acceso remoto (un celular, no) */
+  admiteRemoto?: boolean;
 }
 
 export interface FormularioTicket {

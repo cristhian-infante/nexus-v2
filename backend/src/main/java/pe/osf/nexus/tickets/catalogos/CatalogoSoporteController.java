@@ -19,6 +19,7 @@ import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Catalogos;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosAplicacion;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosCategoria;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosCobertura;
+import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosHerramienta;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosModulo;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosTiempos;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosZona;
@@ -123,6 +124,33 @@ public class CatalogoSoporteController {
         catalogos.eliminar(Catalogo.APLICACIONES, id);
 
         return new Mensaje("Aplicación eliminada.");
+    }
+
+    // ── Programas de acceso remoto
+
+    @PostMapping("/herramientas-remotas")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> crearHerramienta(@Valid @RequestBody DatosHerramienta datos) {
+        return creado(catalogos.crearHerramienta(datos), "Programa creado.");
+    }
+
+    @PutMapping("/herramientas-remotas/{id}")
+    public Mensaje actualizarHerramienta(@PathVariable long id, @Valid @RequestBody DatosHerramienta datos) {
+        catalogos.actualizarHerramienta(id, datos);
+
+        return new Mensaje("Programa actualizado.");
+    }
+
+    @PatchMapping("/herramientas-remotas/{id}/estado")
+    public Mensaje cambiarEstadoHerramienta(@PathVariable long id) {
+        return new Mensaje(catalogos.cambiarEstadoHerramienta(id) ? "Programa activado." : "Programa desactivado: ya no se ofrece.");
+    }
+
+    @DeleteMapping("/herramientas-remotas/{id}")
+    public Mensaje eliminarHerramienta(@PathVariable long id) {
+        catalogos.eliminarHerramienta(id);
+
+        return new Mensaje("Programa eliminado.");
     }
 
     // ── Zonas y sedes

@@ -125,8 +125,7 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   protected readonly listaBloques = LISTA_BLOQUES;
   protected readonly pasos = [
     'La revisa el primer filtro del área (si tiene).',
-    'La aprueba el jefe del área.',
-    'Luego la aprueba el gerente.',
+    'La aprueba el gerente del área.',
     'TI la atiende y te avisa cuando esté lista.',
   ];
 

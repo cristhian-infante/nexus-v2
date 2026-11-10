@@ -57,12 +57,10 @@ import pe.osf.nexus.software.SoftwareRepository;
 @RequiredArgsConstructor
 public class EquipoService {
 
-    /** Máximo de herramientas remotas por equipo (una de cada) */
-    private static final int MAX_ACCESOS_REMOTOS = AccesoRemoto.HERRAMIENTAS.size();
-
     private static final String TABLA = "equipos";
 
     private final EquipoRepository equipos;
+    private final HerramientasRemotas herramientasRemotas;
     private final EquipoConsultas consultas;
     private final TipoActivoRepository tipos;
     private final FabricanteRepository fabricantes;
@@ -338,13 +336,15 @@ public class EquipoService {
         }
     }
 
-    private static void validarAccesosRemotos(List<AccesoRemoto> accesos, Map<String, String> errores) {
+    /** Una de cada herramienta del catálogo (también las desactivadas, para no perder lo que el equipo ya tiene) */
+    private void validarAccesosRemotos(List<AccesoRemoto> accesos, Map<String, String> errores) {
         if (accesos == null || accesos.isEmpty()) {
             return;
         }
 
-        if (accesos.size() > MAX_ACCESOS_REMOTOS) {
-            errores.put("accesosRemotos", "El campo accesos remotos no debe tener más de " + MAX_ACCESOS_REMOTOS + " elementos.");
+        Map<String, String> catalogo = herramientasRemotas.todas();
+        if (accesos.size() > catalogo.size()) {
+            errores.put("accesosRemotos", "El campo accesos remotos no debe tener más de " + catalogo.size() + " elementos.");
             return;
         }
 
@@ -353,7 +353,7 @@ public class EquipoService {
             var acceso = accesos.get(i);
             String herramienta = acceso == null ? null : acceso.herramienta();
 
-            if (herramienta == null || !AccesoRemoto.HERRAMIENTAS.containsKey(herramienta)) {
+            if (herramienta == null || !catalogo.containsKey(herramienta)) {
                 errores.put("accesosRemotos." + i + ".herramienta", "Elige una herramienta remota de la lista.");
             } else if (!vistas.add(herramienta)) {
                 errores.put("accesosRemotos." + i + ".herramienta", "Elegiste la misma herramienta remota dos veces.");

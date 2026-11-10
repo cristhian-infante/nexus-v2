@@ -34,6 +34,10 @@ public final class CatalogoSoporteDtos {
     public record Zona(long id, String nombre, long sedesCount) {
     }
 
+    /** Programa de acceso remoto; la clave es lo que se guarda en los equipos y no cambia al renombrar */
+    public record Herramienta(long id, String clave, String nombre, int orden, boolean estado, long equiposCount) {
+    }
+
     public record SedeZona(long id, String nombre, Long zonaId) {
     }
 
@@ -50,7 +54,7 @@ public final class CatalogoSoporteDtos {
     }
 
     public record Catalogos(List<Categoria> categorias, List<Modulo> modulos, List<Aplicacion> aplicaciones, List<Zona> zonas,
-                            List<SedeZona> sedes, List<Tecnico> tecnicos, List<Sla> slas, Opciones opciones) {
+                            List<SedeZona> sedes, List<Tecnico> tecnicos, List<Sla> slas, Opciones opciones, List<Herramienta> herramientas) {
     }
 
     /** Respuesta de las acciones: el mensaje para el aviso (el toast de v1). */
@@ -99,6 +103,17 @@ public final class CatalogoSoporteDtos {
             @Pattern(regexp = "web|movil|ambas", message = "La plataforma seleccionada no es válida.")
             String plataforma,
             Long responsableId,
+            @NotNull(message = "Indica el orden.")
+            @Min(value = 0, message = "El orden debe ser al menos 0.")
+            @Max(value = 999, message = "El orden no debe ser mayor que 999.")
+            Integer orden,
+            Boolean estado) {
+    }
+
+    public record DatosHerramienta(
+            @NotBlank(message = "Escribe el nombre del programa.")
+            @Size(max = 50, message = "El nombre no debe ser mayor que 50 caracteres.")
+            String nombre,
             @NotNull(message = "Indica el orden.")
             @Min(value = 0, message = "El orden debe ser al menos 0.")
             @Max(value = 999, message = "El orden no debe ser mayor que 999.")
