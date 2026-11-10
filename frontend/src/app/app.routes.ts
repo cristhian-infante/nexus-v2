@@ -113,7 +113,7 @@ const migradas: Routes = [
     loadComponent: () => import('./operaciones/compras/compras').then((m) => m.Compras),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'operaciones.compras.ver' },
-    title: 'Compras · Nexus',
+    title: 'Compras y alquileres · Nexus',
   },
   {
     path: 'operaciones/compras/nueva',
@@ -172,7 +172,7 @@ const migradas: Routes = [
     loadComponent: () => import('./soporte/solicitudes/areas-solicitudes').then((m) => m.AreasSolicitudes),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'soporte.solicitudes.configurar' },
-    title: 'Áreas de solicitudes · Nexus',
+    title: 'Áreas y aprobadores · Nexus',
   },
   {
     path: 'soporte/solicitudes/:id',

@@ -1,6 +1,6 @@
 /**
- * Menú lateral: los mismos grupos, títulos y permisos que el de Nexus v1
- * (resources/js/components/app-sidebar.tsx). Sin permiso, lo ve cualquiera con sesión.
+ * Menú lateral (basado en el de Nexus v1, resources/js/components/app-sidebar.tsx): lo personal en "Lo mío", luego
+ * cada módulo y al final la administración. Sin permiso, lo ve cualquiera con sesión.
  */
 export interface ItemMenu {
   titulo: string;
@@ -21,13 +21,23 @@ export const MENU: GrupoMenu[] = [
     items: [{ titulo: 'Dashboard', ruta: '/', icono: 'lucideLayoutGrid' }],
   },
   {
+    // Lo personal de cada uno, junto: sus actas por firmar, sus mantenimientos y sus vacaciones
+    titulo: 'Lo mío',
+    items: [
+      { titulo: 'Mis actas', ruta: '/inventario/actas', icono: 'lucideFilePen', permiso: 'inventario.actas.ver' },
+      { titulo: 'Mis mantenimientos', ruta: '/inventario/mantenimientos/mios', icono: 'lucideClipboardPen', permiso: 'inventario.actas.ver' },
+      // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
+      { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays', permiso: 'operaciones.vacaciones.colaborador' },
+    ],
+  },
+  {
     titulo: 'Mesa de ayuda',
     items: [
       { titulo: 'Tickets', ruta: '/soporte/tickets', icono: 'lucideHeadset', permiso: 'soporte.tickets.crear' },
       { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: 'lucideClipboardList', permiso: 'soporte.solicitudes.crear' },
       { titulo: 'Reportes', ruta: '/soporte/reportes', icono: 'lucideChartColumn', permiso: 'soporte.reportes.ver' },
       { titulo: 'Catálogos de soporte', ruta: '/soporte/catalogos', icono: 'lucideSettings2', permiso: 'soporte.catalogos.gestionar' },
-      { titulo: 'Áreas de solicitudes', ruta: '/soporte/solicitudes/areas', icono: 'lucideBuilding2', permiso: 'soporte.solicitudes.configurar' },
+      { titulo: 'Áreas y aprobadores', ruta: '/soporte/solicitudes/areas', icono: 'lucideBuilding2', permiso: 'soporte.solicitudes.configurar' },
     ],
   },
   {
@@ -41,7 +51,7 @@ export const MENU: GrupoMenu[] = [
         titulo: 'Software',
         icono: 'lucidePackage',
         hijos: [
-          { titulo: 'Sistemas Operativos', icono: 'lucideMonitor', ruta: '/software/sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
+          { titulo: 'Sistemas operativos', icono: 'lucideMonitor', ruta: '/software/sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
           { titulo: 'Aplicaciones', icono: 'lucideLayers', ruta: '/software/aplicaciones', permiso: 'inventario.aplicaciones.ver' },
           { titulo: 'Licencias', icono: 'lucideKeyRound', ruta: '/software/licencias', permiso: 'inventario.licencias.ver' },
         ],
@@ -50,18 +60,16 @@ export const MENU: GrupoMenu[] = [
         titulo: 'Actas',
         icono: 'lucideFileCheck',
         hijos: [
-          { titulo: 'Mis Actas', icono: 'lucideFilePen', ruta: '/inventario/actas', permiso: 'inventario.actas.ver' },
-          { titulo: 'Todas las Actas', icono: 'lucideFiles', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
-          { titulo: 'Mis mantenimientos', icono: 'lucideClipboardPen', ruta: '/inventario/mantenimientos/mios', permiso: 'inventario.actas.ver' },
+          { titulo: 'Todas las actas', icono: 'lucideFiles', ruta: '/inventario/actas/todas', permiso: 'inventario.actas.ver-todas' },
           { titulo: 'Informes de baja', icono: 'lucideFileX', ruta: '/inventario/bajas', permiso: 'inventario.actas.ver' },
         ],
       },
       {
-        titulo: 'Registro Maestro',
+        titulo: 'Registro maestro',
         icono: 'lucideDatabase',
         hijos: [
           { titulo: 'Fabricantes', icono: 'lucideFactory', ruta: '/inventario/fabricantes', permiso: 'inventario.fabricantes.ver' },
-          { titulo: 'Tipo Activo', icono: 'lucideTag', ruta: '/inventario/tipo-activos', permiso: 'inventario.tipo-activos.ver' },
+          { titulo: 'Tipos de activo', icono: 'lucideTag', ruta: '/inventario/tipo-activos', permiso: 'inventario.tipo-activos.ver' },
           { titulo: 'Modelos', icono: 'lucideLaptop', ruta: '/inventario/modelos', permiso: 'inventario.modelos.ver' },
           { titulo: 'Empresas', icono: 'lucideBuilding2', ruta: '/inventario/empresas', permiso: 'inventario.empresas.ver' },
           { titulo: 'Sedes', icono: 'lucideMapPin', ruta: '/inventario/sedes', permiso: 'inventario.sedes.ver' },
@@ -79,19 +87,20 @@ export const MENU: GrupoMenu[] = [
     items: [
       { titulo: 'Asignaciones', ruta: '/inventario/asignaciones', icono: 'lucideArrowLeftRight', permiso: 'inventario.asignaciones.ver' },
       { titulo: 'Vacaciones', ruta: '/operaciones/vacaciones', icono: 'lucideCalendarCheck', permiso: 'operaciones.vacaciones.ver' },
-      // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
-      { titulo: 'Mis vacaciones', ruta: '/operaciones/vacaciones/mias', icono: 'lucideCalendarDays', permiso: 'operaciones.vacaciones.colaborador' },
-      { titulo: 'Compra / Alquiler', ruta: '/operaciones/compras', icono: 'lucideShoppingCart', permiso: 'operaciones.compras.ver' },
+      { titulo: 'Compras y alquileres', ruta: '/operaciones/compras', icono: 'lucideShoppingCart', permiso: 'operaciones.compras.ver' },
     ],
   },
   {
     titulo: 'Seguridad',
     items: [
       { titulo: 'Usuarios', ruta: '/seguridad/usuarios', icono: 'lucideUsers', permiso: 'seguridad.usuarios.ver' },
-      { titulo: 'Roles y Permisos', ruta: '/seguridad/roles', icono: 'lucideShieldCheck', permiso: 'seguridad.roles.ver' },
+      { titulo: 'Roles y permisos', ruta: '/seguridad/roles', icono: 'lucideShieldCheck', permiso: 'seguridad.roles.ver' },
       { titulo: 'Auditoría', ruta: '/seguridad/auditoria', icono: 'lucideHistory', permiso: 'seguridad.auditoria.ver' },
-      { titulo: 'Carga inicial', ruta: '/sistema/carga-inicial', icono: 'lucideFileUp', permiso: 'sistema.carga-inicial' },
     ],
+  },
+  {
+    titulo: 'Sistema',
+    items: [{ titulo: 'Carga inicial', ruta: '/sistema/carga-inicial', icono: 'lucideFileUp', permiso: 'sistema.carga-inicial' }],
   },
 ];
 

@@ -1,7 +1,6 @@
 <div class="flex flex-col gap-5">
   <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
     <div>
-      <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
       <h1 class="text-2xl font-bold tracking-tight">Reportes</h1>
       <p class="text-muted-foreground">Cuánto se pide, cuánto se resuelve y si se atiende a tiempo.</p>
     </div>
@@ -62,11 +61,11 @@
 
   @if (respuesta(); as r) {
     <!-- Indicadores -->
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       @for (t of tarjetas(); track t.titulo) {
         <div class="rounded-xl border bg-card p-5 shadow-xs">
           <p class="text-xs font-medium text-muted-foreground">{{ t.titulo }}</p>
-          <p class="mt-2 text-2xl leading-none font-bold tracking-tight tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
+          <p class="mt-2 text-2xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
           @if (t.detalle) {
             <p class="mt-1.5 text-xs text-muted-foreground">{{ t.detalle }}</p>
           }
@@ -142,7 +141,7 @@
         @for (t of tarjetasSolicitudes(); track t.titulo) {
           <div class="rounded-xl border bg-card p-5 shadow-xs">
             <p class="text-xs font-medium text-muted-foreground">{{ t.titulo }}</p>
-            <p class="mt-2 text-2xl leading-none font-bold tracking-tight tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
+            <p class="mt-2 text-2xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums" [class]="colorTono(t.tono)">{{ t.valor }}</p>
             @if (t.detalle) {
               <p class="mt-1.5 text-xs text-muted-foreground">{{ t.detalle }}</p>
             }
@@ -223,7 +222,7 @@
       </section>
     </div>
   } @else {
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
         <div class="h-24 animate-pulse rounded-lg border bg-muted/40"></div>
       }

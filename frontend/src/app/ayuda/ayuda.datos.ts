@@ -229,7 +229,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Abre la solicitud aprobada y pulsa "Tomarla yo" o elige un Responsable y pulsa Asignar.',
           'Si pidió equipos, vincula los equipos entregados.',
           'Pulsa "Marcar como completada" y luego Completar.',
-          'Los aprobadores de cada área (primer filtro, jefe y gerente) se configuran en Mesa de ayuda › Áreas de solicitudes.',
+          'Los aprobadores de cada área (primer filtro, jefe y gerente) se configuran en Mesa de ayuda › Áreas y aprobadores.',
         ],
       },
     ],
@@ -337,7 +337,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'inventario.actas.ver',
         enlace: '/inventario/actas',
         pasos: [
-          'Entra a Actas › Mis Actas; las que esperan tu firma están en Pendientes.',
+          'Entra a Lo mío › Mis actas; las que esperan tu firma están en Pendientes.',
           'Pulsa "Revisar y firmar" y revisa el acta.',
           'Para aceptar, pulsa "Aprobar y firmar": lee los términos del acta hasta el final, marca "He leído y acepto" y pulsa "Aceptar y continuar".',
           'Dibuja tu firma y pulsa "Aprobar y firmar".',
@@ -348,7 +348,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Ver, descargar o imprimir el acta en PDF',
         permiso: 'inventario.actas.descargar-pdf',
         pasos: [
-          'Abre el acta (o usa el botón "⋯" en Mis Actas).',
+          'Abre el acta (o usa el botón "⋯" en Mis actas).',
           'Pulsa "Ver PDF": se abre dentro de Nexus.',
           'Para guardarlo pulsa "Descargar"; para imprimirlo, usa el botón de imprimir del visor.',
         ],
@@ -387,7 +387,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Entra a Inventario › Líneas y pulsa "Nueva línea".',
           'Llena el Número y la Empresa; elige el Operador y luego su Plan (si el plan tiene descuento, marca "Aplica descuento").',
           'Si quieres, elige el Contrato, el chip (ICCID) y el equipo donde está, y pulsa Guardar.',
-          'Si el plan o el contrato no existen, créalos antes en Registro Maestro › Planes de líneas o Contratos de líneas.',
+          'Si el plan o el contrato no existen, créalos antes en Registro maestro › Planes de líneas o Contratos de líneas.',
         ],
       },
       {
@@ -504,7 +504,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'operaciones.compras.crear',
         enlace: '/operaciones/compras/nueva',
         pasos: [
-          'Entra a Operaciones › Compra / Alquiler y pulsa "Registrar compra".',
+          'Entra a Operaciones › Compras y alquileres y pulsa "Registrar compra".',
           'Llena el N° de documento, la Fecha, el Tipo (Compra o Alquiler) y el Proveedor.',
           'En Montos y documentos elige la Moneda y llena el Subtotal y el IGV.',
           'Agrega los equipos, con sus meses de garantía, y pulsa "Registrar compra".',
@@ -541,7 +541,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Agregar un sistema operativo o una aplicación',
         permiso: 'inventario.aplicaciones.ver',
         pasos: [
-          'Entra a Software › Sistemas Operativos o Aplicaciones.',
+          'Entra a Software › Sistemas operativos o Aplicaciones.',
           'Pulsa "Nuevo sistema operativo" o "Nueva aplicación", llena los datos y guarda.',
         ],
       },
@@ -565,7 +565,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'organizacion.personas.cambiar-estado',
         enlace: '/inventario/personas',
         pasos: [
-          'Al asignar solo aparecen las personas activas. Entra a Registro Maestro › Personas y filtra por "Inactivas".',
+          'Al asignar solo aparecen las personas activas. Entra a Registro maestro › Personas y filtra por "Inactivas".',
           'Búscala por nombre o DNI. En "Usuario de Nexus" verás si tiene usuario y si está activo: la persona sigue el estado de su usuario.',
           'Si su usuario está inactivo, actívalo en Seguridad › Usuarios y la persona se activa sola. Si no tiene usuario, pulsa ⋯ › Activar.',
         ],
@@ -574,7 +574,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Agregar un fabricante, tipo de activo o modelo',
         permiso: 'inventario.modelos.ver',
         pasos: [
-          'Entra a Inventario › Registro Maestro y elige Fabricantes, Tipo Activo o Modelos.',
+          'Entra a Inventario › Registro maestro y elige Fabricantes, Tipos de activo o Modelos.',
           'Pulsa "Nuevo…" y llena los datos (la Abreviatura del tipo de activo forma la etiqueta de los equipos).',
           'Pulsa Guardar.',
         ],
@@ -584,7 +584,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'inventario.firmas-usuarios.crear',
         enlace: '/inventario/firmas-usuarios',
         pasos: [
-          'Entra a Registro Maestro › Firmas de usuarios y pulsa "Nueva firma".',
+          'Entra a Registro maestro › Firmas de usuarios y pulsa "Nueva firma".',
           'Busca el Usuario, llena el Nombre a mostrar y el Cargo y dibuja la Firma.',
           'Pulsa Guardar: sale en las actas que emite y en los formatos de vacaciones que aprueba.',
         ],
@@ -621,7 +621,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'seguridad.roles.ver',
         enlace: '/seguridad/roles',
         pasos: [
-          'Entra a Seguridad › Roles y Permisos.',
+          'Entra a Seguridad › Roles y permisos.',
           'Pulsa "Nuevo rol" o, en el botón "⋯", "Editar permisos".',
           'Busca y marca los permisos y pulsa Guardar.',
         ],

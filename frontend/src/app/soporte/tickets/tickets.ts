@@ -57,7 +57,6 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mesa de ayuda</p>
           <h1 class="text-2xl font-bold tracking-tight">{{ esTi() ? 'Bandeja de tickets' : 'Mis tickets' }}</h1>
           <p class="text-sm text-muted-foreground">
             {{ esTi() ? 'Solicitudes de soporte técnico, SIGA y aplicaciones de toda la empresa.' : 'Reporta un problema y sigue su atención en un solo lugar.' }}

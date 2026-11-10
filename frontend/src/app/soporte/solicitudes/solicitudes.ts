@@ -115,7 +115,6 @@ const SIN_SOLICITUDES: Record<Vista, string> = {
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p class="text-xs font-semibold tracking-wider text-primary uppercase">Soporte · Solicitudes</p>
           <h1 class="text-2xl font-bold tracking-tight">Solicitudes de accesos y equipos</h1>
           <p class="text-sm text-muted-foreground">Correo, SIGA, SAP, cuentas de IA y equipos. Aprueban el primer filtro, el jefe y el gerente del área; luego atiende TI.</p>
         </div>

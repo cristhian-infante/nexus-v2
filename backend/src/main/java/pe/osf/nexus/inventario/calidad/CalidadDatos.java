@@ -61,13 +61,80 @@ public class CalidadDatos {
     public record SoftwareDuplicado(String tipo, List<RegistroDeSoftware> registros) {
     }
 
+    /** Un modelo sin foto y cuántos equipos del inventario son de él (los de más equipos primero) */
+    public record ModeloSinFoto(long id, String nombre, String fabricante, String tipo, long equipos) {
+    }
+
+    /** Un equipo de cómputo asignado sin acceso remoto (AnyDesk, RustDesk…): TI no puede conectarse */
+    public record SinAccesoRemoto(long id, String etiqueta, String tipo, String persona) {
+    }
+
+    /** Un área activa sin gerente: sus solicitudes no tienen quién las apruebe */
+    public record AreaSinGerente(long id, String nombre) {
+    }
+
+    /** Hasta cuántos casos se listan de cada revisión nueva (el total se cuenta aparte) */
+    static final int LISTADOS = 30;
+
+    /**
+     * @param modelosSinFoto       los modelos con equipos que no tienen foto (la ven quienes los usan en el dashboard)
+     * @param sinAccesoRemoto      los equipos de cómputo asignados sin acceso remoto
+     */
     public record Resumen(int macs, List<SerieRepetida> series, List<LicenciaExcedida> licencias, long totalSinActa,
-                          List<SoftwareDuplicado> software, int diasParaFirmar) {
+                          List<SoftwareDuplicado> software, int diasParaFirmar, List<ModeloSinFoto> modelosSinFoto, long totalModelosSinFoto,
+                          List<SinAccesoRemoto> sinAccesoRemoto, long totalSinAccesoRemoto, List<AreaSinGerente> areasSinGerente) {
     }
 
     public Resumen resumen() {
         return new Resumen(revisionMac.contarEquiposConProblemas(), seriesRepetidas(), licenciasExcedidas(),
-                contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR);
+                contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(), contar("m.id", MODELOS_SIN_FOTO),
+                sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente());
+    }
+
+    /** Modelos sin foto que tienen al menos un equipo en el inventario */
+    private static final String MODELOS_SIN_FOTO = """
+            FROM modelos m
+            LEFT JOIN fabricantes f ON f.id = m.fabricante_id
+            LEFT JOIN tipo_activos t ON t.id = m.tipo_activo_id
+            JOIN equipos e ON e.modelo_id = m.id AND e.deleted_at IS NULL
+           WHERE m.deleted_at IS NULL AND m.ruta_imagen IS NULL
+            """;
+
+    /** Equipos de cómputo con una asignación vigente y ningún acceso remoto con su código */
+    private static final String SIN_ACCESO_REMOTO = """
+            FROM equipos e
+            JOIN asignaciones a ON a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+            LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+            LEFT JOIN personas p ON p.id = a.persona_id
+           WHERE e.deleted_at IS NULL AND COALESCE(t.categoria, 'COMPUTO') = 'COMPUTO'
+             AND NOT EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN json_typeof(e.accesos_remotos) = 'array' THEN e.accesos_remotos ELSE '[]'::json END) x
+                              WHERE NULLIF(TRIM(x->>'codigo'), '') IS NOT NULL)
+            """;
+
+    public List<ModeloSinFoto> modelosSinFoto() {
+        return bd.query("""
+                SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo, COUNT(e.id) AS equipos
+                """ + MODELOS_SIN_FOTO + " GROUP BY m.id, m.nombre, f.nombre, t.nombre ORDER BY equipos DESC, m.nombre LIMIT " + LISTADOS,
+                (r, n) -> new ModeloSinFoto(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"), r.getLong("equipos")));
+    }
+
+    public List<SinAccesoRemoto> sinAccesoRemoto() {
+        return bd.query("""
+                SELECT DISTINCT ON (e.etiqueta) e.id, e.etiqueta, t.nombre AS tipo, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona
+                """ + SIN_ACCESO_REMOTO + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
+                (r, n) -> new SinAccesoRemoto(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("persona")));
+    }
+
+    public List<AreaSinGerente> areasSinGerente() {
+        return bd.query("SELECT id, nombre FROM areas WHERE estado AND gerente_id IS NULL ORDER BY nombre",
+                (r, n) -> new AreaSinGerente(r.getLong("id"), r.getString("nombre")));
+    }
+
+    /** Cuántos casos distintos (por {@code columna}) hay en una de las revisiones de arriba */
+    private long contar(String columna, String desde) {
+        Long total = bd.queryForObject("SELECT COUNT(DISTINCT " + columna + ") " + desde, new MapSqlParameterSource(), Long.class);
+
+        return total == null ? 0 : total;
     }
 
     /** Números de serie que se repiten entre equipos (sin distinguir mayúsculas, espacios, guiones, puntos ni guiones bajos). */

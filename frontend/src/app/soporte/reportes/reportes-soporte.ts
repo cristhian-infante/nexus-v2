@@ -237,8 +237,8 @@ export class ReportesSoporte implements OnInit {
       { titulo: 'Completadas', valor: String(s.completadas), detalle: null, tono: 'neutro' as Tono },
       { titulo: 'Rechazadas', valor: String(s.rechazadas), detalle: null, tono: 'neutro' as Tono },
       { titulo: 'Esperan aprobación hoy', valor: String(s.porAprobar), detalle: null, tono: (s.porAprobar ? 'alerta' : 'neutro') as Tono },
-      { titulo: 'Aprobación promedio', valor: duracion(s.promAprobacionMin), detalle: 'del envío a la aprobación final', tono: 'neutro' as Tono },
-      { titulo: 'Atención de TI promedio', valor: duracion(s.promAtencionMin), detalle: `${s.porAtender} por atender hoy`, tono: 'neutro' as Tono },
+      { titulo: 'Aprobación promedio', valor: duracion(s.promAprobacionMin), detalle: 'del envío a la aprobación final · tiempo corrido', tono: 'neutro' as Tono },
+      { titulo: 'Atención de TI promedio', valor: duracion(s.promAtencionMin), detalle: `tiempo corrido · ${s.porAtender} por atender hoy`, tono: 'neutro' as Tono },
     ];
   });
 

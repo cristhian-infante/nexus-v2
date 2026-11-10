@@ -145,7 +145,7 @@ export function formatearMac(valor: string): string {
   ).join(':');
 }
 
-/** Ícono de lucide según el tipo de activo (por palabras del nombre, porque los tipos se crean en el Registro Maestro) */
+/** Ícono de lucide según el tipo de activo (por palabras del nombre, porque los tipos se crean en el Registro maestro) */
 export function iconoDelTipo(tipo: string | null | undefined): string {
   const nombre = (tipo ?? '').toLowerCase();
   const reglas: [RegExp, string][] = [

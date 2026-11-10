@@ -2,8 +2,10 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideBox, lucideCamera, lucideCpu, lucideHash, lucideHeadphones, lucideKeyboard, lucideLaptop, lucideLayers, lucideMemoryStick, lucideMonitor, lucideMouse, lucidePalette, lucidePrinter, lucideRouter, lucideServer, lucideSmartphone, lucideTablet, lucideTv } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideBox, lucideCopy, lucideWrench, lucideCamera, lucideCpu, lucideHash, lucideHeadphones, lucideKeyboard, lucideLaptop, lucideLayers, lucideMemoryStick, lucideMonitor, lucideMouse, lucidePalette, lucidePrinter, lucideRouter, lucideServer, lucideSmartphone, lucideTablet, lucideTv } from '@ng-icons/lucide';
 import { ESTADOS, EstadoEquipo, iconoDelTipo } from '../../inventario/equipos/equipos.modelo';
+import { avisos } from '../../nucleo/avisos';
+import { nombreDelEquipo, tipoEnPalabras } from './mis-equipos';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 
@@ -22,13 +24,17 @@ interface EquipoDelEmpleado {
   ramGb: number | null;
   asignaciones: { id: number; desde: string; hasta: string | null; tipo: string | null }[];
   evidencias: { id: number; categoria: string; tipoEvento: string; notas: string | null }[];
+  /** LAP, PC, TLF… (el ícono si el modelo no tiene foto) */
+  abreviaturaTipo: string | null;
+  /** La foto de su modelo (ruta de la API) */
+  imagen: string | null;
 }
 
 /** Ficha de un equipo desde "Mis equipos" (dashboard/show de v1): solo lo que le toca al empleado. */
 @Component({
   selector: 'nx-mi-equipo',
   imports: [RouterLink, DatePipe, NgIcon],
-  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideCpu, lucideHash, lucideHeadphones, lucideKeyboard, lucideLaptop, lucideLayers, lucideMemoryStick, lucideMonitor, lucideMouse, lucidePalette, lucidePrinter, lucideRouter, lucideServer, lucideSmartphone, lucideTablet, lucideTv })],
+  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCopy, lucideWrench, lucideCamera, lucideCpu, lucideHash, lucideHeadphones, lucideKeyboard, lucideLaptop, lucideLayers, lucideMemoryStick, lucideMonitor, lucideMouse, lucidePalette, lucidePrinter, lucideRouter, lucideServer, lucideSmartphone, lucideTablet, lucideTv })],
   template: `
     <a routerLink="/" class="mb-4 flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
       <ng-icon name="lucideArrowLeft" size="14" />
@@ -42,18 +48,38 @@ interface EquipoDelEmpleado {
       <div class="flex flex-col gap-6">
         <!-- Cabecera -->
         <div class="overflow-hidden rounded-2xl border bg-card shadow-xs">
-          <div class="flex items-start gap-4 p-5 md:p-6">
-            <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-              <ng-icon [name]="iconoDelTipo(e.tipo)" size="28" />
-            </span>
-            <div class="min-w-0">
-              <p class="text-xs font-semibold tracking-wider text-primary uppercase">Mi equipo</p>
-              <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="font-mono text-2xl font-bold tracking-tight">{{ e.etiqueta }}</h1>
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[e.estado].clase">{{ estados[e.estado].nombre }}</span>
-              </div>
-              <p class="mt-0.5 text-muted-foreground">{{ e.fabricante }} {{ e.modelo }}{{ e.tipo ? ' · ' + e.tipo : '' }}</p>
+          <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center md:p-6">
+            <!-- La foto de su modelo (o el ícono de su tipo) -->
+            <div class="relative grid size-32 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted/50 max-sm:mx-auto sm:size-36">
+              @if (e.imagen && !sinFoto()) {
+                <img [src]="apiUrl + e.imagen" [alt]="nombre(e)" class="absolute inset-0 h-full w-full object-contain p-3" (error)="sinFoto.set(true)" />
+              } @else {
+                <ng-icon [name]="iconoDelTipo(e.tipo)" size="56" class="text-muted-foreground/60" />
+              }
             </div>
+            <div class="min-w-0 flex-1 max-sm:text-center">
+              <p class="text-sm text-muted-foreground">{{ tipoEnPalabras(e) }}</p>
+              <h1 class="text-2xl leading-tight font-bold tracking-tight md:text-3xl">{{ nombre(e) }}</h1>
+              <div class="mt-2 flex flex-wrap items-center gap-2 max-sm:justify-center">
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[e.estado].clase">{{ estados[e.estado].nombre }}</span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  title="Es la etiqueta pegada en el equipo. Cópiala si TI te la pide."
+                  (click)="copiar(e.etiqueta)"
+                >
+                  Etiqueta <span class="font-mono font-semibold text-foreground">{{ e.etiqueta }}</span>
+                  <ng-icon name="lucideCopy" size="12" />
+                </button>
+              </div>
+            </div>
+            <a
+              routerLink="/soporte/tickets/nuevo"
+              [queryParams]="{ equipo: e.etiqueta }"
+              class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
+            >
+              <ng-icon name="lucideWrench" size="16" /> Tiene un problema
+            </a>
           </div>
           <dl class="grid grid-cols-2 border-t bg-muted/30 text-sm md:grid-cols-3">
             <div class="border-r border-b p-4 md:border-b-0">
@@ -135,9 +161,22 @@ export class MiEquipo implements OnInit {
   readonly etiqueta = input.required<string>();
 
   private readonly http = inject(ApiService);
-  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
   protected readonly estados = ESTADOS;
   protected readonly iconoDelTipo = iconoDelTipo;
+  protected readonly nombre = nombreDelEquipo;
+  protected readonly tipoEnPalabras = tipoEnPalabras;
+  /** La foto del modelo no cargó: se muestra el ícono */
+  readonly sinFoto = signal(false);
+
+  async copiar(etiqueta: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(etiqueta);
+      avisos.exito(`Etiqueta ${etiqueta} copiada.`);
+    } catch {
+      avisos.error(`No se pudo copiar. La etiqueta es ${etiqueta}.`);
+    }
+  }
   readonly equipo = signal<EquipoDelEmpleado | null>(null);
   readonly error = signal<string | null>(null);
 

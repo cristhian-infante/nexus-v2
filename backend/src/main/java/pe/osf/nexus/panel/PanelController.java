@@ -51,9 +51,13 @@ public class PanelController {
     public record EvidenciaPropia(long id, String categoria, String tipoEvento, String notas) {
     }
 
+    /**
+     * @param abreviaturaTipo LAP, PC, TLF… (el ícono si el modelo no tiene foto)
+     * @param imagen          la foto de su modelo (null si no tiene)
+     */
     public record EquipoDelEmpleado(long id, String etiqueta, String estado, String tipo, String fabricante, String modelo, String numeroSerie,
                                     String color, String nombrePc, String sistemaOperativo, String cpu, Integer ramGb,
-                                    List<AsignacionPropia> asignaciones, List<EvidenciaPropia> evidencias) {
+                                    List<AsignacionPropia> asignaciones, List<EvidenciaPropia> evidencias, String abreviaturaTipo, String imagen) {
     }
 
     @GetMapping
@@ -85,14 +89,16 @@ public class PanelController {
         boolean global = lector.permisos().contains(GLOBAL);
         List<Map<String, Object>> filas = bd.queryForList("""
                 SELECT e.id, e.etiqueta, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie, e.color,
-                       e.nombre_pc, m.cpu, m.ram_gb,
+                       e.nombre_pc, m.cpu, m.ram_gb, t.abreviatura,
+                       CASE WHEN m.ruta_imagen IS NOT NULL
+                            THEN '/api/inventario/modelos/' || m.id || '/imagen?v=' || COALESCE(EXTRACT(EPOCH FROM m.updated_at)::bigint, 0) END AS imagen,
                        (SELECT COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), TRIM(CONCAT(s.nombre, ' ', s.version)))
                           FROM equipo_software es JOIN software s ON s.id = es.software_id
                          WHERE es.equipo_id = e.id AND es.deleted_at IS NULL AND s.tipo = 'sistema_operativo' ORDER BY es.id LIMIT 1) AS so
                   FROM equipos e
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
-                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(m.fabricante_id, e.fabricante_id)
                  WHERE e.etiqueta = ? AND e.deleted_at IS NULL
                 """, etiqueta);
         if (filas.isEmpty()) {
@@ -123,7 +129,8 @@ public class PanelController {
         return new EquipoDelEmpleado(equipoId, (String) e.get("etiqueta"), (String) e.get("estado"), (String) e.get("tipo"),
                 (String) e.get("fabricante"), (String) e.get("modelo"), (String) e.get("numero_serie"), (String) e.get("color"),
                 (String) e.get("nombre_pc"), (String) e.get("so"), (String) e.get("cpu"),
-                e.get("ram_gb") == null ? null : ((Number) e.get("ram_gb")).intValue(), asignaciones, evidencias);
+                e.get("ram_gb") == null ? null : ((Number) e.get("ram_gb")).intValue(), asignaciones, evidencias, (String) e.get("abreviatura"),
+                (String) e.get("imagen"));
     }
 
     /** Foto de una evidencia que el empleado puede ver en la ficha (misma regla que la ficha). */

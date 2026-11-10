@@ -114,6 +114,57 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.8',
+    fecha: '2026-11-10',
+    titulo: 'Un menú más ordenado y datos más completos',
+    resumen:
+      'Lo tuyo (actas, mantenimientos y vacaciones) está junto en "Lo mío", tu equipo se ve con su foto y su nombre, y Calidad de datos ayuda a completar fotos, accesos remotos y gerentes.',
+    nuevo: [
+      {
+        desde: '2.8.0',
+        texto:
+          'Calidad de datos revisa tres cosas más: modelos sin foto (con "Subir foto" en la misma lista), computadoras sin acceso remoto y áreas sin gerente.',
+        icono: 'lucideImage',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+        destacado: true,
+      },
+    ],
+    mejorado: [
+      {
+        desde: '2.8.0',
+        texto:
+          'La ficha de tu equipo muestra su foto y su nombre (por ejemplo, Lenovo ThinkPad E15), la etiqueta para copiarla y el botón "Tiene un problema".',
+        icono: 'lucideLayoutDashboard',
+        enlace: '/',
+        destacado: true,
+      },
+      {
+        desde: '2.8.0',
+        texto: 'Reportes de soporte: las cifras de arriba se leen mejor (en dos filas) y los promedios dicen si son en tiempo corrido o en horas de oficina.',
+        icono: 'lucideHeadset',
+        permiso: 'soporte.reportes.ver',
+        enlace: '/soporte/reportes',
+      },
+    ],
+    movido: [
+      {
+        desde: '2.8.0',
+        texto: 'Mis actas, Mis mantenimientos y Mis vacaciones ahora están juntas en el grupo "Lo mío" del menú, debajo del Dashboard.',
+        icono: 'lucideMoveRight',
+        enlace: '/inventario/actas',
+        destacado: true,
+      },
+      {
+        desde: '2.8.0',
+        texto: 'Carga inicial pasó al grupo "Sistema". "Compra / Alquiler" ahora se llama "Compras y alquileres" y "Áreas de solicitudes", "Áreas y aprobadores".',
+        icono: 'lucideMoveRight',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+      },
+    ],
+  },
+  {
     version: '2.7',
     fecha: '2026-11-09',
     titulo: 'Solicitudes que no se quedan trabadas',

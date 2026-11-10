@@ -93,6 +93,8 @@ class PanelTest extends PruebaIntegracion {
     void elEmpleadoSoloAbreLosEquiposQueTuvoAsignados() throws Exception {
         mvc.perform(get("/api/panel/equipos/OSFLAP0001").header("Authorization", tokenAna))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.abreviaturaTipo").value("LAP"))
+                .andExpect(jsonPath("$.imagen").isEmpty())
                 .andExpect(jsonPath("$.asignaciones.length()").value(1));
         mvc.perform(get("/api/panel/equipos/OSFLAP0002").header("Authorization", tokenAna))
                 .andExpect(status().isForbidden());

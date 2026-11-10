@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucidePencil, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideImagePlus, lucidePencil, lucideTriangleAlert } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -31,6 +31,13 @@ interface ResumenCalidad {
   totalSinActa: number;
   software: { tipo: string; registros: { id: number; nombre: string; version: string | null }[] }[];
   diasParaFirmar: number;
+  /** Los modelos con equipos que no tienen foto (los de más equipos primero; hasta 30) */
+  modelosSinFoto: { id: number; nombre: string; fabricante: string | null; tipo: string | null; equipos: number }[];
+  totalModelosSinFoto: number;
+  /** Equipos de cómputo asignados sin acceso remoto (hasta 30) */
+  sinAccesoRemoto: { id: number; etiqueta: string; tipo: string | null; persona: string | null }[];
+  totalSinAccesoRemoto: number;
+  areasSinGerente: { id: number; nombre: string }[];
 }
 
 type Dialogo = 'generar' | 'subir' | 'bloque';
@@ -56,7 +63,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
     Paginacion,
     OrdenColumna,
   ],
-  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucidePencil, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideImagePlus, lucidePencil, lucideTriangleAlert })],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {
@@ -72,6 +79,11 @@ export class CalidadDatos implements OnInit {
   readonly puedeVerActas = computed(() => this.sesion.puede('inventario.actas.ver-todas'));
   /** Un acta generada que aún no se firma se puede corregir y completar con fotos */
   readonly puedeEditarActas = computed(() => this.sesion.puede('inventario.actas.regenerar'));
+  /** Subir la foto de un modelo desde aquí: quien puede editar modelos */
+  readonly puedeSubirFotos = computed(() => this.sesion.puede('inventario.modelos.editar'));
+  readonly puedeVerAreas = computed(() => this.sesion.puede('soporte.solicitudes.configurar'));
+  /** El modelo cuya foto se está subiendo */
+  readonly subiendoFoto = signal<number | null>(null);
 
   readonly datos = signal<ResumenCalidad | null>(null);
   readonly sinActa = new ListadoServidor<SinActaFirmada>((busqueda, pagina, orden) =>
@@ -90,6 +102,9 @@ export class CalidadDatos implements OnInit {
       { id: 'licencias', titulo: 'Licencias excedidas', total: datos.licencias.length },
       { id: 'actas', titulo: 'Sin acta firmada', total: datos.totalSinActa },
       { id: 'software', titulo: 'Software duplicado', total: datos.software.length },
+      { id: 'fotos', titulo: 'Modelos sin foto', total: datos.totalModelosSinFoto },
+      { id: 'remoto', titulo: 'Sin acceso remoto', total: datos.totalSinAccesoRemoto },
+      { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
     ];
   });
 
@@ -251,6 +266,29 @@ export class CalidadDatos implements OnInit {
       await this.sinActa.refrescar();
     } catch (error) {
       avisos.error(error);
+    }
+  }
+
+  /** Sube la foto de un modelo y lo quita de la lista: desde ya la ven todos sus equipos */
+  async subirFoto(modeloId: number, entrada: HTMLInputElement): Promise<void> {
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!archivo) {
+      return;
+    }
+    const envio = new FormData();
+    envio.append('imagen', archivo);
+    this.subiendoFoto.set(modeloId);
+    try {
+      await this.http.post(`/api/inventario/modelos/${modeloId}/imagen`, envio);
+      this.datos.update((d) =>
+        d ? { ...d, modelosSinFoto: d.modelosSinFoto.filter((m) => m.id !== modeloId), totalModelosSinFoto: Math.max(0, d.totalModelosSinFoto - 1) } : d,
+      );
+      avisos.exito('Foto guardada: ya la ven todos los equipos de ese modelo.');
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.subiendoFoto.set(null);
     }
   }
 

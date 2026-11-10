@@ -1,12 +1,11 @@
 <div class="flex flex-col gap-4">
   <div>
-    <p class="text-xs font-semibold tracking-wider text-primary uppercase">Inventario</p>
     <h1 class="text-2xl font-bold tracking-tight">Calidad de datos</h1>
     <p class="text-muted-foreground">Datos del inventario que están mal cargados. Cada caso enlaza a la pantalla donde se corrige.</p>
   </div>
 
   @if (datos(); as d) {
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       @for (tarjeta of resumen(); track tarjeta.id) {
         <button type="button" class="rounded-xl text-left" (click)="irA(tarjeta.id)">
           <nx-indicador [valor]="tarjeta.total" [etiqueta]="tarjeta.titulo" [icono]="tarjeta.total > 0 ? 'lucideTriangleAlert' : 'lucideCircleCheck'" [tono]="tarjeta.total > 0 ? 'aviso' : 'exito'" />
@@ -228,9 +227,115 @@
         <ng-container *ngTemplateOutlet="sinProblemas" />
       }
     </section>
+
+    <!-- Modelos sin foto -->
+    <section id="fotos" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Modelos sin foto',
+            descripcion: 'Quien usa el equipo lo reconoce por su foto en el dashboard. Una foto por modelo sirve para todos sus equipos: empieza por los de más equipos.',
+            total: d.totalModelosSinFoto,
+          }
+        "
+      />
+      @if (d.modelosSinFoto.length > 0) {
+        <ul class="divide-y">
+          @for (m of d.modelosSinFoto; track m.id) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0">
+                <span class="block truncate font-medium">{{ m.fabricante ? m.fabricante + ' ' : '' }}{{ m.nombre }}</span>
+                <span class="text-xs text-muted-foreground">{{ m.tipo ?? 'Sin tipo' }} · {{ m.equipos }} {{ m.equipos === 1 ? 'equipo' : 'equipos' }}</span>
+              </span>
+              @if (puedeSubirFotos()) {
+                <label
+                  class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition hover:bg-muted"
+                  [class.pointer-events-none]="subiendoFoto() === m.id"
+                  [class.opacity-60]="subiendoFoto() === m.id"
+                >
+                  <ng-icon name="lucideImagePlus" size="14" /> {{ subiendoFoto() === m.id ? 'Subiendo…' : 'Subir foto' }}
+                  <input #foto type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" (change)="subirFoto(m.id, foto)" />
+                </label>
+              }
+            </li>
+          }
+        </ul>
+        @if (d.totalModelosSinFoto > d.modelosSinFoto.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">
+            Se muestran {{ d.modelosSinFoto.length }} de {{ d.totalModelosSinFoto }}. Los demás, en
+            <a routerLink="/inventario/modelos" class="font-medium text-primary hover:underline">Registro maestro › Modelos</a>.
+          </p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Sin acceso remoto -->
+    <section id="remoto" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Computadoras sin acceso remoto',
+            descripcion: 'Equipos de cómputo en uso sin el ID de AnyDesk, RustDesk u otro programa: TI no puede conectarse para ayudar. Se completan solos cuando quien lo usa reporta un ticket.',
+            total: d.totalSinAccesoRemoto,
+          }
+        "
+      />
+      @if (d.sinAccesoRemoto.length > 0) {
+        <ul class="divide-y">
+          @for (e of d.sinAccesoRemoto; track e.id) {
+            <li>
+              <a class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-muted/50" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">
+                <span class="min-w-0">
+                  <span class="font-mono font-medium text-primary">{{ e.etiqueta }}</span>
+                  <span class="text-muted-foreground"> · {{ e.tipo ?? 'Sin tipo' }}{{ e.persona ? ' · ' + e.persona : '' }}</span>
+                </span>
+                <ng-icon name="lucideChevronRight" size="16" class="shrink-0 text-muted-foreground" />
+              </a>
+            </li>
+          }
+        </ul>
+        @if (d.totalSinAccesoRemoto > d.sinAccesoRemoto.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.sinAccesoRemoto.length }} de {{ d.totalSinAccesoRemoto }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Áreas sin gerente -->
+    <section id="areas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Áreas sin gerente',
+            descripcion: 'Áreas activas que no tienen gerente: sus solicitudes no tienen quién las apruebe y quedan sin aprobador.',
+            total: d.areasSinGerente.length,
+          }
+        "
+      />
+      @if (d.areasSinGerente.length > 0) {
+        <div class="flex flex-wrap gap-2 px-4 py-3">
+          @for (a of d.areasSinGerente; track a.id) {
+            <span class="rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium">{{ a.nombre }}</span>
+          }
+        </div>
+        @if (puedeVerAreas()) {
+          <a routerLink="/soporte/solicitudes/areas" class="flex items-center justify-between border-t px-4 py-3 text-sm font-medium text-primary hover:bg-muted/50">
+            Ponles su gerente en Áreas y aprobadores <ng-icon name="lucideChevronRight" size="16" />
+          </a>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
   } @else {
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-      @for (i of [1, 2, 3, 4, 5]; track i) {
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
         <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
       }
     </div>

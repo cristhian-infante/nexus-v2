@@ -26,6 +26,38 @@ class CalidadDatosTest extends PruebaIntegracion {
     }
 
     @Test
+    void marcaLosModelosSinFotoLosEquiposSinAccesoRemotoYLasAreasSinGerente() throws Exception {
+        long laptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long impresora = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Impresora', 'IMP', 'PERIFERICO') RETURNING id", Long.class);
+        long lenovo = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        String modelo = "INSERT INTO modelos (nombre, tipo_activo_id, ruta_imagen, fabricante_id) VALUES (?, ?, ?, " + lenovo + ") RETURNING id";
+        long sinFoto = bd.queryForObject(modelo, Long.class, "ThinkPad E15", laptop, null);
+        long conFoto = bd.queryForObject(modelo, Long.class, "ThinkPad T14", laptop, "modelos/t14.png");
+        bd.queryForObject(modelo, Long.class, "Sin equipos", laptop, null);   // sin equipos: no cuenta
+        String nuevo = "INSERT INTO equipos (etiqueta, estado, tipo_activo_id, modelo_id, accesos_remotos) VALUES (?, 'ASIGNADO', ?, ?, CAST(? AS json)) RETURNING id";
+        long sinAcceso = bd.queryForObject(nuevo, Long.class, "OSFLAP0001", laptop, sinFoto, "[{\"herramienta\":\"Anydesk\",\"codigo\":\" \"}]");
+        long conAcceso = bd.queryForObject(nuevo, Long.class, "OSFLAP0002", laptop, sinFoto, "[{\"herramienta\":\"Rustdesk\",\"codigo\":\"123\"}]");
+        long periferico = bd.queryForObject(nuevo, Long.class, "OSFIMP0001", impresora, conFoto, null);
+        bd.queryForObject(nuevo, Long.class, "OSFLAP0003", laptop, conFoto, null);   // sin asignar: no cuenta
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);
+        for (long equipo : new long[] {sinAcceso, conAcceso, periferico}) {
+            bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", equipo, ana);
+        }
+        long gerente = bd.queryForObject("SELECT id FROM users LIMIT 1", Long.class);
+        bd.update("INSERT INTO areas (nombre, gerente_id, estado) VALUES ('Contabilidad', ?, true), ('Logística', NULL, true), ('Antigua', NULL, false)", gerente);
+
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalModelosSinFoto").value(1))
+                .andExpect(jsonPath("$.modelosSinFoto[0].nombre").value("ThinkPad E15"))
+                .andExpect(jsonPath("$.modelosSinFoto[0].equipos").value(2))
+                .andExpect(jsonPath("$.totalSinAccesoRemoto").value(1))
+                .andExpect(jsonPath("$.sinAccesoRemoto[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.sinAccesoRemoto[0].persona").value("Ana Ruiz"))
+                .andExpect(jsonPath("$.areasSinGerente.length()").value(1))
+                .andExpect(jsonPath("$.areasSinGerente[0].nombre").value("Logística"));
+    }
+
+    @Test
     void marcaLasMacIncompletasYRepetidasSinContarLaPapelera() throws Exception {
         equipo("OSFLAP0001", null, "AA:BB:CC:DD:EE:01", "AABB");
         equipo("OSFLAP0002", null, "aa-bb-cc-dd-ee-01", null);
