@@ -30,7 +30,7 @@ const API = '/api/auditoria';
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Auditoría</h1>
-        <p class="text-muted-foreground">Quién cambió qué datos y cuándo, con el valor anterior y el nuevo</p>
+        <p class="text-sm text-muted-foreground">Quién cambió qué datos y cuándo, con el valor anterior y el nuevo</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">

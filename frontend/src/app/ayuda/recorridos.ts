@@ -113,6 +113,13 @@ export const RECORRIDOS: Record<string, Recorrido> = {
     ruta: '/soporte/solicitudes/nueva',
     pasos: [
       {
+        elemento: '[data-recorrido="solicitud-pasos"]',
+        titulo: 'En tres pasos',
+        texto:
+          'Para quién es, qué necesita y revisar antes de enviar. Lo que escribes queda guardado en este dispositivo: puedes seguir después.',
+        lado: 'bottom',
+      },
+      {
         elemento: '[data-recorrido="solicitud-para-quien"]',
         titulo: '1. ¿Para quién es?',
         texto:
@@ -121,21 +128,15 @@ export const RECORRIDOS: Record<string, Recorrido> = {
       },
       {
         elemento: '[data-recorrido="solicitud-area"]',
-        titulo: '2. El área',
+        titulo: 'El área',
         texto:
           'De ella salen quienes aprueban: el primer filtro, el jefe y el gerente. Debajo verás sus nombres.',
       },
       {
-        elemento: '[data-recorrido="solicitud-que-necesita"]',
-        titulo: '3. ¿Qué necesita?',
+        elemento: '[data-recorrido="solicitud-siguiente"]',
+        titulo: 'Siguiente',
         texto:
-          'Activa solo lo que pides: correo y licencias, SIGA, SAP, cuentas de IA o equipos y telefonía.',
-        lado: 'top',
-      },
-      {
-        elemento: '[data-recorrido="solicitud-enviar"]',
-        titulo: '4. Enviar',
-        texto: 'Pasa a aprobación y te avisaremos en cada paso hasta que TI la atienda.',
+          'Pasa a "¿Qué necesita?": activa solo lo que pides (correo, SIGA, SAP, IA o equipos). Al final revisas todo y pulsas "Enviar solicitud".',
         lado: 'top',
       },
     ],
@@ -145,28 +146,29 @@ export const RECORRIDOS: Record<string, Recorrido> = {
     ruta: '/inventario/asignaciones/nueva',
     pasos: [
       {
+        elemento: '[data-recorrido="asignar-pasos"]',
+        titulo: 'En tres pasos',
+        texto:
+          'El equipo y la persona, los datos de la entrega y revisar antes de asignar. Lo escrito queda como borrador en este dispositivo.',
+        lado: 'bottom',
+      },
+      {
         elemento: '[data-recorrido="asignar-equipo"]',
         titulo: '1. El equipo',
-        texto: 'Busca el equipo por su etiqueta o número de serie.',
+        texto: 'Busca el equipo por su etiqueta o número de serie, o escanea su QR.',
         lado: 'bottom',
       },
       {
         elemento: '[data-recorrido="asignar-persona"]',
-        titulo: '2. La persona',
+        titulo: 'La persona',
         texto: 'Búscala por DNI o nombre. Solo salen las personas activas.',
         lado: 'bottom',
       },
       {
-        elemento: '[data-recorrido="asignar-datos"]',
-        titulo: '3. Datos de la asignación',
+        elemento: '[data-recorrido="asignar-siguiente"]',
+        titulo: 'Siguiente',
         texto:
-          'La condición (nuevo o usado), la fecha, el tipo y los accesorios que entregas. Salen en el acta.',
-        lado: 'top',
-      },
-      {
-        elemento: '[data-recorrido="asignar-guardar"]',
-        titulo: '4. Asignar',
-        texto: 'Se genera el acta de entrega para que la persona la firme.',
+          'Pasa a los datos de la entrega (condición, fecha, tipo, accesorios, checklist y fotos). Al final revisas todo y pulsas "Asignar equipo": se genera el acta para que la persona la firme.',
         lado: 'top',
       },
     ],

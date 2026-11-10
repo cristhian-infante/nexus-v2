@@ -32,7 +32,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de usuarios' : 'Usuarios' }}</h1>
-          <p class="text-muted-foreground">Cuentas de Nexus: entran con Microsoft y sus roles definen qué pueden hacer.</p>
+          <p class="text-sm text-muted-foreground">Cuentas de Nexus: entran con Microsoft y sus roles definen qué pueden hacer.</p>
           @if (!verPapelera()) {
             <nx-panel-sincronizacion-microsoft (sincronizado)="listado.cargar()" />
           }

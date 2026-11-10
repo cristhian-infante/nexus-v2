@@ -34,7 +34,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Mis actas</h1>
-        <p class="text-muted-foreground">Revisa y aprueba las actas de tus equipos asignados</p>
+        <p class="text-sm text-muted-foreground">Revisa y aprueba las actas de tus equipos asignados</p>
       </div>
 
       <div class="inline-flex w-full max-w-md rounded-lg bg-muted p-1" role="tablist">

@@ -116,7 +116,7 @@ interface ResumenInactivos {
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
-        <p class="text-muted-foreground">
+        <p class="text-sm text-muted-foreground">
           Lo que se trae a Nexus de una vez: el inventario desde la plantilla de Excel o desde las listas de Microsoft y las
           solicitudes de la lista de Microsoft. Lo que ya está en Nexus se reutiliza sin duplicarse.
         </p>

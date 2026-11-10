@@ -96,7 +96,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Ver tus avisos',
         pasos: [
-          'La campana de la barra de arriba muestra tus avisos; un clic en uno abre la pantalla correspondiente.',
+          'La campana de la barra de arriba muestra tus avisos agrupados por día; un clic en uno abre la pantalla correspondiente.',
+          'Con la pestaña "Sin leer" ves solo los pendientes, y con "Ver más" los anteriores.',
           'Con "Marcar todas" los das por leídos; también puedes silenciar el sonido.',
           'Con "Activa los avisos en tu escritorio" te llegan aunque Nexus esté en otra pestaña.',
         ],
@@ -185,9 +186,10 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/soporte/solicitudes/nueva',
         pasos: [
           'Entra a Mesa de ayuda › Solicitudes y pulsa "Nueva solicitud".',
-          'En "¿Para quién es?" elige "Para mí" o "Para un ingreso nuevo" (con sus datos: nombre, fecha de ingreso, cargo, jefe…).',
-          'En "¿Qué necesita?" activa lo que pides: Correo y licencias, Accesos a SIGA, Acceso a SAP, Cuentas de IA o Equipos y telefonía.',
-          'Pulsa "Enviar solicitud".',
+          'Paso 1, "¿Para quién es?": elige "Para mí" o "Para un ingreso nuevo" (con sus datos: nombre, fecha de ingreso, cargo, jefe…) y pulsa Siguiente.',
+          'Paso 2, "¿Qué necesita?": activa lo que pides: Correo y licencias, Accesos a SIGA, Acceso a SAP, Cuentas de IA o Equipos y telefonía.',
+          'Paso 3, "Revisar y enviar": revisa el resumen (con "Cambiar" vuelves a un paso) y pulsa "Enviar solicitud".',
+          'Lo que escribes queda como borrador en tu dispositivo: si sales sin enviar, al volver pulsa "Continuar donde la dejé".',
         ],
       },
       {
@@ -325,10 +327,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/asignaciones/nueva',
         pasos: [
           'Entra a Operaciones › Asignaciones y pulsa "Asignar equipo" (o "Asignar" en la ficha del equipo).',
-          'Busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre.',
+          'Paso 1: busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre, y pulsa Siguiente.',
           'Si es un celular, tablet o módem, en Línea elige su número: viene propuesta la que ya tiene el equipo; si la tiene otra persona, solo se asigna forzando, con un motivo.',
-          'Indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
-          'En computadoras llena el Nombre y Usuario del PC y revisa el Checklist de configuración. Agrega fotos de la entrega y pulsa "Asignar equipo".',
+          'Paso 2: indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
+          'En computadoras llena el Nombre y Usuario del PC y revisa el Checklist de configuración. Agrega fotos de la entrega y pulsa Siguiente.',
+          'Paso 3: revisa el resumen y pulsa "Asignar equipo". Si sales antes, lo escrito (menos las fotos) queda como borrador para continuar.',
           'Se crea el acta de entrega y la persona recibe un aviso para firmarla.',
         ],
       },

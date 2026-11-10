@@ -17,7 +17,7 @@ import { ESTADOS_INFORME_BAJA, EstadoInformeBaja, ResumenInformeBaja } from './b
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Informes de baja</h1>
-        <p class="text-muted-foreground">Los informes técnicos de baja de equipos (OSFC-TI-FT-03) y su firma por el gerente del área.</p>
+        <p class="text-sm text-muted-foreground">Los informes técnicos de baja de equipos (OSFC-TI-FT-03) y su firma por el gerente del área.</p>
       </div>
 
       @if (porFirmar() > 0) {

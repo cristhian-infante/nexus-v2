@@ -26,7 +26,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'zonas' | 'tecnicos' 
     <div class="flex flex-col gap-5">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Catálogos de soporte</h1>
-        <p class="text-muted-foreground">Qué elige el usuario al reportar, cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.</p>
+        <p class="text-sm text-muted-foreground">Qué elige el usuario al reportar, cómo se reparten los tickets y en cuánto tiempo se atienden. Los cambios aplican al instante.</p>
       </div>
 
       <div class="flex gap-0.5 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none] max-md:-mx-4 max-md:rounded-none max-md:px-4 md:w-fit md:max-w-full" role="tablist">

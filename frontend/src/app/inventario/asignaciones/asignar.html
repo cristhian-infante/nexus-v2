@@ -2,7 +2,7 @@
   <div>
     <a routerLink="/inventario/asignaciones" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Asignaciones</span></a>
     <h1 class="mt-1 text-2xl font-bold tracking-tight">Asignar equipo</h1>
-    <p class="text-muted-foreground">Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".</p>
+    <p class="text-sm text-muted-foreground">Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".</p>
   </div>
 
   @if (desdeSolicitud(); as s) {
@@ -17,7 +17,24 @@
     </div>
   }
 
-  <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="guardar()">
+  <!-- Borrador de una vez anterior -->
+  @if (borradorPendiente(); as b) {
+    <div class="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <p>
+        <span class="font-semibold">Tienes una asignación sin terminar</span>
+        <span class="text-muted-foreground"> · guardada el {{ b.guardadoEn | date: "d 'de' MMMM, HH:mm" }} (las fotos no se guardan)</span>
+      </p>
+      <div class="flex shrink-0 gap-2">
+        <button hlmBtn type="button" variant="ghost" size="sm" (click)="descartarBorrador()">Descartar</button>
+        <button hlmBtn type="button" size="sm" (click)="continuarBorrador()">Continuar donde la dejé</button>
+      </div>
+    </div>
+  }
+
+  <nx-pasos-formulario data-recorrido="asignar-pasos" [pasos]="nombresPasos" [actual]="paso()" (elegir)="irAPaso($event)" />
+
+  <form class="grid gap-6 lg:grid-cols-2" (ngSubmit)="avanzar()" (input)="guardarLuego()" (change)="guardarLuego()">
+    @if (paso() === 1) {
     <!-- Equipo -->
     <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-equipo">
       <h2 class="font-semibold">Equipo</h2>
@@ -58,12 +75,14 @@
     <!-- Persona -->
     <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-persona">
       <h2 class="font-semibold">Persona</h2>
-      <nx-buscar-persona [(elegida)]="persona" />
+      <nx-buscar-persona [(elegida)]="persona" (elegidaChange)="guardarLuego()" />
       @if (error('personaId')) {
         <p class="text-sm text-destructive">{{ error('personaId') }}</p>
       }
     </section>
+    }
 
+    @if (paso() === 2) {
     <!-- Línea (celulares, tablets y módems) -->
     @if (elegido()?.admiteLinea) {
       <section class="space-y-3 rounded-lg border p-4 lg:col-span-2">
@@ -173,10 +192,112 @@
       <h2 class="font-semibold">Fotos de la entrega (opcional)</h2>
       <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
     </section>
+    }
 
-    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
-      <a hlmBtn variant="outline" routerLink="/inventario/asignaciones">Cancelar</a>
-      <button hlmBtn type="submit" data-recorrido="asignar-guardar" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
+    @if (paso() === 3) {
+    <!-- Revisar y asignar -->
+    <section class="overflow-hidden rounded-lg border lg:col-span-2" data-recorrido="asignar-revisar">
+      <div class="border-b bg-muted/30 px-4 py-3">
+        <h2 class="font-semibold">Revisa y asigna</h2>
+        <p class="text-sm text-muted-foreground">Así saldrá en el acta de entrega. Si algo no está bien, vuelve con "Cambiar".</p>
+      </div>
+      <dl class="divide-y">
+        <div class="flex items-start justify-between gap-4 px-4 py-3">
+          <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+            <div>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Equipo</dt>
+              <dd class="font-mono font-semibold">{{ elegido()?.etiqueta }}</dd>
+              <dd class="text-sm text-muted-foreground">{{ elegido()?.descripcion ?? 'Sin descripción' }}</dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Para</dt>
+              <dd class="font-medium">{{ persona()?.nombre }}</dd>
+              <dd class="text-sm text-muted-foreground">{{ persona()?.tipoDocumento ?? 'DNI' }} {{ persona()?.numeroDocumento ?? '—' }} · {{ persona()?.cargo ?? 'Sin cargo' }}</dd>
+            </div>
+          </div>
+          <button hlmBtn type="button" variant="ghost" size="sm" (click)="irAPaso(1)">Cambiar</button>
+        </div>
+        <div class="flex items-start justify-between gap-4 px-4 py-3">
+          <div class="grid min-w-0 flex-1 gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Condición</dt>
+              <dd>{{ condiciones[condicion()] }}</dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Fecha</dt>
+              <dd>{{ fechaAsignacion ? (fechaAsignacion | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Tipo</dt>
+              <dd>{{ $any(tipos)[tipoAsignacion] ?? tipoAsignacion }}{{ fechaDevolucionEstimada ? ' · hasta el ' + (fechaDevolucionEstimada | date: 'dd/MM/yyyy') : '' }}</dd>
+            </div>
+            @if (precioReposicion !== null) {
+              <div>
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Precio de reposición</dt>
+                <dd>{{ monedaReposicion === 'USD' ? 'US$' : 'S/' }} {{ precioReposicion }}</dd>
+              </div>
+            }
+            @if (esComputo() && (nombrePc || nombreUsuarioPc)) {
+              <div>
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">PC</dt>
+                <dd>{{ nombrePc || '—' }}{{ nombreUsuarioPc ? ' · ' + nombreUsuarioPc : '' }}</dd>
+              </div>
+            }
+            @if (lineas().length) {
+              <div>
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Líneas</dt>
+                <dd>{{ lineas().length }} con el equipo</dd>
+              </div>
+            }
+            <div class="sm:col-span-3">
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Accesorios</dt>
+              <dd>{{ accesorios || 'Ninguno' }}</dd>
+            </div>
+            @if (esComputo()) {
+              <div class="sm:col-span-3">
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Checklist</dt>
+                <dd class="mt-1 flex flex-wrap gap-1.5">
+                  @for (item of items; track item.clave) {
+                    @if (checklist()[item.clave]) {
+                      <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">{{ item.nombre }}</span>
+                    }
+                  }
+                </dd>
+              </div>
+            }
+            @if (observaciones) {
+              <div class="sm:col-span-3">
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Observaciones</dt>
+                <dd class="whitespace-pre-line">{{ observaciones }}</dd>
+              </div>
+            }
+            <div class="sm:col-span-3">
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Fotos</dt>
+              <dd>{{ fotos().length ? fotos().length + (fotos().length === 1 ? ' foto' : ' fotos') : 'Sin fotos' }}</dd>
+            </div>
+          </div>
+          <button hlmBtn type="button" variant="ghost" size="sm" (click)="irAPaso(2)">Cambiar</button>
+        </div>
+      </dl>
+    </section>
+    }
+
+    <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-between gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+      <div class="flex items-center gap-2">
+        @if (paso() > 1) {
+          <button hlmBtn type="button" variant="outline" (click)="irAPaso(paso() - 1)">Atrás</button>
+        } @else {
+          <a hlmBtn variant="outline" routerLink="/inventario/asignaciones">Cancelar</a>
+        }
+        @if (guardadoEn(); as g) {
+          <span class="text-xs text-muted-foreground max-sm:hidden">Borrador guardado {{ g | date: 'HH:mm' }}</span>
+        }
+      </div>
+      @if (paso() < 3) {
+        <button hlmBtn type="submit" data-recorrido="asignar-siguiente">Siguiente</button>
+      } @else {
+        <button hlmBtn type="submit" data-recorrido="asignar-guardar" [disabled]="guardando() || !equipoId() || !persona()">{{ guardando() ? 'Guardando...' : 'Asignar equipo' }}</button>
+      }
     </div>
   </form>
 </div>

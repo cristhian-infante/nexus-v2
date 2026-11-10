@@ -26,7 +26,7 @@ import { BotonRecorrido } from './recorridos';
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ng-icon [name]="s.icono" size="22" /></span>
             <div>
               <h1 class="text-2xl font-bold tracking-tight">{{ s.titulo }}</h1>
-              <p class="text-muted-foreground">{{ s.descripcion }}</p>
+              <p class="text-sm text-muted-foreground">{{ s.descripcion }}</p>
             </div>
           </div>
         </div>
@@ -78,7 +78,7 @@ import { BotonRecorrido } from './recorridos';
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 class="text-2xl font-bold tracking-tight">Cómo funciona</h1>
-            <p class="text-muted-foreground">Pasos cortos para lo que puedes hacer en Nexus. Elige un tema.</p>
+            <p class="text-sm text-muted-foreground">Pasos cortos para lo que puedes hacer en Nexus. Elige un tema.</p>
           </div>
           <a routerLink="/novedades" class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
             <ng-icon name="lucideSparkles" size="16" /> Novedades

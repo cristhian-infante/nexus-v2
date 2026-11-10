@@ -16,7 +16,7 @@ import { API_MANTENIMIENTOS, ESTADOS_INFORME, MiMantenimiento } from './mantenim
     <div class="flex flex-col gap-5">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Mis mantenimientos</h1>
-        <p class="text-muted-foreground">Los mantenimientos de tus equipos. Cuando el técnico termina, revisa su informe y fírmalo.</p>
+        <p class="text-sm text-muted-foreground">Los mantenimientos de tus equipos. Cuando el técnico termina, revisa su informe y fírmalo.</p>
       </div>
 
       @if (porFirmar().length > 0) {

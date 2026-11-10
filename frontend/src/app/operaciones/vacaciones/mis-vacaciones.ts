@@ -16,7 +16,7 @@ import { API_VACACIONES, CLASES_ESTADO, FilaVacacion } from './vacaciones.modelo
     <div class="flex flex-col gap-5">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Mis vacaciones</h1>
-        <p class="text-muted-foreground">Cuando TI registra tus vacaciones, entra aquí para subir tu formato en Excel.</p>
+        <p class="text-sm text-muted-foreground">Cuando TI registra tus vacaciones, entra aquí para subir tu formato en Excel.</p>
       </div>
 
       @if (porSubir() > 0) {

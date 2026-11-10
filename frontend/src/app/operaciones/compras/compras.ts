@@ -46,7 +46,7 @@ export function simboloMoneda(moneda: string | null | undefined): string {
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de compras' : 'Compras y alquileres' }}</h1>
-          <p class="text-muted-foreground">Documentos de compra y alquiler de equipos</p>
+          <p class="text-sm text-muted-foreground">Documentos de compra y alquiler de equipos</p>
         </div>
         <div class="flex gap-2">
           @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {

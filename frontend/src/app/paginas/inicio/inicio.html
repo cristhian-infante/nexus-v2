@@ -44,7 +44,7 @@
   @if (resumen(); as r) {
     <!-- Resumen (TI) a la izquierda y lo que requiere atención a la derecha, como lista compacta -->
     @if (resumenTi().length > 0 || pendientes().length > 0) {
-      <div class="grid gap-5" [class.lg:grid-cols-[minmax(0,1fr)_22rem]]="resumenTi().length > 0 && pendientes().length > 0">
+      <div class="grid gap-5" [class.xl:grid-cols-[minmax(0,1fr)_22rem]]="resumenTi().length > 0 && pendientes().length > 0">
         @if (resumenTi().length > 0) {
           <section aria-labelledby="titulo-resumen" class="space-y-3">
             <h2 id="titulo-resumen" class="text-lg font-semibold tracking-tight">Resumen</h2>

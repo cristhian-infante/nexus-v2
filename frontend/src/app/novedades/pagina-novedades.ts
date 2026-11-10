@@ -24,7 +24,7 @@ interface SeccionDeVersion {
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Novedades</h1>
-          <p class="text-muted-foreground">
+          <p class="text-sm text-muted-foreground">
             Estás usando <strong class="font-semibold text-foreground">Nexus v{{ novedades.versionCorta() }}</strong>. Esto es lo que trajo cada versión.
           </p>
         </div>

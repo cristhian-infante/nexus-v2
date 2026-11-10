@@ -86,7 +86,7 @@ const API = '/api/inventario/firmas-usuarios';
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de firmas' : 'Firmas de usuarios' }}</h1>
-          <p class="text-muted-foreground">Firmas del personal de TI para las actas de entrega.</p>
+          <p class="text-sm text-muted-foreground">Firmas del personal de TI para las actas de entrega.</p>
         </div>
         <div class="flex gap-2">
           @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {

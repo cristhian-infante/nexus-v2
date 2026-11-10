@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
       <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de tipos de activo' : 'Tipos de activo' }}</h1>
-      <p class="text-muted-foreground">Clasificación de los equipos; la abreviatura forma su etiqueta.</p>
+      <p class="text-sm text-muted-foreground">Clasificación de los equipos; la abreviatura forma su etiqueta.</p>
     </div>
     <div class="flex gap-2">
       @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {

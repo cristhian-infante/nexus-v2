@@ -25,7 +25,7 @@ import { API_MANTENIMIENTOS, ESTADOS_PROGRAMACION, EstadoProgramacion, FilaProgr
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Mantenimientos</h1>
-          <p class="text-muted-foreground">Programaciones de mantenimiento de equipos y su avance</p>
+          <p class="text-sm text-muted-foreground">Programaciones de mantenimiento de equipos y su avance</p>
         </div>
         @if (puedeProgramar()) {
           <a hlmBtn class="nx-fab" routerLink="/inventario/mantenimientos/nueva"><ng-icon name="lucidePlus" /><span>Programar mantenimiento</span></a>

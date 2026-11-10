@@ -28,7 +28,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Vacaciones</h1>
-          <p class="text-muted-foreground">Vacaciones del personal de TI y sus formatos firmados</p>
+          <p class="text-sm text-muted-foreground">Vacaciones del personal de TI y sus formatos firmados</p>
         </div>
         <div class="flex flex-wrap gap-2">
           @if (porRevisar() > 0) {

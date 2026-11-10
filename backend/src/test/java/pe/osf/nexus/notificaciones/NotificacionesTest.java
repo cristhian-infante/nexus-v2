@@ -51,6 +51,44 @@ class NotificacionesTest extends PruebaIntegracion {
     }
 
     @Test
+    void laCampanaDiceElModuloTraeDeVeinteEnVeinteYFiltraLasSinLeer() throws Exception {
+        String ana = usuarioCon();
+        long anaId = id("prueba1@osf.pe");
+        String fila = "INSERT INTO notifications (id, type, notifiable_type, notifiable_id, data, read_at, created_at, updated_at)"
+                + " VALUES (gen_random_uuid(), ?, 'App\\Models\\User', ?, ?, ?, now() - make_interval(mins => ?), now())";
+        // 25 de tickets (las 5 más antiguas, leídas), 1 de solicitudes y 1 de una clase que no se conoce
+        for (int i = 1; i <= 25; i++) {
+            bd.update(fila, "App\\Notifications\\TicketNotificacion", anaId, "{\"titulo\":\"Ticket " + i + "\"}", i > 20 ? java.sql.Timestamp.valueOf("2026-01-01 00:00:00") : null, i + 10);
+        }
+        bd.update(fila, "App\\Notifications\\SolicitudNotificacion", anaId, "{\"titulo\":\"Solicitud\"}", null, 1);
+        bd.update(fila, "App\\Notifications\\OtraCosa", anaId, "{\"titulo\":\"Otra\"}", null, 2);
+
+        mvc.perform(get("/api/notificaciones").header("Authorization", ana))
+                .andExpect(jsonPath("$.sinLeer").value(22))
+                .andExpect(jsonPath("$.hayMas").value(true))
+                .andExpect(jsonPath("$.notificaciones.length()").value(20))
+                .andExpect(jsonPath("$.notificaciones[0].modulo").value("solicitud"))
+                .andExpect(jsonPath("$.notificaciones[1].modulo").value("sistema"))
+                .andExpect(jsonPath("$.notificaciones[2].modulo").value("ticket"));
+
+        // Ver más: las anteriores a la última que ya se tiene
+        String ultima = bd.queryForObject("""
+                SELECT to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS') FROM notifications ORDER BY created_at DESC, id OFFSET 19 LIMIT 1
+                """, String.class);
+        mvc.perform(get("/api/notificaciones").param("antesDe", ultima).header("Authorization", ana))
+                .andExpect(jsonPath("$.hayMas").value(false))
+                .andExpect(jsonPath("$.notificaciones.length()").value(7));
+
+        // Solo las que faltan leer
+        mvc.perform(get("/api/notificaciones").param("soloSinLeer", "true").header("Authorization", ana))
+                .andExpect(jsonPath("$.notificaciones.length()").value(20))
+                .andExpect(jsonPath("$.hayMas").value(true));
+        mvc.perform(get("/api/notificaciones").param("soloSinLeer", "true").param("antesDe", ultima).header("Authorization", ana))
+                .andExpect(jsonPath("$.notificaciones.length()").value(2))
+                .andExpect(jsonPath("$.notificaciones[?(@.leida == true)]").isEmpty());
+    }
+
+    @Test
     void encuentraAQuienesTienenUnPermisoDirectoOPorRol() {
         usuarioCon("soporte.tickets.repartir");
         usuarioCon();

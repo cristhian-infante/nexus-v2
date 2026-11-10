@@ -19,8 +19,8 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
   imports: [SelectorBuscable, FormsModule, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucideTrash2 })],
   template: `
-    <div class="grid lg:grid-cols-[18rem_1fr]">
-      <div class="max-md:mb-4 max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:bg-card md:border-b lg:border-r lg:border-b-0">
+    <div class="grid xl:grid-cols-[18rem_1fr]">
+      <div class="max-md:mb-4 max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:bg-card md:border-b xl:border-r xl:border-b-0">
         <div class="flex items-center justify-between border-b px-4 py-3">
           <div>
             <h2 class="text-sm font-semibold">Zonas</h2>

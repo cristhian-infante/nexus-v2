@@ -132,6 +132,27 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.1',
+        texto:
+          'La campana agrupa tus avisos por día (Hoy, Ayer, Esta semana), con pestañas "Todas" y "Sin leer", el módulo de cada aviso con su color y "Ver más" para los anteriores.',
+        icono: 'lucideBellRing',
+        destacado: true,
+      },
+      {
+        desde: '2.8.1',
+        texto:
+          '"Nueva solicitud" y "Asignar equipo" van por pasos y terminan con un resumen para revisar. Lo que escribes queda como borrador en tu dispositivo: si sales, puedes continuar donde lo dejaste.',
+        icono: 'lucideClipboardPen',
+        enlace: '/soporte/solicitudes/nueva',
+        destacado: true,
+      },
+      {
+        desde: '2.8.1',
+        texto:
+          'Todas las pantallas usan el mismo ancho y el mismo encabezado; en pantallas medianas la columna lateral pasa debajo para no apretar el formulario.',
+        icono: 'lucideLayoutGrid',
+      },
+      {
         desde: '2.8.0',
         texto:
           'La ficha de tu equipo muestra su foto y su nombre (por ejemplo, Lenovo ThinkPad E15), la etiqueta para copiarla y el botón "Tiene un problema".',

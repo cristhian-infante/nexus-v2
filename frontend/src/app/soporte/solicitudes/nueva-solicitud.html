@@ -1,18 +1,33 @@
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
-  <div class="flex items-start gap-3">
-    <a hlmBtn variant="outline" size="icon" class="mt-1 hidden shrink-0 md:inline-flex" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
-      <ng-icon name="lucideArrowLeft" />
-    </a>
+<div class="flex flex-col gap-5">
+  <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">Nueva solicitud</h1>
+      <a routerLink="/soporte/solicitudes" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Solicitudes</span></a>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">Nueva solicitud</h1>
       <p class="text-sm text-muted-foreground">Pide accesos o equipos para ti o para una persona que ingresa.</p>
-      <nx-boton-recorrido class="mt-2 block" recorrido="nueva-solicitud" texto="¿Cómo se llena?" />
     </div>
+    <nx-boton-recorrido recorrido="nueva-solicitud" texto="¿Cómo se llena?" />
   </div>
 
   @if (formulario(); as f) {
-    <form class="grid items-start gap-5 lg:grid-cols-[1fr_18rem]" (ngSubmit)="enviar()">
+    <!-- Borrador de una vez anterior -->
+    @if (borradorPendiente(); as b) {
+      <div class="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          <span class="font-semibold">Tienes una solicitud sin enviar</span>
+          <span class="text-muted-foreground"> · guardada el {{ b.guardadoEn | date: "d 'de' MMMM, HH:mm" }}</span>
+        </p>
+        <div class="flex shrink-0 gap-2">
+          <button hlmBtn type="button" variant="ghost" size="sm" (click)="descartarBorrador()">Descartar</button>
+          <button hlmBtn type="button" size="sm" (click)="continuarBorrador()">Continuar donde la dejé</button>
+        </div>
+      </div>
+    }
+
+    <nx-pasos-formulario data-recorrido="solicitud-pasos" [pasos]="nombresPasos" [actual]="paso()" (elegir)="irAPaso($event)" />
+
+    <form class="grid items-start gap-5 xl:grid-cols-[1fr_18rem]" (ngSubmit)="avanzar()" (input)="guardarLuego()" (change)="guardarLuego()">
       <div class="flex min-w-0 flex-col gap-5">
+        @if (paso() === 1) {
         <!-- 1. ¿Para quién es? -->
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs" data-recorrido="solicitud-para-quien">
           <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
@@ -180,6 +195,9 @@
           </div>
         </section>
 
+        }
+
+        @if (paso() === 2) {
         <!-- 2. ¿Qué necesita? -->
         <section class="overflow-hidden rounded-xl border bg-card shadow-xs" data-recorrido="solicitud-que-necesita">
           <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
@@ -381,15 +399,99 @@
           </div>
         </section>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <a hlmBtn variant="ghost" routerLink="/soporte/solicitudes">Cancelar</a>
-          <button hlmBtn type="submit" size="lg" class="shadow-sm" data-recorrido="solicitud-enviar" [disabled]="guardando() || activos().length === 0">
-            <ng-icon name="lucideSend" class="mr-1.5" /> {{ guardando() ? 'Enviando...' : 'Enviar solicitud' }}
-          </button>
+        }
+
+        @if (paso() === 3) {
+        <!-- 3. Revisar y enviar -->
+        <section class="overflow-hidden rounded-xl border bg-card shadow-xs" data-recorrido="solicitud-revisar">
+          <header class="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">3</span>
+            <div>
+              <h2 class="text-sm font-semibold">Revisa y envía</h2>
+              <p class="text-xs text-muted-foreground">Así llegará a quienes la aprueban. Si algo no está bien, vuelve al paso con "Cambiar".</p>
+            </div>
+          </header>
+          <dl class="divide-y">
+            <div class="flex items-start justify-between gap-4 px-5 py-4">
+              <div class="min-w-0">
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Para</dt>
+                <dd class="mt-0.5 font-medium">{{ esNuevo() ? personaNombre || 'Sin nombre' : f.yo.nombre }}</dd>
+                <dd class="text-sm text-muted-foreground">
+                  {{ esNuevo() ? 'Ingreso nuevo' + (fechaIngreso ? ' · ingresa el ' + (fechaIngreso | date: 'dd/MM/yyyy') : '') + (cargo ? ' · ' + cargo : '') : 'Para mí' }}
+                </dd>
+              </div>
+              <button hlmBtn type="button" variant="ghost" size="sm" (click)="irAPaso(1)">Cambiar</button>
+            </div>
+            <div class="px-5 py-4">
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Área y quiénes aprueban</dt>
+              @if (area(); as a) {
+                <dd class="mt-0.5 font-medium">{{ a.nombre }}</dd>
+                <dd class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  @if (a.filtro) {
+                    <span class="rounded-full bg-muted px-2 py-0.5">{{ a.filtro }} · primer filtro</span>
+                    <ng-icon name="lucideArrowRight" size="12" />
+                  }
+                  @if (a.jefe && a.jefe !== a.gerente) {
+                    <span class="rounded-full bg-muted px-2 py-0.5">{{ a.jefe }} · jefe</span>
+                    <ng-icon name="lucideArrowRight" size="12" />
+                  }
+                  <span class="rounded-full bg-muted px-2 py-0.5">{{ a.gerente ?? 'Sin gerente configurado' }} · gerente</span>
+                  <ng-icon name="lucideArrowRight" size="12" />
+                  <span class="rounded-full bg-primary/10 px-2 py-0.5 text-primary">TI atiende</span>
+                </dd>
+              } @else {
+                <dd class="mt-0.5 text-sm text-destructive">Falta elegir el área.</dd>
+              }
+            </div>
+            <div class="flex items-start justify-between gap-4 px-5 py-4">
+              <div class="min-w-0 flex-1">
+                <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Lo que pide</dt>
+                <dd class="mt-1.5 space-y-2">
+                  @for (b of activos(); track b) {
+                    <div class="flex items-start gap-2.5">
+                      <span class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="bloques[b].icono" size="15" /></span>
+                      <span class="min-w-0">
+                        <span class="block text-sm font-medium">{{ bloques[b].titulo }}</span>
+                        <span class="block text-xs text-muted-foreground">{{ detalleDe(b) }}</span>
+                      </span>
+                    </div>
+                  }
+                </dd>
+              </div>
+              <button hlmBtn type="button" variant="ghost" size="sm" (click)="irAPaso(2)">Cambiar</button>
+            </div>
+            <div class="px-5 py-4">
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Te avisamos por</dt>
+              <dd class="mt-0.5 text-sm">{{ nombreCanal() }}{{ contacto ? ' · ' + contacto : '' }}</dd>
+            </div>
+          </dl>
+        </section>
+        }
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-2">
+            @if (paso() > 1) {
+              <button hlmBtn type="button" variant="outline" (click)="irAPaso(paso() - 1)"><ng-icon name="lucideArrowLeft" class="mr-1.5" /> Atrás</button>
+            } @else {
+              <a hlmBtn variant="ghost" routerLink="/soporte/solicitudes">Cancelar</a>
+            }
+            @if (guardadoEn(); as g) {
+              <span class="text-xs text-muted-foreground max-sm:hidden">Borrador guardado {{ g | date: 'HH:mm' }}</span>
+            }
+          </div>
+          @if (paso() < 3) {
+            <button hlmBtn type="submit" size="lg" class="shadow-sm" data-recorrido="solicitud-siguiente">
+              Siguiente <ng-icon name="lucideArrowRight" class="ml-1.5" />
+            </button>
+          } @else {
+            <button hlmBtn type="submit" size="lg" class="shadow-sm" data-recorrido="solicitud-enviar" [disabled]="guardando() || activos().length === 0">
+              <ng-icon name="lucideSend" class="mr-1.5" /> {{ guardando() ? 'Enviando...' : 'Enviar solicitud' }}
+            </button>
+          }
         </div>
       </div>
 
-      <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+      <aside class="flex flex-col gap-4 xl:sticky xl:top-4">
         <div class="rounded-xl border bg-card p-5 shadow-xs">
           <h2 class="text-sm font-semibold">¿Cómo sigue?</h2>
           <ol class="mt-3 space-y-3">

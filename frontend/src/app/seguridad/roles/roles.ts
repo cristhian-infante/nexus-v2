@@ -47,7 +47,7 @@ const API = '/api/seguridad/roles';
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Roles y permisos</h1>
-          <p class="text-muted-foreground">Qué puede hacer cada rol en Nexus. Los cambios se aplican en el siguiente pedido de cada usuario.</p>
+          <p class="text-sm text-muted-foreground">Qué puede hacer cada rol en Nexus. Los cambios se aplican en el siguiente pedido de cada usuario.</p>
         </div>
         @if (puede('crear')) {
           <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo rol</span></button>

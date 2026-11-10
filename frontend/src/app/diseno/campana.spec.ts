@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { haceCuanto, iconoDeAviso } from './campana';
+import { agruparPorFecha, grupoDeFecha, haceCuanto, iconoDeAviso } from './campana';
+
+describe('agrupar por fecha', () => {
+  const ahora = new Date(2026, 10, 10, 15, 0);
+
+  it('pone cada aviso en Hoy, Ayer, Esta semana o Antes', () => {
+    expect(grupoDeFecha('2026-11-10T08:00:00', ahora)).toBe('Hoy');
+    expect(grupoDeFecha('2026-11-09T23:59:00', ahora)).toBe('Ayer');
+    expect(grupoDeFecha('2026-11-05T10:00:00', ahora)).toBe('Esta semana');
+    expect(grupoDeFecha('2026-11-01T10:00:00', ahora)).toBe('Antes');
+  });
+
+  it('arma los grupos en el orden en que llegan, sin repetir títulos', () => {
+    const avisos = [
+      '2026-11-10T14:00:00',
+      '2026-11-10T09:00:00',
+      '2026-11-09T18:00:00',
+      '2026-11-02T10:00:00',
+    ].map((creadaEn) => ({ creadaEn }));
+    expect(agruparPorFecha(avisos, ahora).map((g) => `${g.titulo}:${g.items.length}`)).toEqual([
+      'Hoy:2',
+      'Ayer:1',
+      'Antes:1',
+    ]);
+    expect(agruparPorFecha([], ahora)).toEqual([]);
+  });
+});
 
 describe('haceCuanto', () => {
   const ahora = new Date('2026-10-23T12:00:00');

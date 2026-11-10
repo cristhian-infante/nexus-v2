@@ -30,7 +30,7 @@ const API = '/api/inventario/actas/todas';
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Todas las actas</h1>
-        <p class="text-muted-foreground">Supervisa todas las actas de entrega, devolución y venta del sistema</p>
+        <p class="text-sm text-muted-foreground">Supervisa todas las actas de entrega, devolución y venta del sistema</p>
       </div>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -1,6 +1,6 @@
 import { EscanerQr } from '../../compartido/escaner-qr';
-import { KeyValuePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DatePipe, KeyValuePipe } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -10,8 +10,11 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
+import { Borrador, borrarBorrador, claveDeBorrador, guardarBorrador, leerBorrador } from '../../compartido/borrador';
+import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
 import { CONDICIONES_EQUIPO, Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ElegirLineas } from '../lineas/elegir-lineas';
@@ -24,6 +27,28 @@ interface AsignacionActiva {
   fechaAsignacion: string;
 }
 
+/** Lo que se guarda en el borrador: todo lo escrito menos las fotos */
+interface DatosBorrador {
+  paso: number;
+  equipoId: number | null;
+  persona: PersonaEncontrada | null;
+  lineas: LineaElegida[];
+  condicion: 'NUEVO' | 'USADO';
+  checklist: Checklist;
+  fechaAsignacion: string;
+  fechaDevolucionEstimada: string;
+  tipoAsignacion: string;
+  nombrePc: string;
+  nombreUsuarioPc: string;
+  precioReposicion: number | null;
+  monedaReposicion: string;
+  observaciones: string;
+  accesorios: string;
+}
+
+/** Los campos del paso 1: un error del servidor en uno de ellos lleva de vuelta a ese paso */
+const CAMPOS_DEL_PASO_1 = ['equipoId', 'personaId'];
+
 interface Resultado {
   asignacionId: number;
   actaId: number;
@@ -32,15 +57,16 @@ interface Resultado {
 }
 
 /**
- * Asignar un equipo a una persona (create y AsignarEquipoDialog de v1): crea la asignación y el acta
- * de entrega. Si la persona ya tiene un equipo del mismo tipo, pide confirmar.
+ * Asignar un equipo a una persona (create y AsignarEquipoDialog de v1), en tres pasos: equipo y persona, datos de la
+ * entrega y revisar. Crea la asignación y el acta de entrega; si la persona ya tiene un equipo del mismo tipo, pide
+ * confirmar. Lo escrito (menos las fotos) queda como borrador en el dispositivo hasta asignar.
  */
 @Component({
   selector: 'nx-asignar',
-  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr, ElegirLineas],
+  imports: [SelectorBuscable, KeyValuePipe, DatePipe, PasosFormulario, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr, ElegirLineas],
   templateUrl: './asignar.html',
 })
-export class Asignar implements OnInit {
+export class Asignar implements OnInit, OnDestroy {
   /** ?equipo=OSFLAP0001 desde la ficha del equipo */
   readonly equipo = input<string>();
   /** ?solicitud=12 desde una solicitud de equipos: la persona ya puesta y la asignación vinculada a ella */
@@ -50,6 +76,16 @@ export class Asignar implements OnInit {
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly sesion = inject(SesionService);
+
+  // ── Pasos y borrador
+  protected readonly nombresPasos = ['Equipo y persona', 'Datos de la entrega', 'Revisar y asignar'];
+  readonly paso = signal(1);
+  readonly borradorPendiente = signal<Borrador<DatosBorrador> | null>(null);
+  readonly guardadoEn = signal<Date | null>(null);
+  private asignada = false;
+  private espera?: ReturnType<typeof setTimeout>;
+  private readonly clave = claveDeBorrador('asignacion', this.sesion.usuario()?.id);
 
   protected readonly tipos = TIPOS_ASIGNACION;
   protected readonly items = ITEMS_CHECKLIST;
@@ -107,6 +143,10 @@ export class Asignar implements OnInit {
       if (desdeFicha) {
         this.elegirEquipo(desdeFicha.id);
       }
+      // Desde una solicitud se llega con todo puesto: el borrador es para la asignación que se arma a mano
+      if (!this.desdeSolicitud()) {
+        this.borradorPendiente.set(leerBorrador<DatosBorrador>(this.clave));
+      }
     } catch (error) {
       avisos.error(error);
     }
@@ -126,6 +166,111 @@ export class Asignar implements OnInit {
     } catch (error) {
       avisos.error(error);
     }
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.espera);
+    this.guardarBorradorAhora();
+  }
+
+  // ── Pasos
+
+  /** "Siguiente" (o "Asignar equipo" en el último paso): revisa lo obligatorio del paso antes de seguir */
+  async avanzar(): Promise<void> {
+    if (this.paso() === 3) {
+      await this.guardar();
+      return;
+    }
+    const errores: Record<string, string> = {};
+    if (this.paso() === 1) {
+      if (!this.equipoId()) {
+        errores['equipoId'] = 'Elige el equipo.';
+      }
+      if (!this.persona()) {
+        errores['personaId'] = 'Elige a la persona.';
+      }
+    } else if (!this.fechaAsignacion) {
+      errores['fechaAsignacion'] = 'La fecha de asignación es obligatoria.';
+    }
+    this.errores.set(errores);
+    if (Object.keys(errores).length === 0) {
+      this.irAPaso(this.paso() + 1);
+    }
+  }
+
+  irAPaso(paso: number): void {
+    this.paso.set(Math.min(3, Math.max(1, paso)));
+    this.guardarBorradorAhora();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ── Borrador
+
+  guardarLuego(): void {
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => this.guardarBorradorAhora(), 800);
+  }
+
+  continuarBorrador(): void {
+    const b = this.borradorPendiente()?.datos;
+    if (!b) {
+      return;
+    }
+    // El equipo solo si sigue disponible para asignar
+    const equipo = this.equipos().find((e) => e.id === b.equipoId);
+    if (equipo) {
+      this.elegirEquipo(equipo.id);
+    }
+    this.persona.set(b.persona);
+    this.lineas.set(b.lineas ?? []);
+    this.condicion.set(b.condicion);
+    this.checklist.set(b.checklist);
+    this.fechaAsignacion = b.fechaAsignacion;
+    this.fechaDevolucionEstimada = b.fechaDevolucionEstimada;
+    this.tipoAsignacion = b.tipoAsignacion;
+    this.nombrePc = b.nombrePc;
+    this.nombreUsuarioPc = b.nombreUsuarioPc;
+    this.precioReposicion = b.precioReposicion;
+    this.monedaReposicion = b.monedaReposicion;
+    this.observaciones = b.observaciones;
+    this.accesorios = b.accesorios;
+    this.borradorPendiente.set(null);
+    this.paso.set(equipo ? b.paso : 1);
+    if (!equipo && b.equipoId) {
+      avisos.error('El equipo del borrador ya no se puede asignar: elige otro.');
+    }
+  }
+
+  descartarBorrador(): void {
+    borrarBorrador(this.clave);
+    this.borradorPendiente.set(null);
+  }
+
+  private guardarBorradorAhora(): void {
+    if (this.asignada || this.borradorPendiente() || this.desdeSolicitud()) {
+      return;
+    }
+    if (!this.equipoId() && !this.persona() && this.paso() === 1) {
+      return;
+    }
+    guardarBorrador<DatosBorrador>(this.clave, {
+      paso: this.paso(),
+      equipoId: this.equipoId(),
+      persona: this.persona(),
+      lineas: this.lineas(),
+      condicion: this.condicion(),
+      checklist: this.checklist(),
+      fechaAsignacion: this.fechaAsignacion,
+      fechaDevolucionEstimada: this.fechaDevolucionEstimada,
+      tipoAsignacion: this.tipoAsignacion,
+      nombrePc: this.nombrePc,
+      nombreUsuarioPc: this.nombreUsuarioPc,
+      precioReposicion: this.precioReposicion,
+      monedaReposicion: this.monedaReposicion,
+      observaciones: this.observaciones,
+      accesorios: this.accesorios,
+    });
+    this.guardadoEn.set(new Date());
   }
 
   equiposFiltrados(): EquipoAsignable[] {
@@ -193,6 +338,8 @@ export class Asignar implements OnInit {
 
     try {
       const resultado = await this.http.post<Resultado>('/api/inventario/asignaciones', envio);
+      this.asignada = true;
+      borrarBorrador(this.clave);
       this.activa.set(null);
       avisos.exito(
         `Equipo ${this.elegido()?.etiqueta} asignado. Acta ${resultado.codigoActa} pendiente de firma.` +
@@ -208,6 +355,8 @@ export class Asignar implements OnInit {
         this.activa.set(errorApi.cuerpo['asignacionActiva'] as AsignacionActiva);
       } else if (errorApi.estado === 422) {
         this.errores.set(errorApi.errores);
+        // Vuelve al paso donde está lo que hay que corregir
+        this.paso.set(Object.keys(errorApi.errores).some((c) => CAMPOS_DEL_PASO_1.includes(c)) ? 1 : 2);
         avisos.error(errorApi);
       } else {
         avisos.error(errorApi);

@@ -74,7 +74,7 @@ const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: Tono
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de licencias' : 'Licencias' }}</h1>
-          <p class="text-muted-foreground">Compras y contratos de software, sus puestos y vencimientos.</p>
+          <p class="text-sm text-muted-foreground">Compras y contratos de software, sus puestos y vencimientos.</p>
         </div>
         <div class="flex gap-2">
           @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {

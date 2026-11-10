@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -22,8 +23,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { Borrador, borrarBorrador, claveDeBorrador, guardarBorrador, leerBorrador } from '../../compartido/borrador';
+import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
 import { API_SOLICITUDES, BLOQUES, Bloque, FormularioSolicitud, LISTA_BLOQUES } from './solicitudes.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { BotonRecorrido } from '../../ayuda/recorridos';
@@ -33,13 +37,54 @@ interface AccesoSiga {
   permiso: string;
 }
 
+/** Lo que se guarda en el borrador: todo lo escrito y el paso en que iba */
+interface DatosBorrador {
+  paso: number;
+  paraQuien: 'para_mi' | 'ingreso_nuevo';
+  personaNombre: string;
+  fechaIngreso: string;
+  documento: string;
+  cargo: string;
+  empresaId: number | null;
+  areaId: number | null;
+  sedeId: number | null;
+  supervisor: string;
+  contacto: string;
+  canalNotificacion: string;
+  activos: Bloque[];
+  correo: NuevaSolicitud['correo'];
+  siga: NuevaSolicitud['siga'];
+  sap: NuevaSolicitud['sap'];
+  ia: Record<string, boolean>;
+  iaDetalle: string;
+  equipo: Record<string, boolean>;
+  telefonia: string;
+  equipoDetalle: string;
+}
+
+/** Los campos del paso 1: un error del servidor en uno de ellos lleva de vuelta a ese paso */
+const CAMPOS_DEL_PASO_1 = ['paraQuien', 'personaNombre', 'fechaIngreso', 'documento', 'cargo', 'empresaId', 'areaId', 'sedeId', 'supervisor', 'contacto', 'canalNotificacion'];
+
 /**
- * Nueva solicitud (Create de v1): para uno mismo (los datos salen de la ficha y del AD) o para un
- * ingreso nuevo, con los cinco bloques opcionales. Solo viajan los bloques encendidos.
+ * Nueva solicitud (Create de v1), en tres pasos: para quién es (uno mismo, con los datos de su ficha y del AD, o un
+ * ingreso nuevo), qué necesita (los cinco bloques opcionales; solo viajan los encendidos) y revisar y enviar. Lo
+ * escrito queda como borrador en el dispositivo hasta enviarla.
  */
 @Component({
   selector: 'nx-nueva-solicitud',
-  imports: [BotonRecorrido, SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [
+    BotonRecorrido,
+    DatePipe,
+    PasosFormulario,
+    SelectorBuscable,
+    FormsModule,
+    RouterLink,
+    NgIcon,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+  ],
   providers: [
     provideIcons({
       lucideAppWindowMac,
@@ -60,9 +105,21 @@ interface AccesoSiga {
   ],
   templateUrl: './nueva-solicitud.html',
 })
-export class NuevaSolicitud implements OnInit {
+export class NuevaSolicitud implements OnInit, OnDestroy {
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly sesion = inject(SesionService);
+
+  // ── Pasos y borrador
+  protected readonly nombresPasos = ['¿Para quién es?', '¿Qué necesita?', 'Revisar y enviar'];
+  readonly paso = signal(1);
+  /** El borrador de una vez anterior, mientras no se elija continuarlo o descartarlo */
+  readonly borradorPendiente = signal<Borrador<DatosBorrador> | null>(null);
+  /** Cuándo se guardó el borrador por última vez en esta visita */
+  readonly guardadoEn = signal<Date | null>(null);
+  private enviada = false;
+  private espera?: ReturnType<typeof setTimeout>;
+  private readonly clave = claveDeBorrador('solicitud', this.sesion.usuario()?.id);
 
   protected readonly bloques = BLOQUES;
   protected readonly listaBloques = LISTA_BLOQUES;
@@ -159,9 +216,157 @@ export class NuevaSolicitud implements OnInit {
       this.cargo = f.yo.cargo ?? '';
       this.empresaId = f.yo.empresaId;
       this.sedeId = f.yo.sedeId;
+      this.borradorPendiente.set(leerBorrador<DatosBorrador>(this.clave));
     } catch (error) {
       avisos.error(error);
     }
+  }
+
+  /** Al salir sin enviar, lo escrito queda guardado */
+  ngOnDestroy(): void {
+    clearTimeout(this.espera);
+    this.guardar();
+  }
+
+  // ── Pasos
+
+  /** "Siguiente" (o "Enviar solicitud" en el último paso): revisa lo obligatorio del paso antes de seguir */
+  async avanzar(): Promise<void> {
+    if (this.paso() === 3) {
+      await this.enviar();
+      return;
+    }
+    const errores: Record<string, string> = {};
+    if (this.paso() === 1) {
+      if (this.esNuevo() && !this.personaNombre.trim()) {
+        errores['personaNombre'] = 'Escribe el nombre de la persona que ingresa.';
+      }
+      if (!this.area()) {
+        errores['areaId'] = 'Elige el área: de ella salen quienes aprueban.';
+      }
+    } else if (this.activos().length === 0) {
+      errores['bloques'] = 'Elige al menos una cosa para pedir.';
+    }
+    this.errores.set(errores);
+    if (Object.keys(errores).length === 0) {
+      this.irAPaso(this.paso() + 1);
+    }
+  }
+
+  irAPaso(paso: number): void {
+    this.paso.set(Math.min(3, Math.max(1, paso)));
+    this.guardar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Lo pedido de un bloque en una línea, para la revisión */
+  detalleDe(bloque: Bloque): string {
+    const opciones = this.formulario()?.opciones;
+    const etiqueta = (lista: { valor: string; etiqueta: string }[] | undefined, valor: string): string => lista?.find((o) => o.valor === valor)?.etiqueta ?? valor;
+    const marcadasDe = (casillas: Record<string, boolean>, lista: { valor: string; etiqueta: string }[] | undefined): string[] =>
+      marcadas(casillas).map((clave) => etiqueta(lista, clave));
+    switch (bloque) {
+      case 'correo': {
+        const licencias = this.correo.licencias.map((l) => etiqueta(opciones?.licencias, l));
+        return etiqueta(opciones?.tiposCorreo, this.correo.tipo) + (licencias.length ? ' · ' + licencias.join(', ') : '');
+      }
+      case 'siga': {
+        const modulos = this.siga.accesos.filter((a) => a.moduloSigaId !== null).length;
+        return `${modulos} ${modulos === 1 ? 'módulo' : 'módulos'} en ${this.siga.empresas.length} ${this.siga.empresas.length === 1 ? 'empresa' : 'empresas'}`;
+      }
+      case 'sap':
+        return `${etiqueta(opciones?.modosSap, this.sap.modo)} · ${this.sap.empresas.length} ${this.sap.empresas.length === 1 ? 'sociedad' : 'sociedades'}`;
+      case 'ia':
+        return marcadasDe(this.ia, opciones?.herramientasIa).join(', ') || 'Sin herramientas marcadas';
+      default: {
+        const lista = marcadasDe(this.equipo, opciones?.equipos);
+        if (this.telefonia !== 'ninguna') {
+          lista.push(etiqueta(opciones?.telefonia, this.telefonia));
+        }
+        return lista.join(', ') || 'Sin equipos marcados';
+      }
+    }
+  }
+
+  nombreCanal(): string {
+    return this.formulario()?.opciones.canales.find((c) => c.valor === this.canalNotificacion)?.etiqueta ?? this.canalNotificacion;
+  }
+
+  // ── Borrador
+
+  /** Se guarda un momento después de escribir (no en cada tecla) */
+  guardarLuego(): void {
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => this.guardar(), 800);
+  }
+
+  continuarBorrador(): void {
+    const b = this.borradorPendiente()?.datos;
+    if (!b) {
+      return;
+    }
+    this.paraQuien.set(b.paraQuien);
+    this.personaNombre = b.personaNombre;
+    this.fechaIngreso = b.fechaIngreso;
+    this.documento = b.documento;
+    this.cargo = b.cargo;
+    this.empresaId = b.empresaId;
+    this.areaId.set(b.areaId);
+    this.sedeId = b.sedeId;
+    this.supervisor = b.supervisor;
+    this.contacto = b.contacto;
+    this.canalNotificacion = b.canalNotificacion;
+    this.activos.set(b.activos);
+    this.correo = b.correo;
+    this.siga = b.siga;
+    this.sap = b.sap;
+    this.ia = b.ia;
+    this.iaDetalle = b.iaDetalle;
+    this.equipo = b.equipo;
+    this.telefonia = b.telefonia;
+    this.equipoDetalle = b.equipoDetalle;
+    this.borradorPendiente.set(null);
+    this.paso.set(b.paso);
+  }
+
+  descartarBorrador(): void {
+    borrarBorrador(this.clave);
+    this.borradorPendiente.set(null);
+  }
+
+  /** Guarda lo escrito si hay algo (y si no se envió ni hay un borrador anterior esperando respuesta) */
+  private guardar(): void {
+    if (this.enviada || this.borradorPendiente() || !this.formulario()) {
+      return;
+    }
+    const conAlgo = this.activos().length > 0 || this.personaNombre.trim() !== '' || this.contacto.trim() !== '' || this.paso() > 1;
+    if (!conAlgo) {
+      return;
+    }
+    guardarBorrador<DatosBorrador>(this.clave, {
+      paso: this.paso(),
+      paraQuien: this.paraQuien(),
+      personaNombre: this.personaNombre,
+      fechaIngreso: this.fechaIngreso,
+      documento: this.documento,
+      cargo: this.cargo,
+      empresaId: this.empresaId,
+      areaId: this.areaId(),
+      sedeId: this.sedeId,
+      supervisor: this.supervisor,
+      contacto: this.contacto,
+      canalNotificacion: this.canalNotificacion,
+      activos: this.activos(),
+      correo: this.correo,
+      siga: this.siga,
+      sap: this.sap,
+      ia: this.ia,
+      iaDetalle: this.iaDetalle,
+      equipo: this.equipo,
+      telefonia: this.telefonia,
+      equipoDetalle: this.equipoDetalle,
+    });
+    this.guardadoEn.set(new Date());
   }
 
   error(campo: string): string | undefined {
@@ -232,12 +437,17 @@ export class NuevaSolicitud implements OnInit {
     this.errores.set({});
     try {
       const creada = await this.http.post<{ id: number; mensaje: string }>(API_SOLICITUDES, cuerpo);
+      this.enviada = true;
+      borrarBorrador(this.clave);
       avisos.exito(creada.mensaje);
       this.router.navigate(['/soporte/solicitudes', creada.id]);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.estado === 422) {
         this.errores.set(errorApi.errores);
+        // Vuelve al paso donde está lo que hay que corregir
+        const campos = Object.keys(errorApi.errores);
+        this.paso.set(campos.some((c) => CAMPOS_DEL_PASO_1.includes(c)) ? 1 : 2);
       }
       avisos.error(errorApi);
     } finally {
