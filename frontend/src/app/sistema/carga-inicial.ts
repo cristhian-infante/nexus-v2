@@ -53,6 +53,13 @@ interface ImportacionSolicitudes {
   mensaje: string;
 }
 
+/** Solicitudes que vinieron de la lista de Microsoft (para borrarlas y volver a importar) */
+interface Importadas {
+  solicitudes: number;
+  /** Las que tienen asignaciones de equipos enlazadas: las asignaciones se quedan */
+  conAsignacion: number;
+}
+
 interface Estado {
   disponible: boolean;
   motivo: string | null;
@@ -300,6 +307,27 @@ interface ResumenInactivos {
                 </details>
               }
             </section>
+          }
+          @if (importadas(); as x) {
+            @if (x.solicitudes > 0) {
+              <section class="rounded-xl border border-red-200 bg-card p-4 dark:border-red-900/60">
+                <h2 class="font-semibold">¿Subiste una lista desactualizada?</h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                  Borra las <strong class="text-foreground">{{ x.solicitudes }}</strong> solicitudes que vinieron de la lista de Microsoft, con su
+                  historial y sus avisos, y vuelve a importar el CSV al día. Las solicitudes creadas en Nexus, los equipos y sus
+                  asignaciones no se tocan. No se puede deshacer.
+                </p>
+                @if (x.conAsignacion > 0) {
+                  <p class="mt-2 text-sm text-amber-800 dark:text-amber-300">
+                    {{ x.conAsignacion }} {{ x.conAsignacion === 1 ? 'tiene' : 'tienen' }} equipos asignados: esas asignaciones se quedan, solo
+                    sin la solicitud de la que salieron.
+                  </p>
+                }
+                <button hlmBtn size="sm" variant="destructive" class="mt-3" [disabled]="borrandoImportadas()" (click)="borrarImportadas()">
+                  {{ borrandoImportadas() ? 'Borrando…' : 'Borrar las importadas' }}
+                </button>
+              </section>
+            }
           }
         }
         @case ('limpieza') {
@@ -790,6 +818,8 @@ export class CargaInicial implements OnInit {
   readonly csvSolicitudes = signal<File | null>(null);
   readonly importando = signal(false);
   readonly importacion = signal<ImportacionSolicitudes | null>(null);
+  readonly importadas = signal<Importadas | null>(null);
+  readonly borrandoImportadas = signal(false);
 
   elegirSolicitudes(evento: Event): void {
     const entrada = evento.target as HTMLInputElement;
@@ -812,10 +842,47 @@ export class CargaInicial implements OnInit {
       this.importacion.set(resultado);
       this.csvSolicitudes.set(null);
       avisos.exito(resultado.mensaje);
+      this.contarImportadas();
     } catch (error) {
       avisos.error(error);
     } finally {
       this.importando.set(false);
+    }
+  }
+
+  private async contarImportadas(): Promise<void> {
+    if (!this.sesion.puede('soporte.solicitudes.configurar')) {
+      return;
+    }
+    try {
+      this.importadas.set(await this.http.get<Importadas>('/api/soporte/solicitudes/importadas'));
+    } catch {
+      this.importadas.set(null);
+    }
+  }
+
+  /** Borra las solicitudes importadas (las creadas en Nexus se quedan) para volver a importar la lista al día */
+  async borrarImportadas(): Promise<void> {
+    const x = this.importadas();
+    const confirmado = await this.confirmacion.pedir({
+      titulo: 'Borrar las solicitudes importadas',
+      mensaje: `Se borrarán para siempre ${x?.solicitudes} solicitudes que vinieron de la lista de Microsoft, con su historial y sus avisos. Las creadas en Nexus no se tocan. ¿Continuar?`,
+      textoConfirmar: 'Borrar para siempre',
+      peligroso: true,
+    });
+    if (!confirmado) {
+      return;
+    }
+    this.borrandoImportadas.set(true);
+    try {
+      const borradas = await this.http.post<Importadas>('/api/soporte/solicitudes/importadas/borrar', {});
+      avisos.exito(`Se borraron ${borradas.solicitudes} solicitudes importadas. Ya puedes importar la lista al día.`);
+      this.importacion.set(null);
+      await this.contarImportadas();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.borrandoImportadas.set(false);
     }
   }
 
@@ -964,6 +1031,7 @@ export class CargaInicial implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.contarInactivos();
+    this.contarImportadas();
     this.contarAVaciar();
     this.http
       .get<{ equipos: boolean }>(`${API}/listas`)

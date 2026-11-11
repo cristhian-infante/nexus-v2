@@ -132,6 +132,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.6',
+        texto:
+          'Si subiste una lista de solicitudes desactualizada, en Carga inicial › Solicitudes puedes borrar solo las importadas y volver a importar la lista al día. Las creadas en Nexus, los equipos y sus asignaciones no se tocan.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/sistema/carga-inicial',
+      },
+      {
         desde: '2.8.5',
         texto:
           'Los módulos de SIGA tienen responsables, igual que las aplicaciones, y ambos pueden tener uno o más. Su ticket le llega al responsable disponible con menos tickets en atención; sin responsables, se reparte por zona y categoría como siempre.',
@@ -216,7 +224,8 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         desde: '2.8.0',
-        texto: 'Reportes de soporte: las cifras de arriba se leen mejor (en dos filas) y los promedios dicen si son en tiempo corrido o en horas de oficina.',
+        texto:
+          'Reportes de soporte: las cifras de arriba se leen mejor (en dos filas) y los promedios dicen si son en tiempo corrido o en horas de oficina.',
         icono: 'lucideHeadset',
         permiso: 'soporte.reportes.ver',
         enlace: '/soporte/reportes',
@@ -225,14 +234,16 @@ export const VERSIONES: VersionNovedades[] = [
     movido: [
       {
         desde: '2.8.0',
-        texto: 'Mis actas, Mis mantenimientos y Mis vacaciones ahora están juntas en el grupo "Lo mío" del menú, debajo del Dashboard.',
+        texto:
+          'Mis actas, Mis mantenimientos y Mis vacaciones ahora están juntas en el grupo "Lo mío" del menú, debajo del Dashboard.',
         icono: 'lucideMoveRight',
         enlace: '/inventario/actas',
         destacado: true,
       },
       {
         desde: '2.8.0',
-        texto: 'Carga inicial pasó al grupo "Sistema". "Compra / Alquiler" ahora se llama "Compras y alquileres" y "Áreas de solicitudes", "Áreas y aprobadores".',
+        texto:
+          'Carga inicial pasó al grupo "Sistema". "Compra / Alquiler" ahora se llama "Compras y alquileres" y "Áreas de solicitudes", "Áreas y aprobadores".',
         icono: 'lucideMoveRight',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
@@ -296,7 +307,8 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         desde: '2.7.4',
-        texto: 'El menú muestra la versión exacta de Nexus (por ejemplo, v2.7.4) y en Novedades cada cambio dice en qué versión llegó.',
+        texto:
+          'El menú muestra la versión exacta de Nexus (por ejemplo, v2.7.4) y en Novedades cada cambio dice en qué versión llegó.',
         icono: 'lucideHistory',
         enlace: '/novedades',
       },
@@ -309,7 +321,8 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         desde: '2.7.3',
-        texto: 'Carga inicial ordenada en pestañas: Inventario, Listas de Microsoft, Solicitudes (aquí está ahora "Importar lista") y Limpieza.',
+        texto:
+          'Carga inicial ordenada en pestañas: Inventario, Listas de Microsoft, Solicitudes (aquí está ahora "Importar lista") y Limpieza.',
         icono: 'lucideFileSpreadsheet',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
@@ -340,7 +353,8 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         desde: '2.7.0',
-        texto: 'Sincronizar con Microsoft: al pulsar una tarjeta (nuevos, actualizados, omitidos…) la tabla muestra solo esas cuentas.',
+        texto:
+          'Sincronizar con Microsoft: al pulsar una tarjeta (nuevos, actualizados, omitidos…) la tabla muestra solo esas cuentas.',
         icono: 'lucideFilter',
         permiso: 'seguridad.usuarios.crear',
       },
@@ -348,7 +362,8 @@ export const VERSIONES: VersionNovedades[] = [
     corregido: [
       {
         desde: '2.7.0',
-        texto: 'Al crear o editar un área de solicitudes, el buscador de usuarios (primer filtro, jefe y gerente) vuelve a filtrar por nombre o correo.',
+        texto:
+          'Al crear o editar un área de solicitudes, el buscador de usuarios (primer filtro, jefe y gerente) vuelve a filtrar por nombre o correo.',
         icono: 'lucideSearch',
         permiso: 'soporte.solicitudes.configurar',
         enlace: '/soporte/solicitudes/areas',

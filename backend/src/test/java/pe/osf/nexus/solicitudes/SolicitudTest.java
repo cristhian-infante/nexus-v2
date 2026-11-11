@@ -515,6 +515,17 @@ class SolicitudTest extends PruebaIntegracion {
 
         // Se puede volver a subir: las que ya están no se repiten
         importar(configurador, filas).andExpect(jsonPath("$.creadas").value(0)).andExpect(jsonPath("$.omitidas").value(4));
+
+        // Lista desactualizada: se borran solo las importadas (con sus avisos) y se vuelve a importar limpia
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%RQ-03842%'", Long.class)).isPositive();
+        long hechaEnNexus = crear(solicitante, PARA_MI_CORREO);
+        mvc.perform(get(API + "/importadas").header("Authorization", solicitante)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/importadas").header("Authorization", configurador)).andExpect(jsonPath("$.solicitudes").value(4));
+        mvc.perform(post(API + "/importadas/borrar").header("Authorization", solicitante)).andExpect(status().isForbidden());
+        mvc.perform(post(API + "/importadas/borrar").header("Authorization", configurador)).andExpect(jsonPath("$.solicitudes").value(4));
+        assertThat(bd.queryForList("SELECT id FROM solicitudes", Long.class)).containsExactly(hechaEnNexus);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%RQ-03842%'", Long.class)).isZero();
+        importar(configurador, filas).andExpect(jsonPath("$.creadas").value(4)).andExpect(jsonPath("$.omitidas").value(0));
     }
 
     @Test

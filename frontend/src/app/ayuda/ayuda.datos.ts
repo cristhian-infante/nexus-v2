@@ -243,6 +243,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Exporta la lista "Solicitudes" de Microsoft a CSV.',
           'En Sistema › Carga inicial abre la pestaña "Solicitudes", elige el CSV y pulsa "Importar": se crean con su número, su estado y sus vistos buenos (VB Administración es el primer filtro y VB Gerencia, el gerente). Las que ya están no se repiten.',
           'Las que no tenían quién las apruebe quedan en la tarjeta "Sin aprobador" de Solicitudes: ábrelas, elige su área y pulsa "Enviar a aprobar".',
+          'Si subiste una lista desactualizada, pulsa "Borrar las importadas" en esa misma pestaña y vuelve a importar el CSV al día. Las creadas en Nexus, los equipos y sus asignaciones se quedan.',
         ],
       },
       {

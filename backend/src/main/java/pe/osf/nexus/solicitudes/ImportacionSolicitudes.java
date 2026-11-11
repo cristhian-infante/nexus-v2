@@ -59,6 +59,45 @@ public class ImportacionSolicitudes {
 
     private enum Desenlace { CREADA, REQUIERE_ATENCION, OMITIDA }
 
+    /** Lo que deja en el historial al crearla: así se reconocen las importadas */
+    private static final String MARCA = "Importada de la lista de Microsoft";
+
+    /** Solicitudes importadas (las creadas en Nexus no cuentan) */
+    private static final String IMPORTADAS = """
+            SELECT h.solicitud_id FROM solicitud_historial h WHERE h.accion = 'creada' AND h.detalle LIKE '%s%%'
+            """.formatted(MARCA);
+
+    /**
+     * @param solicitudes   las importadas de la lista de Microsoft
+     * @param conAsignacion las que tienen asignaciones de equipos enlazadas (los equipos y las asignaciones se quedan)
+     */
+    public record Importadas(long solicitudes, long conAsignacion) {
+    }
+
+    @Transactional(readOnly = true)
+    public Importadas importadas() {
+        return new Importadas(bd.queryForObject("SELECT COUNT(DISTINCT solicitud_id) FROM (" + IMPORTADAS + ") i", Long.class),
+                bd.queryForObject("SELECT COUNT(DISTINCT a.solicitud_id) FROM asignaciones a WHERE a.solicitud_id IN (" + IMPORTADAS + ")", Long.class));
+    }
+
+    /**
+     * Borra las solicitudes importadas, con su detalle, historial y avisos, para volver a importar la lista al día (la
+     * importación se salta los números que ya están). Las creadas en Nexus no se tocan; los equipos y sus asignaciones
+     * se quedan, solo sin la solicitud de la que salieron. No se puede deshacer.
+     */
+    @Transactional
+    public Importadas borrarImportadas() {
+        Importadas antes = importadas();
+        List<String> codigos = bd.queryForList("SELECT numero FROM solicitudes WHERE id IN (" + IMPORTADAS + ")", Long.class).stream()
+                .map(OpcionesSolicitud::codigo).toList();
+        for (String codigo : codigos) {
+            bd.update("DELETE FROM notifications WHERE type = ? AND CAST(data AS json)->>'codigo' = ?", SolicitudAvisos.CLASE_V1, codigo);
+        }
+        bd.update("DELETE FROM solicitudes WHERE id IN (" + IMPORTADAS + ")");
+
+        return antes;
+    }
+
     @Transactional
     public Resultado importar(InputStream csv, Actor actor) throws IOException {
         var filas = ListasMicrosoft.leerCsv(csv, "solicitudes", "Descripción");

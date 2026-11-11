@@ -54,6 +54,20 @@ public class SolicitudController {
         return importacion.importar(archivo.getInputStream(), Actor.de(autenticacion));
     }
 
+    /** Cuántas solicitudes vinieron de la lista de Microsoft (para borrarlas y volver a importar) */
+    @GetMapping("/importadas")
+    @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
+    public ImportacionSolicitudes.Importadas importadas() {
+        return importacion.importadas();
+    }
+
+    /** Borra las importadas de la lista de Microsoft (las creadas en Nexus se quedan); responde cuántas eran */
+    @PostMapping("/importadas/borrar")
+    @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
+    public ImportacionSolicitudes.Importadas borrarImportadas() {
+        return importacion.borrarImportadas();
+    }
+
     /** TI envía una solicitud que requiere atención a los aprobadores del área elegida. */
     @PostMapping("/{id}/redirigir")
     public Detalle redirigir(@PathVariable long id, @RequestBody(required = false) Redireccion redireccion, Authentication autenticacion) {
