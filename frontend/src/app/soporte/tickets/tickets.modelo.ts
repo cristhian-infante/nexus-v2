@@ -3,7 +3,8 @@
 export type EstadoTicket = 'nuevo' | 'en_progreso' | 'esperando_usuario' | 'resuelto' | 'cerrado';
 export type PrioridadTicket = 'baja' | 'media' | 'alta' | 'critica';
 export type GrupoTicket = 'soporte' | 'apps';
-export type EstadoPlazo = 'a_tiempo' | 'por_vencer' | 'vencida' | 'pausada' | 'cumplida' | 'incumplida' | 'sin_plazo';
+export type EstadoPlazo =
+  'a_tiempo' | 'por_vencer' | 'vencida' | 'pausada' | 'cumplida' | 'incumplida' | 'sin_plazo';
 
 export interface SlaResolucion {
   estado: EstadoPlazo;
@@ -54,7 +55,13 @@ export interface Contadores {
 }
 
 export interface Bandeja {
-  tickets: { datos: TicketResumen[]; pagina: number; porPagina: number; total: number; ultimaPagina: number };
+  tickets: {
+    datos: TicketResumen[];
+    pagina: number;
+    porPagina: number;
+    total: number;
+    ultimaPagina: number;
+  };
   esTi: boolean;
   puedeRepartir: boolean;
   puedeCrear: boolean;
@@ -228,8 +235,17 @@ export const PRIORIDADES: { valor: PrioridadTicket; etiqueta: string }[] = [
 ];
 
 export const GRUPOS: { valor: GrupoTicket; etiqueta: string; descripcion: string }[] = [
-  { valor: 'soporte', etiqueta: 'Soporte técnico', descripcion: 'Equipos, impresoras, red, correo y accesos' },
-  { valor: 'apps', etiqueta: 'SIGA y aplicaciones', descripcion: 'El ERP SIGA y las apps web o móviles' },
+  {
+    valor: 'soporte',
+    etiqueta: 'Soporte técnico',
+    descripcion:
+      'Tu laptop, PC, celular, impresora, internet, correo o algún programa no funciona bien',
+  },
+  {
+    valor: 'apps',
+    etiqueta: 'SIGA y aplicaciones',
+    descripcion: 'Un error en el SIGA o en una aplicación propia de la empresa (web o móvil)',
+  },
 ];
 
 export const ACTUALIZACIONES_SIGA = [
@@ -238,20 +254,31 @@ export const ACTUALIZACIONES_SIGA = [
 ];
 
 export const CLASES_ESTADO: Record<EstadoTicket, { insignia: string; punto: string }> = {
-  nuevo: { insignia: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300', punto: 'bg-sky-500' },
+  nuevo: {
+    insignia:
+      'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300',
+    punto: 'bg-sky-500',
+  },
   en_progreso: {
-    insignia: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
+    insignia:
+      'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
     punto: 'bg-indigo-500',
   },
   esperando_usuario: {
-    insignia: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
+    insignia:
+      'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
     punto: 'bg-amber-500',
   },
   resuelto: {
-    insignia: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
+    insignia:
+      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
     punto: 'bg-emerald-500',
   },
-  cerrado: { insignia: 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400', punto: 'bg-slate-400' },
+  cerrado: {
+    insignia:
+      'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400',
+    punto: 'bg-slate-400',
+  },
 };
 
 export const CLASES_PRIORIDAD: Record<PrioridadTicket, { texto: string; icono: string }> = {
@@ -311,14 +338,26 @@ export function restante(sla: SlaResolucion, ahora = Date.now()): number {
 }
 
 /** Texto del plazo de resolución en una línea ("Vence en 2 h", "Vencido hace 1 día", "En pausa"...) */
-export function textoPlazo(sla: SlaResolucion, ahora = Date.now()): { texto: string; clase: string } | null {
+export function textoPlazo(
+  sla: SlaResolucion,
+  ahora = Date.now(),
+): { texto: string; clase: string } | null {
   switch (sla.estado) {
     case 'a_tiempo':
-      return { texto: `Vence en ${duracion(restante(sla, ahora))}`, clase: 'text-muted-foreground' };
+      return {
+        texto: `Vence en ${duracion(restante(sla, ahora))}`,
+        clase: 'text-muted-foreground',
+      };
     case 'por_vencer':
-      return { texto: `Vence en ${duracion(restante(sla, ahora))}`, clase: 'font-medium text-amber-600 dark:text-amber-400' };
+      return {
+        texto: `Vence en ${duracion(restante(sla, ahora))}`,
+        clase: 'font-medium text-amber-600 dark:text-amber-400',
+      };
     case 'vencida':
-      return { texto: `Vencido hace ${duracion(restante(sla, ahora))}`, clase: 'font-medium text-red-600 dark:text-red-400' };
+      return {
+        texto: `Vencido hace ${duracion(restante(sla, ahora))}`,
+        clase: 'font-medium text-red-600 dark:text-red-400',
+      };
     case 'pausada':
       return { texto: 'En pausa', clase: 'text-slate-500' };
     case 'cumplida':
@@ -373,7 +412,9 @@ export function haceCuanto(iso: string, ahora = Date.now()): string {
 }
 
 export function tamanoLegible(bytes: number): string {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** Texto de un evento del historial, como en la conversación de v1 */
@@ -393,7 +434,9 @@ export function textoEvento(h: Historial): string {
       if (h.valorNuevo === h.usuario) {
         return h.valorAnterior ? `tomó el ticket (lo tenía ${h.valorAnterior})` : 'tomó el ticket';
       }
-      return h.valorAnterior ? `reasignó el ticket de ${h.valorAnterior} a ${h.valorNuevo}` : `asignó el ticket a ${h.valorNuevo}`;
+      return h.valorAnterior
+        ? `reasignó el ticket de ${h.valorAnterior} a ${h.valorNuevo}`
+        : `asignó el ticket a ${h.valorNuevo}`;
     case 'recordatorio':
       return 'pidió confirmar la solución';
     case 'equipo':
@@ -410,12 +453,22 @@ export function iniciales(nombre: string | null | undefined): string {
   if (!nombre) {
     return '?';
   }
-  const partes = nombre.replace(/\s*\(.*\)\s*$/, '').trim().split(/\s+/);
+  const partes = nombre
+    .replace(/\s*\(.*\)\s*$/, '')
+    .trim()
+    .split(/\s+/);
 
-  return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+  return (
+    (partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')
+  ).toUpperCase();
 }
 
-const EXTENSION_DE_IMAGEN: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+const EXTENSION_DE_IMAGEN: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+};
 
 /**
  * Las imágenes pegadas (Ctrl+V de una captura) como archivos para adjuntar. El navegador las llama
@@ -423,8 +476,16 @@ const EXTENSION_DE_IMAGEN: Record<string, string> = { 'image/png': 'png', 'image
  * vacío (y el texto se pega normal). Si también viene texto (celdas de Excel, párrafos de Word, que
  * traen además una imagen de lo copiado) se pega el texto y no se adjunta nada.
  */
-export function imagenesPegadas(portapapeles: Pick<DataTransfer, 'items'> | null, ahora = new Date()): File[] {
-  if (!portapapeles || Array.from(portapapeles.items).some((item) => item.kind === 'string' && item.type === 'text/plain')) {
+export function imagenesPegadas(
+  portapapeles: Pick<DataTransfer, 'items'> | null,
+  ahora = new Date(),
+): File[] {
+  if (
+    !portapapeles ||
+    Array.from(portapapeles.items).some(
+      (item) => item.kind === 'string' && item.type === 'text/plain',
+    )
+  ) {
     return [];
   }
   const dos = (n: number) => String(n).padStart(2, '0');
@@ -449,7 +510,9 @@ export function revisarArchivos(archivos: File[], limites: LimitesAdjuntos): str
     return `Puedes adjuntar hasta ${limites.maxArchivos} archivos.`;
   }
   for (const archivo of archivos) {
-    const extension = archivo.name.includes('.') ? archivo.name.split('.').pop()!.toLowerCase() : '';
+    const extension = archivo.name.includes('.')
+      ? archivo.name.split('.').pop()!.toLowerCase()
+      : '';
     if (!limites.extensiones.includes(extension)) {
       return `${archivo.name}: solo se aceptan imágenes, PDF, Word, Excel o texto.`;
     }
@@ -473,5 +536,8 @@ export function parteJson(valor: unknown): Blob {
 
 /** Primer error de una respuesta 422 para los adjuntos (adjuntos o adjuntos.N) */
 export function errorDeAdjuntos(errores: Record<string, string>): string | undefined {
-  return errores['adjuntos'] ?? Object.entries(errores).find(([campo]) => campo.startsWith('adjuntos.'))?.[1];
+  return (
+    errores['adjuntos'] ??
+    Object.entries(errores).find(([campo]) => campo.startsWith('adjuntos.'))?.[1]
+  );
 }

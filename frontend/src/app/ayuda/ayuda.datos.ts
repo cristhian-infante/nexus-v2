@@ -177,10 +177,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/garantias',
         pasos: [
           'En la ficha del equipo pulsa "Enviar a garantía" (o en la lista, menú ⋯ › "Enviar a garantía"). El proveedor viene de la compra y te dice si la garantía está vigente.',
-          'Escribe el N° de caso del proveedor y la falla. El equipo pasa a "En reparación" y sigue asignado a su persona; no se puede abrir otro caso ni cambiar su estado a mano hasta que vuelva.',
-          'Cuando salga hacia el proveedor, en la pestaña Soporte pulsa "Ya se envió al proveedor": desde esa fecha se cuentan los días fuera.',
-          'Cuando vuelva, pulsa "El proveedor lo devolvió" y elige: Reparado (vuelve a asignado o disponible), Reemplazado (escribe la serie del nuevo: se registra, el anterior se devuelve con su acta y pasa a inactivo, y te lleva a asignar el nuevo a la misma persona) o Rechazado (queda inoperativo).',
-          'En Inventario › Garantías en curso ves los equipos que siguen con proveedores; los de más de 15 días salen en rojo.',
+          'Escribe el N° de caso del proveedor y la falla. El usuario sigue usando el equipo (sigue asignado); no se puede abrir otro caso ni cambiar su estado a mano hasta cerrarlo.',
+          'Si el técnico del proveedor viene y lo atiende ahí mismo, en la pestaña Soporte pulsa "Su técnico lo atendió aquí" e indica qué hizo: el equipo nunca deja de estar en uso.',
+          'Si el proveedor se lo lleva, pulsa "Se lo llevó el proveedor": pasa a "En reparación" (sigue asignado) y desde esa fecha se cuentan los días fuera. Cuando vuelva, pulsa "El proveedor lo devolvió".',
+          'Al cerrar eliges: Reparado, Reemplazado (escribe la serie del nuevo: se registra, el anterior se devuelve con su acta y pasa a inactivo, y te lleva a asignar el nuevo a la misma persona) o Rechazado (si se lo habían llevado, queda inoperativo).',
+          'En Inventario › Garantías en curso ves los casos abiertos: los que esperan al técnico y los que se llevó el proveedor; los de más de 15 días salen en rojo.',
         ],
       },
       {

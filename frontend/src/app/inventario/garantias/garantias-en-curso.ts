@@ -15,8 +15,9 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Garantías en curso</h1>
         <p class="text-sm text-muted-foreground">
-          Equipos que están con el proveedor por garantía. Los que pasan de 15 días sin volver se
-          marcan en rojo. El caso se gestiona en la pestaña Soporte de cada equipo.
+          Casos de garantía abiertos: equipos que esperan al técnico del proveedor (siguen en uso) o
+          que el proveedor se llevó. Los que pasan de 15 días se marcan en rojo. El caso se gestiona en
+          la pestaña Soporte de cada equipo.
         </p>
       </div>
 
@@ -26,7 +27,7 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
             class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
           >
             {{ demorados() }} {{ demorados() === 1 ? 'equipo lleva' : 'equipos llevan' }} más de 15
-            días con el proveedor: conviene llamarlo.
+            días con el proveedor: conviene llamar al proveedor.
           </p>
         }
         <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -38,7 +39,7 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
                   <th hlmTh class="hidden md:table-cell">Asignado a</th>
                   <th hlmTh>Proveedor / caso</th>
                   <th hlmTh>Estado</th>
-                  <th hlmTh class="text-right">Días fuera</th>
+                  <th hlmTh class="text-right">Días</th>
                 </tr>
               </thead>
               <tbody hlmTBody>

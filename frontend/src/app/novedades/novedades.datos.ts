@@ -149,6 +149,21 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.8',
+        texto:
+          'Garantía en sitio: al abrir un caso el usuario sigue usando el equipo. Si el técnico del proveedor lo atiende ahí, se cierra con "Su técnico lo atendió aquí"; si se lo lleva, "Se lo llevó el proveedor" lo pasa a en reparación y empieza a contar los días fuera.',
+        icono: 'lucideShieldCheck',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/garantias',
+      },
+      {
+        desde: '2.8.8',
+        texto:
+          'Al reportar un ticket, los tipos y las categorías explican mejor qué va en cada una (por ejemplo, Red: sin internet, WiFi o VPN). Los accesos nuevos al SIGA se piden por Solicitudes.',
+        icono: 'lucideHeadset',
+        enlace: '/soporte/tickets/nuevo',
+      },
+      {
         desde: '2.8.6',
         texto:
           'Si subiste una lista de solicitudes desactualizada, en Carga inicial › Solicitudes puedes borrar solo las importadas y volver a importar la lista al día. Las creadas en Nexus, los equipos y sus asignaciones no se tocan.',

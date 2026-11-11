@@ -28,11 +28,13 @@ import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
  * Casos de garantía: el equipo que TI no pudo solucionar va al proveedor.
  *
  * <pre>
- *   Abrir ──► REPORTADO ──► ENVIADO (con el proveedor) ──► CERRADO con su resultado
- *   mientras está abierto: el equipo queda "En reparación" y sigue asignado a su persona
+ *   Abrir ──► REPORTADO ──┬──► ENVIADO (se lo llevó el proveedor) ──► CERRADO con su resultado
+ *                         └──────────────────────────────────────────► CERRADO (su técnico lo atendió en sitio)
+ *   REPORTADO: el usuario sigue usando el equipo (no cambia de estado) hasta que el proveedor lo atienda o se lo lleve
+ *   ENVIADO:   el equipo queda "En reparación" (sigue asignado a su persona) y se cuentan los días fuera
  *
- *   REPARADO     → vuelve a Asignado (si tiene asignación) o a Disponible
- *   RECHAZADO    → Inoperativo (no lo cubrió la garantía): TI decide si lo da de baja
+ *   REPARADO     → si salió, vuelve a Asignado (si tiene asignación) o a Disponible; si se atendió en sitio, sigue igual
+ *   RECHAZADO    → si salió, Inoperativo (no lo cubrió la garantía); si se atendió en sitio, sigue igual y TI decide
  *   REEMPLAZADO  → se registra el equipo nuevo (mismos datos, su número de serie, la siguiente etiqueta);
  *                  el anterior se devuelve (acta de devolución; sus líneas se quedan con la persona) y pasa
  *                  a Inactivo. El nuevo queda disponible para asignarlo a la misma persona con su acta.
@@ -126,7 +128,7 @@ public class Garantias {
 
     // ── Acciones ────────────────────────────────────────────────────────────────
 
-    /** Abre el caso y deja el equipo "En reparación" (sigue asignado a su persona). */
+    /** Abre el caso: el usuario sigue usando el equipo hasta que el proveedor lo atienda o se lo lleve. */
     @Transactional
     public Caso abrir(String etiqueta, DatosApertura datos) {
         long equipoId = equipoId(etiqueta);
@@ -155,12 +157,11 @@ public class Garantias {
                 INSERT INTO garantias (equipo_id, proveedor, contacto, numero_caso, falla, fecha_reporte, estado_anterior, abierto_por, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """, Long.class, equipoId, proveedor, contacto, numeroCaso, falla, fechaReporte, estado, UsuarioActual.id(), ahora, ahora);
-        estados.cambiar(equipoId, "EN_REPARACION", "Garantía con " + proveedor + (numeroCaso == null ? "" : ", caso " + numeroCaso));
 
         return caso(id);
     }
 
-    /** El equipo ya está con el proveedor */
+    /** El proveedor se llevó el equipo: queda "En reparación" (sigue asignado) y desde aquí se cuentan los días fuera */
     @Transactional
     public Caso enviar(long id, DatosEnvio datos) {
         var caso = abierto(id);
@@ -177,10 +178,16 @@ public class Garantias {
         String numeroCaso = opcional(datos.numeroCaso(), "numeroCaso", 100, errores);
         lanzarSiHay(errores);
 
+        long equipoId = bd.queryForObject("SELECT equipo_id FROM garantias WHERE id = ?", Long.class, id);
+        // El estado con el que se fue: al volver reparado regresa a él
+        String estado = bd.queryForObject("SELECT estado FROM equipos WHERE id = ? FOR UPDATE", String.class, equipoId);
+        String numeroDelCaso = numeroCaso != null ? numeroCaso : caso.numeroCaso();
         bd.update("""
-                UPDATE garantias SET etapa = 'ENVIADO', fecha_envio = ?, numero_caso = COALESCE(?, numero_caso), updated_at = date_trunc('second', now())
+                UPDATE garantias SET etapa = 'ENVIADO', fecha_envio = ?, numero_caso = COALESCE(?, numero_caso), estado_anterior = ?,
+                       updated_at = date_trunc('second', now())
                  WHERE id = ?
-                """, fechaEnvio, numeroCaso, id);
+                """, fechaEnvio, numeroCaso, estado, id);
+        estados.cambiar(equipoId, "EN_REPARACION", "Garantía con " + caso.proveedor() + (numeroDelCaso == null ? "" : ", caso " + numeroDelCaso));
 
         return caso(id);
     }
@@ -209,6 +216,7 @@ public class Garantias {
         var fila = bd.queryForMap("SELECT equipo_id, estado_anterior FROM garantias WHERE id = ?", id);
         long equipoId = ((Number) fila.get("equipo_id")).longValue();
         String estadoAnterior = (String) fila.get("estado_anterior");
+        boolean enviado = "ENVIADO".equals(caso.etapa());
         Object[] asignacion = Filas.primeraONula(bd.query("""
                 SELECT a.id, a.persona_id, COALESCE(NULLIF(p.numero_documento, ''), TRIM(CONCAT(p.nombres, ' ', p.apellidos))) AS busqueda
                   FROM asignaciones a JOIN personas p ON p.id = a.persona_id
@@ -220,9 +228,18 @@ public class Garantias {
         String equipoNuevo = null;
 
         switch (resultado) {
-            case "REPARADO" -> estados.cambiar(equipoId, asignacion != null ? "ASIGNADO"
-                    : Set.of("DISPONIBLE", "RESERVADO").contains(estadoAnterior) ? estadoAnterior : "DISPONIBLE", "Reparado por " + referencia);
-            case "RECHAZADO" -> estados.cambiar(equipoId, "INOPERATIVO", "Rechazado por " + referencia);
+            // Atendido en sitio (nunca salió): el equipo sigue como estaba
+            case "REPARADO" -> {
+                if (enviado) {
+                    estados.cambiar(equipoId, asignacion != null ? "ASIGNADO"
+                            : Set.of("DISPONIBLE", "RESERVADO").contains(estadoAnterior) ? estadoAnterior : "DISPONIBLE", "Reparado por " + referencia);
+                }
+            }
+            case "RECHAZADO" -> {
+                if (enviado) {
+                    estados.cambiar(equipoId, "INOPERATIVO", "Rechazado por " + referencia);
+                }
+            }
             default -> {
                 var nuevo = equipos.crearReemplazo(equipoId, datos.numeroSerieNuevo());
                 reemplazoId = nuevo.getId();

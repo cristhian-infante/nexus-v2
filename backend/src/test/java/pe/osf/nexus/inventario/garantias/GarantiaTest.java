@@ -68,10 +68,9 @@ class GarantiaTest extends PruebaIntegracion {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.etapa").value("REPORTADO"))
                 .andExpect(jsonPath("$.persona").value("Ana Ruiz"));
-        assertThat(estado(laptop)).isEqualTo("EN_REPARACION");
+        // Mientras el proveedor no lo atienda ni se lo lleve, el usuario lo sigue usando
+        assertThat(estado(laptop)).isEqualTo("ASIGNADO");
         assertThat(bd.queryForObject("SELECT fecha_devolucion IS NULL FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
-        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ? ORDER BY id DESC LIMIT 1", String.class, laptop))
-                .isEqualTo("Garantía con Proveedor A, caso CASO-1");
         pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO)
                 .andExpect(jsonPath("$.errors.general[0]").value("Este equipo ya tiene un caso de garantía abierto."));
         // La ficha y la lista lo saben (no ofrecen abrir otro) y el estado no se cambia a mano mientras dure el caso
@@ -84,12 +83,29 @@ class GarantiaTest extends PruebaIntegracion {
 
         long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
         pedir("/api/inventario/garantias/" + caso + "/enviar", "{}").andExpect(jsonPath("$.etapa").value("ENVIADO"));
+        // Se lo llevó el proveedor: en reparación y sigue asignado
+        assertThat(estado(laptop)).isEqualTo("EN_REPARACION");
+        assertThat(bd.queryForObject("SELECT fecha_devolucion IS NULL FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
+        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ? ORDER BY id DESC LIMIT 1", String.class, laptop))
+                .isEqualTo("Garantía con Proveedor A, caso CASO-1");
         bd.update("UPDATE garantias SET fecha_envio = current_date - 20 WHERE id = ?", caso);
         mvc.perform(get("/api/inventario/garantias").header("Authorization", ti))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].etiqueta").value("OSFLAP0001"))
                 .andExpect(jsonPath("$[0].diasFuera").value(20))
                 .andExpect(jsonPath("$[0].demorado").value(true));
+    }
+
+    @Test
+    void atendidoEnSitioElEquipoNuncaDejaDeEstarAsignado() throws Exception {
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REPARADO\",\"fechaDevolucion\":\"2026-11-03\",\"detalle\":\"El técnico cambió el teclado\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.etapa").value("CERRADO"))
+                .andExpect(jsonPath("$.caso.fechaEnvio").doesNotExist());
+        assertThat(estado(laptop)).isEqualTo("ASIGNADO");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipo_estado_historial WHERE equipo_id = ?", Integer.class, laptop)).isZero();
     }
 
     @Test

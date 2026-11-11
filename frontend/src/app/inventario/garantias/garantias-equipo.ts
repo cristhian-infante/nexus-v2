@@ -77,8 +77,8 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                 >
                 <span class="text-xs text-muted-foreground">
                   reportado el {{ c.fechaReporte | date: 'd MMM yyyy' }} · {{ c.diasFuera }}
-                  {{ c.diasFuera === 1 ? 'día' : 'días'
-                  }}{{ c.etapa === 'CERRADO' ? ' fuera' : ' hasta hoy' }}
+                  {{ c.diasFuera === 1 ? 'día' : 'días' }}
+                  {{ c.etapa === 'ENVIADO' ? 'con el proveedor' : c.etapa === 'REPORTADO' ? 'esperando al proveedor' : c.fechaEnvio ? 'fuera' : 'hasta que lo atendieron' }}
                 </span>
               </div>
               @if (c.etapa !== 'CERRADO') {
@@ -96,11 +96,9 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                         : 'bg-muted text-muted-foreground'
                     "
                   >
-                    Enviado al proveedor{{
-                      c.fechaEnvio ? ' · ' + (c.fechaEnvio | date: 'd MMM') : ''
-                    }}
+                    {{ c.etapa === 'ENVIADO' ? 'Se lo llevó el proveedor · ' + (c.fechaEnvio | date: 'd MMM') : 'En uso hasta que lo atiendan' }}
                   </li>
-                  <li class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Devuelto</li>
+                  <li class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Atendido</li>
                 </ol>
               }
               <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -149,25 +147,29 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                       hlmBtn
                       size="sm"
                       variant="outline"
-                      hlmTooltip="Anota que el equipo ya salió hacia el proveedor: desde esa fecha se cuentan los días fuera"
+                      hlmTooltip="El proveedor se llevó el equipo: pasa a En reparación (sigue asignado) y desde esa fecha se cuentan los días fuera"
                       (click)="abrirDialogo('enviar', c)"
                     >
-                      <ng-icon name="lucideTruck" />Ya se envió al proveedor
+                      <ng-icon name="lucideTruck" />Se lo llevó el proveedor
                     </button>
                   }
                   <button
                     hlmBtn
                     size="sm"
-                    hlmTooltip="El equipo volvió: indica si lo repararon, lo reemplazaron por uno nuevo o rechazaron la garantía"
+                    [hlmTooltip]="
+                      c.etapa === 'REPORTADO'
+                        ? 'Su técnico vino y lo atendió aquí: indica si lo reparó, lo reemplazó por uno nuevo o rechazó la garantía'
+                        : 'El equipo volvió: indica si lo repararon, lo reemplazaron por uno nuevo o rechazaron la garantía'
+                    "
                     (click)="abrirDialogo('cerrar', c)"
                   >
-                    <ng-icon name="lucidePackageCheck" />El proveedor lo devolvió
+                    <ng-icon name="lucidePackageCheck" />{{ c.etapa === 'REPORTADO' ? 'Su técnico lo atendió aquí' : 'El proveedor lo devolvió' }}
                   </button>
                 </div>
                 <p class="mt-2 text-xs text-muted-foreground">
                   {{
                     c.etapa === 'REPORTADO'
-                      ? 'Siguiente paso: cuando el equipo salga hacia el proveedor, pulsa "Ya se envió al proveedor".'
+                      ? 'El usuario sigue usando el equipo. Si el técnico del proveedor viene y lo atiende, pulsa "Su técnico lo atendió aquí"; si se lo lleva, pulsa "Se lo llevó el proveedor".'
                       : 'Siguiente paso: cuando el proveedor lo devuelva, pulsa "El proveedor lo devolvió" e indica qué hizo.'
                   }}
                 </p>
@@ -189,8 +191,8 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
               <hlm-dialog-header>
                 <h3 hlmDialogTitle>Enviar a garantía</h3>
                 <p hlmDialogDescription>
-                  El equipo pasa a "En reparación" y sigue asignado a su persona hasta que vuelva
-                  del proveedor.
+                  El usuario sigue usando el equipo hasta que el técnico del proveedor lo atienda. Si el
+                  proveedor se lo lleva, lo indicas después y recién pasa a "En reparación".
                 </p>
               </hlm-dialog-header>
               @if (propuesta(); as p) {
@@ -303,9 +305,10 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
           @case ('enviar') {
             <form class="space-y-4" (ngSubmit)="enviar()">
               <hlm-dialog-header>
-                <h3 hlmDialogTitle>El equipo ya se envió al proveedor</h3>
+                <h3 hlmDialogTitle>El proveedor se llevó el equipo</h3>
                 <p hlmDialogDescription>
-                  Desde esta fecha se cuentan los días que el equipo está fuera.
+                  Pasa a "En reparación" (sigue asignado a su persona) y desde esta fecha se cuentan los días
+                  que está fuera.
                 </p>
               </hlm-dialog-header>
               <div class="grid gap-4 sm:grid-cols-2">
@@ -349,7 +352,7 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
           @case ('cerrar') {
             <form class="space-y-4" (ngSubmit)="cerrar()">
               <hlm-dialog-header>
-                <h3 hlmDialogTitle>El proveedor devolvió el equipo</h3>
+                <h3 hlmDialogTitle>{{ casoActual()?.etapa === 'REPORTADO' ? 'El técnico del proveedor lo atendió' : 'El proveedor devolvió el equipo' }}</h3>
                 <p hlmDialogDescription>¿Qué hizo el proveedor con el equipo?</p>
               </hlm-dialog-header>
               <div class="grid gap-2">

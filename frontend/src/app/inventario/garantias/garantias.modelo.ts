@@ -40,7 +40,7 @@ export interface CierreGarantia {
 }
 
 export const ETAPAS: Record<CasoGarantia['etapa'], string> = {
-  REPORTADO: 'Reportado',
+  REPORTADO: 'Esperando al proveedor',
   ENVIADO: 'Con el proveedor',
   CERRADO: 'Cerrado',
 };
@@ -53,7 +53,7 @@ export const RESULTADOS: {
   {
     valor: 'REPARADO',
     titulo: 'Reparado',
-    ayuda: 'Vuelve a su estado: asignado a su persona o disponible.',
+    ayuda: 'Sigue en uso; si se lo llevaron, vuelve a asignado o disponible.',
   },
   {
     valor: 'REEMPLAZADO',
@@ -63,7 +63,7 @@ export const RESULTADOS: {
   {
     valor: 'RECHAZADO',
     titulo: 'Rechazado',
-    ayuda: 'No lo cubrió la garantía: queda inoperativo.',
+    ayuda: 'No lo cubrió la garantía; si se lo llevaron, vuelve inoperativo.',
   },
 ];
 
