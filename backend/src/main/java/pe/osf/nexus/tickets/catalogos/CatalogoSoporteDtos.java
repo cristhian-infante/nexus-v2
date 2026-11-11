@@ -24,10 +24,14 @@ public final class CatalogoSoporteDtos {
                             boolean estado, long ticketsCount) {
     }
 
-    public record Modulo(long id, String nombre, boolean estado, long ticketsCount) {
+    /** Técnico que recibe los tickets de una aplicación o de un módulo de SIGA */
+    public record Responsable(long id, String nombre) {
     }
 
-    public record Aplicacion(long id, String nombre, String descripcion, String plataforma, Long responsableId, String responsable,
+    public record Modulo(long id, String nombre, boolean estado, long ticketsCount, List<Responsable> responsables) {
+    }
+
+    public record Aplicacion(long id, String nombre, String descripcion, String plataforma, List<Responsable> responsables,
                              int orden, boolean estado, long ticketsCount) {
     }
 
@@ -90,7 +94,9 @@ public final class CatalogoSoporteDtos {
             @NotBlank(message = "Escribe el nombre del módulo.")
             @Size(max = 100, message = "El nombre no debe ser mayor que 100 caracteres.")
             String nombre,
-            Boolean estado) {
+            Boolean estado,
+            /* Técnicos que reciben sus tickets; vacío o null: se reparte como los demás */
+            List<Long> responsables) {
     }
 
     public record DatosAplicacion(
@@ -102,7 +108,8 @@ public final class CatalogoSoporteDtos {
             @NotBlank(message = "Elige la plataforma.")
             @Pattern(regexp = "web|movil|ambas", message = "La plataforma seleccionada no es válida.")
             String plataforma,
-            Long responsableId,
+            /* Técnicos que reciben sus tickets; vacío o null: se reparte como los demás */
+            List<Long> responsables,
             @NotNull(message = "Indica el orden.")
             @Min(value = 0, message = "El orden debe ser al menos 0.")
             @Max(value = 999, message = "El orden no debe ser mayor que 999.")

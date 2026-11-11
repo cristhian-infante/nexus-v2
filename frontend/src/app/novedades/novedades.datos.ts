@@ -132,6 +132,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.5',
+        texto:
+          'Los módulos de SIGA tienen responsables, igual que las aplicaciones, y ambos pueden tener uno o más. Su ticket le llega al responsable disponible con menos tickets en atención; sin responsables, se reparte por zona y categoría como siempre.',
+        icono: 'lucideHeadset',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/soporte/catalogos',
+      },
+      {
         desde: '2.8.4',
         texto:
           'Las solicitudes las aprueba tu gerente según RR.HH. (el de tu ficha de Planillas) y tu área también sale de RR.HH.; al enviar se consultan tus datos de hoy. En SIGA, las empresas se ven con su razón social y un módulo ya elegido no se puede repetir.',

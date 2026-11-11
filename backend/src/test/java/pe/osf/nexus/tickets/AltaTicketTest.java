@@ -187,22 +187,52 @@ class AltaTicketTest extends BaseTickets {
     }
 
     @Test
-    void asignaAlResponsableDeLaAplicacionSiSigueActivo() throws Exception {
-        long app = bd.queryForObject("INSERT INTO aplicaciones_internas (nombre, responsable_id) VALUES ('Portal', ?) RETURNING id", Long.class, id(tecnico2));
+    void asignaAlResponsableDeLaAplicacionConMenosTicketsYSoloSiPuedeAtender() throws Exception {
+        long app = bd.queryForObject("INSERT INTO aplicaciones_internas (nombre) VALUES ('Portal') RETURNING id", Long.class);
+        bd.update("INSERT INTO aplicacion_responsables (aplicacion_interna_id, user_id) VALUES (?, ?), (?, ?)", app, id(tecnico1), app, id(tecnico2));
         String json = "{\"categoriaId\":%d,\"titulo\":\"Portal caído\",\"descripcion\":\"El portal no carga desde hoy.\",\"aplicacionInternaId\":%d}";
 
+        // Empate en carga: el de menor id; luego el que tiene menos tickets en atención
         crear(reportante, json.formatted(apps, app)).andExpect(status().isCreated());
         long ticket = bd.queryForObject("SELECT MAX(id) FROM tickets", Long.class);
-        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets WHERE id = ?", Long.class, ticket)).isEqualTo(id(tecnico2));
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets WHERE id = ?", Long.class, ticket)).isEqualTo(id(tecnico1));
         assertThat(bd.queryForObject("SELECT usuario_id FROM ticket_historial WHERE ticket_id = ? AND campo = 'asignado'", Long.class, ticket)).isNull();
-        assertThat(avisos(tecnico2, "asignado")).isEqualTo(1);
+        assertThat(avisos(tecnico1, "asignado")).isEqualTo(1);
         assertThat(avisos(reportante, "creado")).isEqualTo(1);
+        crear(reportante, json.formatted(apps, app)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(id(tecnico2));
 
-        // Responsable desactivado: no se le asigna (v1 sí lo hacía) y queda para quien reparte
-        bd.update("UPDATE users SET estado = false WHERE id = ?", id(tecnico2));
+        // No disponible (vacaciones): no se le asigna aunque tenga menos carga
+        bd.update("UPDATE tickets SET estado = 'resuelto' WHERE asignado_id = ?", id(tecnico2));
+        bd.update("INSERT INTO perfiles_tecnico (user_id, disponible) VALUES (?, false)", id(tecnico2));
+        crear(reportante, json.formatted(apps, app)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(id(tecnico1));
+
+        // Ningún responsable puede atender (uno desactivado, el otro no disponible): queda para quien reparte
+        bd.update("UPDATE users SET estado = false WHERE id = ?", id(tecnico1));
         crear(reportante, json.formatted(apps, app)).andExpect(status().isCreated());
         assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isNull();
         assertThat(avisos(jefe, "sin_asignar")).isEqualTo(1);
+    }
+
+    @Test
+    void unTicketDeSigaVaAlResponsableDelModuloSinMirarZonaNiCategoria() throws Exception {
+        bd.update("INSERT INTO modulo_siga_responsables (modulo_siga_id, user_id) VALUES (?, ?)", moduloLogistica, id(tecnico2));
+        // tecnico1 atiende SIGA en todas las zonas, pero el módulo tiene responsable
+        perfil(tecnico1, new long[] {siga});
+        String json = "{\"categoriaId\":%d,\"titulo\":\"Error en guía\",\"descripcion\":\"No genera la guía de remisión.\",\"moduloSigaId\":%d}";
+
+        crear(reportante, json.formatted(siga, moduloLogistica)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(id(tecnico2));
+
+        // Quien reporta no se asigna su propio ticket: pasa al reparto por categoría
+        crear(tecnico2, json.formatted(siga, moduloLogistica)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(id(tecnico1));
+
+        // Un módulo sin responsables se reparte como siempre
+        long moduloVentas = bd.queryForObject("INSERT INTO modulos_siga (nombre) VALUES ('Ventas') RETURNING id", Long.class);
+        crear(reportante, json.formatted(siga, moduloVentas)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT asignado_id FROM tickets ORDER BY id DESC LIMIT 1", Long.class)).isEqualTo(id(tecnico1));
     }
 
     @Test

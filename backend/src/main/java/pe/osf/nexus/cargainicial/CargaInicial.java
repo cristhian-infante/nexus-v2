@@ -589,11 +589,21 @@ public class CargaInicial {
                 Integer orden = entero("orden");
                 String nombre = obligatorio("nombre", 100);
 
-                return existenteOInsertar(porNombre("aplicaciones_internas", nombre), () -> insertar("""
-                        INSERT INTO aplicaciones_internas (nombre, descripcion, plataforma, responsable_id, orden, estado, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, nombre, texto("descripcion", 200), lista("plataforma", PLATAFORMAS, "web"), usuarioPorCorreo("responsable_correo"),
-                        orden == null ? 0 : orden, siNo("estado", true)));
+                return existenteOInsertar(porNombre("aplicaciones_internas", nombre), () -> {
+                    List<Long> responsables = usuariosPorCorreos("responsable_correo");
+                    Long id = insertar("""
+                            INSERT INTO aplicaciones_internas (nombre, descripcion, plataforma, orden, estado, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                            """, nombre, texto("descripcion", 200), lista("plataforma", PLATAFORMAS, "web"), orden == null ? 0 : orden,
+                            siNo("estado", true));
+                    if (id != null) {
+                        for (Long responsable : responsables) {
+                            bd.update("INSERT INTO aplicacion_responsables (aplicacion_interna_id, user_id) VALUES (?, ?)", id, responsable);
+                        }
+                    }
+
+                    return id;
+                });
             });
 
             // Líneas móviles: operadores, sus planes y contratos, las líneas y quién las tuvo
@@ -1472,6 +1482,33 @@ public class CargaInicial {
             }
 
             return id;
+        }
+
+        /** Varios correos separados por coma, punto y coma o espacio; sin repetir y solo los que tienen usuario. */
+        private List<Long> usuariosPorCorreos(String columna) {
+            String valor = texto(columna, 1000);
+            var ids = new java.util.LinkedHashSet<Long>();
+            if (valor == null) {
+                return List.of();
+            }
+            for (String correo : valor.trim().split("[,;\\s]+")) {
+                if (correo.isEmpty()) {
+                    continue;
+                }
+                if (!CORREO.matcher(correo).matches()) {
+                    problema(columna, "\"" + correo + "\" no es un correo válido.");
+                    continue;
+                }
+                Long id = bd.queryForList("SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL", Long.class,
+                        correo.toLowerCase(Locale.ROOT)).stream().findFirst().orElse(null);
+                if (id == null) {
+                    problema(columna, "No hay un usuario con el correo " + correo.toLowerCase(Locale.ROOT) + ": agrégalo en la hoja users.");
+                } else {
+                    ids.add(id);
+                }
+            }
+
+            return List.copyOf(ids);
         }
     }
 

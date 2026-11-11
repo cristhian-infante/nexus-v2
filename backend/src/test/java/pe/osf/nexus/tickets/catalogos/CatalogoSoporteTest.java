@@ -159,27 +159,46 @@ class CatalogoSoporteTest extends FixturasSoporte {
     }
 
     @Test
-    void elResponsableDeUnaAplicacionDebeSerUnTecnicoActivo() throws Exception {
+    void losResponsablesDeAplicacionesYModulosDebenSerTecnicosActivos() throws Exception {
         long noTecnico = idDe(usuarioCon("soporte.tickets.crear"));
         long inactivo = tecnico("Inactivo");
         bd.update("UPDATE users SET estado = false WHERE id = ?", inactivo);
         long porRol = tecnicoPorRol("Rosa Rol");
-        String aplicacion = "{\"nombre\":\"Portal\",\"plataforma\":\"web\",\"responsableId\":%d,\"orden\":0}";
+        long otro = tecnico("Ana Apps");
+        String aplicacion = "{\"nombre\":\"Portal\",\"plataforma\":\"web\",\"responsables\":[%d, %d],\"orden\":0}";
 
         for (long responsable : new long[] {noTecnico, inactivo, 999_999}) {
-            pedir(post(API + "/aplicaciones"), aplicacion.formatted(responsable))
+            pedir(post(API + "/aplicaciones"), aplicacion.formatted(porRol, responsable))
                     .andExpect(status().isUnprocessableContent())
-                    .andExpect(jsonPath("$.errors.responsableId[0]").value("El responsable debe ser un técnico activo de TI."));
+                    .andExpect(jsonPath("$.errors.responsables[0]").value("Los responsables deben ser técnicos activos de TI."));
+            pedir(post(API + "/modulos-siga"), "{\"nombre\":\"Ventas\",\"responsables\":[%d]}".formatted(responsable))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.errors.responsables[0]").value("Los responsables deben ser técnicos activos de TI."));
         }
 
-        pedir(post(API + "/aplicaciones"), aplicacion.formatted(porRol)).andExpect(status().isCreated());
+        // Varios responsables (repetidos se guardan una vez)
+        pedir(post(API + "/aplicaciones"), aplicacion.formatted(porRol, otro)).andExpect(status().isCreated());
+        pedir(post(API + "/modulos-siga"), "{\"nombre\":\"Ventas\",\"responsables\":[%d, %d, %d]}".formatted(otro, porRol, otro))
+                .andExpect(status().isCreated());
         pedir(post(API + "/aplicaciones"), "{\"nombre\":\"App móvil\",\"plataforma\":\"tablet\",\"orden\":0}")
                 .andExpect(jsonPath("$.errors.plataforma[0]").value("La plataforma seleccionada no es válida."));
 
+        long ventas = bd.queryForObject("SELECT id FROM modulos_siga WHERE nombre = 'Ventas'", Long.class);
         mvc.perform(get(API).header("Authorization", jefe))
-                .andExpect(jsonPath("$.aplicaciones[0].responsable").value("Rosa Rol"))
-                .andExpect(jsonPath("$.opciones.responsables.length()").value(1))
-                .andExpect(jsonPath("$.opciones.responsables[0].value").value(String.valueOf(porRol)));
+                .andExpect(jsonPath("$.aplicaciones[0].responsables.length()").value(2))
+                .andExpect(jsonPath("$.aplicaciones[0].responsables[0].nombre").value("Ana Apps"))
+                .andExpect(jsonPath("$.aplicaciones[0].responsables[1].nombre").value("Rosa Rol"))
+                .andExpect(jsonPath("$.opciones.responsables.length()").value(2));
+        assertThat(bd.queryForList("SELECT user_id FROM modulo_siga_responsables WHERE modulo_siga_id = ?", Long.class, ventas))
+                .containsExactlyInAnyOrder(otro, porRol);
+
+        // Editar reemplaza la lista; vacía: se reparte como los demás
+        long portal = bd.queryForObject("SELECT id FROM aplicaciones_internas WHERE nombre = 'Portal'", Long.class);
+        pedir(put(API + "/aplicaciones/" + portal), "{\"nombre\":\"Portal\",\"plataforma\":\"web\",\"responsables\":[%d],\"orden\":0}".formatted(otro))
+                .andExpect(status().isOk());
+        pedir(put(API + "/modulos-siga/" + ventas), "{\"nombre\":\"Ventas\",\"responsables\":[]}").andExpect(status().isOk());
+        assertThat(bd.queryForList("SELECT user_id FROM aplicacion_responsables WHERE aplicacion_interna_id = ?", Long.class, portal)).containsExactly(otro);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM modulo_siga_responsables WHERE modulo_siga_id = ?", Long.class, ventas)).isZero();
     }
 
     @Test

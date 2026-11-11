@@ -43,11 +43,18 @@ export interface Categoria {
   ticketsCount: number;
 }
 
+/** Técnico que recibe los tickets de una aplicación o de un módulo de SIGA */
+export interface Responsable {
+  id: number;
+  nombre: string;
+}
+
 export interface Modulo {
   id: number;
   nombre: string;
   estado: boolean;
   ticketsCount: number;
+  responsables: Responsable[];
 }
 
 /** Programa de acceso remoto (AnyDesk, RustDesk…); la clave es lo que se guarda en los equipos */
@@ -65,8 +72,7 @@ export interface Aplicacion {
   nombre: string;
   descripcion: string | null;
   plataforma: 'web' | 'movil' | 'ambas';
-  responsableId: number | null;
-  responsable: string | null;
+  responsables: Responsable[];
   orden: number;
   estado: boolean;
   ticketsCount: number;

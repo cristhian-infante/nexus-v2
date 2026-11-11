@@ -127,8 +127,10 @@ public class PlantillaConDatos {
         CONSULTAS.put("licencias", "SELECT id, software_id, tipo_licencia, cantidad_puestos, proveedor, numero_documento, costo, moneda, fecha_adquisicion, "
                 + "fecha_inicio, fecha_vencimiento, observaciones, " + si("estado") + "estado FROM licencias WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("equipo_software", "SELECT id, equipo_id, software_id, licencia_id, fecha_instalacion FROM equipo_software WHERE deleted_at IS NULL ORDER BY id");
-        CONSULTAS.put("aplicaciones_internas", "SELECT a.id, a.nombre, a.descripcion, a.plataforma, u.email AS responsable_correo, a.orden, "
-                + si("a.estado") + "estado FROM aplicaciones_internas a LEFT JOIN users u ON u.id = a.responsable_id ORDER BY a.id");
+        // Varios responsables: sus correos separados por coma
+        CONSULTAS.put("aplicaciones_internas", "SELECT a.id, a.nombre, a.descripcion, a.plataforma, (SELECT string_agg(u.email, ', ' ORDER BY u.email) "
+                + "FROM aplicacion_responsables r JOIN users u ON u.id = r.user_id WHERE r.aplicacion_interna_id = a.id) AS responsable_correo, a.orden, "
+                + si("a.estado") + "estado FROM aplicaciones_internas a ORDER BY a.id");
         CONSULTAS.put("operadores", "SELECT id, nombre, ruc, " + si("estado") + "estado FROM operadores WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("planes_linea", "SELECT id, operador_id, nombre, cargo_fijo, cargo_con_descuento, moneda, datos, descripcion, " + si("estado")
                 + "estado FROM planes_linea WHERE deleted_at IS NULL ORDER BY id");

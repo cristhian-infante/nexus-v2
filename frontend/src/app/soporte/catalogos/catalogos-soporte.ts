@@ -62,7 +62,7 @@ type Pestana = 'categorias' | 'modulos' | 'aplicaciones' | 'remoto' | 'zonas' | 
               <nx-categorias-soporte [categorias]="d.categorias" [opciones]="d.opciones" (cambio)="cargar()" />
             }
             @case ('modulos') {
-              <nx-modulos-siga [modulos]="d.modulos" (cambio)="cargar()" />
+              <nx-modulos-siga [modulos]="d.modulos" [opciones]="d.opciones" (cambio)="cargar()" />
             }
             @case ('aplicaciones') {
               <nx-aplicaciones-internas [aplicaciones]="d.aplicaciones" [opciones]="d.opciones" (cambio)="cargar()" />

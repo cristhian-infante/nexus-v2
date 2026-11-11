@@ -149,6 +149,8 @@ class CargaInicialTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT tipo_licencia FROM licencias", String.class)).isEqualTo("oem");
         assertThat(contar("equipo_software")).isEqualTo(2);
         assertThat(bd.queryForObject("SELECT plataforma FROM aplicaciones_internas", String.class)).isEqualTo("web");
+        assertThat(bd.queryForObject("SELECT u.email FROM aplicacion_responsables r JOIN users u ON u.id = r.user_id", String.class))
+                .isEqualTo("luis.ti@osf.pe");
 
         // Volver a subir el mismo archivo no duplica nada: el equipo repetido se rechaza y no se guarda nada
         enviar(API, contenido)

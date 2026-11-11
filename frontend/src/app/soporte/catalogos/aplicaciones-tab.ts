@@ -11,19 +11,20 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService } from '../../nucleo/api.service';
-import { API_CATALOGOS, Aplicacion, OpcionesCatalogo, ejecutarAccion } from './catalogos-soporte.modelo';
+import { API_CATALOGOS, Aplicacion, OpcionesCatalogo, Responsable, ejecutarAccion } from './catalogos-soporte.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { ElegirResponsables } from './elegir-responsables';
 
-/** Aplicaciones web y móviles de la empresa: sus tickets van directo al responsable. */
+/** Aplicaciones web y móviles de la empresa: sus tickets van directo a uno de sus responsables. */
 @Component({
   selector: 'nx-aplicaciones-internas',
-  imports: [NgIcon, SelectorBuscable, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
+  imports: [NgIcon, SelectorBuscable, ElegirResponsables, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Aplicaciones internas</h2>
-        <p class="text-xs text-muted-foreground">Apps web y móviles de la empresa. Sus tickets van directo al responsable.</p>
+        <p class="text-xs text-muted-foreground">Apps web y móviles de la empresa. Sus tickets van directo a uno de sus responsables.</p>
       </div>
       <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva aplicación</span></button>
     </div>
@@ -36,7 +37,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
             <tr hlmTr>
               <th hlmTh>Aplicación</th>
               <th hlmTh class="hidden md:table-cell">Plataforma</th>
-              <th hlmTh>Responsable</th>
+              <th hlmTh>Responsables</th>
               <th hlmTh class="text-center">Tickets</th>
               <th hlmTh>Estado</th>
               <th hlmTh class="text-right">Acciones</th>
@@ -53,8 +54,8 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 </td>
                 <td hlmTd class="hidden text-xs md:table-cell">{{ plataforma(a.plataforma) }}</td>
                 <td hlmTd>
-                  @if (a.responsable) {
-                    <span class="text-sm">{{ a.responsable }}</span>
+                  @if (a.responsables.length) {
+                    <span class="text-sm">{{ nombres(a.responsables) }}</span>
                   } @else {
                     <span class="text-xs text-muted-foreground">Se reparte como los demás</span>
                   }
@@ -126,20 +127,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
               }
             </div>
           </div>
-          <div class="space-y-1.5">
-            <label hlmLabel for="app-responsable">Responsable</label>
-            <select id="app-responsable" name="responsable" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="responsableId">
-              <option value="">Sin responsable</option>
-              @for (o of opciones().responsables; track o.value) {
-                <option [value]="o.value">{{ o.label }}</option>
-              }
-            </select>
-            @if (errores()['responsableId']) {
-              <p class="text-sm text-destructive">{{ errores()['responsableId'] }}</p>
-            } @else {
-              <p class="text-xs text-muted-foreground">Recibe directo los tickets de esta app. Vacío: se reparte como los demás.</p>
-            }
-          </div>
+          <nx-elegir-responsables [opciones]="opciones().responsables" [(elegidos)]="responsables" [error]="errores()['responsables']" />
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" class="size-4 accent-primary" name="estado" [(ngModel)]="estado" /> Activa
           </label>
@@ -170,9 +158,13 @@ export class AplicacionesTab {
   readonly nombre = signal('');
   readonly descripcion = signal('');
   readonly plataformaElegida = signal('web');
-  readonly responsableId = signal('');
+  readonly responsables = signal<number[]>([]);
   readonly orden = signal(0);
   readonly estado = signal(true);
+
+  nombres(responsables: Responsable[]): string {
+    return responsables.map((r) => r.nombre).join(', ');
+  }
 
   plataforma(valor: string): string {
     return this.opciones().plataformas.find((p) => p.value === valor)?.label ?? valor;
@@ -183,7 +175,7 @@ export class AplicacionesTab {
     this.nombre.set(aplicacion?.nombre ?? '');
     this.descripcion.set(aplicacion?.descripcion ?? '');
     this.plataformaElegida.set(aplicacion?.plataforma ?? 'web');
-    this.responsableId.set(aplicacion?.responsableId ? String(aplicacion.responsableId) : '');
+    this.responsables.set(aplicacion?.responsables.map((r) => r.id) ?? []);
     this.orden.set(aplicacion?.orden ?? 0);
     this.estado.set(aplicacion?.estado ?? true);
     this.editando.set(aplicacion ?? 'nueva');
@@ -199,7 +191,7 @@ export class AplicacionesTab {
       nombre: this.nombre(),
       descripcion: this.descripcion() || null,
       plataforma: this.plataformaElegida(),
-      responsableId: this.responsableId() ? Number(this.responsableId()) : null,
+      responsables: this.responsables(),
       orden: Number(this.orden()),
       estado: this.estado(),
     };

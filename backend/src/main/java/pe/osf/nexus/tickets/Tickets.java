@@ -24,9 +24,9 @@ import pe.osf.nexus.tickets.AdjuntosTickets.Revisado;
  *       mismo ticket a la vez ya no se pisan (v1 no bloqueaba);</li>
  *   <li>el correlativo por grupo se reserva con un bloqueo de la base por grupo, en vez de
  *       MAX + FOR UPDATE + reintentos (FOR UPDATE no detiene a un INSERT concurrente);</li>
- *   <li>la aplicación con responsable solo se le asigna si ese responsable sigue siendo un técnico
- *       activo (v1 lo asignaba aunque estuviera desactivado: el ticket quedaba sin atender y nadie
- *       recibía el aviso); si no, pasa al reparto automático;</li>
+ *   <li>la aplicación y el módulo de SIGA pueden tener varios responsables: el ticket va al que
+ *       sigue siendo técnico activo, está disponible y tiene menos tickets en atención (v1 tenía uno
+ *       solo y lo asignaba aunque estuviera desactivado); si ninguno puede, pasa al reparto automático;</li>
  *   <li>las tareas programadas vuelven a revisar el ticket con la fila tomada antes de cerrarlo o
  *       avisar (v1 usaba la lista leída al inicio, aunque alguien lo hubiera confirmado mientras).</li>
  * </ul>
@@ -145,9 +145,7 @@ public class Tickets {
         Long aplicacionId = esApp ? datos.aplicacionInternaId() : null;
         // Sin equipo elegido queda sin equipo: el técnico lo elige entre los equipos de quien reportó
         Long equipoId = datos.equipoId();
-        Long responsableApp = aplicacionId == null ? null
-                : Filas.primeraONula(bd.query("SELECT responsable_id FROM aplicaciones_internas WHERE id = ?", (r, n) -> r.getObject(1, Long.class),
-                aplicacionId));
+        Long moduloSigaId = esSiga ? datos.moduloSigaId() : null;
 
         LocalDateTime ahora = ahora();
         bd.query("SELECT pg_advisory_xact_lock(hashtext(?))", r -> { }, "tickets:numero:" + grupo.valor());
@@ -158,7 +156,7 @@ public class Tickets {
                 VALUES (?, ?, ?, ?, 'nuevo', ?, ?, ?, ?, ?, ?, ?, ?, 0, false, ?, ?)
                 RETURNING id
                 """, Long.class, grupo.valor(), numero, titulo, descripcion, (prioridad == null ? PrioridadTicket.MEDIA : prioridad).valor(),
-                datos.categoriaId(), esSiga ? datos.moduloSigaId() : null, esSiga ? actualizacion : null, aplicacionId, sedeId, equipoId,
+                datos.categoriaId(), moduloSigaId, esSiga ? actualizacion : null, aplicacionId, sedeId, equipoId,
                 quien.id(), ahora, ahora);
 
         FichaTicket ticket = fichas.cargar(id, true);
@@ -167,9 +165,11 @@ public class Tickets {
             guardarAccesosRemotos(datos.equipoAccesoId(), accesos);
         }
 
-        // La app con responsable va directo a quien la mantiene; si no, reparto por zona, categoría y carga
-        Long asignado = responsableApp != null && fichas.esTecnicoActivo(responsableApp) ? responsableApp
-                : asignacionAutomatica.elegirTecnico(datos.categoriaId(), sedeId, quien.id());
+        // La app o el módulo con responsables va a uno de ellos; si no, reparto por zona, categoría y carga
+        Long asignado = asignacionAutomatica.elegirResponsable(aplicacionId, moduloSigaId, quien.id());
+        if (asignado == null) {
+            asignado = asignacionAutomatica.elegirTecnico(datos.categoriaId(), sedeId, quien.id());
+        }
         if (asignado != null) {
             ticket.asignadoId = asignado;
             fichas.registrar(id, null, "asignado", null, fichas.nombreDeUsuario(asignado), ahora);

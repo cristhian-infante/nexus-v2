@@ -28,6 +28,7 @@ import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.FilaSla;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Herramienta;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Modulo;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Opciones;
+import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Responsable;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.SedeZona;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Sla;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Tecnico;
@@ -73,10 +74,53 @@ public class CatalogosSoporte {
     }
 
     private List<Modulo> modulos() {
+        Map<Long, List<Responsable>> responsables = responsablesPorId(Responsables.MODULOS);
+
         return bd.query("""
                 SELECT m.id, m.nombre, m.estado, (SELECT COUNT(*) FROM tickets t WHERE t.modulo_siga_id = m.id) AS tickets_count
                   FROM modulos_siga m ORDER BY m.nombre
-                """, (r, n) -> new Modulo(r.getLong("id"), r.getString("nombre"), r.getBoolean("estado"), r.getLong("tickets_count")));
+                """, (r, n) -> new Modulo(r.getLong("id"), r.getString("nombre"), r.getBoolean("estado"), r.getLong("tickets_count"),
+                responsables.getOrDefault(r.getLong("id"), List.of())));
+    }
+
+    /** Dónde se guardan los responsables de cada catálogo que los tiene */
+    private enum Responsables {
+        MODULOS("modulo_siga_responsables", "modulo_siga_id"),
+        APLICACIONES("aplicacion_responsables", "aplicacion_interna_id");
+
+        final String tabla;
+        final String columna;
+
+        Responsables(String tabla, String columna) {
+            this.tabla = tabla;
+            this.columna = columna;
+        }
+    }
+
+    /** Los responsables de cada módulo o aplicación, por nombre */
+    private Map<Long, List<Responsable>> responsablesPorId(Responsables donde) {
+        var porId = new HashMap<Long, List<Responsable>>();
+        bd.query("SELECT r.%s AS id, u.id AS usuario, u.name FROM %s r JOIN users u ON u.id = r.user_id WHERE u.deleted_at IS NULL ORDER BY u.name"
+                .formatted(donde.columna, donde.tabla), r -> {
+            porId.computeIfAbsent(r.getLong("id"), k -> new ArrayList<>()).add(new Responsable(r.getLong("usuario"), r.getString("name")));
+        });
+
+        return porId;
+    }
+
+    private static final String RESPONSABLES_NO_TECNICOS = "Los responsables deben ser técnicos activos de TI.";
+
+    /** Cada responsable recibe tickets: tiene que poder atenderlos (TecnicoActivo). */
+    private boolean sonTecnicosActivos(List<Long> responsables) {
+        return responsables == null || responsables.stream().allMatch(id -> id != null && esTecnicoActivo(id));
+    }
+
+    /** Reemplaza la lista de responsables del módulo o de la aplicación */
+    private void guardarResponsables(Responsables donde, long id, List<Long> responsables) {
+        bd.update("DELETE FROM %s WHERE %s = ?".formatted(donde.tabla, donde.columna), id);
+        for (Long usuario : new LinkedHashSet<>(responsables == null ? List.of() : responsables)) {
+            bd.update("INSERT INTO %s (%s, user_id) VALUES (?, ?)".formatted(donde.tabla, donde.columna), id, usuario);
+        }
     }
 
     /** Equipos que tienen guardado un acceso remoto con la herramienta (%s: la clave o un parámetro) */
@@ -95,15 +139,14 @@ public class CatalogosSoporte {
     }
 
     private List<Aplicacion> aplicaciones() {
+        Map<Long, List<Responsable>> responsables = responsablesPorId(Responsables.APLICACIONES);
+
         return bd.query("""
-                SELECT a.*, u.name AS responsable,
-                       (SELECT COUNT(*) FROM tickets t WHERE t.aplicacion_interna_id = a.id) AS tickets_count
+                SELECT a.*, (SELECT COUNT(*) FROM tickets t WHERE t.aplicacion_interna_id = a.id) AS tickets_count
                   FROM aplicaciones_internas a
-                  LEFT JOIN users u ON u.id = a.responsable_id
                  ORDER BY a.orden, a.nombre
                 """, (r, n) -> new Aplicacion(r.getLong("id"), r.getString("nombre"), r.getString("descripcion"), r.getString("plataforma"),
-                r.getObject("responsable_id", Long.class), r.getString("responsable"), r.getInt("orden"), r.getBoolean("estado"),
-                r.getLong("tickets_count")));
+                responsables.getOrDefault(r.getLong("id"), List.of()), r.getInt("orden"), r.getBoolean("estado"), r.getLong("tickets_count")));
     }
 
     private List<Zona> zonas() {
@@ -223,16 +266,26 @@ public class CatalogosSoporte {
     @Transactional
     public long crearModulo(DatosModulo datos) {
         String nombre = validarNombre("modulos_siga", datos.nombre(), null, "Ya existe un módulo con ese nombre.");
+        if (!sonTecnicosActivos(datos.responsables())) {
+            throw new ErrorDeValidacion("responsables", RESPONSABLES_NO_TECNICOS);
+        }
 
-        return bd.queryForObject("INSERT INTO modulos_siga (nombre, estado, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id",
+        long id = bd.queryForObject("INSERT INTO modulos_siga (nombre, estado, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id",
                 Long.class, nombre, datos.estado() == null || datos.estado());
+        guardarResponsables(Responsables.MODULOS, id, datos.responsables());
+
+        return id;
     }
 
     @Transactional
     public void actualizarModulo(long id, DatosModulo datos) {
         existe("modulos_siga", id, "El módulo no existe.");
         String nombre = validarNombre("modulos_siga", datos.nombre(), id, "Ya existe un módulo con ese nombre.");
+        if (!sonTecnicosActivos(datos.responsables())) {
+            throw new ErrorDeValidacion("responsables", RESPONSABLES_NO_TECNICOS);
+        }
         bd.update("UPDATE modulos_siga SET nombre = ?, estado = COALESCE(?, estado), updated_at = now() WHERE id = ?", nombre, datos.estado(), id);
+        guardarResponsables(Responsables.MODULOS, id, datos.responsables());
     }
 
     // =========================================================
@@ -312,11 +365,13 @@ public class CatalogosSoporte {
     public long crearAplicacion(DatosAplicacion datos) {
         String nombre = validarAplicacion(datos, null);
 
-        return bd.queryForObject("""
-                INSERT INTO aplicaciones_internas (nombre, descripcion, plataforma, responsable_id, orden, estado, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, now(), now()) RETURNING id
-                """, Long.class, nombre, texto(datos.descripcion()), datos.plataforma(), datos.responsableId(), datos.orden(),
-                datos.estado() == null || datos.estado());
+        long id = bd.queryForObject("""
+                INSERT INTO aplicaciones_internas (nombre, descripcion, plataforma, orden, estado, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, now(), now()) RETURNING id
+                """, Long.class, nombre, texto(datos.descripcion()), datos.plataforma(), datos.orden(), datos.estado() == null || datos.estado());
+        guardarResponsables(Responsables.APLICACIONES, id, datos.responsables());
+
+        return id;
     }
 
     @Transactional
@@ -324,21 +379,22 @@ public class CatalogosSoporte {
         existe("aplicaciones_internas", id, "La aplicación no existe.");
         String nombre = validarAplicacion(datos, id);
         bd.update("""
-                UPDATE aplicaciones_internas SET nombre = ?, descripcion = ?, plataforma = ?, responsable_id = ?, orden = ?,
+                UPDATE aplicaciones_internas SET nombre = ?, descripcion = ?, plataforma = ?, orden = ?,
                        estado = COALESCE(?, estado), updated_at = now()
                  WHERE id = ?
-                """, nombre, texto(datos.descripcion()), datos.plataforma(), datos.responsableId(), datos.orden(), datos.estado(), id);
+                """, nombre, texto(datos.descripcion()), datos.plataforma(), datos.orden(), datos.estado(), id);
+        guardarResponsables(Responsables.APLICACIONES, id, datos.responsables());
     }
 
-    /** El responsable recibe los tickets de la app: tiene que poder atenderlos (TecnicoActivo). */
+    /** Los responsables reciben los tickets de la app: tienen que poder atenderlos (TecnicoActivo). */
     private String validarAplicacion(DatosAplicacion datos, Long id) {
         var errores = new LinkedHashMap<String, String>();
         String nombre = datos.nombre().trim();
         if (nombreEnUso("aplicaciones_internas", nombre, id)) {
             errores.put("nombre", "Ya existe una aplicación con ese nombre.");
         }
-        if (datos.responsableId() != null && !esTecnicoActivo(datos.responsableId())) {
-            errores.put("responsableId", "El responsable debe ser un técnico activo de TI.");
+        if (!sonTecnicosActivos(datos.responsables())) {
+            errores.put("responsables", RESPONSABLES_NO_TECNICOS);
         }
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);

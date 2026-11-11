@@ -152,6 +152,16 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Responsables de aplicaciones y módulos de SIGA (TI)',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/soporte/catalogos',
+        pasos: [
+          'Entra a Mesa de ayuda › Catálogos de soporte, pestaña de Módulos de SIGA o de Aplicaciones, y edita uno.',
+          'En Responsables marca a uno o más técnicos: sus tickets le llegan al que esté disponible y tenga menos tickets en atención.',
+          'Sin responsables, el ticket se reparte por zona y categoría según Técnicos y cobertura; si nadie coincide, lo reparte el jefe.',
+        ],
+      },
+      {
         titulo: 'Seguir y cerrar tu ticket',
         recorrido: 'bandeja-tickets',
         pasos: [

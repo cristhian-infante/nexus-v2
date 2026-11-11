@@ -11,18 +11,19 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService } from '../../nucleo/api.service';
-import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.modelo';
+import { API_CATALOGOS, Modulo, OpcionesCatalogo, ejecutarAccion } from './catalogos-soporte.modelo';
+import { ElegirResponsables } from './elegir-responsables';
 
-/** Módulos de SIGA: se ofrecen al reportar un problema de SIGA y en las solicitudes de acceso. */
+/** Módulos de SIGA: se ofrecen al reportar un problema de SIGA y en las solicitudes de acceso; sus tickets van a sus responsables. */
 @Component({
   selector: 'nx-modulos-siga',
-  imports: [NgIcon, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
+  imports: [NgIcon, ElegirResponsables, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Módulos de SIGA</h2>
-        <p class="text-xs text-muted-foreground">Se ofrecen al reportar un problema de SIGA. La misma lista usan las solicitudes de accesos.</p>
+        <p class="text-xs text-muted-foreground">Se ofrecen al reportar un problema de SIGA y sus tickets van a sus responsables. La misma lista usan las solicitudes de accesos.</p>
       </div>
       <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo módulo</span></button>
     </div>
@@ -31,6 +32,7 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
         <thead hlmTHead>
           <tr hlmTr>
             <th hlmTh>Módulo</th>
+            <th hlmTh>Responsables</th>
             <th hlmTh class="text-center">Tickets</th>
             <th hlmTh>Estado</th>
             <th hlmTh class="text-right">Acciones</th>
@@ -40,6 +42,13 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
           @for (m of modulos(); track m.id) {
             <tr hlmTr [class.opacity-60]="!m.estado">
               <td hlmTd class="font-medium">{{ m.nombre }}</td>
+              <td hlmTd>
+                @if (m.responsables.length) {
+                  <span class="text-sm">{{ nombres(m) }}</span>
+                } @else {
+                  <span class="text-xs text-muted-foreground">Se reparte como los demás</span>
+                }
+              </td>
               <td hlmTd class="text-center text-xs tabular-nums" [class.text-muted-foreground]="!m.ticketsCount">{{ m.ticketsCount }}</td>
               <td hlmTd>
                 <span hlmBadge [variant]="m.estado ? 'default' : 'secondary'">{{ m.estado ? 'Activo' : 'Inactivo' }}</span>
@@ -60,7 +69,7 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
             </tr>
           } @empty {
             <tr hlmTr>
-              <td hlmTd colspan="4" class="py-8 text-center text-muted-foreground">Aún no hay módulos.</td>
+              <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground">Aún no hay módulos.</td>
             </tr>
           }
         </tbody>
@@ -68,7 +77,7 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
     </div>
 
     <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="editando.set(null)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-sm">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form class="space-y-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>{{ editando() === 'nuevo' ? 'Nuevo módulo' : 'Editar módulo' }}</h3>
@@ -80,6 +89,7 @@ import { API_CATALOGOS, Modulo, ejecutarAccion } from './catalogos-soporte.model
               <p class="text-sm text-destructive">{{ errores()['nombre'] }}</p>
             }
           </div>
+          <nx-elegir-responsables [opciones]="opciones().responsables" [(elegidos)]="responsables" [error]="errores()['responsables']" />
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" class="size-4 accent-primary" name="estado" [(ngModel)]="estado" /> Activo
           </label>
@@ -97,6 +107,7 @@ export class ModulosTab {
   private readonly confirmacion = inject(ConfirmacionService);
 
   readonly modulos = input.required<Modulo[]>();
+  readonly opciones = input.required<OpcionesCatalogo>();
   readonly cambio = output<void>();
 
   readonly editando = signal<Modulo | 'nuevo' | null>(null);
@@ -104,11 +115,17 @@ export class ModulosTab {
   readonly guardando = signal(false);
   readonly nombre = signal('');
   readonly estado = signal(true);
+  readonly responsables = signal<number[]>([]);
+
+  nombres(modulo: Modulo): string {
+    return modulo.responsables.map((r) => r.nombre).join(', ');
+  }
 
   abrir(modulo: Modulo | null): void {
     this.errores.set({});
     this.nombre.set(modulo?.nombre ?? '');
     this.estado.set(modulo?.estado ?? true);
+    this.responsables.set(modulo?.responsables.map((r) => r.id) ?? []);
     this.editando.set(modulo ?? 'nuevo');
   }
 
@@ -118,7 +135,7 @@ export class ModulosTab {
       return;
     }
 
-    const datos = { nombre: this.nombre(), estado: this.estado() };
+    const datos = { nombre: this.nombre(), estado: this.estado(), responsables: this.responsables() };
     this.guardando.set(true);
     const ok = await ejecutarAccion(
       () =>
