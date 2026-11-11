@@ -1,0 +1,70 @@
+package pe.osf.nexus.inventario.garantias;
+
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.inventario.garantias.Garantias.Caso;
+import pe.osf.nexus.inventario.garantias.Garantias.Cierre;
+import pe.osf.nexus.inventario.garantias.Garantias.DatosApertura;
+import pe.osf.nexus.inventario.garantias.Garantias.DatosCierre;
+import pe.osf.nexus.inventario.garantias.Garantias.DatosEnvio;
+import pe.osf.nexus.inventario.garantias.Garantias.Propuesta;
+
+/**
+ * Casos de garantía con el proveedor. Ver: quien ve la ficha del equipo; abrir, enviar y cerrar: quien
+ * puede cambiar el estado del equipo (el caso lo pasa a "En reparación" y lo saca de ahí).
+ */
+@RestController
+@RequestMapping("/api/inventario")
+@RequiredArgsConstructor
+public class GarantiaController {
+
+    private final Garantias garantias;
+
+    /** Los equipos que siguen con el proveedor */
+    @GetMapping("/garantias")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver')")
+    public List<Caso> enCurso() {
+        return garantias.enCurso();
+    }
+
+    @GetMapping("/equipos/{etiqueta}/garantias")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public List<Caso> deEquipo(@PathVariable String etiqueta) {
+        return garantias.deEquipo(etiqueta);
+    }
+
+    /** El proveedor y la garantía de la compra, para llenar el formulario de apertura */
+    @GetMapping("/equipos/{etiqueta}/garantias/propuesta")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Propuesta propuesta(@PathVariable String etiqueta) {
+        return garantias.propuesta(etiqueta);
+    }
+
+    @PostMapping("/equipos/{etiqueta}/garantias")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Caso abrir(@PathVariable String etiqueta, @RequestBody DatosApertura datos) {
+        return garantias.abrir(etiqueta, datos);
+    }
+
+    @PostMapping("/garantias/{id}/enviar")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Caso enviar(@PathVariable long id, @RequestBody(required = false) DatosEnvio datos) {
+        return garantias.enviar(id, datos == null ? new DatosEnvio(null, null) : datos);
+    }
+
+    @PostMapping("/garantias/{id}/cerrar")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Cierre cerrar(@PathVariable long id, @RequestBody DatosCierre datos) {
+        return garantias.cerrar(id, datos);
+    }
+}

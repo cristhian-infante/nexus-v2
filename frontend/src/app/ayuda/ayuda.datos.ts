@@ -162,6 +162,28 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Registrar un soporte sin ticket (TI)',
+        permiso: 'soporte.tickets.atender',
+        enlace: '/inventario/equipos',
+        pasos: [
+          'Abre la ficha del equipo y pulsa "Registrar soporte" (o en la lista de equipos, menú ⋯ › "Registrar soporte").',
+          'Escribe el problema, la solución y, si fue antes, la fecha y hora. Queda a tu nombre en la pestaña Soporte, marcado "Sin ticket".',
+          'Si te equivocaste, bórralo con el tacho: solo se borran los registrados sin ticket.',
+        ],
+      },
+      {
+        titulo: 'Enviar un equipo a garantía (TI)',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/garantias',
+        pasos: [
+          'En la ficha del equipo pulsa "Enviar a garantía" (o en la lista, menú ⋯ › "Enviar a garantía"). El proveedor viene de la compra y te dice si la garantía está vigente.',
+          'Escribe el N° de caso del proveedor y la falla. El equipo pasa a "En reparación" y sigue asignado a su persona; no se puede abrir otro caso ni cambiar su estado a mano hasta que vuelva.',
+          'Cuando salga hacia el proveedor, en la pestaña Soporte pulsa "Ya se envió al proveedor": desde esa fecha se cuentan los días fuera.',
+          'Cuando vuelva, pulsa "El proveedor lo devolvió" y elige: Reparado (vuelve a asignado o disponible), Reemplazado (escribe la serie del nuevo: se registra, el anterior se devuelve con su acta y pasa a inactivo, y te lleva a asignar el nuevo a la misma persona) o Rechazado (queda inoperativo).',
+          'En Inventario › Garantías en curso ves los equipos que siguen con proveedores; los de más de 15 días salen en rojo.',
+        ],
+      },
+      {
         titulo: 'Seguir y cerrar tu ticket',
         recorrido: 'bandeja-tickets',
         pasos: [

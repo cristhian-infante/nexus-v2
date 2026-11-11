@@ -44,6 +44,7 @@ import {
   lucideWrench,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
@@ -59,6 +60,7 @@ import { ConfiguracionesEquipo } from './configuraciones-equipo';
 import { EvidenciasEquipo } from './evidencias-equipo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 import { SoporteEquipo } from './soporte-equipo';
+import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
@@ -73,7 +75,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, VenderEquipo, DarDeBaja, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, GarantiasEquipo, VenderEquipo, DarDeBaja, HlmTooltipImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -124,6 +126,11 @@ export class EquipoDetalle implements OnInit {
 
   /** De la ruta /inventario/equipos/:etiqueta */
   readonly etiqueta = input.required<string>();
+  /** ?pestana=soporte abre esa pestaña; con ?registrar=1 abre además el formulario de soporte sin ticket */
+  readonly pestanaPedida = input<string | undefined>(undefined, { alias: 'pestana' });
+  readonly registrar = input<string | undefined>();
+  /** ?garantia=1 (desde el menú de la lista) abre el formulario "Enviar a garantía" */
+  readonly garantia = input<string | undefined>();
 
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
@@ -153,6 +160,10 @@ export class EquipoDetalle implements OnInit {
     { id: 'historial', titulo: 'Historial', icono: 'lucideHistory' },
   ];
   readonly pestana = signal<Pestana>('resumen');
+  /** Cada vez que sube, la pestaña Soporte abre el formulario para registrar un soporte sin ticket */
+  readonly pedirRegistroSoporte = signal(0);
+  /** Cada vez que sube, la pestaña Soporte abre el formulario "Enviar a garantía" */
+  readonly pedirGarantia = signal(0);
   protected readonly iconoDelTipo = iconoDelTipo;
   protected readonly iniciales = iniciales;
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
@@ -162,6 +173,21 @@ export class EquipoDetalle implements OnInit {
   protected readonly estadoDeActa = { PENDIENTE: 'Pendiente de firma', APROBADO: 'Firmada', RECHAZADO: 'Rechazada' } as const;
 
   async ngOnInit(): Promise<void> {
+    const pedida = this.pestanas.find((p) => p.id === this.pestanaPedida());
+    if (pedida) {
+      this.pestana.set(pedida.id);
+    }
+    if (this.registrar() === '1' && this.puedeRegistrarSoporte()) {
+      this.registrarSoporte();
+    }
+    if (this.garantia() === '1' && this.puede('cambiar-estado')) {
+      this.enviarAGarantia();
+    }
+    await this.cargarEquipo();
+  }
+
+  /** También al abrir o cerrar un caso de garantía: el equipo cambió de estado */
+  async cargarEquipo(): Promise<void> {
     try {
       this.equipo.set(await this.http.get<DetalleEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}`));
     } catch (error) {
@@ -171,6 +197,28 @@ export class EquipoDetalle implements OnInit {
         avisos.error(error);
       }
     }
+  }
+
+  /** Técnicos de TI: registran el soporte que hicieron sin ticket */
+  puedeRegistrarSoporte(): boolean {
+    return this.sesion.puede('soporte.tickets.atender');
+  }
+
+  /** Al cambiar de pestaña a mano, volver a Soporte no reabre el formulario */
+  cambiarPestana(pestana: Pestana): void {
+    this.pedirRegistroSoporte.set(0);
+    this.pedirGarantia.set(0);
+    this.pestana.set(pestana);
+  }
+
+  enviarAGarantia(): void {
+    this.pestana.set('soporte');
+    this.pedirGarantia.update((n) => n + 1);
+  }
+
+  registrarSoporte(): void {
+    this.pestana.set('soporte');
+    this.pedirRegistroSoporte.update((n) => n + 1);
   }
 
   puede(accion: string): boolean {

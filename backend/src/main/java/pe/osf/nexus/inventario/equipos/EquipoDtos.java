@@ -49,7 +49,8 @@ public final class EquipoDtos {
                           List<SoftwareInstalado> aplicaciones, Especificaciones especificaciones, AsignacionActual asignacionActual,
                           List<Map<String, Object>> historialDeEstados, List<Map<String, Object>> historialDeAsignaciones,
                           List<MantenimientoConsultas.MantenimientoDelEquipo> historialDeMantenimientos,
-                          ImagenDelEquipo imagen, LocalDateTime creadoEn, LocalDateTime actualizadoEn, boolean alquilado) {
+                          ImagenDelEquipo imagen, LocalDateTime creadoEn, LocalDateTime actualizadoEn, boolean alquilado,
+                          boolean enGarantia) {
     }
 
     /**

@@ -10,12 +10,26 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
-import { Borrador, borrarBorrador, claveDeBorrador, guardarBorrador, leerBorrador } from '../../compartido/borrador';
+import {
+  Borrador,
+  borrarBorrador,
+  claveDeBorrador,
+  guardarBorrador,
+  leerBorrador,
+} from '../../compartido/borrador';
 import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
-import { CONDICIONES_EQUIPO, Checklist, EquipoAsignable, ITEMS_CHECKLIST, TIPOS_ASIGNACION, ahoraLocal, parteJson } from './asignaciones.modelo';
+import {
+  CONDICIONES_EQUIPO,
+  Checklist,
+  EquipoAsignable,
+  ITEMS_CHECKLIST,
+  TIPOS_ASIGNACION,
+  ahoraLocal,
+  parteJson,
+} from './asignaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ElegirLineas } from '../lineas/elegir-lineas';
 import { LineaElegida } from '../lineas/lineas.modelo';
@@ -63,7 +77,23 @@ interface Resultado {
  */
 @Component({
   selector: 'nx-asignar',
-  imports: [SelectorBuscable, KeyValuePipe, DatePipe, PasosFormulario, FormsModule, RouterLink, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona, FotosConCategoria, EscanerQr, ElegirLineas],
+  imports: [
+    SelectorBuscable,
+    KeyValuePipe,
+    DatePipe,
+    PasosFormulario,
+    FormsModule,
+    RouterLink,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+    BuscarPersona,
+    FotosConCategoria,
+    EscanerQr,
+    ElegirLineas,
+  ],
   templateUrl: './asignar.html',
 })
 export class Asignar implements OnInit, OnDestroy {
@@ -71,15 +101,31 @@ export class Asignar implements OnInit, OnDestroy {
   readonly equipo = input<string>();
   /** ?solicitud=12 desde una solicitud de equipos: la persona ya puesta y la asignación vinculada a ella */
   readonly solicitud = input<string>();
+  /**
+   * ?persona=44556677&personaId=8&tipo=CAMBIO_EQUIPO desde un reemplazo por garantía: el equipo nuevo va a la
+   * persona que tenía el anterior (se busca por su documento o nombre y se elige la de ese id)
+   */
+  readonly personaPedida = input<string | undefined>(undefined, { alias: 'persona' });
+  readonly personaId = input<string>();
+  readonly tipo = input<string>();
   /** La solicitud de la que se viene (código y lo que pide) */
-  readonly desdeSolicitud = signal<{ id: number; codigo: string; resumen: string; personaNombre: string } | null>(null);
+  readonly desdeSolicitud = signal<{
+    id: number;
+    codigo: string;
+    resumen: string;
+    personaNombre: string;
+  } | null>(null);
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
   private readonly sesion = inject(SesionService);
 
   // ── Pasos y borrador
-  protected readonly nombresPasos = ['Equipo y persona', 'Datos de la entrega', 'Revisar y asignar'];
+  protected readonly nombresPasos = [
+    'Equipo y persona',
+    'Datos de la entrega',
+    'Revisar y asignar',
+  ];
   readonly paso = signal(1);
   readonly borradorPendiente = signal<Borrador<DatosBorrador> | null>(null);
   readonly guardadoEn = signal<Date | null>(null);
@@ -100,7 +146,13 @@ export class Asignar implements OnInit, OnDestroy {
   readonly condicion = signal<'NUEVO' | 'USADO'>('USADO');
   protected readonly condiciones = CONDICIONES_EQUIPO;
   protected readonly clavesCondicion = ['NUEVO', 'USADO'] as const;
-  readonly checklist = signal<Checklist>({ usuario_admin: true, vpn: false, office: false, siga: false, antivirus: false });
+  readonly checklist = signal<Checklist>({
+    usuario_admin: true,
+    vpn: false,
+    office: false,
+    siga: false,
+    antivirus: false,
+  });
   fechaAsignacion = ahoraLocal();
   fechaDevolucionEstimada = '';
   tipoAsignacion = 'ASIGNACION_DIRECTA';
@@ -136,17 +188,37 @@ export class Asignar implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     if (this.solicitud()) {
       await this.cargarSolicitud(this.solicitud()!);
+    } else if (this.personaPedida() && this.personaId()) {
+      await this.cargarPersona(this.personaPedida()!, Number(this.personaId()));
     }
     try {
-      this.equipos.set(await this.http.get<EquipoAsignable[]>('/api/inventario/asignaciones/equipos-asignables'));
+      this.equipos.set(
+        await this.http.get<EquipoAsignable[]>('/api/inventario/asignaciones/equipos-asignables'),
+      );
       const desdeFicha = this.equipos().find((e) => e.etiqueta === this.equipo());
       if (desdeFicha) {
         this.elegirEquipo(desdeFicha.id);
       }
-      // Desde una solicitud se llega con todo puesto: el borrador es para la asignación que se arma a mano
-      if (!this.desdeSolicitud()) {
+      if (this.tipo() === 'CAMBIO_EQUIPO') {
+        this.tipoAsignacion = 'CAMBIO_EQUIPO';
+      }
+      // Desde una solicitud o un reemplazo se llega con todo puesto: el borrador es para la asignación que se arma a mano
+      if (!this.desdeSolicitud() && !this.personaId()) {
         this.borradorPendiente.set(leerBorrador<DatosBorrador>(this.clave));
       }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Deja elegida a la persona que tenía el equipo reemplazado por garantía (si no aparece, se busca a mano) */
+  private async cargarPersona(texto: string, id: number): Promise<void> {
+    try {
+      const encontradas = await this.http.get<PersonaEncontrada[]>(
+        '/api/organizacion/personas/buscar',
+        { texto },
+      );
+      this.persona.set(encontradas.find((p) => p.id === id) ?? null);
     } catch (error) {
       avisos.error(error);
     }
@@ -155,12 +227,25 @@ export class Asignar implements OnInit, OnDestroy {
   /** Trae la solicitud y deja elegida a su persona (si tiene ficha); si no, se busca a mano */
   private async cargarSolicitud(id: string): Promise<void> {
     try {
-      const s = await this.http.get<{ id: number; codigo: string; resumen: string; personaNombre: string; personaId: number | null; documento: string | null }>(
-        `/api/soporte/solicitudes/${encodeURIComponent(id)}`,
-      );
-      this.desdeSolicitud.set({ id: s.id, codigo: s.codigo, resumen: s.resumen, personaNombre: s.personaNombre });
+      const s = await this.http.get<{
+        id: number;
+        codigo: string;
+        resumen: string;
+        personaNombre: string;
+        personaId: number | null;
+        documento: string | null;
+      }>(`/api/soporte/solicitudes/${encodeURIComponent(id)}`);
+      this.desdeSolicitud.set({
+        id: s.id,
+        codigo: s.codigo,
+        resumen: s.resumen,
+        personaNombre: s.personaNombre,
+      });
       if (s.personaId !== null) {
-        const encontradas = await this.http.get<PersonaEncontrada[]>('/api/organizacion/personas/buscar', { texto: s.documento || s.personaNombre });
+        const encontradas = await this.http.get<PersonaEncontrada[]>(
+          '/api/organizacion/personas/buscar',
+          { texto: s.documento || s.personaNombre },
+        );
         this.persona.set(encontradas.find((p) => p.id === s.personaId) ?? null);
       }
     } catch (error) {
@@ -276,7 +361,9 @@ export class Asignar implements OnInit, OnDestroy {
   equiposFiltrados(): EquipoAsignable[] {
     const texto = this.filtroEquipo.trim().toLowerCase();
 
-    return this.equipos().filter((e) => !texto || `${e.etiqueta} ${e.descripcion ?? ''}`.toLowerCase().includes(texto)).slice(0, 50);
+    return this.equipos()
+      .filter((e) => !texto || `${e.etiqueta} ${e.descripcion ?? ''}`.toLowerCase().includes(texto))
+      .slice(0, 50);
   }
 
   elegirEquipo(id: number): void {
@@ -330,7 +417,11 @@ export class Asignar implements OnInit, OnDestroy {
         solicitudId: this.desdeSolicitud()?.id ?? null,
         // Solo los equipos que llevan chip: una lista vacía es "sin línea" (la que tenía sale del equipo)
         lineas: this.elegido()?.admiteLinea
-          ? this.lineas().map((l) => ({ lineaId: l.opcion.id, forzar: l.forzar, motivoForzar: l.motivoForzar || null }))
+          ? this.lineas().map((l) => ({
+              lineaId: l.opcion.id,
+              forzar: l.forzar,
+              motivoForzar: l.motivoForzar || null,
+            }))
           : null,
       }),
     );
@@ -343,11 +434,17 @@ export class Asignar implements OnInit, OnDestroy {
       this.activa.set(null);
       avisos.exito(
         `Equipo ${this.elegido()?.etiqueta} asignado. Acta ${resultado.codigoActa} pendiente de firma.` +
-          (resultado.solicitudVinculada ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.` : ''),
+          (resultado.solicitudVinculada
+            ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.`
+            : ''),
       );
       // Desde una solicitud se vuelve a ella para seguir atendiéndola
       const solicitud = this.desdeSolicitud();
-      this.router.navigate(solicitud ? ['/soporte/solicitudes', solicitud.id] : ['/inventario/asignaciones', resultado.asignacionId]);
+      this.router.navigate(
+        solicitud
+          ? ['/soporte/solicitudes', solicitud.id]
+          : ['/inventario/asignaciones', resultado.asignacionId],
+      );
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.errores['tieneAsignacionActiva']) {
@@ -356,7 +453,9 @@ export class Asignar implements OnInit, OnDestroy {
       } else if (errorApi.estado === 422) {
         this.errores.set(errorApi.errores);
         // Vuelve al paso donde está lo que hay que corregir
-        this.paso.set(Object.keys(errorApi.errores).some((c) => CAMPOS_DEL_PASO_1.includes(c)) ? 1 : 2);
+        this.paso.set(
+          Object.keys(errorApi.errores).some((c) => CAMPOS_DEL_PASO_1.includes(c)) ? 1 : 2,
+        );
         avisos.error(errorApi);
       } else {
         avisos.error(errorApi);

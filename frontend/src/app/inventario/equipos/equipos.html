@@ -206,7 +206,7 @@
                   <ng-icon name="lucideEllipsis" />
                 </button>
                 <ng-template #acciones>
-                  <hlm-dropdown-menu class="w-48">
+                  <hlm-dropdown-menu class="w-60">
                     @if (puede('ver-detalle')) {
                       <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]"><ng-icon name="lucideEye" />Ver ficha</a>
                     }
@@ -218,6 +218,26 @@
                     }
                     @if (equipo.asignacionId && puedeEn('inventario.asignaciones.devolver')) {
                       <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', equipo.asignacionId, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+                    }
+                    @if (puede('ver-detalle') && puedeEn('soporte.tickets.atender')) {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]" [queryParams]="{ pestana: 'soporte', registrar: 1 }"
+                        ><ng-icon name="lucideWrench" /><span class="flex flex-col"
+                          ><span>Registrar soporte</span><span class="text-xs font-normal text-muted-foreground">Lo que atendiste sin ticket</span></span
+                        ></a
+                      >
+                    }
+                    @if (puede('ver-detalle') && equipo.enGarantia) {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]" [queryParams]="{ pestana: 'soporte' }"
+                        ><ng-icon name="lucideShieldCheck" /><span class="flex flex-col"
+                          ><span>Ver garantía en curso</span><span class="text-xs font-normal text-muted-foreground">Ya está con el proveedor</span></span
+                        ></a
+                      >
+                    } @else if (puede('ver-detalle') && puede('cambiar-estado') && equipo.estado !== 'INACTIVO') {
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]" [queryParams]="{ pestana: 'soporte', garantia: 1 }"
+                        ><ng-icon name="lucideShieldCheck" /><span class="flex flex-col"
+                          ><span>Enviar a garantía</span><span class="text-xs font-normal text-muted-foreground">No tuvo solución: va al proveedor</span></span
+                        ></a
+                      >
                     }
                     @if (puede('eliminar')) {
                       <hlm-dropdown-menu-separator />

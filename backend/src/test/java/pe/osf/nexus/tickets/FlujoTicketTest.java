@@ -106,6 +106,33 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$[0].problema").value("Ventilador obstruido, se apagaba por temperatura"))
                 .andExpect(jsonPath("$[0].solucion").value("Limpieza interna y cambio de pasta térmica"))
                 .andExpect(jsonPath("$[0].tecnico").value("Usuario de prueba 2"));
+
+        // Soporte hecho sin ticket: TI lo registra directo en el equipo y queda en el mismo historial
+        String atenciones = "/api/inventario/equipos/OSFLAP0007/atenciones";
+        String atencion = "{\"problema\":\"No reconocía el mouse\",\"solucion\":\"Se reinstaló el driver USB\",\"fecha\":\"2026-01-15T10:00:00\"}";
+        mvc.perform(post(atenciones).header("Authorization", reportante).contentType(MediaType.APPLICATION_JSON).content(atencion))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(atenciones).header("Authorization", tecnico1).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"problema\":\" \",\"fecha\":\"2999-01-01T10:00:00\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.problema[0]").value("Describe el problema que tenía el equipo."))
+                .andExpect(jsonPath("$.errors.solucion[0]").value("Describe qué se hizo para solucionarlo."))
+                .andExpect(jsonPath("$.errors.fecha[0]").value("La fecha no puede ser futura."));
+        mvc.perform(post(atenciones).header("Authorization", tecnico1).contentType(MediaType.APPLICATION_JSON).content(atencion))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].ticketId").doesNotExist())
+                .andExpect(jsonPath("$[1].problema").value("No reconocía el mouse"))
+                .andExpect(jsonPath("$[1].tecnico").value("Usuario de prueba 2"))
+                .andExpect(jsonPath("$[1].fecha").value("2026-01-15T10:00:00"));
+
+        // Solo se borra lo registrado sin ticket: la atención de un ticket es su constancia
+        long directa = bd.queryForObject("SELECT id FROM ticket_atenciones WHERE ticket_id IS NULL", Long.class);
+        long deTicket = bd.queryForObject("SELECT id FROM ticket_atenciones WHERE ticket_id = ?", Long.class, ticket);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + deTicket)
+                .header("Authorization", tecnico1)).andExpect(status().isNotFound());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + directa)
+                .header("Authorization", tecnico1)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test

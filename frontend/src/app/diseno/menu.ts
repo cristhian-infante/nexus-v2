@@ -45,6 +45,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       { titulo: 'Equipos', ruta: '/inventario/equipos', icono: 'lucideBox', permiso: 'inventario.equipos.ver' },
       { titulo: 'Líneas', ruta: '/inventario/lineas', icono: 'lucideSmartphone', permiso: 'inventario.lineas.ver' },
+      { titulo: 'Garantías en curso', ruta: '/inventario/garantias', icono: 'lucideShieldCheck', permiso: 'inventario.equipos.ver' },
       { titulo: 'Calidad de datos', ruta: '/inventario/calidad-datos', icono: 'lucideClipboardCheck', permiso: 'inventario.equipos.editar' },
       { titulo: 'Mantenimientos', ruta: '/inventario/mantenimientos', icono: 'lucideWrench', permiso: 'inventario.mantenimientos.ver' },
       {

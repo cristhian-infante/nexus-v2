@@ -1,0 +1,139 @@
+package pe.osf.nexus.inventario.garantias;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Caso de garantía: abrir (equipo en reparación y sigue asignado), enviar y cerrar con su resultado. */
+class GarantiaTest extends PruebaIntegracion {
+
+    private static final String CASO = "{\"proveedor\":\"Proveedor A\",\"numeroCaso\":\"CASO-1\",\"falla\":\"No enciende\",\"fechaReporte\":\"2026-11-01\"}";
+
+    String ti;
+    long laptop;
+    long ana;
+    long asignacion;
+
+    @BeforeEach
+    void datos() {
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        laptop = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, tipo_activo_id, empresa_id, numero_serie, color) VALUES ('OSFLAP0001', 'ASIGNADO', ?, ?, 'SERIE-1', 'Negro')
+                RETURNING id
+                """, Long.class, tipo, empresa);
+        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?) RETURNING id",
+                Long.class, empresa);
+        asignacion = bd.queryForObject("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA') RETURNING id",
+                Long.class, laptop, ana);
+        ti = usuarioCon("inventario.equipos.ver", "inventario.equipos.ver-detalle", "inventario.equipos.cambiar-estado");
+    }
+
+    private ResultActions pedir(String ruta, String json) throws Exception {
+        return mvc.perform(post(ruta).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private String estado(long equipo) {
+        return bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, equipo);
+    }
+
+    private long abrirYEnviar() throws Exception {
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias WHERE etapa <> 'CERRADO'", Long.class);
+        pedir("/api/inventario/garantias/" + caso + "/enviar", "{\"fechaEnvio\":\"2026-11-02\"}").andExpect(jsonPath("$.etapa").value("ENVIADO"));
+
+        return caso;
+    }
+
+    @Test
+    void alAbrirQuedaEnReparacionSigueAsignadoYSeVeEnLasGarantiasEnCurso() throws Exception {
+        mvc.perform(post("/api/inventario/equipos/OSFLAP0001/garantias").header("Authorization", usuarioCon("inventario.equipos.ver-detalle"))
+                .contentType(MediaType.APPLICATION_JSON).content(CASO)).andExpect(status().isForbidden());
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", "{\"fechaReporte\":\"2999-01-01\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.proveedor[0]").value("Escribe el proveedor que atiende la garantía."))
+                .andExpect(jsonPath("$.errors.falla[0]").value("Describe la falla que se reporta al proveedor."))
+                .andExpect(jsonPath("$.errors.fechaReporte[0]").value("La fecha de reporte no puede ser futura."));
+
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etapa").value("REPORTADO"))
+                .andExpect(jsonPath("$.persona").value("Ana Ruiz"));
+        assertThat(estado(laptop)).isEqualTo("EN_REPARACION");
+        assertThat(bd.queryForObject("SELECT fecha_devolucion IS NULL FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
+        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ? ORDER BY id DESC LIMIT 1", String.class, laptop))
+                .isEqualTo("Garantía con Proveedor A, caso CASO-1");
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO)
+                .andExpect(jsonPath("$.errors.general[0]").value("Este equipo ya tiene un caso de garantía abierto."));
+        // La ficha y la lista lo saben (no ofrecen abrir otro) y el estado no se cambia a mano mientras dure el caso
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti)).andExpect(jsonPath("$.enGarantia").value(true));
+        mvc.perform(get("/api/inventario/equipos").header("Authorization", ti)).andExpect(jsonPath("$.datos[0].enGarantia").value(true));
+        mvc.perform(patch("/api/inventario/equipos/OSFLAP0001/estado").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"DISPONIBLE\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.estado[0]").value("El equipo tiene un caso de garantía abierto: su estado cambia al cerrarlo, en la pestaña Soporte."));
+
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+        pedir("/api/inventario/garantias/" + caso + "/enviar", "{}").andExpect(jsonPath("$.etapa").value("ENVIADO"));
+        bd.update("UPDATE garantias SET fecha_envio = current_date - 20 WHERE id = ?", caso);
+        mvc.perform(get("/api/inventario/garantias").header("Authorization", ti))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$[0].diasFuera").value(20))
+                .andExpect(jsonPath("$[0].demorado").value(true));
+    }
+
+    @Test
+    void reparadoVuelveAAsignadoYRechazadoQuedaInoperativo() throws Exception {
+        long caso = abrirYEnviar();
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REPARADO\",\"fechaDevolucion\":\"2026-11-05\",\"detalle\":\"Cambio de placa\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.resultado").value("REPARADO"))
+                .andExpect(jsonPath("$.caso.diasFuera").value(3))
+                .andExpect(jsonPath("$.equipoNuevo").doesNotExist());
+        assertThat(estado(laptop)).isEqualTo("ASIGNADO");
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REPARADO\"}")
+                .andExpect(jsonPath("$.errors.general[0]").value("Este caso de garantía ya está cerrado."));
+
+        long segundo = abrirYEnviar();
+        pedir("/api/inventario/garantias/" + segundo + "/cerrar", "{\"resultado\":\"RECHAZADO\",\"detalle\":\"Daño por líquido\"}").andExpect(status().isOk());
+        assertThat(estado(laptop)).isEqualTo("INOPERATIVO");
+    }
+
+    @Test
+    void reemplazadoRegistraElEquipoNuevoDevuelveElAnteriorYLoDejaInactivo() throws Exception {
+        long caso = abrirYEnviar();
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REEMPLAZADO\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.numeroSerieNuevo[0]").value("Escribe el número de serie del equipo nuevo."));
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REEMPLAZADO\",\"numeroSerieNuevo\":\"SERIE-1\"}")
+                .andExpect(jsonPath("$.errors.numeroSerie[0]").value("Ya hay un equipo con ese número de serie."));
+
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REEMPLAZADO\",\"numeroSerieNuevo\":\"SERIE-2\",\"fechaDevolucion\":\"2026-11-06\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.equipoNuevo").value("OSFLAP0002"))
+                .andExpect(jsonPath("$.personaId").value(ana))
+                .andExpect(jsonPath("$.personaBusqueda").value("44556677"))
+                .andExpect(jsonPath("$.caso.equipoReemplazo").value("OSFLAP0002"));
+
+        // El nuevo: mismos datos, su serie, disponible para asignarlo con su acta
+        var nuevo = bd.queryForMap("SELECT estado, numero_serie, color FROM equipos WHERE etiqueta = 'OSFLAP0002'");
+        assertThat(nuevo).containsEntry("estado", "DISPONIBLE").containsEntry("numero_serie", "SERIE-2").containsEntry("color", "Negro");
+        // El anterior: devuelto con su acta de devolución e inactivo
+        assertThat(estado(laptop)).isEqualTo("INACTIVO");
+        assertThat(bd.queryForObject("SELECT motivo_baja FROM equipos WHERE id = ?", String.class, laptop))
+                .isEqualTo("Reemplazado por OSFLAP0002 (garantía con Proveedor A, caso CASO-1)");
+        assertThat(bd.queryForObject("SELECT fecha_devolucion IS NOT NULL FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Integer.class, asignacion))
+                .isEqualTo(1);
+    }
+}

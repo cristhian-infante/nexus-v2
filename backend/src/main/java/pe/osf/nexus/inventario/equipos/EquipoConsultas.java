@@ -68,7 +68,7 @@ public class EquipoConsultas {
     /** Una fila del listado de equipos. */
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
-                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado) {
+                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia) {
     }
 
     private static final String DESDE = """
@@ -86,38 +86,48 @@ public class EquipoConsultas {
                      LIMIT 1) actual ON true
             """;
 
-    /** Una atención de soporte del equipo: el problema que tuvo, la solución aplicada, el ticket y quién la hizo. */
-    public record Atencion(long ticketId, String codigo, String titulo, String estado, String estadoEtiqueta, String problema,
+    /**
+     * Una atención de soporte del equipo: el problema que tuvo, la solución aplicada, el ticket y quién la hizo.
+     * Las registradas directo en el equipo (sin ticket) traen su {@code id} y van sin ticket, código ni estado.
+     */
+    public record Atencion(Long id, Long ticketId, String codigo, String titulo, String estado, String estadoEtiqueta, String problema,
                            String solucion, String tecnico, LocalDateTime fecha) {
     }
 
     /**
      * Historial de soporte del equipo, de lo más reciente a lo más antiguo: cada resolución de un
-     * ticket (ticket_atenciones). Los tickets resueltos antes de existir esa constancia (también los de
-     * v1) se muestran con su título como problema y la solución que guardaron.
+     * ticket (ticket_atenciones) y lo registrado directo en el equipo, sin ticket. Los tickets resueltos
+     * antes de existir esa constancia (también los de v1) se muestran con su título como problema y la
+     * solución que guardaron.
      */
     public List<Atencion> atenciones(String etiqueta) {
         return bd.query("""
-                SELECT t.id, t.grupo, t.numero, t.titulo, t.estado, COALESCE(a.problema, t.titulo) AS problema,
+                SELECT a.atencion_id, t.id, t.grupo, t.numero, t.titulo, t.estado, COALESCE(a.problema, t.titulo) AS problema,
                        COALESCE(a.solucion, t.solucion) AS solucion, u.name AS tecnico, COALESCE(a.created_at, t.resuelto_at) AS fecha
                   FROM equipos e
-                  JOIN (SELECT at.ticket_id, at.equipo_id, at.problema, at.solucion, at.tecnico_id, at.created_at
+                  JOIN (SELECT CASE WHEN at.ticket_id IS NULL THEN at.id END AS atencion_id, at.ticket_id, at.equipo_id, at.problema,
+                               at.solucion, at.tecnico_id, at.created_at
                           FROM ticket_atenciones at
                         UNION ALL
-                        SELECT tk.id, tk.equipo_id, NULL, NULL, tk.asignado_id, NULL
+                        SELECT NULL, tk.id, tk.equipo_id, NULL, NULL, tk.asignado_id, NULL
                           FROM tickets tk
                          WHERE tk.estado IN ('resuelto', 'cerrado') AND tk.solucion IS NOT NULL
                            AND NOT EXISTS (SELECT 1 FROM ticket_atenciones x WHERE x.ticket_id = tk.id)) a ON a.equipo_id = e.id
-                  JOIN tickets t ON t.id = a.ticket_id
+                  LEFT JOIN tickets t ON t.id = a.ticket_id
                   LEFT JOIN users u ON u.id = a.tecnico_id
                  WHERE e.etiqueta = :etiqueta
-                 ORDER BY fecha DESC NULLS LAST, t.id DESC
+                 ORDER BY fecha DESC NULLS LAST, t.id DESC NULLS LAST, a.atencion_id DESC
                 """, new MapSqlParameterSource("etiqueta", etiqueta), (r, n) -> {
+            LocalDateTime fecha = r.getTimestamp("fecha") == null ? null : r.getTimestamp("fecha").toLocalDateTime();
+            Long ticketId = r.getObject("id", Long.class);
+            if (ticketId == null) {
+                return new Atencion(r.getLong("atencion_id"), null, null, null, null, null, r.getString("problema"), r.getString("solucion"),
+                        r.getString("tecnico"), fecha);
+            }
             var estado = EstadoTicket.de(r.getString("estado"));
-            return new Atencion(r.getLong("id"), GrupoTicket.de(r.getString("grupo")).codigo(r.getInt("numero")), r.getString("titulo"),
+            return new Atencion(null, ticketId, GrupoTicket.de(r.getString("grupo")).codigo(r.getInt("numero")), r.getString("titulo"),
                     r.getString("estado"), estado == null ? r.getString("estado") : estado.etiqueta(), r.getString("problema"),
-                    r.getString("solucion"), r.getString("tecnico"),
-                    r.getTimestamp("fecha") == null ? null : r.getTimestamp("fecha").toLocalDateTime());
+                    r.getString("solucion"), r.getString("tecnico"), fecha);
         });
     }
 
@@ -286,7 +296,7 @@ public class EquipoConsultas {
                        em.razon_social AS empresa, s.nombre AS sede,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
                        actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id,
-                """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado ";
+                """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado, " + EN_GARANTIA + " AS en_garantia ";
     }
 
     private static FilaEquipo fila(java.sql.ResultSet r) throws java.sql.SQLException {
@@ -295,7 +305,7 @@ public class EquipoConsultas {
         return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
-                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"));
+                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"));
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {
@@ -337,6 +347,14 @@ public class EquipoConsultas {
     }
 
     /** Historial de cambios de estado de un equipo, del más reciente al más antiguo. */
+    /** El equipo tiene un caso de garantía abierto (alias {@code e} = equipos): no se abre otro hasta cerrarlo */
+    private static final String EN_GARANTIA = "EXISTS (SELECT 1 FROM garantias g WHERE g.equipo_id = e.id AND g.etapa <> 'CERRADO')";
+
+    public boolean enGarantia(long equipoId) {
+        return Boolean.TRUE.equals(bd.queryForObject("SELECT " + EN_GARANTIA + " FROM equipos e WHERE e.id = :equipo",
+                new MapSqlParameterSource("equipo", equipoId), Boolean.class));
+    }
+
     public List<Map<String, Object>> historialDeEstados(long equipoId) {
         return bd.queryForList("""
                 SELECT h.estado_anterior AS "estadoAnterior", h.estado_nuevo AS "estadoNuevo", h.motivo,

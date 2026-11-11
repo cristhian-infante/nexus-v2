@@ -121,6 +121,23 @@ export const VERSIONES: VersionNovedades[] = [
       'Lo tuyo (actas, mantenimientos y vacaciones) está junto en "Lo mío", tu equipo se ve con su foto y su nombre, y Calidad de datos ayuda a completar fotos, accesos remotos y gerentes.',
     nuevo: [
       {
+        desde: '2.8.7',
+        texto:
+          'Garantías con el proveedor: desde la ficha del equipo (o el menú de la lista) "Enviar a garantía" abre un caso con el proveedor de la compra. El equipo queda en reparación y sigue asignado; al volver indicas si lo repararon, lo reemplazaron (se registra el equipo nuevo y el anterior pasa a inactivo) o rechazaron la garantía. En Inventario › Garantías en curso ves los que siguen fuera.',
+        icono: 'lucideShieldCheck',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/garantias',
+        destacado: true,
+      },
+      {
+        desde: '2.8.7',
+        texto:
+          'Registrar soporte: lo que TI atendió en un equipo sin que nadie generara un ticket queda en su pestaña Soporte, con el problema, la solución y la fecha.',
+        icono: 'lucideWrench',
+        permiso: 'soporte.tickets.atender',
+        enlace: '/inventario/equipos',
+      },
+      {
         desde: '2.8.0',
         texto:
           'Calidad de datos revisa tres cosas más: modelos sin foto (con "Subir foto" en la misma lista), computadoras sin acceso remoto y áreas sin gerente.',

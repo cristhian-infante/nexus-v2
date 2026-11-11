@@ -33,6 +33,8 @@ export interface FilaEquipo {
   asignacionId: number | null;
   /** Alquilado: por su compra (alquiler) o porque su empresa no pertenece al holding */
   alquilado: boolean;
+  /** Tiene un caso de garantía abierto (está con el proveedor): no se abre otro */
+  enGarantia: boolean;
 }
 
 export interface AccesoRemoto {
@@ -58,6 +60,8 @@ export interface DetalleEquipo {
   sede: Referencia | null;
   /** Su empresa no pertenece al holding (leasing, alquiler) */
   alquilado: boolean;
+  /** Tiene un caso de garantía abierto (está con el proveedor): no se abre otro */
+  enGarantia: boolean;
   numeroSerie: string | null;
   color: string | null;
   ip: string | null;

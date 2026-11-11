@@ -25,6 +25,8 @@ import {
   lucideTrash2,
   lucideTv,
   lucideUndo2,
+  lucideWrench,
+  lucideShieldCheck,
   lucideUserPlus,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -82,6 +84,8 @@ const API = '/api/inventario/equipos';
       lucideTrash2,
       lucideTv,
       lucideUndo2,
+      lucideWrench,
+      lucideShieldCheck,
       lucideUserPlus,
     }),
   ],

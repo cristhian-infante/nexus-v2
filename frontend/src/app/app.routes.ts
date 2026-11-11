@@ -319,6 +319,13 @@ const migradas: Routes = [
     title: 'Acta · Nexus',
   },
   {
+    path: 'inventario/garantias',
+    loadComponent: () => import('./inventario/garantias/garantias-en-curso').then((m) => m.GarantiasEnCurso),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.ver' },
+    title: 'Garantías en curso · Nexus',
+  },
+  {
     path: 'inventario/calidad-datos',
     loadComponent: () => import('./inventario/calidad/calidad-datos').then((m) => m.CalidadDatos),
     canActivate: [conPermiso],

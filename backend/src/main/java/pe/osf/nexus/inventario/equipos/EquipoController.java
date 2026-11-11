@@ -66,6 +66,7 @@ public class EquipoController {
     private final Configuraciones configuraciones;
     private final HerramientasRemotas herramientasRemotas;
     private final AuditoriaConsultas auditoria;
+    private final AtencionesDirectas atencionesDirectas;
 
     /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
     @GetMapping
@@ -208,6 +209,25 @@ public class EquipoController {
     @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
     @Transactional(readOnly = true)
     public List<EquipoConsultas.Atencion> atenciones(@PathVariable String etiqueta) {
+        return consultas.atenciones(etiqueta);
+    }
+
+    /** TI registra un soporte que hizo sin ticket (nadie lo reportó); responde el historial actualizado. */
+    @PostMapping("/{etiqueta}/atenciones")
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public List<EquipoConsultas.Atencion> registrarAtencion(@PathVariable String etiqueta, @RequestBody AtencionesDirectas.Datos datos) {
+        atencionesDirectas.registrar(etiqueta, datos);
+        return consultas.atenciones(etiqueta);
+    }
+
+    /** Borra una atención registrada sin ticket (las de un ticket no se borran); responde el historial actualizado. */
+    @DeleteMapping("/{etiqueta}/atenciones/{id}")
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @Transactional
+    public List<EquipoConsultas.Atencion> eliminarAtencion(@PathVariable String etiqueta, @PathVariable long id) {
+        atencionesDirectas.eliminar(etiqueta, id);
         return consultas.atenciones(etiqueta);
     }
 

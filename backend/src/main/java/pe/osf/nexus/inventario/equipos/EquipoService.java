@@ -189,6 +189,10 @@ public class EquipoService {
     @Transactional
     public Detalle cambiarEstado(String etiqueta, CambioDeEstado cambio) {
         var equipo = buscar(etiqueta);
+        // Con un caso de garantía abierto, el estado lo maneja el caso (al cerrarlo según lo que hizo el proveedor)
+        if (consultas.enGarantia(equipo.getId())) {
+            throw new ErrorDeValidacion("estado", "El equipo tiene un caso de garantía abierto: su estado cambia al cerrarlo, en la pestaña Soporte.");
+        }
 
         EstadoEquipo destino;
         try {
@@ -473,7 +477,7 @@ public class EquipoService {
                 e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
                 consultas.historialDeEstados(e.getId()), asignaciones,
                 mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn(),
-                e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding());
+                e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding(), consultas.enGarantia(e.getId()));
     }
 
     /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */
@@ -499,6 +503,46 @@ public class EquipoService {
 
     private static SoftwareInstalado softwareInstalado(Software s) {
         return new SoftwareInstalado(s.getId(), s.getNombreCompleto(), s.isEsAntivirus());
+    }
+
+    /**
+     * El equipo nuevo que entregó el proveedor por garantía: los mismos datos del anterior (tipo, modelo,
+     * empresa, sede, color, dominio...) con su número de serie y la siguiente etiqueta. Queda disponible
+     * para asignarlo; la red (IP, MAC, nombre de PC) y los accesos remotos se llenan al configurarlo.
+     */
+    @Transactional
+    public Equipo crearReemplazo(long equipoId, String numeroSerie) {
+        var anterior = equipos.findById(equipoId).orElseThrow(() -> new NoEncontrado("El equipo no existe."));
+        String serie = texto(numeroSerie);
+        if (serie == null) {
+            throw new ErrorDeValidacion("numeroSerie", "Escribe el número de serie del equipo nuevo.");
+        }
+        if (equipos.serieEnUso(serie, null)) {
+            throw new ErrorDeValidacion("numeroSerie", "Ya hay un equipo con ese número de serie.");
+        }
+        String prefijo = prefijo(anterior.getEmpresa(), anterior.getTipoActivo());
+        if (prefijo == null) {
+            throw new ErrorDeValidacion("numeroSerie", faltaAbreviatura(anterior.getEmpresa(), anterior.getTipoActivo()));
+        }
+        equipos.bloquearPrefijo(prefijo);
+
+        var nuevo = new Equipo();
+        nuevo.setEtiqueta(formatoEtiqueta(prefijo, equipos.mayorNumeroDeEtiqueta(prefijo) + 1));
+        nuevo.setEstado(EstadoEquipo.DISPONIBLE);
+        nuevo.setTipoActivo(anterior.getTipoActivo());
+        nuevo.setFabricante(anterior.getFabricante());
+        nuevo.setModelo(anterior.getModelo());
+        nuevo.setEmpresa(anterior.getEmpresa());
+        nuevo.setSede(anterior.getSede());
+        nuevo.setNumeroSerie(serie);
+        nuevo.setColor(anterior.getColor());
+        nuevo.setDominio(anterior.getDominio());
+        nuevo.setOsLicenciado(anterior.isOsLicenciado());
+        nuevo.setVpn(anterior.getVpn());
+        nuevo.setNotasCondicion("Reemplazo por garantía de " + anterior.getEtiqueta() + ".");
+        equipos.save(nuevo);
+
+        return nuevo;
     }
 
     // ── Utilidades ─────────────────────────────────────────────────────────────
