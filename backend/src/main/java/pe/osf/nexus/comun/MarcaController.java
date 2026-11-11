@@ -1,0 +1,63 @@
+package pe.osf.nexus.comun;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * El nombre del sistema para el frontend (sin sesión: la pantalla de ingreso también lo muestra) y el manifest de
+ * la app instalable, que lleva ese nombre. Así renombrar es solo cambiar APP_NOMBRE.
+ */
+@RestController
+@RequestMapping("/api/publico")
+public class MarcaController {
+
+    public record DatosMarca(String nombre, String eslogan) {
+    }
+
+    private static final String ICONO = "/icons/icon-192.png";
+
+    @GetMapping("/marca")
+    public DatosMarca marca() {
+        return new DatosMarca(Marca.nombre(), Marca.eslogan());
+    }
+
+    /** El manifest de la app (antes manifest.webmanifest fijo): rutas absolutas porque se sirve desde /api/publico */
+    @GetMapping(value = "/manifest.webmanifest", produces = "application/manifest+json")
+    public ResponseEntity<Map<String, Object>> manifest() {
+        String nombre = Marca.nombre();
+        var manifest = new LinkedHashMap<String, Object>();
+        manifest.put("name", nombre + " · Oceano Corp");
+        manifest.put("short_name", nombre);
+        manifest.put("description", Marca.eslogan());
+        manifest.put("id", "/");
+        manifest.put("start_url", "/");
+        manifest.put("scope", "/");
+        manifest.put("display", "standalone");
+        manifest.put("orientation", "any");
+        manifest.put("background_color", "#0B1A2E");
+        manifest.put("theme_color", "#0B3A5B");
+        manifest.put("lang", "es-PE");
+        manifest.put("dir", "ltr");
+        manifest.put("categories", List.of("business", "productivity"));
+        manifest.put("icons", List.of(
+                Map.of("src", ICONO, "sizes", "192x192", "type", "image/png", "purpose", "any"),
+                Map.of("src", "/icons/icon-512.png", "sizes", "512x512", "type", "image/png", "purpose", "any"),
+                Map.of("src", "/icons/icon-maskable-512.png", "sizes", "512x512", "type", "image/png", "purpose", "maskable")));
+        manifest.put("shortcuts", List.of(
+                atajo("Reportar un problema", "Nuevo ticket", "/soporte/tickets/nuevo"),
+                atajo("Mis tickets", "Tickets", "/soporte/tickets"),
+                atajo("Equipos", "Equipos", "/inventario/equipos")));
+
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/manifest+json")).body(manifest);
+    }
+
+    private static Map<String, Object> atajo(String nombre, String corto, String url) {
+        return Map.of("name", nombre, "short_name", corto, "url", url, "icons", List.of(Map.of("src", ICONO, "sizes", "192x192")));
+    }
+}

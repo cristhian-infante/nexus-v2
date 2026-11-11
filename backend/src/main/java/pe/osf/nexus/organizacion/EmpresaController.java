@@ -78,16 +78,21 @@ public class EmpresaController {
             Boolean esMatriz,
             Boolean perteneceHolding,
             Boolean aplicaSiga,
-            Boolean aplicaSap) {
+            Boolean aplicaSap,
+            /* Sale en "Empresas del grupo" de la pantalla de ingreso (solo si tiene logo) */
+            Boolean mostrarEnInicio,
+            Integer ordenInicio) {
     }
 
     /**
      * "nombre" es la razón social (lo que muestran los listados y los mensajes). logoUrl es el logo que usan sus
-     * etiquetas: el registrado (logoPropio) o el que viene con Nexus para su abreviatura.
+     * etiquetas: el registrado (logoPropio) o el que viene con Nexus para su abreviatura. mostrarEnInicio: sale en la
+     * pantalla de ingreso (si tiene logo), en el lugar ordenInicio.
      */
     public record Fila(long id, String nombre, String abreviatura, String ruc, boolean esMatriz, boolean perteneceHolding,
                        boolean aplicaSiga, boolean aplicaSap,
-                       boolean estado, long equipos, LocalDateTime actualizadoEn, String logoUrl, boolean logoPropio) {
+                       boolean estado, long equipos, LocalDateTime actualizadoEn, String logoUrl, boolean logoPropio,
+                       boolean mostrarEnInicio, int ordenInicio) {
     }
 
     /**
@@ -113,8 +118,8 @@ public class EmpresaController {
         return new Fila(r.getLong("id"), r.getString("razon_social"), r.getString("abreviatura"), r.getString("ruc"),
                 r.getBoolean("es_matriz"), r.getBoolean("pertenece_holding"), r.getBoolean("aplica_siga"), r.getBoolean("aplica_sap"), r.getBoolean("estado"),
                 r.getLong("equipos"), r.getTimestamp("updated_at") == null ? null : r.getTimestamp("updated_at").toLocalDateTime(),
-                LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura")),
-                r.getString("ruta_logo") != null);
+                LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura"), r.getString("razon_social")),
+                r.getString("ruta_logo") != null, r.getBoolean("mostrar_en_inicio"), r.getInt("orden_inicio"));
     }
 
     @GetMapping
@@ -211,9 +216,10 @@ public class EmpresaController {
     public Map<String, Long> crear(@Valid @RequestBody Datos datos) {
         var parametros = parametros(datos, null);
         long id = bd.queryForObject("""
-                INSERT INTO empresas (razon_social, abreviatura, ruc, es_matriz, pertenece_holding, aplica_siga, aplica_sap, estado,
-                                      creado_por, actualizado_por, created_at, updated_at)
-                VALUES (:razonSocial, :abreviatura, :ruc, :esMatriz, :perteneceHolding, :aplicaSiga, :aplicaSap, true, :usuario, :usuario,
+                INSERT INTO empresas (razon_social, abreviatura, ruc, es_matriz, pertenece_holding, aplica_siga, aplica_sap, mostrar_en_inicio,
+                                      orden_inicio, estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (:razonSocial, :abreviatura, :ruc, :esMatriz, :perteneceHolding, :aplicaSiga, :aplicaSap, :mostrarEnInicio,
+                        :ordenInicio, true, :usuario, :usuario,
                         date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, parametros, Long.class);
@@ -228,7 +234,8 @@ public class EmpresaController {
         existe(id);
         bd.update("""
                 UPDATE empresas SET razon_social = :razonSocial, abreviatura = :abreviatura, ruc = :ruc, es_matriz = :esMatriz,
-                                    pertenece_holding = :perteneceHolding, aplica_siga = :aplicaSiga, aplica_sap = :aplicaSap, actualizado_por = :usuario,
+                                    pertenece_holding = :perteneceHolding, aplica_siga = :aplicaSiga, aplica_sap = :aplicaSap,
+                                    mostrar_en_inicio = :mostrarEnInicio, orden_inicio = :ordenInicio, actualizado_por = :usuario,
                                     updated_at = date_trunc('second', now())
                  WHERE id = :id
                 """, parametros(datos, id));
@@ -378,6 +385,9 @@ public class EmpresaController {
                 .addValue("esMatriz", perteneceHolding && Boolean.TRUE.equals(datos.esMatriz()))
                 .addValue("aplicaSiga", perteneceHolding && (datos.aplicaSiga() == null || datos.aplicaSiga()))
                 .addValue("aplicaSap", perteneceHolding && Boolean.TRUE.equals(datos.aplicaSap()))
+                // Solo las del grupo salen en la pantalla de ingreso
+                .addValue("mostrarEnInicio", perteneceHolding && Boolean.TRUE.equals(datos.mostrarEnInicio()))
+                .addValue("ordenInicio", datos.ordenInicio() == null ? 0 : Math.max(0, Math.min(999, datos.ordenInicio())))
                 .addValue("usuario", UsuarioActual.id())
                 .addValue("id", id == null ? -1L : id);
         if (enUso("LOWER(razon_social) = LOWER(:razonSocial)", parametros)) {

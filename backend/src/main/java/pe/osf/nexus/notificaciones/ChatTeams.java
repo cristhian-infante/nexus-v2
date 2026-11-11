@@ -1,5 +1,6 @@
 package pe.osf.nexus.notificaciones;
 
+import pe.osf.nexus.comun.Marca;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -114,10 +115,10 @@ public class ChatTeams {
         tarjeta.put("type", "AdaptiveCard");
         tarjeta.put("version", "1.4");
         tarjeta.put("body", List.of(
-                Map.of("type", "TextBlock", "text", titulo == null ? "Nexus" : titulo, "weight", "Bolder", "size", "Medium", "wrap", true),
+                Map.of("type", "TextBlock", "text", titulo == null ? Marca.nombre() : titulo, "weight", "Bolder", "size", "Medium", "wrap", true),
                 Map.of("type", "TextBlock", "text", mensaje == null ? "" : mensaje, "wrap", true)));
         if (url != null && !url.isBlank()) {
-            tarjeta.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", textoBoton == null ? "Ver en Nexus" : textoBoton, "url", url)));
+            tarjeta.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", textoBoton == null ? "Ver en " + Marca.nombre() : textoBoton, "url", url)));
         }
 
         var cuerpo = new LinkedHashMap<String, Object>();

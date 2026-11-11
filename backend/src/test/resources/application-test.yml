@@ -18,6 +18,10 @@ spring:
 
 # Archivos de las pruebas: una carpeta aparte, que se puede borrar
 nexus:
+  # Las pruebas esperan el nombre de siempre, aunque el .env del desarrollador tenga otro APP_NOMBRE
+  app:
+    nombre: Nexus
+    eslogan: ""
   # La organización de las pruebas: los tokens de prueba traen este tid (PruebaIntegracion.TENANT)
   entra:
     tenant: tenant-de-prueba

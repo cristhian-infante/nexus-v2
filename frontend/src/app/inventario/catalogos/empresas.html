@@ -151,6 +151,21 @@
                 <span class="block text-xs text-muted-foreground">Aparece en la lista de empresas al pedir acceso a SAP (Solicitudes).</span>
               </span>
             </label>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" class="mt-0.5 size-4 accent-primary" name="mostrarEnInicio" [ngModel]="mostrarEnInicio()" (ngModelChange)="mostrarEnInicio.set($event)" />
+                <span>
+                  <span class="font-medium">Mostrar en la pantalla de ingreso</span>
+                  <span class="block text-xs text-muted-foreground">Su logo aparece en "Empresas del grupo". Si no tiene logo, no se muestra.</span>
+                </span>
+              </label>
+              @if (mostrarEnInicio()) {
+                <label class="flex items-center gap-2 text-sm">
+                  <span class="text-xs text-muted-foreground">Orden</span>
+                  <input hlmInput type="number" min="0" max="999" name="ordenInicio" class="h-8 w-20" [ngModel]="ordenInicio()" (ngModelChange)="ordenInicio.set($event)" />
+                </label>
+              }
+            </div>
           </div>
         }
       </div>
@@ -179,7 +194,7 @@
                 }
               </div>
               <p class="text-xs text-muted-foreground">
-                {{ e.logoPropio ? 'Logo registrado.' : e.logoUrl ? 'Ahora usa el logo que viene con Nexus; sube uno para reemplazarlo.' : 'Sin logo: la etiqueta muestra la razón social.' }}
+                {{ e.logoPropio ? 'Logo registrado.' : e.logoUrl ? 'Ahora usa el logo que viene con ' + app + '; sube uno para reemplazarlo.' : 'Sin logo: la etiqueta muestra la razón social.' }}
                 PNG con fondo transparente de hasta 2 MB.
               </p>
             </div>

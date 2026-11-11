@@ -1,5 +1,6 @@
 package pe.osf.nexus.inventario.bajas;
 
+import pe.osf.nexus.comun.Marca;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -112,7 +113,7 @@ public class InformeBajaPdf {
         });
         html.append("</div></td></tr></table>");
 
-        html.append("<div class=\"pie\">Documento generado por Nexus · ").append(e(i.get("codigo")));
+        html.append("<div class=\"pie\">Documento generado por " + Marca.nombre() + " · ").append(e(i.get("codigo")));
         if (i.get("hash_documento") != null) {
             html.append(" · Huella SHA-256: ").append(i.get("hash_documento"));
         }

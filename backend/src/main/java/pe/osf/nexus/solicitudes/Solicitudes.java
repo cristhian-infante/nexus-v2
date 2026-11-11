@@ -1,5 +1,6 @@
 package pe.osf.nexus.solicitudes;
 
+import pe.osf.nexus.comun.Marca;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -90,7 +91,7 @@ public class Solicitudes {
 
     /** Una solicitud nueva (StoreSolicitudRequest de v1); un bloque null es que no se pide. */
     public record DatosSolicitud(String paraQuien, String personaNombre, LocalDate fechaIngreso, String documento, String cargo, Long empresaId,
-                                 Long areaId, Long sedeId, String supervisor, String contacto, String canalNotificacion, DatosCorreo correo,
+                                 Long areaId, Long sedeId, String supervisor, String contacto, DatosCorreo correo,
                                  DatosSiga siga, DatosSap sap, DatosIa ia, DatosEquipo equipo) {
     }
 
@@ -130,11 +131,14 @@ public class Solicitudes {
         }
         if (area == null) {
             throw new ErrorDeValidacion("areaId", areaAd != null && !areaAd.isBlank()
-                    ? "Tu área (" + areaAd + ") no coincide con ningún área de Nexus. Elige tu área."
+                    ? "Tu área (" + areaAd + ") no coincide con ningún área de " + Marca.nombre() + ". Elige tu área."
                     : "No encontramos tu área en RR.HH. ni en Microsoft. Elige tu área.");
         }
 
-        Recorrido recorrido = recorrido(area, actor.id(), gerenteSegunRrhh(actor.id()));
+        // Para uno mismo aprueba su gerente de RR.HH.; un ingreso lo aprueba el gerente del área a la que entra
+        // (si esa área no tiene gerente, el de RR.HH. de quien lo pide)
+        GerenteRrhh gerenteRrhh = paraMi || numero(area.get("gerente_id")) == null ? gerenteSegunRrhh(actor.id()) : new GerenteRrhh(null, null);
+        Recorrido recorrido = recorrido(area, actor.id(), gerenteRrhh);
         EstadoSolicitud estado = recorrido.estado();
         Long filtroId = recorrido.filtroId();
         Long jefeId = recorrido.jefeId();
@@ -155,13 +159,13 @@ public class Solicitudes {
 
         long id = bd.queryForObject("""
                 INSERT INTO solicitudes (numero, solicitante_id, para_quien, persona_nombre, fecha_ingreso, documento, cargo, empresa_id, area_id,
-                                         sede_id, supervisor, contacto, canal_notificacion, estado, filtro_id, jefe_id, gerente_id, autoaprobada,
+                                         sede_id, supervisor, contacto, estado, filtro_id, jefe_id, gerente_id, autoaprobada,
                                          aprobada_gerente_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN date_trunc('second', now()) END,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN date_trunc('second', now()) END,
                         date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, numero, actor.id(), datos.paraQuien(), personaNombre, datos.fechaIngreso(), documento, cargo, empresaId,
-                numero(area.get("id")), sedeId, supervisor, vacioANulo(datos.contacto()), datos.canalNotificacion(), estado.valor(), filtroId, jefeId,
+                numero(area.get("id")), sedeId, supervisor, vacioANulo(datos.contacto()), estado.valor(), filtroId, jefeId,
                 gerenteId, autoaprobada, autoaprobada);
 
         guardarBloques(id, datos);
@@ -227,7 +231,7 @@ public class Solicitudes {
         Long gerenteId = gerenteRrhh.usuarioId() != null ? gerenteRrhh.usuarioId() : numero(area.get("gerente_id"));
         if (gerenteId == null) {
             throw new ErrorDeValidacion("areaId", gerenteRrhh.nombre() != null
-                    ? "Tu gerente según RR.HH. (" + gerenteRrhh.nombre() + ") todavía no tiene usuario en Nexus. Pide a TI que lo sincronice."
+                    ? "Tu gerente según RR.HH. (" + gerenteRrhh.nombre() + ") todavía no tiene usuario en " + Marca.nombre() + ". Pide a TI que lo sincronice."
                     : "RR.HH. no tiene tu gerente y el área " + area.get("nombre") + " tampoco tiene gerente aprobador. Pide a TI que lo revise.");
         }
 
@@ -595,6 +599,27 @@ public class Solicitudes {
         if (ingreso && vacioANulo(d.personaNombre()) == null) {
             errores.put("personaNombre", "Escribe el nombre de la persona que ingresa.");
         }
+        // Para crear su usuario, su correo y sus accesos TI necesita saber quién es, qué hace y dónde
+        if (ingreso) {
+            String documento = vacioANulo(d.documento());
+            if (documento == null) {
+                errores.put("documento", "Escribe el documento de identidad de quien ingresa.");
+            } else if (!documento.matches("[A-Za-z0-9]{8,12}")) {
+                errores.put("documento", "El documento debe tener de 8 a 12 letras o números (el DNI tiene 8 dígitos).");
+            }
+            if (vacioANulo(d.cargo()) == null) {
+                errores.put("cargo", "Escribe el cargo de quien ingresa.");
+            }
+            if (d.empresaId() == null) {
+                errores.put("empresaId", "Elige la empresa donde laborará.");
+            }
+            if (d.sedeId() == null) {
+                errores.put("sedeId", "Elige la sede donde trabajará.");
+            }
+            if (d.fechaIngreso() == null) {
+                errores.put("fechaIngreso", "Indica la fecha de ingreso.");
+            }
+        }
         largo(errores, "personaNombre", d.personaNombre(), 150);
         largo(errores, "documento", d.documento(), 20);
         largo(errores, "cargo", d.cargo(), 150);
@@ -610,9 +635,6 @@ public class Solicitudes {
         }
         if (d.sedeId() != null && !existe("SELECT EXISTS (SELECT 1 FROM sedes WHERE id = ? AND deleted_at IS NULL)", d.sedeId())) {
             errores.put("sedeId", "La sede elegida no existe.");
-        }
-        if (d.canalNotificacion() == null || !OpcionesSolicitud.CANALES.containsKey(d.canalNotificacion())) {
-            errores.put("canalNotificacion", "Elige cómo quieres que te avisemos.");
         }
 
         if (d.correo() == null && d.siga() == null && d.sap() == null && d.ia() == null && d.equipo() == null) {

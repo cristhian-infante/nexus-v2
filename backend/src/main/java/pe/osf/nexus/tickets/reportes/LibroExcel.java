@@ -1,5 +1,6 @@
 package pe.osf.nexus.tickets.reportes;
 
+import pe.osf.nexus.comun.Marca;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -24,7 +25,7 @@ final class LibroExcel implements AutoCloseable {
     private final XSSFCellStyle encabezado;
 
     LibroExcel(String titulo) {
-        libro.getProperties().getCoreProperties().setCreator("Nexus");
+        libro.getProperties().getCoreProperties().setCreator(Marca.nombre());
         libro.getProperties().getCoreProperties().setTitle(titulo);
 
         XSSFFont negrita = libro.createFont();

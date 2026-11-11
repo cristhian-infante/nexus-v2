@@ -1,5 +1,6 @@
 package pe.osf.nexus.cargainicial;
 
+import pe.osf.nexus.comun.Marca;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -65,7 +66,7 @@ public class ListasMicrosoft {
             throw new ErrorDeValidacion("archivo", "Elige el CSV de equipos, el de líneas o ambos.");
         }
         if (equiposCsv != null && hayInventario()) {
-            throw new ErrorDeValidacion("archivo", "Nexus ya tiene equipos: la lista de equipos es para la primera carga. Para corregir o agregar, "
+            throw new ErrorDeValidacion("archivo", Marca.nombre() + " ya tiene equipos: la lista de equipos es para la primera carga. Para corregir o agregar, "
                     + "descarga la plantilla.");
         }
         var c = new Conversor();
@@ -207,7 +208,7 @@ public class ListasMicrosoft {
                 var partes = List.of(normalizar(x.replaceAll("\\(.*\\)", "")).split(" "));
                 var candidatos = usuarios.stream().filter(u -> List.of(normalizar((String) u.get("name")).split(" ")).containsAll(partes)).toList();
                 if (candidatos.size() != 1) {
-                    avisos.add("Autor sin usuario en Nexus (queda sin autor): " + x + ".");
+                    avisos.add("Autor sin usuario en " + Marca.nombre() + " (queda sin autor): " + x + ".");
                     return "";
                 }
                 return (String) candidatos.getFirst().get("email");
@@ -540,7 +541,7 @@ public class ListasMicrosoft {
                 // Su equipo no está (en la lista limpia no vienen los inactivos): la línea entra sin equipo
                 String equipo = texto(r.get("Equipo")) == null ? null : texto(r.get("Equipo")).toUpperCase(Locale.ROOT);
                 if (equipo != null && !etiquetas.contains(equipo)) {
-                    notas.add("En la lista estaba en el equipo " + equipo + ", que no está en Nexus");
+                    notas.add("En la lista estaba en el equipo " + equipo + ", que no está en " + Marca.nombre());
                     sinEquipo++;
                     equipo = null;
                 }
@@ -576,7 +577,7 @@ public class ListasMicrosoft {
                 }
             }
             if (sinEquipo > 0) {
-                avisos.add(sinEquipo + " líneas estaban en un equipo que no está en Nexus: entran sin equipo (con una nota).");
+                avisos.add(sinEquipo + " líneas estaban en un equipo que no está en " + Marca.nombre() + ": entran sin equipo (con una nota).");
             }
         }
 

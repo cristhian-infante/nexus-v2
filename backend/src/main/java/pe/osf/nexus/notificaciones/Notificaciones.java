@@ -1,5 +1,6 @@
 package pe.osf.nexus.notificaciones;
 
+import pe.osf.nexus.comun.Marca;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -111,7 +112,7 @@ public class Notificaciones {
         }
 
         List<Map<String, Object>> activos = bd.queryForList(
-                "SELECT id, name, email FROM users WHERE id = ANY (?) AND estado AND deleted_at IS NULL",
+                "SELECT id, name, email, avisar_correo, avisar_teams FROM users WHERE id = ANY (?) AND estado AND deleted_at IS NULL",
                 (Object) destinatarios.toArray(Long[]::new));
         String datos = json.writeValueAsString(aviso.datos());
         for (var usuario : activos) {
@@ -131,12 +132,15 @@ public class Notificaciones {
                     texto(aviso.datos().get("url"))));
         }
 
+        // Correo y Teams, por lo que cada uno marcó en su perfil (la campana y el push llegan siempre)
         if (aviso.correo() != null) {
             for (var usuario : activos) {
                 String email = (String) usuario.get("email");
                 if (email != null && !email.isBlank()) {
-                    despuesDeConfirmar(() -> enviarCorreo(email, (String) usuario.get("name"), aviso.correo()));
-                    if (chatTeams.configurado()) {
+                    if (Boolean.TRUE.equals(usuario.get("avisar_correo"))) {
+                        despuesDeConfirmar(() -> enviarCorreo(email, (String) usuario.get("name"), aviso.correo()));
+                    }
+                    if (chatTeams.configurado() && Boolean.TRUE.equals(usuario.get("avisar_teams"))) {
                         despuesDeConfirmar(() -> chatTeams.enviar(email, texto(aviso.datos().get("titulo")), aviso.correo().mensaje(),
                                 aviso.correo().textoBoton(), aviso.correo().url()));
                     }
@@ -252,8 +256,8 @@ public class Notificaciones {
                     .append("\" style=\"display:inline-block;background:#0B3A5B;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none\">")
                     .append(HtmlUtils.htmlEscape(c.textoBoton())).append("</a></p>");
         }
-        cuerpo.append("<p style=\"color:#777;font-size:12px\">").append(HtmlUtils.htmlEscape(c.firma() == null ? "Nexus" : c.firma()))
-                .append("<br>Este es un mensaje automático de Nexus.</p>");
+        cuerpo.append("<p style=\"color:#777;font-size:12px\">").append(HtmlUtils.htmlEscape(c.firma() == null ? Marca.nombre() : c.firma()))
+                .append("<br>Este es un mensaje automático de " + Marca.nombre() + ".</p>");
 
         return "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222\">" + cuerpo + "</div>";
     }

@@ -1,5 +1,6 @@
 package pe.osf.nexus.notificaciones;
 
+import pe.osf.nexus.comun.Marca;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -126,7 +127,7 @@ public class PushWeb {
         }
 
         var aviso = new LinkedHashMap<String, Object>();
-        aviso.put("titulo", recortar(titulo == null ? "Nexus" : titulo));
+        aviso.put("titulo", recortar(titulo == null ? Marca.nombre() : titulo));
         aviso.put("mensaje", recortar(mensaje == null ? "" : mensaje));
         aviso.put("url", url == null || url.isBlank() ? "/" : url);
         byte[] contenido = json.writeValueAsString(aviso).getBytes(StandardCharsets.UTF_8);

@@ -20,7 +20,7 @@ const CACHE_ARCHIVOS = `nexus-archivos-${VERSION}`;
 const MAXIMO_ARCHIVOS = 400;
 
 const DEL_SERVIDOR = ['/api/', '/oauth2/', '/auth/', '/actuator/', '/login', '/logout'];
-const PAGINA = ['/', '/index.html', '/config.json', '/manifest.webmanifest'];
+const PAGINA = ['/', '/index.html', '/config.json'];
 /** main-BTGQ5X7B.js, chunk-Bu-RWidz.js, styles-XLAQ23SE.css, media/fuente-AB12cd34.woff2: un guion y 8 caracteres de hash */
 const CON_HASH = /-[A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?|ttf)$/;
 

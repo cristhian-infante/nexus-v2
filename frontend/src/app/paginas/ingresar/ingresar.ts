@@ -1,18 +1,17 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { ApiService } from '../../nucleo/api.service';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { INICIAR_SESION } from '../../nucleo/guardias';
+import { esloganApp, nombreApp } from '../../nucleo/marca';
 
 /** La foto del muelle a 32 px y difuminada (unos 140 bytes): se ve al instante, aun con conexiones lentas */
 const PREVIA_MUELLE = 'data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAACwBACdASogABIAPtlepE2oJaOiN/qoAQAbCWYAnTMl/gAyvLD6SKhmjTGdUO/gAP7rraz8/Q7vE011dVEiPMEeqWV9CkVJAO30sNGxRXAoYCTFCtDfwyMfJMYsVRL0f9g+4pvBF5QmHDU3MrE83EzJy1QeqXgA';
 
-/** Empresas del grupo */
-const EMPRESAS = [
-  { nombre: 'Oceano Seafood', logo: '/images/logos/osf.svg' },
-  { nombre: 'Pesquera Altair', logo: '/images/logos/pesquera_altair.png' },
-  { nombre: 'Colinas del Chipe', logo: '/images/logos/colinas_del_chipe.png' },
-  { nombre: 'Oceano Fishing', logo: '/images/logos/oceanofishing.png' },
-  { nombre: 'Port Logistics', logo: '/images/logos/plx.png' },
-  { nombre: 'Bluefish Perú', logo: '/images/logos/BLUEFISH-logo.png' },
-];
+/** Una empresa del grupo con su logo (las que TI marcó en Inventario › Empresas; solo las que tienen logo) */
+interface EmpresaDelInicio {
+  nombre: string;
+  logo: string;
+}
 
 /**
  * Portada de ingreso: la foto del muelle a pantalla completa, la marca del grupo y un solo botón,
@@ -58,23 +57,27 @@ const EMPRESAS = [
               <span class="size-1.5 rounded-full bg-[oklch(0.8_0.13_190)]"></span>
               Tecnología de la información
             </p>
-            <h1 class="text-6xl leading-[1.05] font-bold tracking-tight">Nexus</h1>
-            <p class="mt-5 text-lg leading-relaxed text-white/80">Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.</p>
+            <h1 class="text-6xl leading-[1.05] font-bold tracking-tight">{{ app }}</h1>
+            <p class="mt-5 text-lg leading-relaxed text-white/80">{{ eslogan }}</p>
           </div>
 
-          <div class="hidden lg:block">
-            <p class="mb-4 text-xs font-medium tracking-wider text-white/50 uppercase">Empresas del grupo</p>
-            <div class="flex flex-wrap items-center gap-x-9 gap-y-4">
-              @for (empresa of empresas; track empresa.nombre) {
-                <img
-                  [src]="empresa.logo"
-                  [alt]="empresa.nombre"
-                  [title]="empresa.nombre"
-                  class="h-7 w-auto object-contain opacity-70 brightness-0 invert transition-opacity hover:opacity-100"
-                />
-              }
+          <!-- Las empresas marcadas en Inventario › Empresas; si ninguna tiene logo, no se muestra el bloque -->
+          @if (empresas().length > 0) {
+            <div class="hidden lg:block">
+              <p class="mb-4 text-xs font-medium tracking-wider text-white/50 uppercase">Empresas del grupo</p>
+              <div class="flex flex-wrap items-center gap-x-9 gap-y-4">
+                @for (empresa of empresas(); track empresa.nombre) {
+                  <img
+                    [src]="direccion(empresa.logo)"
+                    [alt]="empresa.nombre"
+                    [title]="empresa.nombre"
+                    class="h-7 w-auto object-contain opacity-70 brightness-0 invert transition-opacity hover:opacity-100"
+                    (error)="quitar(empresa)"
+                  />
+                }
+              </div>
             </div>
-          </div>
+          }
         </div>
 
         <!-- Ingreso -->
@@ -82,7 +85,7 @@ const EMPRESAS = [
           <div class="w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-8 shadow-2xl ring-1 ring-black/5 backdrop-blur-xl sm:p-10">
             <div class="mb-8 lg:hidden">
               <p class="text-xs font-semibold tracking-[0.18em] text-[oklch(0.85_0.1_200)] uppercase">Tecnología de la información</p>
-              <p class="mt-1 text-3xl font-bold tracking-tight">Nexus</p>
+              <p class="mt-1 text-3xl font-bold tracking-tight">{{ app }}</p>
             </div>
 
             <h2 class="text-2xl font-bold tracking-tight">Bienvenido</h2>
@@ -130,14 +133,38 @@ const EMPRESAS = [
     </div>
   `,
 })
-export class Ingresar {
+export class Ingresar implements OnInit {
+  private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
+  protected readonly eslogan = esloganApp();
   /** Por qué falló el ingreso o se cerró la sesión (?motivo=) */
   readonly motivo = input<string>();
 
-  protected readonly empresas = EMPRESAS;
+  protected readonly empresas = signal<EmpresaDelInicio[]>([]);
   protected readonly iniciar = INICIAR_SESION;
   protected readonly anio = new Date().getFullYear();
   protected readonly previa = PREVIA_MUELLE;
   /** La foto aparece con un fundido cuando termina de llegar */
   protected readonly fotoLista = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.empresas.set(await this.http.get<EmpresaDelInicio[]>('/api/publico/empresas'));
+    } catch {
+      // Sin la lista se ingresa igual: el bloque de logos no aparece
+      this.empresas.set([]);
+    }
+  }
+
+  /** El logo registrado viene de la API (lleva su base); el que viene con el sistema es un archivo del frontend */
+  direccion(logo: string): string {
+    return logo.startsWith('/api/') ? `${this.apiUrl}${logo}` : logo;
+  }
+
+  /** Un logo que no carga no deja un hueco: se quita de la fila */
+  quitar(empresa: EmpresaDelInicio): void {
+    this.empresas.update((lista) => lista.filter((e) => e !== empresa));
+  }
 }

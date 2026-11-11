@@ -28,6 +28,7 @@ import { ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { CONFIGURACION } from '../../nucleo/configuracion';
+import { nombreApp } from '../../nucleo/marca';
 
 export interface Empresa {
   id: number;
@@ -45,6 +46,9 @@ export interface Empresa {
   actualizadoEn: string | null;
   /** El logo de sus etiquetas: el registrado (logoPropio) o el que viene con Nexus */
   logoUrl: string | null;
+  /** Sale en "Empresas del grupo" de la pantalla de ingreso (solo si tiene logo), en el lugar ordenInicio */
+  mostrarEnInicio: boolean;
+  ordenInicio: number;
   logoPropio: boolean;
 }
 
@@ -75,6 +79,8 @@ interface DatosEmpresa {
   perteneceHolding: boolean;
   aplicaSiga: boolean;
   aplicaSap: boolean;
+  mostrarEnInicio: boolean;
+  ordenInicio: number;
 }
 
 /** Empresas del holding: razón social, RUC y la abreviatura que forma la etiqueta de los equipos. Se desactivan, no se borran. */
@@ -111,6 +117,8 @@ interface DatosEmpresa {
   templateUrl: './empresas.html',
 })
 export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   protected readonly api = '/api/inventario/empresas';
   protected readonly permisos = 'inventario.empresas';
   protected readonly singular = 'empresa';
@@ -123,6 +131,8 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   readonly perteneceHolding = signal(true);
   readonly aplicaSiga = signal(true);
   readonly aplicaSap = signal(false);
+  readonly mostrarEnInicio = signal(false);
+  readonly ordenInicio = signal(0);
   readonly subiendoLogo = signal(false);
 
   /** La ficha de la empresa (al hacer clic en la razón social) */
@@ -290,6 +300,8 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
     this.perteneceHolding.set(fila?.perteneceHolding ?? true);
     this.aplicaSiga.set(fila?.aplicaSiga ?? true);
     this.aplicaSap.set(fila?.aplicaSap ?? false);
+    this.mostrarEnInicio.set(fila?.mostrarEnInicio ?? false);
+    this.ordenInicio.set(fila?.ordenInicio ?? 0);
   }
 
   protected datosDelFormulario(): DatosEmpresa {
@@ -301,6 +313,8 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
       esMatriz: this.perteneceHolding() && this.esMatriz(),
       aplicaSiga: this.perteneceHolding() && this.aplicaSiga(),
       aplicaSap: this.perteneceHolding() && this.aplicaSap(),
+      mostrarEnInicio: this.perteneceHolding() && this.mostrarEnInicio(),
+      ordenInicio: Number(this.ordenInicio()) || 0,
     };
   }
 }

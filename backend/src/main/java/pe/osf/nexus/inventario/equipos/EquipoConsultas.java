@@ -256,7 +256,8 @@ public class EquipoConsultas {
     public List<EmpresaDeEtiqueta> empresasParaEtiquetas() {
         return bd.query("SELECT id, razon_social, abreviatura, ruta_logo, updated_at FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY razon_social",
                 (r, n) -> new EmpresaDeEtiqueta(r.getString("razon_social"),
-                        LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura"))));
+                        LogoDeEmpresa.url(r.getLong("id"), r.getString("ruta_logo"), r.getTimestamp("updated_at"), r.getString("abreviatura"),
+                                r.getString("razon_social"))));
     }
 
     /**
@@ -282,7 +283,7 @@ public class EquipoConsultas {
             String razonSocial = r.getString("razon_social");
             EmpresaDeEtiqueta empresa = razonSocial == null ? null
                     : new EmpresaDeEtiqueta(razonSocial, LogoDeEmpresa.url(r.getLong("empresa_id"), r.getString("ruta_logo"),
-                            r.getTimestamp("empresa_actualizada"), r.getString("abreviatura")));
+                            r.getTimestamp("empresa_actualizada"), r.getString("abreviatura"), razonSocial));
 
             return new EtiquetaParaImprimir(r.getString("etiqueta"), r.getString("numero_serie"), r.getString("tipo"), r.getString("modelo"), empresa);
         });

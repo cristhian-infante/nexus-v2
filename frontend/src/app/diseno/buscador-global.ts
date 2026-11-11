@@ -20,6 +20,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmKbdImports } from '@spartan-ng/helm/kbd';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
+import { nombreApp } from '../nucleo/marca';
 
 /** Un resultado de GET /api/buscar */
 export interface ResultadoBusqueda {
@@ -141,7 +142,7 @@ const ICONOS: Record<string, string> = {
             autocomplete="off"
             spellcheck="false"
             role="combobox"
-            aria-label="Buscar en Nexus"
+            [attr.aria-label]="'Buscar en ' + app"
             aria-autocomplete="list"
             aria-controls="nx-busqueda-resultados"
             [attr.aria-expanded]="lista().length > 0"
@@ -159,7 +160,7 @@ const ICONOS: Record<string, string> = {
         <div id="nx-busqueda-resultados" role="listbox" aria-label="Resultados" class="max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain p-2">
           @if (texto().trim().length < minimo) {
             <div class="px-3 py-8 text-center text-sm text-muted-foreground">
-              <p class="font-medium text-foreground">Busca en todo Nexus</p>
+              <p class="font-medium text-foreground">Busca en todo {{ app }}</p>
               <p class="mt-1">Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TK-, RQ-, código de acta, PRG- o MNT-; n.° de documento.</p>
             </div>
           } @else if (error(); as mensaje) {
@@ -221,6 +222,8 @@ const ICONOS: Record<string, string> = {
   `,
 })
 export class BuscadorGlobal {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');

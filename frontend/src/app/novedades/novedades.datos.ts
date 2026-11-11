@@ -149,6 +149,28 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.9',
+        texto:
+          'Eliges por dónde te llegan los avisos: en tu perfil, la sección Notificaciones tiene Correo, Teams y Página (avisos emergentes en el navegador o celular). La solicitud ya no pregunta "¿Cómo te avisamos?".',
+        icono: 'lucideBellRing',
+        enlace: '/settings/profile',
+      },
+      {
+        desde: '2.8.9',
+        texto:
+          'Un ingreso nuevo pide nombre, documento, cargo, empresa, sede, área y fecha de ingreso, y lo aprueba el gerente del área a la que entra la persona. Ya no se repite quién aprueba.',
+        icono: 'lucideClipboardPen',
+        enlace: '/soporte/solicitudes/nueva',
+      },
+      {
+        desde: '2.8.9',
+        texto:
+          'Las empresas de la pantalla de ingreso se eligen en Registro maestro › Empresas con "Mostrar en la pantalla de ingreso" y su orden; las que no tienen logo no salen.',
+        icono: 'lucideBuilding2',
+        permiso: 'inventario.empresas.editar',
+        enlace: '/inventario/empresas',
+      },
+      {
         desde: '2.8.8',
         texto:
           'Garantía en sitio: al abrir un caso el usuario sigue usando el equipo. Si el técnico del proveedor lo atiende ahí, se cierra con "Su técnico lo atendió aquí"; si se lo lleva, "Se lo llevó el proveedor" lo pasa a en reparación y empieza a contar los días fuera.',

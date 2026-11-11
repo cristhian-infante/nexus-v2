@@ -36,6 +36,7 @@ import {
 import { ApiService } from '../nucleo/api.service';
 import { AvisosEnPantalla } from '../nucleo/avisos-en-pantalla';
 import { TiempoRealService } from '../nucleo/tiempo-real.service';
+import { MarcaPipe } from '../nucleo/marca';
 
 interface Notificacion {
   id: string;
@@ -162,7 +163,7 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
  */
 @Component({
   selector: 'nx-campana',
-  imports: [NgIcon],
+  imports: [MarcaPipe, NgIcon],
   providers: [
     provideIcons({
       lucideAlarmClock,
@@ -288,7 +289,7 @@ export function haceCuanto(fecha: string, ahora = new Date()): string {
                         <span class="block text-sm leading-snug" [class]="n.leida ? 'font-medium text-muted-foreground' : 'font-semibold'">{{ n.titulo ?? 'Notificación' }}</span>
                         <span class="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{{ n.mensaje }}</span>
                         <span class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
-                          <span class="rounded px-1.5 py-px font-medium" [class]="modulo(n).clase">{{ modulo(n).nombre }}</span>
+                          <span class="rounded px-1.5 py-px font-medium" [class]="modulo(n).clase">{{ modulo(n).nombre | marca }}</span>
                           {{ haceCuanto(n.creadaEn) }}
                         </span>
                       </span>

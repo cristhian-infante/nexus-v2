@@ -1,5 +1,6 @@
 package pe.osf.nexus.solicitudes;
 
+import pe.osf.nexus.comun.Marca;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
@@ -117,9 +118,9 @@ public class ImportacionSolicitudes {
         }
         conversor.sinEncontrar.forEach((que, veces) -> conversor.avisos.add(que + (veces > 1 ? " (" + veces + " solicitudes)" : "") + "."));
 
-        String mensaje = creadas == 0 ? "No se creó ninguna solicitud: todas ya estaban en Nexus."
+        String mensaje = creadas == 0 ? "No se creó ninguna solicitud: todas ya estaban en " + Marca.nombre() + "."
                 : "Se crearon " + creadas + " solicitudes" + (requierenAtencion > 0 ? "; " + requierenAtencion + " requieren atención (elige a qué área van)" : "")
-                + (omitidas > 0 ? ". " + omitidas + " ya estaban en Nexus." : ".");
+                + (omitidas > 0 ? ". " + omitidas + " ya estaban en " + Marca.nombre() + "." : ".");
 
         return new Resultado(creadas, requierenAtencion, omitidas, conversor.avisos, mensaje);
     }
@@ -161,8 +162,8 @@ public class ImportacionSolicitudes {
             String notaSolicitante = null;
             if (solicitante == null) {
                 solicitante = actor.id();
-                notaSolicitante = "La pidió " + solicitanteNombre + " (" + texto(r.get("Correo electrónico")) + "), que no es usuario de Nexus.";
-                contar("Solicitante sin usuario en Nexus (queda a tu nombre, con una nota): " + solicitanteNombre);
+                notaSolicitante = "La pidió " + solicitanteNombre + " (" + texto(r.get("Correo electrónico")) + "), que no es usuario de " + Marca.nombre() + ".";
+                contar("Solicitante sin usuario en " + Marca.nombre() + " (queda a tu nombre, con una nota): " + solicitanteNombre);
             }
 
             String persona = texto(r.get("Usuario") == null ? null : r.get("Usuario").replaceAll("(?i)DNI\\s*\\d+", ""));
@@ -184,10 +185,10 @@ public class ImportacionSolicitudes {
             LocalDateTime fechaFiltro = fecha(r.get("Fecha VB Adm."));
             LocalDateTime fechaGerente = fecha(r.get("Fecha VB Gte."));
             if (revisoFiltro != null && filtro == null) {
-                contar("Revisor sin usuario en Nexus: " + revisoFiltro);
+                contar("Revisor sin usuario en " + Marca.nombre() + ": " + revisoFiltro);
             }
             if (revisoGerente != null && gerente == null) {
-                contar("Revisor sin usuario en Nexus: " + revisoGerente);
+                contar("Revisor sin usuario en " + Marca.nombre() + ": " + revisoGerente);
             }
 
             String motivoAtencion = null;
@@ -206,7 +207,7 @@ public class ImportacionSolicitudes {
                 } else {
                     estado = EstadoSolicitud.REQUIERE_ATENCION;
                     motivoAtencion = PENDIENTE.equals(vbFiltro) || PENDIENTE.equals(vbGerente)
-                            ? "En la lista esperaba a " + (PENDIENTE.equals(vbFiltro) ? revisoFiltro : revisoGerente) + ", que no es usuario de Nexus."
+                            ? "En la lista esperaba a " + (PENDIENTE.equals(vbFiltro) ? revisoFiltro : revisoGerente) + ", que no es usuario de " + Marca.nombre() + "."
                             : "En la lista no tenía a quién le tocaba aprobarla.";
                 }
             }

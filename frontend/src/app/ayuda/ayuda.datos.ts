@@ -103,6 +103,16 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Elegir por dónde te llegan los avisos',
+        enlace: '/settings/profile',
+        pasos: [
+          'Abre tu perfil (tu nombre, abajo del menú) y busca la sección Notificaciones.',
+          'Correo y Teams valen para todos tus avisos: solicitudes, tickets, actas y mantenimientos. Se guardan al instante.',
+          'Página activa los avisos emergentes en ese navegador o celular: se activa en cada dispositivo.',
+          'La campana de Nexus siempre muestra tus avisos, elijas lo que elijas.',
+        ],
+      },
+      {
         titulo: 'Instalar Nexus en el celular',
         pasos: [
           'Abre Nexus en el navegador del celular.',
@@ -239,7 +249,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       {
         titulo: 'Cómo se aprueba',
         pasos: [
-          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba tu gerente según RR.HH. (el que figura en tu ficha de Planillas) y al final TI la atiende. Tu área también sale de RR.HH. El jefe no aprueba.',
+          'Si el área tiene primer filtro, él la revisa primero; luego la aprueba tu gerente según RR.HH. (el que figura en tu ficha de Planillas) y al final TI la atiende. Tu área también sale de RR.HH. Un ingreso nuevo lo aprueba el gerente del área a la que entra la persona. El jefe no aprueba.',
           'Si te toca aprobar, en Solicitudes › "Por aprobar" cada fila tiene ✓ (Aprobar) y ✕ (Rechazar, con un motivo); también puedes abrirla y usar "Te toca aprobar esta solicitud".',
           'El botón "Revisar y aprobar" del correo o de Teams abre la solicitud con la ventana de aprobar lista.',
           'Si no respondes en un día de oficina, Nexus te lo recuerda (hasta 3 veces); con el último también avisa a TI.',
@@ -607,6 +617,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
       '/inventario/modelos',
       '/inventario/firmas-usuarios',
       '/inventario/personas',
+      '/inventario/empresas',
     ],
     tareas: [
       {
@@ -617,6 +628,16 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Al asignar solo aparecen las personas activas. Entra a Registro maestro › Personas y filtra por "Inactivas".',
           'Búscala por nombre o DNI. En "Usuario de Nexus" verás si tiene usuario y si está activo: la persona sigue el estado de su usuario.',
           'Si su usuario está inactivo, actívalo en Seguridad › Usuarios y la persona se activa sola. Si no tiene usuario, pulsa ⋯ › Activar.',
+        ],
+      },
+      {
+        titulo: 'Elegir las empresas de la pantalla de ingreso (TI)',
+        permiso: 'inventario.empresas.editar',
+        enlace: '/inventario/empresas',
+        pasos: [
+          'Entra a Registro maestro › Empresas y edita la empresa del grupo.',
+          'Marca "Mostrar en la pantalla de ingreso" y pon su Orden (1 sale primero).',
+          'Debe tener logo: súbelo en la misma ventana. Sin logo no sale, para no dejar huecos.',
         ],
       },
       {

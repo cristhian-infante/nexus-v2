@@ -1,5 +1,6 @@
 import { Injectable, isDevMode } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
+import { conMarca } from './marca';
 
 /** Cada cuánto se revisa si hay una versión nueva con la aplicación abierta */
 const REVISAR_CADA_MS = 30 * 60_000;
@@ -74,7 +75,7 @@ export class ServiceWorkerNexus {
       return;
     }
     this.avisado = true;
-    toast.info('Hay una versión nueva de Nexus', {
+    toast.info(conMarca('Hay una versión nueva de Nexus'), {
       duration: Number.POSITIVE_INFINITY,
       action: { label: 'Actualizar', onClick: () => window.location.reload() },
     });

@@ -414,7 +414,7 @@
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Generar acta para firmar</h3>
           <p hlmDialogDescription>
-            Acta de entrega de <strong class="font-mono">{{ f.equipo }}</strong> para {{ f.persona ?? 'el beneficiario' }}. Le llegará el aviso para que la firme en Nexus.
+            Acta de entrega de <strong class="font-mono">{{ f.equipo }}</strong> para {{ f.persona ?? 'el beneficiario' }}. Le llegará el aviso para que la firme en {{ app }}.
           </p>
         </hlm-dialog-header>
         <ng-container *ngTemplateOutlet="tipoYPrecio" />
@@ -501,7 +501,7 @@
       <form class="space-y-4" (submit)="$event.preventDefault(); generarEnBloque()">
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Generar {{ seleccionadas().size }} {{ seleccionadas().size === 1 ? 'acta' : 'actas' }}</h3>
-          <p hlmDialogDescription>Actas de entrega para firmar, con el mismo tipo. A cada beneficiario le llegará el aviso para firmarla en Nexus.</p>
+          <p hlmDialogDescription>Actas de entrega para firmar, con el mismo tipo. A cada beneficiario le llegará el aviso para firmarla en {{ app }}.</p>
         </hlm-dialog-header>
         <div class="space-y-1.5">
           <label hlmLabel for="tipo-bloque">Tipo de asignación</label>

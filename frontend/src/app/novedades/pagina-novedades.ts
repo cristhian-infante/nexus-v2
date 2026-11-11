@@ -6,6 +6,7 @@ import { lucideArrowRight, lucideBookOpen } from '@ng-icons/lucide';
 import { SesionService } from '../nucleo/sesion.service';
 import { ICONOS_NOVEDADES, PuntoNovedad, VERSIONES } from './novedades.datos';
 import { NovedadesService, versionParaElUsuario } from './novedades';
+import { MarcaPipe, nombreApp } from '../nucleo/marca';
 
 interface SeccionDeVersion {
   titulo: string;
@@ -17,7 +18,7 @@ interface SeccionDeVersion {
 /** Novedades: lo que trajo cada versión de Nexus (Nuevo, Mejorado, Corregido, Se movió), solo lo que el usuario puede usar. */
 @Component({
   selector: 'nx-pagina-novedades',
-  imports: [RouterLink, DatePipe, NgIcon],
+  imports: [MarcaPipe, RouterLink, DatePipe, NgIcon],
   providers: [provideIcons({ ...ICONOS_NOVEDADES, lucideArrowRight, lucideBookOpen })],
   template: `
     <div class="flex flex-col gap-6">
@@ -25,11 +26,11 @@ interface SeccionDeVersion {
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Novedades</h1>
           <p class="text-sm text-muted-foreground">
-            Estás usando <strong class="font-semibold text-foreground">Nexus v{{ novedades.versionCorta() }}</strong>. Esto es lo que trajo cada versión.
+            Estás usando <strong class="font-semibold text-foreground">{{ app }} v{{ novedades.versionCorta() }}</strong>. Esto es lo que trajo cada versión.
           </p>
         </div>
         <a routerLink="/ayuda" class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <ng-icon name="lucideBookOpen" size="16" /> Cómo funciona Nexus
+          <ng-icon name="lucideBookOpen" size="16" /> Cómo funciona {{ app }}
         </a>
       </div>
 
@@ -42,15 +43,15 @@ interface SeccionDeVersion {
               aria-hidden="true"
             ></span>
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-lg font-semibold">Nexus v{{ v.version }}</h2>
+              <h2 class="text-lg font-semibold">{{ app }} v{{ v.version }}</h2>
               @if (v.version === novedades.versionCorta()) {
                 <span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Tu versión · {{ novedades.versionCompleta() }}</span>
               }
               <span class="text-sm text-muted-foreground">{{ v.fecha + 'T00:00:00' | date: "d 'de' MMMM 'de' yyyy" }}</span>
             </div>
-            <p class="font-medium">{{ v.titulo }}</p>
+            <p class="font-medium">{{ v.titulo | marca }}</p>
             @if (v.resumen) {
-              <p class="text-sm text-muted-foreground">{{ v.resumen }}</p>
+              <p class="text-sm text-muted-foreground">{{ v.resumen | marca }}</p>
             }
 
             <!-- Con pantalla ancha, las secciones (Nuevo, Mejorado…) van en dos columnas -->
@@ -73,7 +74,7 @@ interface SeccionDeVersion {
                               >{{ punto.desde }}</span
                             >
                           }
-                          {{ punto.texto }}
+                          {{ punto.texto | marca }}
                           @if (punto.enlace) {
                             <a [routerLink]="punto.enlace" class="ml-1 inline-flex items-center gap-0.5 font-medium whitespace-nowrap text-primary hover:underline">
                               Ir <ng-icon name="lucideArrowRight" size="13" />
@@ -93,6 +94,8 @@ interface SeccionDeVersion {
   `,
 })
 export class PaginaNovedades implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   protected readonly novedades = inject(NovedadesService);
   private readonly sesion = inject(SesionService);
 

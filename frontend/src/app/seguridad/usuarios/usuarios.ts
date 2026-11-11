@@ -18,6 +18,7 @@ import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { UsuarioFormulario } from './usuario-formulario';
 import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from './usuarios.modelo';
+import { nombreApp } from '../../nucleo/marca';
 
 /**
  * Usuarios (como v1): tabla de 10 con búsqueda por nombre o correo, activar/desactivar, eliminar
@@ -32,7 +33,7 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de usuarios' : 'Usuarios' }}</h1>
-          <p class="text-sm text-muted-foreground">Cuentas de Nexus: entran con Microsoft y sus roles definen qué pueden hacer.</p>
+          <p class="text-sm text-muted-foreground">Cuentas de {{ app }}: entran con Microsoft y sus roles definen qué pueden hacer.</p>
           @if (!verPapelera()) {
             <nx-panel-sincronizacion-microsoft (sincronizado)="listado.cargar()" />
           }
@@ -177,6 +178,8 @@ import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from '
   `,
 })
 export class Usuarios implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
@@ -222,7 +225,7 @@ export class Usuarios implements OnInit {
   async cambiarEstado(u: FilaUsuario): Promise<void> {
     const confirmado = await this.confirmacion.pedir({
       titulo: u.activo ? 'Desactivar usuario' : 'Activar usuario',
-      mensaje: `¿Estás seguro de ${u.activo ? 'desactivar' : 'activar'} a "${u.nombre}"?${u.activo ? ' No podrá entrar a Nexus.' : ''}`,
+      mensaje: `¿Estás seguro de ${u.activo ? 'desactivar' : 'activar'} a "${u.nombre}"?${u.activo ? ' No podrá entrar a ' + this.app + '.' : ''}`,
       textoConfirmar: u.activo ? 'Desactivar' : 'Activar',
       peligroso: u.activo,
     });

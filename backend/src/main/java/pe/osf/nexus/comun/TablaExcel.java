@@ -30,7 +30,7 @@ public final class TablaExcel {
     /** Un libro con una sola hoja: los encabezados y las filas (texto, números, fechas o vacíos). */
     public static byte[] generar(String titulo, List<String> encabezados, List<List<Object>> filas) {
         try (var libro = new XSSFWorkbook(); var salida = new ByteArrayOutputStream()) {
-            libro.getProperties().getCoreProperties().setCreator("Nexus");
+            libro.getProperties().getCoreProperties().setCreator(Marca.nombre());
             libro.getProperties().getCoreProperties().setTitle(titulo);
             XSSFSheet hoja = libro.createSheet(titulo);
 

@@ -11,6 +11,7 @@ import {
   lucideIdCard,
   lucideMail,
   lucideMapPin,
+  lucideMessageSquare,
   lucideNetwork,
   lucideShieldCheck,
   lucideUserRound,
@@ -22,6 +23,7 @@ import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { NotificacionesPush } from '../../nucleo/notificaciones-push';
 import { SesionService } from '../../nucleo/sesion.service';
+import { MarcaPipe, conMarca, nombreApp } from '../../nucleo/marca';
 
 interface Perfil {
   nombre: string;
@@ -38,6 +40,11 @@ interface Perfil {
   gerente: string | null;
   fechaIngreso: string | null;
   direccion: string | null;
+  /** Sus avisos le llegan también por correo y/o por el chat de Teams (la campana, siempre) */
+  avisarCorreo: boolean;
+  avisarTeams: boolean;
+  /** Nexus tiene configurado el envío por Teams */
+  teamsDisponible: boolean;
 }
 
 /** Un dato de la ficha: título, valor y su ícono */
@@ -53,7 +60,7 @@ interface Dato {
  */
 @Component({
   selector: 'nx-perfil',
-  imports: [NgIcon, HlmSwitchImports],
+  imports: [MarcaPipe, NgIcon, HlmSwitchImports],
   providers: [
     provideIcons({
       lucideBell,
@@ -65,6 +72,7 @@ interface Dato {
       lucideIdCard,
       lucideMail,
       lucideMapPin,
+      lucideMessageSquare,
       lucideNetwork,
       lucideShieldCheck,
       lucideUserRound,
@@ -76,23 +84,45 @@ interface Dato {
       <!-- Cabecera de la persona -->
       <section class="overflow-hidden rounded-2xl border bg-card shadow-xs">
         <div class="relative h-24 bg-sidebar">
-          <svg class="absolute inset-0 h-full w-full" viewBox="0 0 800 96" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 58 C 160 28 300 86 460 52 S 700 28 800 48 V 96 H 0 Z" fill="var(--sidebar-primary)" opacity="0.18" />
-            <path d="M0 74 C 180 52 320 96 500 72 S 720 58 800 70 V 96 H 0 Z" fill="var(--sidebar-primary)" opacity="0.3" />
+          <svg
+            class="absolute inset-0 h-full w-full"
+            viewBox="0 0 800 96"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 58 C 160 28 300 86 460 52 S 700 28 800 48 V 96 H 0 Z"
+              fill="var(--sidebar-primary)"
+              opacity="0.18"
+            />
+            <path
+              d="M0 74 C 180 52 320 96 500 72 S 720 58 800 70 V 96 H 0 Z"
+              fill="var(--sidebar-primary)"
+              opacity="0.3"
+            />
           </svg>
         </div>
         <div class="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:gap-5 md:px-6">
-          <span class="relative -mt-10 grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-card bg-primary text-2xl font-bold text-primary-foreground shadow-sm">
+          <span
+            class="relative -mt-10 grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-card bg-primary text-2xl font-bold text-primary-foreground shadow-sm"
+          >
             {{ iniciales(nombre()) }}
           </span>
           <div class="min-w-0 flex-1">
-            <h1 class="text-xl leading-tight font-bold tracking-tight text-balance md:text-2xl">{{ nombre() }}</h1>
-            <p class="text-sm text-muted-foreground">{{ perfil()?.cargo ?? 'Sin cargo registrado' }}{{ perfil()?.empresa ? ' · ' + perfil()?.empresa : '' }}</p>
+            <h1 class="text-xl leading-tight font-bold tracking-tight text-balance md:text-2xl">
+              {{ nombre() }}
+            </h1>
+            <p class="text-sm text-muted-foreground">
+              {{ perfil()?.cargo ?? 'Sin cargo registrado'
+              }}{{ perfil()?.empresa ? ' · ' + perfil()?.empresa : '' }}
+            </p>
           </div>
           <div class="flex flex-col gap-1.5 sm:items-end">
             <div class="flex flex-wrap gap-1.5 sm:justify-end">
               @for (rol of sesion.usuario()?.roles ?? []; track rol) {
-                <span class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                <span
+                  class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+                >
                   <ng-icon name="lucideShieldCheck" size="12" />{{ rol }}
                 </span>
               } @empty {
@@ -110,7 +140,10 @@ interface Dato {
             <dl class="divide-y">
               @for (dato of bloque.datos; track dato.titulo) {
                 <div class="flex items-center gap-3 px-5 py-3 text-sm">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon [name]="dato.icono" size="16" /></span>
+                  <span
+                    class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                    ><ng-icon [name]="dato.icono" size="16"
+                  /></span>
                   <div class="min-w-0 flex-1">
                     <dt class="text-xs text-muted-foreground">{{ dato.titulo }}</dt>
                     <dd class="font-medium">{{ perfil() ? dato.valor : '…' }}</dd>
@@ -122,28 +155,93 @@ interface Dato {
         }
       </div>
 
+      <!-- Notificaciones: correo y Teams se guardan en el usuario; la página (push) es de este navegador -->
       <section class="rounded-xl border bg-card shadow-xs">
-        <h2 class="border-b px-5 py-3 font-semibold">Este dispositivo</h2>
-        <div class="flex items-center gap-3 px-5 py-4 text-sm">
-          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon name="lucideBell" size="16" /></span>
-          <div class="min-w-0 flex-1">
-            <label for="notificaciones-push" class="font-medium">Notificaciones en este dispositivo</label>
-            <p class="text-xs text-muted-foreground">{{ textoPush() }}</p>
+        <div class="border-b px-5 py-3">
+          <h2 class="font-semibold">Notificaciones</h2>
+          <p class="text-xs text-muted-foreground">
+            Por dónde te llegan los avisos de solicitudes, tickets, actas y mantenimientos. La
+            campana de {{ app }} siempre los muestra.
+          </p>
+        </div>
+        <div class="divide-y">
+          <div class="flex items-center gap-3 px-5 py-4 text-sm">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+              ><ng-icon name="lucideMail" size="16"
+            /></span>
+            <div class="min-w-0 flex-1">
+              <label for="avisar-correo" class="font-medium">Correo</label>
+              <p class="text-xs text-muted-foreground">A {{ perfil()?.correo ?? 'tu correo' }}.</p>
+            </div>
+            @if (perfil(); as p) {
+              <hlm-switch
+                inputId="avisar-correo"
+                [checked]="p.avisarCorreo"
+                [disabled]="guardandoAvisos()"
+                (checkedChange)="cambiarAvisos('correo', $event)"
+              />
+            }
           </div>
-          <!-- Se vuelve a crear después de cada cambio: así refleja el estado real aunque el permiso se niegue -->
-          @if (procesandoPush()) {
-            <span class="text-xs text-muted-foreground">Un momento…</span>
-          } @else if (push.estado() === 'activas' || push.estado() === 'apagadas') {
-            <hlm-switch inputId="notificaciones-push" [checked]="push.estado() === 'activas'" (checkedChange)="cambiarPush($event)" />
-          }
+          <div class="flex items-center gap-3 px-5 py-4 text-sm">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+              ><ng-icon name="lucideMessageSquare" size="16"
+            /></span>
+            <div class="min-w-0 flex-1">
+              <label for="avisar-teams" class="font-medium">Teams</label>
+              <p class="text-xs text-muted-foreground">
+                {{
+                  (perfil()?.teamsDisponible === false
+                    ? 'El envío por Teams todavía no está configurado en el servidor.'
+                    : 'Un mensaje en tu chat de Teams con el botón para abrirlo en Nexus; te llega al celular aunque no tengas Nexus abierto.') | marca
+                }}
+              </p>
+            </div>
+            @if (perfil(); as p) {
+              <hlm-switch
+                inputId="avisar-teams"
+                [checked]="p.teamsDisponible && p.avisarTeams"
+                [disabled]="guardandoAvisos() || !p.teamsDisponible"
+                (checkedChange)="cambiarAvisos('teams', $event)"
+              />
+            }
+          </div>
+          <div class="flex items-center gap-3 px-5 py-4 text-sm">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+              ><ng-icon name="lucideBell" size="16"
+            /></span>
+            <div class="min-w-0 flex-1">
+              <label for="notificaciones-push" class="font-medium">Página</label>
+              <p class="text-xs text-muted-foreground">{{ textoPush() }}</p>
+            </div>
+            <!-- Se vuelve a crear después de cada cambio: así refleja el estado real aunque el permiso se niegue -->
+            @if (procesandoPush()) {
+              <span class="text-xs text-muted-foreground">Un momento…</span>
+            } @else if (push.estado() === 'activas' || push.estado() === 'apagadas') {
+              <hlm-switch
+                inputId="notificaciones-push"
+                [checked]="push.estado() === 'activas'"
+                (checkedChange)="cambiarPush($event)"
+              />
+            } @else {
+              <hlm-switch inputId="notificaciones-push" [checked]="false" [disabled]="true" />
+            }
+          </div>
         </div>
       </section>
 
-      <p class="text-xs text-muted-foreground">Estos datos vienen de Microsoft y de RR.HH. Si alguno está mal, avisa a TI para corregirlo en el origen.</p>
+      <p class="text-xs text-muted-foreground">
+        Estos datos vienen de Microsoft y de RR.HH. Si alguno está mal, avisa a TI para corregirlo
+        en el origen.
+      </p>
     </div>
   `,
 })
 export class PerfilUsuario implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
   protected readonly push = inject(NotificacionesPush);
@@ -152,16 +250,16 @@ export class PerfilUsuario implements OnInit {
   readonly textoPush = computed(() => {
     switch (this.push.estado()) {
       case 'activas':
-        return 'Recibirás aquí los avisos de Nexus (tickets, actas, mantenimientos...) aunque no lo tengas abierto.';
+        return conMarca('Un aviso emergente en este navegador o celular, aunque no tengas Nexus abierto. Se activa en cada dispositivo.');
       case 'apagadas':
-        return 'Actívalas para recibir aquí los avisos de Nexus aunque no lo tengas abierto.';
+        return conMarca('Actívalo para recibir un aviso emergente en este navegador o celular, aunque no tengas Nexus abierto.');
       case 'bloqueadas':
-        return 'El navegador tiene bloqueadas las notificaciones de Nexus: permítelas en la configuración del sitio y vuelve a abrir esta página.';
+        return conMarca('El navegador tiene bloqueadas las notificaciones de Nexus: permítelas en la configuración del sitio y vuelve a abrir esta página.');
       case 'sin-configurar':
         return 'Las notificaciones push todavía no están configuradas en el servidor.';
       case 'no-disponible':
         return this.push.esIphoneEnNavegador
-          ? 'En iPhone, primero agrega Nexus a la pantalla de inicio (Compartir → Agregar a inicio) y ábrelo desde ahí.'
+          ? conMarca('En iPhone, primero agrega Nexus a la pantalla de inicio (Compartir → Agregar a inicio) y ábrelo desde ahí.')
           : 'Este navegador no permite notificaciones push.';
       default:
         return 'Revisando...';
@@ -171,6 +269,34 @@ export class PerfilUsuario implements OnInit {
   protected readonly iniciales = iniciales;
   private readonly fecha = new DatePipe('es-PE');
   readonly perfil = signal<Perfil | null>(null);
+  readonly guardandoAvisos = signal(false);
+
+  /** Guarda al instante; si falla, vuelve a lo que estaba */
+  async cambiarAvisos(canal: 'correo' | 'teams', activo: boolean): Promise<void> {
+    const actual = this.perfil();
+    if (!actual) {
+      return;
+    }
+    const nuevo = { ...actual, [canal === 'correo' ? 'avisarCorreo' : 'avisarTeams']: activo };
+    this.perfil.set(nuevo);
+    this.guardandoAvisos.set(true);
+    try {
+      await this.http.put('/api/yo/avisos', {
+        correo: nuevo.avisarCorreo,
+        teams: nuevo.avisarTeams,
+      });
+      avisos.exito(
+        activo
+          ? `Te avisaremos también ${canal === 'correo' ? 'por correo' : 'por Teams'}.`
+          : `Ya no te avisaremos ${canal === 'correo' ? 'por correo' : 'por Teams'}.`,
+      );
+    } catch (error) {
+      this.perfil.set(actual);
+      avisos.error(error);
+    } finally {
+      this.guardandoAvisos.set(false);
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     const usuario = this.sesion.usuario();
@@ -194,11 +320,11 @@ export class PerfilUsuario implements OnInit {
       if (activar) {
         await this.push.activar(usuario.id);
         if (this.push.estado() === 'activas') {
-          avisos.exito('Listo: recibirás los avisos de Nexus en este dispositivo.');
+          avisos.exito(conMarca('Listo: recibirás los avisos de Nexus en este dispositivo.'));
         }
       } else {
         await this.push.desactivar();
-        avisos.info('Ya no recibirás avisos de Nexus en este dispositivo.');
+        avisos.info(conMarca('Ya no recibirás avisos de Nexus en este dispositivo.'));
       }
     } catch (error) {
       avisos.error(error);
@@ -220,10 +346,24 @@ export class PerfilUsuario implements OnInit {
         titulo: 'Información personal',
         datos: [
           { titulo: 'Nombre', valor: this.nombre() || '—', icono: 'lucideUserRound' },
-          { titulo: 'Documento', valor: `${p?.tipoDocumento ?? 'DNI'} ${p?.numeroDocumento ?? '—'}`, icono: 'lucideIdCard' },
-          { titulo: 'Correo', valor: p?.correo ?? this.sesion.usuario()?.correo ?? '—', icono: 'lucideMail' },
+          {
+            titulo: 'Documento',
+            valor: `${p?.tipoDocumento ?? 'DNI'} ${p?.numeroDocumento ?? '—'}`,
+            icono: 'lucideIdCard',
+          },
+          {
+            titulo: 'Correo',
+            valor: p?.correo ?? this.sesion.usuario()?.correo ?? '—',
+            icono: 'lucideMail',
+          },
           { titulo: 'Dirección', valor: p?.direccion ?? '—', icono: 'lucideHouse' },
-          { titulo: 'Último ingreso', valor: p?.ultimoIngreso ? (this.fecha.transform(p.ultimoIngreso, "d MMM yyyy, HH:mm") ?? '—') : '—', icono: 'lucideClock' },
+          {
+            titulo: 'Último ingreso',
+            valor: p?.ultimoIngreso
+              ? (this.fecha.transform(p.ultimoIngreso, 'd MMM yyyy, HH:mm') ?? '—')
+              : '—',
+            icono: 'lucideClock',
+          },
         ],
       },
       {
@@ -235,7 +375,13 @@ export class PerfilUsuario implements OnInit {
           { titulo: 'Área', valor: p?.areaAd ?? '—', icono: 'lucideNetwork' },
           { titulo: 'Jefe inmediato', valor: p?.jefeAd ?? '—', icono: 'lucideUserRound' },
           { titulo: 'Gerente', valor: p?.gerente ?? '—', icono: 'lucideUserRoundCheck' },
-          { titulo: 'Fecha de ingreso', valor: p?.fechaIngreso ? (this.fecha.transform(p.fechaIngreso + 'T00:00:00', 'd MMM yyyy') ?? '—') : '—', icono: 'lucideCalendarDays' },
+          {
+            titulo: 'Fecha de ingreso',
+            valor: p?.fechaIngreso
+              ? (this.fecha.transform(p.fechaIngreso + 'T00:00:00', 'd MMM yyyy') ?? '—')
+              : '—',
+            icono: 'lucideCalendarDays',
+          },
         ],
       },
     ];

@@ -10,6 +10,7 @@ import { ConfirmacionService } from '../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { SesionService } from '../nucleo/sesion.service';
+import { conMarca, nombreApp } from '../nucleo/marca';
 
 const API = '/api/sistema/carga-inicial';
 
@@ -21,7 +22,7 @@ const SECCIONES: { clave: Seccion; titulo: string; icono: string; descripcion: s
     clave: 'inventario',
     titulo: 'Inventario',
     icono: 'lucideTable',
-    descripcion: 'Equipos, asignaciones y software desde la plantilla de Excel: descárgala, revísala y cárgala. También corrige lo que ya está en Nexus.',
+    descripcion: conMarca('Equipos, asignaciones y software desde la plantilla de Excel: descárgala, revísala y cárgala. También corrige lo que ya está en Nexus.'),
   },
   {
     clave: 'listas',
@@ -39,7 +40,7 @@ const SECCIONES: { clave: Seccion; titulo: string; icono: string; descripcion: s
     clave: 'limpieza',
     titulo: 'Limpieza',
     icono: 'lucideBrush',
-    descripcion: 'Borrar los equipos inactivos o vaciar Nexus para empezar de cero. Siempre con respaldo y confirmación: no se puede deshacer.',
+    descripcion: conMarca('Borrar los equipos inactivos o vaciar Nexus para empezar de cero. Siempre con respaldo y confirmación: no se puede deshacer.'),
     peligro: true,
   },
 ];
@@ -124,8 +125,8 @@ interface ResumenInactivos {
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Carga inicial</h1>
         <p class="text-sm text-muted-foreground">
-          Lo que se trae a Nexus de una vez: el inventario desde la plantilla de Excel o desde las listas de Microsoft y las
-          solicitudes de la lista de Microsoft. Lo que ya está en Nexus se reutiliza sin duplicarse.
+          Lo que se trae a {{ app }} de una vez: el inventario desde la plantilla de Excel o desde las listas de Microsoft y las
+          solicitudes de la lista de Microsoft. Lo que ya está en {{ app }} se reutiliza sin duplicarse.
         </p>
       </div>
 
@@ -172,7 +173,7 @@ interface ResumenInactivos {
                 <h2 class="font-semibold">Desde las listas de Microsoft</h2>
                 <p class="mt-1 text-sm text-muted-foreground">
                   Sube los CSV exportados de las listas "Inventario de Equipos" y "Inventario de
-                  Líneas". Nexus los cruza con lo que trajo la sincronización (empresas, sedes,
+                  Líneas". {{ app }} los cruza con lo que trajo la sincronización (empresas, sedes,
                   personas y usuarios): lo que coincide se reutiliza y lo que falta se agrega. Los
                   equipos inactivos no se cargan. Después, para corregir o agregar, usa la pestaña
                   Inventario.
@@ -260,7 +261,7 @@ interface ResumenInactivos {
             <h2 class="font-semibold">Importar la lista de solicitudes de Microsoft</h2>
             <p class="mt-1 text-sm text-muted-foreground">
               Sube el CSV exportado de la lista de solicitudes. Cada fila se crea como solicitud con su estado; las que ya
-              están en Nexus (por su número) no se repiten. Las pendientes que no tienen quién las apruebe quedan en
+              están en {{ app }} (por su número) no se repiten. Las pendientes que no tienen quién las apruebe quedan en
               <span class="font-medium text-foreground">Sin aprobador</span>, para enviarlas a los aprobadores de su área.
             </p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -314,7 +315,7 @@ interface ResumenInactivos {
                 <h2 class="font-semibold">¿Subiste una lista desactualizada?</h2>
                 <p class="mt-1 text-sm text-muted-foreground">
                   Borra las <strong class="text-foreground">{{ x.solicitudes }}</strong> solicitudes que vinieron de la lista de Microsoft, con su
-                  historial y sus avisos, y vuelve a importar el CSV al día. Las solicitudes creadas en Nexus, los equipos y sus
+                  historial y sus avisos, y vuelve a importar el CSV al día. Las solicitudes creadas en {{ app }}, los equipos y sus
                   asignaciones no se tocan. No se puede deshacer.
                 </p>
                 @if (x.conAsignacion > 0) {
@@ -336,7 +337,7 @@ interface ResumenInactivos {
             <section class="rounded-xl border border-red-200 bg-card p-4 dark:border-red-900/60">
               <h2 class="font-semibold">Eliminar los equipos inactivos</h2>
               <p class="mt-1 text-sm text-muted-foreground">
-                Para dejar Nexus solo con los equipos vigentes antes de cargar la data limpia. Se borran
+                Para dejar {{ app }} solo con los equipos vigentes antes de cargar la data limpia. Se borran
                 para siempre los equipos
                 <strong>inactivos</strong> (dados de baja) y todo lo suyo: asignaciones con sus actas y
                 firmas, evidencias, informes de baja, compras, software y mantenimientos. Los tickets
@@ -370,7 +371,7 @@ interface ResumenInactivos {
                   <div class="rounded-lg border p-3">
                     <p class="text-xs font-semibold text-muted-foreground">Primero</p>
                     <p class="text-sm">
-                      Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus, inactivos
+                      Descarga el respaldo: la plantilla con todo lo que hay hoy en {{ app }}, inactivos
                       incluidos.
                     </p>
                     <a
@@ -423,7 +424,7 @@ interface ResumenInactivos {
               class="rounded-xl border-2 border-red-300 bg-red-50/40 p-4 dark:border-red-900 dark:bg-red-950/20"
             >
               <h2 class="font-semibold text-red-800 dark:text-red-300">
-                Vaciar Nexus y empezar desde cero
+                Vaciar {{ app }} y empezar desde cero
               </h2>
               <p class="mt-1 text-sm text-muted-foreground">
                 Borra <strong>todo</strong>: equipos, personas, usuarios, actas, tickets, solicitudes,
@@ -434,7 +435,7 @@ interface ResumenInactivos {
               </p>
               @if (totalAVaciar() === 0) {
                 <p class="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                  Nexus ya está vacío.
+                  {{ app }} ya está vacío.
                 </p>
               } @else {
                 <p class="mt-3 text-sm">
@@ -450,7 +451,7 @@ interface ResumenInactivos {
                   <div class="rounded-lg border bg-card p-3">
                     <p class="text-xs font-semibold text-muted-foreground">Primero</p>
                     <p class="text-sm">
-                      Descarga el respaldo: la plantilla con todo lo que hay hoy en Nexus.
+                      Descarga el respaldo: la plantilla con todo lo que hay hoy en {{ app }}.
                     </p>
                     <a
                       hlmBtn
@@ -508,7 +509,7 @@ interface ResumenInactivos {
                   <p class="text-xs font-semibold text-muted-foreground">Paso 1</p>
                   <h2 class="font-semibold">Llena la plantilla</h2>
                   <p class="mt-1 text-sm text-muted-foreground">
-                    Trae lo que ya hay en Nexus: lo amarillo se puede corregir y lo gris no. Agrega lo
+                    Trae lo que ya hay en {{ app }}: lo amarillo se puede corregir y lo gris no. Agrega lo
                     nuevo debajo. Cada columna se explica al pasar el mouse por su encabezado.
                   </p>
                   <a
@@ -637,7 +638,7 @@ interface ResumenInactivos {
                 r.totalCambios
                   ? ', con ' +
                     r.totalCambios +
-                    ' correcciones a lo que ya está en Nexus (revísalas abajo)'
+                    ' correcciones a lo que ya está en ' + app + ' (revísalas abajo)'
                   : ''
               }}. No se guardó nada todavía.
             </div>
@@ -654,7 +655,7 @@ interface ResumenInactivos {
                     <th
                       hlmTh
                       class="text-right"
-                      title="Ya estaban en Nexus (p. ej. desde RR.HH.) y se reutilizan"
+                      title="Ya estaban en {{ app }} (p. ej. desde RR.HH.) y se reutilizan"
                     >
                       Ya existían
                     </th>
@@ -746,7 +747,7 @@ interface ResumenInactivos {
                 }}</span>
                 <span class="ml-2 text-muted-foreground"
                   >{{ r.totalCambios }} {{ r.totalCambios === 1 ? 'cambio' : 'cambios' }} a lo que ya
-                  estaba en Nexus. Quedan en la auditoría.</span
+                  estaba en {{ app }}. Quedan en la auditoría.</span
                 >
               </p>
               <div hlmTableContainer class="max-h-[60vh] overflow-y-auto rounded-xl border">
@@ -796,6 +797,8 @@ interface ResumenInactivos {
   `,
 })
 export class CargaInicial implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   /** ?seccion=inventario|listas|solicitudes|limpieza */
   readonly seccionPedida = input<string>(undefined, { alias: 'seccion' });
 
@@ -866,7 +869,7 @@ export class CargaInicial implements OnInit {
     const x = this.importadas();
     const confirmado = await this.confirmacion.pedir({
       titulo: 'Borrar las solicitudes importadas',
-      mensaje: `Se borrarán para siempre ${x?.solicitudes} solicitudes que vinieron de la lista de Microsoft, con su historial y sus avisos. Las creadas en Nexus no se tocan. ¿Continuar?`,
+      mensaje: `Se borrarán para siempre ${x?.solicitudes} solicitudes que vinieron de la lista de Microsoft, con su historial y sus avisos. Las creadas en ${this.app} no se tocan. ¿Continuar?`,
       textoConfirmar: 'Borrar para siempre',
       peligroso: true,
     });
@@ -1066,7 +1069,7 @@ export class CargaInicial implements OnInit {
       titulo: 'Cargar datos',
       mensaje:
         this.totalActualizadas() > 0
-          ? `Se cargarán ${this.totalCargadas()} filas y se corregirán ${this.totalActualizadas()} registros que ya estaban en Nexus (${this.resultado()?.totalCambios} cambios).`
+          ? `Se cargarán ${this.totalCargadas()} filas y se corregirán ${this.totalActualizadas()} registros que ya estaban en ${this.app} (${this.resultado()?.totalCambios} cambios).`
           : `Se cargarán ${this.totalCargadas()} filas (las que ya existían se reutilizan sin cambios).`,
       textoConfirmar: 'Cargar',
     });
@@ -1208,7 +1211,7 @@ export class CargaInicial implements OnInit {
 
   async vaciarTodo(): Promise<void> {
     const confirmado = await this.confirmacion.pedir({
-      titulo: 'Vaciar Nexus',
+      titulo: conMarca('Vaciar Nexus'),
       mensaje: `Se borrarán ${this.totalAVaciar()} filas: equipos, personas, usuarios, actas, tickets, todo. Quedarás como único usuario. ¿Continuar?`,
       textoConfirmar: 'Vaciar para siempre',
       peligroso: true,
@@ -1221,7 +1224,7 @@ export class CargaInicial implements OnInit {
       await this.http.post('/api/sistema/carga-inicial/vaciar', {
         confirmacion: this.textoVaciar(),
       });
-      avisos.exito('Nexus quedó vacío. Vuelve a iniciar sesión para cargar la plantilla.');
+      avisos.exito(conMarca('Nexus quedó vacío. Vuelve a iniciar sesión para cargar la plantilla.'));
       // La sesión apuntaba a datos que ya no existen: se vuelve a entrar
       setTimeout(() => location.assign('/'), 1500);
     } catch (error) {

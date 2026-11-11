@@ -12,6 +12,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { nombreApp } from '../../nucleo/marca';
 
 export interface PersonaFila {
   id: number;
@@ -55,6 +56,8 @@ const API = '/api/organizacion/personas';
   templateUrl: './personas.html',
 })
 export class Personas implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
 

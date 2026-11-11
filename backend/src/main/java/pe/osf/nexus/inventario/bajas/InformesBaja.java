@@ -1,5 +1,6 @@
 package pe.osf.nexus.inventario.bajas;
 
+import pe.osf.nexus.comun.Marca;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
@@ -138,7 +139,7 @@ public class InformesBaja {
             if (firmante == null) {
                 errores.put("firmantePersonaId", "La persona no existe.");
             } else if (!Boolean.TRUE.equals(firmante.get("con_usuario"))) {
-                errores.put("firmantePersonaId", firmante.get("nombre") + " no tiene usuario activo en Nexus: no podría recibir ni firmar el informe.");
+                errores.put("firmantePersonaId", firmante.get("nombre") + " no tiene usuario activo en " + Marca.nombre() + ": no podría recibir ni firmar el informe.");
             }
         }
         if (!errores.isEmpty()) {

@@ -1,5 +1,6 @@
 package pe.osf.nexus.seguridad.servicio;
 
+import pe.osf.nexus.comun.Marca;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Optional;
@@ -25,7 +26,9 @@ import pe.osf.nexus.seguridad.dominio.UsuarioRepository;
 @Component
 public class ReconocedorDeUsuario {
 
-    private static final String SIN_USUARIO = "Tu cuenta de Microsoft no tiene un usuario en Nexus. Contacta a TI.";
+    private static String sinUsuario() {
+        return "Tu cuenta de Microsoft no tiene un usuario en " + Marca.nombre() + ". Contacta a TI.";
+    }
 
     private final UsuarioRepository usuarios;
     /** El tenant de la organización en minúsculas; vacío si no está configurado o es uno genérico ("common") */
@@ -49,12 +52,12 @@ public class ReconocedorDeUsuario {
 
         Usuario usuario = (objectId != null ? usuarios.findByEntraObjectId(objectId) : Optional.<Usuario>empty())
                 .or(() -> vincularPorCorreo ? usuarios.findFirstByCorreoIgnoreCase(correoNormalizado) : Optional.empty())
-                .orElseThrow(() -> new UsuarioNoRegistrado(SIN_USUARIO));
+                .orElseThrow(() -> new UsuarioNoRegistrado(sinUsuario()));
 
         // Por correo solo se toma un usuario que aún no tiene cuenta de Microsoft: uno ya vinculado a otra no se reasigna
         if (usuario.getEntraObjectId() != null && !usuario.getEntraObjectId().equals(objectId)) {
             log.warn("Ingreso rechazado: el correo {} ya está vinculado a otra cuenta de Microsoft.", correoNormalizado);
-            throw new BadCredentialsException(SIN_USUARIO);
+            throw new BadCredentialsException(sinUsuario());
         }
 
         if (!usuario.isActivo()) {

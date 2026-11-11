@@ -87,7 +87,7 @@
           class="inline-flex items-center gap-1.5 rounded hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
           [title]="novedades.hayNovedadSinVer() ? 'Hay novedades en esta versión: púlsala para verlas' : 'Novedades de esta versión'"
         >
-          Nexus v{{ novedades.versionCompleta() }}
+          {{ app }} v{{ novedades.versionCompleta() }}
           @if (novedades.hayNovedadSinVer()) {
             <span class="size-1.5 rounded-full bg-sky-400" aria-label="con novedades sin ver"></span>
           }

@@ -5,6 +5,7 @@ import { ApiService, ErrorApi } from './api.service';
 import { avisos } from './avisos';
 import { AlmacenPedidos, NuevoPedido, PedidoPendiente, aFormData, crearPedido, enviarPendientes, reemplazados } from './cola-sin-conexion.modelo';
 import { SesionService } from './sesion.service';
+import { conMarca } from './marca';
 
 /**
  * Trabajo sin conexión: guarda en el dispositivo (IndexedDB) los pedidos que no se pudieron enviar y los envía
@@ -165,7 +166,7 @@ export class ColaSinConexion {
         avisos.error(new ErrorApi(422, `${pedido.descripcion}: ${mensaje}`));
       }
       if (resultado.detenido?.estado === 401) {
-        avisos.error(new ErrorApi(401, 'Vuelve a ingresar a Nexus para enviar lo guardado en este dispositivo.'));
+        avisos.error(new ErrorApi(401, conMarca('Vuelve a ingresar a Nexus para enviar lo guardado en este dispositivo.')));
       }
     } finally {
       this.sincronizando.set(false);

@@ -23,14 +23,27 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { Borrador, borrarBorrador, claveDeBorrador, guardarBorrador, leerBorrador } from '../../compartido/borrador';
+import {
+  Borrador,
+  borrarBorrador,
+  claveDeBorrador,
+  guardarBorrador,
+  leerBorrador,
+} from '../../compartido/borrador';
 import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
-import { API_SOLICITUDES, BLOQUES, Bloque, FormularioSolicitud, LISTA_BLOQUES } from './solicitudes.modelo';
+import {
+  API_SOLICITUDES,
+  BLOQUES,
+  Bloque,
+  FormularioSolicitud,
+  LISTA_BLOQUES,
+} from './solicitudes.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { BotonRecorrido } from '../../ayuda/recorridos';
+import { nombreApp } from '../../nucleo/marca';
 
 interface AccesoSiga {
   moduloSigaId: number | null;
@@ -50,7 +63,6 @@ interface DatosBorrador {
   sedeId: number | null;
   supervisor: string;
   contacto: string;
-  canalNotificacion: string;
   activos: Bloque[];
   correo: NuevaSolicitud['correo'];
   siga: NuevaSolicitud['siga'];
@@ -63,7 +75,18 @@ interface DatosBorrador {
 }
 
 /** Los campos del paso 1: un error del servidor en uno de ellos lleva de vuelta a ese paso */
-const CAMPOS_DEL_PASO_1 = ['paraQuien', 'personaNombre', 'fechaIngreso', 'documento', 'cargo', 'empresaId', 'areaId', 'sedeId', 'supervisor', 'contacto', 'canalNotificacion'];
+const CAMPOS_DEL_PASO_1 = [
+  'paraQuien',
+  'personaNombre',
+  'fechaIngreso',
+  'documento',
+  'cargo',
+  'empresaId',
+  'areaId',
+  'sedeId',
+  'supervisor',
+  'contacto',
+];
 
 /**
  * Nueva solicitud (Create de v1), en tres pasos: para quién es (uno mismo, con los datos de su ficha y del AD, o un
@@ -106,6 +129,8 @@ const CAMPOS_DEL_PASO_1 = ['paraQuien', 'personaNombre', 'fechaIngreso', 'docume
   templateUrl: './nueva-solicitud.html',
 })
 export class NuevaSolicitud implements OnInit, OnDestroy {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
   private readonly sesion = inject(SesionService);
@@ -135,13 +160,21 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   readonly descripciones = computed<Record<Bloque, string>>(() => {
     const opciones = this.formulario()?.opciones;
     const nombres = (lista: { etiqueta: string }[] | undefined, fijo: string): string =>
-      lista && lista.length > 0 ? lista.map((o) => o.etiqueta.replace(/^Microsoft /, '')).join(', ') : fijo;
+      lista && lista.length > 0
+        ? lista.map((o) => o.etiqueta.replace(/^Microsoft /, '')).join(', ')
+        : fijo;
 
     return {
       ...Object.fromEntries(LISTA_BLOQUES.map((b) => [b, BLOQUES[b].descripcion])),
-      correo: 'Cuenta de correo laboral' + (opciones?.licencias.length ? ', ' + nombres(opciones.licencias, '') : ''),
+      correo:
+        'Cuenta de correo laboral' +
+        (opciones?.licencias.length ? ', ' + nombres(opciones.licencias, '') : ''),
       ia: nombres(opciones?.herramientasIa, BLOQUES.ia.descripcion),
-      equipo: nombres(opciones?.equipos.filter((o) => o.valor !== 'otros'), 'Equipos') + ', línea o celular',
+      equipo:
+        nombres(
+          opciones?.equipos.filter((o) => o.valor !== 'otros'),
+          'Equipos',
+        ) + ', línea o celular',
     } as Record<Bloque, string>;
   });
   readonly errores = signal<Record<string, string>>({});
@@ -159,11 +192,14 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   sedeId: number | null = null;
   supervisor = '';
   contacto = '';
-  canalNotificacion = 'teams';
 
   // ── Bloques
   correo = { tipo: 'personal', licencias: [] as string[], detalle: '' };
-  siga = { empresas: [] as number[], accesos: [{ moduloSigaId: null, permiso: 'lectura' }] as AccesoSiga[], detalle: '' };
+  siga = {
+    empresas: [] as number[],
+    accesos: [{ moduloSigaId: null, permiso: 'lectura' }] as AccesoSiga[],
+    detalle: '',
+  };
   sap = { empresas: [] as number[], modo: 'lectura', detalle: '' };
   /** Clave → marcada; las opciones salen del catálogo (Catálogos de soporte → Opciones de solicitudes) */
   ia: Record<string, boolean> = {};
@@ -191,12 +227,20 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     }
     return f.areas.find((area) => area.id === this.areaId()) ?? null;
   });
-  /** Quien aprueba: el gerente de RR.HH. de quien pide; si RR.HH. no lo tiene, el del área */
-  readonly gerenteAprobador = computed(() => this.formulario()?.yo.gerente ?? this.area()?.gerente ?? null);
-  /** El gerente de RR.HH. no tiene usuario en Nexus: no podría aprobar */
+  /**
+   * Quien aprueba (la misma regla que el servidor): para uno mismo, su gerente de RR.HH. (si no lo tiene, el del
+   * área); para un ingreso, el gerente del área a la que entra (si no tiene, el de RR.HH. de quien lo pide).
+   */
+  readonly usaGerenteDelArea = computed(() => this.esNuevo() && !!this.area()?.gerente);
+  readonly gerenteAprobador = computed(() =>
+    this.usaGerenteDelArea()
+      ? this.area()!.gerente
+      : (this.formulario()?.yo.gerente ?? this.area()?.gerente ?? null),
+  );
+  /** El gerente de RR.HH. que aprobaría no tiene usuario en Nexus: no podría aprobar */
   readonly gerenteSinUsuario = computed(() => {
     const yo = this.formulario()?.yo;
-    return !!yo?.gerente && !yo.gerenteEnNexus;
+    return !this.usaGerenteDelArea() && !!yo?.gerente && !yo.gerenteEnNexus;
   });
   readonly empresasSiga = computed(() => this.opcionesEmpresa((e) => e.aplicaSiga));
   readonly empresasSap = computed(() => this.opcionesEmpresa((e) => e.aplicaSap));
@@ -210,11 +254,14 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       { etiqueta: 'Persona', valor: yo.nombre, ancho: true },
       { etiqueta: 'Documento de identidad', valor: yo.documento },
       { etiqueta: 'Cargo', valor: yo.cargo },
-      { etiqueta: 'Empresa', valor: f.empresas.find((e) => e.id === yo.empresaId)?.razonSocial ?? null },
+      {
+        etiqueta: 'Empresa',
+        valor: f.empresas.find((e) => e.id === yo.empresaId)?.razonSocial ?? null,
+      },
       { etiqueta: 'Sede', valor: f.sedes.find((s) => s.id === yo.sedeId)?.nombre ?? null },
-      { etiqueta: 'Área (RR.HH.)', valor: yo.areaAd },
+      { etiqueta: 'Área', valor: yo.areaAd },
       { etiqueta: 'Jefe inmediato', valor: yo.jefe },
-      { etiqueta: 'Gerente que aprueba (RR.HH.)', valor: yo.gerente, ancho: true },
+      { etiqueta: 'Gerente que aprueba', valor: yo.gerente, ancho: true },
     ];
   });
 
@@ -249,8 +296,29 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     }
     const errores: Record<string, string> = {};
     if (this.paso() === 1) {
-      if (this.esNuevo() && !this.personaNombre.trim()) {
-        errores['personaNombre'] = 'Escribe el nombre de la persona que ingresa.';
+      if (this.esNuevo()) {
+        // Lo mismo que exige el servidor: TI necesita saber quién es, qué hace y dónde para crear sus accesos
+        if (!this.personaNombre.trim()) {
+          errores['personaNombre'] = 'Escribe el nombre de la persona que ingresa.';
+        }
+        const documento = this.documento.trim();
+        if (!documento) {
+          errores['documento'] = 'Escribe el documento de identidad de quien ingresa.';
+        } else if (!/^[A-Za-z0-9]{8,12}$/.test(documento)) {
+          errores['documento'] = 'El documento debe tener de 8 a 12 letras o números (el DNI tiene 8 dígitos).';
+        }
+        if (!this.cargo.trim()) {
+          errores['cargo'] = 'Escribe el cargo de quien ingresa.';
+        }
+        if (this.empresaId === null) {
+          errores['empresaId'] = 'Elige la empresa donde laborará.';
+        }
+        if (this.sedeId === null) {
+          errores['sedeId'] = 'Elige la sede donde trabajará.';
+        }
+        if (!this.fechaIngreso) {
+          errores['fechaIngreso'] = 'Indica la fecha de ingreso.';
+        }
       }
       if (!this.area()) {
         errores['areaId'] = 'Elige el área: de ella salen quienes aprueban.';
@@ -273,13 +341,21 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   /** Lo pedido de un bloque en una línea, para la revisión */
   detalleDe(bloque: Bloque): string {
     const opciones = this.formulario()?.opciones;
-    const etiqueta = (lista: { valor: string; etiqueta: string }[] | undefined, valor: string): string => lista?.find((o) => o.valor === valor)?.etiqueta ?? valor;
-    const marcadasDe = (casillas: Record<string, boolean>, lista: { valor: string; etiqueta: string }[] | undefined): string[] =>
-      marcadas(casillas).map((clave) => etiqueta(lista, clave));
+    const etiqueta = (
+      lista: { valor: string; etiqueta: string }[] | undefined,
+      valor: string,
+    ): string => lista?.find((o) => o.valor === valor)?.etiqueta ?? valor;
+    const marcadasDe = (
+      casillas: Record<string, boolean>,
+      lista: { valor: string; etiqueta: string }[] | undefined,
+    ): string[] => marcadas(casillas).map((clave) => etiqueta(lista, clave));
     switch (bloque) {
       case 'correo': {
         const licencias = this.correo.licencias.map((l) => etiqueta(opciones?.licencias, l));
-        return etiqueta(opciones?.tiposCorreo, this.correo.tipo) + (licencias.length ? ' · ' + licencias.join(', ') : '');
+        return (
+          etiqueta(opciones?.tiposCorreo, this.correo.tipo) +
+          (licencias.length ? ' · ' + licencias.join(', ') : '')
+        );
       }
       case 'siga': {
         const modulos = this.siga.accesos.filter((a) => a.moduloSigaId !== null).length;
@@ -288,7 +364,9 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       case 'sap':
         return `${etiqueta(opciones?.modosSap, this.sap.modo)} · ${this.sap.empresas.length} ${this.sap.empresas.length === 1 ? 'sociedad' : 'sociedades'}`;
       case 'ia':
-        return marcadasDe(this.ia, opciones?.herramientasIa).join(', ') || 'Sin herramientas marcadas';
+        return (
+          marcadasDe(this.ia, opciones?.herramientasIa).join(', ') || 'Sin herramientas marcadas'
+        );
       default: {
         const lista = marcadasDe(this.equipo, opciones?.equipos);
         if (this.telefonia !== 'ninguna') {
@@ -297,10 +375,6 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
         return lista.join(', ') || 'Sin equipos marcados';
       }
     }
-  }
-
-  nombreCanal(): string {
-    return this.formulario()?.opciones.canales.find((c) => c.valor === this.canalNotificacion)?.etiqueta ?? this.canalNotificacion;
   }
 
   // ── Borrador
@@ -326,7 +400,6 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     this.sedeId = b.sedeId;
     this.supervisor = b.supervisor;
     this.contacto = b.contacto;
-    this.canalNotificacion = b.canalNotificacion;
     this.activos.set(b.activos);
     this.correo = b.correo;
     this.siga = b.siga;
@@ -350,7 +423,11 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     if (this.enviada || this.borradorPendiente() || !this.formulario()) {
       return;
     }
-    const conAlgo = this.activos().length > 0 || this.personaNombre.trim() !== '' || this.contacto.trim() !== '' || this.paso() > 1;
+    const conAlgo =
+      this.activos().length > 0 ||
+      this.personaNombre.trim() !== '' ||
+      this.contacto.trim() !== '' ||
+      this.paso() > 1;
     if (!conAlgo) {
       return;
     }
@@ -366,7 +443,6 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       sedeId: this.sedeId,
       supervisor: this.supervisor,
       contacto: this.contacto,
-      canalNotificacion: this.canalNotificacion,
       activos: this.activos(),
       correo: this.correo,
       siga: this.siga,
@@ -393,7 +469,9 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
   }
 
   alternarBloque(bloque: Bloque): void {
-    this.activos.update((activos) => (activos.includes(bloque) ? activos.filter((b) => b !== bloque) : [...activos, bloque]));
+    this.activos.update((activos) =>
+      activos.includes(bloque) ? activos.filter((b) => b !== bloque) : [...activos, bloque],
+    );
   }
 
   activo(bloque: Bloque): boolean {
@@ -435,7 +513,6 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       supervisor: nuevo ? this.supervisor : null,
       areaId: this.areaId(),
       contacto: this.contacto,
-      canalNotificacion: this.canalNotificacion,
     };
     const activos = this.activos();
     if (activos.includes('correo')) {
@@ -451,7 +528,11 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
       cuerpo['ia'] = { herramientas: marcadas(this.ia), detalle: this.iaDetalle };
     }
     if (activos.includes('equipo')) {
-      cuerpo['equipo'] = { equipos: marcadas(this.equipo), telefonia: this.telefonia, detalle: this.equipoDetalle };
+      cuerpo['equipo'] = {
+        equipos: marcadas(this.equipo),
+        telefonia: this.telefonia,
+        detalle: this.equipoDetalle,
+      };
     }
 
     this.guardando.set(true);
@@ -476,8 +557,12 @@ export class NuevaSolicitud implements OnInit, OnDestroy {
     }
   }
 
-  private opcionesEmpresa(filtro: (e: FormularioSolicitud['empresas'][number]) => boolean): { id: number; etiqueta: string }[] {
-    return (this.formulario()?.empresas ?? []).filter(filtro).map((e) => ({ id: e.id, etiqueta: e.razonSocial }));
+  private opcionesEmpresa(
+    filtro: (e: FormularioSolicitud['empresas'][number]) => boolean,
+  ): { id: number; etiqueta: string }[] {
+    return (this.formulario()?.empresas ?? [])
+      .filter(filtro)
+      .map((e) => ({ id: e.id, etiqueta: e.razonSocial }));
   }
 }
 

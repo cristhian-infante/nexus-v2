@@ -38,6 +38,7 @@ import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { EstadoSolicitudInsignia } from './estado-solicitud';
 import { API_SOLICITUDES, Bandeja, FilaSolicitud, MINUTOS_ESPERA_LARGA, Vista, fechaCorta, mismaPersona, pasosAvance, textoAvance, textoEspera } from './solicitudes.modelo';
+import { conMarca } from '../../nucleo/marca';
 
 interface Tarjeta {
   clave: Vista;
@@ -396,7 +397,7 @@ export class Solicitudes {
         ayuda: 'En el filtro, el jefe o el gerente',
         alerta: atrasadas ? `${atrasadas} hace más de 2 días` : undefined,
         explicacion:
-          'Todas las solicitudes que esperan a su primer filtro, jefe o gerente. En rojo, las que llevan 2 días de oficina o más: Nexus ya le recuerda al aprobador cada día.',
+          conMarca('Todas las solicitudes que esperan a su primer filtro, jefe o gerente. En rojo, las que llevan 2 días de oficina o más: Nexus ya le recuerda al aprobador cada día.'),
         icono: 'lucideHourglass',
         color: 'text-orange-600 bg-orange-500/10',
       },

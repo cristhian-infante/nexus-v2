@@ -1,5 +1,6 @@
 package pe.osf.nexus.cargainicial;
 
+import pe.osf.nexus.comun.Marca;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -341,15 +342,15 @@ public class PlantillaConDatos {
             return;
         }
         int r = instrucciones.getLastRowNum() + 2;
-        instrucciones.createRow(r++).createCell(0).setCellValue("Datos que ya están en Nexus");
-        instrucciones.createRow(r++).createCell(0).setCellValue("Las primeras filas de cada hoja son lo que ya hay en Nexus (de RR.HH., Microsoft o cargado antes). "
+        instrucciones.createRow(r++).createCell(0).setCellValue("Datos que ya están en " + Marca.nombre());
+        instrucciones.createRow(r++).createCell(0).setCellValue("Las primeras filas de cada hoja son lo que ya hay en " + Marca.nombre() + " (de RR.HH., Microsoft o cargado antes). "
                 + "Agrega las nuevas debajo. Para relacionarlas, usa los id de esas filas (p. ej. la sede o la empresa de un equipo).");
         instrucciones.createRow(r++).createCell(0).setCellValue("Corregir datos: en empresas, sedes, personas, modelos y equipos, las celdas en amarillo claro se "
                 + "pueden cambiar y la carga actualiza esos registros (antes de guardar, la revisión muestra cada cambio). Una celda vacía no borra nada. "
                 + "Lo gris (el id y la etiqueta, razón social, nombre o documento) no se cambia: eso se hace en su pantalla.");
         instrucciones.createRow(r++).createCell(0).setCellValue("En cada hoja, created_at, creado_por, updated_at y actualizado_por dicen quién y "
                 + "cuándo registró y cambió por última vez cada fila. Se pueden llenar o corregir (p. ej. con lo de una lista de Microsoft: Creado, Creado por, Modificado, Modificado por): "
-                + "fecha y hora como dd/mm/aaaa hh:mm y el usuario por su correo o su nombre en Nexus. Vacías, se ponen la fecha y el usuario de la carga.");
+                + "fecha y hora como dd/mm/aaaa hh:mm y el usuario por su correo o su nombre en " + Marca.nombre() + ". Vacías, se ponen la fecha y el usuario de la carga.");
         instrucciones.createRow(r++).createCell(0).setCellValue("Las filas nuevas de cada hoja usan un id desde:");
         for (var siguiente : siguientes.entrySet()) {
             instrucciones.createRow(r++).createCell(0).setCellValue("   " + siguiente.getKey() + ": desde " + siguiente.getValue());

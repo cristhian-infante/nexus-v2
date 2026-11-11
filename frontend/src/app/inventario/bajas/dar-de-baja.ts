@@ -11,6 +11,7 @@ import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-person
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { BorradorBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
+import { nombreApp } from '../../nucleo/marca';
 
 /**
  * Dar de baja un equipo con su informe técnico (formato OSFC-TI-FT-03): los datos vienen propuestos (sede, último
@@ -87,7 +88,7 @@ import { BorradorBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
 
             <div class="space-y-1.5 rounded-lg border p-3">
               <span class="text-sm font-medium">Firma del gerente de área</span>
-              <p class="text-xs text-muted-foreground">Escribe su DNI: le llegará el aviso para revisar y firmar el informe en Nexus.</p>
+              <p class="text-xs text-muted-foreground">Escribe su DNI: le llegará el aviso para revisar y firmar el informe en {{ app }}.</p>
               <nx-buscar-persona [(elegida)]="firmante" idEntrada="bajaFirmante" />
               @if (error('firmantePersonaId')) { <p class="text-sm text-destructive">{{ error('firmantePersonaId') }}</p> }
             </div>
@@ -119,6 +120,8 @@ import { BorradorBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
   `,
 })
 export class DarDeBaja {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
 
   readonly abierto = model(false);

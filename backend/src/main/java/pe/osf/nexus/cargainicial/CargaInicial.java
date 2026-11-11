@@ -1,5 +1,6 @@
 package pe.osf.nexus.cargainicial;
 
+import pe.osf.nexus.comun.Marca;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -1021,7 +1022,7 @@ public class CargaInicial {
             if (comparable(enLaBase.getFirst()).equals(comparable(enLaHoja))) {
                 return numero;
             }
-            problema("id", "El id " + id + " ya es de \"" + enLaBase.getFirst().replace("|", " / ") + "\" en Nexus. En una fila gris no se cambia "
+            problema("id", "El id " + id + " ya es de \"" + enLaBase.getFirst().replace("|", " / ") + "\" en " + Marca.nombre() + ". En una fila gris no se cambia "
                     + String.join(" ni ", clave.enLaHoja().stream().map(c -> c.split("\\|")[0]).toList()) + " (eso se hace en su pantalla); las "
                     + "filas nuevas usan un id desde " + bd.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM " + clave.tabla(), Long.class) + ".");
 
@@ -1054,7 +1055,7 @@ public class CargaInicial {
             String estadoAnterior = estadoNuevo == null ? null : bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, id);
             boolean cambiaEstado = estadoNuevo != null && !estadoNuevo.equals(estadoAnterior);
             if (cambiaEstado && ("ASIGNADO".equals(estadoAnterior) || "ASIGNADO".equals(estadoNuevo))) {
-                problema("estado", "Un equipo pasa a ASIGNADO o deja de estarlo solo al asignarlo o devolverlo en Nexus (está " + estadoAnterior + ").");
+                problema("estado", "Un equipo pasa a ASIGNADO o deja de estarlo solo al asignarlo o devolverlo en " + Marca.nombre() + " (está " + estadoAnterior + ").");
                 return List.of();
             }
 
@@ -1279,7 +1280,7 @@ public class CargaInicial {
                              ORDER BY lower(email) = lower(?) DESC, deleted_at NULLS FIRST, id LIMIT 1
                             """, Long.class, valor, valor, valor).stream().findFirst().orElse(null);
                     if (usuario == null) {
-                        problema(enLaHoja, "No hay un usuario \"" + valor + "\" en Nexus (se busca por su correo o su nombre). Déjalo vacío o usa el correo.");
+                        problema(enLaHoja, "No hay un usuario \"" + valor + "\" en " + Marca.nombre() + " (se busca por su correo o su nombre). Déjalo vacío o usa el correo.");
                         return;
                     }
                     nuevo = usuario;

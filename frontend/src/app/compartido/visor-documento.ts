@@ -7,6 +7,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { firstValueFrom } from 'rxjs';
 import { CONFIGURACION } from '../nucleo/configuracion';
+import { nombreApp } from '../nucleo/marca';
 
 type ClaseDocumento = 'pdf' | 'imagen' | 'otro';
 
@@ -84,7 +85,7 @@ function claseDeTipo(tipo: string): ClaseDocumento {
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-muted-foreground">
-              {{ !esDeNexus() && clase() !== 'otro' ? '¿No se ve? Algunos sitios no permiten mostrar sus archivos dentro de Nexus.' : '' }}
+              {{ !esDeNexus() && clase() !== 'otro' ? '¿No se ve? Algunos sitios no permiten mostrar sus archivos dentro de ' + app + '.' : '' }}
             </p>
             <div class="flex gap-2">
               @if (direccion(); as enlace) {
@@ -103,6 +104,8 @@ function claseDeTipo(tipo: string): ClaseDocumento {
   `,
 })
 export class VisorDocumento {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   /** El documento a mostrar (enlace externo o de la API de Nexus); null cierra el visor */
   readonly url = input<string | null>(null);
   /** Título a mostrar; si no, el nombre del archivo */

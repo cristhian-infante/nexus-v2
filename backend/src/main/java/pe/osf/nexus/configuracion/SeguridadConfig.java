@@ -50,6 +50,8 @@ public class SeguridadConfig {
                         .requestMatchers("/actuator/health", "/oauth2/**", RETORNO_DE_MICROSOFT).permitAll()
                         // La clave pública de las notificaciones push: no es secreta y el service worker la pide sin sesión
                         .requestMatchers(HttpMethod.GET, "/api/push/clave").permitAll()
+                        // El nombre del sistema y el manifest de la app (APP_NOMBRE): la pantalla de ingreso también los usa
+                        .requestMatchers(HttpMethod.GET, "/api/publico/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // La aplicación Angular (archivos estáticos y sus rutas): no lleva datos; los datos piden sesión en /api
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()

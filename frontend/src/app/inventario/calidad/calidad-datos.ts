@@ -17,6 +17,7 @@ import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ActaGenerada, Moneda, ResultadoBloque, SinActaFirmada, TIPOS_PARA_ACTA, estadoActa, hoyLocal, propuestaDeActa, resumenBloque } from './sin-acta.modelo';
+import { nombreApp } from '../../nucleo/marca';
 
 interface EquipoResumido {
   id: number;
@@ -67,6 +68,8 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
 

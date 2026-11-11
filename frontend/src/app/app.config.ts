@@ -2,10 +2,11 @@ import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import localeEsPe from '@angular/common/locales/es-PE';
 import { ApplicationConfig, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { NavigationStart, RouteReuseStrategy, Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { NavigationStart, RouteReuseStrategy, Router, TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { CONFIGURACION, ConfiguracionNexus } from './nucleo/configuracion';
 import { ConservarListados, navegacion } from './nucleo/conservar-listados';
+import { TituloConMarca } from './nucleo/marca';
 
 /** Fechas en español de Perú ("viernes 23 de octubre"); los números usan los mismos separadores que en-US */
 registerLocaleData(localeEsPe);
@@ -17,6 +18,8 @@ export function crearConfiguracionApp(configuracion: ConfiguracionNexus): Applic
       provideRouter(routes, withComponentInputBinding()),
       // Los listados quedan tal cual al entrar a un registro y volver (data: { conservar: true })
       { provide: RouteReuseStrategy, useClass: ConservarListados },
+      // Los títulos dicen "· Nexus": se muestran con el nombre configurado (APP_NOMBRE)
+      { provide: TitleStrategy, useClass: TituloConMarca },
       provideAppInitializer(() => {
         const router = inject(Router);
         router.events.subscribe((evento) => {

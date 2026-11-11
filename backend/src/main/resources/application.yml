@@ -117,6 +117,13 @@ nexus:
   # aquí al compilar. NEXUS_VERSION la reemplaza sin recompilar.
   version: ${NEXUS_VERSION:@nexus.version@}
 
+  # El nombre del sistema que ve todo el mundo: pantallas, título del navegador, app del celular, correos, Teams,
+  # avisos, PDF y Excel. Para renombrarlo basta cambiar APP_NOMBRE y reiniciar (los nombres internos no cambian).
+  app:
+    nombre: ${APP_NOMBRE:Nexus}
+    # La frase que lo acompaña: pantalla de ingreso, app del celular y descripción de la página
+    eslogan: ${APP_ESLOGAN:Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.}
+
   # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}
 
@@ -134,7 +141,7 @@ nexus:
   correo:
     envio: ${NEXUS_CORREO_ENVIO:graph}
     remitente: ${MAIL_FROM_ADDRESS:}
-    nombre: ${MAIL_FROM_NAME:Nexus}
+    nombre: ${MAIL_FROM_NAME:${APP_NOMBRE:Nexus}}
 
   # Notificaciones push (Web Push) en los celulares y computadoras donde el usuario las activó.
   # Claves VAPID P-256 en base64url (pública: 65 bytes; privada: 32 bytes); sin ellas, push queda apagado.

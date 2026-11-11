@@ -140,7 +140,6 @@ export class SolicitudDetalle {
       { etiqueta: 'Fecha de ingreso', valor: s.fechaIngreso },
       { etiqueta: 'Supervisor', valor: s.supervisor },
       { etiqueta: 'Contacto', valor: s.contacto },
-      { etiqueta: 'Avisar por', valor: s.canal },
     ].filter((dato) => !!dato.valor);
   });
 

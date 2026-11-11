@@ -69,27 +69,29 @@
             <div class="grid gap-4 sm:grid-cols-2">
               @if (esNuevo()) {
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="personaNombre">Nombre completo de quien ingresa</label>
+                  <label hlmLabel class="text-xs" for="personaNombre">Nombre completo de quien ingresa <span class="text-destructive">*</span></label>
                   <input hlmInput id="personaNombre" name="personaNombre" maxlength="150" [(ngModel)]="personaNombre" />
                   @if (error('personaNombre')) { <p class="text-sm text-destructive">{{ error('personaNombre') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="fechaIngreso">Fecha de ingreso</label>
+                  <label hlmLabel class="text-xs" for="fechaIngreso">Fecha de ingreso <span class="text-destructive">*</span></label>
                   <input hlmInput id="fechaIngreso" name="fechaIngreso" type="date" [(ngModel)]="fechaIngreso" />
+                  @if (error('fechaIngreso')) { <p class="text-sm text-destructive">{{ error('fechaIngreso') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="documento">Documento de identidad</label>
-                  <input hlmInput id="documento" name="documento" maxlength="20" [(ngModel)]="documento" />
+                  <label hlmLabel class="text-xs" for="documento">Documento de identidad <span class="text-destructive">*</span></label>
+                  <input hlmInput id="documento" name="documento" maxlength="12" placeholder="DNI, carné de extranjería o pasaporte" [(ngModel)]="documento" />
                   @if (error('documento')) { <p class="text-sm text-destructive">{{ error('documento') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="cargo">Cargo</label>
+                  <label hlmLabel class="text-xs" for="cargo">Cargo <span class="text-destructive">*</span></label>
                   <input hlmInput id="cargo" name="cargo" maxlength="150" [(ngModel)]="cargo" />
+                  @if (error('cargo')) { <p class="text-sm text-destructive">{{ error('cargo') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="empresaId">Empresa donde labora</label>
+                  <label hlmLabel class="text-xs" for="empresaId">Empresa donde labora <span class="text-destructive">*</span></label>
                   <select id="empresaId" name="empresaId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="empresaId">
-                    <option [ngValue]="null">Sin especificar</option>
+                    <option [ngValue]="null">Elige la empresa</option>
                     @for (e of f.empresas; track e.id) {
                       <option [ngValue]="e.id">{{ e.razonSocial }}</option>
                     }
@@ -97,13 +99,14 @@
                   @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
-                  <label hlmLabel class="text-xs" for="sedeId">Sede</label>
+                  <label hlmLabel class="text-xs" for="sedeId">Sede <span class="text-destructive">*</span></label>
                   <select id="sedeId" name="sedeId" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="sedeId">
-                    <option [ngValue]="null">Sin especificar</option>
+                    <option [ngValue]="null">Elige la sede</option>
                     @for (s of f.sedes; track s.id) {
                       <option [ngValue]="s.id">{{ s.nombre }}</option>
                     }
                   </select>
+                  @if (error('sedeId')) { <p class="text-sm text-destructive">{{ error('sedeId') }}</p> }
                 </div>
                 <div class="grid gap-1.5">
                   <label hlmLabel class="text-xs" for="supervisor">Jefe inmediato de quien ingresa (opcional)</label>
@@ -140,10 +143,12 @@
               </div>
             </div>
 
+            <!-- Solo si hay algo que elegir o avisar: el área (ingreso o sin área en RR.HH.), un primer filtro o un problema con el gerente -->
+            @if (esNuevo() || !f.yo.areaAd || area()?.filtro || gerenteSinUsuario() || error('areaId')) {
             <div class="grid gap-4 rounded-xl border border-dashed bg-muted/20 p-4 sm:grid-cols-2">
               @if (esNuevo() || !f.yo.areaAd) {
                 <div class="grid gap-1.5" data-recorrido="solicitud-area">
-                  <label hlmLabel class="text-xs" for="areaId">{{ esNuevo() ? 'Área de quien ingresa' : 'Tu área' }}</label>
+                  <label hlmLabel class="text-xs" for="areaId">{{ esNuevo() ? 'Área de quien ingresa' : 'Tu área' }} <span class="text-destructive">*</span></label>
                   @if (!esNuevo()) {
                     <p class="text-[11px] text-amber-600">
                       No encontramos tu área en RR.HH. ni en Microsoft: elígela.
@@ -164,35 +169,31 @@
                   @if (error('areaId')) { <p class="text-sm text-destructive">{{ error('areaId') }}</p> }
                 </div>
               }
-              <div class="grid gap-1.5">
-                <label hlmLabel class="text-xs" for="canal">¿Cómo te avisamos?</label>
-                <select id="canal" name="canalNotificacion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="canalNotificacion">
-                  @for (c of f.opciones.canales; track c.valor) {
-                    <option [value]="c.valor">{{ c.etiqueta }}</option>
-                  }
-                </select>
-              </div>
               @if (error('areaId') && !esNuevo() && f.yo.areaAd) {
                 <p class="text-sm text-destructive sm:col-span-2">{{ error('areaId') }}</p>
               }
+              <!-- Para uno mismo el gerente ya sale en "Tus datos": el recorrido solo va si agrega algo (un ingreso o un primer filtro) -->
               @if (area(); as a) {
-                <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
-                  <span class="font-medium text-foreground">Aprobarán:</span>
-                  @if (a.filtro) {
-                    <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.filtro }} · primer filtro</span>
+                @if (esNuevo() || a.filtro) {
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
+                    <span class="font-medium text-foreground">Aprobarán:</span>
+                    @if (a.filtro) {
+                      <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ a.filtro }} · primer filtro</span>
+                      <ng-icon name="lucideArrowRight" size="12" />
+                    }
+                    <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ gerenteAprobador() ?? 'Sin gerente' }} · gerente</span>
                     <ng-icon name="lucideArrowRight" size="12" />
-                  }
-                  <span class="rounded-full bg-background px-2 py-0.5 ring-1 ring-border">{{ gerenteAprobador() ?? 'Sin gerente' }} · gerente</span>
-                  <ng-icon name="lucideArrowRight" size="12" />
-                  <span class="rounded-full bg-primary/10 px-2 py-0.5 text-primary">TI atiende</span>
-                </div>
+                    <span class="rounded-full bg-primary/10 px-2 py-0.5 text-primary">TI atiende</span>
+                  </div>
+                }
               }
               @if (gerenteSinUsuario()) {
                 <p class="text-xs text-amber-700 sm:col-span-2 dark:text-amber-400">
-                  Tu gerente según RR.HH. ({{ f.yo.gerente }}) todavía no tiene usuario en Nexus, así que no podría aprobar. Avísale a TI antes de enviar.
+                  Tu gerente según RR.HH. ({{ f.yo.gerente }}) todavía no tiene usuario en {{ app }}, así que no podría aprobar. Avísale a TI antes de enviar.
                 </p>
               }
             </div>
+            }
           </div>
         </section>
 
@@ -460,8 +461,11 @@
               <button hlmBtn type="button" variant="ghost" size="sm" (click)="irAPaso(2)">Cambiar</button>
             </div>
             <div class="px-5 py-4">
-              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Te avisamos por</dt>
-              <dd class="mt-0.5 text-sm">{{ nombreCanal() }}{{ contacto ? ' · ' + contacto : '' }}</dd>
+              <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Avisos</dt>
+              <dd class="mt-0.5 text-sm">
+                En la campana de {{ app }} y por lo que elegiste en
+                <a routerLink="/settings/profile" class="font-medium text-primary hover:underline">tu perfil</a> (correo y/o Teams){{ contacto ? '. Contacto: ' + contacto : '.' }}
+              </dd>
             </div>
           </dl>
         </section>

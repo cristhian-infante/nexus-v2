@@ -1,5 +1,6 @@
 package pe.osf.nexus.tickets;
 
+import pe.osf.nexus.comun.Marca;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -196,7 +197,7 @@ public class NotificadorTickets {
             case "recordatorio" -> "Tu ticket " + codigo + " está resuelto y espera tu confirmación. Si no respondes, se cerrará automáticamente.";
             case "cerrado_silencio" -> "Tu ticket " + codigo + " se cerró porque no se confirmó a tiempo. Si el problema sigue, puedes reabrirlo.";
             case "vencido" -> "El ticket " + codigo + " pasó su plazo de resolución.";
-            case "espera_respuesta" -> "TI sigue esperando tu respuesta en el ticket " + codigo + " para continuar. Respóndele desde Nexus.";
+            case "espera_respuesta" -> "TI sigue esperando tu respuesta en el ticket " + codigo + " para continuar. Respóndele desde " + Marca.nombre() + ".";
             case "sin_respuesta" -> "Quien reportó el ticket " + codigo + " no respondió a los recordatorios. Decide si lo cierras o lo llamas.";
             default -> "Hay novedades en el ticket " + codigo + ".";
         };

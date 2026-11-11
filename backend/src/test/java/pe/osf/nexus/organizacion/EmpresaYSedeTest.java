@@ -89,6 +89,44 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
+    void laPantallaDeIngresoMuestraSoloLasEmpresasMarcadasConLogoEnSuOrden() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.crear", "inventario.empresas.editar");
+        String api = "/api/inventario/empresas";
+        // Sin abreviatura de v1: su logo de fábrica se reconoce por la razón social
+        long altair = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('PESQUERA ALTAIR S.A.C.', 'ALT') RETURNING id", Long.class);
+        long seafood = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'SEA') RETURNING id", Long.class);
+        long sinLogo = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('SUPER FOODS', 'SFP') RETURNING id", Long.class);
+        long propio = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('NUEVA DEL GRUPO S.A.C.', 'NGR') RETURNING id", Long.class);
+        String marcar = "{\"razonSocial\":\"%s\",\"abreviatura\":\"%s\",\"mostrarEnInicio\":true,\"ordenInicio\":%d}";
+        mvc.perform(put(api + "/" + altair).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(marcar.formatted("PESQUERA ALTAIR S.A.C.", "ALT", 2))).andExpect(status().isOk());
+        mvc.perform(put(api + "/" + seafood).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(marcar.formatted("OCEANO SEAFOOD S.A.", "SEA", 1))).andExpect(status().isOk());
+        mvc.perform(put(api + "/" + sinLogo).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(marcar.formatted("SUPER FOODS", "SFP", 3))).andExpect(status().isOk());
+        mvc.perform(put(api + "/" + propio).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content(marcar.formatted("NUEVA DEL GRUPO S.A.C.", "NGR", 4))).andExpect(status().isOk());
+        mvc.perform(multipart(api + "/" + propio + "/logo").file(new MockMultipartFile("logo", "logo.png", "image/png", PNG)).header("Authorization", ti))
+                .andExpect(status().isOk());
+
+        // Sin sesión: las marcadas en su orden; la que no tiene logo no sale
+        mvc.perform(get("/api/publico/empresas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].nombre").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$[0].logo").value("/images/logos/osf.svg"))
+                .andExpect(jsonPath("$[1].logo").value("/images/logos/pesquera_altair.png"))
+                .andExpect(jsonPath("$[2].logo").value(org.hamcrest.Matchers.startsWith("/api/publico/empresas/" + propio + "/logo?v=")));
+        mvc.perform(get("/api/publico/empresas/" + propio + "/logo")).andExpect(status().isOk());
+
+        // Desmarcada: deja de salir y su logo ya no se entrega sin sesión
+        mvc.perform(put(api + "/" + propio).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"razonSocial\":\"NUEVA DEL GRUPO S.A.C.\",\"abreviatura\":\"NGR\",\"mostrarEnInicio\":false}")).andExpect(status().isOk());
+        mvc.perform(get("/api/publico/empresas")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/publico/empresas/" + propio + "/logo")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void losEquiposDeUnaEmpresaExternaSeConsideranAlquilados() throws Exception {
         String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.crear", "inventario.equipos.ver");
         String respuesta = mvc.perform(post("/api/inventario/empresas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)

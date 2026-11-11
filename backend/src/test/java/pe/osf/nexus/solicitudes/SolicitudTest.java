@@ -44,6 +44,7 @@ class SolicitudTest extends PruebaIntegracion {
     long area;
     long empresaSiga;
     long empresaSinSiga;
+    long sede;
     long modulo;
 
     @BeforeEach
@@ -66,7 +67,7 @@ class SolicitudTest extends PruebaIntegracion {
 
         empresaSiga = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura, aplica_siga, aplica_sap) VALUES ('OCEANO SEAFOOD S.A.', 'OSF', true, true) RETURNING id", Long.class);
         empresaSinSiga = bd.queryForObject("INSERT INTO empresas (razon_social, aplica_siga, aplica_sap) VALUES ('OTRA S.A.', false, false) RETURNING id", Long.class);
-        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
+        sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
         long cargo = bd.queryForObject("INSERT INTO cargos (nombre) VALUES ('Analista') RETURNING id", Long.class);
         long persona = bd.queryForObject("""
                 INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id, sede_id, cargo_id)
@@ -179,6 +180,18 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT a.nombre FROM solicitudes s JOIN areas a ON a.id = s.area_id WHERE s.id = ?", String.class, s))
                 .isEqualTo("TI PAITA");
 
+        // Un ingreso lo aprueba el gerente del área a la que entra (no el de quien lo pide); sin gerente en el área, el de quien pide
+        long logistica = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
+        long sinGerente = bd.queryForObject("INSERT INTO areas (nombre) VALUES ('Marketing digital') RETURNING id", Long.class);
+        String ingreso = """
+                {"paraQuien":"ingreso_nuevo","personaNombre":"Pedro Nuevo","documento":"70000001","areaId":%d,"canalNotificacion":"teams",
+                 "fechaIngreso":"2026-11-02","cargo":"Asistente","empresaId":%d,"sedeId":%d,"ia":{"herramientas":["claude"]}}
+                """;
+        pedir(solicitante, ingreso.formatted(logistica, empresaSiga, sede)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT gerente_id FROM solicitudes WHERE area_id = ?", Long.class, logistica)).isEqualTo(idGerente);
+        pedir(solicitante, ingreso.formatted(sinGerente, empresaSiga, sede)).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT gerente_id FROM solicitudes WHERE area_id = ?", Long.class, sinGerente)).isEqualTo(idJefe);
+
         // Un gerente de RR.HH. sin usuario en Nexus no puede aprobar: se avisa
         bd.update("UPDATE personas SET gerente_documento = '99999999', gerente_nombre = 'OTRO GERENTE' WHERE numero_documento = '44556677'");
         mvc.perform(get(API + "/formulario").header("Authorization", solicitante)).andExpect(jsonPath("$.yo.gerenteEnNexus").value(false));
@@ -221,8 +234,8 @@ class SolicitudTest extends PruebaIntegracion {
         long sinJefe = bd.queryForObject("INSERT INTO areas (nombre, gerente_id) VALUES ('Logística', ?) RETURNING id", Long.class, idGerente);
         pedir(solicitante, """
                 {"paraQuien":"ingreso_nuevo","personaNombre":"Pedro Nuevo","documento":"70000001","areaId":%d,"canalNotificacion":"teams",
-                 "fechaIngreso":"2026-11-02","ia":{"herramientas":["claude"]}}
-                """.formatted(sinJefe)).andExpect(status().isCreated());
+                 "fechaIngreso":"2026-11-02","cargo":"Asistente","empresaId":%d,"sedeId":%d,"ia":{"herramientas":["claude"]}}
+                """.formatted(sinJefe, empresaSiga, sede)).andExpect(status().isCreated());
         var ingreso = bd.queryForMap("SELECT estado, jefe_id, persona_nombre, documento, fecha_ingreso::text AS fecha FROM solicitudes WHERE area_id = ?", sinJefe);
         assertThat(ingreso.get("estado")).isEqualTo("pend_gerencia");
         assertThat(ingreso.get("persona_nombre")).isEqualTo("Pedro Nuevo");
@@ -242,8 +255,13 @@ class SolicitudTest extends PruebaIntegracion {
                 """.formatted(empresaSinSiga, modulo, modulo))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.personaNombre[0]").value("Escribe el nombre de la persona que ingresa."))
+                .andExpect(jsonPath("$.errors.documento[0]").value("Escribe el documento de identidad de quien ingresa."))
+                .andExpect(jsonPath("$.errors.cargo[0]").value("Escribe el cargo de quien ingresa."))
+                .andExpect(jsonPath("$.errors.empresaId[0]").value("Elige la empresa donde laborará."))
+                .andExpect(jsonPath("$.errors.sedeId[0]").value("Elige la sede donde trabajará."))
+                .andExpect(jsonPath("$.errors.fechaIngreso[0]").value("Indica la fecha de ingreso."))
                 .andExpect(jsonPath("$.errors.areaId[0]").value("Elige el área de quien ingresa: de ella salen quienes aprueban."))
-                .andExpect(jsonPath("$.errors.canalNotificacion").exists())
+                .andExpect(jsonPath("$.errors.canalNotificacion").doesNotExist())
                 .andExpect(jsonPath("$.errors.ia[0]").value("Marca al menos una herramienta de IA."))
                 .andExpect(jsonPath("$.errors.equipo[0]").value("Marca al menos un equipo o la telefonía que necesita."))
                 .andExpect(jsonPath("$.errors['siga.empresas'][0]").value("Hay una empresa que no usa SIGA."))
@@ -345,7 +363,13 @@ class SolicitudTest extends PruebaIntegracion {
     @Test
     void unIngresoNuevoConLoQueEnviaLaPantalla() throws Exception {
         String persona = ("\"personaNombre\":\"Pedro Nuevo\",\"fechaIngreso\":\"2026-11-02\",\"documento\":\"70000001\","
-                + "\"cargo\":\"Asistente\",\"empresaId\":%d,\"sedeId\":null,\"supervisor\":\"\"").formatted(empresaSiga);
+                + "\"cargo\":\"Asistente\",\"empresaId\":%d,\"sedeId\":%d,\"supervisor\":\"\"").formatted(empresaSiga, sede);
+
+        // Un documento que no es DNI, carné ni pasaporte no se acepta
+        pedir(solicitante, cuerpoDelFormulario("ingreso_nuevo", persona.replace("70000001", "12-34"), area,
+                "\"equipo\":{\"equipos\":[],\"telefonia\":\"solo_linea\",\"detalle\":\"\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.documento[0]").value("El documento debe tener de 8 a 12 letras o números (el DNI tiene 8 dígitos)."));
 
         pedir(solicitante, cuerpoDelFormulario("ingreso_nuevo", persona, area,
                 "\"equipo\":{\"equipos\":[],\"telefonia\":\"solo_linea\",\"detalle\":\"\"}"))

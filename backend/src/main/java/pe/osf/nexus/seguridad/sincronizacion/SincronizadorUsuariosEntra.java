@@ -1,5 +1,6 @@
 package pe.osf.nexus.seguridad.sincronizacion;
 
+import pe.osf.nexus.comun.Marca;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -203,7 +204,7 @@ public class SincronizadorUsuariosEntra {
         Long id = enTransaccion.execute(transaccion -> {
             if (buscar(cuenta) != null) {
                 log.warn("Alta al ingresar rechazada: el correo {} ya es de otro usuario de Nexus.", cuenta.correo());
-                throw new BadCredentialsException("Tu cuenta de Microsoft no tiene un usuario en Nexus. Contacta a TI.");
+                throw new BadCredentialsException("Tu cuenta de Microsoft no tiene un usuario en " + Marca.nombre() + ". Contacta a TI.");
             }
             long nuevo = crear(cuenta);
             // Sin persona no se impide el ingreso: RR.HH. la completa después
@@ -293,7 +294,7 @@ public class SincronizadorUsuariosEntra {
         }
 
         if (existente != null && (existente.eliminado() || !existente.activo())) {
-            corrida.anotar("omitido", existente.nombre(), existente.correo(), existente.eliminado() ? "Eliminado en Nexus" : "Desactivado en Nexus");
+            corrida.anotar("omitido", existente.nombre(), existente.correo(), existente.eliminado() ? "Eliminado en " + Marca.nombre() : "Desactivado en " + Marca.nombre());
             return;
         }
         if (deOtraCuenta) {

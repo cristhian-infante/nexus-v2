@@ -69,6 +69,7 @@ import { NovedadesService } from '../novedades/novedades';
 import { BuscadorGlobal } from './buscador-global';
 import { Campana } from './campana';
 import { GrupoMenu, ItemMenu, MENU } from './menu';
+import { nombreApp } from '../nucleo/marca';
 
 interface PestanaMovil {
   tipo: 'ruta' | 'escanear' | 'menu';
@@ -144,6 +145,8 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
   templateUrl: './diseno.html',
 })
 export class Diseno {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   protected readonly sesion = inject(SesionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
@@ -421,7 +424,7 @@ export class Diseno {
   }
 
   /** Título de la pantalla en la barra de arriba del celular (la última miga) */
-  protected readonly tituloActual = computed(() => (this.url() === '/' ? 'Inicio' : (this.migas().at(-1)?.titulo ?? 'Nexus')));
+  protected readonly tituloActual = computed(() => (this.url() === '/' ? 'Inicio' : (this.migas().at(-1)?.titulo ?? nombreApp())));
 
   /** En una ficha (no en una pantalla del menú), adónde vuelve la flecha de la barra de arriba del celular */
   protected readonly volverA = computed<string | null>(() => {

@@ -1,5 +1,6 @@
 package pe.osf.nexus.inventario.mantenimientos;
 
+import pe.osf.nexus.comun.Marca;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -209,7 +210,7 @@ public class InformeMantenimientoPdf {
         }
         html.append("</td></tr></table>");
 
-        html.append("<div class=\"pie-documento\">Documento generado por Nexus · ").append(e(codigo));
+        html.append("<div class=\"pie-documento\">Documento generado por " + Marca.nombre() + " · ").append(e(codigo));
         if (m.get("hash_documento") != null) {
             html.append(" · Huella SHA-256: ").append(m.get("hash_documento"));
         }

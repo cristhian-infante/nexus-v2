@@ -2,6 +2,7 @@ import { Component, Injectable, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCirclePlay } from '@ng-icons/lucide';
+import { conMarca } from '../nucleo/marca';
 
 /** Un paso: el elemento que se resalta (un selector; sin él, una burbuja al centro) y qué decir */
 export interface PasoRecorrido {
@@ -219,8 +220,8 @@ export class RecorridosService {
       steps: pasos.map((p) => ({
         element: p.nodo,
         popover: {
-          title: p.titulo,
-          description: p.texto,
+          title: conMarca(p.titulo),
+          description: conMarca(p.texto),
           side: p.lado ?? 'bottom',
           align: 'start' as const,
         },

@@ -8,6 +8,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_USUARIOS, DatosUsuario, DetalleUsuario, OpcionesUsuario, datosDesde } from './usuarios.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { nombreApp } from '../../nucleo/marca';
 
 /**
  * Diálogo Nuevo/Editar usuario (como v1), en tres secciones: acceso, persona y roles. No pide
@@ -23,7 +24,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
         <form class="flex min-h-0 flex-col gap-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Editar usuario</h3>
-            <p hlmDialogDescription>El usuario entra con su cuenta de Microsoft (el mismo correo); no tiene contraseña en Nexus.</p>
+            <p hlmDialogDescription>El usuario entra con su cuenta de Microsoft (el mismo correo); no tiene contraseña en {{ app }}.</p>
           </hlm-dialog-header>
 
           <div class="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
@@ -167,6 +168,8 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
   `,
 })
 export class UsuarioFormulario {
+  /** El nombre del sistema (APP_NOMBRE) */
+  protected readonly app = nombreApp();
   private readonly http = inject(ApiService);
 
   /** null cerrado o el usuario que se edita (no hay alta manual: se crean al entrar con Microsoft) */

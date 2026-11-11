@@ -1,5 +1,6 @@
 package pe.osf.nexus.solicitudes;
 
+import pe.osf.nexus.comun.Marca;
 import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -158,7 +159,7 @@ public class OpcionesConfigurables {
         OpcionCatalogo actual = listar().stream().filter(o -> o.id() == id).findFirst()
                 .orElseThrow(() -> new NoEncontrado("La opción no existe."));
         if (actual.deSiempre()) {
-            throw new ErrorDeValidacion("opcion", "Esta opción viene desde el inicio de Nexus: desactívala en lugar de eliminarla.");
+            throw new ErrorDeValidacion("opcion", "Esta opción viene desde el inicio de " + Marca.nombre() + ": desactívala en lugar de eliminarla.");
         }
         if (actual.usos() > 0) {
             throw new ErrorDeValidacion("opcion", "Ya se pidió en " + actual.usos() + (actual.usos() == 1 ? " solicitud" : " solicitudes")

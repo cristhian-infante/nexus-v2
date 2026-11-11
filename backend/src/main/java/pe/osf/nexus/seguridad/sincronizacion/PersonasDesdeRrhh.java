@@ -1,5 +1,6 @@
 package pe.osf.nexus.seguridad.sincronizacion;
 
+import pe.osf.nexus.comun.Marca;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -70,7 +71,7 @@ public class PersonasDesdeRrhh {
         // Una persona en la papelera no se vincula ni se vuelve a crear (su DNI sigue ocupado)
         if (persona.eliminada()) {
             log.warn("Entra: la persona {} del usuario {} está en la papelera; no se vincula.", persona.id(), usuarioId);
-            return Vinculo.sin("Su persona está en la papelera de Nexus");
+            return Vinculo.sin("Su persona está en la papelera de " + Marca.nombre());
         }
 
         // Una cuenta genérica sin marcar puede tener el DNI de su responsable en el fax
