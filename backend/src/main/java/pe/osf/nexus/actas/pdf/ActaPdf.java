@@ -19,6 +19,8 @@ import java.util.Locale;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.FirmanteTi;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.Filas;
@@ -79,8 +81,8 @@ public class ActaPdf {
 
     private PlantillaActa.Datos datos(long actaId) {
         Map<String, Object> acta = Filas.primeraONula(bd.queryForList("""
-                SELECT tipo_documento, codigo_documento, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
-                       observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, costo_reparacion, moneda_reparacion,
+                SELECT tipo_documento, codigo_documento, asignacion_id, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
+                       observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, estado_fisico_equipo, costo_reparacion, moneda_reparacion,
                        precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, firma_ti_ruta, firma_ti_nombre, created_at
                   FROM actas WHERE id = ? AND deleted_at IS NULL
                 """, actaId));
@@ -113,11 +115,12 @@ public class ActaPdf {
                 mapa(snapshot.get("empresa")),
                 mapa(snapshot.get("sede")),
                 mapa(snapshot.get("asignacion")),
-                mapa(leer(acta.get("checklist"))),
+                checklistDelFormato(acta),
                 (String) acta.get("observaciones_admin"),
                 (String) acta.get("observaciones_usuario"),
                 (String) acta.get("motivo_devolucion"),
                 (String) acta.get("causa_averia"),
+                (String) acta.get("estado_fisico_equipo"),
                 (BigDecimal) acta.get("costo_reparacion"),
                 (String) acta.get("moneda_reparacion"),
                 (BigDecimal) acta.get("precio_venta"),
@@ -147,6 +150,36 @@ public class ActaPdf {
 
     private Object leer(Object texto) {
         return texto == null ? null : json.readValue(texto.toString(), Object.class);
+    }
+
+    /**
+     * El checklist que va en la hoja. La devolución no lo guarda: muestra lo que se configuró en la
+     * entrega de esa asignación. Si esa entrega es anterior al checklist por tipo de equipo: una
+     * computadora se ve como se firmó entonces (las 12 fijas marcadas; VPN, Office, SIGA y antivirus
+     * en blanco); otro equipo (un celular), sin marcas, porque no consta qué se le configuró.
+     */
+    private Map<String, Object> checklistDelFormato(Map<String, Object> acta) {
+        Map<String, Object> propio = mapa(leer(acta.get("checklist")));
+        if (!Actas.DEVOLUCION.equals(acta.get("tipo_documento")) || acta.get("asignacion_id") == null) {
+            return propio;
+        }
+        long asignacionId = ((Number) acta.get("asignacion_id")).longValue();
+        String deLaEntrega = Filas.primeraONula(bd.queryForList("""
+                SELECT checklist_configuracion::text FROM actas
+                 WHERE asignacion_id = ? AND tipo_documento = 'ENTREGA' AND deleted_at IS NULL
+                 ORDER BY (estado_aprobacion = 'APROBADO') DESC, id DESC LIMIT 1
+                """, String.class, asignacionId));
+        Map<String, Object> entrega = mapa(deLaEntrega == null ? null : leer(deLaEntrega));
+        if (deLaEntrega != null && !ChecklistEntrega.esAntiguo(entrega)) {
+            return entrega;
+        }
+        String categoria = Filas.primeraONula(bd.queryForList("""
+                SELECT COALESCE(t.categoria, 'COMPUTO') FROM asignaciones a
+                  JOIN equipos e ON e.id = a.equipo_id LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE a.id = ?
+                """, String.class, asignacionId));
+
+        return categoria == null || "COMPUTO".equals(categoria) ? new LinkedHashMap<>(Map.of("usuario_admin", false)) : new LinkedHashMap<>();
     }
 
     /**

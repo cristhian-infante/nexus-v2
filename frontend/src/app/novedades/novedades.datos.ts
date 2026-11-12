@@ -121,6 +121,22 @@ export const VERSIONES: VersionNovedades[] = [
       'Lo tuyo (actas, mantenimientos y vacaciones) está junto en "Lo mío", tu equipo se ve con su foto y su nombre, y Calidad de datos ayuda a completar fotos, accesos remotos y gerentes.',
     nuevo: [
       {
+        desde: '2.8.10',
+        texto:
+          'Un informe de baja rechazado ya no se rehace: TI lo corrige con "Corregir y reenviar", cuenta qué solucionó y vuelve al gerente con el mismo código. El informe guarda su historial: quién lo envió, por qué se rechazó, cómo se corrigió y quién lo firmó.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.equipos.dar-baja',
+        enlace: '/inventario/bajas',
+        destacado: true,
+      },
+      {
+        desde: '2.8.10',
+        texto:
+          'Si te toca firmar informes de baja como gerente, los tienes en Lo mío › Mis informes de baja, con el número de los que te esperan.',
+        icono: 'lucideFileX',
+        enlace: '/inventario/bajas',
+      },
+      {
         desde: '2.8.7',
         texto:
           'Garantías con el proveedor: desde la ficha del equipo (o el menú de la lista) "Enviar a garantía" abre un caso con el proveedor de la compra. El equipo queda en reparación y sigue asignado; al volver indicas si lo repararon, lo reemplazaron (se registra el equipo nuevo y el anterior pasa a inactivo) o rechazaron la garantía. En Inventario › Garantías en curso ves los que siguen fuera.',
@@ -148,6 +164,22 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        desde: '2.8.10',
+        texto:
+          'El checklist de configuración del acta depende del equipo: una computadora tiene los 17 puntos de la hoja, un celular solo los suyos (correo con MFA, bloqueo de pantalla, WiFi...) y un periférico ninguno. En el acta sale con "x" solo lo que TI marcó.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/asignaciones',
+        destacado: true,
+      },
+      {
+        desde: '2.8.10',
+        texto:
+          'Si tienes abierto el chat de un ticket, sus respuestas ya no salen como aviso emergente ni suman en la campana: solo suena.',
+        icono: 'lucideBellRing',
+        enlace: '/soporte/tickets',
+      },
       {
         desde: '2.8.9',
         texto:
@@ -301,6 +333,21 @@ export const VERSIONES: VersionNovedades[] = [
         icono: 'lucideMoveRight',
         permiso: 'sistema.carga-inicial',
         enlace: '/sistema/carga-inicial',
+      },
+    ],
+    corregido: [
+      {
+        desde: '2.8.10',
+        texto:
+          'El acta de devolución dice cómo regresó el equipo: INOPERATIVO si fue por avería (antes decía "Usado") o su estado físico. Su checklist repite el de la entrega, y un celular ya no aparece con "Activación de Windows".',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.actas.ver-todas',
+        enlace: '/inventario/actas/todas',
+      },
+      {
+        desde: '2.8.10',
+        texto: 'Inventario › Actas › Informes de baja ya no aparece en el menú de los empleados: es de TI.',
+        icono: 'lucideFileX',
       },
     ],
   },

@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Informe técnico de baja (formato OSFC-TI-FT-03). TI lo llena al dar de baja un equipo (pasa a INACTIVO), con su
  * firma registrada, y se envía al gerente del área (una persona con usuario en Nexus, elegida por su DNI), que lo
- * firma o lo rechaza con un motivo. POR_FIRMAR → FIRMADO | RECHAZADO. Rechazado, TI puede hacer otro informe.
+ * firma o lo rechaza con un motivo. POR_FIRMAR → FIRMADO | RECHAZADO. Rechazado, TI lo corrige y lo reenvía (vuelve a POR_FIRMAR).
  */
 @Service
 public class InformesBaja {
@@ -70,8 +70,13 @@ public class InformesBaja {
     public record Quien(long usuarioId, Long personaId, boolean verTodos, boolean darBaja) {
     }
 
+    /** {@code comentario}: al corregir un rechazado, qué se hizo con la observación (va al historial) */
     public record Datos(LocalDate fechaInforme, String sucursal, String ubicacion, String unidadFuncional, String usuarioEquipo,
-                        String relacionSolicitud, String detalleRevision, String conceptoTecnico, Long firmantePersonaId) {
+                        String relacionSolicitud, String detalleRevision, String conceptoTecnico, Long firmantePersonaId, String comentario) {
+    }
+
+    /** Un paso del historial: ENVIADO, RECHAZADO (con el motivo), CORREGIDO (con lo que hizo TI) o FIRMADO */
+    public record Paso(String accion, String comentario, String nombre, LocalDateTime fecha) {
     }
 
     /** Lo que se propone al abrir el formulario: los datos del equipo, su sede y su último usuario */
@@ -89,7 +94,7 @@ public class InformesBaja {
                           String detalleRevision, String conceptoTecnico, String tecnico, Long firmantePersonaId, String firmante,
                           String firmanteDocumento, LocalDateTime creadoEn, LocalDateTime firmadoEn, String observacionesFirmante,
                           LocalDateTime rechazadoEn, String motivoRechazo, String hash, boolean puedeFirmar, boolean firmaTecnico,
-                          boolean firmaGerente) {
+                          boolean firmaGerente, List<Paso> historial) {
     }
 
     // ── Dar de baja ────────────────────────────────────────────────────────────
@@ -116,35 +121,7 @@ public class InformesBaja {
      */
     @Transactional
     public long darDeBaja(String etiqueta, Datos datos, Quien quien) {
-        var errores = new LinkedHashMap<String, String>();
-        texto(errores, "relacionSolicitud", datos.relacionSolicitud(), 500, true);
-        texto(errores, "detalleRevision", datos.detalleRevision(), 5000, true);
-        texto(errores, "conceptoTecnico", datos.conceptoTecnico(), 5000, true);
-        texto(errores, "sucursal", datos.sucursal(), 150, false);
-        texto(errores, "ubicacion", datos.ubicacion(), 150, false);
-        texto(errores, "unidadFuncional", datos.unidadFuncional(), 150, false);
-        texto(errores, "usuarioEquipo", datos.usuarioEquipo(), 200, false);
-        if (datos.fechaInforme() != null && datos.fechaInforme().isAfter(LocalDate.now())) {
-            errores.put("fechaInforme", "La fecha del informe no puede ser futura.");
-        }
-        Map<String, Object> firmante = null;
-        if (datos.firmantePersonaId() == null) {
-            errores.put("firmantePersonaId", "Elige al gerente del área que firmará el informe (por su DNI).");
-        } else {
-            firmante = Filas.primeraONula(bd.queryForList("""
-                    SELECT p.id, TRIM(CONCAT(p.nombres, ' ', p.apellidos)) AS nombre, p.estado,
-                           EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL AND u.estado) AS con_usuario
-                      FROM personas p WHERE p.id = ? AND p.deleted_at IS NULL
-                    """, datos.firmantePersonaId()));
-            if (firmante == null) {
-                errores.put("firmantePersonaId", "La persona no existe.");
-            } else if (!Boolean.TRUE.equals(firmante.get("con_usuario"))) {
-                errores.put("firmantePersonaId", firmante.get("nombre") + " no tiene usuario activo en " + Marca.nombre() + ": no podría recibir ni firmar el informe.");
-            }
-        }
-        if (!errores.isEmpty()) {
-            throw new ErrorDeValidacion(errores);
-        }
+        Map<String, Object> firmante = validar(datos);
 
         var e = equipo(etiqueta);
         long equipoId = ((Number) e.get("id")).longValue();
@@ -181,6 +158,8 @@ public class InformesBaja {
                 json.writeValueAsString(snapshot), quien.usuarioId(), tecnico.rutaFirma(), tecnico.nombre(), datos.firmantePersonaId(),
                 firmante.get("nombre").toString().toUpperCase(java.util.Locale.ROOT), quien.usuarioId(), quien.usuarioId());
 
+        registrar(id, "ENVIADO", null, quien.usuarioId(), tecnico.nombre());
+
         List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL AND estado", Long.class,
                 datos.firmantePersonaId());
         avisar("por_firmar", "Tienes un informe de baja por firmar", "file-x",
@@ -191,6 +170,22 @@ public class InformesBaja {
     }
 
     // ── Consultar ──────────────────────────────────────────────────────────────
+
+    /** Para el menú: si la persona firma informes de baja (fue elegida como gerente alguna vez) y cuántos le esperan */
+    public record MiResumen(boolean firmante, long porFirmar) {
+    }
+
+    @Transactional(readOnly = true)
+    public MiResumen miResumen(Quien quien) {
+        if (quien.personaId() == null) {
+            return new MiResumen(false, 0);
+        }
+
+        return bd.queryForObject("""
+                SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE estado = 'POR_FIRMAR') AS por_firmar
+                  FROM informes_baja WHERE firmante_persona_id = ? AND deleted_at IS NULL
+                """, (r, n) -> new MiResumen(r.getLong("total") > 0, r.getLong("por_firmar")), quien.personaId());
+    }
 
     @Transactional(readOnly = true)
     public List<Resumen> listar(Quien quien, String estado) {
@@ -221,7 +216,9 @@ public class InformesBaja {
                 ((Number) i.get("firmante_persona_id")).longValue(), (String) i.get("firmante_nombre"), (String) i.get("firmante_documento"),
                 momento(i.get("created_at")), momento(i.get("firmado_en")), (String) i.get("observaciones_firmante"), momento(i.get("rechazado_en")),
                 (String) i.get("motivo_rechazo"), (String) i.get("hash_documento"), esFirmante && POR_FIRMAR.equals(i.get("estado")),
-                i.get("firma_ti_ruta") != null, i.get("firma_ruta") != null);
+                i.get("firma_ti_ruta") != null, i.get("firma_ruta") != null,
+                bd.query("SELECT accion, comentario, nombre, created_at FROM informes_baja_historial WHERE informe_id = ? ORDER BY created_at, id",
+                        (r, n) -> new Paso(r.getString(1), r.getString(2), r.getString(3), momento(r.getTimestamp(4))), id));
     }
 
     /** La imagen de una firma (del técnico o del gerente), para quien puede ver el informe; null si no hay */
@@ -272,6 +269,7 @@ public class InformesBaja {
                 quien.usuarioId(), id);
         bd.update("UPDATE informes_baja SET hash_documento = ? WHERE id = ?", hash(id), id);
         archivos.guardar(ruta, imagen);
+        registrar(id, "FIRMADO", vacioANulo(observaciones), quien.usuarioId(), (String) i.get("firmante_nombre"));
 
         avisarAlTecnico(id, "firmado", "Informe de baja firmado", "circle-check",
                 i.get("firmante_nombre") + " firmó el informe de baja " + i.get("codigo") + " del equipo " + etiquetaDe(i) + ".", vacioANulo(observaciones));
@@ -292,9 +290,98 @@ public class InformesBaja {
                        updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, texto, quien.usuarioId(), id);
+        registrar(id, "RECHAZADO", texto, quien.usuarioId(), (String) i.get("firmante_nombre"));
 
         avisarAlTecnico(id, "rechazado", "Informe de baja rechazado", "circle-x",
                 i.get("firmante_nombre") + " rechazó el informe de baja " + i.get("codigo") + " del equipo " + etiquetaDe(i) + ". Motivo: " + texto, texto);
+    }
+
+    /**
+     * TI corrige un informe rechazado y lo vuelve a enviar a firmar (al mismo gerente o a otro): mismo código, los
+     * datos corregidos y la firma de TI de quien lo reenvía. El motivo del rechazo anterior queda en la auditoría.
+     */
+    @Transactional
+    public void corregir(long id, Datos datos, Quien quien) {
+        var i = Filas.primeraONula(bd.queryForList("SELECT *, snapshot_datos::text AS snapshot FROM informes_baja WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                id));
+        if (i == null) {
+            throw new NoEncontrado("El informe de baja no existe.");
+        }
+        if (!RECHAZADO.equals(i.get("estado"))) {
+            throw new ErrorDeValidacion("general", "Solo se corrige un informe rechazado.");
+        }
+        String comentario = datos.comentario() == null ? "" : datos.comentario().trim();
+        if (comentario.length() < 10) {
+            throw new ErrorDeValidacion("comentario", "Cuenta qué corregiste o cómo se solucionó la observación (al menos 10 caracteres).");
+        }
+        if (comentario.length() > 1000) {
+            throw new ErrorDeValidacion("comentario", "El comentario no debe ser mayor que 1000 caracteres.");
+        }
+        Map<String, Object> firmante = validar(datos);
+        var tecnico = firmantes.de(quien.usuarioId());
+        bd.update("""
+                UPDATE informes_baja SET estado = 'POR_FIRMAR', fecha_informe = ?, sucursal = ?, ubicacion = ?, unidad_funcional = ?, usuario_equipo = ?,
+                       relacion_solicitud = ?, detalle_revision = ?, concepto_tecnico = ?, tecnico_id = ?, firma_ti_ruta = ?, firma_ti_nombre = ?,
+                       firmante_persona_id = ?, firmante_nombre = ?, rechazado_en = NULL, motivo_rechazo = NULL, actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, datos.fechaInforme() == null ? LocalDate.now() : datos.fechaInforme(), vacioANulo(datos.sucursal()), vacioANulo(datos.ubicacion()),
+                vacioANulo(datos.unidadFuncional()), vacioANulo(datos.usuarioEquipo()), vacioANulo(datos.relacionSolicitud()),
+                vacioANulo(datos.detalleRevision()), vacioANulo(datos.conceptoTecnico()), quien.usuarioId(), tecnico.rutaFirma(), tecnico.nombre(),
+                datos.firmantePersonaId(), firmante.get("nombre").toString().toUpperCase(java.util.Locale.ROOT), quien.usuarioId(), id);
+        registrar(id, "CORREGIDO", comentario, quien.usuarioId(), tecnico.nombre());
+
+        List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL AND estado", Long.class,
+                datos.firmantePersonaId());
+        String codigo = i.get("codigo").toString();
+        avisar("por_firmar", "Informe de baja corregido por firmar", "file-x",
+                tecnico.nombre() + " corrigió el informe de baja " + codigo + " del equipo " + etiquetaDe(i)
+                        + " que fue rechazado. Revísalo y fírmalo como gerente del área.",
+                id, codigo, "Revisar y firmar", usuarios, null, comentario);
+    }
+
+    /** Deja el paso en el historial del informe */
+    private void registrar(long id, String accion, String comentario, Long usuarioId, String nombre) {
+        bd.update("""
+
+                INSERT INTO informes_baja_historial (informe_id, accion, comentario, usuario_id, nombre, created_at)
+                VALUES (?, ?, ?, ?, ?, date_trunc('second', now()))
+                """, id, accion, comentario, usuarioId, nombre);
+    }
+
+    /** Revisa los datos del informe y devuelve al gerente elegido (id y nombre); 422 con lo que falte */
+    private Map<String, Object> validar(Datos datos) {
+        var errores = new LinkedHashMap<String, String>();
+        texto(errores, "relacionSolicitud", datos.relacionSolicitud(), 500, true);
+        texto(errores, "detalleRevision", datos.detalleRevision(), 5000, true);
+        texto(errores, "conceptoTecnico", datos.conceptoTecnico(), 5000, true);
+        texto(errores, "sucursal", datos.sucursal(), 150, false);
+        texto(errores, "ubicacion", datos.ubicacion(), 150, false);
+        texto(errores, "unidadFuncional", datos.unidadFuncional(), 150, false);
+        texto(errores, "usuarioEquipo", datos.usuarioEquipo(), 200, false);
+        if (datos.fechaInforme() != null && datos.fechaInforme().isAfter(LocalDate.now())) {
+            errores.put("fechaInforme", "La fecha del informe no puede ser futura.");
+        }
+        Map<String, Object> firmante = null;
+        if (datos.firmantePersonaId() == null) {
+            errores.put("firmantePersonaId", "Elige al gerente del área que firmará el informe (por su DNI).");
+        } else {
+            firmante = Filas.primeraONula(bd.queryForList("""
+                    SELECT p.id, TRIM(CONCAT(p.nombres, ' ', p.apellidos)) AS nombre, p.estado,
+                           EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL AND u.estado) AS con_usuario
+                      FROM personas p WHERE p.id = ? AND p.deleted_at IS NULL
+                    """, datos.firmantePersonaId()));
+            if (firmante == null) {
+                errores.put("firmantePersonaId", "La persona no existe.");
+            } else if (!Boolean.TRUE.equals(firmante.get("con_usuario"))) {
+                errores.put("firmantePersonaId", firmante.get("nombre") + " no tiene usuario activo en " + Marca.nombre() + ": no podría recibir ni firmar el informe.");
+            }
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+
+        return firmante;
     }
 
     // ── Utilidades ─────────────────────────────────────────────────────────────

@@ -1,3 +1,5 @@
+import type { Checklist } from '../../actas/actas.modelo';
+
 /** Tipos y textos de asignaciones (los mismos de v1) */
 
 export interface FilaAsignacion {
@@ -36,22 +38,14 @@ export type CategoriaActivo = 'COMPUTO' | 'MOVIL' | 'CONECTIVIDAD' | 'PERIFERICO
 
 export const CATEGORIAS_ACTIVO: Record<CategoriaActivo, { nombre: string; detalle: string }> = {
   COMPUTO: { nombre: 'Cómputo', detalle: 'Laptop, PC, servidor: nombre y usuario del PC y checklist de configuración' },
-  MOVIL: { nombre: 'Móvil', detalle: 'Celular, tablet: se le asigna una línea' },
+  MOVIL: { nombre: 'Móvil', detalle: 'Celular, tablet: se le asigna una línea y su checklist de configuración' },
   CONECTIVIDAD: { nombre: 'Conectividad', detalle: 'Módem: se le asigna una línea' },
   PERIFERICO: { nombre: 'Periférico', detalle: 'Monitor, impresora, accesorio: solo los datos de la asignación' },
 };
 
 export const CONDICIONES_EQUIPO: Record<'NUEVO' | 'USADO', string> = { NUEVO: 'Nuevo', USADO: 'Usado' };
 
-export type Checklist = Record<'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus', boolean>;
-
-export const ITEMS_CHECKLIST: { clave: keyof Checklist; nombre: string }[] = [
-  { clave: 'usuario_admin', nombre: 'Usuario administrador' },
-  { clave: 'vpn', nombre: 'VPN' },
-  { clave: 'office', nombre: 'Office' },
-  { clave: 'siga', nombre: 'ERP SIGA' },
-  { clave: 'antivirus', nombre: 'Antivirus' },
-];
+export type { Checklist };
 
 export const TIPOS_ASIGNACION: Record<string, string> = {
   ASIGNACION_DIRECTA: 'Asignación directa',

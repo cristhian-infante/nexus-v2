@@ -220,14 +220,18 @@ class LineasTest extends PruebaIntegracion {
         bd.update("UPDATE equipos SET nombre_pc = 'CEL-ORIGINAL' WHERE id = ?", celular);
         long primera = Long.parseLong(mvc.perform(multipart("/api/inventario/asignaciones").file(new MockMultipartFile("datos", "", "application/json",
                         ("{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-11-05T09:00:00\",\"nombrePc\":\"PC-ANA\","
-                                + "\"checklist\":{\"vpn\":true},\"accesorios\":\" Cargador, funda y mica \"}").formatted(celular, ana).getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                                + "\"checklist\":{\"vpn\":true,\"windows\":true,\"correo_mfa\":true},\"accesorios\":\" Cargador, funda y mica \"}").formatted(celular, ana).getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll(".*\"asignacionId\":(\\d+).*", "$1"));
 
         assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, celular)).isEqualTo("CEL-ORIGINAL");
         assertThat(bd.queryForObject("SELECT condicion_equipo FROM asignaciones WHERE id = ?", String.class, primera)).isEqualTo("NUEVO");
-        // El acta lo dice en su campo "Estado"; el checklist de configuración no aplica a un celular
+        // El acta lo dice en su campo "Estado"; del checklist, un celular solo admite sus 7 ítems (nada de VPN ni Windows)
         assertThat(bd.queryForObject("SELECT snapshot_datos->'equipo'->>'estado' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("NUEVO");
-        assertThat(bd.queryForObject("SELECT checklist_configuracion->>'vpn' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("false");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas, json_object_keys(checklist_configuracion) WHERE asignacion_id = ?", Integer.class, primera))
+                .isEqualTo(7);
+        assertThat(bd.queryForObject("SELECT jsonb_exists_any(checklist_configuracion::jsonb, array['vpn', 'windows']) FROM actas WHERE asignacion_id = ?", Boolean.class, primera))
+                .isFalse();
+        assertThat(bd.queryForObject("SELECT checklist_configuracion->>'correo_mfa' FROM actas WHERE asignacion_id = ?", String.class, primera)).isEqualTo("true");
         assertThat(bd.queryForObject("SELECT snapshot_datos->'asignacion'->>'accesorios' FROM actas WHERE asignacion_id = ?", String.class, primera))
                 .isEqualTo("Cargador, funda y mica");
 

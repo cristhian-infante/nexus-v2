@@ -165,14 +165,15 @@
         </section>
 
         <!-- Configuración entregada (entregas) -->
-        @if (a.tipo === 'ENTREGA' && a.checklist; as checklist) {
+        @if (a.tipo === 'ENTREGA' && a.checklist && clavesChecklist().length) {
+          @let checklist = a.checklist;
           <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
             <div class="flex items-center border-b px-4 py-3">
               <h2 class="text-sm font-semibold">Configuración entregada</h2>
-              <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }} de {{ clavesChecklist.length }}</span>
+              <span class="ml-auto text-xs text-muted-foreground">{{ checklistCompletos() }} de {{ clavesChecklist().length }}</span>
             </div>
             <div class="flex flex-wrap gap-2 p-4">
-              @for (clave of clavesChecklist; track clave) {
+              @for (clave of clavesChecklist(); track clave) {
                 <span
                   class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
                   [class]="checklist[clave] ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200' : 'text-muted-foreground'"
@@ -664,10 +665,11 @@
         </div>
 
         @if (a.tipo === 'ENTREGA') {
+          @if (clavesChecklist().length) {
           <div class="space-y-1.5">
             <span hlmLabel>Checklist de configuración</span>
             <div class="grid grid-cols-2 gap-2 rounded-lg border p-3">
-              @for (clave of clavesChecklist; track clave) {
+              @for (clave of clavesChecklist(); track clave) {
                 <label class="flex cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
                   {{ etiquetasChecklist[clave] }}
@@ -675,6 +677,7 @@
               }
             </div>
           </div>
+          }
         } @else {
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="space-y-1.5">

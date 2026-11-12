@@ -111,8 +111,10 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("PC-ANA");
         assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ?", String.class, laptop)).isEqualTo("Asignado a Ana Ruiz");
         long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFCMP0001'", Long.class);
-        assertThat(bd.queryForObject("SELECT checklist_configuracion::text FROM actas WHERE id = ?", String.class, acta))
-                .isEqualTo("{\"usuario_admin\":false,\"vpn\":true,\"office\":true,\"siga\":false,\"antivirus\":false}");
+        // Una laptop admite los 17 ítems de la hoja: solo van marcados los que TI marcó
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas, json_object_keys(checklist_configuracion) WHERE id = ?", Integer.class, acta)).isEqualTo(17);
+        assertThat(bd.queryForObject("SELECT CONCAT(checklist_configuracion->>'vpn', checklist_configuracion->>'office', checklist_configuracion->>'windows') FROM actas WHERE id = ?",
+                String.class, acta)).isEqualTo("truetruefalse");
         assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'numero_documento' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("44556677");
         // Quién firma por TI queda en el acta (no se busca después: la auditoría lo pide)
         assertThat(bd.queryForObject("SELECT firma_ti_nombre FROM actas WHERE id = ?", String.class, acta)).isEqualTo("USUARIO DE PRUEBA 1");

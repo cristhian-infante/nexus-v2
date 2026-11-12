@@ -14,7 +14,8 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
-import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
+import { DarDeBaja } from './dar-de-baja';
+import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
 
 /**
  * Un informe técnico de baja (OSFC-TI-FT-03), con el mismo diseño que el informe de mantenimiento: cabecera con el
@@ -22,7 +23,7 @@ import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
  */
 @Component({
   selector: 'nx-informe-baja',
-  imports: [DatePipe, FormsModule, RouterLink, NgIcon, FirmaCanvas, VisorDocumento, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [DatePipe, FormsModule, RouterLink, NgIcon, FirmaCanvas, VisorDocumento, DarDeBaja, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [provideIcons({ lucideFileX, lucidePrinter, lucideSignature, lucideX })],
   template: `
     @if (noEncontrado()) {
@@ -103,7 +104,13 @@ import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
           <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
             <p class="font-semibold">{{ i.firmante }} rechazó el informe</p>
             <p class="mt-0.5 whitespace-pre-line">{{ i.motivoRechazo }}</p>
-            <p class="mt-1 text-xs">Si corresponde, haz un informe nuevo desde la ficha del equipo.</p>
+            @if (sesion.puede('inventario.equipos.dar-baja')) {
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button hlmBtn type="button" size="sm" (click)="corrigiendo.set(true)">Corregir y reenviar</button>
+                <span class="text-xs">Corrige lo observado y vuelve a enviarlo a firmar con el mismo código.</span>
+              </div>
+              <nx-dar-de-baja [etiqueta]="i.etiqueta" [informe]="i" [(abierto)]="corrigiendo" (hecho)="recargar()" />
+            }
           </div>
         }
         @if (i.puedeFirmar) {
@@ -170,6 +177,29 @@ import { DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
                 }
               </div>
             </section>
+
+            <!-- Historial: por qué se rechazó y cómo se solucionó -->
+            @if (i.historial.length) {
+              <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+                <div class="border-b px-4 py-3">
+                  <h2 class="text-sm font-semibold">Historial</h2>
+                </div>
+                <ol class="space-y-4 p-4">
+                  @for (paso of i.historial; track $index) {
+                    <li class="flex gap-3 text-sm">
+                      <span class="mt-1.5 size-2.5 shrink-0 rounded-full" [class]="acciones[paso.accion].punto"></span>
+                      <div class="min-w-0">
+                        <p><span class="font-medium">{{ paso.nombre ?? 'Alguien' }}</span> {{ acciones[paso.accion].nombre }}</p>
+                        <p class="text-xs text-muted-foreground">{{ paso.fecha | date: 'dd/MM/yyyy HH:mm' }}</p>
+                        @if (paso.comentario) {
+                          <p class="mt-1 rounded-md bg-muted/40 p-2 text-xs whitespace-pre-line">{{ paso.comentario }}</p>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
           </div>
         </div>
       </div>
@@ -235,10 +265,13 @@ export class InformeBaja {
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   protected readonly estados = ESTADOS_INFORME_BAJA;
+  protected readonly acciones = ACCIONES_INFORME_BAJA;
   readonly informe = signal<DetalleInformeBaja | null>(null);
   readonly noEncontrado = signal(false);
   readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
   readonly dialogo = signal<'firmar' | 'rechazar' | null>(null);
+  /** Corrigiendo el informe rechazado para reenviarlo */
+  readonly corrigiendo = signal(false);
   readonly firma = signal<string | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
@@ -283,6 +316,10 @@ export class InformeBaja {
 
   urlFirma(quien: 'tecnico' | 'gerente'): string {
     return `${this.apiUrl}/api/inventario/bajas/${this.id()}/firmas/${quien}/imagen?v=${encodeURIComponent(this.informe()?.firmadoEn ?? '')}`;
+  }
+
+  recargar(): void {
+    this.cargar(this.id());
   }
 
   abrir(dialogo: 'firmar' | 'rechazar'): void {

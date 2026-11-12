@@ -44,6 +44,7 @@ import {
   ESTADOS_ACTA,
   ESTADOS_FISICOS,
   ETIQUETAS_CHECKLIST,
+  clavesDe,
   MOTIVOS_DEVOLUCION,
   TIPOS_ACTA,
   fechaLarga,
@@ -88,7 +89,6 @@ interface Paso {
 }
 
 const API = '/api/inventario/actas';
-const CLAVES_CHECKLIST = Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[];
 
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
@@ -139,7 +139,6 @@ export class ActaDetalle {
   protected readonly tipos = TIPOS_ACTA;
   protected readonly estados = ESTADOS_ACTA;
   protected readonly etiquetasChecklist = ETIQUETAS_CHECKLIST;
-  protected readonly clavesChecklist = CLAVES_CHECKLIST;
   protected readonly categorias = CATEGORIAS_EVIDENCIA;
   protected readonly causas = CAUSAS_AVERIA;
   protected readonly estadosFisicos = ESTADOS_FISICOS;
@@ -167,7 +166,7 @@ export class ActaDetalle {
   private readonly cajaTerminos = viewChild<ElementRef<HTMLElement>>('cajaTerminos');
   observaciones = '';
   motivo = '';
-  readonly checklistEditado = signal<Checklist>({ usuario_admin: false, vpn: false, office: false, siga: false, antivirus: false });
+  readonly checklistEditado = signal<Checklist>({});
   observacionesAdmin = '';
   motivoDevolucion = '';
   estadoFisico = 'BUENO';
@@ -369,9 +368,11 @@ export class ActaDetalle {
     return acta?.causaAveria === 'ERROR_USUARIO' && acta.costoReparacion !== null;
   });
 
+  /** Los ítems que admite el equipo del acta, en el orden de la hoja (un periférico no tiene ninguno) */
+  readonly clavesChecklist = computed(() => clavesDe(this.acta()?.checklist));
   readonly checklistCompletos = computed(() => {
     const checklist = this.acta()?.checklist;
-    return checklist ? CLAVES_CHECKLIST.filter((clave) => checklist[clave]).length : 0;
+    return checklist ? this.clavesChecklist().filter((clave) => checklist[clave]).length : 0;
   });
 
   /** Venta pagada por abono en cuenta (sin cuotas ni autorización de descuento) */
@@ -464,7 +465,7 @@ export class ActaDetalle {
       this.fotosNuevas.set([]);
       this.fotosQuitadas.set([]);
       const checklist = acta.checklist ?? {};
-      this.checklistEditado.set(Object.fromEntries(CLAVES_CHECKLIST.map((clave) => [clave, !!checklist[clave]])) as Checklist);
+      this.checklistEditado.set(Object.fromEntries(clavesDe(checklist).map((clave) => [clave, !!checklist[clave]])));
       this.observacionesAdmin = acta.observacionesAdmin ?? '';
       this.motivoDevolucion = acta.motivoDevolucion ?? '';
       this.estadoFisico = acta.estadoFisico ?? 'BUENO';

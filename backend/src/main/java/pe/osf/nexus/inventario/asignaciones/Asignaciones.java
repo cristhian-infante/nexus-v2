@@ -180,8 +180,8 @@ public class Asignaciones {
 
         lineas.asignarConEquipo(asignacionId, datos.equipoId(), datos.personaId(), datos.fechaAsignacion(), datos.lineas());
         String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1], datos.solicitudId());
-        // El checklist de configuración es de los equipos de cómputo
-        long actaId = actas.crearEntrega(asignacionId, computo ? datos.checklist() : null, observaciones);
+        // El acta guarda solo los ítems del checklist que admite el tipo de equipo
+        long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones);
         evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
 
         return new Resultado(asignacionId, actaId, codigoDe(actaId), solicitud);

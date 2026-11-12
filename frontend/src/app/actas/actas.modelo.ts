@@ -25,8 +25,27 @@ export interface ConteosActas {
   total: number;
 }
 
-export type ClaveChecklist = 'usuario_admin' | 'vpn' | 'office' | 'siga' | 'antivirus';
-export type Checklist = Record<ClaveChecklist, boolean>;
+/** Los 17 ítems de la hoja oficial, en su orden (ChecklistEntrega del backend) */
+export type ClaveChecklist =
+  | 'usuario_admin'
+  | 'usuario_estandar'
+  | 'vpn'
+  | 'office'
+  | 'windows'
+  | 'siga'
+  | 'antivirus'
+  | 'firma_outlook'
+  | 'papel_tapiz'
+  | 'bloqueo_pantalla'
+  | 'bloqueo_usb'
+  | 'correo_mfa'
+  | 'onedrive'
+  | 'directiva_contrasena'
+  | 'induccion_ti'
+  | 'impresoras'
+  | 'wifi_mac';
+/** Solo trae los ítems que admite el tipo de equipo (un celular no lleva Windows; un periférico, ninguno) */
+export type Checklist = Partial<Record<ClaveChecklist, boolean>>;
 
 export interface Cuota {
   item: number;
@@ -112,11 +131,28 @@ export const ESTADOS_ACTA: Record<EstadoActa, { nombre: string; clase: string }>
 
 export const ETIQUETAS_CHECKLIST: Record<ClaveChecklist, string> = {
   usuario_admin: 'Usuario administrador',
+  usuario_estandar: 'Usuario estándar',
   vpn: 'VPN',
   office: 'Office',
-  siga: 'ERP SIGA',
+  windows: 'Activación de Windows',
+  siga: 'ERP SIGA y carpeta sigga_files',
   antivirus: 'Antivirus',
+  firma_outlook: 'Firma en Outlook',
+  papel_tapiz: 'Papel tapiz de la empresa',
+  bloqueo_pantalla: 'Bloqueo de pantalla a los 5 min',
+  bloqueo_usb: 'Bloqueo de USB',
+  correo_mfa: 'Correo con MFA',
+  onedrive: 'OneDrive con copia de seguridad',
+  directiva_contrasena: 'Directiva de contraseña de Windows',
+  induccion_ti: 'Inducción de la Política de TI',
+  impresoras: 'Impresoras con ID',
+  wifi_mac: 'WiFi con MAC ADDRESS',
 };
+
+/** Las claves que trae un checklist, en el orden de la hoja */
+export function clavesDe(checklist: Checklist | null | undefined): ClaveChecklist[] {
+  return (Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[]).filter((clave) => !!checklist && clave in checklist);
+}
 
 export const MOTIVOS_DEVOLUCION: Record<string, string> = {
   AVERIA: 'Avería',

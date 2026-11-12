@@ -37,6 +37,21 @@ export interface BorradorBaja {
   anteriores: ResumenInformeBaja[];
 }
 
+/** Un paso del historial del informe: quién y qué dijo (el motivo del rechazo, lo que corrigió TI...) */
+export interface PasoInformeBaja {
+  accion: 'ENVIADO' | 'RECHAZADO' | 'CORREGIDO' | 'FIRMADO';
+  comentario: string | null;
+  nombre: string | null;
+  fecha: string;
+}
+
+export const ACCIONES_INFORME_BAJA: Record<PasoInformeBaja['accion'], { nombre: string; punto: string }> = {
+  ENVIADO: { nombre: 'envió el informe a firmar', punto: 'bg-sky-500' },
+  RECHAZADO: { nombre: 'rechazó el informe', punto: 'bg-red-500' },
+  CORREGIDO: { nombre: 'corrigió y reenvió el informe', punto: 'bg-amber-500' },
+  FIRMADO: { nombre: 'firmó el informe', punto: 'bg-emerald-500' },
+};
+
 export interface DetalleInformeBaja {
   id: number;
   codigo: string;
@@ -67,4 +82,6 @@ export interface DetalleInformeBaja {
   /** Hay imagen de la firma del técnico de TI / del gerente */
   firmaTecnico: boolean;
   firmaGerente: boolean;
+  /** Envío, rechazos con su motivo, correcciones con lo que hizo TI y la firma */
+  historial: PasoInformeBaja[];
 }

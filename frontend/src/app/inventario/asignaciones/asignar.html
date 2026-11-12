@@ -98,7 +98,7 @@
     }
 
     <!-- Datos (a todo el ancho cuando no hay checklist) -->
-    <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-datos" [class]="esComputo() ? '' : 'lg:col-span-2'">
+    <section class="space-y-3 rounded-lg border p-4" data-recorrido="asignar-datos" [class]="items().length ? '' : 'lg:col-span-2'">
       <h2 class="font-semibold">Datos de la asignación</h2>
       <div class="space-y-1.5">
         <span class="text-sm font-medium" id="condicionEtiqueta">Condición del equipo</span>
@@ -171,13 +171,18 @@
       </div>
     </section>
 
-    <!-- Checklist (solo cómputo) -->
-    @if (esComputo()) {
+    <!-- Checklist (los ítems que admite el tipo de equipo) -->
+    @if (items().length) {
     <section class="space-y-3 rounded-lg border p-4">
-      <h2 class="font-semibold">Checklist de configuración</h2>
-      <p class="text-sm text-muted-foreground">Sale marcado según lo que ya se sabe del equipo. Revísalo antes de guardar.</p>
+      <div class="flex items-center gap-2">
+        <h2 class="font-semibold">Checklist de configuración</h2>
+        <button type="button" class="ml-auto text-xs font-medium text-primary hover:underline" (click)="marcarTodos()">
+          {{ todosMarcados() ? 'Desmarcar todo' : 'Marcar todo' }}
+        </button>
+      </div>
+      <p class="text-sm text-muted-foreground">Marca solo lo que configuraste: es lo que sale con "x" en el acta.</p>
       <div class="grid gap-2 sm:grid-cols-2">
-        @for (item of items; track item.clave) {
+        @for (item of items(); track item.clave) {
           <label class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
             <input type="checkbox" class="accent-primary" [checked]="checklist()[item.clave]" (change)="marcar(item.clave, $any($event.target).checked)" />
             {{ item.nombre }}
@@ -253,11 +258,11 @@
               <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Accesorios</dt>
               <dd>{{ accesorios || 'Ninguno' }}</dd>
             </div>
-            @if (esComputo()) {
+            @if (items().length) {
               <div class="sm:col-span-3">
                 <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Checklist</dt>
                 <dd class="mt-1 flex flex-wrap gap-1.5">
-                  @for (item of items; track item.clave) {
+                  @for (item of items(); track item.clave) {
                     @if (checklist()[item.clave]) {
                       <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">{{ item.nombre }}</span>
                     }

@@ -15,21 +15,28 @@ export interface AvisoEntrante {
 export type DondeMostrar = 'nada' | 'pantalla' | 'escritorio';
 
 /**
- * Decide cómo avisar, como WhatsApp: si ya está viendo esa pantalla (el chat del ticket), no se
- * muestra nada (solo suena); si está en Nexus, un aviso en la pantalla; si está en otra pestaña o
- * en otra aplicación y dio permiso, la notificación del sistema.
+ * Decide cómo avisar, como WhatsApp: si esa pantalla está a la vista (el chat del ticket), no se
+ * muestra nada (solo suena), aunque la ventana no tenga el foco (dos ventanas lado a lado); si está
+ * en Nexus, un aviso en la pantalla; si está en otra pestaña o en otra aplicación y dio permiso, la
+ * notificación del sistema.
  */
-export function dondeMostrar(urlDelAviso: string | null, rutaActual: string, enPrimerPlano: boolean, permisoEscritorio: boolean): DondeMostrar {
-  if (urlDelAviso && enPrimerPlano && rutaDe(urlDelAviso) === rutaActual) {
+export function dondeMostrar(
+  urlDelAviso: string | null,
+  rutaActual: string,
+  visible: boolean,
+  enfocada: boolean,
+  permisoEscritorio: boolean,
+): DondeMostrar {
+  if (urlDelAviso && visible && rutaDe(urlDelAviso) === rutaDe(rutaActual)) {
     return 'nada';
   }
 
-  return !enPrimerPlano && permisoEscritorio ? 'escritorio' : 'pantalla';
+  return !(visible && enfocada) && permisoEscritorio ? 'escritorio' : 'pantalla';
 }
 
-/** "/soporte/tickets/7" de una URL completa o relativa */
-function rutaDe(url: string): string {
-  return new URL(url, 'http://nexus').pathname;
+/** "/soporte/tickets/7" de una URL completa o relativa, sin la barra final */
+export function rutaDe(url: string): string {
+  return new URL(url, 'http://nexus').pathname.replace(/\/+$/, '') || '/';
 }
 
 function leerPreferencia(): boolean {
@@ -51,7 +58,9 @@ export class AvisosEnPantalla {
   private audio?: AudioContext;
 
   readonly sonidoActivo = signal(leerPreferencia());
-  readonly permisoEscritorio = signal<NotificationPermission | 'no-soportado'>(typeof Notification === 'undefined' ? 'no-soportado' : Notification.permission);
+  readonly permisoEscritorio = signal<NotificationPermission | 'no-soportado'>(
+    typeof Notification === 'undefined' ? 'no-soportado' : Notification.permission,
+  );
 
   constructor() {
     const preparar = () => {
@@ -63,13 +72,24 @@ export class AvisosEnPantalla {
     document.addEventListener('keydown', preparar);
   }
 
-  mostrar(aviso: AvisoEntrante): void {
-    const enPrimerPlano = document.visibilityState === 'visible' && document.hasFocus();
-    const donde = dondeMostrar(aviso.url, location.pathname, enPrimerPlano, this.permisoEscritorio() === 'granted');
+  /** Avisa y devuelve dónde lo mostró ('nada': ya está viendo esa pantalla) */
+  mostrar(aviso: AvisoEntrante): DondeMostrar {
+    const visible = document.visibilityState === 'visible';
+    const donde = dondeMostrar(
+      aviso.url,
+      location.pathname,
+      visible,
+      document.hasFocus(),
+      this.permisoEscritorio() === 'granted',
+    );
     this.sonar();
 
     if (donde === 'escritorio') {
-      const notificacion = new Notification(aviso.titulo, { body: aviso.mensaje, icon: '/favicon-96x96.png', tag: aviso.url ?? undefined });
+      const notificacion = new Notification(aviso.titulo, {
+        body: aviso.mensaje,
+        icon: '/favicon-96x96.png',
+        tag: aviso.url ?? undefined,
+      });
       notificacion.onclick = () => {
         window.focus();
         this.ir(aviso.url);
@@ -82,6 +102,8 @@ export class AvisosEnPantalla {
         action: aviso.url ? { label: 'Ver', onClick: () => this.ir(aviso.url) } : undefined,
       });
     }
+
+    return donde;
   }
 
   /** Pide permiso para las notificaciones del sistema (debe venir de un clic del usuario). */

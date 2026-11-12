@@ -71,14 +71,11 @@ public class Actas {
 
     // ── Creación ───────────────────────────────────────────────────────────────
 
-    /** Acta de ENTREGA al asignar; el checklist se combina con los valores por defecto. */
+    /** Acta de ENTREGA al asignar; del checklist solo se guardan los ítems que admite el tipo de equipo. */
     @Transactional
     public long crearEntrega(long asignacionId, Map<String, Boolean> checklist, String observacionesAdmin) {
         sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
-        var checklistFinal = SnapshotActa.checklistPorDefecto();
-        if (checklist != null) {
-            checklist.forEach((clave, valor) -> checklistFinal.put(clave, Boolean.TRUE.equals(valor)));
-        }
+        var checklistFinal = ChecklistEntrega.deCategoria(categoriaDelEquipo(asignacionId), checklist);
 
         return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin, Map.of(), true);
     }
@@ -91,7 +88,7 @@ public class Actas {
     public long crearEntregaSinAviso(long asignacionId, String observacionesAdmin) {
         sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
 
-        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(SnapshotActa.checklistPorDefecto())),
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(ChecklistEntrega.sinMarcar(categoriaDelEquipo(asignacionId)))),
                 observacionesAdmin, Map.of(), false);
     }
 
@@ -425,8 +422,7 @@ public class Actas {
         }
 
         if (ENTREGA.equals(acta.tipo()) && cambios.checklist() != null) {
-            var checklist = SnapshotActa.checklistPorDefecto();
-            cambios.checklist().forEach((clave, valor) -> checklist.put(clave, Boolean.TRUE.equals(valor)));
+            var checklist = ChecklistEntrega.deCategoria(categoriaDelEquipo(acta.asignacionId()), cambios.checklist());
             bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", json.writeValueAsString(checklist), actaId);
         }
         if (DEVOLUCION.equals(acta.tipo())) {
@@ -517,6 +513,15 @@ public class Actas {
         } catch (IllegalArgumentException e) {
             throw new ErrorDeValidacion("firma", "La firma no es una imagen válida.");
         }
+    }
+
+    /** COMPUTO, MOVIL, CONECTIVIDAD o PERIFERICO: la del tipo del equipo asignado (decide qué ítems del checklist admite) */
+    private String categoriaDelEquipo(long asignacionId) {
+        return bd.queryForObject("""
+                SELECT COALESCE(t.categoria, 'COMPUTO') FROM asignaciones a
+                  JOIN equipos e ON e.id = a.equipo_id LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE a.id = ?
+                """, String.class, asignacionId);
     }
 
     @SuppressWarnings("unchecked")

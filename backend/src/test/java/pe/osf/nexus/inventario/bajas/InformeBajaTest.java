@@ -3,6 +3,7 @@ package pe.osf.nexus.inventario.bajas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -98,6 +99,26 @@ class InformeBajaTest extends PruebaIntegracion {
     }
 
     @Test
+    void elMenuMuestraMisInformesDeBajaSoloAQuienLosFirma() throws Exception {
+        mvc.perform(get(API + "/mios/resumen").header("Authorization", gerente))
+                .andExpect(jsonPath("$.firmante").value(false))
+                .andExpect(jsonPath("$.porFirmar").value(0));
+        long id = Long.parseLong(darDeBaja(grace).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
+
+        mvc.perform(get(API + "/mios/resumen").header("Authorization", gerente))
+                .andExpect(jsonPath("$.firmante").value(true))
+                .andExpect(jsonPath("$.porFirmar").value(1));
+        mvc.perform(get(API + "/mios/resumen").header("Authorization", otro)).andExpect(jsonPath("$.firmante").value(false));
+
+        // Firmado, sigue viendo la entrada pero ya sin pendientes
+        mvc.perform(post(API + "/" + id + "/firmar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firma\":\"" + FIRMA + "\"}"));
+        mvc.perform(get(API + "/mios/resumen").header("Authorization", gerente))
+                .andExpect(jsonPath("$.firmante").value(true))
+                .andExpect(jsonPath("$.porFirmar").value(0));
+    }
+
+    @Test
     void elGerentePuedeRechazarloConUnMotivo() throws Exception {
         long id = Long.parseLong(darDeBaja(grace).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
         mvc.perform(post(API + "/" + id + "/rechazar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"corto\"}"))
@@ -106,6 +127,44 @@ class InformeBajaTest extends PruebaIntegracion {
                         .content("{\"motivo\":\"El equipo aún sirve para planta\"}"))
                 .andExpect(jsonPath("$.estado").value("RECHAZADO"))
                 .andExpect(jsonPath("$.motivoRechazo").value("El equipo aún sirve para planta"));
+    }
+
+    @Test
+    void tiCorrigeElRechazadoYVuelveAlGerenteConElMismoCodigo() throws Exception {
+        long id = Long.parseLong(darDeBaja(grace).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
+        String corregido = """
+                {"sucursal":"PLANTA PAITA","ubicacion":"ALMACÉN","unidadFuncional":"ADMINISTRACION","usuarioEquipo":"Ana Ruiz",
+                 "relacionSolicitud":"BAJA POR AVERÍAS Y OBSOLESCENCIA","detalleRevision":"La placa madre no enciende; se probó con otra fuente.",
+                 "conceptoTecnico":"PLACA MADRE AVERIADA","firmantePersonaId":%d,"comentario":"Se detalló la prueba con otra fuente de poder."}
+                """.formatted(grace);
+        // Por firmar todavía no se corrige
+        mvc.perform(put(API + "/" + id).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(corregido))
+                .andExpect(jsonPath("$.errors.general[0]").value("Solo se corrige un informe rechazado."));
+        mvc.perform(post(API + "/" + id + "/rechazar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"Falta detallar la prueba que se hizo\"}"));
+        // Solo TI lo corrige, y debe contar qué corrigió
+        mvc.perform(put(API + "/" + id).header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON).content(corregido))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(API + "/" + id).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content(corregido.replace("Se detalló la prueba con otra fuente de poder.", "ok")))
+                .andExpect(jsonPath("$.errors.comentario[0]").exists());
+
+        mvc.perform(put(API + "/" + id).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(corregido))
+                .andExpect(jsonPath("$.estado").value("POR_FIRMAR"))
+                .andExpect(jsonPath("$.codigo").value(org.hamcrest.Matchers.matchesPattern("BAJ-\\d{4}-0001")))
+                .andExpect(jsonPath("$.conceptoTecnico").value("PLACA MADRE AVERIADA"))
+                .andExpect(jsonPath("$.motivoRechazo").doesNotExist())
+                // Queda el historial: por qué se rechazó y cómo se solucionó
+                .andExpect(jsonPath("$.historial[*].accion").value(org.hamcrest.Matchers.contains("ENVIADO", "RECHAZADO", "CORREGIDO")))
+                .andExpect(jsonPath("$.historial[1].comentario").value("Falta detallar la prueba que se hizo"))
+                .andExpect(jsonPath("$.historial[1].nombre").value("GRACE SAMANIEGO TEQUE"))
+                .andExpect(jsonPath("$.historial[2].comentario").value("Se detalló la prueba con otra fuente de poder."));
+        // A Grace le llega otra vez, con lo que se corrigió
+        assertThat(bd.queryForObject("""
+                SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba2@osf.pe' AND data::json->>'titulo' = 'Informe de baja corregido por firmar'
+                """, Integer.class)).isEqualTo(1);
+        mvc.perform(get(API + "/" + id).header("Authorization", gerente)).andExpect(jsonPath("$.puedeFirmar").value(true));
     }
 
     @Test

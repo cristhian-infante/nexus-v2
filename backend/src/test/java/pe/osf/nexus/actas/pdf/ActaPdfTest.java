@@ -61,8 +61,8 @@ class ActaPdfTest extends PruebaIntegracion {
     }
 
     private static String texto(PDDocument documento) throws IOException {
-        // Sin saltos de línea: un texto largo puede partirse en dos renglones
-        return new PDFTextStripper().getText(documento).replaceAll("\\s+", " ");
+        // Sin saltos de línea: un texto largo puede partirse en dos renglones (la celda vacía del checklist es un espacio duro)
+        return new PDFTextStripper().getText(documento).replaceAll("[\\s\\u00A0]+", " ");
     }
 
     private static int imagenes(PDPage pagina) {
@@ -90,6 +90,46 @@ class ActaPdfTest extends PruebaIntegracion {
             assertThat(imagenes(documento.getPage(0))).isEqualTo(2);
         } finally {
             archivos.borrar("firmas/prueba-acta-pdf.png");
+        }
+    }
+
+    @Test
+    void elChecklistMarcaSoloLoQueTiHizoYLaDevolucionRepiteElDeLaEntrega() throws IOException {
+        // Un celular: sus 7 ítems, TI marcó dos. Windows no aplica y no sale marcado
+        long entrega = acta("ENTREGA", "ACT-2026-0010", snapshot("{\"nombre\": null}"));
+        bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", """
+                {"firma_outlook": false, "papel_tapiz": false, "bloqueo_pantalla": true, "correo_mfa": true,
+                 "onedrive": false, "induccion_ti": false, "wifi_mac": false}""", entrega);
+        long devolucion = acta("DEVOLUCION", "ACT-2026-0011", snapshot("{\"nombre\": null}"));
+
+        for (long id : new long[] {entrega, devolucion}) {
+            try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+                assertThat(texto(documento)).contains("5. Activación de Windows 6.", "8. Configuración de firmas en Outlook 9.",
+                        "10. Bloqueo de pantalla por 5 min de Inactividad x 11.", "12. Comprobación de inicio de sesión de correo con MFA x 13.");
+            }
+        }
+    }
+
+    @Test
+    void unaActaAnteriorAlChecklistPorTipoSeSigueViendoComoSeFirmo() throws IOException {
+        // Guardaba 5 claves y el PDF marcaba fijas las otras 12
+        long id = acta("ENTREGA", "ACT-2026-0012", snapshot("{\"nombre\": null}"));
+        bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?",
+                "{\"usuario_admin\": false, \"vpn\": true, \"office\": false, \"siga\": false, \"antivirus\": false}", id);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(texto(documento)).contains("1. Creación de usuario Administrador x 2.", "3. Configuración de VPN x 4. Activación del Office 5.",
+                    "5. Activación de Windows x 6.");
+        }
+
+        // La devolución de un celular con esa entrega antigua: sin marcas (no consta qué se le configuró)
+        long tipoMovil = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Smartphone', 'TLF', 'MOVIL') RETURNING id",
+                Long.class);
+        bd.update("UPDATE equipos SET tipo_activo_id = ? WHERE id = (SELECT equipo_id FROM asignaciones WHERE id = ?)", tipoMovil, asignacion);
+        long devolucion = acta("DEVOLUCION", "ACT-2026-0013", snapshot("{\"nombre\": null}"));
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(devolucion))) {
+            assertThat(texto(documento)).contains("5. Activación de Windows 6.", "1. Creación de usuario Administrador 2.")
+                    .doesNotContain("Inactividad x");
         }
     }
 
@@ -122,9 +162,14 @@ class ActaPdfTest extends PruebaIntegracion {
             String texto = texto(documento);
 
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
-            assertThat(texto).contains("DEVOLUCIÓN DE EQUIPO INFORMÁTICO", "Precio de reparación del equipo:", "PEN 350.00", "Avería – error del usuario")
-                    .doesNotContain("CONSTANCIA DE ENTREGA");
+            // Por avería regresa inoperativo (no "USADO", que es como se entregó)
+            assertThat(texto).contains("DEVOLUCIÓN DE EQUIPO INFORMÁTICO", "Precio de reparación del equipo:", "PEN 350.00", "Avería – error del usuario",
+                            "Estado: INOPERATIVO")
+                    .doesNotContain("CONSTANCIA DE ENTREGA", "Estado: USADO");
         }
+        // Sin avería, su estado físico al devolverlo
+        assertThat(PlantillaActa.estadoAlDevolver("CESE", "REGULAR", "USADO")).isEqualTo("REGULAR");
+        assertThat(PlantillaActa.estadoAlDevolver("CESE", null, "NUEVO")).isEqualTo("NUEVO");
     }
 
     @Test

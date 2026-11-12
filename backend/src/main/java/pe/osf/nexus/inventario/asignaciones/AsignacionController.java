@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.Detalle;
@@ -48,7 +49,7 @@ public class AsignacionController {
     private final AsignacionConsultas consultas;
     private final JdbcTemplate bd;
 
-    /** Equipo que se puede asignar, con el checklist sugerido para el acta (checklistInicial de v1). */
+    /** Equipo que se puede asignar, con el checklist sugerido para el acta: solo los ítems que admite su tipo. */
     /**
      * {@code categoria}: la de su tipo de activo (COMPUTO, MOVIL, CONECTIVIDAD, PERIFERICO), decide qué se pide al asignarlo;
      * {@code admiteLinea}: móvil o conectividad, se ofrece una línea; {@code nuevo}: nunca se asignó (se sugiere "Nuevo")
@@ -101,12 +102,14 @@ public class AsignacionController {
                    AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
                  ORDER BY e.etiqueta
                 """, (r, n) -> {
-            var checklist = new LinkedHashMap<String, Boolean>();
-            checklist.put("usuario_admin", true);
-            checklist.put("vpn", r.getString("vpn") != null && !r.getString("vpn").isBlank());
-            checklist.put("office", r.getBoolean("office"));
-            checklist.put("siga", r.getBoolean("siga"));
-            checklist.put("antivirus", r.getBoolean("antivirus"));
+            // Los ítems que admite su tipo; en cómputo se sugiere lo que ya consta en la ficha (VPN, Office, SIGA, antivirus)
+            var checklist = ChecklistEntrega.sinMarcar(r.getString("categoria"));
+            if (checklist.containsKey("vpn")) {
+                checklist.put("vpn", r.getString("vpn") != null && !r.getString("vpn").isBlank());
+                checklist.put("office", r.getBoolean("office"));
+                checklist.put("siga", r.getBoolean("siga"));
+                checklist.put("antivirus", r.getBoolean("antivirus"));
+            }
             String descripcion = r.getString("descripcion");
             String tipo = r.getString("tipo");
 

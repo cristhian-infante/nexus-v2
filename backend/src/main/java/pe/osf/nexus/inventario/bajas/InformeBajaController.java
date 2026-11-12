@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,7 +30,8 @@ import pe.osf.nexus.inventario.bajas.InformesBaja.Resumen;
 
 /**
  * Informes técnicos de baja: dar de baja un equipo con su informe (inventario.equipos.dar-baja), verlos (TI con
- * inventario.equipos.ver-detalle; el gerente, los suyos) y firmarlos o rechazarlos (solo el gerente elegido).
+ * inventario.equipos.ver-detalle; el gerente, los suyos), firmarlos o rechazarlos (solo el gerente elegido) y
+ * corregir el rechazado para reenviarlo (inventario.equipos.dar-baja).
  */
 @RestController
 @RequestMapping("/api/inventario/bajas")
@@ -66,6 +68,12 @@ public class InformeBajaController {
         return informes.listar(quien(autenticacion), estado);
     }
 
+    /** Si el usuario firma informes de baja y cuántos tiene por firmar (la entrada "Mis informes de baja" del menú) */
+    @GetMapping("/mios/resumen")
+    public InformesBaja.MiResumen miResumen(Authentication autenticacion) {
+        return informes.miResumen(quien(autenticacion));
+    }
+
     @GetMapping("/{id}")
     public Detalle detalle(@PathVariable long id, Authentication autenticacion) {
         return informes.detalle(id, quien(autenticacion));
@@ -88,6 +96,15 @@ public class InformeBajaController {
 
         return ResponseEntity.ok().contentType(tipo).cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
                 .header("X-Content-Type-Options", "nosniff").body(new org.springframework.core.io.FileSystemResource(archivo));
+    }
+
+    /** Corrige un informe rechazado y lo reenvía a firmar */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('inventario.equipos.dar-baja')")
+    public Detalle corregir(@PathVariable long id, @RequestBody Datos datos, Authentication autenticacion) {
+        var quien = quien(autenticacion);
+        informes.corregir(id, datos, quien);
+        return informes.detalle(id, quien);
     }
 
     @PostMapping("/{id}/firmar")

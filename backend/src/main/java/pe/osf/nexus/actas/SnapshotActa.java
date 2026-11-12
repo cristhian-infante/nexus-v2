@@ -25,16 +25,6 @@ public class SnapshotActa {
     private final JdbcTemplate bd;
     private final JsonMapper json;
 
-    /** Checklist de configuración de una entrega, todo en falso (checklistEntregaPorDefecto de v1) */
-    public static Map<String, Boolean> checklistPorDefecto() {
-        var checklist = new LinkedHashMap<String, Boolean>();
-        for (String clave : List.of("usuario_admin", "vpn", "office", "siga", "antivirus")) {
-            checklist.put(clave, false);
-        }
-
-        return checklist;
-    }
-
     public Map<String, Object> construir(long asignacionId) {
         Map<String, Object> a = bd.queryForMap("""
                 SELECT a.id, a.equipo_id, a.persona_id, a.fecha_asignacion, a.fecha_devolucion, a.fecha_devolucion_estimada,

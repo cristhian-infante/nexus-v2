@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.MontoEnLetras;
 
 /**
@@ -78,7 +79,7 @@ final class PlantillaActa {
      */
     record Datos(String tipo, String codigo, LocalDate fecha, Map<String, Object> equipo, Map<String, Object> persona,
                  Map<String, Object> empresa, Map<String, Object> sede, Map<String, Object> asignacion, Map<String, Object> checklist,
-                 String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria,
+                 String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria, String estadoFisico,
                  BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
                  Map<String, Object> venta, String logo, String firmaTi, String nombreTi, String firmaReceptor) {
     }
@@ -228,30 +229,13 @@ final class PlantillaActa {
             filas.put("Precio de reparación del equipo:", d.costoReparacion() == null ? ""
                     : (d.monedaReparacion() == null ? "PEN" : d.monedaReparacion()) + " " + numero(d.costoReparacion()));
             filas.put("Motivo:", causa == null ? motivoDevolucion : motivoDevolucion + " – " + causa.toLowerCase(ES));
+            filas.put("Estado:", estadoAlDevolver(crudo, d.estadoFisico(), valor(eq, "estado", "USADO")));
         } else {
             filas.put("Precio de reposición del equipo:", precio);
             filas.put("Motivo:", motivo);
         }
 
-        Map<String, Object> check = d.checklist();
-        List<Map.Entry<String, Boolean>> checklist = List.of(
-                Map.entry("Creación de usuario Administrador", true),
-                Map.entry("Creación de usuario Estándar", true),
-                Map.entry("Configuración de VPN", !vacio(check.get("vpn"))),
-                Map.entry("Activación del Office", !vacio(check.get("office"))),
-                Map.entry("Activación de Windows", true),
-                Map.entry("Configuración del SIGA y crear carpeta de \"sigga_files\"", !vacio(check.get("siga"))),
-                Map.entry("Activación de Antivirus", !vacio(check.get("antivirus"))),
-                Map.entry("Configuración de firmas en Outlook", true),
-                Map.entry("Papel tapiz según empresa", true),
-                Map.entry("Bloqueo de pantalla por 5 min de Inactividad", true),
-                Map.entry("Bloqueo de USB", true),
-                Map.entry("Comprobación de inicio de sesión de correo con MFA", true),
-                Map.entry("Configuración del OneDrive, activado la copia de seguridad", true),
-                Map.entry("Directiva de contraseña de Windows", true),
-                Map.entry("Inducción de la Política de TI", true),
-                Map.entry("Configuración de impresoras con ID", true),
-                Map.entry("Configuración del WIFI, agregando la MAC ADDRESS", true));
+        List<Map.Entry<String, Boolean>> checklist = filasChecklist(d.checklist());
 
         // En la devolución entrega el colaborador y recibe TI
         Firma izquierda = esDevolucion
@@ -514,6 +498,32 @@ final class PlantillaActa {
     }
 
     /** empty() de PHP. */
+    /**
+     * El "Estado" de la devolución es cómo regresó el equipo, no cómo se entregó: por avería queda INOPERATIVO (así lo
+     * deja el sistema); si no, su estado físico (BUENO, REGULAR, DAÑADO). Sin ese dato, el de la entrega.
+     */
+    static String estadoAlDevolver(String motivoDevolucion, String estadoFisico, String deLaEntrega) {
+        if ("AVERIA".equals(motivoDevolucion)) {
+            return "INOPERATIVO";
+        }
+
+        return estadoFisico == null || estadoFisico.isBlank() ? deLaEntrega : estadoFisico;
+    }
+
+    /**
+     * Las 17 filas de la hoja oficial, con "x" solo en lo que TI marcó. Las actas anteriores a este
+     * checklist marcaban fijas las 12 que no guardaban: se siguen mostrando como se firmaron.
+     */
+    static List<Map.Entry<String, Boolean>> filasChecklist(Map<String, Object> marcados) {
+        Map<String, Object> check = marcados == null ? Map.of() : marcados;
+        boolean antiguo = ChecklistEntrega.esAntiguo(check);
+        List<String> segunLoGuardado = List.of("vpn", "office", "siga", "antivirus");
+
+        return ChecklistEntrega.ITEMS.stream()
+                .map(item -> Map.entry(item.texto(), antiguo && !segunLoGuardado.contains(item.clave()) || !vacio(check.get(item.clave()))))
+                .toList();
+    }
+
     static boolean vacio(Object valor) {
         return switch (valor) {
             case null -> true;

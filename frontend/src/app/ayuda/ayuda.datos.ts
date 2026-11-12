@@ -352,9 +352,9 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Firmar un informe de baja (gerente)',
         enlace: '/inventario/bajas',
         pasos: [
-          'Abre el aviso o entra a Actas › Informes de baja.',
+          'Abre el aviso de la campana o entra a Lo mío › Mis informes de baja (el número indica cuántos te esperan).',
           'Revisa el informe (o pulsa "Ver PDF") y pulsa Firmar; dibuja tu firma y confirma.',
-          'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
+          'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso, lo corrige con "Corregir y reenviar" y te vuelve a llegar para firmar.',
         ],
       },
       {
@@ -386,7 +386,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Paso 1: busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre, y pulsa Siguiente.',
           'Si es un celular, tablet o módem, en Línea elige su número: viene propuesta la que ya tiene el equipo; si la tiene otra persona, solo se asigna forzando, con un motivo.',
           'Paso 2: indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
-          'En computadoras llena el Nombre y Usuario del PC y revisa el Checklist de configuración. Agrega fotos de la entrega y pulsa Siguiente.',
+          'En computadoras llena el Nombre y Usuario del PC. En computadoras y celulares marca en el Checklist de configuración solo lo que hiciste: es lo único que sale con "x" en el acta (un celular no muestra Windows, USB ni VPN). Agrega fotos de la entrega y pulsa Siguiente.',
           'Paso 3: revisa el resumen y pulsa "Asignar equipo". Si sales antes, lo escrito (menos las fotos) queda como borrador para continuar.',
           'Se crea el acta de entrega y la persona recibe un aviso para firmarla.',
         ],

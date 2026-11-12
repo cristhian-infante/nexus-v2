@@ -64,11 +64,11 @@ import { ColaSinConexion } from '../nucleo/cola-sin-conexion';
 import { InactividadService } from '../nucleo/inactividad';
 import { NotificacionesPush } from '../nucleo/notificaciones-push';
 import { SesionService } from '../nucleo/sesion.service';
-import { TiempoRealService } from '../nucleo/tiempo-real.service';
+import { TiempoRealService, agrupar } from '../nucleo/tiempo-real.service';
 import { NovedadesService } from '../novedades/novedades';
 import { BuscadorGlobal } from './buscador-global';
 import { Campana } from './campana';
-import { GrupoMenu, ItemMenu, MENU } from './menu';
+import { CondicionMenu, GrupoMenu, ItemMenu, MENU } from './menu';
 import { nombreApp } from '../nucleo/marca';
 
 interface PestanaMovil {
@@ -188,7 +188,14 @@ export class Diseno {
 
   constructor() {
     // Una conexión de tiempo real por pestaña, desde que el usuario entra
-    inject(TiempoRealService).conectar();
+    const tiempoReal = inject(TiempoRealService);
+    tiempoReal.conectar();
+
+    // "Mis informes de baja": se revisa al entrar y con cada aviso (uno nuevo por firmar, uno firmado...)
+    void this.cargarInformesBaja();
+    const revisarInformesBaja = agrupar(() => void this.cargarInformesBaja(), 1000);
+    const dejarDeEscuchar = tiempoReal.escuchar((evento) => evento.tipo === 'notificacion' && revisarInformesBaja());
+    inject(DestroyRef).onDestroy(dejarDeEscuchar);
 
     // La versión que corre (pie del menú). Sus novedades no salen en una ventana: se ven al pulsar la versión
     void this.novedades.cargar();
@@ -332,13 +339,38 @@ export class Diseno {
     });
   }
 
+  /** Si firma informes de baja y cuántos le esperan: la entrada "Mis informes de baja" y su número */
+  protected readonly informesBaja = signal<{ firmante: boolean; porFirmar: number }>({ firmante: false, porFirmar: 0 });
+
+  private cumple(condicion?: CondicionMenu): boolean {
+    if (condicion === 'firmaInformesBaja') {
+      // TI ya tiene la lista completa en Inventario › Actas › Informes de baja
+      return this.informesBaja().firmante && !this.sesion.puede('inventario.equipos.ver-detalle');
+    }
+
+    return true;
+  }
+
+  /** El número junto a la entrada (pendientes por firmar); null si no lleva */
+  protected contador(item: ItemMenu): number | null {
+    return item.soloSi === 'firmaInformesBaja' && this.informesBaja().porFirmar > 0 ? this.informesBaja().porFirmar : null;
+  }
+
+  private async cargarInformesBaja(): Promise<void> {
+    try {
+      this.informesBaja.set(await this.api.get<{ firmante: boolean; porFirmar: number }>('/api/inventario/bajas/mios/resumen'));
+    } catch {
+      // Sin conexión: se queda como estaba
+    }
+  }
+
   /** Solo los grupos e ítems que el usuario puede ver (igual que nav-main de v1) */
   protected readonly menu = computed<GrupoMenu[]>(() => {
     this.sesion.usuario();
     const visibles = (items: ItemMenu[]): ItemMenu[] =>
       items
         .map((item) => (item.hijos ? { ...item, hijos: visibles(item.hijos) } : item))
-        .filter((item) => (item.hijos ? item.hijos.length > 0 : this.sesion.puede(item.permiso)));
+        .filter((item) => (item.hijos ? item.hijos.length > 0 : this.sesion.puede(item.permiso) && this.cumple(item.soloSi)));
 
     return MENU.map((grupo) => ({ ...grupo, items: visibles(grupo.items) })).filter((grupo) => grupo.items.length > 0);
   });

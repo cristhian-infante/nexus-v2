@@ -25,11 +25,11 @@ import {
   CONDICIONES_EQUIPO,
   Checklist,
   EquipoAsignable,
-  ITEMS_CHECKLIST,
   TIPOS_ASIGNACION,
   ahoraLocal,
   parteJson,
 } from './asignaciones.modelo';
+import { ClaveChecklist, ETIQUETAS_CHECKLIST, clavesDe } from '../../actas/actas.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ElegirLineas } from '../lineas/elegir-lineas';
 import { LineaElegida } from '../lineas/lineas.modelo';
@@ -134,7 +134,6 @@ export class Asignar implements OnInit, OnDestroy {
   private readonly clave = claveDeBorrador('asignacion', this.sesion.usuario()?.id);
 
   protected readonly tipos = TIPOS_ASIGNACION;
-  protected readonly items = ITEMS_CHECKLIST;
 
   readonly equipos = signal<EquipoAsignable[]>([]);
   readonly equipoId = signal<number | null>(null);
@@ -146,13 +145,7 @@ export class Asignar implements OnInit, OnDestroy {
   readonly condicion = signal<'NUEVO' | 'USADO'>('USADO');
   protected readonly condiciones = CONDICIONES_EQUIPO;
   protected readonly clavesCondicion = ['NUEVO', 'USADO'] as const;
-  readonly checklist = signal<Checklist>({
-    usuario_admin: true,
-    vpn: false,
-    office: false,
-    siga: false,
-    antivirus: false,
-  });
+  readonly checklist = signal<Checklist>({});
   fechaAsignacion = ahoraLocal();
   fechaDevolucionEstimada = '';
   tipoAsignacion = 'ASIGNACION_DIRECTA';
@@ -184,6 +177,9 @@ export class Asignar implements OnInit, OnDestroy {
   readonly elegido = computed(() => this.equipos().find((e) => e.id === this.equipoId()) ?? null);
   /** Nombre y usuario del PC y el checklist de configuración: solo en los equipos de cómputo */
   readonly esComputo = computed(() => (this.elegido()?.categoria ?? 'COMPUTO') === 'COMPUTO');
+  /** Los ítems de la hoja que admite el tipo del equipo (cómputo 17, móvil 7, los demás ninguno) */
+  readonly items = computed(() => clavesDe(this.elegido()?.checklistSugerido).map((clave) => ({ clave, nombre: ETIQUETAS_CHECKLIST[clave] })));
+  readonly todosMarcados = computed(() => this.items().every((item) => this.checklist()[item.clave]));
 
   async ngOnInit(): Promise<void> {
     if (this.solicitud()) {
@@ -377,8 +373,14 @@ export class Asignar implements OnInit, OnDestroy {
     }
   }
 
-  marcar(clave: keyof Checklist, valor: boolean): void {
+  marcar(clave: ClaveChecklist, valor: boolean): void {
     this.checklist.update((c) => ({ ...c, [clave]: valor }));
+  }
+
+  /** Marca o desmarca de una vez todo lo que admite el equipo */
+  marcarTodos(): void {
+    const valor = !this.todosMarcados();
+    this.checklist.set(Object.fromEntries(this.items().map((item) => [item.clave, valor])));
   }
 
   /** Con fecha estimada de devolución es un préstamo (como v1) */
@@ -412,7 +414,7 @@ export class Asignar implements OnInit, OnDestroy {
         precioReposicion: this.precioReposicion,
         monedaReposicion: this.monedaReposicion,
         observaciones: this.observaciones,
-        checklist: this.esComputo() ? this.checklist() : null,
+        checklist: this.items().length ? this.checklist() : null,
         confirmarDobleAsignacion: confirmarDoble,
         solicitudId: this.desdeSolicitud()?.id ?? null,
         // Solo los equipos que llevan chip: una lista vacía es "sin línea" (la que tenía sale del equipo)

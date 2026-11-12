@@ -10,12 +10,13 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
-import { BorradorBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
+import { BorradorBaja, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
 import { nombreApp } from '../../nucleo/marca';
 
 /**
  * Dar de baja un equipo con su informe técnico (formato OSFC-TI-FT-03): los datos vienen propuestos (sede, último
  * usuario) y se corrigen; se elige por su DNI al gerente del área que lo firmará, y le llega el aviso para firmarlo.
+ * Con {@code informe} (uno rechazado) sirve para corregirlo y reenviarlo: mismo código, otra vez por firmar.
  */
 @Component({
   selector: 'nx-dar-de-baja',
@@ -25,10 +26,22 @@ import { nombreApp } from '../../nucleo/marca';
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <form class="space-y-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
-            <h3 hlmDialogTitle>Dar de baja {{ etiqueta() }}</h3>
-            <p hlmDialogDescription>
-              Informe técnico de baja (OSFC-TI-FT-03). El equipo pasa a inactivo y el informe se envía al gerente del área para que lo firme.
-            </p>
+            @if (informe(); as i) {
+              <h3 hlmDialogTitle>Corregir informe {{ i.codigo }}</h3>
+              <p hlmDialogDescription>
+                Corrige lo que observó {{ i.firmante }} y reenvíalo: vuelve a quedar por firmar con el mismo código. Puedes cambiar de gerente.
+              </p>
+              @if (i.motivoRechazo) {
+                <p class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+                  <span class="font-semibold">Motivo del rechazo:</span> {{ i.motivoRechazo }}
+                </p>
+              }
+            } @else {
+              <h3 hlmDialogTitle>Dar de baja {{ etiqueta() }}</h3>
+              <p hlmDialogDescription>
+                Informe técnico de baja (OSFC-TI-FT-03). El equipo pasa a inactivo y el informe se envía al gerente del área para que lo firme.
+              </p>
+            }
           </hlm-dialog-header>
 
           @if (borrador(); as b) {
@@ -103,6 +116,15 @@ import { nombreApp } from '../../nucleo/marca';
                 }
               </div>
             }
+            @if (informe()) {
+              <div class="space-y-1.5">
+                <label hlmLabel for="bajaComentario">¿Qué corregiste o cómo se solucionó la observación?</label>
+                <textarea hlmTextarea id="bajaComentario" name="comentario" rows="2" class="w-full" [(ngModel)]="comentario"
+                          placeholder="Se completó el detalle de la revisión, se solucionó la observación..."></textarea>
+                <p class="text-xs text-muted-foreground">Queda en el historial del informe y le llega al gerente con el aviso.</p>
+                @if (error('comentario')) { <p class="text-sm text-destructive">{{ error('comentario') }}</p> }
+              </div>
+            }
             @if (error('general')) { <p class="text-sm text-destructive">{{ error('general') }}</p> }
           } @else {
             <p class="py-8 text-center text-sm text-muted-foreground">Cargando...</p>
@@ -110,8 +132,8 @@ import { nombreApp } from '../../nucleo/marca';
 
           <hlm-dialog-footer>
             <button hlmBtn type="button" variant="outline" (click)="abierto.set(false)">Cancelar</button>
-            <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || !borrador() || borrador()!.asignado">
-              {{ guardando() ? 'Enviando...' : 'Dar de baja y enviar a firmar' }}
+            <button hlmBtn type="submit" [variant]="informe() ? 'default' : 'destructive'" [disabled]="guardando() || !borrador() || borrador()!.asignado">
+              {{ guardando() ? 'Enviando...' : informe() ? 'Guardar y reenviar a firmar' : 'Dar de baja y enviar a firmar' }}
             </button>
           </hlm-dialog-footer>
         </form>
@@ -126,7 +148,9 @@ export class DarDeBaja {
 
   readonly abierto = model(false);
   readonly etiqueta = input.required<string>();
-  /** Al terminar: el id del informe creado */
+  /** El informe rechazado que se corrige; sin él, se da de baja el equipo */
+  readonly informe = input<DetalleInformeBaja | null>(null);
+  /** Al terminar: el id del informe creado o corregido */
   readonly hecho = output<number>();
 
   protected readonly estadosInforme = ESTADOS_INFORME_BAJA;
@@ -143,6 +167,8 @@ export class DarDeBaja {
   relacionSolicitud = '';
   detalleRevision = '';
   conceptoTecnico = '';
+  /** Al corregir: qué se hizo con la observación */
+  comentario = '';
 
   constructor() {
     effect(() => {
@@ -160,6 +186,11 @@ export class DarDeBaja {
     this.borrador.set(null);
     this.errores.set({});
     this.firmante.set(null);
+    const informe = this.informe();
+    if (informe) {
+      this.desdeInforme(informe);
+      return;
+    }
     try {
       const b = await this.http.get<BorradorBaja>(`/api/inventario/bajas/equipos/${encodeURIComponent(this.etiqueta())}/borrador`);
       this.sucursal = b.sucursal ?? '';
@@ -177,22 +208,69 @@ export class DarDeBaja {
     }
   }
 
+  /** Los datos del informe rechazado, para corregirlos (el gerente ya viene elegido) */
+  private desdeInforme(i: DetalleInformeBaja): void {
+    this.sucursal = i.sucursal ?? '';
+    this.fechaInforme = i.fechaInforme;
+    this.ubicacion = i.ubicacion ?? '';
+    this.unidadFuncional = i.unidadFuncional ?? '';
+    this.usuarioEquipo = i.usuarioEquipo ?? '';
+    this.relacionSolicitud = i.relacionSolicitud;
+    this.detalleRevision = i.detalleRevision;
+    this.conceptoTecnico = i.conceptoTecnico;
+    this.comentario = '';
+    this.firmante.set({
+      id: i.firmantePersonaId,
+      nombre: i.firmante,
+      tipoDocumento: i.firmanteDocumento ? 'DNI' : null,
+      numeroDocumento: i.firmanteDocumento,
+      correo: null,
+      empresa: null,
+      sede: null,
+      cargo: null,
+    });
+    this.borrador.set({
+      etiqueta: i.etiqueta,
+      estado: 'INACTIVO',
+      tipo: i.tipo,
+      modelo: i.modelo,
+      serie: i.serie,
+      fechaInforme: i.fechaInforme,
+      sucursal: i.sucursal,
+      ubicacion: i.ubicacion,
+      unidadFuncional: i.unidadFuncional,
+      usuarioEquipo: i.usuarioEquipo,
+      relacionSolicitud: i.relacionSolicitud,
+      asignado: false,
+      anteriores: [],
+    });
+  }
+
   async guardar(): Promise<void> {
     this.guardando.set(true);
     this.errores.set({});
+    const datos = {
+      fechaInforme: this.fechaInforme || null,
+      sucursal: this.sucursal,
+      ubicacion: this.ubicacion,
+      unidadFuncional: this.unidadFuncional,
+      usuarioEquipo: this.usuarioEquipo,
+      relacionSolicitud: this.relacionSolicitud,
+      detalleRevision: this.detalleRevision,
+      conceptoTecnico: this.conceptoTecnico,
+      firmantePersonaId: this.firmante()?.id ?? null,
+      comentario: this.informe() ? this.comentario : null,
+    };
     try {
-      const { id } = await this.http.post<{ id: number }>(`/api/inventario/bajas/equipos/${encodeURIComponent(this.etiqueta())}`, {
-        fechaInforme: this.fechaInforme || null,
-        sucursal: this.sucursal,
-        ubicacion: this.ubicacion,
-        unidadFuncional: this.unidadFuncional,
-        usuarioEquipo: this.usuarioEquipo,
-        relacionSolicitud: this.relacionSolicitud,
-        detalleRevision: this.detalleRevision,
-        conceptoTecnico: this.conceptoTecnico,
-        firmantePersonaId: this.firmante()?.id ?? null,
-      });
-      avisos.exito(`Equipo ${this.etiqueta()} dado de baja. El informe se envió a ${this.firmante()?.nombre} para su firma.`);
+      const informe = this.informe();
+      let id: number;
+      if (informe) {
+        id = (await this.http.put<DetalleInformeBaja>(`/api/inventario/bajas/${informe.id}`, datos)).id;
+        avisos.exito(`Informe ${informe.codigo} corregido. Se reenvió a ${this.firmante()?.nombre} para su firma.`);
+      } else {
+        id = (await this.http.post<{ id: number }>(`/api/inventario/bajas/equipos/${encodeURIComponent(this.etiqueta())}`, datos)).id;
+        avisos.exito(`Equipo ${this.etiqueta()} dado de baja. El informe se envió a ${this.firmante()?.nombre} para su firma.`);
+      }
       this.abierto.set(false);
       this.hecho.emit(id);
     } catch (error) {
