@@ -631,6 +631,16 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Corregir los datos de una persona',
+        permiso: 'organizacion.personas.editar',
+        enlace: '/inventario/personas',
+        pasos: [
+          'Entra a Registro maestro › Personas y búscala por nombre o DNI.',
+          'Pulsa ⋯ › Editar y corrige nombre, documento, correo, empresa, sede, cargo o área. Pulsa Guardar.',
+          'Si tiene usuario, la sincronización con RR.HH. puede volver a escribir sus datos: corrígelos también allá para que no se pierdan.',
+        ],
+      },
+      {
         titulo: 'Elegir las empresas de la pantalla de ingreso (TI)',
         permiso: 'inventario.empresas.editar',
         enlace: '/inventario/empresas',

@@ -1,6 +1,7 @@
 package pe.osf.nexus.organizacion;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -12,9 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
@@ -57,6 +62,18 @@ public class PersonaController {
                               String cargo, boolean estado, String usuario, Boolean usuarioActivo, long equipos, LocalDateTime actualizadoEn) {
     }
 
+    /** Un elemento de las listas del formulario (empresa, sede o cargo) */
+    public record Opcion(long id, String nombre) {
+    }
+
+    public record Opciones(List<Opcion> empresas, List<Opcion> sedes, List<Opcion> cargos) {
+    }
+
+    /** Los datos que se editan de una persona; {@code tieneUsuario}: la sincronización con RR.HH. puede volver a escribirlos */
+    public record DatosPersona(String tipoDocumento, String numeroDocumento, String nombres, String apellidos, String correo, Long empresaId,
+                               Long sedeId, Long cargoId, String departamento, Boolean tieneUsuario) {
+    }
+
     /** Todas las personas, con su estado y el de su usuario; {@code estado}: "activas", "inactivas" o vacío (todas) */
     @GetMapping
     @PreAuthorize("hasAuthority('organizacion.personas.ver')")
@@ -77,7 +94,7 @@ public class PersonaController {
 
         var filas = consultas.query("""
                 SELECT p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, p.tipo_documento, p.numero_documento, p.correo, p.estado,
-                       p.updated_at, COALESCE(em.abreviatura, em.razon_social) AS empresa, s.nombre AS sede, c.nombre AS cargo,
+                       p.updated_at, em.razon_social AS empresa, s.nombre AS sede, c.nombre AS cargo,
                        u.name AS usuario, u.estado AS usuario_activo,
                        (SELECT COUNT(*) FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL) AS equipos
                   FROM personas p
@@ -111,6 +128,97 @@ public class PersonaController {
         boolean activa = Boolean.TRUE.equals(bd.queryForObject("SELECT estado FROM personas WHERE id = ?", Boolean.class, id));
 
         return Map.of("estado", activa, "mensaje", activa ? "Persona activada: ya se le pueden asignar equipos." : "Persona desactivada.");
+    }
+
+    /** Empresas, sedes y cargos para el formulario de edición */
+    @GetMapping("/opciones")
+    @PreAuthorize("hasAuthority('organizacion.personas.editar')")
+    public Opciones opciones() {
+        return new Opciones(opciones("SELECT id, razon_social FROM empresas WHERE deleted_at IS NULL ORDER BY razon_social"),
+                opciones("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre"),
+                opciones("SELECT id, nombre FROM cargos WHERE deleted_at IS NULL ORDER BY nombre"));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('organizacion.personas.editar')")
+    public DatosPersona datos(@PathVariable long id) {
+        var p = Filas.primeraONula(bd.query("""
+
+                SELECT p.tipo_documento, p.numero_documento, p.nombres, p.apellidos, p.correo, p.empresa_id, p.sede_id, p.cargo_id, p.departamento,
+                       EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL) AS tiene_usuario
+                  FROM personas p WHERE p.id = ? AND p.deleted_at IS NULL
+                """, (r, n) -> new DatosPersona(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5),
+                r.getObject(6, Long.class), r.getObject(7, Long.class), r.getObject(8, Long.class), r.getString(9), r.getBoolean(10)), id));
+        if (p == null) {
+            throw new NoEncontrado("La persona no existe.");
+        }
+
+        return p;
+    }
+
+    /** Corrige los datos de la persona (nombre, documento, correo, empresa, sede, cargo y área) */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('organizacion.personas.editar')")
+    @Transactional
+    public Map<String, String> editar(@PathVariable long id, @RequestBody DatosPersona datos) {
+        if (Filas.primeraONula(bd.queryForList("SELECT id FROM personas WHERE id = ? AND deleted_at IS NULL", Long.class, id)) == null) {
+            throw new NoEncontrado("La persona no existe.");
+        }
+        var errores = new LinkedHashMap<String, String>();
+        String nombres = limpio(datos.nombres());
+        String documento = limpio(datos.numeroDocumento());
+        String correo = limpio(datos.correo());
+        if (nombres == null) {
+            errores.put("nombres", "Escribe los nombres.");
+        }
+        largo(errores, "nombres", nombres, 255);
+        largo(errores, "apellidos", limpio(datos.apellidos()), 255);
+        largo(errores, "numeroDocumento", documento, 255);
+        largo(errores, "departamento", limpio(datos.departamento()), 255);
+        if (correo != null && !correo.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            errores.put("correo", "El correo no es válido.");
+        }
+        if (documento != null && Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM personas WHERE numero_documento = ? AND id <> ? AND deleted_at IS NULL)", Boolean.class, documento, id))) {
+            errores.put("numeroDocumento", "Ya hay otra persona con ese documento.");
+        }
+        existe(errores, "empresaId", "empresas", datos.empresaId());
+        existe(errores, "sedeId", "sedes", datos.sedeId());
+        existe(errores, "cargoId", "cargos", datos.cargoId());
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+
+        bd.update("""
+
+                UPDATE personas SET tipo_documento = ?, numero_documento = ?, nombres = ?, apellidos = ?, correo = ?, empresa_id = ?, sede_id = ?,
+                       cargo_id = ?, departamento = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, limpio(datos.tipoDocumento()), documento, nombres, limpio(datos.apellidos()), correo, datos.empresaId(), datos.sedeId(),
+                datos.cargoId(), limpio(datos.departamento()), UsuarioActual.id(), id);
+
+        return Map.of("mensaje", "Datos de la persona guardados.");
+    }
+
+    private List<Opcion> opciones(String sql) {
+        return bd.query(sql, (r, n) -> new Opcion(r.getLong(1), r.getString(2)));
+    }
+
+    private static String limpio(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    private static void largo(Map<String, String> errores, String campo, String texto, int maximo) {
+        if (texto != null && texto.length() > maximo) {
+            errores.putIfAbsent(campo, "No debe ser mayor que " + maximo + " caracteres.");
+        }
+    }
+
+    private void existe(Map<String, String> errores, String campo, String tabla, Long id) {
+        if (id != null && !Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM " + tabla + " WHERE id = ? AND deleted_at IS NULL)",
+                Boolean.class, id))) {
+            errores.put(campo, "La opción elegida no existe.");
+        }
     }
 
     @GetMapping("/buscar")

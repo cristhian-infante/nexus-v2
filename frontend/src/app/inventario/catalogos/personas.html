@@ -59,13 +59,18 @@
               <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
             </td>
             <td hlmTd class="text-right">
-              @if (puede('cambiar-estado')) {
+              @if (puede('editar') || puede('cambiar-estado')) {
                 <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
                   <ng-icon name="lucideEllipsis" />
                 </button>
                 <ng-template #acciones>
                   <hlm-dropdown-menu class="w-48">
-                    <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    @if (puede('editar')) {
+                      <button hlmDropdownMenuItem (click)="editar(fila)"><ng-icon name="lucidePencil" />Editar</button>
+                    }
+                    @if (puede('cambiar-estado')) {
+                      <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
                   </hlm-dropdown-menu>
                 </ng-template>
               }
@@ -83,3 +88,98 @@
   </div>
   <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
 </div>
+
+<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+    <form class="space-y-4" (ngSubmit)="guardar()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Editar persona</h3>
+        <p hlmDialogDescription>{{ editando()?.nombre }}</p>
+      </hlm-dialog-header>
+
+      @if (datos(); as d) {
+        @if (d.tieneUsuario) {
+          <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            Tiene usuario: la sincronización con RR.HH. puede volver a escribir su nombre, documento, empresa, sede, cargo y área si allá tienen otro dato.
+          </p>
+        }
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaNombres">Nombres</label>
+            <input hlmInput id="personaNombres" name="nombres" class="w-full" [ngModel]="d.nombres" (ngModelChange)="poner('nombres', $event)" />
+            @if (error('nombres')) { <p class="text-sm text-destructive">{{ error('nombres') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaApellidos">Apellidos</label>
+            <input hlmInput id="personaApellidos" name="apellidos" class="w-full" [ngModel]="d.apellidos" (ngModelChange)="poner('apellidos', $event)" />
+            @if (error('apellidos')) { <p class="text-sm text-destructive">{{ error('apellidos') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaTipoDocumento">Tipo de documento</label>
+            <select id="personaTipoDocumento" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('tipoDocumento', $any($event.target).value || null)">
+              <option value="" [selected]="!d.tipoDocumento">Sin tipo</option>
+              @for (tipo of tiposDocumento; track tipo) {
+                <option [value]="tipo" [selected]="tipo === d.tipoDocumento">{{ tipo }}</option>
+              }
+              @if (d.tipoDocumento && !tiposDocumento.includes(d.tipoDocumento)) {
+                <option [value]="d.tipoDocumento" selected>{{ d.tipoDocumento }}</option>
+              }
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaDocumento">Número de documento</label>
+            <input hlmInput id="personaDocumento" name="numeroDocumento" class="w-full" [ngModel]="d.numeroDocumento" (ngModelChange)="poner('numeroDocumento', $event)" />
+            @if (error('numeroDocumento')) { <p class="text-sm text-destructive">{{ error('numeroDocumento') }}</p> }
+          </div>
+          <div class="space-y-1.5 sm:col-span-2">
+            <label hlmLabel for="personaCorreo">Correo</label>
+            <input hlmInput id="personaCorreo" name="correo" type="email" class="w-full" [ngModel]="d.correo" (ngModelChange)="poner('correo', $event)" />
+            @if (error('correo')) { <p class="text-sm text-destructive">{{ error('correo') }}</p> }
+          </div>
+          <div class="space-y-1.5 sm:col-span-2">
+            <label hlmLabel for="personaEmpresa">Empresa</label>
+            <select id="personaEmpresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('empresaId', $any($event.target).value ? +$any($event.target).value : null)">
+              <option value="" [selected]="!d.empresaId">Sin empresa</option>
+              @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
+                <option [value]="empresa.id" [selected]="empresa.id === d.empresaId">{{ empresa.nombre }}</option>
+              }
+            </select>
+            @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaSede">Sede</label>
+            <select id="personaSede" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('sedeId', $any($event.target).value ? +$any($event.target).value : null)">
+              <option value="" [selected]="!d.sedeId">Sin sede</option>
+              @for (sede of opciones()?.sedes ?? []; track sede.id) {
+                <option [value]="sede.id" [selected]="sede.id === d.sedeId">{{ sede.nombre }}</option>
+              }
+            </select>
+            @if (error('sedeId')) { <p class="text-sm text-destructive">{{ error('sedeId') }}</p> }
+          </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="personaCargo">Cargo</label>
+            <select id="personaCargo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('cargoId', $any($event.target).value ? +$any($event.target).value : null)">
+              <option value="" [selected]="!d.cargoId">Sin cargo</option>
+              @for (cargo of opciones()?.cargos ?? []; track cargo.id) {
+                <option [value]="cargo.id" [selected]="cargo.id === d.cargoId">{{ cargo.nombre }}</option>
+              }
+            </select>
+            @if (error('cargoId')) { <p class="text-sm text-destructive">{{ error('cargoId') }}</p> }
+          </div>
+          <div class="space-y-1.5 sm:col-span-2">
+            <label hlmLabel for="personaArea">Área</label>
+            <input hlmInput id="personaArea" name="departamento" class="w-full" placeholder="ADMINISTRACION" [ngModel]="d.departamento" (ngModelChange)="poner('departamento', $event)" />
+            @if (error('departamento')) { <p class="text-sm text-destructive">{{ error('departamento') }}</p> }
+          </div>
+        </div>
+      } @else {
+        <p class="py-8 text-center text-sm text-muted-foreground">Cargando...</p>
+      }
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="guardando() || !datos()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

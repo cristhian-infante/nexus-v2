@@ -165,6 +165,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.11',
+        texto:
+          'En Registro maestro › Personas puedes corregir los datos de una persona con ⋯ › Editar (nombre, documento, correo, empresa, sede, cargo y área), y la lista muestra el nombre completo de la empresa.',
+        icono: 'lucidePencil',
+        permiso: 'organizacion.personas.editar',
+        enlace: '/inventario/personas',
+      },
+      {
         desde: '2.8.10',
         texto:
           'El checklist de configuración del acta depende del equipo: una computadora tiene los 17 puntos de la hoja, un celular solo los suyos (correo con MFA, bloqueo de pantalla, WiFi...) y un periférico ninguno. En el acta sale con "x" solo lo que TI marcó.',
