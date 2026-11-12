@@ -277,42 +277,19 @@
                     @if (!sede.estado) {
                       <span class="rounded-full bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground uppercase">Inactiva</span>
                     }
-                    @if (!sede.vinculada) {
-                      <span class="rounded-full bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold text-amber-700 uppercase dark:text-amber-400" title="Tiene equipos o personas de la empresa, pero no está vinculada">Sin vincular</span>
-                    }
                   </div>
                   <div class="text-xs text-muted-foreground">
                     {{ lugar(sede) }} — {{ sede.equipos }} {{ sede.equipos === 1 ? 'equipo' : 'equipos' }},
                     {{ sede.personas }} {{ sede.personas === 1 ? 'persona' : 'personas' }}
                   </div>
                 </div>
-                @if (puede('editar')) {
-                  @if (sede.vinculada) {
-                    <button hlmBtn type="button" size="icon-sm" variant="ghost" [disabled]="vinculando()" (click)="desvincularSede(sede)" [attr.aria-label]="'Desvincular ' + sede.nombre" title="Desvincular">
-                      <ng-icon name="lucideUnlink" />
-                    </button>
-                  } @else {
-                    <button hlmBtn type="button" size="sm" variant="outline" [disabled]="vinculando()" (click)="vincularSede(sede.id)"><ng-icon name="lucideLink" />Vincular</button>
-                  }
-                }
               </li>
             }
           </ul>
         } @else {
-          <p class="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">La empresa no tiene sedes vinculadas.</p>
+          <p class="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">La empresa aún no tiene equipos ni personas en ninguna sede.</p>
         }
 
-        @if (puede('editar') && d.sedesDisponibles.length) {
-          <div class="flex gap-2">
-            <select hlmInput class="min-w-0 flex-1" aria-label="Sede para vincular" [ngModel]="sedeParaVincular()" (ngModelChange)="sedeParaVincular.set($event)">
-              <option [ngValue]="null">Vincular otra sede...</option>
-              @for (s of d.sedesDisponibles; track s.id) {
-                <option [ngValue]="s.id">{{ s.nombre }}</option>
-              }
-            </select>
-            <button hlmBtn type="button" variant="outline" [disabled]="!sedeParaVincular() || vinculando()" (click)="vincularSede(sedeParaVincular())"><ng-icon name="lucideLink" />Vincular</button>
-          </div>
-        }
       </section>
 
       <hlm-dialog-footer>

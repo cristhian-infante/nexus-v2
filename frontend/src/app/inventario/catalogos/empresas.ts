@@ -6,12 +6,10 @@ import {
   lucideEllipsis,
   lucideImage,
   lucideImagePlus,
-  lucideLink,
   lucideMapPin,
   lucidePencil,
   lucidePower,
   lucideTrash2,
-  lucideUnlink,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -52,14 +50,13 @@ export interface Empresa {
   logoPropio: boolean;
 }
 
-/** Una sede de la empresa: vinculada (como v1) o con equipos/personas de la empresa sin estar vinculada */
+/** Una sede de la empresa: donde tiene equipos o personas */
 interface SedeDeEmpresa {
   id: number;
   nombre: string;
   localidad: string | null;
   zona: string | null;
   estado: boolean;
-  vinculada: boolean;
   equipos: number;
   personas: number;
 }
@@ -68,7 +65,6 @@ interface DetalleEmpresa {
   empresa: Empresa;
   personas: number;
   sedes: SedeDeEmpresa[];
-  sedesDisponibles: { id: number; nombre: string }[];
 }
 
 interface DatosEmpresa {
@@ -106,12 +102,10 @@ interface DatosEmpresa {
       lucideEllipsis,
       lucideImage,
       lucideImagePlus,
-      lucideLink,
       lucideMapPin,
       lucidePencil,
       lucidePower,
       lucideTrash2,
-      lucideUnlink,
     }),
   ],
   templateUrl: './empresas.html',
@@ -138,8 +132,6 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
   /** La ficha de la empresa (al hacer clic en la razón social) */
   readonly detalle = signal<DetalleEmpresa | null>(null);
   readonly cargandoDetalle = signal(false);
-  readonly sedeParaVincular = signal<number | null>(null);
-  readonly vinculando = signal(false);
 
   private readonly confirmarEliminar = inject(ConfirmacionService);
 
@@ -165,7 +157,6 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
 
   async verDetalle(fila: Empresa): Promise<void> {
     this.cargandoDetalle.set(true);
-    this.sedeParaVincular.set(null);
     try {
       this.detalle.set(await this.http.get<DetalleEmpresa>(`${this.api}/${fila.id}`));
     } catch (error) {
@@ -193,41 +184,6 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
     }
   }
 
-  async vincularSede(sedeId: number | null): Promise<void> {
-    const empresa = this.detalle()?.empresa;
-    if (empresa && sedeId) {
-      await this.cambiarSedes(
-        () => this.http.post<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sedeId}`),
-        'Sede vinculada.',
-      );
-      this.sedeParaVincular.set(null);
-    }
-  }
-
-  async desvincularSede(sede: SedeDeEmpresa): Promise<void> {
-    const empresa = this.detalle()?.empresa;
-    if (empresa) {
-      await this.cambiarSedes(
-        () => this.http.delete<DetalleEmpresa>(`${this.api}/${empresa.id}/sedes/${sede.id}`),
-        'Sede desvinculada.',
-      );
-    }
-  }
-
-  private async cambiarSedes(
-    pedido: () => Promise<DetalleEmpresa>,
-    mensaje: string,
-  ): Promise<void> {
-    this.vinculando.set(true);
-    try {
-      this.detalle.set(await pedido());
-      avisos.exito(mensaje);
-    } catch (error) {
-      avisos.error(ErrorApi.desde(error));
-    } finally {
-      this.vinculando.set(false);
-    }
-  }
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** La empresa que se edita (el logo se sube a una empresa ya guardada) */

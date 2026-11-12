@@ -70,7 +70,6 @@ class CargaInicialTest extends PruebaIntegracion {
         hojas.put("empresas", List.of(List.of("id", "ruc", "razon_social", "abreviatura", "aplica_sap"), List.of(10, "20600581768", "OCEANO SEAFOOD S.A.", "OSF", "SI")));
         hojas.put("zonas", List.of(List.of("id", "nombre"), List.of(1, "Norte")));
         hojas.put("sedes", List.of(List.of("id", "nombre", "zona_id"), List.of(5, "Paita", 1)));
-        hojas.put("empresa_sede", List.of(List.of("id", "empresa_id", "sede_id"), List.of(1, 10, 5)));
         hojas.put("cargos", List.of(List.of("id", "nombre"), List.of(3, "Analista")));
         hojas.put("personas", List.of(List.of("id", "tipo_documento", "numero_documento", "nombres", "apellidos", "correo", "empresa_id", "sede_id", "cargo_id"),
                 List.of(7, "DNI", "04455667", "Ana", "Paz", "Ana.Paz@osf.pe", 10, 5, 3)));

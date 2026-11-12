@@ -157,13 +157,14 @@ class EmpresaYSedeTest extends PruebaIntegracion {
     }
 
     @Test
-    void laFichaMuestraSusSedesYPermiteVincularlas() throws Exception {
-        String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.editar");
+    void laFichaMuestraLasSedesDondeLaEmpresaTieneEquiposOPersonas() throws Exception {
+        String ti = usuarioCon("inventario.empresas.ver");
         long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
         long lima = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Lima') RETURNING id", Long.class);
         long paita = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
-        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", empresa, lima);
-        // Paita tiene un equipo de la empresa pero no está vinculada
+        bd.update("INSERT INTO sedes (nombre) VALUES ('Trujillo')");
+        bd.update("INSERT INTO personas (nombres, apellidos, empresa_id, sede_id) VALUES ('Ana', 'Ruiz', ?, ?)", empresa, lima);
+        // Paita: un equipo activo (el inactivo no cuenta); Trujillo no tiene nada de la empresa y no sale
         bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, ?)", empresa, paita);
         bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id, sede_id) VALUES ('OSFLAP0002', 'INACTIVO', ?, ?)", empresa, paita);
         String api = "/api/inventario/empresas/" + empresa;
@@ -174,24 +175,9 @@ class EmpresaYSedeTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.empresa.equipos").value(1))
                 .andExpect(jsonPath("$.sedes.length()").value(2))
                 .andExpect(jsonPath("$.sedes[0].nombre").value("Lima"))
-                .andExpect(jsonPath("$.sedes[0].vinculada").value(true))
+                .andExpect(jsonPath("$.sedes[0].personas").value(1))
                 .andExpect(jsonPath("$.sedes[1].nombre").value("Paita"))
-                .andExpect(jsonPath("$.sedes[1].vinculada").value(false))
                 .andExpect(jsonPath("$.sedes[1].equipos").value(1));
-
-        mvc.perform(post(api + "/sedes/" + paita).header("Authorization", ti))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sedes[1].vinculada").value(true));
-        mvc.perform(delete(api + "/sedes/" + lima).header("Authorization", ti))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sedes.length()").value(1))
-                .andExpect(jsonPath("$.sedesDisponibles[0].nombre").value("Lima"));
-        // Volver a vincular reactiva el vínculo sin duplicarlo
-        mvc.perform(post(api + "/sedes/" + lima).header("Authorization", ti)).andExpect(status().isOk());
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE empresa_id = ? AND sede_id = ?", Long.class, empresa, lima)).isEqualTo(1);
-
-        mvc.perform(post(api + "/sedes/" + lima).header("Authorization", usuarioCon("inventario.empresas.ver")))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -199,7 +185,6 @@ class EmpresaYSedeTest extends PruebaIntegracion {
         String ti = usuarioCon("inventario.empresas.ver", "inventario.empresas.eliminar");
         long libre = bd.queryForObject("INSERT INTO empresas (razon_social, ruc) VALUES ('EMPRESA DE PRUEBA S.A.', '20111111111') RETURNING id", Long.class);
         long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Paita') RETURNING id", Long.class);
-        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", libre, sede);
         long usada = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OCEANO SEAFOOD S.A.') RETURNING id", Long.class);
         bd.update("INSERT INTO equipos (etiqueta, estado, empresa_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?), ('OSFLAP0002', 'DISPONIBLE', ?)", usada, usada);
         bd.update("INSERT INTO personas (nombres, apellidos, empresa_id) VALUES ('Ana', 'Ruiz', ?)", usada);
@@ -210,7 +195,6 @@ class EmpresaYSedeTest extends PruebaIntegracion {
 
         mvc.perform(delete("/api/inventario/empresas/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresas WHERE id = ?", Integer.class, libre)).isZero();
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE empresa_id = ?", Integer.class, libre)).isZero();
         // Su RUC queda libre para otra empresa
         bd.update("INSERT INTO empresas (razon_social, ruc) VALUES ('OTRA S.A.', '20111111111')");
         // Sin el permiso no se elimina
@@ -256,7 +240,6 @@ class EmpresaYSedeTest extends PruebaIntegracion {
         String ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.eliminar");
         long empresa = bd.queryForObject("INSERT INTO empresas (razon_social) VALUES ('OCEANO SEAFOOD S.A.') RETURNING id", Long.class);
         long libre = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Tienda Lima') RETURNING id", Long.class);
-        bd.update("INSERT INTO empresa_sede (empresa_id, sede_id) VALUES (?, ?)", empresa, libre);
         long usada = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Planta Paita') RETURNING id", Long.class);
         bd.update("INSERT INTO equipos (etiqueta, estado, sede_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?)", usada);
         bd.update("INSERT INTO personas (nombres, apellidos, sede_id) VALUES ('Ana', 'Ruiz', ?), ('Beto', 'Paz', ?)", usada, usada);
@@ -267,7 +250,6 @@ class EmpresaYSedeTest extends PruebaIntegracion {
 
         mvc.perform(delete("/api/inventario/sedes/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM sedes WHERE id = ?", Integer.class, libre)).isZero();
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresa_sede WHERE sede_id = ?", Integer.class, libre)).isZero();
         mvc.perform(delete("/api/inventario/sedes/" + usada).header("Authorization", usuarioCon("inventario.sedes.ver")))
                 .andExpect(status().isForbidden());
     }

@@ -165,6 +165,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.13',
+        texto:
+          'La ficha de una empresa muestra sus sedes según dónde tiene equipos y personas, con cuántos de cada uno; ya no se vinculan a mano. La hoja empresa_sede salió de la plantilla de Carga inicial.',
+        icono: 'lucideBuilding2',
+        permiso: 'inventario.empresas.ver',
+        enlace: '/inventario/empresas',
+      },
+      {
         desde: '2.8.11',
         texto:
           'En Registro maestro › Personas puedes corregir los datos de una persona con ⋯ › Editar (nombre, documento, correo, empresa, sede, cargo y área), y la lista muestra el nombre completo de la empresa.',

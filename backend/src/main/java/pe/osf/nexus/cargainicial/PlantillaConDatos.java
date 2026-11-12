@@ -90,7 +90,6 @@ public class PlantillaConDatos {
                 + "FROM empresas WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("zonas", "SELECT id, nombre FROM zonas ORDER BY id");
         CONSULTAS.put("sedes", "SELECT id, nombre, localidad, pais, " + si("estado") + "estado, zona_id FROM sedes WHERE deleted_at IS NULL ORDER BY id");
-        CONSULTAS.put("empresa_sede", "SELECT id, empresa_id, sede_id, " + si("estado") + "estado FROM empresa_sede WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("cargos", "SELECT id, nombre, descripcion, " + si("estado") + "estado FROM cargos WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("personas", "SELECT id, tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento, "
                 + "ciudad, pais, " + si("estado") + "estado FROM personas WHERE deleted_at IS NULL ORDER BY id");

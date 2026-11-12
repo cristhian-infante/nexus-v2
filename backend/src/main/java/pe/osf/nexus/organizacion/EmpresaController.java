@@ -95,16 +95,12 @@ public class EmpresaController {
                        boolean mostrarEnInicio, int ordenInicio) {
     }
 
-    /**
-     * Una sede de la empresa: las vinculadas (tabla empresa_sede, como v1) y también las que tienen equipos o personas
-     * de la empresa sin estar vinculadas (vinculada = false), para que se vean y se puedan vincular.
-     */
-    public record SedeDeEmpresa(long id, String nombre, String localidad, String zona, boolean estado, boolean vinculada,
-                                long equipos, long personas) {
+    /** Una sede de la empresa: donde tiene equipos o personas, con cuántos de cada uno */
+    public record SedeDeEmpresa(long id, String nombre, String localidad, String zona, boolean estado, long equipos, long personas) {
     }
 
-    /** Lo que muestra la ficha de la empresa: sus datos, cuántas personas tiene, sus sedes y las que se pueden vincular */
-    public record Detalle(Fila empresa, long personas, java.util.List<SedeDeEmpresa> sedes, java.util.List<Map<String, Object>> sedesDisponibles) {
+    /** Lo que muestra la ficha de la empresa: sus datos, cuántas personas tiene y sus sedes */
+    public record Detalle(Fila empresa, long personas, java.util.List<SedeDeEmpresa> sedes) {
     }
 
     /** El logo pesa poco: 2 MB es de sobra */
@@ -147,66 +143,18 @@ public class EmpresaController {
         long personas = bd.queryForObject("SELECT COUNT(*) FROM personas WHERE empresa_id = :id AND deleted_at IS NULL", parametros, Long.class);
         var sedes = bd.query("""
                 SELECT s.id, s.nombre, s.localidad, z.nombre AS zona, s.estado,
-                       EXISTS (SELECT 1 FROM empresa_sede es WHERE es.empresa_id = :id AND es.sede_id = s.id AND es.deleted_at IS NULL) AS vinculada,
                        (SELECT COUNT(*) FROM equipos q WHERE q.empresa_id = :id AND q.sede_id = s.id AND q.deleted_at IS NULL AND q.estado <> 'INACTIVO') AS equipos,
                        (SELECT COUNT(*) FROM personas p WHERE p.empresa_id = :id AND p.sede_id = s.id AND p.deleted_at IS NULL) AS personas
                   FROM sedes s
                   LEFT JOIN zonas z ON z.id = s.zona_id
                  WHERE s.deleted_at IS NULL
-                   AND (EXISTS (SELECT 1 FROM empresa_sede es WHERE es.empresa_id = :id AND es.sede_id = s.id AND es.deleted_at IS NULL)
-                        OR EXISTS (SELECT 1 FROM equipos q WHERE q.empresa_id = :id AND q.sede_id = s.id AND q.deleted_at IS NULL)
+                   AND (EXISTS (SELECT 1 FROM equipos q WHERE q.empresa_id = :id AND q.sede_id = s.id AND q.deleted_at IS NULL)
                         OR EXISTS (SELECT 1 FROM personas p WHERE p.empresa_id = :id AND p.sede_id = s.id AND p.deleted_at IS NULL))
-                 ORDER BY vinculada DESC, s.nombre
-                """, parametros, (r, n) -> new SedeDeEmpresa(r.getLong("id"), r.getString("nombre"), r.getString("localidad"),
-                r.getString("zona"), r.getBoolean("estado"), r.getBoolean("vinculada"), r.getLong("equipos"), r.getLong("personas")));
-        var disponibles = bd.queryForList("""
-                SELECT s.id, s.nombre FROM sedes s
-                 WHERE s.deleted_at IS NULL AND s.estado
-                   AND NOT EXISTS (SELECT 1 FROM empresa_sede es WHERE es.empresa_id = :id AND es.sede_id = s.id AND es.deleted_at IS NULL)
                  ORDER BY s.nombre
-                """, parametros);
+                """, parametros, (r, n) -> new SedeDeEmpresa(r.getLong("id"), r.getString("nombre"), r.getString("localidad"),
+                r.getString("zona"), r.getBoolean("estado"), r.getLong("equipos"), r.getLong("personas")));
 
-        return new Detalle(buscar(id), personas, sedes, disponibles);
-    }
-
-    /** Vincula una sede a la empresa (si estaba desvinculada, la vuelve a activar) */
-    @PostMapping("/{id}/sedes/{sedeId}")
-    @PreAuthorize("hasAuthority('inventario.empresas.editar')")
-    @Transactional
-    public Detalle vincularSede(@PathVariable long id, @PathVariable long sedeId) {
-        existe(id);
-        var parametros = new MapSqlParameterSource("id", id).addValue("sede", sedeId).addValue("usuario", UsuarioActual.id());
-        Boolean sedeExiste = bd.queryForObject("SELECT EXISTS (SELECT 1 FROM sedes WHERE id = :sede AND deleted_at IS NULL)", parametros, Boolean.class);
-        if (!Boolean.TRUE.equals(sedeExiste)) {
-            throw new NoEncontrado("La sede no existe.");
-        }
-        int reactivadas = bd.update("""
-                UPDATE empresa_sede SET deleted_at = NULL, eliminado_por = NULL, estado = true, actualizado_por = :usuario,
-                                        updated_at = date_trunc('second', now())
-                 WHERE id = (SELECT id FROM empresa_sede WHERE empresa_id = :id AND sede_id = :sede ORDER BY deleted_at NULLS FIRST LIMIT 1)
-                """, parametros);
-        if (reactivadas == 0) {
-            bd.update("""
-                    INSERT INTO empresa_sede (empresa_id, sede_id, estado, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (:id, :sede, true, :usuario, :usuario, date_trunc('second', now()), date_trunc('second', now()))
-                    """, parametros);
-        }
-
-        return detalle(id);
-    }
-
-    /** Quita el vínculo (no toca la sede ni sus equipos) */
-    @DeleteMapping("/{id}/sedes/{sedeId}")
-    @PreAuthorize("hasAuthority('inventario.empresas.editar')")
-    @Transactional
-    public Detalle desvincularSede(@PathVariable long id, @PathVariable long sedeId) {
-        existe(id);
-        bd.update("""
-                UPDATE empresa_sede SET deleted_at = date_trunc('second', now()), eliminado_por = :usuario
-                 WHERE empresa_id = :id AND sede_id = :sede AND deleted_at IS NULL
-                """, new MapSqlParameterSource("id", id).addValue("sede", sedeId).addValue("usuario", UsuarioActual.id()));
-
-        return detalle(id);
+        return new Detalle(buscar(id), personas, sedes);
     }
 
     @PostMapping

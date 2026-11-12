@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CargaInicial {
 
     /** Hojas en el orden de carga: cada una usa los id de las anteriores */
-    public static final List<String> HOJAS = List.of("empresas", "zonas", "sedes", "empresa_sede", "cargos", "personas", "users", "areas",
+    public static final List<String> HOJAS = List.of("empresas", "zonas", "sedes", "cargos", "personas", "users", "areas",
             "tipo_activos", "fabricantes", "fabricante_tipo_activo", "modelos", "equipos", "checklist_seguridad", "compras", "compra_items", "asignaciones", "software", "licencias",
             "equipo_software", "aplicaciones_internas", "operadores", "planes_linea", "contratos_linea", "lineas", "asignaciones_lineas");
 
@@ -105,7 +105,6 @@ public class CargaInicial {
             Map.entry("empresas", new Clave("empresas", List.of("razon_social"), List.of("razon_social"))),
             Map.entry("zonas", new Clave("zonas", List.of("nombre"), List.of("nombre"))),
             Map.entry("sedes", new Clave("sedes", List.of("nombre"), List.of("nombre"))),
-            Map.entry("empresa_sede", new Clave("empresa_sede", List.of("empresa_id", "sede_id"), List.of("empresa_id", "sede_id"))),
             Map.entry("cargos", new Clave("cargos", List.of("nombre"), List.of("nombre"))),
             Map.entry("personas", new Clave("personas", List.of("COALESCE(numero_documento, nombres)"), List.of("numero_documento|nombres"))),
             Map.entry("users", new Clave("users", List.of("email"), List.of("email"))),
@@ -347,18 +346,6 @@ public class CargaInicial {
                         INSERT INTO sedes (nombre, localidad, pais, estado, zona_id, creado_por, actualizado_por, created_at, updated_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
                         """, nombre, texto("localidad", 255), texto("pais", 255), siNo("estado", true), zona, actor, actor)));
-            });
-
-            cargar("empresa_sede", f -> {
-                Long empresa = referencia("empresa_id", "empresas", true);
-                Long sede = referencia("sede_id", "sedes", true);
-                Long existente = empresa == null || sede == null ? null
-                        : buscar("SELECT id FROM empresa_sede WHERE empresa_id = ? AND sede_id = ? LIMIT 1", empresa, sede);
-
-                return existenteOInsertar(existente, () -> insertar("""
-                        INSERT INTO empresa_sede (empresa_id, sede_id, estado, creado_por, actualizado_por, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
-                        """, empresa, sede, siNo("estado", true), actor, actor));
             });
 
             cargar("cargos", f -> {

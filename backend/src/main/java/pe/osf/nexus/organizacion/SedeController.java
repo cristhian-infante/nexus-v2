@@ -159,7 +159,6 @@ public class SedeController {
         usos.put("SELECT COUNT(*) FROM tickets WHERE sede_id = :id", "tickets");
         usos.put("SELECT COUNT(*) FROM jerarquias WHERE sede_id = :id", "jerarquías");
         SinUsos.exigir(bd, id, usos, "la usan", "Pásalos a otra sede o desactívala.");
-        bd.update("DELETE FROM empresa_sede WHERE sede_id = :id", new MapSqlParameterSource("id", id));
         bd.update("DELETE FROM sedes WHERE id = :id", new MapSqlParameterSource("id", id));
     }
 
