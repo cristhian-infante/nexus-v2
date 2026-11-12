@@ -6,7 +6,11 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 
 /** Celulares y tablets (pantalla táctil): ahí la cámara nativa del sistema es mejor que la del navegador */
 export function esTactil(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  );
 }
 
 /** Nombre de la foto tomada: foto-20261104-153012.jpg */
@@ -17,8 +21,22 @@ export function nombreDeFoto(fecha = new Date()): string {
 }
 
 /**
- * Botón "Tomar foto": en el celular abre la cámara del sistema (la trasera); en la computadora, una ventana con la
- * cámara web para encuadrar y capturar. Entrega la foto como archivo JPG, igual que si se hubiera elegido.
+ * Qué cámara se pide. La trasera va "exacta": si se pide solo como preferencia, varios celulares abren la frontal.
+ * Una computadora no tiene trasera: ahí se reintenta sin exigirla (la cámara web).
+ */
+export function restriccionesDeCamara(frontal: boolean, exacta: boolean): MediaTrackConstraints {
+  const tamano = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  if (frontal) {
+    return { ...tamano, facingMode: 'user' };
+  }
+
+  return { ...tamano, facingMode: exacta ? { exact: 'environment' } : 'environment' };
+}
+
+/**
+ * Botón "Tomar foto": abre una ventana con la cámara para encuadrar y capturar; en el celular, la trasera (la cámara
+ * del sistema con capture="environment" es solo una sugerencia y varios Android abren la frontal). Desde la ventana se
+ * puede cambiar de cámara o usar la del sistema. Entrega la foto como archivo JPG, igual que si se hubiera elegido.
  */
 @Component({
   selector: 'nx-tomar-foto',
@@ -26,39 +44,79 @@ export function nombreDeFoto(fecha = new Date()): string {
   providers: [provideIcons({ lucideCamera, lucideSwitchCamera })],
   host: { class: 'contents' },
   template: `
-    <button hlmBtn type="button" variant="outline" size="sm" [disabled]="deshabilitado()" (click)="tomar()">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      size="sm"
+      [disabled]="deshabilitado()"
+      (click)="tomar()"
+    >
       <ng-icon name="lucideCamera" />{{ texto() }}
     </button>
     <!-- Celular: la cámara del sistema -->
-    <input #camaraNativa type="file" accept="image/*" capture="environment" class="hidden" (change)="desdeCamaraNativa(camaraNativa)" />
+    <input
+      #camaraNativa
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="hidden"
+      (change)="desdeCamaraNativa(camaraNativa)"
+    />
 
     <!-- Computadora: la cámara web en una ventana -->
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrar()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex flex-col gap-4 sm:w-[min(44rem,calc(100vw-4rem))] sm:max-w-2xl">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="flex flex-col gap-4 sm:w-[min(44rem,calc(100vw-4rem))] sm:max-w-2xl"
+      >
         <h3 class="font-semibold">Tomar foto</h3>
         <div class="relative aspect-video overflow-hidden rounded-lg bg-black">
           <video #video autoplay playsinline muted class="h-full w-full object-contain"></video>
           @if (cargando()) {
-            <p class="absolute inset-0 grid place-items-center text-sm text-white/80">Abriendo la cámara…</p>
+            <p class="absolute inset-0 grid place-items-center text-sm text-white/80">
+              Abriendo la cámara…
+            </p>
           }
           @if (error(); as mensaje) {
-            <div class="absolute inset-0 grid place-items-center p-6 text-center text-sm text-white">
+            <div
+              class="absolute inset-0 grid place-items-center p-6 text-center text-sm text-white"
+            >
               <div>
                 <p>{{ mensaje }}</p>
-                <button hlmBtn type="button" variant="outline" size="sm" class="mt-3 bg-transparent text-white" (click)="elegirArchivo()">Elegir un archivo</button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="mt-3 bg-transparent text-white"
+                  (click)="elegirArchivo()"
+                >
+                  Elegir un archivo
+                </button>
               </div>
             </div>
           }
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          @if (camaras() > 1) {
-            <button hlmBtn type="button" variant="ghost" size="sm" (click)="cambiarCamara()"><ng-icon name="lucideSwitchCamera" />Cambiar cámara</button>
-          } @else {
-            <span></span>
-          }
+          <div class="flex flex-wrap gap-1">
+            @if (camaras() > 1) {
+              <button hlmBtn type="button" variant="ghost" size="sm" (click)="cambiarCamara()">
+                <ng-icon name="lucideSwitchCamera" />Cambiar cámara
+              </button>
+            }
+            @if (tactil) {
+              <!-- En el celular, la cámara del sistema (mejor calidad, pero puede abrir la frontal) -->
+              <button hlmBtn type="button" variant="ghost" size="sm" (click)="elegirArchivo()">
+                Cámara del sistema
+              </button>
+            }
+          </div>
           <div class="flex gap-2">
             <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
-            <button hlmBtn type="button" [disabled]="cargando() || !!error()" (click)="capturar()"><ng-icon name="lucideCamera" />Capturar</button>
+            <button hlmBtn type="button" [disabled]="cargando() || !!error()" (click)="capturar()">
+              <ng-icon name="lucideCamera" />Capturar
+            </button>
           </div>
         </div>
       </hlm-dialog-content>
@@ -78,12 +136,14 @@ export class TomarFoto implements OnDestroy {
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);
   readonly camaras = signal(0);
+  /** Celular o tablet: se ofrece también la cámara del sistema */
+  protected readonly tactil = esTactil();
   private flujo: MediaStream | null = null;
   private frontal = false;
 
   tomar(): void {
-    // Sin cámara web en el navegador (o en el celular), la del sistema
-    if (esTactil() || !navigator.mediaDevices?.getUserMedia) {
+    // Sin acceso a la cámara desde el navegador, la del sistema
+    if (!navigator.mediaDevices?.getUserMedia) {
       this.camaraNativa().nativeElement.click();
       return;
     }
@@ -145,10 +205,22 @@ export class TomarFoto implements OnDestroy {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      this.flujo = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: this.frontal ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      });
+      try {
+        this.flujo = await navigator.mediaDevices.getUserMedia({
+          video: restriccionesDeCamara(this.frontal, true),
+          audio: false,
+        });
+      } catch (sinTrasera) {
+        // Una computadora no tiene cámara trasera: la que haya
+        const nombre = (sinTrasera as DOMException)?.name;
+        if (nombre !== 'OverconstrainedError' && nombre !== 'NotFoundError') {
+          throw sinTrasera;
+        }
+        this.flujo = await navigator.mediaDevices.getUserMedia({
+          video: restriccionesDeCamara(this.frontal, false),
+          audio: false,
+        });
+      }
       const dispositivos = await navigator.mediaDevices.enumerateDevices();
       this.camaras.set(dispositivos.filter((d) => d.kind === 'videoinput').length);
       // El video aparece cuando la ventana termina de abrirse

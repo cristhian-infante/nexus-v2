@@ -345,6 +345,12 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.12',
+        texto:
+          'En el celular, "Tomar foto" abre la cámara trasera dentro de Nexus (antes algunos celulares abrían la frontal). En la misma ventana puedes cambiar de cámara o usar la cámara del sistema.',
+        icono: 'lucideCamera',
+      },
+      {
         desde: '2.8.10',
         texto:
           'El acta de devolución dice cómo regresó el equipo: INOPERATIVO si fue por avería (antes decía "Usado") o su estado físico. Su checklist repite el de la entrega, y un celular ya no aparece con "Activación de Windows".',
