@@ -319,6 +319,11 @@ export class ElegirUsuario {
                         >
                       }
                     </div>
+                    @if (a.gerenteRrhhSinUsuario) {
+                      <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                        Gerente según RR.HH.: {{ a.gerenteRrhhSinUsuario }}, que aún no tiene usuario. Cuando lo tenga, pulsa "Actualizar áreas".
+                      </p>
+                    }
                   </td>
                   <td hlmTd class="text-right tabular-nums">
                     @if (a.personas > 0) {

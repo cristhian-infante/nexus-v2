@@ -192,7 +192,8 @@ class SolicitudTest extends PruebaIntegracion {
         pedir(solicitante, ingreso.formatted(sinGerente, empresaSiga, sede)).andExpect(status().isCreated());
         assertThat(bd.queryForObject("SELECT gerente_id FROM solicitudes WHERE area_id = ?", Long.class, sinGerente)).isEqualTo(idJefe);
 
-        // Un gerente de RR.HH. sin usuario en Nexus no puede aprobar: se avisa
+        // Un gerente de RR.HH. sin usuario en Nexus no puede aprobar: se avisa (aunque el área tenga su gerente, no se le manda a él)
+        bd.update("UPDATE areas SET gerente_id = ?", idGerente);
         bd.update("UPDATE personas SET gerente_documento = '99999999', gerente_nombre = 'OTRO GERENTE' WHERE numero_documento = '44556677'");
         mvc.perform(get(API + "/formulario").header("Authorization", solicitante)).andExpect(jsonPath("$.yo.gerenteEnNexus").value(false));
         pedir(solicitante, PARA_MI_CORREO)
@@ -955,6 +956,31 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(((Number) solicitud.get("area_id")).longValue()).isEqualTo(((Number) tiPaita.get("id")).longValue());
         assertThat(solicitud.get("supervisor")).isEqualTo("JORGE JEFE");
         assertThat(solicitud.get("estado")).isEqualTo("pend_gerencia");
+    }
+
+    @Test
+    void siElGerenteDeRrhhAunNoTieneUsuarioNoSeLoReemplazaPorElDeMicrosoftYElAreaLoMuestra() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+        bd.update("UPDATE users SET email = 'jorge@osf.pe' WHERE id = ?", idJefe);
+        // RR.HH.: la gerente de TI PAITA es María (sin usuario todavía); en Microsoft, dos reportan a Jorge
+        bd.update("""
+                UPDATE personas SET departamento = 'TI PAITA', gerente_documento = '07868414', gerente_nombre = 'VASCONES MARIA TERESA'
+                 WHERE id = (SELECT persona_id FROM users WHERE id = ?)
+                """, idSolicitante);
+        bd.update("UPDATE users SET area_ad = 'TI PAITA', jefe_ad_correo = 'jorge@osf.pe' WHERE id IN (?, ?)", idSolicitante, idTecnico);
+
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.gerentes").value(0));
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'TI PAITA'", Long.class)).isNull();
+        mvc.perform(get(API + "/areas").header("Authorization", configurador))
+                .andExpect(jsonPath("$.areas[?(@.nombre == 'TI PAITA')].gerenteRrhhSinUsuario").value("VASCONES MARIA TERESA"));
+
+        // Cuando tiene usuario, al actualizar queda de gerente y el aviso se va
+        long personaMaria = bd.queryForObject("INSERT INTO personas (nombres, numero_documento) VALUES ('María Teresa', '07868414') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", personaMaria, idGerente);
+        mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.gerentes").value(1));
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'TI PAITA'", Long.class)).isEqualTo(idGerente);
+        mvc.perform(get(API + "/areas").header("Authorization", configurador))
+                .andExpect(jsonPath("$.areas[?(@.nombre == 'TI PAITA')].gerenteRrhhSinUsuario").value(org.hamcrest.Matchers.contains((Object) null)));
     }
 
     @Test

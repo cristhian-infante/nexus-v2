@@ -49,9 +49,13 @@ public class Areas {
            WHERE u.estado AND u.deleted_at IS NULL
             """;
 
-    /** @param personas usuarios activos de esta área (según RR.HH. o, si no, Microsoft) */
+    /**
+     * @param personas              usuarios activos de esta área (según RR.HH. o, si no, Microsoft)
+     * @param gerenteRrhhSinUsuario el gerente que RR.HH. tiene para la mayoría del área, si aún no tiene usuario en Nexus
+     *                              (no se pone de gerente ni aprueba hasta que lo tenga)
+     */
     public record FilaArea(long id, String nombre, Long padreId, String padre, Long filtroId, String filtro, Long jefeId, String jefe, Long gerenteId,
-                           String gerente, boolean estado, long solicitudes, long personas) {
+                           String gerente, boolean estado, long solicitudes, long personas, String gerenteRrhhSinUsuario) {
     }
 
     public record UsuarioActivo(long id, String nombre, String correo) {
@@ -90,6 +94,7 @@ public class Areas {
         var personas = new HashMap<String, Long>();
         bd.query("SELECT " + areaDelUsuario() + " AS area " + CON_PERSONA,
                 r -> { personas.merge(OpcionesSolicitud.normalizar(r.getString("area")), 1L, Long::sum); });
+        var sinUsuario = gerentesRrhhSinUsuario();
         List<FilaArea> areas = bd.query("""
                 SELECT a.id, a.nombre, a.padre_id, p.nombre AS padre, a.filtro_id, uf.name AS filtro, a.jefe_id, uj.name AS jefe, a.gerente_id,
                        ug.name AS gerente, a.estado, (SELECT COUNT(*) FROM solicitudes s WHERE s.area_id = a.id) AS solicitudes
@@ -101,7 +106,8 @@ public class Areas {
                  ORDER BY a.nombre
                 """, (r, n) -> new FilaArea(r.getLong("id"), r.getString("nombre"), r.getObject("padre_id", Long.class), r.getString("padre"),
                 r.getObject("filtro_id", Long.class), r.getString("filtro"), r.getObject("jefe_id", Long.class), r.getString("jefe"), r.getObject("gerente_id", Long.class), r.getString("gerente"),
-                r.getBoolean("estado"), r.getLong("solicitudes"), personas.getOrDefault(OpcionesSolicitud.normalizar(r.getString("nombre")), 0L)));
+                r.getBoolean("estado"), r.getLong("solicitudes"), personas.getOrDefault(OpcionesSolicitud.normalizar(r.getString("nombre")), 0L),
+                sinUsuario.get(OpcionesSolicitud.normalizar(r.getString("nombre")))));
         List<UsuarioActivo> usuarios = bd.query("SELECT id, name, email FROM users WHERE estado AND deleted_at IS NULL ORDER BY name",
                 (r, n) -> new UsuarioActivo(r.getLong(1), r.getString(2), r.getString(3)));
 
@@ -263,15 +269,7 @@ public class Areas {
      * @return {áreas que recibieron gerente, áreas que recibieron jefe}
      */
     int[] proponerAprobadores() {
-        var porArea = new HashMap<String, Votos>();
-        String expresion = areaDelUsuario();
-        bd.query("SELECT " + expresion + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
-                + CON_PERSONA + " AND " + expresion + " IS NOT NULL", r -> {
-            var votos = porArea.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area")), a -> new Votos());
-            sumar(votos.gerentesRrhh, r.getString("gerente_documento"));
-            sumar(votos.supervisoresRrhh, r.getString("supervisor_documento"));
-            sumar(votos.jefesAd, r.getString("jefe_ad"));
-        });
+        var porArea = votosPorArea();
 
         int gerentes = 0;
         int jefes = 0;
@@ -281,9 +279,12 @@ public class Areas {
                 continue;
             }
             Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
-            // RR.HH. manda: su gerente reemplaza al que haya; Microsoft solo llena el que falta
-            Long deRrhh = usuarioPorDocumento(ganador(votos.gerentesRrhh, 1));
-            Long propuesto = deRrhh != null ? deRrhh : (gerente == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
+            // RR.HH. manda: su gerente reemplaza al que haya; Microsoft solo llena el que falta y solo si RR.HH. no tiene
+            // gerente (si lo tiene pero aún sin usuario, se espera a que lo tenga: el área lo muestra para que TI lo vea)
+            String documentoRrhh = ganador(votos.gerentesRrhh, 1);
+            Long deRrhh = usuarioPorDocumento(documentoRrhh);
+            Long propuesto = deRrhh != null ? deRrhh
+                    : (gerente == null && documentoRrhh == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
             if (propuesto != null && !propuesto.equals(gerente)) {
                 gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", propuesto, area.get("id"));
                 gerente = propuesto;
@@ -298,6 +299,37 @@ public class Areas {
         }
 
         return new int[] {gerentes, jefes};
+    }
+
+    /** Por área (normalizada): de quién son gerente, supervisor y jefe en Microsoft sus usuarios activos */
+    private Map<String, Votos> votosPorArea() {
+        var porArea = new HashMap<String, Votos>();
+        String expresion = areaDelUsuario();
+        bd.query("SELECT " + expresion + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
+                + CON_PERSONA + " AND " + expresion + " IS NOT NULL", r -> {
+            var votos = porArea.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area")), a -> new Votos());
+            sumar(votos.gerentesRrhh, r.getString("gerente_documento"));
+            sumar(votos.supervisoresRrhh, r.getString("supervisor_documento"));
+            sumar(votos.jefesAd, r.getString("jefe_ad"));
+        });
+
+        return porArea;
+    }
+
+    /** Por área (normalizada): el nombre del gerente de RR.HH. de la mayoría, cuando aún no tiene usuario activo en Nexus */
+    private Map<String, String> gerentesRrhhSinUsuario() {
+        var resultado = new HashMap<String, String>();
+        votosPorArea().forEach((area, votos) -> {
+            String documento = ganador(votos.gerentesRrhh, 1);
+            if (documento != null && usuarioPorDocumento(documento) == null) {
+                String nombre = Filas.primeraONula(bd.queryForList(
+                        "SELECT NULLIF(trim(gerente_nombre), '') FROM personas WHERE trim(gerente_documento) = ? AND deleted_at IS NULL LIMIT 1",
+                        String.class, documento));
+                resultado.put(area, nombre != null ? nombre : "DNI " + documento);
+            }
+        });
+
+        return resultado;
     }
 
     private static void sumar(Map<String, Integer> votos, String quien) {

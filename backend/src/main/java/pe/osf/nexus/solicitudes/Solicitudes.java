@@ -228,11 +228,15 @@ public class Solicitudes {
      * gerente de RR.HH. y, si RR.HH. no lo tiene, el del área.
      */
     private static Recorrido recorrido(Map<String, Object> area, long solicitanteId, GerenteRrhh gerenteRrhh) {
+        // RR.HH. tiene gerente pero aún no tiene usuario: se avisa (no se manda en silencio al gerente del área)
+        if (gerenteRrhh.nombre() != null && gerenteRrhh.usuarioId() == null) {
+            throw new ErrorDeValidacion("areaId", "Tu gerente según RR.HH. (" + gerenteRrhh.nombre() + ") todavía no tiene usuario en "
+                    + Marca.nombre() + ". Pide a TI que lo sincronice.");
+        }
         Long gerenteId = gerenteRrhh.usuarioId() != null ? gerenteRrhh.usuarioId() : numero(area.get("gerente_id"));
         if (gerenteId == null) {
-            throw new ErrorDeValidacion("areaId", gerenteRrhh.nombre() != null
-                    ? "Tu gerente según RR.HH. (" + gerenteRrhh.nombre() + ") todavía no tiene usuario en " + Marca.nombre() + ". Pide a TI que lo sincronice."
-                    : "RR.HH. no tiene tu gerente y el área " + area.get("nombre") + " tampoco tiene gerente aprobador. Pide a TI que lo revise.");
+            throw new ErrorDeValidacion("areaId", "RR.HH. no tiene tu gerente y el área " + area.get("nombre")
+                    + " tampoco tiene gerente aprobador. Pide a TI que lo revise.");
         }
 
         // El jefe del área ya no aprueba: va al gerente (o nace aprobada si la pide él)

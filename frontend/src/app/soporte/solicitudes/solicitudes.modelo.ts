@@ -181,6 +181,8 @@ export interface AreaConfig {
   solicitudes: number;
   /** Usuarios activos de esta área según RR.HH. (o Microsoft) */
   personas: number;
+  /** El gerente que RR.HH. tiene para el área, si aún no tiene usuario: no aprueba hasta tenerlo */
+  gerenteRrhhSinUsuario: string | null;
 }
 
 /** Colores de cada estado (EstadoSolicitudBadge de v1) */

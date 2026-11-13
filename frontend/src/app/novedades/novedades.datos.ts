@@ -353,6 +353,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.17',
+        texto:
+          'Si el gerente que RR.HH. tiene para un área aún no tiene usuario, "Actualizar áreas" ya no pone en su lugar al jefe de Microsoft: el área lo muestra en ámbar hasta que lo tenga. Y una solicitud para ti no se envía a otro gerente: te avisa que el tuyo aún no tiene usuario.',
+        icono: 'lucideBuilding2',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+      },
+      {
         desde: '2.8.16',
         texto:
           'Carga inicial: la plantilla descargada trae las fechas de las hojas de líneas como fecha. Antes Excel las guardaba como número y, al volver a subirla sin tocarla, la hoja asignaciones_lineas daba un error por fila.',
