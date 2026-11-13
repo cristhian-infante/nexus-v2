@@ -61,12 +61,21 @@ public class ListasMicrosoft {
         return Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM equipos WHERE deleted_at IS NULL)", Boolean.class));
     }
 
+    /** ¿Ya hay líneas? La lista de líneas también es para la primera carga, aunque los equipos se hayan cargado antes */
+    public boolean hayLineas() {
+        return Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM lineas WHERE deleted_at IS NULL)", Boolean.class));
+    }
+
     public Conversion convertir(InputStream equiposCsv, InputStream lineasCsv) throws IOException {
         if (equiposCsv == null && lineasCsv == null) {
             throw new ErrorDeValidacion("archivo", "Elige el CSV de equipos, el de líneas o ambos.");
         }
         if (equiposCsv != null && hayInventario()) {
             throw new ErrorDeValidacion("archivo", Marca.nombre() + " ya tiene equipos: la lista de equipos es para la primera carga. Para corregir o agregar, "
+                    + "descarga la plantilla.");
+        }
+        if (lineasCsv != null && hayLineas()) {
+            throw new ErrorDeValidacion("archivo", Marca.nombre() + " ya tiene líneas: la lista de líneas es para la primera carga. Para corregir o agregar, "
                     + "descarga la plantilla.");
         }
         var c = new Conversor();

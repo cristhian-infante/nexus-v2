@@ -353,6 +353,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.14',
+        texto:
+          'En Carga inicial › Listas de Microsoft, si ya cargaste el inventario de equipos puedes subir después el de líneas: cada lista se carga por separado y la ya cargada se marca como tal.',
+        icono: 'lucideSmartphone',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+      },
+      {
         desde: '2.8.12',
         texto:
           'En el celular, "Tomar foto" abre la cámara trasera dentro de Nexus (antes algunos celulares abrían la frontal). En la misma ventana puedes cambiar de cámara o usar la cámara del sistema.',

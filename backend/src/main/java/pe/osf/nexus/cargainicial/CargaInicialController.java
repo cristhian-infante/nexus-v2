@@ -80,10 +80,13 @@ public class CargaInicialController {
     public record ResultadoDeListas(Resultado resultado, List<String> avisos) {
     }
 
-    /** ¿Se puede cargar la lista de equipos? Solo mientras el inventario esté vacío (después, con la plantilla) */
+    /**
+     * Qué listas se pueden cargar todavía: la de equipos mientras no haya equipos y la de líneas mientras no haya líneas
+     * (cada una por separado: se pueden cargar los equipos hoy y las líneas otro día). Después, con la plantilla.
+     */
     @GetMapping("/listas")
     public Map<String, Boolean> listasDisponibles() {
-        return Map.of("equipos", !listas.hayInventario());
+        return Map.of("equipos", !listas.hayInventario(), "lineas", !listas.hayLineas());
     }
 
     @PostMapping("/listas/revisar")

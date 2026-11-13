@@ -165,7 +165,7 @@ interface ResumenInactivos {
                   {{ e.motivo }}
                 </div>
 
-            } @else if (listas()?.equipos) {
+            } @else if (listas()?.equipos || listas()?.lineas) {
               <section class="rounded-xl border border-primary/30 bg-primary/5 p-4">
                 <p class="text-xs font-semibold tracking-wide text-primary uppercase">
                   Primera carga
@@ -173,13 +173,21 @@ interface ResumenInactivos {
                 <h2 class="font-semibold">Desde las listas de Microsoft</h2>
                 <p class="mt-1 text-sm text-muted-foreground">
                   Sube los CSV exportados de las listas "Inventario de Equipos" y "Inventario de
-                  Líneas". {{ app }} los cruza con lo que trajo la sincronización (empresas, sedes,
+                  Líneas" (juntos o por separado: si cargaste los equipos, puedes subir las líneas después). {{ app }} los cruza con lo que trajo la sincronización (empresas, sedes,
                   personas y usuarios): lo que coincide se reutiliza y lo que falta se agrega. Los
                   equipos inactivos no se cargan. Después, para corregir o agregar, usa la pestaña
                   Inventario.
                 </p>
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
                   @for (lista of tiposDeLista; track lista.clave) {
+                    @if (!listas()?.[lista.clave]) {
+                      <div class="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                        <span class="min-w-0 flex-1 truncate">
+                          <span class="block text-xs">{{ lista.nombre }}</span>
+                          Ya cargado: corrige o agrega con la plantilla
+                        </span>
+                      </div>
+                    } @else {
                     <label
                       class="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-card px-3 py-2 text-sm hover:bg-muted"
                     >
@@ -207,6 +215,7 @@ interface ResumenInactivos {
                         (change)="elegirCsv(lista.clave, $event)"
                       />
                     </label>
+                    }
                   }
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2">
@@ -245,7 +254,7 @@ interface ResumenInactivos {
               </section>
             } @else {
               <div class="rounded-xl border bg-card p-6 text-center text-sm">
-                <p class="font-medium">El inventario ya tiene equipos</p>
+                <p class="font-medium">El inventario ya tiene equipos y líneas</p>
                 <p class="mt-1 text-muted-foreground">
                   Las listas de Microsoft son solo para la primera carga. Para corregir o agregar, usa la plantilla.
                 </p>
@@ -957,8 +966,8 @@ export class CargaInicial implements OnInit {
     { clave: 'equipos', nombre: 'Inventario de Equipos' },
     { clave: 'lineas', nombre: 'Inventario de Líneas' },
   ];
-  /** ¿Se puede cargar la lista de equipos? (solo con el inventario vacío) */
-  readonly listas = signal<{ equipos: boolean } | null>(null);
+  /** Qué listas se pueden cargar todavía (cada una solo mientras no haya equipos / líneas) */
+  readonly listas = signal<{ equipos: boolean; lineas: boolean } | null>(null);
   readonly csv = signal<Partial<Record<'equipos' | 'lineas', File>>>({});
   readonly hayCsv = computed(() => !!this.csv().equipos || !!this.csv().lineas);
   /** Los archivos de la última revisión sin errores (Cargar se habilita con esos mismos) */
@@ -996,7 +1005,7 @@ export class CargaInicial implements OnInit {
       avisos.exito('Listas cargadas. Desde ahora, para corregir o agregar, usa la plantilla.');
       this.revisadasListas.set(null);
       this.csv.set({});
-      this.listas.set(await this.http.get<{ equipos: boolean }>(`${API}/listas`));
+      this.listas.set(await this.http.get<{ equipos: boolean; lineas: boolean }>(`${API}/listas`));
       this.contarInactivos();
       this.contarAVaciar();
     }
@@ -1037,7 +1046,7 @@ export class CargaInicial implements OnInit {
     this.contarImportadas();
     this.contarAVaciar();
     this.http
-      .get<{ equipos: boolean }>(`${API}/listas`)
+      .get<{ equipos: boolean; lineas: boolean }>(`${API}/listas`)
       .then((listas) => this.listas.set(listas))
       .catch(() => this.listas.set(null));
     try {

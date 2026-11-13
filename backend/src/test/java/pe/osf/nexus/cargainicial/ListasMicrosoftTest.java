@@ -106,10 +106,27 @@ class ListasMicrosoftTest extends PruebaIntegracion {
                 .contains("en el equipo OSFTLF0099, que no está en Nexus");
 
         // Ya hay inventario: la lista de equipos no se vuelve a cargar (se corrige con la plantilla)
-        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.equipos").value(false));
+        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.equipos").value(false)).andExpect(jsonPath("$.lineas").value(false));
         enviar(API + "/revisar", EQUIPOS, null)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.archivo[0]").value(org.hamcrest.Matchers.startsWith("Nexus ya tiene equipos")));
+        enviar(API + "/revisar", null, LINEAS)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.archivo[0]").value(org.hamcrest.Matchers.startsWith("Nexus ya tiene líneas")));
+    }
+
+    @Test
+    void lasLineasSePuedenCargarDespuesDeLosEquipos() throws Exception {
+        enviar(API, EQUIPOS, null).andExpect(jsonPath("$.resultado.guardado").value(true));
+        // Faltaron las líneas: la lista de líneas sigue disponible, la de equipos ya no
+        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.equipos").value(false)).andExpect(jsonPath("$.lineas").value(true));
+
+        enviar(API, null, LINEAS).andExpect(jsonPath("$.resultado.guardado").value(true));
+        // La línea queda en el celular que se cargó antes
+        assertThat(bd.queryForObject("""
+                SELECT e.etiqueta FROM lineas l JOIN equipos e ON e.id = l.equipo_id WHERE l.numero = '981000001'
+                """, String.class)).isEqualTo("OSFTLF0001");
+        mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.lineas").value(false));
     }
 
     @Test
