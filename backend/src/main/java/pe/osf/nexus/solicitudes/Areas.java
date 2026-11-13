@@ -89,6 +89,23 @@ public class Areas {
     public record Limpieza(int eliminadas, String mensaje) {
     }
 
+    /**
+     * Un cambio que haría "Actualizar áreas".
+     *
+     * @param nueva  el área aún no existe: se crearía
+     * @param campo  "Gerente" o "Jefe"
+     * @param origen de dónde sale la propuesta: "RR.HH." o "Microsoft"
+     */
+    public record CambioArea(String area, boolean nueva, String campo, String actual, String propuesto, String origen) {
+    }
+
+    /** El gerente que RR.HH. tiene para el área pero que aún no tiene usuario: no se pone hasta que lo tenga */
+    public record GerenteSinUsuario(String area, String gerente) {
+    }
+
+    public record VistaPrevia(List<String> areasNuevas, List<CambioArea> cambios, List<GerenteSinUsuario> gerentesSinUsuario) {
+    }
+
     public Configuracion configuracion() {
         // Personas por área, comparando como al crear las áreas (sin mayúsculas ni tildes)
         var personas = new HashMap<String, Long>();
@@ -182,23 +199,12 @@ public class Areas {
      */
     @Transactional
     public Sincronizacion sincronizarConAd() {
-        Set<String> existentes = new HashSet<>();
-        bd.queryForList("SELECT nombre FROM areas", String.class).forEach(nombre -> existentes.add(OpcionesSolicitud.normalizar(nombre)));
-
-        int creadas = 0;
-        String expresion = areaDelUsuario();
-        for (String departamento : bd.queryForList("SELECT DISTINCT " + expresion + " AS area " + CON_PERSONA + " AND " + expresion + " IS NOT NULL ORDER BY area",
-                String.class)) {
-            String nombre = departamento.trim().replaceAll("\\s+", " ");
-            nombre = nombre.length() > 150 ? nombre.substring(0, 150) : nombre;
-            String clave = OpcionesSolicitud.normalizar(nombre);
-            if (clave.isEmpty() || !existentes.add(clave)) {
-                continue;
-            }
+        List<String> nuevas = areasNuevas();
+        for (String nombre : nuevas) {
             bd.update("INSERT INTO areas (nombre, filtro_id, estado, created_at, updated_at) VALUES (?, " + FILTRO_COMUN
                     + ", true, date_trunc('second', now()), date_trunc('second', now()))", nombre);
-            creadas++;
         }
+        int creadas = nuevas.size();
         int[] propuestos = proponerAprobadores();
 
         String mensaje = switch (creadas) {
@@ -269,36 +275,122 @@ public class Areas {
      * @return {áreas que recibieron gerente, áreas que recibieron jefe}
      */
     int[] proponerAprobadores() {
-        var porArea = votosPorArea();
-
         int gerentes = 0;
         int jefes = 0;
-        for (var area : bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE estado")) {
-            var votos = porArea.get(OpcionesSolicitud.normalizar((String) area.get("nombre")));
-            if (votos == null) {
-                continue;
+        for (Propuesta p : planificar(List.of())) {
+            if (p.gerente() != null) {
+                gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", p.gerente(), p.areaId());
             }
-            Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
-            // RR.HH. manda: su gerente reemplaza al que haya; Microsoft solo llena el que falta y solo si RR.HH. no tiene
-            // gerente (si lo tiene pero aún sin usuario, se espera a que lo tenga: el área lo muestra para que TI lo vea)
-            String documentoRrhh = ganador(votos.gerentesRrhh, 1);
-            Long deRrhh = usuarioPorDocumento(documentoRrhh);
-            Long propuesto = deRrhh != null ? deRrhh
-                    : (gerente == null && documentoRrhh == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
-            if (propuesto != null && !propuesto.equals(gerente)) {
-                gerentes += bd.update("UPDATE areas SET gerente_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", propuesto, area.get("id"));
-                gerente = propuesto;
-            }
-            if (area.get("jefe_id") == null) {
-                Long jefe = usuarioPorDocumento(ganador(votos.supervisoresRrhh, 1));
-                if (jefe != null && !jefe.equals(gerente)) {
-                    jefes += bd.update("UPDATE areas SET jefe_id = ?, updated_at = date_trunc('second', now()) WHERE id = ? AND jefe_id IS NULL",
-                            jefe, area.get("id"));
-                }
+            if (p.jefe() != null) {
+                jefes += bd.update("UPDATE areas SET jefe_id = ?, updated_at = date_trunc('second', now()) WHERE id = ? AND jefe_id IS NULL",
+                        p.jefe(), p.areaId());
             }
         }
 
         return new int[] {gerentes, jefes};
+    }
+
+    /**
+     * Lo que haría "Actualizar áreas", sin guardar nada: las áreas que se crearían, los gerentes y jefes que cambiarían
+     * y las áreas cuyo gerente de RR.HH. aún no tiene usuario (no se ponen hasta que lo tenga).
+     */
+    @Transactional(readOnly = true)
+    public VistaPrevia vistaPrevia() {
+        List<String> nuevas = areasNuevas();
+        var nombres = new HashMap<Long, String>();
+        bd.query("SELECT id, name FROM users", r -> { nombres.put(r.getLong(1), r.getString(2)); });
+        var cambios = new java.util.ArrayList<CambioArea>();
+        for (Propuesta p : planificar(nuevas)) {
+            if (p.gerente() != null) {
+                cambios.add(new CambioArea(p.area(), p.areaId() == null, "Gerente", p.gerenteActual() == null ? null : nombres.get(p.gerenteActual()),
+                        nombres.get(p.gerente()), p.porRrhh() ? "RR.HH." : "Microsoft"));
+            }
+            if (p.jefe() != null) {
+                cambios.add(new CambioArea(p.area(), p.areaId() == null, "Jefe", null, nombres.get(p.jefe()), "RR.HH."));
+            }
+        }
+        var sinUsuario = gerentesRrhhSinUsuario();
+        var avisos = new java.util.ArrayList<GerenteSinUsuario>();
+        var vistos = new HashSet<String>();
+        var todas = new java.util.ArrayList<String>(bd.queryForList("SELECT nombre FROM areas WHERE estado ORDER BY nombre", String.class));
+        todas.addAll(nuevas);
+        for (String area : todas) {
+            String clave = OpcionesSolicitud.normalizar(area);
+            if (sinUsuario.containsKey(clave) && vistos.add(clave)) {
+                avisos.add(new GerenteSinUsuario(area, sinUsuario.get(clave)));
+            }
+        }
+
+        return new VistaPrevia(nuevas, cambios, avisos);
+    }
+
+    /** Las áreas de los usuarios (RR.HH. o Microsoft) que aún no existen, sin repetir (comparando sin mayúsculas ni tildes) */
+    private List<String> areasNuevas() {
+        Set<String> existentes = new HashSet<>();
+        bd.queryForList("SELECT nombre FROM areas", String.class).forEach(nombre -> existentes.add(OpcionesSolicitud.normalizar(nombre)));
+        var nuevas = new java.util.ArrayList<String>();
+        String expresion = areaDelUsuario();
+        for (String departamento : bd.queryForList("SELECT DISTINCT " + expresion + " AS area " + CON_PERSONA + " AND " + expresion + " IS NOT NULL ORDER BY area",
+                String.class)) {
+            String nombre = departamento.trim().replaceAll("\\s+", " ");
+            nombre = nombre.length() > 150 ? nombre.substring(0, 150) : nombre;
+            String clave = OpcionesSolicitud.normalizar(nombre);
+            if (!clave.isEmpty() && existentes.add(clave)) {
+                nuevas.add(nombre);
+            }
+        }
+
+        return nuevas;
+    }
+
+    /** Lo que cambiaría en un área: el gerente o el jefe propuestos (null: no cambia) */
+    private record Propuesta(Long areaId, String area, Long gerenteActual, Long gerente, boolean porRrhh, Long jefe) {
+    }
+
+    /**
+     * Gerente y jefe propuestos para las áreas activas (y las {@code nuevas}, que aún no existen):
+     * <ol>
+     *   <li>Gerente: el gerente de RR.HH. (nombresGerente) de la mayoría de la gente del área; reemplaza al que haya,
+     *       porque RR.HH. manda. Solo si RR.HH. no tiene gerente para el área y el área está sin gerente, la persona a
+     *       quien reporta en Microsoft la mayoría (al menos 2 y sin empate). Si RR.HH. lo tiene pero aún sin usuario, se
+     *       espera a que lo tenga.</li>
+     *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente (solo si el área no tiene).</li>
+     * </ol>
+     * Sin empates, y solo si es un usuario activo de Nexus (por su DNI en RR.HH. o su correo en Microsoft).
+     */
+    private List<Propuesta> planificar(List<String> nuevas) {
+        var porArea = votosPorArea();
+        var areas = new java.util.ArrayList<>(bd.queryForList("SELECT id, nombre, jefe_id, gerente_id FROM areas WHERE estado ORDER BY nombre"));
+        for (String nueva : nuevas) {
+            var fila = new HashMap<String, Object>();
+            fila.put("nombre", nueva);
+            areas.add(fila);
+        }
+        var propuestas = new java.util.ArrayList<Propuesta>();
+        for (var area : areas) {
+            var votos = porArea.get(OpcionesSolicitud.normalizar((String) area.get("nombre")));
+            if (votos == null) {
+                continue;
+            }
+            Long areaId = area.get("id") == null ? null : ((Number) area.get("id")).longValue();
+            Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
+            String documentoRrhh = ganador(votos.gerentesRrhh, 1);
+            Long deRrhh = usuarioPorDocumento(documentoRrhh);
+            Long propuesto = deRrhh != null ? deRrhh
+                    : (gerente == null && documentoRrhh == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
+            Long gerenteNuevo = propuesto != null && !propuesto.equals(gerente) ? propuesto : null;
+            Long gerenteFinal = gerenteNuevo != null ? gerenteNuevo : gerente;
+            Long jefeNuevo = null;
+            if (area.get("jefe_id") == null) {
+                Long jefe = usuarioPorDocumento(ganador(votos.supervisoresRrhh, 1));
+                jefeNuevo = jefe != null && !jefe.equals(gerenteFinal) ? jefe : null;
+            }
+            if (gerenteNuevo != null || jefeNuevo != null) {
+                propuestas.add(new Propuesta(areaId, (String) area.get("nombre"), gerente, gerenteNuevo, deRrhh != null, jefeNuevo));
+            }
+        }
+
+        return propuestas;
     }
 
     /** Por área (normalizada): de quién son gerente, supervisor y jefe en Microsoft sus usuarios activos */

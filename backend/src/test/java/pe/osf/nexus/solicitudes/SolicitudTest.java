@@ -969,6 +969,13 @@ class SolicitudTest extends PruebaIntegracion {
                 """, idSolicitante);
         bd.update("UPDATE users SET area_ad = 'TI PAITA', jefe_ad_correo = 'jorge@osf.pe' WHERE id IN (?, ?)", idSolicitante, idTecnico);
 
+        // La vista previa dice lo que pasaría sin guardar nada: TI PAITA se crearía y su gerente de RR.HH. aún no tiene usuario
+        mvc.perform(get(API + "/areas/sincronizar-ad/vista-previa").header("Authorization", configurador))
+                .andExpect(jsonPath("$.areasNuevas").value(org.hamcrest.Matchers.hasItem("TI PAITA")))
+                .andExpect(jsonPath("$.cambios[?(@.area == 'TI PAITA')]").isEmpty())
+                .andExpect(jsonPath("$.gerentesSinUsuario[?(@.area == 'TI PAITA')].gerente").value("VASCONES MARIA TERESA"));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM areas WHERE nombre = 'TI PAITA'", Integer.class)).isZero();
+
         mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.gerentes").value(0));
         assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'TI PAITA'", Long.class)).isNull();
         mvc.perform(get(API + "/areas").header("Authorization", configurador))
@@ -977,6 +984,10 @@ class SolicitudTest extends PruebaIntegracion {
         // Cuando tiene usuario, al actualizar queda de gerente y el aviso se va
         long personaMaria = bd.queryForObject("INSERT INTO personas (nombres, numero_documento) VALUES ('María Teresa', '07868414') RETURNING id", Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", personaMaria, idGerente);
+        mvc.perform(get(API + "/areas/sincronizar-ad/vista-previa").header("Authorization", configurador))
+                .andExpect(jsonPath("$.cambios[?(@.area == 'TI PAITA' && @.campo == 'Gerente')].propuesto").value("Gina Gerente"))
+                .andExpect(jsonPath("$.cambios[?(@.area == 'TI PAITA' && @.campo == 'Gerente')].origen").value("RR.HH."))
+                .andExpect(jsonPath("$.gerentesSinUsuario").isEmpty());
         mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador)).andExpect(jsonPath("$.gerentes").value(1));
         assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'TI PAITA'", Long.class)).isEqualTo(idGerente);
         mvc.perform(get(API + "/areas").header("Authorization", configurador))

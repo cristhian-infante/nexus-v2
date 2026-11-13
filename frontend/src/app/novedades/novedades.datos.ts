@@ -165,6 +165,15 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        desde: '2.8.18',
+        texto:
+          '"Actualizar áreas" primero muestra lo que cambiaría (áreas nuevas, gerentes y jefes con el de antes y el nuevo, y los gerentes de RR.HH. que aún no tienen usuario) y solo se guarda al pulsar "Aplicar cambios".',
+        icono: 'lucideBuilding2',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+        destacado: true,
+      },
+      {
         desde: '2.8.13',
         texto:
           'La ficha de una empresa muestra sus sedes según dónde tiene equipos y personas, con cuántos de cada uno; ya no se vinculan a mano. La hoja empresa_sede salió de la plantilla de Carga inicial.',

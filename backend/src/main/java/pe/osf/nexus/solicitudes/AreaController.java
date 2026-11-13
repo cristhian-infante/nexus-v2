@@ -47,7 +47,13 @@ public class AreaController {
         return Map.of("id", areas.crear(datos), "mensaje", "Área creada.");
     }
 
-    /** Crea las áreas que faltan con los departamentos del AD de los usuarios. */
+    /** Lo que haría "Actualizar áreas" (áreas nuevas, gerentes y jefes), sin guardar nada: se revisa antes de aplicar */
+    @GetMapping("/sincronizar-ad/vista-previa")
+    public Areas.VistaPrevia vistaPrevia() {
+        return areas.vistaPrevia();
+    }
+
+    /** Aplica lo de la vista previa: crea las áreas que faltan y pone los gerentes y jefes propuestos. */
     @PostMapping("/sincronizar-ad")
     public Sincronizacion sincronizarAd() {
         return areas.sincronizarConAd();

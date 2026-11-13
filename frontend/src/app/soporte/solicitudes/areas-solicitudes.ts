@@ -33,6 +33,13 @@ import { API_SOLICITUDES, AreaConfig, iniciales } from './solicitudes.modelo';
 import { Paginacion } from '../../compartido/paginacion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
+/** Lo que haría "Actualizar áreas" (GET .../sincronizar-ad/vista-previa) */
+interface VistaPreviaAreas {
+  areasNuevas: string[];
+  cambios: { area: string; nueva: boolean; campo: 'Gerente' | 'Jefe'; actual: string | null; propuesto: string; origen: string }[];
+  gerentesSinUsuario: { area: string; gerente: string }[];
+}
+
 interface Usuario {
   id: number;
   nombre: string;
@@ -576,6 +583,73 @@ export class ElegirUsuario {
         }
       </hlm-dialog-content>
     </hlm-dialog>
+
+    <!-- Actualizar áreas: primero se revisa lo que cambiaría y luego se aplica -->
+    <hlm-dialog [state]="vistaPrevia() ? 'open' : 'closed'" (closed)="aplicando() || vistaPrevia.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        @if (vistaPrevia(); as v) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>Actualizar áreas desde RR.HH.</h3>
+            <p hlmDialogDescription>
+              Revisa lo que cambiará. Nada se guarda hasta que pulses "Aplicar cambios".
+            </p>
+          </hlm-dialog-header>
+
+          @if (!hayCambios(v)) {
+            <p class="rounded-lg border bg-muted/40 p-4 text-sm">Las áreas, sus gerentes y sus jefes ya están al día.</p>
+          }
+          @if (v.areasNuevas.length) {
+            <section class="space-y-1.5">
+              <h4 class="text-sm font-semibold">Áreas nuevas ({{ v.areasNuevas.length }})</h4>
+              <p class="text-sm text-muted-foreground">{{ v.areasNuevas.join(', ') }}</p>
+            </section>
+          }
+          @if (v.cambios.length) {
+            <section class="space-y-1.5">
+              <h4 class="text-sm font-semibold">Aprobadores ({{ v.cambios.length }})</h4>
+              <ul class="divide-y rounded-lg border text-sm">
+                @for (c of v.cambios; track $index) {
+                  <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2">
+                    <span class="font-medium">{{ c.area }}</span>
+                    <span class="text-xs text-muted-foreground">· {{ c.campo }}</span>
+                    <span class="ml-auto flex items-center gap-1.5">
+                      <span class="text-muted-foreground line-through">{{ c.actual ?? 'sin ' + c.campo.toLowerCase() }}</span>
+                      <ng-icon name="lucideArrowRight" size="12" class="text-muted-foreground" />
+                      <span class="font-medium">{{ c.propuesto }}</span>
+                      <span class="text-[10px] text-muted-foreground">({{ c.origen }})</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (v.gerentesSinUsuario.length) {
+            <section class="space-y-1.5">
+              <h4 class="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400">
+                <ng-icon name="lucideTriangleAlert" size="14" />Gerentes de RR.HH. sin usuario ({{ v.gerentesSinUsuario.length }})
+              </h4>
+              <p class="text-xs text-muted-foreground">No se ponen hasta que tengan usuario (por su DNI): sincroniza los usuarios de Microsoft o créalos y vuelve a actualizar.</p>
+              <ul class="divide-y rounded-lg border border-amber-200 text-sm dark:border-amber-900">
+                @for (g of v.gerentesSinUsuario; track g.area) {
+                  <li class="px-3 py-2"><span class="font-medium">{{ g.area }}</span> · {{ g.gerente }}</li>
+                }
+              </ul>
+            </section>
+          }
+
+          <hlm-dialog-footer>
+            <button hlmBtn type="button" variant="outline" [disabled]="aplicando()" (click)="vistaPrevia.set(null)">
+              {{ hayCambios(v) ? 'Cancelar' : 'Cerrar' }}
+            </button>
+            @if (hayCambios(v)) {
+              <button hlmBtn type="button" [disabled]="aplicando()" (click)="aplicarCambios()">
+                {{ aplicando() ? 'Aplicando...' : 'Aplicar cambios' }}
+              </button>
+            }
+          </hlm-dialog-footer>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class AreasSolicitudes implements OnInit {
@@ -587,6 +661,9 @@ export class AreasSolicitudes implements OnInit {
   readonly usuarios = signal<Usuario[]>([]);
   readonly cargado = signal(false);
   readonly sincronizando = signal(false);
+  /** Lo que haría "Actualizar áreas": se revisa en una ventana y se aplica con "Aplicar cambios" */
+  readonly vistaPrevia = signal<VistaPreviaAreas | null>(null);
+  readonly aplicando = signal(false);
   readonly guardando = signal(false);
   readonly errores = signal<Record<string, string>>({});
   readonly editando = signal<AreaConfig | 'nueva' | null>(null);
@@ -775,20 +852,34 @@ export class AreasSolicitudes implements OnInit {
     }
   }
 
+  /** Trae lo que cambiaría (sin guardar) y lo muestra para revisarlo */
   async sincronizar(): Promise<void> {
     this.sincronizando.set(true);
     try {
-      const { mensaje } = await this.http.post<{
-        creadas: number;
-        gerentes: number;
-        mensaje: string;
-      }>(`${API}/sincronizar-ad`);
-      avisos.exito(mensaje);
-      await this.cargar();
+      this.vistaPrevia.set(await this.http.get<VistaPreviaAreas>(`${API}/sincronizar-ad/vista-previa`));
     } catch (error) {
       avisos.error(error);
     } finally {
       this.sincronizando.set(false);
+    }
+  }
+
+  /** Hay algo que aplicar (las áreas sin usuario son solo un aviso) */
+  hayCambios(vista: VistaPreviaAreas): boolean {
+    return vista.areasNuevas.length > 0 || vista.cambios.length > 0;
+  }
+
+  async aplicarCambios(): Promise<void> {
+    this.aplicando.set(true);
+    try {
+      const { mensaje } = await this.http.post<{ mensaje: string }>(`${API}/sincronizar-ad`);
+      avisos.exito(mensaje);
+      this.vistaPrevia.set(null);
+      await this.cargar();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.aplicando.set(false);
     }
   }
 
