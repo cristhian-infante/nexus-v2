@@ -353,6 +353,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.16',
+        texto:
+          'Carga inicial: la plantilla descargada trae las fechas de las hojas de líneas como fecha. Antes Excel las guardaba como número y, al volver a subirla sin tocarla, la hoja asignaciones_lineas daba un error por fila.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+        enlace: '/sistema/carga-inicial',
+      },
+      {
         desde: '2.8.15',
         texto:
           'Al subir, tomar o quitar la foto de un modelo o el logo de una empresa ya no sale un aviso detrás de la ventana: el cambio se ve ahí mismo y el aviso queda para cuando guardas.',

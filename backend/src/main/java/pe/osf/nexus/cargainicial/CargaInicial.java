@@ -1004,7 +1004,9 @@ public class CargaInicial {
                 for (String alternativa : columna.split("\\|")) {
                     valor = valor != null ? valor : fila.valor(alternativa);
                 }
-                return valor == null ? "" : valor;
+                // La fecha de la clave (asignaciones_lineas) como la da la base: 2023-02-15, venga como venga en la hoja
+                LocalDate fecha = columna.startsWith("fecha") ? PlantillaExcel.fecha(valor) : null;
+                return fecha != null ? fecha.toString() : valor == null ? "" : valor;
             }).toList());
             if (comparable(enLaBase.getFirst()).equals(comparable(enLaHoja))) {
                 return numero;

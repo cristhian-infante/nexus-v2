@@ -132,12 +132,20 @@ public final class PlantillaExcel {
         return valor.isEmpty() ? null : valor;
     }
 
-    /** "2024-03-15", "15/03/2024" o "15-03-2024" → fecha; otra cosa → null. */
+    /**
+     * "2024-03-15", "15/03/2024", "15-03-2024" o el número con que Excel guarda una fecha en una celda sin formato de
+     * fecha (44972 = 15/02/2023) → fecha; otra cosa → null.
+     */
     public static LocalDate fecha(String valor) {
         if (valor == null) {
             return null;
         }
         try {
+            if (valor.matches("\\d{5}(\\.\\d+)?")) {
+                double serie = Double.parseDouble(valor);
+                // Entre 1954 y 2119: un número así en una columna de fecha es la fecha de Excel
+                return serie >= 20000 && serie <= 80000 ? DateUtil.getLocalDateTime(serie).toLocalDate() : null;
+            }
             if (valor.matches("\\d{4}-\\d{1,2}-\\d{1,2}.*")) {
                 String[] p = valor.substring(0, Math.min(valor.length(), 10)).split("-");
                 return LocalDate.of(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2].replaceAll("\\D.*", "")));

@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
@@ -163,6 +164,11 @@ public class PlantillaConDatos {
             var conFechaLibre = new HashMap<Short, CellStyle>();
             CellStyle fechaYHora = libro.createCellStyle();
             fechaYHora.setDataFormat(libro.createDataFormat().getFormat("dd/mm/yyyy hh:mm"));
+            // Una fecha en una columna sin formato de fecha (las hojas nuevas): sin él, Excel la guarda como número (44972)
+            CellStyle soloFecha = libro.createCellStyle();
+            soloFecha.setDataFormat(libro.createDataFormat().getFormat("dd/mm/yyyy"));
+            var fechasBloqueadas = new HashMap<Short, CellStyle>();
+            var fechasCorregibles = new HashMap<Short, CellStyle>();
 
             crearHojasNuevas(libro);
             CONSULTAS.forEach((hoja, sql) -> {
@@ -194,10 +200,18 @@ public class PlantillaConDatos {
                             }
                             continue;
                         }
-                        escribir(celda, filas.get(i).get(columna.getKey()));
+                        Object valor = filas.get(i).get(columna.getKey());
+                        escribir(celda, valor);
                         boolean bloqueada = !corregible || CLAVES.get(hoja).contains(columna.getKey());
-                        celda.setCellStyle(bloqueada ? estilo(libro, celda.getCellStyle(), Celda.BLOQUEADA, bloqueados)
-                                : estilo(libro, celda.getCellStyle(), Celda.CORREGIBLE, corregibles));
+                        boolean fechaSinFormato = (valor instanceof Date || valor instanceof java.sql.Timestamp)
+                                && !DateUtil.isADateFormat(celda.getCellStyle().getDataFormat(), celda.getCellStyle().getDataFormatString());
+                        if (fechaSinFormato) {
+                            celda.setCellStyle(bloqueada ? estilo(libro, soloFecha, Celda.BLOQUEADA, fechasBloqueadas)
+                                    : estilo(libro, soloFecha, Celda.CORREGIBLE, fechasCorregibles));
+                        } else {
+                            celda.setCellStyle(bloqueada ? estilo(libro, celda.getCellStyle(), Celda.BLOQUEADA, bloqueados)
+                                    : estilo(libro, celda.getCellStyle(), Celda.CORREGIBLE, corregibles));
+                        }
                     }
                 }
                 // Debajo, filas libres (con el formato y las listas de la plantilla)

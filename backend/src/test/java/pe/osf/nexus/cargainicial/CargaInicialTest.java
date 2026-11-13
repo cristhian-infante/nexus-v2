@@ -489,6 +489,21 @@ class CargaInicialTest extends PruebaIntegracion {
         assertThat(linea).containsEntry("estado", "ASIGNADA").containsEntry("iccid", "8951101130118430395F").containsEntry("etiqueta", "LAP-0001")
                 .containsEntry("codigo", "ENT-2024").containsEntry("numero_documento", "04455667");
         assertThat(bd.queryForObject("SELECT aplica_descuento FROM lineas WHERE numero = '964240109'", Boolean.class)).isTrue();
+
+        // La plantilla descargada trae la asignación de la línea con su fecha como fecha (no como número)...
+        byte[] descargada = mvc.perform(get(API + "/plantilla").header("Authorization", admin)).andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new XSSFWorkbook(new java.io.ByteArrayInputStream(descargada))) {
+            Sheet asignaciones = libro.getSheet("asignaciones_lineas");
+            int columna = 0;
+            while (!"fecha_asignacion".equals(asignaciones.getRow(0).getCell(columna).getStringCellValue())) {
+                columna++;
+            }
+            assertThat(org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(asignaciones.getRow(1).getCell(columna))).isTrue();
+        }
+        // ...y subida otra vez sin tocarla no da errores en esa hoja
+        enviar(API + "/revisar", descargada).andExpect(jsonPath("$.problemas[?(@.hoja == 'asignaciones_lineas')]").isEmpty());
+        // Una plantilla bajada antes, con la fecha como número de Excel, también se reconoce
+        assertThat(PlantillaExcel.fecha("44972")).isEqualTo(java.time.LocalDate.of(2023, 2, 15));
     }
 
     @Test
