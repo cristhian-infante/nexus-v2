@@ -353,6 +353,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.15',
+        texto:
+          'Al subir, tomar o quitar la foto de un modelo o el logo de una empresa ya no sale un aviso detrás de la ventana: el cambio se ve ahí mismo y el aviso queda para cuando guardas.',
+        icono: 'lucideImage',
+        permiso: 'inventario.modelos.editar',
+        enlace: '/inventario/modelos',
+      },
+      {
         desde: '2.8.14',
         texto:
           'En Carga inicial › Listas de Microsoft, si ya cargaste el inventario de equipos puedes subir después el de líneas: cada lista se carga por separado y la ya cargada se marca como tal.',

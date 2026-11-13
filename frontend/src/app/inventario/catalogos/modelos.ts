@@ -1,7 +1,15 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import {
+  lucideEllipsis,
+  lucideEye,
+  lucideImage,
+  lucideImagePlus,
+  lucidePencil,
+  lucidePower,
+  lucideTrash2,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -58,8 +66,33 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
 /** Modelos de cada fabricante con sus especificaciones (las heredan los equipos). */
 @Component({
   selector: 'nx-modelos',
-  imports: [TomarFoto, SelectorBuscable, FormsModule, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
+  imports: [
+    TomarFoto,
+    SelectorBuscable,
+    FormsModule,
+    HlmTableImports,
+    HlmButtonImports,
+    HlmBadgeImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    Paginacion,
+    PapeleraCatalogo,
+    OrdenColumna,
+    NgIcon,
+    HlmDropdownMenuImports,
+  ],
+  providers: [
+    provideIcons({
+      lucideEllipsis,
+      lucideEye,
+      lucideImage,
+      lucideImagePlus,
+      lucidePencil,
+      lucidePower,
+      lucideTrash2,
+    }),
+  ],
   templateUrl: './modelos.html',
 })
 export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements OnInit {
@@ -87,11 +120,15 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** Primero el fabricante; luego solo sus tipos (como v1) */
-  readonly tiposDelFabricante = computed(() => this.fabricantes().find((f) => f.id === this.fabricanteId())?.tipoActivos ?? []);
+  readonly tiposDelFabricante = computed(
+    () => this.fabricantes().find((f) => f.id === this.fabricanteId())?.tipoActivos ?? [],
+  );
 
   override ngOnInit(): void {
     super.ngOnInit();
-    this.http.get<Fabricante[]>('/api/inventario/fabricantes/activos').then((fabricantes) => this.fabricantes.set(fabricantes));
+    this.http
+      .get<Fabricante[]>('/api/inventario/fabricantes/activos')
+      .then((fabricantes) => this.fabricantes.set(fabricantes));
   }
 
   elegirFabricante(id: string): void {
@@ -139,26 +176,32 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
     }
     const envio = new FormData();
     envio.append('imagen', archivo);
-    await this.cambiarImagen(() => this.http.post<Modelo>(`${this.api}/${modelo.id}/imagen`, envio), 'Foto del modelo guardada.');
+    await this.cambiarImagen(() =>
+      this.http.post<Modelo>(`${this.api}/${modelo.id}/imagen`, envio),
+    );
   }
 
   async quitarImagen(): Promise<void> {
     const modelo = this.modeloEditado();
     if (modelo) {
-      await this.cambiarImagen(() => this.http.delete<Modelo>(`${this.api}/${modelo.id}/imagen`), 'Foto del modelo quitada.');
+      await this.cambiarImagen(() => this.http.delete<Modelo>(`${this.api}/${modelo.id}/imagen`));
     }
   }
 
-  private async cambiarImagen(pedido: () => Promise<Modelo>, mensaje: string): Promise<void> {
+  /** Sin aviso de éxito: la foto se ve cambiar en la misma ventana (el aviso es al guardar el modelo); los errores sí */
+  private async cambiarImagen(pedido: () => Promise<Modelo>): Promise<void> {
     this.subiendoImagen.set(true);
     try {
       this.modeloEditado.set(await pedido());
-      avisos.exito(mensaje);
       await this.listado.refrescar();
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       // El motivo exacto (formato, tamaño) viene en el campo "imagen"
-      avisos.error(errorApi.errores['imagen'] ? new ErrorApi(errorApi.estado, errorApi.errores['imagen']) : errorApi);
+      avisos.error(
+        errorApi.errores['imagen']
+          ? new ErrorApi(errorApi.estado, errorApi.errores['imagen'])
+          : errorApi,
+      );
     } finally {
       this.subiendoImagen.set(false);
     }

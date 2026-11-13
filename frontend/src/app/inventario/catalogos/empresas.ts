@@ -213,27 +213,21 @@ export class Empresas extends PantallaCatalogo<Empresa, DatosEmpresa> {
     }
     const envio = new FormData();
     envio.append('logo', archivo);
-    await this.cambiarLogo(
-      () => this.http.post<Empresa>(`${this.api}/${empresa.id}/logo`, envio),
-      'Logo guardado.',
-    );
+    await this.cambiarLogo(() => this.http.post<Empresa>(`${this.api}/${empresa.id}/logo`, envio));
   }
 
   async quitarLogo(): Promise<void> {
     const empresa = this.empresaEditada();
     if (empresa) {
-      await this.cambiarLogo(
-        () => this.http.delete<Empresa>(`${this.api}/${empresa.id}/logo`),
-        'Logo quitado.',
-      );
+      await this.cambiarLogo(() => this.http.delete<Empresa>(`${this.api}/${empresa.id}/logo`));
     }
   }
 
-  private async cambiarLogo(pedido: () => Promise<Empresa>, mensaje: string): Promise<void> {
+  /** Sin aviso de éxito: el logo se ve cambiar en la misma ventana (el aviso es al guardar la empresa); los errores sí */
+  private async cambiarLogo(pedido: () => Promise<Empresa>): Promise<void> {
     this.subiendoLogo.set(true);
     try {
       this.editando.set(await pedido());
-      avisos.exito(mensaje);
       await this.listado.refrescar();
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
