@@ -202,7 +202,7 @@ export class ElegirUsuario {
             hlmBtn
             variant="outline"
             [disabled]="sincronizando()"
-            title="Crea las áreas que faltan y pone como gerente de cada área el que tiene RR.HH. (Microsoft solo si RR.HH. no lo tiene)"
+            title="Muestra las áreas que faltan y los gerentes y jefes que tiene RR.HH. para revisarlos antes de aplicarlos"
             (click)="sincronizar()"
           >
             <ng-icon name="lucideRefreshCw" [class.animate-spin]="sincronizando()" />Actualizar

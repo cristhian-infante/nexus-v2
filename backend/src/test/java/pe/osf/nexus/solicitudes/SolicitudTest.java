@@ -995,11 +995,11 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
-    void alTraerDelAdProponeComoGerenteAQuienReportaLaMayoriaDelArea() throws Exception {
+    void elJefeDeMicrosoftNoSePoneDeGerenteSiRrhhNoTieneGerenteElAreaQuedaSinEl() throws Exception {
         String configurador = usuarioCon("soporte.solicitudes.configurar");
         bd.update("UPDATE users SET email = 'gina@osf.pe' WHERE id = ?", idGerente);
         bd.update("UPDATE users SET email = 'jorge@osf.pe' WHERE id = ?", idJefe);
-        // TI (el área ya existe sin gerente): dos reportan a Gina, uno a Jorge
+        // TI (el área ya existe sin gerente): en Microsoft dos reportan a Gina, uno a Jorge; RR.HH. no tiene gerente
         bd.update("UPDATE areas SET gerente_id = NULL, jefe_id = NULL WHERE id = ?", area);
         bd.update("UPDATE users SET area_ad = 'TECNOLOGIA DE LA INFORMACION', jefe_ad_correo = 'Gina@osf.pe' WHERE id IN (?, ?)", idSolicitante, idTecnico);
         bd.update("UPDATE users SET area_ad = 'Tecnología de la Información', jefe_ad_correo = 'jorge@osf.pe' WHERE id = ?", idTi);
@@ -1009,10 +1009,11 @@ class SolicitudTest extends PruebaIntegracion {
 
         mvc.perform(post(API + "/areas/sincronizar-ad").header("Authorization", configurador))
                 .andExpect(jsonPath("$.creadas").value(1))
-                .andExpect(jsonPath("$.gerentes").value(1))
-                .andExpect(jsonPath("$.mensaje").value("Se creó 1 área. Se propuso el gerente de 1 área y el jefe de 0 áreas según RR.HH. y Microsoft: revísalos."));
+                .andExpect(jsonPath("$.gerentes").value(0))
+                .andExpect(jsonPath("$.mensaje").value("Se creó 1 área. Ponles su jefe y gerente."));
 
-        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE id = ?", Long.class, area)).isEqualTo(idGerente);
+        // Microsoft no tiene los jefes al día: sin gerente en RR.HH., el área se queda sin gerente
+        assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE id = ?", Long.class, area)).isNull();
         assertThat(bd.queryForObject("SELECT gerente_id FROM areas WHERE nombre = 'Finanzas'", Long.class)).isNull();
         // La tabla muestra cuántas personas tiene cada área en el AD
         mvc.perform(get(API + "/areas").header("Authorization", configurador))

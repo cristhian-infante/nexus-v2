@@ -94,7 +94,7 @@ public class Areas {
      *
      * @param nueva  el área aún no existe: se crearía
      * @param campo  "Gerente" o "Jefe"
-     * @param origen de dónde sale la propuesta: "RR.HH." o "Microsoft"
+     * @param origen de dónde sale la propuesta (siempre RR.HH.)
      */
     public record CambioArea(String area, boolean nueva, String campo, String actual, String propuesto, String origen) {
     }
@@ -214,7 +214,7 @@ public class Areas {
         };
         if (propuestos[0] > 0 || propuestos[1] > 0) {
             mensaje += " Se propuso el gerente de " + cantidad(propuestos[0]) + " y el jefe de " + cantidad(propuestos[1])
-                    + " según RR.HH. y Microsoft: revísalos.";
+                    + " según RR.HH.: revísalos.";
         } else if (creadas > 0) {
             mensaje += " Ponles su jefe y gerente.";
         }
@@ -258,19 +258,10 @@ public class Areas {
     private static final class Votos {
         final Map<String, Integer> gerentesRrhh = new HashMap<>();
         final Map<String, Integer> supervisoresRrhh = new HashMap<>();
-        final Map<String, Integer> jefesAd = new HashMap<>();
     }
 
     /**
-     * Gerente y jefe de las áreas activas:
-     * <ol>
-     *   <li>Gerente: el gerente de RR.HH. (nombresGerente) de la mayoría de la gente del área; reemplaza al que haya,
-     *       porque RR.HH. manda. Solo si RR.HH. no lo tiene y el área está sin gerente, la persona a quien reporta en
-     *       Microsoft la mayoría (al menos 2 y sin empate). Las solicitudes las aprueba el gerente de RR.HH. de quien
-     *       pide; el del área queda para quien no lo tiene en RR.HH.</li>
-     *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente (solo si el área no tiene).</li>
-     * </ol>
-     * Sin empates, y solo si es un usuario activo de Nexus (por su DNI en RR.HH. o su correo en Microsoft).
+     * Aplica los gerentes y jefes propuestos (ver {@link #planificar}).
      *
      * @return {áreas que recibieron gerente, áreas que recibieron jefe}
      */
@@ -303,7 +294,7 @@ public class Areas {
         for (Propuesta p : planificar(nuevas)) {
             if (p.gerente() != null) {
                 cambios.add(new CambioArea(p.area(), p.areaId() == null, "Gerente", p.gerenteActual() == null ? null : nombres.get(p.gerenteActual()),
-                        nombres.get(p.gerente()), p.porRrhh() ? "RR.HH." : "Microsoft"));
+                        nombres.get(p.gerente()), "RR.HH."));
             }
             if (p.jefe() != null) {
                 cambios.add(new CambioArea(p.area(), p.areaId() == null, "Jefe", null, nombres.get(p.jefe()), "RR.HH."));
@@ -344,19 +335,19 @@ public class Areas {
     }
 
     /** Lo que cambiaría en un área: el gerente o el jefe propuestos (null: no cambia) */
-    private record Propuesta(Long areaId, String area, Long gerenteActual, Long gerente, boolean porRrhh, Long jefe) {
+    private record Propuesta(Long areaId, String area, Long gerenteActual, Long gerente, Long jefe) {
     }
 
     /**
-     * Gerente y jefe propuestos para las áreas activas (y las {@code nuevas}, que aún no existen):
+     * Gerente y jefe propuestos para las áreas activas (y las {@code nuevas}, que aún no existen), solo con lo que dice
+     * RR.HH. (Microsoft no tiene los jefes al día, así que no propone):
      * <ol>
      *   <li>Gerente: el gerente de RR.HH. (nombresGerente) de la mayoría de la gente del área; reemplaza al que haya,
-     *       porque RR.HH. manda. Solo si RR.HH. no tiene gerente para el área y el área está sin gerente, la persona a
-     *       quien reporta en Microsoft la mayoría (al menos 2 y sin empate). Si RR.HH. lo tiene pero aún sin usuario, se
-     *       espera a que lo tenga.</li>
+     *       porque RR.HH. manda. Si RR.HH. no tiene gerente para el área, el área se queda como está (o sin gerente);
+     *       si lo tiene pero aún sin usuario, se espera a que lo tenga.</li>
      *   <li>Jefe: el supervisor de RR.HH. de la mayoría, si no es el mismo gerente (solo si el área no tiene).</li>
      * </ol>
-     * Sin empates, y solo si es un usuario activo de Nexus (por su DNI en RR.HH. o su correo en Microsoft).
+     * Sin empates, y solo si es un usuario activo de Nexus (por su DNI).
      */
     private List<Propuesta> planificar(List<String> nuevas) {
         var porArea = votosPorArea();
@@ -374,11 +365,8 @@ public class Areas {
             }
             Long areaId = area.get("id") == null ? null : ((Number) area.get("id")).longValue();
             Long gerente = area.get("gerente_id") == null ? null : ((Number) area.get("gerente_id")).longValue();
-            String documentoRrhh = ganador(votos.gerentesRrhh, 1);
-            Long deRrhh = usuarioPorDocumento(documentoRrhh);
-            Long propuesto = deRrhh != null ? deRrhh
-                    : (gerente == null && documentoRrhh == null ? usuarioPorCorreo(ganador(votos.jefesAd, 2)) : null);
-            Long gerenteNuevo = propuesto != null && !propuesto.equals(gerente) ? propuesto : null;
+            Long deRrhh = usuarioPorDocumento(ganador(votos.gerentesRrhh, 1));
+            Long gerenteNuevo = deRrhh != null && !deRrhh.equals(gerente) ? deRrhh : null;
             Long gerenteFinal = gerenteNuevo != null ? gerenteNuevo : gerente;
             Long jefeNuevo = null;
             if (area.get("jefe_id") == null) {
@@ -386,23 +374,22 @@ public class Areas {
                 jefeNuevo = jefe != null && !jefe.equals(gerenteFinal) ? jefe : null;
             }
             if (gerenteNuevo != null || jefeNuevo != null) {
-                propuestas.add(new Propuesta(areaId, (String) area.get("nombre"), gerente, gerenteNuevo, deRrhh != null, jefeNuevo));
+                propuestas.add(new Propuesta(areaId, (String) area.get("nombre"), gerente, gerenteNuevo, jefeNuevo));
             }
         }
 
         return propuestas;
     }
 
-    /** Por área (normalizada): de quién son gerente, supervisor y jefe en Microsoft sus usuarios activos */
+    /** Por área (normalizada): de quién son gerente y supervisor (según RR.HH.) sus usuarios activos */
     private Map<String, Votos> votosPorArea() {
         var porArea = new HashMap<String, Votos>();
         String expresion = areaDelUsuario();
-        bd.query("SELECT " + expresion + " AS area, p.gerente_documento, p.supervisor_documento, lower(u.jefe_ad_correo) AS jefe_ad "
+        bd.query("SELECT " + expresion + " AS area, p.gerente_documento, p.supervisor_documento "
                 + CON_PERSONA + " AND " + expresion + " IS NOT NULL", r -> {
             var votos = porArea.computeIfAbsent(OpcionesSolicitud.normalizar(r.getString("area")), a -> new Votos());
             sumar(votos.gerentesRrhh, r.getString("gerente_documento"));
             sumar(votos.supervisoresRrhh, r.getString("supervisor_documento"));
-            sumar(votos.jefesAd, r.getString("jefe_ad"));
         });
 
         return porArea;
@@ -446,11 +433,6 @@ public class Areas {
                 SELECT u.id FROM users u JOIN personas p ON p.id = u.persona_id
                  WHERE p.numero_documento = ? AND u.estado AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1
                 """, Long.class, documento));
-    }
-
-    private Long usuarioPorCorreo(String correo) {
-        return correo == null ? null : Filas.primeraONula(bd.queryForList(
-                "SELECT id FROM users WHERE lower(email) = ? AND estado AND deleted_at IS NULL ORDER BY id LIMIT 1", Long.class, correo));
     }
 
     // ── Validación ─────────────────────────────────────────────────────────────

@@ -362,6 +362,14 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     corregido: [
       {
+        desde: '2.8.19',
+        texto:
+          'Los gerentes y jefes de las áreas salen solo de RR.HH.: si RR.HH. no tiene gerente para un área, queda sin gerente. Ya no se propone al jefe de Microsoft, que no está al día.',
+        icono: 'lucideBuilding2',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+      },
+      {
         desde: '2.8.17',
         texto:
           'Si el gerente que RR.HH. tiene para un área aún no tiene usuario, "Actualizar áreas" ya no pone en su lugar al jefe de Microsoft: el área lo muestra en ámbar hasta que lo tenga. Y una solicitud para ti no se envía a otro gerente: te avisa que el tuyo aún no tiene usuario.',
