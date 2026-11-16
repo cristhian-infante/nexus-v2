@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEllipsis, lucidePencil, lucidePower } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -83,6 +84,7 @@ const API = '/api/organizacion/personas';
     HlmDialogImports,
     HlmDropdownMenuImports,
     FormsModule,
+    RouterLink,
     Paginacion,
     OrdenColumna,
     NgIcon,

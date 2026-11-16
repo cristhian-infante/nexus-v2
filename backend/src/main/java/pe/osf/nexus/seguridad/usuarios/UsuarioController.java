@@ -35,6 +35,7 @@ public class UsuarioController {
 
     private final Usuarios usuarios;
     private final UsuarioConsultas consultas;
+    private final pe.osf.nexus.organizacion.FichasDePersona fichas;
 
     public record Roles(List<Long> roles) {
     }
@@ -66,6 +67,13 @@ public class UsuarioController {
     @PreAuthorize("hasAnyAuthority('seguridad.usuarios.crear', 'seguridad.usuarios.editar')")
     public Opciones opciones() {
         return consultas.opciones(UsuarioActual.id());
+    }
+
+    /** La ficha del usuario (como Mi perfil): portada con su empresa, su trabajo y a quién reporta, con lo de hoy en RR.HH. */
+    @GetMapping("/{id}/ficha")
+    @PreAuthorize("hasAuthority('seguridad.usuarios.ver')")
+    public pe.osf.nexus.organizacion.FichasDePersona.Ficha ficha(@PathVariable long id) {
+        return fichas.porUsuario(id);
     }
 
     @GetMapping("/{id}")

@@ -20,6 +20,7 @@ import {
   lucideTriangleAlert,
   lucideUserCheck,
   lucideWrench,
+  lucideCalendarDays,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -28,6 +29,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ESTADOS, EstadoEquipo, ORDEN_ESTADOS } from '../../inventario/equipos/equipos.modelo';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { nombreApp } from '../../nucleo/marca';
 import { SesionService } from '../../nucleo/sesion.service';
 import { MiEquipo, MisEquipos } from './mis-equipos';
 
@@ -54,7 +56,12 @@ interface Resumen {
   estadisticas: {
     total: number;
     activos: number;
-    estados: { estado: EstadoEquipo; total: number; porcentaje: number; porTipo: { tipo: string; total: number }[] }[];
+    estados: {
+      estado: EstadoEquipo;
+      total: number;
+      porcentaje: number;
+      porTipo: { tipo: string; total: number }[];
+    }[];
   } | null;
   misEquipos: MiEquipo[];
   acciones: { crearTicket: boolean; crearSolicitud: boolean };
@@ -70,13 +77,27 @@ interface Resumen {
     tickets: TicketResumido[];
     solicitudes: SolicitudResumida[];
   };
-  soporte: { abiertos: number; sinAsignar: number; vencidos: number; misAsignados: number; creadosHoy: number; resueltosSemana: number; cola: TicketResumido[] } | null;
+  soporte: {
+    abiertos: number;
+    sinAsignar: number;
+    vencidos: number;
+    misAsignados: number;
+    creadosHoy: number;
+    resueltosSemana: number;
+    cola: TicketResumido[];
+  } | null;
   solicitudesTi: { porAtender: number; enAtencion: number } | null;
   licencias: {
     porVencer: number;
     vencidas: number;
     instalacionesSinLicencia: number;
-    proximas: { id: number; software: string; fechaVencimiento: string; diasParaVencer: number; vigencia: string }[];
+    proximas: {
+      id: number;
+      software: string;
+      fechaVencimiento: string;
+      diasParaVencer: number;
+      vigencia: string;
+    }[];
   } | null;
   /** Para TI (todos) o para el técnico (los suyos) */
   mantenimientos: {
@@ -84,7 +105,16 @@ interface Resumen {
     estaSemana: number;
     porFirmar: number;
     cerradosMes: number;
-    proximos: { id: number; programacionId: number; etiqueta: string; fecha: string; estado: string; tecnico: string | null; persona: string | null; atrasado: boolean }[];
+    proximos: {
+      id: number;
+      programacionId: number;
+      etiqueta: string;
+      fecha: string;
+      estado: string;
+      tecnico: string | null;
+      persona: string | null;
+      atrasado: boolean;
+    }[];
   } | null;
 }
 
@@ -121,6 +151,57 @@ interface Pendiente {
   urgente?: boolean;
 }
 
+/** "1 ticket vencido", "3 tickets vencidos" */
+function cantidad(n: number, singular: string, plural: string): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+/** "a, b y c" */
+function enumerar(partes: string[]): string {
+  return partes.length > 1
+    ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
+    : (partes[0] ?? '');
+}
+
+/**
+ * El mensaje bajo el saludo: si hay algo urgente lo dice (no promete "todo bajo control" con tickets vencidos); si no,
+ * invita a ver el resumen. En el panel de TI habla de los equipos de la empresa; en el del colaborador, de lo suyo.
+ */
+export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | null): string {
+  if (!r) {
+    return '';
+  }
+  if (r.global) {
+    const s = r.soporte;
+    const urgentes = [
+      s?.vencidos ? cantidad(s.vencidos, 'ticket vencido', 'tickets vencidos') : '',
+      s?.sinAsignar ? `${s.sinAsignar} sin asignar` : '',
+    ].filter(Boolean);
+    return urgentes.length
+      ? `Tienes ${enumerar(urgentes)}. Empieza por ahí; el resto del resumen está abajo.`
+      : 'Todo bajo control. Aquí tienes el resumen de los equipos, la mesa de ayuda y las solicitudes.';
+  }
+  const m = r.mios;
+  const pendientes = [
+    m.ticketsEsperandoRespuesta
+      ? cantidad(
+          m.ticketsEsperandoRespuesta,
+          'ticket esperando tu respuesta',
+          'tickets esperando tu respuesta',
+        )
+      : '',
+    m.solicitudesPorAprobar
+      ? cantidad(m.solicitudesPorAprobar, 'solicitud por aprobar', 'solicitudes por aprobar')
+      : '',
+    m.mantenimientosPorFirmar
+      ? cantidad(m.mantenimientosPorFirmar, 'mantenimiento por firmar', 'mantenimientos por firmar')
+      : '',
+  ].filter(Boolean);
+  return pendientes.length
+    ? `Tienes ${enumerar(pendientes)}. Aquí abajo está todo lo tuyo.`
+    : 'Todo al día. Aquí tienes tus equipos, tus tickets y tus solicitudes.';
+}
+
 /**
  * Dashboard (DashboardController + PanelResumen de v1): pendientes, mis equipos, mis tickets y
  * solicitudes, la mesa de ayuda para quien atiende, licencias por vencer y, con el permiso global,
@@ -128,7 +209,16 @@ interface Pendiente {
  */
 @Component({
   selector: 'nx-inicio',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, Paginacion, MisEquipos],
+  imports: [
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    NgIcon,
+    HlmButtonImports,
+    HlmInputImports,
+    Paginacion,
+    MisEquipos,
+  ],
   providers: [
     provideIcons({
       lucideArrowUpRight,
@@ -148,6 +238,7 @@ interface Pendiente {
       lucideTriangleAlert,
       lucideUserCheck,
       lucideWrench,
+      lucideCalendarDays,
     }),
   ],
   templateUrl: './inicio.html',
@@ -159,13 +250,23 @@ export class Inicio implements OnInit {
   protected readonly estados = ESTADOS;
 
   readonly resumen = signal<Resumen | null>(null);
+  /** El nombre del sistema (APP_NOMBRE): la marca de agua del saludo */
+  protected readonly app = nombreApp();
+  /** Bajo el saludo: lo urgente si lo hay; si no, "todo bajo control" */
+  readonly mensaje = computed(() => mensajeDelDia(this.resumen()));
   readonly estadoElegido = signal<EstadoEquipo | null>(null);
   readonly equiposDelEstado = new ListadoServidor<EquipoDeEstado>((buscar, pagina) =>
-    this.http.get<Pagina<EquipoDeEstado>>('/api/panel/equipos-por-estado', { estado: this.estadoElegido(), buscar, pagina }),
+    this.http.get<Pagina<EquipoDeEstado>>('/api/panel/equipos-por-estado', {
+      estado: this.estadoElegido(),
+      buscar,
+      pagina,
+    }),
   );
 
   /** Primer nombre para el saludo */
-  readonly primerNombre = computed(() => (this.sesion.usuario()?.nombre ?? '').trim().split(/\s+/)[0] ?? '');
+  readonly primerNombre = computed(
+    () => (this.sesion.usuario()?.nombre ?? '').trim().split(/\s+/)[0] ?? '',
+  );
 
   readonly saludo = (() => {
     const hora = new Date().getHours();
@@ -179,10 +280,14 @@ export class Inicio implements OnInit {
   readonly estadosOrdenados = computed(() => {
     const estados = this.resumen()?.estadisticas?.estados ?? [];
 
-    return ORDEN_ESTADOS.map((estado) => estados.find((s) => s.estado === estado)).filter((s) => !!s);
+    return ORDEN_ESTADOS.map((estado) => estados.find((s) => s.estado === estado)).filter(
+      (s) => !!s,
+    );
   });
 
-  readonly porTipoDelElegido = computed(() => this.estadosOrdenados().find((s) => s.estado === this.estadoElegido())?.porTipo ?? []);
+  readonly porTipoDelElegido = computed(
+    () => this.estadosOrdenados().find((s) => s.estado === this.estadoElegido())?.porTipo ?? [],
+  );
 
   readonly pendientes = computed<Pendiente[]>(() => {
     const r = this.resumen();
@@ -190,16 +295,77 @@ export class Inicio implements OnInit {
       return [];
     }
     const lista: Pendiente[] = [
-      { texto: 'Solicitudes por aprobar', total: r.mios.solicitudesPorAprobar, ruta: '/soporte/solicitudes', parametros: { vista: 'por_aprobar' }, icono: 'lucideClipboardList' },
-      { texto: 'Tickets esperando tu respuesta', total: r.mios.ticketsEsperandoRespuesta, ruta: '/soporte/tickets', parametros: { estado: 'esperando_usuario' }, icono: 'lucideMessageCircle' },
-      { texto: 'Tickets resueltos por confirmar', total: r.mios.ticketsPorConfirmar, ruta: '/soporte/tickets', parametros: { estado: 'resuelto' }, icono: 'lucideUserCheck' },
-      { texto: 'Tickets sin asignar', total: r.soporte?.sinAsignar ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'sin_asignar' }, icono: 'lucideInbox' },
-      { texto: 'Tickets vencidos', total: r.soporte?.vencidos ?? 0, ruta: '/soporte/tickets', parametros: { vista: 'vencidos' }, icono: 'lucideTriangleAlert', urgente: true },
-      { texto: 'Solicitudes por atender', total: r.solicitudesTi?.porAtender ?? 0, ruta: '/soporte/solicitudes', parametros: { vista: 'ti' }, icono: 'lucideHourglass' },
-      { texto: 'Informes de mantenimiento por firmar', total: r.mios.mantenimientosPorFirmar, ruta: '/inventario/mantenimientos/mios', icono: 'lucideWrench' },
-      { texto: 'Mantenimientos atrasados', total: r.mantenimientos?.atrasados ?? 0, ruta: this.rutaDeMantenimientos(r), icono: 'lucideWrench', urgente: true },
-      { texto: 'Licencias vencidas', total: r.licencias?.vencidas ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'vencida' }, icono: 'lucideCalendarX', urgente: true },
-      { texto: 'Licencias por vencer', total: r.licencias?.porVencer ?? 0, ruta: '/software/licencias', parametros: { vigencia: 'por_vencer' }, icono: 'lucideKeyRound' },
+      {
+        texto: 'Solicitudes por aprobar',
+        total: r.mios.solicitudesPorAprobar,
+        ruta: '/soporte/solicitudes',
+        parametros: { vista: 'por_aprobar' },
+        icono: 'lucideClipboardList',
+      },
+      {
+        texto: 'Tickets esperando tu respuesta',
+        total: r.mios.ticketsEsperandoRespuesta,
+        ruta: '/soporte/tickets',
+        parametros: { estado: 'esperando_usuario' },
+        icono: 'lucideMessageCircle',
+      },
+      {
+        texto: 'Tickets resueltos por confirmar',
+        total: r.mios.ticketsPorConfirmar,
+        ruta: '/soporte/tickets',
+        parametros: { estado: 'resuelto' },
+        icono: 'lucideUserCheck',
+      },
+      {
+        texto: 'Tickets sin asignar',
+        total: r.soporte?.sinAsignar ?? 0,
+        ruta: '/soporte/tickets',
+        parametros: { vista: 'sin_asignar' },
+        icono: 'lucideInbox',
+      },
+      {
+        texto: 'Tickets vencidos',
+        total: r.soporte?.vencidos ?? 0,
+        ruta: '/soporte/tickets',
+        parametros: { vista: 'vencidos' },
+        icono: 'lucideTriangleAlert',
+        urgente: true,
+      },
+      {
+        texto: 'Solicitudes por atender',
+        total: r.solicitudesTi?.porAtender ?? 0,
+        ruta: '/soporte/solicitudes',
+        parametros: { vista: 'ti' },
+        icono: 'lucideHourglass',
+      },
+      {
+        texto: 'Informes de mantenimiento por firmar',
+        total: r.mios.mantenimientosPorFirmar,
+        ruta: '/inventario/mantenimientos/mios',
+        icono: 'lucideWrench',
+      },
+      {
+        texto: 'Mantenimientos atrasados',
+        total: r.mantenimientos?.atrasados ?? 0,
+        ruta: this.rutaDeMantenimientos(r),
+        icono: 'lucideWrench',
+        urgente: true,
+      },
+      {
+        texto: 'Licencias vencidas',
+        total: r.licencias?.vencidas ?? 0,
+        ruta: '/software/licencias',
+        parametros: { vigencia: 'vencida' },
+        icono: 'lucideCalendarX',
+        urgente: true,
+      },
+      {
+        texto: 'Licencias por vencer',
+        total: r.licencias?.porVencer ?? 0,
+        ruta: '/software/licencias',
+        parametros: { vigencia: 'por_vencer' },
+        icono: 'lucideKeyRound',
+      },
     ];
 
     return lista.filter((p) => p.total > 0);
@@ -213,7 +379,13 @@ export class Inicio implements OnInit {
     }
     const cifras: CifraResumen[] = [];
     if (r.estadisticas) {
-      cifras.push({ titulo: 'Equipos', valor: r.estadisticas.total, detalle: `${r.estadisticas.activos} en uso o disponibles`, ruta: '/inventario/equipos', icono: 'lucideBox' });
+      cifras.push({
+        titulo: 'Equipos',
+        valor: r.estadisticas.total,
+        detalle: `${r.estadisticas.activos} en uso o disponibles`,
+        ruta: '/inventario/equipos',
+        icono: 'lucideBox',
+      });
     }
     if (r.soporte) {
       const s = r.soporte;
@@ -221,7 +393,8 @@ export class Inicio implements OnInit {
         titulo: 'Tickets abiertos',
         valor: s.abiertos,
         detalle: `${s.sinAsignar} sin asignar`,
-        aviso: s.vencidos > 0 ? `${s.vencidos} ${s.vencidos === 1 ? 'vencido' : 'vencidos'}` : undefined,
+        aviso:
+          s.vencidos > 0 ? `${s.vencidos} ${s.vencidos === 1 ? 'vencido' : 'vencidos'}` : undefined,
         ruta: '/soporte/tickets',
         parametros: { bandeja: 'activos' },
         icono: 'lucideHeadset',
@@ -233,7 +406,10 @@ export class Inicio implements OnInit {
         titulo: 'Mantenimientos',
         valor: m.estaSemana,
         detalle: 'en los próximos 7 días',
-        aviso: m.atrasados > 0 ? `${m.atrasados} ${m.atrasados === 1 ? 'atrasado' : 'atrasados'}` : undefined,
+        aviso:
+          m.atrasados > 0
+            ? `${m.atrasados} ${m.atrasados === 1 ? 'atrasado' : 'atrasados'}`
+            : undefined,
         ruta: this.rutaDeMantenimientos(r),
         icono: 'lucideWrench',
       });
@@ -244,7 +420,8 @@ export class Inicio implements OnInit {
         titulo: 'Licencias por vencer',
         valor: l.porVencer,
         detalle: 'en los próximos 30 días',
-        aviso: l.vencidas > 0 ? `${l.vencidas} ${l.vencidas === 1 ? 'vencida' : 'vencidas'}` : undefined,
+        aviso:
+          l.vencidas > 0 ? `${l.vencidas} ${l.vencidas === 1 ? 'vencida' : 'vencidas'}` : undefined,
         ruta: '/software/licencias',
         parametros: { vigencia: 'por_vencer' },
         icono: 'lucideKeyRound',
@@ -255,7 +432,9 @@ export class Inicio implements OnInit {
   });
 
   /** Las cifras de la mesa de ayuda, cada una con la bandeja de Tickets que abre */
-  cifrasSoporte(s: NonNullable<Resumen['soporte']>): { titulo: string; valor: number; bandeja: string; alerta: boolean }[] {
+  cifrasSoporte(
+    s: NonNullable<Resumen['soporte']>,
+  ): { titulo: string; valor: number; bandeja: string; alerta: boolean }[] {
     return [
       { titulo: 'Abiertos', valor: s.abiertos, bandeja: 'activos', alerta: false },
       { titulo: 'Asignados a mí', valor: s.misAsignados, bandeja: 'asignados', alerta: false },
@@ -267,7 +446,9 @@ export class Inicio implements OnInit {
   /** El técnico sin acceso al listado va a la programación de su mantenimiento más atrasado */
   rutaDeMantenimientos(r: Resumen): string {
     const primero = r.mantenimientos?.proximos[0];
-    return this.sesion.puede('inventario.mantenimientos.ver') || !primero ? '/inventario/mantenimientos' : `/inventario/mantenimientos/${primero.programacionId}`;
+    return this.sesion.puede('inventario.mantenimientos.ver') || !primero
+      ? '/inventario/mantenimientos'
+      : `/inventario/mantenimientos/${primero.programacionId}`;
   }
 
   async ngOnInit(): Promise<void> {

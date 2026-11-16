@@ -1,6 +1,5 @@
 package pe.osf.nexus.seguridad.web;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.notificaciones.ChatTeams;
+import pe.osf.nexus.organizacion.FichasDePersona;
+import pe.osf.nexus.organizacion.FichasDePersona.Ficha;
 import pe.osf.nexus.seguridad.servicio.ReconocedorDeUsuario;
 import pe.osf.nexus.seguridad.servicio.UsuarioAutenticado;
 
@@ -24,18 +25,16 @@ public class YoController {
     private final ReconocedorDeUsuario reconocedor;
     private final JdbcTemplate bd;
     private final ChatTeams chatTeams;
+    private final FichasDePersona fichas;
 
-    /** Los datos del perfil (Settings > Perfil de v1): solo lectura, vienen de Microsoft Entra y RR.HH. */
     /**
-     * @param areaAd          el área de RR.HH. (o, si no tiene, el departamento de Microsoft)
-     * @param jefeAd          el supervisor de RR.HH. (o, si no tiene, el jefe de Microsoft)
+     * El perfil (solo lectura): su ficha (la misma que se ve en Usuarios y Personas) y por dónde le llegan los avisos.
+     *
      * @param avisarCorreo    sus avisos le llegan también por correo
      * @param avisarTeams     sus avisos le llegan también por el chat de Teams
      * @param teamsDisponible Nexus tiene configurado el envío por Teams (si no, la opción no se ofrece)
      */
-    public record Perfil(String nombre, String correo, LocalDateTime ultimoIngreso, String areaAd, String jefeAd, String tipoDocumento,
-                         String numeroDocumento, String cargo, String empresa, String sede, String gerente, LocalDate fechaIngreso,
-                         String direccion, boolean avisarCorreo, boolean avisarTeams, boolean teamsDisponible) {
+    public record Perfil(Ficha ficha, LocalDateTime ultimoIngreso, boolean avisarCorreo, boolean avisarTeams, boolean teamsDisponible) {
     }
 
     /** Por dónde le llegan sus avisos además de la campana de Nexus (la campana y el push, siempre) */
@@ -50,20 +49,12 @@ public class YoController {
 
     @GetMapping("/perfil")
     public Perfil perfil(Authentication autenticacion) {
-        return bd.queryForObject("""
-                SELECT u.name, u.email, u.entra_ultimo_login_at, COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad),
-                       COALESCE(p.supervisor_nombre, u.jefe_ad_nombre), p.tipo_documento, p.numero_documento,
-                       c.nombre, em.razon_social, s.nombre, p.gerente_nombre, p.fecha_ingreso, p.direccion, u.avisar_correo, u.avisar_teams
-                  FROM users u
-                  LEFT JOIN personas p ON p.id = u.persona_id
-                  LEFT JOIN cargos c ON c.id = p.cargo_id
-                  LEFT JOIN empresas em ON em.id = p.empresa_id
-                  LEFT JOIN sedes s ON s.id = p.sede_id
-                 WHERE u.id = ?
-                """, (r, n) -> new Perfil(r.getString(1), r.getString(2), r.getTimestamp(3) == null ? null : r.getTimestamp(3).toLocalDateTime(),
-                r.getString(4), r.getString(5), r.getString(6), r.getString(7), r.getString(8), r.getString(9), r.getString(10), r.getString(11),
-                r.getObject(12, LocalDate.class), r.getString(13), r.getBoolean(14), r.getBoolean(15), chatTeams.configurado()),
-                UsuarioActual.de(autenticacion).id());
+        long usuarioId = UsuarioActual.de(autenticacion).id();
+        Ficha ficha = fichas.porUsuario(usuarioId);
+
+        return bd.queryForObject("SELECT entra_ultimo_login_at, avisar_correo, avisar_teams FROM users WHERE id = ?",
+                (r, n) -> new Perfil(ficha, r.getTimestamp(1) == null ? null : r.getTimestamp(1).toLocalDateTime(), r.getBoolean(2), r.getBoolean(3),
+                        chatTeams.configurado()), usuarioId);
     }
 
     /** Cada uno elige si sus avisos le llegan también por correo y/o por el chat de Teams */

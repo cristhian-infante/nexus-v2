@@ -75,7 +75,7 @@
           <span class="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold text-sidebar-accent-foreground ring-1 ring-sidebar-border">{{ iniciales() }}</span>
           <span class="min-w-0 leading-tight">
             <span class="block truncate text-sm font-medium">{{ sesion.usuario()?.nombre }}</span>
-            <span class="block truncate text-xs text-sidebar-foreground/60">{{ sesion.usuario()?.roles?.join(', ') || sesion.usuario()?.correo }}</span>
+            <span class="block truncate text-xs text-sidebar-foreground/60">{{ sesion.usuario()?.correo }}</span>
           </span>
         </a>
         <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" title="Cerrar sesión" (click)="salir()">
@@ -114,7 +114,7 @@
     }
 
     <header
-      class="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg transition-[border-color] supports-[backdrop-filter]:bg-background/70"
+      class="sticky top-0 z-30 border-b border-border/50 bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-lg transition-[border-color] supports-[backdrop-filter]:bg-background/30"
       [class]="desplazado() ? '' : 'max-md:border-transparent'"
     >
       <div class="flex h-14 items-center gap-2 px-3 md:gap-3 md:px-6">

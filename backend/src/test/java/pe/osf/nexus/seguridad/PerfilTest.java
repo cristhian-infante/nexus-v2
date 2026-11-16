@@ -21,10 +21,59 @@ class PerfilTest extends PruebaIntegracion {
         bd.update("UPDATE users SET persona_id = ?, area_ad = 'Sistemas' WHERE email = 'prueba1@osf.pe'", persona);
 
         mvc.perform(get("/api/yo/perfil").header("Authorization", token))
-                .andExpect(jsonPath("$.correo").value("prueba1@osf.pe"))
-                .andExpect(jsonPath("$.numeroDocumento").value("44556677"))
-                .andExpect(jsonPath("$.empresa").value("OCEANO SEAFOOD S.A."))
-                .andExpect(jsonPath("$.areaAd").value("Sistemas"));
+                .andExpect(jsonPath("$.ficha.correo").value("prueba1@osf.pe"))
+                .andExpect(jsonPath("$.ficha.numeroDocumento").value("44556677"))
+                .andExpect(jsonPath("$.ficha.empresa").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$.ficha.area").value("Sistemas"));
+    }
+
+    @Test
+    void elPerfilLlevaLoDeRrhhYSuGerenteSinDatosSensibles() throws Exception {
+        String token = usuarioCon();
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (nombres, apellidos, numero_documento, empresa_id, departamento, supervisor_documento, supervisor_nombre,
+                                      gerente_documento, gerente_nombre, fecha_ingreso, direccion)
+                VALUES ('CRISTHIAN GUILBERTO', 'INFANTE BURE', '70382140', ?, 'TI PAITA', '43684461', 'MUÑOZ ALEMAN JONATHAN SEGUNDO',
+                        '43662377', 'ZAVALAGA ZAVALAGA CARLA LUCIANA', '2024-11-18', 'AV. SIEMPRE VIVA 123')
+                RETURNING id
+                """, Long.class, empresa);
+        bd.update("UPDATE users SET persona_id = ?, jefe_ad_nombre = 'Luis Velásquez' WHERE email = 'prueba1@osf.pe'", persona);
+
+        mvc.perform(get("/api/yo/perfil").header("Authorization", token))
+                .andExpect(jsonPath("$.ficha.nombreCompleto").value("CRISTHIAN GUILBERTO INFANTE BURE"))
+                // El jefe de RR.HH. va antes que el de Microsoft
+                .andExpect(jsonPath("$.ficha.jefe").value("MUÑOZ ALEMAN JONATHAN SEGUNDO"))
+                .andExpect(jsonPath("$.ficha.gerente").value("ZAVALAGA ZAVALAGA CARLA LUCIANA"))
+                .andExpect(jsonPath("$.ficha.gerenteEnNexus").value(false))
+                // Sin usuario ni persona registrados, el jefe y el gerente no tienen correo
+                .andExpect(jsonPath("$.ficha.jefeCorreo").isEmpty())
+                .andExpect(jsonPath("$.ficha.gerenteCorreo").isEmpty())
+                .andExpect(jsonPath("$.ficha.fechaIngreso").value("2024-11-18"))
+                .andExpect(jsonPath("$.ficha.empresaLogo").value(org.hamcrest.Matchers.startsWith("/images/logos/")))
+                // La dirección no se muestra
+                .andExpect(jsonPath("$.ficha.direccion").doesNotExist());
+    }
+
+    @Test
+    void bajoElJefeYElGerenteVaSuCorreo() throws Exception {
+        String token = usuarioCon();
+        usuarioCon();
+        // El gerente tiene usuario (prueba2): va el correo de su usuario, no el de su persona
+        long gerente = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, correo) VALUES ('CARLA', 'ZAVALAGA', '43662377', 'carla.otro@osf.pe') RETURNING id",
+                Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", gerente);
+        // El jefe no tiene usuario: va el correo de su persona
+        bd.update("INSERT INTO personas (nombres, apellidos, numero_documento, correo) VALUES ('JONATHAN', 'MUÑOZ', '43684461', 'jmunoz@osf.pe')");
+        long persona = bd.queryForObject("""
+                INSERT INTO personas (nombres, apellidos, numero_documento, supervisor_documento, supervisor_nombre, gerente_documento, gerente_nombre)
+                VALUES ('ANA', 'RUIZ', '70382140', '43684461', 'MUÑOZ JONATHAN', '43662377', 'ZAVALAGA CARLA') RETURNING id
+                """, Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", persona);
+
+        mvc.perform(get("/api/yo/perfil").header("Authorization", token))
+                .andExpect(jsonPath("$.ficha.jefeCorreo").value("jmunoz@osf.pe"))
+                .andExpect(jsonPath("$.ficha.gerenteCorreo").value("prueba2@osf.pe"));
     }
 
     @Test

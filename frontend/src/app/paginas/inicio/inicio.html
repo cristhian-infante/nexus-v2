@@ -1,331 +1,400 @@
 @if (sinPermiso) {
-  <p class="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-    <ng-icon name="lucideTriangleAlert" class="shrink-0" />
-    No tienes permiso para entrar a esa pantalla.
-  </p>
+<p
+  class="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+  <ng-icon name="lucideTriangleAlert" class="shrink-0" />
+  No tienes permiso para entrar a esa pantalla.
+</p>
 }
 
-<div class="flex flex-col gap-8">
-  <!-- Saludo y acciones: sobre el fondo de la página, sin bloque (minimalista) -->
-  <header class="flex flex-col gap-5 pt-1 md:flex-row md:items-start md:justify-between md:pt-2">
-    <div class="min-w-0">
-      <p class="text-sm text-muted-foreground first-letter:uppercase">{{ hoy | date: "EEEE d 'de' MMMM" }} · {{ resumen()?.global ? 'Panel de control de TI' : 'Mi panel' }}</p>
-      <h1 class="mt-1.5 text-3xl font-semibold tracking-tight md:text-4xl">
-        {{ saludo }}, <span class="text-primary">{{ primerNombre() }}</span>
-      </h1>
-      <p class="mt-2 max-w-2xl text-base text-muted-foreground md:text-lg">
-        {{ resumen()?.global ? 'Esto es lo que pasa hoy con los equipos, la mesa de ayuda y tus pendientes.' : 'Esto es lo que tienes pendiente hoy.' }}
-      </p>
-      @if (resumen()?.mios?.proximoMantenimiento; as m) {
-        <a routerLink="/inventario/mantenimientos/mios" class="mt-3 inline-flex max-w-full items-start gap-2 rounded-2xl border bg-card px-3 py-1.5 text-sm shadow-xs transition hover:border-primary/40 sm:rounded-full">
-          <ng-icon name="lucideWrench" size="14" class="mt-0.5 shrink-0 text-primary" />
-          <span>Tu equipo <span class="font-semibold">{{ m.etiqueta }}</span> tiene mantenimiento el {{ m.fecha | date: "EEEE d 'de' MMMM" }}</span>
-        </a>
-      }
+<div class="relative isolate flex flex-col gap-8">
+  <!-- Saludo y acciones. Detrás: el banner de olas y encima el nombre del sistema (APP_NOMBRE) como marca de agua -->
+  <header class="relative isolate">
+    <div aria-hidden="true"
+      class="pointer-events-none absolute -inset-x-4 -top-24 -bottom-16 -z-10 overflow-hidden md:-inset-x-8">
+      <!-- El banner de la cabecera (public/images/fondos/banner.jpeg): se desvanece hacia abajo para fundirse con la
+           página; se recorta el borde inferior de la imagen, donde trae la marca "Contenido generado por IA" -->
+      <div class="absolute top-0 right-0 aspect-[1600/274] w-full min-w-[1100px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_78%,transparent)] dark:opacity-15">
+        <img src="/images/fondos/banner.jpeg" alt="" decoding="async" class="block w-full max-w-none" />
+      </div>
+      <!-- El nombre del sistema (APP_NOMBRE): marca de agua grande, encima del banner -->
+      <span
+        class="absolute top-[184px] right-[17%] -translate-y-1/2 text-[8.5rem] leading-none font-black tracking-tight text-blue-300/25 uppercase select-none max-lg:hidden xl:text-[10.5rem] dark:text-sky-400/10">{{
+        app }}</span>
     </div>
-    @if (resumen(); as r) {
-      <div class="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        @if (r.acciones.crearSolicitud) {
-          <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/nueva" class="h-10 rounded-full bg-card px-4 shadow-xs max-sm:gap-1.5 max-sm:px-2">
-            <ng-icon name="lucidePlus" />
-            Nueva solicitud
-          </a>
-        }
-        @if (r.acciones.crearTicket) {
-          <a hlmBtn routerLink="/soporte/tickets/nuevo" class="h-10 rounded-full px-4 shadow-sm max-sm:gap-1.5 max-sm:px-2" [class.col-span-2]="!r.acciones.crearSolicitud">
-            <ng-icon name="lucideHeadset" />
-            Reportar un problema
-          </a>
+
+    <div class="flex flex-col gap-5 pt-3 pb-4 md:flex-row md:items-start md:justify-between md:pt-5 md:pb-6">
+      <div class="min-w-0">
+        <p
+          class="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3.5 py-1.5 text-sm text-slate-600 ring-1 ring-sky-200/70 dark:bg-sky-950/60 dark:text-sky-200 dark:ring-sky-800/50">
+          <ng-icon name="lucideCalendarDays" size="13" class="text-primary" />
+          <span class="first-letter:uppercase">{{ hoy | date: "EEEE d 'de' MMMM" }}</span> · {{ resumen()?.global ?
+          'Panel de control de TI' : 'Mi panel' }}
+        </p>
+        <h1 class="mt-3 text-4xl font-bold tracking-tight md:text-5xl">
+          ¡{{ saludo }}, <span class="text-sky-600 dark:text-sky-400">{{ primerNombre() }}!</span>
+        </h1>
+        <span class="mt-3 block h-1 w-12 rounded-full bg-sky-500" aria-hidden="true"></span>
+        <p class="mt-3 max-w-2xl text-base text-muted-foreground md:text-lg">
+          {{ mensaje() }}
+        </p>
+        @if (resumen()?.mios?.proximoMantenimiento; as m) {
+        <a routerLink="/inventario/mantenimientos/mios"
+          class="mt-3 inline-flex max-w-full items-start gap-2 rounded-2xl border bg-card px-3 py-1.5 text-sm shadow-xs transition hover:border-primary/40 sm:rounded-full">
+          <ng-icon name="lucideWrench" size="14" class="mt-0.5 shrink-0 text-primary" />
+          <span>Tu equipo <span class="font-semibold">{{ m.etiqueta }}</span> tiene mantenimiento el {{ m.fecha | date:
+            "EEEE d 'de' MMMM" }}</span>
+        </a>
         }
       </div>
-    }
+      @if (resumen(); as r) {
+      <div class="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        @if (r.acciones.crearSolicitud) {
+        <a hlmBtn variant="outline" routerLink="/soporte/solicitudes/nueva"
+          class="h-10 rounded-full bg-card px-4 shadow-xs max-sm:gap-1.5 max-sm:px-2">
+          <ng-icon name="lucidePlus" />
+          Nueva solicitud
+        </a>
+        }
+        @if (r.acciones.crearTicket) {
+        <a hlmBtn routerLink="/soporte/tickets/nuevo"
+          class="h-10 rounded-full px-4 shadow-sm max-sm:gap-1.5 max-sm:px-2"
+          [class.col-span-2]="!r.acciones.crearSolicitud">
+          <ng-icon name="lucideHeadset" />
+          Reportar un problema
+        </a>
+        }
+      </div>
+      }
+    </div>
   </header>
 
   @if (resumen(); as r) {
-    <!-- Resumen (TI) a la izquierda y lo que requiere atención a la derecha, como lista compacta -->
-    @if (resumenTi().length > 0 || pendientes().length > 0) {
-      <div class="grid gap-5" [class.xl:grid-cols-[minmax(0,1fr)_22rem]]="resumenTi().length > 0 && pendientes().length > 0">
-        @if (resumenTi().length > 0) {
-          <section aria-labelledby="titulo-resumen" class="space-y-3">
-            <h2 id="titulo-resumen" class="text-lg font-semibold tracking-tight">Resumen</h2>
-            <div class="grid grid-cols-2 gap-3" [class.xl:grid-cols-4]="pendientes().length === 0">
-              @for (k of resumenTi(); track k.titulo) {
-                <a class="group rounded-2xl border bg-card p-4 transition hover:border-primary/40 sm:p-5" [routerLink]="k.ruta" [queryParams]="k.parametros">
-                  <span class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-medium">{{ k.titulo }}</span>
-                    <ng-icon [name]="k.icono" size="16" class="text-muted-foreground/60 transition group-hover:text-primary" />
-                  </span>
-                  <span class="mt-3 block text-3xl font-semibold tracking-tight tabular-nums">{{ k.valor | number }}</span>
-                  <span class="mt-1 block text-xs text-muted-foreground">
-                    {{ k.detalle }}
-                    @if (k.aviso) {
-                      · <span class="font-medium text-red-600 dark:text-red-400">{{ k.aviso }}</span>
-                    }
-                  </span>
-                </a>
-              }
-            </div>
-          </section>
-        }
-
-        @if (pendientes().length > 0) {
-          <section aria-labelledby="titulo-pendientes" class="space-y-3">
-            <h2 id="titulo-pendientes" class="text-lg font-semibold tracking-tight">Requiere tu atención</h2>
-            <ul class="divide-y rounded-2xl border bg-card px-4 sm:px-5">
-              @for (p of pendientes(); track p.texto) {
-                <li>
-                  <a class="group flex items-center gap-3 py-3" [routerLink]="p.ruta" [queryParams]="p.parametros">
-                    <span class="size-2 shrink-0 rounded-full" [class]="p.urgente ? 'bg-red-500' : 'bg-amber-400'"></span>
-                    <span class="min-w-0 flex-1 text-sm group-hover:text-primary">{{ p.texto }}</span>
-                    <span class="text-base font-semibold tabular-nums" [class.text-red-600]="p.urgente" [class.dark:text-red-400]="p.urgente">{{ p.total }}</span>
-                    <ng-icon name="lucideChevronRight" size="16" class="shrink-0 text-muted-foreground/40 transition group-hover:translate-x-0.5 group-hover:text-primary" />
-                  </a>
-                </li>
-              }
-            </ul>
-          </section>
+  <!-- Resumen (TI) a la izquierda y lo que requiere atención a la derecha, como lista compacta -->
+  @if (resumenTi().length > 0 || pendientes().length > 0) {
+  <div class="grid gap-5"
+    [class.xl:grid-cols-[minmax(0,1fr)_22rem]]="resumenTi().length > 0 && pendientes().length > 0">
+    @if (resumenTi().length > 0) {
+    <section aria-labelledby="titulo-resumen" class="space-y-3">
+      <h2 id="titulo-resumen" class="text-lg font-semibold tracking-tight">Resumen</h2>
+      <div class="grid grid-cols-2 gap-3" [class.xl:grid-cols-4]="pendientes().length === 0">
+        @for (k of resumenTi(); track k.titulo) {
+        <a class="group rounded-2xl border border-slate-200/70 bg-card p-4 shadow-sm shadow-sky-900/5 transition hover:border-primary/40 sm:p-5 dark:border-border" [routerLink]="k.ruta"
+          [queryParams]="k.parametros">
+          <span class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium">{{ k.titulo }}</span>
+            <ng-icon [name]="k.icono" size="18" class="text-sky-500 transition group-hover:text-primary" />
+          </span>
+          <span class="mt-3 block text-3xl font-semibold tracking-tight tabular-nums">{{ k.valor | number }}</span>
+          <span class="mt-1 block text-xs text-muted-foreground">
+            {{ k.detalle }}
+            @if (k.aviso) {
+            · <span class="font-medium text-red-600 dark:text-red-400">{{ k.aviso }}</span>
+            }
+          </span>
+        </a>
         }
       </div>
+    </section>
     }
 
-    <!-- Inventario: un solo gráfico de partes del total, con la leyenda como filtro -->
-    @if (r.estadisticas; as e) {
-      <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-equipos">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="titulo-equipos" class="text-lg font-semibold tracking-tight">Equipos por estado</h2>
-            <p class="text-sm text-muted-foreground">{{ e.total | number }} equipos · {{ e.activos | number }} en uso o disponibles. Elige un estado para ver sus equipos.</p>
-          </div>
-          <a routerLink="/inventario/equipos" class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver equipos <ng-icon name="lucideArrowRight" size="14" /></a>
-        </div>
-
-        @if (e.total > 0) {
-          <div class="mt-5 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" role="img" [attr.aria-label]="'Distribución de ' + e.total + ' equipos por estado'">
-            @for (s of estadosOrdenados(); track s.estado) {
-              @if (s.total > 0) {
-                <button
-                  type="button"
-                  class="h-full min-w-1 transition-opacity first:rounded-l-full last:rounded-r-full"
-                  [class]="estados[s.estado].barra"
-                  [class.opacity-30]="estadoElegido() && estadoElegido() !== s.estado"
-                  [style.flex-grow]="s.total"
-                  [title]="estados[s.estado].nombre + ': ' + s.total + ' (' + s.porcentaje + ' %)'"
-                  [attr.aria-label]="estados[s.estado].nombre + ': ' + s.total"
-                  (click)="verEstado(s.estado)"
-                ></button>
-              }
-            }
-          </div>
+    @if (pendientes().length > 0) {
+    <section aria-labelledby="titulo-pendientes" class="space-y-3">
+      <h2 id="titulo-pendientes" class="text-lg font-semibold tracking-tight">Requiere tu atención</h2>
+      <ul class="divide-y rounded-2xl border border-slate-200/70 bg-card px-4 shadow-sm shadow-sky-900/5 sm:px-5 dark:border-border">
+        @for (p of pendientes(); track p.texto) {
+        <li>
+          <a class="group flex items-center gap-3 py-3" [routerLink]="p.ruta" [queryParams]="p.parametros">
+            <span class="size-2 shrink-0 rounded-full" [class]="p.urgente ? 'bg-red-500' : 'bg-amber-400'"></span>
+            <span class="min-w-0 flex-1 text-sm group-hover:text-primary">{{ p.texto }}</span>
+            <span class="text-base font-semibold tabular-nums" [class.text-red-600]="p.urgente"
+              [class.dark:text-red-400]="p.urgente">{{ p.total }}</span>
+            <ng-icon name="lucideChevronRight" size="16"
+              class="shrink-0 text-muted-foreground/40 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+          </a>
+        </li>
         }
+      </ul>
+    </section>
+    }
+  </div>
+  }
 
-        <div class="mt-4 grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-7">
-          @for (s of estadosOrdenados(); track s.estado) {
-            <button
-              type="button"
-              class="rounded-xl px-3 py-2 text-left transition hover:bg-muted/60"
-              [class.bg-muted]="estadoElegido() === s.estado"
-              [attr.aria-pressed]="estadoElegido() === s.estado"
-              (click)="verEstado(s.estado)"
-            >
-              <span class="flex items-center gap-2 text-xs text-muted-foreground">
-                <span class="size-2 shrink-0 rounded-full" [class]="estados[s.estado].barra"></span>
-                {{ estados[s.estado].nombre }}
-              </span>
-              <span class="mt-0.5 block text-xl font-semibold tabular-nums">{{ s.total | number }} <span class="text-xs font-normal text-muted-foreground">{{ s.porcentaje }} %</span></span>
-            </button>
-          }
-        </div>
+  <!-- Inventario: un solo gráfico de partes del total, con la leyenda como filtro -->
+  @if (r.estadisticas; as e) {
+  <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-equipos">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="titulo-equipos" class="text-lg font-semibold tracking-tight">Equipos por estado</h2>
+        <p class="text-sm text-muted-foreground">{{ e.total | number }} equipos · {{ e.activos | number }} en uso o
+          disponibles. Elige un estado para ver sus equipos.</p>
+      </div>
+      <a routerLink="/inventario/equipos"
+        class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+        equipos <ng-icon name="lucideArrowRight" size="14" /></a>
+    </div>
 
-        @if (estadoElegido(); as estado) {
-          <div class="mt-5 space-y-3 border-t pt-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="flex items-center gap-2 font-semibold">
-                <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[estado].clase">{{ estados[estado].nombre }}</span>
-                {{ equiposDelEstado.total() }} equipos
-              </h3>
-              <input hlmInput class="w-full max-w-xs" placeholder="Buscar etiqueta, serie, modelo o persona..." [value]="equiposDelEstado.busqueda()" (input)="equiposDelEstado.buscar($any($event.target).value)" />
-            </div>
-            @if (porTipoDelElegido().length > 0) {
-              <div class="flex flex-wrap gap-2 text-xs">
-                @for (pt of porTipoDelElegido(); track pt.tipo) {
-                  <span class="rounded-full border px-2.5 py-0.5">{{ pt.tipo }} <strong class="tabular-nums">{{ pt.total }}</strong></span>
-                }
-              </div>
-            }
-            <ul class="divide-y text-sm">
-              @for (eq of equiposDelEstado.filas(); track eq.id) {
-                <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', eq.etiqueta]">{{ eq.etiqueta }}</a>
-                  <span class="text-muted-foreground">{{ eq.fabricante }} {{ eq.modelo }}{{ eq.tipo ? ' · ' + eq.tipo : '' }}</span>
-                  <span class="text-muted-foreground">{{ eq.usuario ?? eq.sede ?? '' }}</span>
-                </li>
-              } @empty {
-                <li class="py-6 text-center text-muted-foreground">No hay equipos.</li>
-              }
-            </ul>
-            <nx-paginacion [pagina]="equiposDelEstado.pagina()" [ultimaPagina]="equiposDelEstado.ultimaPagina()" [total]="equiposDelEstado.total()" (cambiar)="equiposDelEstado.irA($event)" />
-          </div>
+    @if (e.total > 0) {
+    <div class="mt-5 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" role="img"
+      [attr.aria-label]="'Distribución de ' + e.total + ' equipos por estado'">
+      @for (s of estadosOrdenados(); track s.estado) {
+      @if (s.total > 0) {
+      <button type="button" class="h-full min-w-1 transition-opacity first:rounded-l-full last:rounded-r-full"
+        [class]="estados[s.estado].barra" [class.opacity-30]="estadoElegido() && estadoElegido() !== s.estado"
+        [style.flex-grow]="s.total" [title]="estados[s.estado].nombre + ': ' + s.total + ' (' + s.porcentaje + ' %)'"
+        [attr.aria-label]="estados[s.estado].nombre + ': ' + s.total" (click)="verEstado(s.estado)"></button>
+      }
+      }
+    </div>
+    }
+
+    <div class="mt-4 grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-7">
+      @for (s of estadosOrdenados(); track s.estado) {
+      <button type="button" class="rounded-xl px-3 py-2 text-left transition hover:bg-muted/60"
+        [class.bg-muted]="estadoElegido() === s.estado" [attr.aria-pressed]="estadoElegido() === s.estado"
+        (click)="verEstado(s.estado)">
+        <span class="flex items-center gap-2 text-xs text-muted-foreground">
+          <span class="size-2 shrink-0 rounded-full" [class]="estados[s.estado].barra"></span>
+          {{ estados[s.estado].nombre }}
+        </span>
+        <span class="mt-0.5 block text-xl font-semibold tabular-nums">{{ s.total | number }} <span
+            class="text-xs font-normal text-muted-foreground">{{ s.porcentaje }} %</span></span>
+      </button>
+      }
+    </div>
+
+    @if (estadoElegido(); as estado) {
+    <div class="mt-5 space-y-3 border-t pt-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="flex items-center gap-2 font-semibold">
+          <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[estado].clase">{{
+            estados[estado].nombre }}</span>
+          {{ equiposDelEstado.total() }} equipos
+        </h3>
+        <input hlmInput class="w-full max-w-xs" placeholder="Buscar etiqueta, serie, modelo o persona..."
+          [value]="equiposDelEstado.busqueda()" (input)="equiposDelEstado.buscar($any($event.target).value)" />
+      </div>
+      @if (porTipoDelElegido().length > 0) {
+      <div class="flex flex-wrap gap-2 text-xs">
+        @for (pt of porTipoDelElegido(); track pt.tipo) {
+        <span class="rounded-full border px-2.5 py-0.5">{{ pt.tipo }} <strong class="tabular-nums">{{ pt.total
+            }}</strong></span>
         }
-      </section>
+      </div>
+      }
+      <ul class="divide-y text-sm">
+        @for (eq of equiposDelEstado.filas(); track eq.id) {
+        <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <a class="font-mono font-semibold hover:text-primary hover:underline"
+            [routerLink]="['/inventario/equipos', eq.etiqueta]">{{ eq.etiqueta }}</a>
+          <span class="text-muted-foreground">{{ eq.fabricante }} {{ eq.modelo }}{{ eq.tipo ? ' · ' + eq.tipo : ''
+            }}</span>
+          <span class="text-muted-foreground">{{ eq.usuario ?? eq.sede ?? '' }}</span>
+        </li>
+        } @empty {
+        <li class="py-6 text-center text-muted-foreground">No hay equipos.</li>
+        }
+      </ul>
+      <nx-paginacion [pagina]="equiposDelEstado.pagina()" [ultimaPagina]="equiposDelEstado.ultimaPagina()"
+        [total]="equiposDelEstado.total()" (cambiar)="equiposDelEstado.irA($event)" />
+    </div>
     }
+  </section>
+  }
 
-    <!-- Mesa de ayuda: las cifras en una fila (cada una abre Tickets con su bandeja) y la cola de quien atiende -->
-    @if (r.soporte; as s) {
-      <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-soporte">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="titulo-soporte" class="text-lg font-semibold tracking-tight">Mesa de ayuda</h2>
-            <p class="text-sm text-muted-foreground">{{ s.creadosHoy }} {{ s.creadosHoy === 1 ? 'ticket creado' : 'tickets creados' }} hoy · {{ s.resueltosSemana }} {{ s.resueltosSemana === 1 ? 'resuelto' : 'resueltos' }} en los últimos 7 días</p>
-          </div>
-          <a routerLink="/soporte/tickets" class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver tickets <ng-icon name="lucideArrowRight" size="14" /></a>
-        </div>
-        <div class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-          @for (c of cifrasSoporte(s); track c.bandeja) {
-            <a routerLink="/soporte/tickets" [queryParams]="{ bandeja: c.bandeja }" class="bg-card px-4 py-3 transition hover:bg-muted/50">
-              <span class="block text-xs text-muted-foreground">{{ c.titulo }}</span>
-              <span class="mt-0.5 block text-2xl font-semibold tabular-nums" [class.text-red-600]="c.alerta" [class.dark:text-red-400]="c.alerta">{{ c.valor }}</span>
-            </a>
-          }
-        </div>
-        <h3 class="mt-6 text-sm font-semibold">Mi cola</h3>
-        <ul class="mt-1 divide-y text-sm">
-          @for (t of s.cola; track t.id) {
-            <li>
-              <a class="flex items-center justify-between gap-3 py-3 hover:text-primary" [routerLink]="['/soporte/tickets', t.id]">
-                <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ t.codigo }}</span><span class="block truncate font-medium">{{ t.titulo }}</span></span>
-                <span class="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                  <span>{{ t.prioridadEtiqueta }}</span>
-                  <span class="hidden items-center gap-1 sm:flex"><ng-icon name="lucideClock" size="12" />{{ t.venceResolucionAt ? (t.venceResolucionAt | date: 'dd/MM HH:mm') : 'sin plazo' }}</span>
-                </span>
-              </a>
-            </li>
-          } @empty {
-            <li class="py-6 text-center text-muted-foreground">No tienes tickets asignados.</li>
-          }
-        </ul>
-      </section>
-    }
+  <!-- Mesa de ayuda: las cifras en una fila (cada una abre Tickets con su bandeja) y la cola de quien atiende -->
+  @if (r.soporte; as s) {
+  <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-soporte">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="titulo-soporte" class="text-lg font-semibold tracking-tight">Mesa de ayuda</h2>
+        <p class="text-sm text-muted-foreground">{{ s.creadosHoy }} {{ s.creadosHoy === 1 ? 'ticket creado' : 'tickets
+          creados' }} hoy · {{ s.resueltosSemana }} {{ s.resueltosSemana === 1 ? 'resuelto' : 'resueltos' }} en los
+          últimos 7 días</p>
+      </div>
+      <a routerLink="/soporte/tickets"
+        class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+        tickets <ng-icon name="lucideArrowRight" size="14" /></a>
+    </div>
+    <div class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+      @for (c of cifrasSoporte(s); track c.bandeja) {
+      <a routerLink="/soporte/tickets" [queryParams]="{ bandeja: c.bandeja }"
+        class="bg-card px-4 py-3 transition hover:bg-muted/50">
+        <span class="block text-xs text-muted-foreground">{{ c.titulo }}</span>
+        <span class="mt-0.5 block text-2xl font-semibold tabular-nums" [class.text-red-600]="c.alerta"
+          [class.dark:text-red-400]="c.alerta">{{ c.valor }}</span>
+      </a>
+      }
+    </div>
+    <h3 class="mt-6 text-sm font-semibold">Mi cola</h3>
+    <ul class="mt-1 divide-y text-sm">
+      @for (t of s.cola; track t.id) {
+      <li>
+        <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
+          [routerLink]="['/soporte/tickets', t.id]">
+          <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ t.codigo }}</span><span
+              class="block truncate font-medium">{{ t.titulo }}</span></span>
+          <span class="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+            <span>{{ t.prioridadEtiqueta }}</span>
+            <span class="hidden items-center gap-1 sm:flex"><ng-icon name="lucideClock" size="12" />{{
+              t.venceResolucionAt ? (t.venceResolucionAt | date: 'dd/MM HH:mm') : 'sin plazo' }}</span>
+          </span>
+        </a>
+      </li>
+      } @empty {
+      <li class="py-6 text-center text-muted-foreground">No tienes tickets asignados.</li>
+      }
+    </ul>
+  </section>
+  }
 
-    <div class="grid gap-5 lg:grid-cols-2">
-      <!-- Mis equipos: una vitrina por equipo -->
-      <nx-mis-equipos class="lg:col-span-2" [equipos]="r.misEquipos" />
+  <div class="grid gap-5 lg:grid-cols-2">
+    <!-- Mis equipos: una vitrina por equipo -->
+    <nx-mis-equipos class="lg:col-span-2" [equipos]="r.misEquipos" />
 
-      <!-- Mis tickets y solicitudes -->
-      <section class="grid gap-x-10 rounded-2xl border bg-card p-5 md:p-6 lg:col-span-2 lg:grid-cols-2" aria-labelledby="titulo-mis-tickets">
-        <div>
+    <!-- Mis tickets y solicitudes -->
+    <section class="grid gap-x-10 rounded-2xl border bg-card p-5 md:p-6 lg:col-span-2 lg:grid-cols-2"
+      aria-labelledby="titulo-mis-tickets">
+      <div>
         <div class="flex items-end justify-between gap-3">
           <div>
             <h2 id="titulo-mis-tickets" class="text-lg font-semibold tracking-tight">Mis tickets</h2>
-            <p class="text-sm text-muted-foreground">{{ r.mios.ticketsActivos === 1 ? '1 activo' : r.mios.ticketsActivos + ' activos' }}</p>
+            <p class="text-sm text-muted-foreground">{{ r.mios.ticketsActivos === 1 ? '1 activo' : r.mios.ticketsActivos
+              + ' activos' }}</p>
           </div>
-          <a routerLink="/soporte/tickets" class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver todos <ng-icon name="lucideArrowRight" size="14" /></a>
+          <a routerLink="/soporte/tickets"
+            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+            todos <ng-icon name="lucideArrowRight" size="14" /></a>
         </div>
         <ul class="mt-3 divide-y text-sm">
           @for (t of r.mios.tickets; track t.id) {
-            <li>
-              <a class="flex items-center justify-between gap-3 py-3 hover:text-primary" [routerLink]="['/soporte/tickets', t.id]">
-                <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ t.codigo }}</span><span class="block truncate font-medium">{{ t.titulo }}</span></span>
-                <span class="shrink-0 text-xs text-muted-foreground">{{ t.estadoEtiqueta }}</span>
-              </a>
-            </li>
+          <li>
+            <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
+              [routerLink]="['/soporte/tickets', t.id]">
+              <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ t.codigo
+                  }}</span><span class="block truncate font-medium">{{ t.titulo }}</span></span>
+              <span class="shrink-0 text-xs text-muted-foreground">{{ t.estadoEtiqueta }}</span>
+            </a>
+          </li>
           } @empty {
-            <li class="py-5 text-center text-muted-foreground">Sin tickets activos.</li>
+          <li class="py-5 text-center text-muted-foreground">Sin tickets activos.</li>
           }
         </ul>
-        </div>
-        <div>
+      </div>
+      <div>
         <div class="mt-5 flex items-end justify-between gap-3 border-t pt-5 lg:mt-0 lg:border-t-0 lg:pt-0">
           <div>
             <h2 class="text-lg font-semibold tracking-tight">Mis solicitudes</h2>
-            <p class="text-sm text-muted-foreground">{{ r.mios.solicitudesEnCurso === 1 ? '1 en curso' : r.mios.solicitudesEnCurso + ' en curso' }}</p>
+            <p class="text-sm text-muted-foreground">{{ r.mios.solicitudesEnCurso === 1 ? '1 en curso' :
+              r.mios.solicitudesEnCurso + ' en curso' }}</p>
           </div>
-          <a routerLink="/soporte/solicitudes" class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver todas <ng-icon name="lucideArrowRight" size="14" /></a>
+          <a routerLink="/soporte/solicitudes"
+            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+            todas <ng-icon name="lucideArrowRight" size="14" /></a>
         </div>
         <ul class="mt-3 divide-y text-sm">
           @for (s of r.mios.solicitudes; track s.id) {
-            <li>
-              <a class="flex items-center justify-between gap-3 py-3 hover:text-primary" [routerLink]="['/soporte/solicitudes', s.id]">
-                <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ s.codigo }}</span><span class="block truncate font-medium">{{ s.persona }}</span></span>
-                <span class="shrink-0 text-xs text-muted-foreground">{{ s.estadoEtiqueta }}</span>
-              </a>
-            </li>
+          <li>
+            <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
+              [routerLink]="['/soporte/solicitudes', s.id]">
+              <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ s.codigo
+                  }}</span><span class="block truncate font-medium">{{ s.persona }}</span></span>
+              <span class="shrink-0 text-xs text-muted-foreground">{{ s.estadoEtiqueta }}</span>
+            </a>
+          </li>
           } @empty {
-            <li class="py-5 text-center text-muted-foreground">Sin solicitudes.</li>
+          <li class="py-5 text-center text-muted-foreground">Sin solicitudes.</li>
           }
         </ul>
+      </div>
+    </section>
+
+    <!-- Mantenimientos (TI: todos; técnico: los suyos) -->
+    @if (r.mantenimientos; as mt) {
+    <section class="rounded-2xl border bg-card p-5 md:p-6" [class.lg:col-span-2]="!r.licencias"
+      aria-labelledby="titulo-mantenimientos">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 id="titulo-mantenimientos" class="text-lg font-semibold tracking-tight">Mantenimientos</h2>
+          <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-red-500"></span>{{
+              mt.atrasados }} atrasados</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-amber-500"></span>{{
+              mt.estaSemana }} en 7 días</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-sky-500"></span>{{
+              mt.porFirmar }} por firmar</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500"></span>{{
+              mt.cerradosMes }} cerrados este mes</span>
+          </p>
         </div>
-      </section>
+        <a [routerLink]="rutaDeMantenimientos(r)"
+          class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+          todos <ng-icon name="lucideArrowRight" size="14" /></a>
+      </div>
+      <ul class="mt-3 divide-y text-sm">
+        @for (m of mt.proximos; track m.id) {
+        <li>
+          <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
+            [routerLink]="['/inventario/mantenimientos/informes', m.id]">
+            <span class="min-w-0">
+              <span class="block font-mono font-semibold">{{ m.etiqueta }}</span>
+              <span class="block truncate text-xs text-muted-foreground">{{ m.persona ?? 'Sin usuario' }}{{ m.tecnico ?
+                ' · ' + m.tecnico : '' }}{{ m.estado === 'RECHAZADO' ? ' · rechazado' : '' }}</span>
+            </span>
+            <span class="shrink-0 text-xs font-medium"
+              [class]="m.atrasado ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'">
+              {{ m.fecha | date: 'dd/MM/yyyy' }}{{ m.atrasado ? ' · atrasado' : '' }}
+            </span>
+          </a>
+        </li>
+        } @empty {
+        <li class="py-5 text-center text-muted-foreground">No hay mantenimientos por hacer.</li>
+        }
+      </ul>
+    </section>
+    }
 
-      <!-- Mantenimientos (TI: todos; técnico: los suyos) -->
-      @if (r.mantenimientos; as mt) {
-        <section class="rounded-2xl border bg-card p-5 md:p-6" [class.lg:col-span-2]="!r.licencias" aria-labelledby="titulo-mantenimientos">
-          <div class="flex items-end justify-between gap-3">
-            <div>
-              <h2 id="titulo-mantenimientos" class="text-lg font-semibold tracking-tight">Mantenimientos</h2>
-              <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-red-500"></span>{{ mt.atrasados }} atrasados</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-amber-500"></span>{{ mt.estaSemana }} en 7 días</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-sky-500"></span>{{ mt.porFirmar }} por firmar</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500"></span>{{ mt.cerradosMes }} cerrados este mes</span>
-              </p>
-            </div>
-            <a [routerLink]="rutaDeMantenimientos(r)" class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver todos <ng-icon name="lucideArrowRight" size="14" /></a>
-          </div>
-          <ul class="mt-3 divide-y text-sm">
-            @for (m of mt.proximos; track m.id) {
-              <li>
-                <a class="flex items-center justify-between gap-3 py-3 hover:text-primary" [routerLink]="['/inventario/mantenimientos/informes', m.id]">
-                  <span class="min-w-0">
-                    <span class="block font-mono font-semibold">{{ m.etiqueta }}</span>
-                    <span class="block truncate text-xs text-muted-foreground">{{ m.persona ?? 'Sin usuario' }}{{ m.tecnico ? ' · ' + m.tecnico : '' }}{{ m.estado === 'RECHAZADO' ? ' · rechazado' : '' }}</span>
-                  </span>
-                  <span class="shrink-0 text-xs font-medium" [class]="m.atrasado ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'">
-                    {{ m.fecha | date: 'dd/MM/yyyy' }}{{ m.atrasado ? ' · atrasado' : '' }}
-                  </span>
-                </a>
-              </li>
-            } @empty {
-              <li class="py-5 text-center text-muted-foreground">No hay mantenimientos por hacer.</li>
-            }
-          </ul>
-        </section>
-      }
-
-      <!-- Licencias -->
-      @if (r.licencias; as l) {
-        <section class="rounded-2xl border bg-card p-5 md:p-6" [class.lg:col-span-2]="!r.mantenimientos" aria-labelledby="titulo-licencias">
-          <div class="flex items-end justify-between gap-3">
-            <div>
-              <h2 id="titulo-licencias" class="text-lg font-semibold tracking-tight">Licencias</h2>
-              <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-amber-500"></span>{{ l.porVencer }} por vencer</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-red-500"></span>{{ l.vencidas }} vencidas</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-slate-400"></span>{{ l.instalacionesSinLicencia }} sin licencia</span>
-              </p>
-            </div>
-            <a routerLink="/software/licencias" class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver todas <ng-icon name="lucideArrowRight" size="14" /></a>
-          </div>
-          <ul class="mt-3 divide-y text-sm">
-            @for (p of l.proximas; track p.id) {
-              <li class="flex items-center justify-between gap-3 py-3">
-                <span class="min-w-0 truncate font-medium">{{ p.software }}</span>
-                <span class="shrink-0 text-xs font-medium" [class]="p.vigencia === 'vencida' ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'">
-                  {{ p.diasParaVencer < 0 ? 'venció hace ' + -p.diasParaVencer + ' d' : 'vence en ' + p.diasParaVencer + ' d' }}
-                </span>
-              </li>
-            } @empty {
-              <li class="py-5 text-center text-muted-foreground">Ninguna vence en los próximos 30 días.</li>
-            }
-          </ul>
-        </section>
-      }
-    </div>
+    <!-- Licencias -->
+    @if (r.licencias; as l) {
+    <section class="rounded-2xl border bg-card p-5 md:p-6" [class.lg:col-span-2]="!r.mantenimientos"
+      aria-labelledby="titulo-licencias">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 id="titulo-licencias" class="text-lg font-semibold tracking-tight">Licencias</h2>
+          <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-amber-500"></span>{{
+              l.porVencer }} por vencer</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-red-500"></span>{{
+              l.vencidas }} vencidas</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-slate-400"></span>{{
+              l.instalacionesSinLicencia }} sin licencia</span>
+          </p>
+        </div>
+        <a routerLink="/software/licencias"
+          class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">Ver
+          todas <ng-icon name="lucideArrowRight" size="14" /></a>
+      </div>
+      <ul class="mt-3 divide-y text-sm">
+        @for (p of l.proximas; track p.id) {
+        <li class="flex items-center justify-between gap-3 py-3">
+          <span class="min-w-0 truncate font-medium">{{ p.software }}</span>
+          <span class="shrink-0 text-xs font-medium"
+            [class]="p.vigencia === 'vencida' ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'">
+            {{ p.diasParaVencer < 0 ? 'venció hace ' + -p.diasParaVencer + ' d' : 'vence en ' + p.diasParaVencer + ' d'
+              }} </span>
+        </li>
+        } @empty {
+        <li class="py-5 text-center text-muted-foreground">Ninguna vence en los próximos 30 días.</li>
+        }
+      </ul>
+    </section>
+    }
+  </div>
   } @else {
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      @for (i of [1, 2, 3, 4]; track i) {
-        <div class="h-28 animate-pulse rounded-2xl bg-muted"></div>
-      }
-    </div>
-    <div class="h-56 animate-pulse rounded-2xl bg-muted"></div>
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+    <div class="h-28 animate-pulse rounded-2xl bg-muted"></div>
+    }
+  </div>
+  <div class="h-56 animate-pulse rounded-2xl bg-muted"></div>
   }
 </div>

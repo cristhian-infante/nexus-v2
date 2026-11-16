@@ -38,7 +38,7 @@
         @for (fila of listado.filas(); track fila.id) {
           <tr hlmTr [class.opacity-70]="!fila.estado">
             <td hlmTd>
-              <p class="font-medium">{{ fila.nombre }}</p>
+              <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/personas', fila.id]">{{ fila.nombre }}</a>
               <p class="text-xs text-muted-foreground">{{ fila.numeroDocumento ? (fila.tipoDocumento ?? 'DNI') + ' ' + fila.numeroDocumento : 'Sin documento' }}{{ fila.correo ? ' · ' + fila.correo : '' }}</p>
             </td>
             <td hlmTd>

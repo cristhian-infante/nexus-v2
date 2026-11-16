@@ -48,6 +48,14 @@ class PersonaEditarTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.datos[0].empresa").value("OCEANO SEAFOOD S.A."))
                 .andExpect(jsonPath("$.datos[0].sede").value("Planta Paita"));
 
+        // Su ficha (como Mi perfil) se ve con solo poder ver personas; sin usuario de Nexus
+        mvc.perform(get(API + "/" + ana + "/ficha").header("Authorization", usuarioCon("organizacion.personas.ver")))
+                .andExpect(jsonPath("$.nombre").value("Ana Ruiz Paz"))
+                .andExpect(jsonPath("$.empresa").value("OCEANO SEAFOOD S.A."))
+                .andExpect(jsonPath("$.area").value("ADMINISTRACION"))
+                .andExpect(jsonPath("$.usuarioId").isEmpty());
+        mvc.perform(get(API + "/999999/ficha").header("Authorization", ti)).andExpect(status().isNotFound());
+
         // Sin el permiso de editar, no
         mvc.perform(put(API + "/" + ana).header("Authorization", usuarioCon("organizacion.personas.ver")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nombres\":\"Ana\"}")).andExpect(status().isForbidden());

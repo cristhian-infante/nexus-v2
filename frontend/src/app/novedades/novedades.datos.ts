@@ -114,6 +114,48 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.9',
+    fecha: '2026-11-16',
+    titulo: 'Un dashboard y un perfil nuevos',
+    resumen:
+      'El dashboard estrena diseño y te dice qué atender primero; tu perfil, el de cada usuario y el de cada persona muestran la misma ficha con los datos al día de RR.HH.',
+    nuevo: [
+      {
+        desde: '2.9.0',
+        texto:
+          'En Personas, el nombre abre su ficha: su empresa, su trabajo, a quién reporta (con el correo de su jefe y de su gerente) y su usuario, si tiene.',
+        icono: 'lucideBadgeCheck',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/personas',
+      },
+    ],
+    mejorado: [
+      {
+        desde: '2.9.0',
+        texto:
+          'Nuevo diseño del dashboard: un saludo más grande con la fecha, un mensaje que te dice qué atender primero y un banner con el nombre del sistema.',
+        icono: 'lucideLayoutDashboard',
+        enlace: '/',
+        destacado: true,
+      },
+      {
+        desde: '2.9.0',
+        texto:
+          'Mi perfil se rediseñó: la portada con el logo de tu empresa, tu trabajo, a quién reportas con su correo y tu identificación, con los datos al día de RR.HH. Abajo del menú ahora ves tu correo en vez de tu rol.',
+        icono: 'lucideBadgeCheck',
+        enlace: '/settings/profile',
+      },
+      {
+        desde: '2.9.0',
+        texto:
+          'El detalle de un usuario muestra la misma ficha que Mi perfil, con el correo de su jefe y de su gerente; sus roles y permisos quedan uno al lado del otro.',
+        icono: 'lucideShieldCheck',
+        permiso: 'seguridad.usuarios.ver',
+        enlace: '/seguridad/usuarios',
+      },
+    ],
+  },
+  {
     version: '2.8',
     fecha: '2026-11-10',
     titulo: 'Un menú más ordenado y datos más completos',

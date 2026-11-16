@@ -48,6 +48,7 @@ public class PersonaController {
 
     private final JdbcTemplate bd;
     private final NamedParameterJdbcTemplate consultas;
+    private final FichasDePersona fichas;
 
     public record PersonaEncontrada(long id, String nombre, String tipoDocumento, String numeroDocumento, String correo, String empresa,
                                     String sede, String cargo) {
@@ -128,6 +129,13 @@ public class PersonaController {
         boolean activa = Boolean.TRUE.equals(bd.queryForObject("SELECT estado FROM personas WHERE id = ?", Boolean.class, id));
 
         return Map.of("estado", activa, "mensaje", activa ? "Persona activada: ya se le pueden asignar equipos." : "Persona desactivada.");
+    }
+
+    /** La ficha de la persona (como Mi perfil): su trabajo, a quién reporta y su usuario de Nexus; con lo de hoy en RR.HH. */
+    @GetMapping("/{id}/ficha")
+    @PreAuthorize("hasAuthority('organizacion.personas.ver')")
+    public FichasDePersona.Ficha ficha(@PathVariable long id) {
+        return fichas.porPersona(id);
     }
 
     /** Empresas, sedes y cargos para el formulario de edición */
