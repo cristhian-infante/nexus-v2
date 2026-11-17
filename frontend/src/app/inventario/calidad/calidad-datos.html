@@ -333,6 +333,41 @@
         <ng-container *ngTemplateOutlet="sinProblemas" />
       }
     </section>
+
+    <!-- Personas duplicadas: la misma persona con dos DNI (la lista de Microsoft trajo uno errado) -->
+    <section id="personas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Personas duplicadas',
+            descripcion: 'Nombres que tienen más de una persona: suele ser la misma con dos DNI. En Personas, usa «Unir con otra persona» en la del DNI errado.',
+            total: d.totalPersonasDuplicadas,
+          }
+        "
+      />
+      @if (d.personasDuplicadas.length > 0) {
+        <ul class="divide-y">
+          @for (p of d.personasDuplicadas; track p.nombre) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0 truncate font-medium">{{ p.nombre }}</span>
+              @if (puedeUnirPersonas()) {
+                <a [routerLink]="['/inventario/personas']" [queryParams]="{ busqueda: p.nombre.replace(', ', ' ') }" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                  {{ p.personas }} personas <ng-icon name="lucideChevronRight" size="14" />
+                </a>
+              } @else {
+                <span class="shrink-0 text-xs text-muted-foreground">{{ p.personas }} personas</span>
+              }
+            </li>
+          }
+        </ul>
+        @if (d.totalPersonasDuplicadas > d.personasDuplicadas.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.personasDuplicadas.length }} de {{ d.totalPersonasDuplicadas }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
   } @else {
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {

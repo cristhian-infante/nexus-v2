@@ -59,7 +59,7 @@
               <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
             </td>
             <td hlmTd class="text-right">
-              @if (puede('editar') || puede('cambiar-estado')) {
+              @if (puede('editar') || puede('cambiar-estado') || puede('eliminar')) {
                 <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
                   <ng-icon name="lucideEllipsis" />
                 </button>
@@ -70,6 +70,9 @@
                     }
                     @if (puede('cambiar-estado')) {
                       <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
+                    @if (puede('eliminar')) {
+                      <button hlmDropdownMenuItem (click)="abrirUnir(fila)"><ng-icon name="lucideMerge" />Unir con otra persona</button>
                     }
                   </hlm-dropdown-menu>
                 </ng-template>
@@ -183,3 +186,88 @@
     </form>
   </hlm-dialog-content>
 </hlm-dialog>
+
+<!-- Unir una persona duplicada (DNI errado) con la correcta: todo lo suyo pasa a la elegida y el duplicado se elimina -->
+<hlm-dialog [state]="uniendo() ? 'open' : 'closed'" (closed)="cerrarUnir()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-xl">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle>Unir con otra persona</h3>
+      <p hlmDialogDescription>Para cuando la misma persona está dos veces. Todo lo del duplicado pasa a la persona correcta y el duplicado se elimina.</p>
+    </hlm-dialog-header>
+
+    @if (resumenUnion(); as r) {
+      <div class="space-y-4">
+        <div class="rounded-lg border border-dashed bg-muted/40 p-3">
+          <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Duplicado (se elimina)</p>
+          <p class="mt-1 font-medium">{{ r.persona.nombre }}</p>
+          <p class="text-xs text-muted-foreground">
+            {{ r.persona.numeroDocumento ? (r.persona.tipoDocumento ?? 'DNI') + ' ' + r.persona.numeroDocumento : 'Sin documento' }}{{ r.persona.empresa ? ' · ' + r.persona.empresa : '' }}
+          </p>
+          <p class="mt-2 text-sm">
+            Pasará:
+            <strong>{{ r.persona.equipos }} {{ r.persona.equipos === 1 ? 'equipo asignado' : 'equipos asignados' }}</strong>
+            @if (r.asignaciones > r.persona.equipos) { · {{ r.asignaciones }} asignaciones en su historial }
+            @if (r.lineas) { · {{ r.lineas }} {{ r.lineas === 1 ? 'línea' : 'líneas' }} }
+            @if (r.mantenimientos) { · {{ r.mantenimientos }} {{ r.mantenimientos === 1 ? 'mantenimiento' : 'mantenimientos' }} }
+            @if (r.actasFirmadas) { · {{ r.actasFirmadas }} {{ r.actasFirmadas === 1 ? 'firma de acta' : 'firmas de actas' }} }
+            @if (r.informesBaja) { · {{ r.informesBaja }} {{ r.informesBaja === 1 ? 'informe de baja' : 'informes de baja' }} }
+            @if (r.persona.tieneUsuario) { · su usuario }
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-sm font-medium">¿Cuál es la persona correcta?</p>
+          @if (r.sugeridas.length) {
+            <p class="text-xs text-muted-foreground">Con el mismo nombre:</p>
+            <ng-container *ngTemplateOutlet="candidatas; context: { $implicit: r.sugeridas }" />
+          }
+          <input hlmInput class="w-full" placeholder="Buscar otra por nombre, DNI o correo..." (input)="buscarDestino($any($event.target).value)" />
+          @if (encontradas().length) {
+            <ng-container *ngTemplateOutlet="candidatas; context: { $implicit: encontradas() }" />
+          }
+        </div>
+
+        @if (errorUnion()) {
+          <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{ errorUnion() }}</p>
+        }
+        <p class="text-xs text-muted-foreground">Las actas ya generadas no cambian: guardan los datos con que se firmaron. La unión no se puede deshacer.</p>
+      </div>
+    } @else {
+      <div class="h-40 animate-pulse rounded-lg bg-muted"></div>
+    }
+
+    <hlm-dialog-footer>
+      <button hlmBtn variant="outline" type="button" [disabled]="uniendoAhora()" (click)="cerrarUnir()">Cancelar</button>
+      <button hlmBtn type="button" [disabled]="!destino() || uniendoAhora()" (click)="unir()">
+        {{ uniendoAhora() ? 'Uniendo...' : destino() ? 'Unir con ' + destino()!.nombre : 'Elige la persona correcta' }}
+      </button>
+    </hlm-dialog-footer>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<ng-template #candidatas let-personas>
+  <div class="space-y-1.5" role="radiogroup" aria-label="Persona correcta">
+    @for (p of personas; track p.id) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="destino()?.id === p.id"
+        class="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition hover:border-primary/50"
+        [class.border-primary]="destino()?.id === p.id"
+        [class.bg-primary/5]="destino()?.id === p.id"
+        (click)="destino.set(p)"
+      >
+        <span class="min-w-0">
+          <span class="block truncate text-sm font-medium">{{ p.nombre }}</span>
+          <span class="block truncate text-xs text-muted-foreground">
+            {{ p.numeroDocumento ? (p.tipoDocumento ?? 'DNI') + ' ' + p.numeroDocumento : 'Sin documento' }}{{ p.empresa ? ' · ' + p.empresa : '' }}
+          </span>
+        </span>
+        <span class="shrink-0 text-right text-xs text-muted-foreground">
+          @if (p.tieneUsuario) { <span class="block text-emerald-600">Con usuario</span> }
+          {{ p.equipos }} {{ p.equipos === 1 ? 'equipo' : 'equipos' }}
+        </span>
+      </button>
+    }
+  </div>
+</ng-template>

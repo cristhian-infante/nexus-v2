@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,6 +50,7 @@ public class PersonaController {
     private final JdbcTemplate bd;
     private final NamedParameterJdbcTemplate consultas;
     private final FichasDePersona fichas;
+    private final UnionDePersonas union;
 
     public record PersonaEncontrada(long id, String nombre, String tipoDocumento, String numeroDocumento, String correo, String empresa,
                                     String sede, String cargo) {
@@ -136,6 +138,24 @@ public class PersonaController {
     @PreAuthorize("hasAuthority('organizacion.personas.ver')")
     public FichasDePersona.Ficha ficha(@PathVariable long id) {
         return fichas.porPersona(id);
+    }
+
+    /** La persona elegida es la correcta con la que se une un duplicado */
+    public record Union(Long destinoId) {
+    }
+
+    /** Lo que pasaría al unir la persona (duplicada) con otra, y las que se llaman igual para elegir */
+    @GetMapping("/{id}/unir")
+    @PreAuthorize("hasAuthority('organizacion.personas.eliminar')")
+    public UnionDePersonas.Resumen paraUnir(@PathVariable long id) {
+        return union.resumen(id);
+    }
+
+    /** Une la persona (duplicada) con la correcta: todo lo suyo pasa a la correcta y el duplicado se elimina */
+    @PostMapping("/{id}/unir")
+    @PreAuthorize("hasAuthority('organizacion.personas.eliminar')")
+    public Map<String, String> unir(@PathVariable long id, @RequestBody Union datos) {
+        return union.unir(id, datos.destinoId());
     }
 
     /** Empresas, sedes y cargos para el formulario de edición */

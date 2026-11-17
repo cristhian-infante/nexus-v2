@@ -43,6 +43,8 @@ class CalidadDatosTest extends PruebaIntegracion {
         for (long equipo : new long[] {sinAcceso, conAcceso, periferico}) {
             bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", equipo, ana);
         }
+        // La misma persona dos veces (otro DNI, otras mayúsculas): es un duplicado
+        bd.update("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('ANA', 'RUIZ', '44556677'), ('Beto', 'Paz', NULL)");
         long gerente = bd.queryForObject("SELECT id FROM users LIMIT 1", Long.class);
         bd.update("INSERT INTO areas (nombre, gerente_id, estado) VALUES ('Contabilidad', ?, true), ('Logística', NULL, true), ('Antigua', NULL, false)", gerente);
 
@@ -54,7 +56,9 @@ class CalidadDatosTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.sinAccesoRemoto[0].etiqueta").value("OSFLAP0001"))
                 .andExpect(jsonPath("$.sinAccesoRemoto[0].persona").value("Ana Ruiz"))
                 .andExpect(jsonPath("$.areasSinGerente.length()").value(1))
-                .andExpect(jsonPath("$.areasSinGerente[0].nombre").value("Logística"));
+                .andExpect(jsonPath("$.areasSinGerente[0].nombre").value("Logística"))
+                .andExpect(jsonPath("$.totalPersonasDuplicadas").value(1))
+                .andExpect(jsonPath("$.personasDuplicadas[0].personas").value(2));
     }
 
     @Test

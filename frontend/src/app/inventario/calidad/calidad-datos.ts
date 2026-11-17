@@ -2,7 +2,17 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideImagePlus, lucidePencil, lucideTriangleAlert } from '@ng-icons/lucide';
+import {
+  lucideChevronRight,
+  lucideCircleCheck,
+  lucideEllipsis,
+  lucideEye,
+  lucideFilePlus2,
+  lucideFileUp,
+  lucideImagePlus,
+  lucidePencil,
+  lucideTriangleAlert,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -16,7 +26,17 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
-import { ActaGenerada, Moneda, ResultadoBloque, SinActaFirmada, TIPOS_PARA_ACTA, estadoActa, hoyLocal, propuestaDeActa, resumenBloque } from './sin-acta.modelo';
+import {
+  ActaGenerada,
+  Moneda,
+  ResultadoBloque,
+  SinActaFirmada,
+  TIPOS_PARA_ACTA,
+  estadoActa,
+  hoyLocal,
+  propuestaDeActa,
+  resumenBloque,
+} from './sin-acta.modelo';
 import { nombreApp } from '../../nucleo/marca';
 
 interface EquipoResumido {
@@ -28,17 +48,33 @@ interface EquipoResumido {
 interface ResumenCalidad {
   macs: number;
   series: { serie: string; equipos: EquipoResumido[] }[];
-  licencias: { id: number; nombre: string; tipo: string; instalaciones: number; puestos: number; exceso: number }[];
+  licencias: {
+    id: number;
+    nombre: string;
+    tipo: string;
+    instalaciones: number;
+    puestos: number;
+    exceso: number;
+  }[];
   totalSinActa: number;
   software: { tipo: string; registros: { id: number; nombre: string; version: string | null }[] }[];
   diasParaFirmar: number;
   /** Los modelos con equipos que no tienen foto (los de más equipos primero; hasta 30) */
-  modelosSinFoto: { id: number; nombre: string; fabricante: string | null; tipo: string | null; equipos: number }[];
+  modelosSinFoto: {
+    id: number;
+    nombre: string;
+    fabricante: string | null;
+    tipo: string | null;
+    equipos: number;
+  }[];
   totalModelosSinFoto: number;
   /** Equipos de cómputo asignados sin acceso remoto (hasta 30) */
   sinAccesoRemoto: { id: number; etiqueta: string; tipo: string | null; persona: string | null }[];
   totalSinAccesoRemoto: number;
   areasSinGerente: { id: number; nombre: string }[];
+  /** Nombres que tienen varias personas (suele ser la misma con dos DNI; hasta 30) */
+  personasDuplicadas: { nombre: string; personas: number }[];
+  totalPersonasDuplicadas: number;
 }
 
 type Dialogo = 'generar' | 'subir' | 'bloque';
@@ -64,7 +100,19 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
     Paginacion,
     OrdenColumna,
   ],
-  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideEllipsis, lucideEye, lucideFilePlus2, lucideFileUp, lucideImagePlus, lucidePencil, lucideTriangleAlert })],
+  providers: [
+    provideIcons({
+      lucideChevronRight,
+      lucideCircleCheck,
+      lucideEllipsis,
+      lucideEye,
+      lucideFilePlus2,
+      lucideFileUp,
+      lucideImagePlus,
+      lucidePencil,
+      lucideTriangleAlert,
+    }),
+  ],
   templateUrl: './calidad-datos.html',
 })
 export class CalidadDatos implements OnInit {
@@ -85,12 +133,17 @@ export class CalidadDatos implements OnInit {
   /** Subir la foto de un modelo desde aquí: quien puede editar modelos */
   readonly puedeSubirFotos = computed(() => this.sesion.puede('inventario.modelos.editar'));
   readonly puedeVerAreas = computed(() => this.sesion.puede('soporte.solicitudes.configurar'));
+  readonly puedeUnirPersonas = computed(() => this.sesion.puede('organizacion.personas.eliminar'));
   /** El modelo cuya foto se está subiendo */
   readonly subiendoFoto = signal<number | null>(null);
 
   readonly datos = signal<ResumenCalidad | null>(null);
   readonly sinActa = new ListadoServidor<SinActaFirmada>((busqueda, pagina, orden) =>
-    this.http.get<Pagina<SinActaFirmada>>('/api/inventario/calidad-datos/sin-acta', { busqueda, pagina, orden }),
+    this.http.get<Pagina<SinActaFirmada>>('/api/inventario/calidad-datos/sin-acta', {
+      busqueda,
+      pagina,
+      orden,
+    }),
   );
 
   readonly resumen = computed(() => {
@@ -108,6 +161,7 @@ export class CalidadDatos implements OnInit {
       { id: 'fotos', titulo: 'Modelos sin foto', total: datos.totalModelosSinFoto },
       { id: 'remoto', titulo: 'Sin acceso remoto', total: datos.totalSinAccesoRemoto },
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
+      { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
     ];
   });
 
@@ -124,7 +178,12 @@ export class CalidadDatos implements OnInit {
 
   readonly seleccionadas = signal<ReadonlySet<number>>(new Set());
   /** Las de la página que se pueden enviar a firmar (no tienen una por firmar) */
-  readonly seleccionablesDePagina = computed(() => this.sinActa.filas().filter((fila) => fila.acta !== 'PENDIENTE').map((fila) => fila.id));
+  readonly seleccionablesDePagina = computed(() =>
+    this.sinActa
+      .filas()
+      .filter((fila) => fila.acta !== 'PENDIENTE')
+      .map((fila) => fila.id),
+  );
   readonly paginaSeleccionada = computed(() => {
     const ids = this.seleccionablesDePagina();
     return ids.length > 0 && ids.every((id) => this.seleccionadas().has(id));
@@ -168,7 +227,9 @@ export class CalidadDatos implements OnInit {
   precioBloque: 'COMPRA' | 'FIJO' = 'COMPRA';
 
   abrir(dialogo: Dialogo, fila: SinActaFirmada | null = null): void {
-    const propuesta = fila ? propuestaDeActa(fila) : { tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' as Moneda };
+    const propuesta = fila
+      ? propuestaDeActa(fila)
+      : { tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' as Moneda };
     this.tipo = propuesta.tipo;
     this.precio = propuesta.precio;
     this.moneda = propuesta.moneda;
@@ -203,7 +264,9 @@ export class CalidadDatos implements OnInit {
         precioReposicion: this.precio,
         monedaReposicion: this.moneda,
       });
-      avisos.exito(`Acta ${acta.codigo} enviada a ${fila.persona ?? 'el beneficiario'} para que la firme.`);
+      avisos.exito(
+        `Acta ${acta.codigo} enviada a ${fila.persona ?? 'el beneficiario'} para que la firme.`,
+      );
       this.dialogo.set(null);
     });
   }
@@ -223,7 +286,10 @@ export class CalidadDatos implements OnInit {
       datos.append('precioReposicion', String(this.precio));
     }
     await this.enviar(async () => {
-      const acta = await this.http.post<ActaGenerada>(`${API_SIN_ACTA}/${fila.id}/acta-firmada`, datos);
+      const acta = await this.http.post<ActaGenerada>(
+        `${API_SIN_ACTA}/${fila.id}/acta-firmada`,
+        datos,
+      );
       avisos.exito(`Acta ${acta.codigo} registrada como firmada en papel.`);
       this.dialogo.set(null);
     });
@@ -285,7 +351,13 @@ export class CalidadDatos implements OnInit {
     try {
       await this.http.post(`/api/inventario/modelos/${modeloId}/imagen`, envio);
       this.datos.update((d) =>
-        d ? { ...d, modelosSinFoto: d.modelosSinFoto.filter((m) => m.id !== modeloId), totalModelosSinFoto: Math.max(0, d.totalModelosSinFoto - 1) } : d,
+        d
+          ? {
+              ...d,
+              modelosSinFoto: d.modelosSinFoto.filter((m) => m.id !== modeloId),
+              totalModelosSinFoto: Math.max(0, d.totalModelosSinFoto - 1),
+            }
+          : d,
       );
       avisos.exito('Foto guardada: ya la ven todos los equipos de ese modelo.');
     } catch (error) {

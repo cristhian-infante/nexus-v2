@@ -34,6 +34,7 @@ import {
   lucideMapPin,
   lucideTags,
   lucideFileX,
+  lucideMerge,
 } from '@ng-icons/lucide';
 
 /**
@@ -110,6 +111,7 @@ export const ICONOS_NOVEDADES = {
   lucideMapPin,
   lucideTags,
   lucideFileX,
+  lucideMerge,
 };
 
 export const VERSIONES: VersionNovedades[] = [
@@ -127,6 +129,15 @@ export const VERSIONES: VersionNovedades[] = [
         icono: 'lucideBadgeCheck',
         permiso: 'organizacion.personas.ver',
         enlace: '/inventario/personas',
+      },
+      {
+        desde: '2.9.1',
+        texto:
+          'Unir personas duplicadas, como los contactos del celular: si alguien está dos veces (una con el DNI errado), en Personas pulsa ⋯ › Unir con otra persona. Sus equipos, líneas y firmas pasan a la correcta con su fecha original. En Calidad de datos ves todas las duplicadas.',
+        icono: 'lucideMerge',
+        permiso: 'organizacion.personas.eliminar',
+        enlace: '/inventario/calidad-datos',
+        destacado: true,
       },
     ],
     mejorado: [
@@ -459,7 +470,8 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         desde: '2.8.10',
-        texto: 'Inventario › Actas › Informes de baja ya no aparece en el menú de los empleados: es de TI.',
+        texto:
+          'Inventario › Actas › Informes de baja ya no aparece en el menú de los empleados: es de TI.',
         icono: 'lucideFileX',
       },
     ],

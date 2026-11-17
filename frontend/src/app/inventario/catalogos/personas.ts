@@ -1,8 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucidePencil, lucidePower } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideMerge, lucidePencil, lucidePower } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -65,6 +67,28 @@ interface DatosPersona {
   tieneUsuario?: boolean;
 }
 
+/** Una persona en la ventana de unir: con qué se reconoce, si tiene usuario y cuántos equipos tiene ahora */
+export interface PersonaParaUnir {
+  id: number;
+  nombre: string;
+  tipoDocumento: string | null;
+  numeroDocumento: string | null;
+  empresa: string | null;
+  tieneUsuario: boolean;
+  equipos: number;
+}
+
+/** Lo que pasaría a la otra persona al unir, y las que se llaman igual */
+interface ResumenUnion {
+  persona: PersonaParaUnir;
+  asignaciones: number;
+  lineas: number;
+  mantenimientos: number;
+  actasFirmadas: number;
+  informesBaja: number;
+  sugeridas: PersonaParaUnir[];
+}
+
 export const TIPOS_DOCUMENTO = ['DNI', 'CE', 'PASAPORTE', 'RUC'];
 
 const API = '/api/organizacion/personas';
@@ -84,12 +108,13 @@ const API = '/api/organizacion/personas';
     HlmDialogImports,
     HlmDropdownMenuImports,
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     Paginacion,
     OrdenColumna,
     NgIcon,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower })],
+  providers: [provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower })],
   templateUrl: './personas.html',
 })
 export class Personas implements OnInit {
@@ -122,8 +147,21 @@ export class Personas implements OnInit {
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
 
+  /** La persona duplicada que se une con otra, lo que pasaría y la persona correcta elegida */
+  readonly uniendo = signal<PersonaFila | null>(null);
+  readonly resumenUnion = signal<ResumenUnion | null>(null);
+  readonly destino = signal<PersonaParaUnir | null>(null);
+  readonly encontradas = signal<PersonaParaUnir[]>([]);
+  readonly errorUnion = signal<string | null>(null);
+  readonly uniendoAhora = signal(false);
+  private busquedaUnion = 0;
+
+  private readonly ruta = inject(ActivatedRoute);
+
   ngOnInit(): void {
-    this.listado.cargar(1);
+    // Desde Calidad de datos se llega con el nombre a buscar (?busqueda=)
+    const busqueda = this.ruta.snapshot.queryParamMap.get('busqueda');
+    busqueda ? this.listado.buscar(busqueda) : this.listado.cargar(1);
   }
 
   puede(accion: string): boolean {
@@ -185,6 +223,81 @@ export class Personas implements OnInit {
       errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
     } finally {
       this.guardando.set(false);
+    }
+  }
+
+  async abrirUnir(fila: PersonaFila): Promise<void> {
+    this.resumenUnion.set(null);
+    this.destino.set(null);
+    this.encontradas.set([]);
+    this.errorUnion.set(null);
+    this.uniendo.set(fila);
+    try {
+      const resumen = await this.http.get<ResumenUnion>(`${API}/${fila.id}/unir`);
+      this.resumenUnion.set(resumen);
+      if (resumen.sugeridas.length === 1) {
+        this.destino.set(resumen.sugeridas[0]);
+      }
+    } catch (error) {
+      avisos.error(error);
+      this.uniendo.set(null);
+    }
+  }
+
+  /** Busca la persona correcta por nombre, DNI o correo (las que no son la duplicada) */
+  async buscarDestino(texto: string): Promise<void> {
+    const consulta = ++this.busquedaUnion;
+    const duplicada = this.uniendo();
+    if (texto.trim().length < 2 || !duplicada) {
+      this.encontradas.set([]);
+      return;
+    }
+    try {
+      const pagina = await this.http.get<Pagina<PersonaFila>>(API, { busqueda: texto.trim(), pagina: 1 });
+      if (consulta === this.busquedaUnion) {
+        this.encontradas.set(
+          pagina.datos
+            .filter((p) => p.id !== duplicada.id)
+            .map((p) => ({
+              id: p.id,
+              nombre: p.nombre,
+              tipoDocumento: p.tipoDocumento,
+              numeroDocumento: p.numeroDocumento,
+              empresa: p.empresa,
+              tieneUsuario: !!p.usuario,
+              equipos: p.equipos,
+            })),
+        );
+      }
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  cerrarUnir(): void {
+    if (!this.uniendoAhora()) {
+      this.uniendo.set(null);
+    }
+  }
+
+  async unir(): Promise<void> {
+    const duplicada = this.uniendo();
+    const destino = this.destino();
+    if (!duplicada || !destino) {
+      return;
+    }
+    this.uniendoAhora.set(true);
+    this.errorUnion.set(null);
+    try {
+      const { mensaje } = await this.http.post<{ mensaje: string }>(`${API}/${duplicada.id}/unir`, { destinoId: destino.id });
+      avisos.exito(mensaje);
+      this.uniendo.set(null);
+      await this.listado.cargar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errorUnion.set(Object.values(errorApi.errores)[0] ?? errorApi.message) : avisos.error(errorApi);
+    } finally {
+      this.uniendoAhora.set(false);
     }
   }
 

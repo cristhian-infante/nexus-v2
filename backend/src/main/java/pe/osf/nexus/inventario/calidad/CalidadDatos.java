@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import pe.osf.nexus.organizacion.UnionDePersonas;
 import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,10 @@ public class CalidadDatos {
     public record AreaSinGerente(long id, String nombre) {
     }
 
+    /** Un nombre que tienen varias personas: suele ser la misma con dos DNI (uno errado); se unen en Personas */
+    public record PersonaDuplicada(String nombre, long personas) {
+    }
+
     /** Hasta cuántos casos se listan de cada revisión nueva (el total se cuenta aparte) */
     static final int LISTADOS = 30;
 
@@ -82,13 +87,15 @@ public class CalidadDatos {
      */
     public record Resumen(int macs, List<SerieRepetida> series, List<LicenciaExcedida> licencias, long totalSinActa,
                           List<SoftwareDuplicado> software, int diasParaFirmar, List<ModeloSinFoto> modelosSinFoto, long totalModelosSinFoto,
-                          List<SinAccesoRemoto> sinAccesoRemoto, long totalSinAccesoRemoto, List<AreaSinGerente> areasSinGerente) {
+                          List<SinAccesoRemoto> sinAccesoRemoto, long totalSinAccesoRemoto, List<AreaSinGerente> areasSinGerente,
+                          List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas) {
     }
 
     public Resumen resumen() {
         return new Resumen(revisionMac.contarEquiposConProblemas(), seriesRepetidas(), licenciasExcedidas(),
                 contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(), contar("m.id", MODELOS_SIN_FOTO),
-                sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente());
+                sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(),
+                bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class));
     }
 
     /** Modelos sin foto que tienen al menos un equipo en el inventario */
@@ -123,6 +130,16 @@ public class CalidadDatos {
                 SELECT DISTINCT ON (e.etiqueta) e.id, e.etiqueta, t.nombre AS tipo, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona
                 """ + SIN_ACCESO_REMOTO + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
                 (r, n) -> new SinAccesoRemoto(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("persona")));
+    }
+
+    /** Los nombres completos (sin importar mayúsculas ni espacios) que tienen más de una persona */
+    private static final String PERSONAS_DUPLICADAS = "FROM personas p WHERE p.deleted_at IS NULL GROUP BY " + UnionDePersonas.nombreNormalizado("p")
+            + " HAVING COUNT(*) > 1";
+
+    public List<PersonaDuplicada> personasDuplicadas() {
+        return bd.query("SELECT MIN(TRIM(CONCAT(p.apellidos, ', ', p.nombres))) AS nombre, COUNT(*) AS personas " + PERSONAS_DUPLICADAS
+                        + " ORDER BY nombre LIMIT " + LISTADOS,
+                (r, n) -> new PersonaDuplicada(r.getString("nombre"), r.getLong("personas")));
     }
 
     public List<AreaSinGerente> areasSinGerente() {
