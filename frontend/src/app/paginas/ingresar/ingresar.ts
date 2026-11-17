@@ -57,7 +57,9 @@ interface EmpresaDelInicio {
               <span class="size-1.5 rounded-full bg-[oklch(0.8_0.13_190)]"></span>
               Tecnología de la información
             </p>
-            <h1 class="text-6xl leading-[1.05] font-bold tracking-tight">{{ app }}</h1>
+            <h1>
+              <img src="/images/marca/logo-horizontal-blanco.png" [alt]="app" class="h-16 w-auto" height="64" />
+            </h1>
             <p class="mt-5 text-lg leading-relaxed text-white/80">{{ eslogan }}</p>
           </div>
 
