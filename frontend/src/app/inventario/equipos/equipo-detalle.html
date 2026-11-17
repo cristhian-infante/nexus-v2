@@ -43,8 +43,18 @@
           @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO') && sesion.puede('inventario.asignaciones.asignar')) {
             <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
           }
+          @if (e.asignacionActual && !e.asignacionActual.persona && sesion.puede('inventario.asignaciones.asignar')) {
+            <button hlmBtn type="button" (click)="poniendoACargo.set(true)"><ng-icon name="lucideUserPlus" />Poner a cargo</button>
+          }
           @if (e.asignacionActual && sesion.puede('inventario.asignaciones.devolver')) {
             <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', e.asignacionActual.id, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+          }
+          @if (e.asignacionActual?.persona && sesion.puede('inventario.asignaciones.devolver') && sesion.puede('inventario.asignaciones.asignar')) {
+            <button hlmBtn variant="outline" type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
+          }
+          @if (e.asignacionActual; as actual) {
+            <nx-transferir-asignacion [(abierta)]="transfiriendo" [asignacionId]="actual.id" [etiqueta]="e.etiqueta" [personaActual]="actual.persona" (hecho)="cargarEquipo()" />
+            <nx-corregir-asignacion [(abierta)]="poniendoACargo" [asignacionId]="actual.id" [etiqueta]="e.etiqueta" [sinPersona]="true" (hecho)="cargarEquipo()" />
           }
           @if (puedeRegistrarSoporte()) {
             <button hlmBtn variant="outline" hlmTooltip="Anota un soporte que hiciste a este equipo sin que nadie generara un ticket" (click)="registrarSoporte()">

@@ -38,6 +38,7 @@ import {
   lucideTrash2,
   lucideTv,
   lucideUndo2,
+  lucideArrowRightLeft,
   lucideUserPlus,
   lucideUserRound,
   lucideLayers,
@@ -63,6 +64,7 @@ import { SoporteEquipo } from './soporte-equipo';
 import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
+import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
 import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
 import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
@@ -75,7 +77,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, GarantiasEquipo, VenderEquipo, DarDeBaja, HlmTooltipImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, GarantiasEquipo, VenderEquipo, DarDeBaja, TransferirAsignacion, CorregirAsignacion, HlmTooltipImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -113,6 +115,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'E
       lucideTrash2,
       lucideTv,
       lucideUndo2,
+      lucideArrowRightLeft,
       lucideUserPlus,
       lucideUserRound,
       lucideWrench,
@@ -140,6 +143,9 @@ export class EquipoDetalle implements OnInit {
   protected readonly estados = ESTADOS;
   readonly equipo = signal<DetalleEquipo | null>(null);
   readonly noEncontrado = signal(false);
+  /** Ventanas de transferir el equipo a otra persona y de ponerlo a cargo (si está asignado sin persona) */
+  readonly transfiriendo = signal(false);
+  readonly poniendoACargo = signal(false);
 
   readonly cambiandoEstado = signal(false);
   readonly destino = signal<EstadoEquipo | null>(null);
