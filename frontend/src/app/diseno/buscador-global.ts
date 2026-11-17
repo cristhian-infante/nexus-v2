@@ -15,12 +15,14 @@ import {
   lucideShoppingCart,
   lucideUser,
   lucideWrench,
+  lucideZap,
 } from '@ng-icons/lucide';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmKbdImports } from '@spartan-ng/helm/kbd';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { nombreApp } from '../nucleo/marca';
+import { SesionService } from '../nucleo/sesion.service';
 
 /** Un resultado de GET /api/buscar */
 export interface ResultadoBusqueda {
@@ -76,8 +78,60 @@ export function esAtajoDeBusqueda(evento: Pick<KeyboardEvent, 'key' | 'ctrlKey' 
   return evento.key.toLowerCase() === 'k' && (evento.ctrlKey || evento.metaKey) && !evento.altKey && !evento.shiftKey;
 }
 
+/** Una acción del buscador: escribir "asignar" o "nuevo ticket" lleva directo a hacerla */
+export interface AccionBusqueda {
+  titulo: string;
+  subtitulo: string;
+  ruta: string;
+  /** Sin permiso no se ofrece (sin permiso: todos) */
+  permiso?: string;
+  /** Otras palabras con que se la busca */
+  palabras: string;
+}
+
+/** Las acciones que se ofrecen en el buscador, en el orden en que salen */
+export const ACCIONES: AccionBusqueda[] = [
+  { titulo: 'Nuevo ticket', subtitulo: 'Pedir ayuda a TI', ruta: '/soporte/tickets/nuevo', permiso: 'soporte.tickets.crear', palabras: 'crear ayuda problema soporte incidencia' },
+  { titulo: 'Nueva solicitud', subtitulo: 'Pedir un equipo, acceso o servicio', ruta: '/soporte/solicitudes/nueva', permiso: 'soporte.solicitudes.crear', palabras: 'crear pedir requerimiento' },
+  { titulo: 'Mis actas', subtitulo: 'Las actas de tus equipos', ruta: '/inventario/actas', palabras: 'firmar acta entrega devolucion' },
+  { titulo: 'Asignar equipo', subtitulo: 'Entregar un equipo a una persona', ruta: '/inventario/asignaciones/nueva', permiso: 'inventario.asignaciones.asignar', palabras: 'entregar dar equipo laptop' },
+  { titulo: 'Registrar equipo', subtitulo: 'Agregar un equipo al inventario', ruta: '/inventario/equipos/nuevo', permiso: 'inventario.equipos.crear', palabras: 'nuevo crear alta equipo' },
+  { titulo: 'Registrar compra', subtitulo: 'Una compra o alquiler de equipos', ruta: '/operaciones/compras/nueva', permiso: 'operaciones.compras.crear', palabras: 'nueva compra alquiler orden' },
+  { titulo: 'Programar mantenimiento', subtitulo: 'Mantenimiento preventivo de equipos', ruta: '/inventario/mantenimientos/nueva', permiso: 'inventario.mantenimientos.programar', palabras: 'nuevo preventivo' },
+  { titulo: 'Unir personas duplicadas', subtitulo: 'Calidad de datos › Personas duplicadas', ruta: '/inventario/calidad-datos#personas', permiso: 'organizacion.personas.eliminar', palabras: 'duplicado duplicadas repetidas dni' },
+  { titulo: 'Cesados con equipos', subtitulo: 'Quienes se fueron y aún tienen equipos', ruta: '/inventario/calidad-datos#cesados', permiso: 'inventario.equipos.editar', palabras: 'cese cesado recuperar salida' },
+  { titulo: 'Ingresos sin equipo', subtitulo: 'Quienes entraron y aún no tienen equipo', ruta: '/inventario/calidad-datos#ingresos', permiso: 'inventario.equipos.editar', palabras: 'ingreso nuevo colaborador' },
+  { titulo: 'Equipos asignados sin persona', subtitulo: 'Ponerlos a cargo de alguien', ruta: '/inventario/calidad-datos#sin-persona', permiso: 'inventario.equipos.editar', palabras: 'sin persona a cargo' },
+  { titulo: 'Calidad de datos', subtitulo: 'Lo del inventario por corregir', ruta: '/inventario/calidad-datos', permiso: 'inventario.equipos.editar', palabras: 'errores revisar' },
+];
+
+/** Minúsculas y sin tildes, para comparar */
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
+}
+
+/** Las acciones que coinciden con lo escrito (cada palabra escrita es el inicio de alguna palabra de la acción) y que el usuario puede hacer */
+export function accionesQueCoinciden(texto: string, puede: (permiso?: string) => boolean, acciones: AccionBusqueda[] = ACCIONES): AccionBusqueda[] {
+  const buscadas = normalizar(texto).split(/\s+/).filter(Boolean);
+  if (buscadas.length === 0) {
+    return [];
+  }
+
+  return acciones.filter((accion) => {
+    if (!puede(accion.permiso)) {
+      return false;
+    }
+    const palabras = normalizar(`${accion.titulo} ${accion.palabras}`).split(/\s+/);
+    return buscadas.every((buscada) => palabras.some((palabra) => palabra.startsWith(buscada)));
+  });
+}
+
 /** Ícono de cada tipo de resultado */
 const ICONOS: Record<string, string> = {
+  accion: 'lucideZap',
   equipo: 'lucideBox',
   persona: 'lucideUser',
   ticket: 'lucideHeadset',
@@ -114,6 +168,7 @@ const ICONOS: Record<string, string> = {
       lucideShoppingCart,
       lucideUser,
       lucideWrench,
+      lucideZap,
     }),
   ],
   template: `
@@ -162,6 +217,7 @@ const ICONOS: Record<string, string> = {
             <div class="px-3 py-8 text-center text-sm text-muted-foreground">
               <p class="font-medium text-foreground">Busca en todo {{ app }}</p>
               <p class="mt-1">Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TK-, RQ-, código de acta, PRG- o MNT-; n.° de documento.</p>
+              <p class="mt-2">También acciones: escribe «asignar», «nuevo ticket» o «duplicadas».</p>
             </div>
           } @else if (error(); as mensaje) {
             <p class="px-3 py-8 text-center text-sm text-destructive">{{ mensaje }}</p>
@@ -240,7 +296,23 @@ export class BuscadorGlobal {
   readonly seleccion = signal(-1);
   private readonly resultados = signal<GrupoBusqueda[]>([]);
 
-  readonly grupos = computed(() => indexar(this.resultados()));
+  private readonly sesion = inject(SesionService);
+  /** Las acciones que coinciden con lo escrito van primero, antes de lo que encontró el servidor */
+  private readonly acciones = computed<GrupoBusqueda[]>(() => {
+    const texto = this.texto().trim();
+    const acciones = texto.length < MINIMO_BUSQUEDA ? [] : accionesQueCoinciden(texto, (permiso) => this.sesion.puede(permiso));
+    return acciones.length === 0
+      ? []
+      : [
+          {
+            tipo: 'accion',
+            etiqueta: 'Acciones',
+            resultados: acciones.map((a) => ({ tipo: 'accion', codigo: null, titulo: a.titulo, subtitulo: a.subtitulo, ruta: a.ruta, exacto: false })),
+          },
+        ];
+  });
+
+  readonly grupos = computed(() => indexar([...this.acciones(), ...this.resultados()]));
   readonly lista = computed(() => this.grupos().flatMap((grupo) => grupo.resultados));
 
   private espera?: ReturnType<typeof setTimeout>;
