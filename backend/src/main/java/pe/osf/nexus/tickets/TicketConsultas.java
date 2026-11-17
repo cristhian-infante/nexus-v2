@@ -143,9 +143,25 @@ public class TicketConsultas {
     private static final String ORDEN_POR_DEFECTO = "CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 1 ELSE 0 END, "
             + "CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, t.created_at DESC, t.id DESC";
 
+    /**
+     * Acota la bandeja (desde los indicadores del dashboard): una categoría y un periodo [desde, hasta).
+     *
+     * @param resueltos el periodo es de la resolución (resuelto_at); si no, de la creación
+     */
+    public record Periodo(Long categoria, java.time.LocalDate desde, java.time.LocalDate hasta, boolean resueltos) {
+
+        public static final Periodo NINGUNO = new Periodo(null, null, null, false);
+    }
+
     @Transactional(readOnly = true)
     public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina,
                            String orden) {
+        return bandeja(busqueda, estados, prioridades, grupos, vista, pagina, orden, Periodo.NINGUNO);
+    }
+
+    @Transactional(readOnly = true)
+    public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina,
+                           String orden, Periodo periodo) {
         Quien quien = Quien.actual();
         PoliticaTickets.exigir(PoliticaTickets.verBandeja(quien));
         boolean esTi = quien.puede(Quien.VER_TODOS);
@@ -194,6 +210,19 @@ public class TicketConsultas {
         if (!filtros.grupo().isEmpty()) {
             parametros.addValue("grupos", filtros.grupo());
             donde.append(" AND t.grupo IN (:grupos)");
+        }
+        if (periodo.categoria() != null) {
+            parametros.addValue("categoria", periodo.categoria());
+            donde.append(" AND t.categoria_id = :categoria");
+        }
+        String columnaFecha = periodo.resueltos() ? "t.resuelto_at" : "t.created_at";
+        if (periodo.desde() != null) {
+            parametros.addValue("periodoDesde", periodo.desde());
+            donde.append(" AND ").append(columnaFecha).append(" >= :periodoDesde");
+        }
+        if (periodo.hasta() != null) {
+            parametros.addValue("periodoHasta", periodo.hasta());
+            donde.append(" AND ").append(columnaFecha).append(" < :periodoHasta");
         }
         if (filtros.vista() != null) {
             donde.append(switch (filtros.vista()) {

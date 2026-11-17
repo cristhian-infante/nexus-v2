@@ -57,8 +57,13 @@ public class TicketController {
                            @RequestParam(required = false) List<String> grupo,
                            @RequestParam(required = false) String vista,
                            @RequestParam(defaultValue = "1") int pagina,
-                           @RequestParam(required = false) String orden) {
-        return consultas.bandeja(busqueda, estado, prioridad, grupo, vista, pagina, orden);
+                           @RequestParam(required = false) String orden,
+                           @RequestParam(required = false) Long categoria,
+                           @RequestParam(required = false) java.time.LocalDate desde,
+                           @RequestParam(required = false) java.time.LocalDate hasta,
+                           @RequestParam(defaultValue = "false") boolean resueltos) {
+        return consultas.bandeja(busqueda, estado, prioridad, grupo, vista, pagina, orden,
+                new TicketConsultas.Periodo(categoria, desde, hasta, resueltos));
     }
 
     /** Opciones del formulario de nuevo ticket. */

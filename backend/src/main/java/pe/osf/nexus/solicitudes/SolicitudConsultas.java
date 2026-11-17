@@ -224,6 +224,15 @@ public class SolicitudConsultas {
             "enviada", "s.created_at");
 
     public Bandeja listar(Actor actor, String vistaPedida, String busqueda, List<String> estadosPedidos, int pagina, String orden) {
+        return listar(actor, vistaPedida, busqueda, estadosPedidos, pagina, orden, null, null);
+    }
+
+    /**
+     * @param area solo las de esa área (desde los indicadores del dashboard)
+     * @param dias solo las enviadas en los últimos días
+     */
+    public Bandeja listar(Actor actor, String vistaPedida, String busqueda, List<String> estadosPedidos, int pagina, String orden, Long area,
+                          Integer dias) {
         var parametros = new MapSqlParameterSource("usuario", actor.id());
         boolean esTi = actor.verTodas();
 
@@ -270,6 +279,15 @@ public class SolicitudConsultas {
         if (!estados.isEmpty()) {
             parametros.addValue("estados", estados);
             condiciones.add("s.estado IN (:estados)");
+        }
+
+        if (area != null) {
+            parametros.addValue("area", area);
+            condiciones.add("s.area_id = :area");
+        }
+        if (dias != null && dias > 0) {
+            parametros.addValue("dias", dias);
+            condiciones.add("s.created_at >= CURRENT_DATE - :dias");
         }
 
         String donde = condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);

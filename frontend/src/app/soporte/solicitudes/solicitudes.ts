@@ -172,6 +172,12 @@ const SIN_SOLICITUDES: Record<Vista, string> = {
         </div>
       }
 
+      @if (acotado(); as a) {
+        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+          <span class="font-medium">Mostrando:</span> {{ a.etiqueta }}
+          <button type="button" class="ml-auto text-xs font-medium underline-offset-2 hover:underline" (click)="sinAcotar.set(true)">Quitar</button>
+        </div>
+      }
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           hlmInput
@@ -327,6 +333,17 @@ const SIN_SOLICITUDES: Record<Vista, string> = {
 export class Solicitudes {
   /** De la URL: ?vista=mias|por_aprobar|ti|todas (sin ella, el servidor elige la que corresponde) */
   readonly vista = input<string>();
+  /** Desde los indicadores del dashboard: ?area=, ?dias= y ?etiqueta= (lo que se muestra arriba para poder quitarlo) */
+  readonly areaPedida = input<string | undefined>(undefined, { alias: 'area' });
+  readonly diasPedidos = input<string | undefined>(undefined, { alias: 'dias' });
+  readonly etiquetaPedida = input<string | undefined>(undefined, { alias: 'etiqueta' });
+  /** Se quitó el filtro del dashboard */
+  readonly sinAcotar = signal(false);
+  readonly acotado = computed(() =>
+    !this.sinAcotar() && (this.areaPedida() || this.diasPedidos())
+      ? { area: this.areaPedida(), dias: this.diasPedidos(), etiqueta: this.etiquetaPedida() ?? 'Desde el dashboard' }
+      : null,
+  );
 
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
@@ -448,6 +465,7 @@ export class Solicitudes {
     // Al cambiar de bandeja (?vista=) se vuelve a la página 1
     effect(() => {
       this.vista();
+      this.acotado();
       untracked(() => this.listado.cargar(1));
     });
   }
@@ -526,7 +544,15 @@ export class Solicitudes {
         consulta.append('estado', estado);
       }
       const ruta = estados.length ? `${API_SOLICITUDES}?${consulta}` : API_SOLICITUDES;
-      const bandeja = await this.http.get<Bandeja>(ruta, { vista: this.vista() ?? this.bandeja()?.vista, busqueda, pagina, orden });
+      const acotado = this.acotado();
+      const bandeja = await this.http.get<Bandeja>(ruta, {
+        vista: this.vista() ?? this.bandeja()?.vista,
+        busqueda,
+        pagina,
+        orden,
+        area: acotado?.area,
+        dias: acotado?.dias,
+      });
       // Si llegó otro pedido mientras tanto, la bandeja de este ya no vale (el listado también lo descarta)
       if (pedido === this.pedidoActual) {
         this.bandeja.set(bandeja);

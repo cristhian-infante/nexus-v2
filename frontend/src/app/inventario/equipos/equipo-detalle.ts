@@ -72,12 +72,40 @@ import { VisorDocumento } from '../../compartido/visor-documento';
 type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'historial';
 
 /** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
-const PIDEN_MOTIVO: EstadoEquipo[] = ['RESERVADO', 'INOPERATIVO', 'INACTIVO', 'EN_MANTENIMIENTO', 'EN_REPARACION'];
+const PIDEN_MOTIVO: EstadoEquipo[] = [
+  'RESERVADO',
+  'INOPERATIVO',
+  'INACTIVO',
+  'EN_MANTENIMIENTO',
+  'EN_REPARACION',
+];
 
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
   selector: 'nx-equipo-detalle',
-  imports: [VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, AdquisicionEquipo, CambiosEquipo, ConfiguracionesEquipo, EvidenciasEquipo, ImprimirEtiquetas, SoporteEquipo, GarantiasEquipo, VenderEquipo, DarDeBaja, TransferirAsignacion, CorregirAsignacion, HlmTooltipImports, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [
+    VisorDocumento,
+    RouterLink,
+    DatePipe,
+    FormsModule,
+    NgIcon,
+    AdquisicionEquipo,
+    CambiosEquipo,
+    ConfiguracionesEquipo,
+    EvidenciasEquipo,
+    ImprimirEtiquetas,
+    SoporteEquipo,
+    GarantiasEquipo,
+    VenderEquipo,
+    DarDeBaja,
+    TransferirAsignacion,
+    CorregirAsignacion,
+    HlmTooltipImports,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+  ],
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -173,10 +201,18 @@ export class EquipoDetalle implements OnInit {
   protected readonly iconoDelTipo = iconoDelTipo;
   protected readonly iniciales = iniciales;
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
-  protected readonly tipoDeActa = { ENTREGA: 'Entrega', DEVOLUCION: 'Devolución', VENTA: 'Venta' } as const;
+  protected readonly tipoDeActa = {
+    ENTREGA: 'Entrega',
+    DEVOLUCION: 'Devolución',
+    VENTA: 'Venta',
+  } as const;
   protected readonly tiposDeMantenimiento = TIPOS_MANTENIMIENTO;
   protected readonly estadosDeMantenimiento = ESTADOS_INFORME;
-  protected readonly estadoDeActa = { PENDIENTE: 'Pendiente de firma', APROBADO: 'Firmada', RECHAZADO: 'Rechazada' } as const;
+  protected readonly estadoDeActa = {
+    PENDIENTE: 'Pendiente de firma',
+    APROBADO: 'Firmada',
+    RECHAZADO: 'Rechazada',
+  } as const;
 
   async ngOnInit(): Promise<void> {
     const pedida = this.pestanas.find((p) => p.id === this.pestanaPedida());
@@ -195,7 +231,11 @@ export class EquipoDetalle implements OnInit {
   /** También al abrir o cerrar un caso de garantía: el equipo cambió de estado */
   async cargarEquipo(): Promise<void> {
     try {
-      this.equipo.set(await this.http.get<DetalleEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}`));
+      this.equipo.set(
+        await this.http.get<DetalleEquipo>(
+          `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}`,
+        ),
+      );
     } catch (error) {
       if (ErrorApi.desde(error).estado === 404) {
         this.noEncontrado.set(true);
@@ -263,10 +303,13 @@ export class EquipoDetalle implements OnInit {
     }
     this.guardando.set(true);
     try {
-      const equipo = await this.http.patch<DetalleEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/estado`, {
-        estado: this.destino(),
-        motivo: this.motivo() || null,
-      });
+      const equipo = await this.http.patch<DetalleEquipo>(
+        `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/estado`,
+        {
+          estado: this.destino(),
+          motivo: this.motivo() || null,
+        },
+      );
       this.equipo.set(equipo);
       this.cambiandoEstado.set(false);
       avisos.exito(`Estado cambiado a ${ESTADOS[equipo.estado].nombre}.`);
@@ -302,14 +345,23 @@ export class EquipoDetalle implements OnInit {
     return valor && valor in ESTADOS ? ESTADOS[valor as EstadoEquipo] : null;
   }
 
-
   /** Especificaciones del modelo como fichas (solo las que tienen dato) */
-  especificaciones(s: NonNullable<DetalleEquipo['especificaciones']>): { titulo: string; valor: string; icono: string }[] {
+  especificaciones(
+    s: NonNullable<DetalleEquipo['especificaciones']>,
+  ): { titulo: string; valor: string; icono: string }[] {
     return [
       { titulo: 'Procesador', valor: s.cpu, icono: 'lucideCpu' },
-      { titulo: 'Memoria RAM', valor: s.ramGb ? `${s.ramGb} GB` : null, icono: 'lucideMemoryStick' },
+      {
+        titulo: 'Memoria RAM',
+        valor: s.ramGb ? `${s.ramGb} GB` : null,
+        icono: 'lucideMemoryStick',
+      },
       { titulo: 'SSD', valor: s.ssdGb ? `${s.ssdGb} GB` : null, icono: 'lucideHardDrive' },
-      { titulo: 'Disco duro', valor: s.discoDuroGb ? `${s.discoDuroGb} GB ${s.tipoDiscoDuro ?? ''}`.trim() : null, icono: 'lucideHardDrive' },
+      {
+        titulo: 'Disco duro',
+        valor: s.discoDuroGb ? `${s.discoDuroGb} GB ${s.tipoDiscoDuro ?? ''}`.trim() : null,
+        icono: 'lucideHardDrive',
+      },
       { titulo: 'Tarjeta de video', valor: s.gpu, icono: 'lucideMonitor' },
       { titulo: 'Placa madre', valor: s.motherboard, icono: 'lucideCircuitBoard' },
     ].map((dato) => ({ ...dato, valor: dato.valor ?? '—' }));

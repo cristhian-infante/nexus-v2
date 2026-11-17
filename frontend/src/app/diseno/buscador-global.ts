@@ -1,4 +1,13 @@
-import { Component, DestroyRef, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -58,7 +67,10 @@ const ESPERA_MS = 250;
 export function indexar(grupos: GrupoBusqueda[]): GrupoIndexado[] {
   let indice = 0;
 
-  return grupos.map((grupo) => ({ ...grupo, resultados: grupo.resultados.map((resultado) => ({ ...resultado, indice: indice++ })) }));
+  return grupos.map((grupo) => ({
+    ...grupo,
+    resultados: grupo.resultados.map((resultado) => ({ ...resultado, indice: indice++ })),
+  }));
 }
 
 /** La selección al bajar o subir con las flechas: da la vuelta al llegar a un extremo. */
@@ -74,8 +86,15 @@ export function moverSeleccion(actual: number, paso: number, total: number): num
 }
 
 /** Ctrl+K (o Cmd+K en Mac) abre el buscador desde cualquier pantalla. */
-export function esAtajoDeBusqueda(evento: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
-  return evento.key.toLowerCase() === 'k' && (evento.ctrlKey || evento.metaKey) && !evento.altKey && !evento.shiftKey;
+export function esAtajoDeBusqueda(
+  evento: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>,
+): boolean {
+  return (
+    evento.key.toLowerCase() === 'k' &&
+    (evento.ctrlKey || evento.metaKey) &&
+    !evento.altKey &&
+    !evento.shiftKey
+  );
 }
 
 /** Una acción del buscador: escribir "asignar" o "nuevo ticket" lleva directo a hacerla */
@@ -91,30 +110,102 @@ export interface AccionBusqueda {
 
 /** Las acciones que se ofrecen en el buscador, en el orden en que salen */
 export const ACCIONES: AccionBusqueda[] = [
-  { titulo: 'Nuevo ticket', subtitulo: 'Pedir ayuda a TI', ruta: '/soporte/tickets/nuevo', permiso: 'soporte.tickets.crear', palabras: 'crear ayuda problema soporte incidencia' },
-  { titulo: 'Nueva solicitud', subtitulo: 'Pedir un equipo, acceso o servicio', ruta: '/soporte/solicitudes/nueva', permiso: 'soporte.solicitudes.crear', palabras: 'crear pedir requerimiento' },
-  { titulo: 'Mis actas', subtitulo: 'Las actas de tus equipos', ruta: '/inventario/actas', palabras: 'firmar acta entrega devolucion' },
-  { titulo: 'Asignar equipo', subtitulo: 'Entregar un equipo a una persona', ruta: '/inventario/asignaciones/nueva', permiso: 'inventario.asignaciones.asignar', palabras: 'entregar dar equipo laptop' },
-  { titulo: 'Registrar equipo', subtitulo: 'Agregar un equipo al inventario', ruta: '/inventario/equipos/nuevo', permiso: 'inventario.equipos.crear', palabras: 'nuevo crear alta equipo' },
-  { titulo: 'Registrar compra', subtitulo: 'Una compra o alquiler de equipos', ruta: '/operaciones/compras/nueva', permiso: 'operaciones.compras.crear', palabras: 'nueva compra alquiler orden' },
-  { titulo: 'Programar mantenimiento', subtitulo: 'Mantenimiento preventivo de equipos', ruta: '/inventario/mantenimientos/nueva', permiso: 'inventario.mantenimientos.programar', palabras: 'nuevo preventivo' },
-  { titulo: 'Unir personas duplicadas', subtitulo: 'Calidad de datos › Personas duplicadas', ruta: '/inventario/calidad-datos#personas', permiso: 'organizacion.personas.eliminar', palabras: 'duplicado duplicadas repetidas dni' },
-  { titulo: 'Cesados con equipos', subtitulo: 'Quienes se fueron y aún tienen equipos', ruta: '/inventario/calidad-datos#cesados', permiso: 'inventario.equipos.editar', palabras: 'cese cesado recuperar salida' },
-  { titulo: 'Ingresos sin equipo', subtitulo: 'Quienes entraron y aún no tienen equipo', ruta: '/inventario/calidad-datos#ingresos', permiso: 'inventario.equipos.editar', palabras: 'ingreso nuevo colaborador' },
-  { titulo: 'Equipos asignados sin persona', subtitulo: 'Ponerlos a cargo de alguien', ruta: '/inventario/calidad-datos#sin-persona', permiso: 'inventario.equipos.editar', palabras: 'sin persona a cargo' },
-  { titulo: 'Calidad de datos', subtitulo: 'Lo del inventario por corregir', ruta: '/inventario/calidad-datos', permiso: 'inventario.equipos.editar', palabras: 'errores revisar' },
+  {
+    titulo: 'Nuevo ticket',
+    subtitulo: 'Pedir ayuda a TI',
+    ruta: '/soporte/tickets/nuevo',
+    permiso: 'soporte.tickets.crear',
+    palabras: 'crear ayuda problema soporte incidencia',
+  },
+  {
+    titulo: 'Nueva solicitud',
+    subtitulo: 'Pedir un equipo, acceso o servicio',
+    ruta: '/soporte/solicitudes/nueva',
+    permiso: 'soporte.solicitudes.crear',
+    palabras: 'crear pedir requerimiento',
+  },
+  {
+    titulo: 'Mis actas',
+    subtitulo: 'Las actas de tus equipos',
+    ruta: '/inventario/actas',
+    palabras: 'firmar acta entrega devolucion',
+  },
+  {
+    titulo: 'Asignar equipo',
+    subtitulo: 'Entregar un equipo a una persona',
+    ruta: '/inventario/asignaciones/nueva',
+    permiso: 'inventario.asignaciones.asignar',
+    palabras: 'entregar dar equipo laptop',
+  },
+  {
+    titulo: 'Registrar equipo',
+    subtitulo: 'Agregar un equipo al inventario',
+    ruta: '/inventario/equipos/nuevo',
+    permiso: 'inventario.equipos.crear',
+    palabras: 'nuevo crear alta equipo',
+  },
+  {
+    titulo: 'Registrar compra',
+    subtitulo: 'Una compra o alquiler de equipos',
+    ruta: '/operaciones/compras/nueva',
+    permiso: 'operaciones.compras.crear',
+    palabras: 'nueva compra alquiler orden',
+  },
+  {
+    titulo: 'Programar mantenimiento',
+    subtitulo: 'Mantenimiento preventivo de equipos',
+    ruta: '/inventario/mantenimientos/nueva',
+    permiso: 'inventario.mantenimientos.programar',
+    palabras: 'nuevo preventivo',
+  },
+  {
+    titulo: 'Unir personas duplicadas',
+    subtitulo: 'Calidad de datos › Personas duplicadas',
+    ruta: '/inventario/calidad-datos#personas',
+    permiso: 'organizacion.personas.eliminar',
+    palabras: 'duplicado duplicadas repetidas dni',
+  },
+  {
+    titulo: 'Cesados con equipos',
+    subtitulo: 'Quienes se fueron y aún tienen equipos',
+    ruta: '/inventario/calidad-datos#cesados',
+    permiso: 'inventario.equipos.editar',
+    palabras: 'cese cesado recuperar salida',
+  },
+  {
+    titulo: 'Ingresos sin equipo',
+    subtitulo: 'Quienes entraron y aún no tienen equipo',
+    ruta: '/inventario/calidad-datos#ingresos',
+    permiso: 'inventario.equipos.editar',
+    palabras: 'ingreso nuevo colaborador',
+  },
+  {
+    titulo: 'Equipos asignados sin persona',
+    subtitulo: 'Ponerlos a cargo de alguien',
+    ruta: '/inventario/calidad-datos#sin-persona',
+    permiso: 'inventario.equipos.editar',
+    palabras: 'sin persona a cargo',
+  },
+  {
+    titulo: 'Calidad de datos',
+    subtitulo: 'Lo del inventario por corregir',
+    ruta: '/inventario/calidad-datos',
+    permiso: 'inventario.equipos.editar',
+    palabras: 'errores revisar',
+  },
 ];
 
 /** Minúsculas y sin tildes, para comparar */
 function normalizar(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase();
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /** Las acciones que coinciden con lo escrito (cada palabra escrita es el inicio de alguna palabra de la acción) y que el usuario puede hacer */
-export function accionesQueCoinciden(texto: string, puede: (permiso?: string) => boolean, acciones: AccionBusqueda[] = ACCIONES): AccionBusqueda[] {
+export function accionesQueCoinciden(
+  texto: string,
+  puede: (permiso?: string) => boolean,
+  acciones: AccionBusqueda[] = ACCIONES,
+): AccionBusqueda[] {
   const buscadas = normalizar(texto).split(/\s+/).filter(Boolean);
   if (buscadas.length === 0) {
     return [];
@@ -186,7 +277,11 @@ const ICONOS: Record<string, string> = {
     </button>
 
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrar()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="gap-0 overflow-hidden p-0 sm:max-w-xl" [showCloseButton]="false">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="gap-0 overflow-hidden p-0 sm:max-w-xl"
+        [showCloseButton]="false"
+      >
         <div class="flex items-center gap-2 border-b px-4">
           <!-- La lupa la pone el estilo global de los buscadores (placeholder "Buscar…") -->
           <input
@@ -212,24 +307,45 @@ const ICONOS: Record<string, string> = {
           <kbd hlmKbd class="hidden sm:inline-flex">Esc</kbd>
         </div>
 
-        <div id="nx-busqueda-resultados" role="listbox" aria-label="Resultados" class="max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain p-2">
+        <div
+          id="nx-busqueda-resultados"
+          role="listbox"
+          aria-label="Resultados"
+          class="max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain p-2"
+        >
           @if (texto().trim().length < minimo) {
             <div class="px-3 py-8 text-center text-sm text-muted-foreground">
               <p class="font-medium text-foreground">Busca en todo {{ app }}</p>
-              <p class="mt-1">Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TK-, RQ-, código de acta, PRG- o MNT-; n.° de documento.</p>
-              <p class="mt-2">También acciones: escribe «asignar», «nuevo ticket» o «duplicadas».</p>
+              <p class="mt-1">
+                Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TK-, RQ-, código de acta,
+                PRG- o MNT-; n.° de documento.
+              </p>
+              <p class="mt-2">
+                También acciones: escribe «asignar», «nuevo ticket» o «duplicadas».
+              </p>
             </div>
           } @else if (error(); as mensaje) {
             <p class="px-3 py-8 text-center text-sm text-destructive">{{ mensaje }}</p>
           } @else if (respondido() && lista().length === 0) {
-            <div class="flex flex-col items-center gap-2 px-3 py-8 text-center text-sm text-muted-foreground">
+            <div
+              class="flex flex-col items-center gap-2 px-3 py-8 text-center text-sm text-muted-foreground"
+            >
               <ng-icon name="lucideSearchX" size="22" />
               <p>Sin resultados para «{{ texto().trim() }}».</p>
             </div>
           } @else {
             @for (grupo of grupos(); track grupo.tipo) {
-              <div role="group" [attr.aria-labelledby]="'nx-busqueda-grupo-' + grupo.tipo" class="pb-1">
-                <p [id]="'nx-busqueda-grupo-' + grupo.tipo" class="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{{ grupo.etiqueta }}</p>
+              <div
+                role="group"
+                [attr.aria-labelledby]="'nx-busqueda-grupo-' + grupo.tipo"
+                class="pb-1"
+              >
+                <p
+                  [id]="'nx-busqueda-grupo-' + grupo.tipo"
+                  class="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+                >
+                  {{ grupo.etiqueta }}
+                </p>
                 @for (resultado of grupo.resultados; track resultado.indice) {
                   <div
                     role="option"
@@ -241,25 +357,38 @@ const ICONOS: Record<string, string> = {
                     (mousemove)="seleccion.set(resultado.indice)"
                     (click)="ir(resultado)"
                   >
-                    <span class="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground">
+                    <span
+                      class="grid size-8 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground"
+                    >
                       <ng-icon [name]="icono(resultado.tipo)" size="16" />
                     </span>
                     <span class="min-w-0 flex-1">
                       <span class="flex min-w-0 items-baseline gap-2">
                         @if (resultado.codigo && resultado.codigo !== resultado.titulo) {
-                          <span class="shrink-0 font-mono text-xs font-semibold">{{ resultado.codigo }}</span>
+                          <span class="shrink-0 font-mono text-xs font-semibold">{{
+                            resultado.codigo
+                          }}</span>
                         }
                         <span class="truncate text-sm font-medium">{{ resultado.titulo }}</span>
                       </span>
                       @if (resultado.subtitulo) {
-                        <span class="block truncate text-xs text-muted-foreground">{{ resultado.subtitulo }}</span>
+                        <span class="block truncate text-xs text-muted-foreground">{{
+                          resultado.subtitulo
+                        }}</span>
                       }
                     </span>
                     @if (resultado.exacto) {
-                      <span class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Exacto</span>
+                      <span
+                        class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                        >Exacto</span
+                      >
                     }
                     @if (resultado.indice === seleccion()) {
-                      <ng-icon name="lucideCornerDownLeft" class="hidden shrink-0 text-muted-foreground sm:block" size="14" />
+                      <ng-icon
+                        name="lucideCornerDownLeft"
+                        class="hidden shrink-0 text-muted-foreground sm:block"
+                        size="14"
+                      />
                     }
                   </div>
                 }
@@ -268,8 +397,12 @@ const ICONOS: Record<string, string> = {
           }
         </div>
 
-        <div class="hidden items-center gap-4 border-t px-4 py-2 text-xs text-muted-foreground sm:flex">
-          <span class="flex items-center gap-1"><kbd hlmKbd>↑</kbd><kbd hlmKbd>↓</kbd> moverse</span>
+        <div
+          class="hidden items-center gap-4 border-t px-4 py-2 text-xs text-muted-foreground sm:flex"
+        >
+          <span class="flex items-center gap-1"
+            ><kbd hlmKbd>↑</kbd><kbd hlmKbd>↓</kbd> moverse</span
+          >
           <span class="flex items-center gap-1"><kbd hlmKbd>Enter</kbd> abrir</span>
           <span class="flex items-center gap-1"><kbd hlmKbd>Esc</kbd> cerrar</span>
         </div>
@@ -285,7 +418,9 @@ export class BuscadorGlobal {
   private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
 
   protected readonly minimo = MINIMO_BUSQUEDA;
-  protected readonly atajo = /Mac|iPhone|iPad/i.test(globalThis.navigator?.userAgent ?? '') ? '⌘ K' : 'Ctrl K';
+  protected readonly atajo = /Mac|iPhone|iPad/i.test(globalThis.navigator?.userAgent ?? '')
+    ? '⌘ K'
+    : 'Ctrl K';
 
   readonly abierto = signal(false);
   readonly texto = signal('');
@@ -300,14 +435,24 @@ export class BuscadorGlobal {
   /** Las acciones que coinciden con lo escrito van primero, antes de lo que encontró el servidor */
   private readonly acciones = computed<GrupoBusqueda[]>(() => {
     const texto = this.texto().trim();
-    const acciones = texto.length < MINIMO_BUSQUEDA ? [] : accionesQueCoinciden(texto, (permiso) => this.sesion.puede(permiso));
+    const acciones =
+      texto.length < MINIMO_BUSQUEDA
+        ? []
+        : accionesQueCoinciden(texto, (permiso) => this.sesion.puede(permiso));
     return acciones.length === 0
       ? []
       : [
           {
             tipo: 'accion',
             etiqueta: 'Acciones',
-            resultados: acciones.map((a) => ({ tipo: 'accion', codigo: null, titulo: a.titulo, subtitulo: a.subtitulo, ruta: a.ruta, exacto: false })),
+            resultados: acciones.map((a) => ({
+              tipo: 'accion',
+              codigo: null,
+              titulo: a.titulo,
+              subtitulo: a.subtitulo,
+              ruta: a.ruta,
+              exacto: false,
+            })),
           },
         ];
   });
@@ -367,7 +512,9 @@ export class BuscadorGlobal {
     const numero = ++this.pedido;
     this.cargando.set(true);
     try {
-      const respuesta = await this.api.get<{ q: string; grupos: GrupoBusqueda[] }>('/api/buscar', { q });
+      const respuesta = await this.api.get<{ q: string; grupos: GrupoBusqueda[] }>('/api/buscar', {
+        q,
+      });
       if (numero !== this.pedido) {
         return;
       }
@@ -395,7 +542,9 @@ export class BuscadorGlobal {
       case 'ArrowDown':
       case 'ArrowUp':
         evento.preventDefault();
-        this.seleccion.set(moverSeleccion(this.seleccion(), evento.key === 'ArrowDown' ? 1 : -1, total));
+        this.seleccion.set(
+          moverSeleccion(this.seleccion(), evento.key === 'ArrowDown' ? 1 : -1, total),
+        );
         this.mostrarSeleccion();
         break;
       case 'Enter': {
@@ -420,6 +569,10 @@ export class BuscadorGlobal {
 
   /** Mantiene a la vista el resultado elegido con las flechas */
   private mostrarSeleccion(): void {
-    requestAnimationFrame(() => document.getElementById('nx-busqueda-' + this.seleccion())?.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() =>
+      document
+        .getElementById('nx-busqueda-' + this.seleccion())
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
   }
 }

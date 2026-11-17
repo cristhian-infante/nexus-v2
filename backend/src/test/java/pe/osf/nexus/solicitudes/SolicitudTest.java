@@ -808,6 +808,9 @@ class SolicitudTest extends PruebaIntegracion {
                     .andExpect(jsonPath("$.vista").value(vista.getKey()))
                     .andExpect(jsonPath("$.solicitudes.total").value(vista.getValue()));
         }
+        // Desde los indicadores del dashboard: las de un área (la importada no tiene área) en los últimos días
+        mvc.perform(get(API).param("vista", "todas").param("area", String.valueOf(area)).param("dias", "90").header("Authorization", ti))
+                .andExpect(jsonPath("$.solicitudes.total").value(5));
 
         // Quien pidió: sus completadas, sin contadores de TI
         mvc.perform(get(API).param("vista", "completadas").header("Authorization", solicitante))

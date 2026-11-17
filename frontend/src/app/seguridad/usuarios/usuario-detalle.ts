@@ -3,7 +3,16 @@ import { Component, OnInit, WritableSignal, computed, inject, input, signal } fr
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBriefcase, lucideClock, lucideIdCard, lucideKey, lucideNetwork, lucidePencil, lucideShieldCheck, lucideUserRound } from '@ng-icons/lucide';
+import {
+  lucideBriefcase,
+  lucideClock,
+  lucideIdCard,
+  lucideKey,
+  lucideNetwork,
+  lucidePencil,
+  lucideShieldCheck,
+  lucideUserRound,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -21,10 +30,48 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
  */
 @Component({
   selector: 'nx-usuario-detalle',
-  imports: [RouterLink, DatePipe, FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmInputImports, UsuarioFormulario, FichaPersonaComponente],
-  providers: [provideIcons({ lucideBriefcase, lucideClock, lucideIdCard, lucideKey, lucideNetwork, lucidePencil, lucideShieldCheck, lucideUserRound })],
+  imports: [
+    RouterLink,
+    DatePipe,
+    FormsModule,
+    NgIcon,
+    HlmBadgeImports,
+    HlmButtonImports,
+    HlmInputImports,
+    UsuarioFormulario,
+    FichaPersonaComponente,
+  ],
+  providers: [
+    provideIcons({
+      lucideBriefcase,
+      lucideClock,
+      lucideIdCard,
+      lucideKey,
+      lucideNetwork,
+      lucidePencil,
+      lucideShieldCheck,
+      lucideUserRound,
+    }),
+  ],
   template: `
-    <a routerLink="/seguridad/usuarios" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Usuarios</span></a>
+    <a
+      routerLink="/seguridad/usuarios"
+      class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"
+      ><svg
+        class="size-3.5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m12 19-7-7 7-7" />
+        <path d="M19 12H5" />
+      </svg>
+      <span>Usuarios</span></a
+    >
     @if (noEncontrado()) {
       <div class="mt-4 rounded-xl border bg-card p-10 text-center shadow-xs">
         <p class="font-semibold">El usuario no existe.</p>
@@ -37,26 +84,49 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
             <div class="flex flex-wrap justify-center gap-1.5 md:justify-end">
               <span
                 class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                [class]="u.activo ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'"
+                [class]="
+                  u.activo
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                "
               >
                 {{ u.activo ? 'Activo' : 'Inactivo' }}
               </span>
-              <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium">
-                <svg viewBox="0 0 21 21" class="size-3" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
-                <span>{{ u.microsoft ? 'Vinculado a Microsoft' : 'Aún no entra con Microsoft' }}</span>
+              <span
+                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+              >
+                <svg viewBox="0 0 21 21" class="size-3" aria-hidden="true">
+                  <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                  <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                  <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                  <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+                </svg>
+                <span>{{
+                  u.microsoft ? 'Vinculado a Microsoft' : 'Aún no entra con Microsoft'
+                }}</span>
               </span>
             </div>
             <span class="inline-flex items-center gap-1 text-xs text-muted-foreground"
               ><ng-icon name="lucideClock" size="12" />Último ingreso:
-              {{ u.ultimoLoginMicrosoft ? (u.ultimoLoginMicrosoft | date: 'd MMM yyyy, HH:mm') : 'nunca' }}</span
+              {{
+                u.ultimoLoginMicrosoft
+                  ? (u.ultimoLoginMicrosoft | date: 'd MMM yyyy, HH:mm')
+                  : 'nunca'
+              }}</span
             >
             <div class="flex flex-wrap justify-center gap-2 md:justify-end">
               @if (sesion.puede('seguridad.usuarios.editar')) {
-                <button hlmBtn variant="outline" size="sm" (click)="editando.set(u)"><ng-icon name="lucidePencil" />Editar</button>
+                <button hlmBtn variant="outline" size="sm" (click)="editando.set(u)">
+                  <ng-icon name="lucidePencil" />Editar
+                </button>
               }
               <!-- La misma persona: sus equipos y líneas están en su ficha de Personas -->
               @if (ficha()?.personaId && sesion.puede('organizacion.personas.ver')) {
-                <a hlmBtn variant="outline" size="sm" [routerLink]="['/inventario/personas', ficha()!.personaId]"
+                <a
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  [routerLink]="['/inventario/personas', ficha()!.personaId]"
                   ><ng-icon name="lucideBriefcase" />Equipos y líneas</a
                 >
               }
@@ -65,19 +135,28 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
         </nx-ficha-persona>
 
         <div class="grid gap-6 lg:grid-cols-2">
-
           <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <h2 class="flex items-center gap-2 font-semibold"><ng-icon name="lucideShieldCheck" class="text-muted-foreground" />Roles</h2>
+              <h2 class="flex items-center gap-2 font-semibold">
+                <ng-icon name="lucideShieldCheck" class="text-muted-foreground" />Roles
+              </h2>
               @if (sesion.puede('seguridad.usuarios.editar') && !editandoRoles()) {
-                <button hlmBtn size="sm" variant="ghost" (click)="editarRoles()">Cambiar roles</button>
+                <button hlmBtn size="sm" variant="ghost" (click)="editarRoles()">
+                  Cambiar roles
+                </button>
               }
             </div>
             @if (editandoRoles()) {
               <div class="grid max-h-56 gap-2 overflow-y-auto">
                 @for (rol of opciones()?.roles ?? []; track rol.id) {
                   <label class="flex items-center gap-2" [class.opacity-50]="!rol.asignable">
-                    <input type="checkbox" class="size-4 accent-primary" [checked]="roles().has(rol.id)" [disabled]="!rol.asignable" (change)="alternar(roles, rol.id)" />
+                    <input
+                      type="checkbox"
+                      class="size-4 accent-primary"
+                      [checked]="roles().has(rol.id)"
+                      [disabled]="!rol.asignable"
+                      (change)="alternar(roles, rol.id)"
+                    />
                     {{ rol.nombre }}
                   </label>
                 }
@@ -86,8 +165,12 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
                 <p class="mt-2 text-destructive">{{ error() }}</p>
               }
               <div class="mt-3 flex justify-end gap-2">
-                <button hlmBtn size="sm" variant="outline" (click)="editandoRoles.set(false)">Cancelar</button>
-                <button hlmBtn size="sm" [disabled]="guardando()" (click)="guardarRoles()">Guardar roles</button>
+                <button hlmBtn size="sm" variant="outline" (click)="editandoRoles.set(false)">
+                  Cancelar
+                </button>
+                <button hlmBtn size="sm" [disabled]="guardando()" (click)="guardarRoles()">
+                  Guardar roles
+                </button>
               </div>
             } @else {
               <div class="flex flex-wrap gap-1">
@@ -97,23 +180,41 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
                   <span class="text-muted-foreground">Sin roles.</span>
                 }
               </div>
-              <p class="mt-3 text-muted-foreground">{{ u.permisos.length }} {{ u.permisos.length === 1 ? 'permiso' : 'permisos' }} en total (por roles y directos).</p>
+              <p class="mt-3 text-muted-foreground">
+                {{ u.permisos.length }} {{ u.permisos.length === 1 ? 'permiso' : 'permisos' }} en
+                total (por roles y directos).
+              </p>
             }
           </section>
 
           <section class="rounded-xl border bg-card p-5 shadow-xs text-sm">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <h2 class="flex items-center gap-2 font-semibold"><ng-icon name="lucideKey" class="text-muted-foreground" />Permisos directos</h2>
+              <h2 class="flex items-center gap-2 font-semibold">
+                <ng-icon name="lucideKey" class="text-muted-foreground" />Permisos directos
+              </h2>
               @if (puedeAsignarPermisos() && !editandoPermisos()) {
-                <button hlmBtn size="sm" variant="ghost" (click)="editarPermisos()">Cambiar permisos</button>
+                <button hlmBtn size="sm" variant="ghost" (click)="editarPermisos()">
+                  Cambiar permisos
+                </button>
               }
             </div>
             @if (editandoPermisos()) {
-              <input hlmInput class="mb-2 w-full max-w-sm" placeholder="Buscar permisos..." [ngModel]="filtroPermisos()" (ngModelChange)="filtroPermisos.set($event)" />
+              <input
+                hlmInput
+                class="mb-2 w-full max-w-sm"
+                placeholder="Buscar permisos..."
+                [ngModel]="filtroPermisos()"
+                (ngModelChange)="filtroPermisos.set($event)"
+              />
               <div class="grid max-h-72 gap-1.5 overflow-y-auto sm:grid-cols-2">
                 @for (permiso of permisosVisibles(); track permiso.id) {
                   <label class="flex items-center gap-2">
-                    <input type="checkbox" class="size-4 accent-primary" [checked]="permisos().has(permiso.id)" (change)="alternar(permisos, permiso.id)" />
+                    <input
+                      type="checkbox"
+                      class="size-4 accent-primary"
+                      [checked]="permisos().has(permiso.id)"
+                      (change)="alternar(permisos, permiso.id)"
+                    />
                     <span class="font-mono text-xs">{{ permiso.nombre }}</span>
                   </label>
                 }
@@ -122,15 +223,21 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
                 <p class="mt-2 text-destructive">{{ error() }}</p>
               }
               <div class="mt-3 flex justify-end gap-2">
-                <button hlmBtn size="sm" variant="outline" (click)="editandoPermisos.set(false)">Cancelar</button>
-                <button hlmBtn size="sm" [disabled]="guardando()" (click)="guardarPermisos()">Guardar permisos</button>
+                <button hlmBtn size="sm" variant="outline" (click)="editandoPermisos.set(false)">
+                  Cancelar
+                </button>
+                <button hlmBtn size="sm" [disabled]="guardando()" (click)="guardarPermisos()">
+                  Guardar permisos
+                </button>
               </div>
             } @else {
               <div class="flex flex-wrap gap-1">
                 @for (permiso of u.permisosDirectos; track permiso.id) {
                   <span hlmBadge variant="outline" class="font-mono">{{ permiso.nombre }}</span>
                 } @empty {
-                  <span class="text-muted-foreground">Sin permisos directos: todo le llega por sus roles.</span>
+                  <span class="text-muted-foreground"
+                    >Sin permisos directos: todo le llega por sus roles.</span
+                  >
                 }
               </div>
             }
@@ -138,7 +245,11 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
         </div>
       </div>
 
-      <nx-usuario-formulario [usuario]="editando()" (cerrado)="editando.set(null)" (guardado)="alGuardar()" />
+      <nx-usuario-formulario
+        [usuario]="editando()"
+        (cerrado)="editando.set(null)"
+        (guardado)="alGuardar()"
+      />
     } @else {
       <div class="mt-4 flex flex-col gap-6">
         <div class="h-48 animate-pulse rounded-2xl bg-muted"></div>
@@ -176,12 +287,16 @@ export class UsuarioDetalle implements OnInit {
   readonly guardando = signal(false);
 
   readonly puedeAsignarPermisos = computed(
-    () => this.sesion.puede('seguridad.usuarios.editar') && this.sesion.puede('seguridad.permisos.asignar'),
+    () =>
+      this.sesion.puede('seguridad.usuarios.editar') &&
+      this.sesion.puede('seguridad.permisos.asignar'),
   );
   readonly permisosVisibles = computed(() => {
     const texto = this.filtroPermisos().trim().toLowerCase();
 
-    return (this.opciones()?.permisos ?? []).filter((permiso) => !texto || permiso.nombre.toLowerCase().includes(texto));
+    return (this.opciones()?.permisos ?? []).filter(
+      (permiso) => !texto || permiso.nombre.toLowerCase().includes(texto),
+    );
   });
 
   async ngOnInit(): Promise<void> {
@@ -240,13 +355,25 @@ export class UsuarioDetalle implements OnInit {
   }
 
   async guardarRoles(): Promise<void> {
-    if (await this.enviar(`${API_USUARIOS}/${this.id()}/roles`, { roles: [...this.roles()] }, 'Roles actualizados.')) {
+    if (
+      await this.enviar(
+        `${API_USUARIOS}/${this.id()}/roles`,
+        { roles: [...this.roles()] },
+        'Roles actualizados.',
+      )
+    ) {
       this.editandoRoles.set(false);
     }
   }
 
   async guardarPermisos(): Promise<void> {
-    if (await this.enviar(`${API_USUARIOS}/${this.id()}/permisos`, { permisos: [...this.permisos()] }, 'Permisos actualizados.')) {
+    if (
+      await this.enviar(
+        `${API_USUARIOS}/${this.id()}/permisos`,
+        { permisos: [...this.permisos()] },
+        'Permisos actualizados.',
+      )
+    ) {
       this.editandoPermisos.set(false);
     }
   }

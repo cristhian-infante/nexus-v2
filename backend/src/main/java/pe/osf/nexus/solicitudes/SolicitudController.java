@@ -93,8 +93,9 @@ public class SolicitudController {
     @GetMapping
     public Bandeja listar(@RequestParam(required = false) String vista, @RequestParam(required = false) String busqueda,
                           @RequestParam(required = false) List<String> estado, @RequestParam(defaultValue = "1") int pagina,
-                          @RequestParam(required = false) String orden, Authentication autenticacion) {
-        return consultas.listar(Actor.de(autenticacion), vista, busqueda, estado, pagina, orden);
+                          @RequestParam(required = false) String orden, @RequestParam(required = false) Long area,
+                          @RequestParam(required = false) Integer dias, Authentication autenticacion) {
+        return consultas.listar(Actor.de(autenticacion), vista, busqueda, estado, pagina, orden, area, dias);
     }
 
     @GetMapping("/formulario")

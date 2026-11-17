@@ -16,7 +16,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/equipos/nuevo',
-    loadComponent: () => import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
+    loadComponent: () =>
+      import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.equipos.crear' },
     title: 'Nuevo equipo · Nexus',
@@ -37,14 +38,16 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/equipos/:etiqueta/editar',
-    loadComponent: () => import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
+    loadComponent: () =>
+      import('./inventario/equipos/equipo-formulario').then((m) => m.EquipoFormulario),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.equipos.editar' },
     title: 'Editar equipo · Nexus',
   },
   {
     path: 'inventario/asignaciones',
-    loadComponent: () => import('./inventario/asignaciones/asignaciones').then((m) => m.Asignaciones),
+    loadComponent: () =>
+      import('./inventario/asignaciones/asignaciones').then((m) => m.Asignaciones),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'inventario.asignaciones.ver' },
     title: 'Asignaciones · Nexus',
@@ -58,7 +61,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/asignaciones/:id',
-    loadComponent: () => import('./inventario/asignaciones/asignacion-detalle').then((m) => m.AsignacionDetalle),
+    loadComponent: () =>
+      import('./inventario/asignaciones/asignacion-detalle').then((m) => m.AsignacionDetalle),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.asignaciones.ver' },
     title: 'Asignación · Nexus',
@@ -72,38 +76,52 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/mantenimientos',
-    loadComponent: () => import('./inventario/mantenimientos/mantenimientos').then((m) => m.Mantenimientos),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/mantenimientos').then((m) => m.Mantenimientos),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'inventario.mantenimientos.ver' },
     title: 'Mantenimientos · Nexus',
   },
   {
     path: 'inventario/mantenimientos/mios',
-    loadComponent: () => import('./inventario/mantenimientos/mis-mantenimientos').then((m) => m.MisMantenimientos),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/mis-mantenimientos').then((m) => m.MisMantenimientos),
     data: { conservar: true },
     title: 'Mis mantenimientos · Nexus',
   },
   {
     path: 'inventario/mantenimientos/nueva',
-    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-formulario').then((m) => m.MantenimientoFormulario),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/mantenimiento-formulario').then(
+        (m) => m.MantenimientoFormulario,
+      ),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.mantenimientos.programar' },
     title: 'Programar mantenimiento · Nexus',
   },
   {
     path: 'inventario/mantenimientos/informes/:id',
-    loadComponent: () => import('./inventario/mantenimientos/informe-mantenimiento').then((m) => m.InformeMantenimiento),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/informe-mantenimiento').then(
+        (m) => m.InformeMantenimiento,
+      ),
     title: 'Informe de mantenimiento · Nexus',
   },
   {
     // Sin guardia: también lo abre el técnico de la programación (sin el permiso "ver"); el backend decide
     path: 'inventario/mantenimientos/:id',
-    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-detalle').then((m) => m.MantenimientoDetalle),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/mantenimiento-detalle').then(
+        (m) => m.MantenimientoDetalle,
+      ),
     title: 'Mantenimiento · Nexus',
   },
   {
     path: 'inventario/mantenimientos/:id/editar',
-    loadComponent: () => import('./inventario/mantenimientos/mantenimiento-formulario').then((m) => m.MantenimientoFormulario),
+    loadComponent: () =>
+      import('./inventario/mantenimientos/mantenimiento-formulario').then(
+        (m) => m.MantenimientoFormulario,
+      ),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.mantenimientos.programar' },
     title: 'Editar mantenimiento · Nexus',
@@ -117,21 +135,24 @@ const migradas: Routes = [
   },
   {
     path: 'operaciones/compras/nueva',
-    loadComponent: () => import('./operaciones/compras/compra-formulario').then((m) => m.CompraFormulario),
+    loadComponent: () =>
+      import('./operaciones/compras/compra-formulario').then((m) => m.CompraFormulario),
     canActivate: [conPermiso],
     data: { permiso: 'operaciones.compras.crear' },
     title: 'Registrar compra · Nexus',
   },
   {
     path: 'operaciones/compras/:id',
-    loadComponent: () => import('./operaciones/compras/compra-detalle').then((m) => m.CompraDetalle),
+    loadComponent: () =>
+      import('./operaciones/compras/compra-detalle').then((m) => m.CompraDetalle),
     canActivate: [conPermiso],
     data: { permiso: 'operaciones.compras.ver-detalles' },
     title: 'Compra · Nexus',
   },
   {
     path: 'operaciones/compras/:id/editar',
-    loadComponent: () => import('./operaciones/compras/compra-formulario').then((m) => m.CompraFormulario),
+    loadComponent: () =>
+      import('./operaciones/compras/compra-formulario').then((m) => m.CompraFormulario),
     canActivate: [conPermiso],
     data: { permiso: 'operaciones.compras.editar' },
     title: 'Editar compra · Nexus',
@@ -162,33 +183,38 @@ const migradas: Routes = [
   },
   {
     path: 'soporte/solicitudes/nueva',
-    loadComponent: () => import('./soporte/solicitudes/nueva-solicitud').then((m) => m.NuevaSolicitud),
+    loadComponent: () =>
+      import('./soporte/solicitudes/nueva-solicitud').then((m) => m.NuevaSolicitud),
     canActivate: [conPermiso],
     data: { permiso: 'soporte.solicitudes.crear' },
     title: 'Nueva solicitud · Nexus',
   },
   {
     path: 'soporte/solicitudes/areas',
-    loadComponent: () => import('./soporte/solicitudes/areas-solicitudes').then((m) => m.AreasSolicitudes),
+    loadComponent: () =>
+      import('./soporte/solicitudes/areas-solicitudes').then((m) => m.AreasSolicitudes),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'soporte.solicitudes.configurar' },
     title: 'Áreas y aprobadores · Nexus',
   },
   {
     path: 'soporte/solicitudes/:id',
-    loadComponent: () => import('./soporte/solicitudes/solicitud-detalle').then((m) => m.SolicitudDetalle),
+    loadComponent: () =>
+      import('./soporte/solicitudes/solicitud-detalle').then((m) => m.SolicitudDetalle),
     title: 'Solicitud · Nexus',
   },
   {
     path: 'soporte/catalogos',
-    loadComponent: () => import('./soporte/catalogos/catalogos-soporte').then((m) => m.CatalogosSoporte),
+    loadComponent: () =>
+      import('./soporte/catalogos/catalogos-soporte').then((m) => m.CatalogosSoporte),
     canActivate: [conPermiso],
     data: { permiso: 'soporte.catalogos.gestionar' },
     title: 'Catálogos de soporte · Nexus',
   },
   {
     path: 'soporte/reportes',
-    loadComponent: () => import('./soporte/reportes/reportes-soporte').then((m) => m.ReportesSoporte),
+    loadComponent: () =>
+      import('./soporte/reportes/reportes-soporte').then((m) => m.ReportesSoporte),
     canActivate: [conPermiso],
     data: { permiso: 'soporte.reportes.ver' },
     title: 'Reportes de soporte · Nexus',
@@ -202,21 +228,27 @@ const migradas: Routes = [
   },
   {
     path: 'operaciones/vacaciones/mias',
-    loadComponent: () => import('./operaciones/vacaciones/mis-vacaciones').then((m) => m.MisVacaciones),
+    loadComponent: () =>
+      import('./operaciones/vacaciones/mis-vacaciones').then((m) => m.MisVacaciones),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'operaciones.vacaciones.colaborador' },
     title: 'Mis vacaciones · Nexus',
   },
   {
     path: 'operaciones/vacaciones/:id',
-    loadComponent: () => import('./operaciones/vacaciones/vacacion-detalle').then((m) => m.VacacionDetalle),
+    loadComponent: () =>
+      import('./operaciones/vacaciones/vacacion-detalle').then((m) => m.VacacionDetalle),
     title: 'Vacaciones · Nexus',
   },
   {
     path: 'software/sistemas-operativos',
     loadComponent: () => import('./software/catalogo-software').then((m) => m.CatalogoSoftware),
     canActivate: [conPermiso],
-    data: { conservar: true, slug: 'sistemas-operativos', permiso: 'inventario.sistemas-operativos.ver' },
+    data: {
+      conservar: true,
+      slug: 'sistemas-operativos',
+      permiso: 'inventario.sistemas-operativos.ver',
+    },
     title: 'Sistemas operativos · Nexus',
   },
   {
@@ -242,7 +274,8 @@ const migradas: Routes = [
   },
   {
     path: 'seguridad/usuarios/:id',
-    loadComponent: () => import('./seguridad/usuarios/usuario-detalle').then((m) => m.UsuarioDetalle),
+    loadComponent: () =>
+      import('./seguridad/usuarios/usuario-detalle').then((m) => m.UsuarioDetalle),
     canActivate: [conPermiso],
     data: { permiso: 'seguridad.usuarios.ver-detalle' },
     title: 'Usuario · Nexus',
@@ -270,7 +303,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/firmas-usuarios',
-    loadComponent: () => import('./inventario/firmas-usuarios/firmas-usuarios').then((m) => m.FirmasUsuarios),
+    loadComponent: () =>
+      import('./inventario/firmas-usuarios/firmas-usuarios').then((m) => m.FirmasUsuarios),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'inventario.firmas-usuarios.ver' },
     title: 'Firmas de usuarios · Nexus',
@@ -320,7 +354,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/garantias',
-    loadComponent: () => import('./inventario/garantias/garantias-en-curso').then((m) => m.GarantiasEnCurso),
+    loadComponent: () =>
+      import('./inventario/garantias/garantias-en-curso').then((m) => m.GarantiasEnCurso),
     canActivate: [conPermiso],
     data: { permiso: 'inventario.equipos.ver' },
     title: 'Garantías en curso · Nexus',
@@ -393,7 +428,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/contratos-linea',
-    loadComponent: () => import('./inventario/catalogos/contratos-linea').then((m) => m.ContratosLinea),
+    loadComponent: () =>
+      import('./inventario/catalogos/contratos-linea').then((m) => m.ContratosLinea),
     canActivate: [conPermiso],
     data: { conservar: true, permiso: 'inventario.contratos-linea.ver' },
     title: 'Contratos de líneas · Nexus',
@@ -414,7 +450,8 @@ const migradas: Routes = [
   },
   {
     path: 'inventario/personas/:id',
-    loadComponent: () => import('./inventario/catalogos/persona-detalle').then((m) => m.PersonaDetalle),
+    loadComponent: () =>
+      import('./inventario/catalogos/persona-detalle').then((m) => m.PersonaDetalle),
     canActivate: [conPermiso],
     data: { permiso: 'organizacion.personas.ver' },
     title: 'Persona · Nexus',
@@ -431,7 +468,11 @@ const migradas: Routes = [
 const pathsMigrados = new Set(migradas.map((ruta) => ruta.path));
 
 export const routes: Routes = [
-  { path: 'ingresar', loadComponent: () => import('./paginas/ingresar/ingresar').then((m) => m.Ingresar), title: 'Ingresar · Nexus' },
+  {
+    path: 'ingresar',
+    loadComponent: () => import('./paginas/ingresar/ingresar').then((m) => m.Ingresar),
+    title: 'Ingresar · Nexus',
+  },
   {
     path: '',
     component: Diseno,

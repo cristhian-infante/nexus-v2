@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { duracion, ticketsDelMes } from './indicadores-ti';
 import { mensajeDelDia } from './inicio';
+
+describe('indicadores de la mesa de ayuda', () => {
+  it('cada mes abre sus tickets, recibidos o resueltos (diciembre llega hasta enero del año siguiente)', () => {
+    expect(ticketsDelMes('2026-11', false)).toEqual({
+      ruta: '/soporte/tickets',
+      filtros: { desde: '2026-11-01', hasta: '2026-12-01', etiqueta: 'tickets recibidos en noviembre 2026' },
+    });
+    expect(ticketsDelMes('2026-12', true).filtros).toEqual({
+      desde: '2026-12-01',
+      hasta: '2027-01-01',
+      resueltos: '1',
+      etiqueta: 'tickets resueltos en diciembre 2026',
+    });
+  });
+
+  it('muestra las horas como minutos, horas o días', () => {
+    expect(duracion(0.5)).toBe('30 min');
+    expect(duracion(6.25)).toBe('6,3 h');
+    expect(duracion(60)).toBe('2,5 días');
+    expect(duracion(null)).toBe('—');
+  });
+});
 
 const mios = (cambios: Record<string, number> = {}) =>
   ({

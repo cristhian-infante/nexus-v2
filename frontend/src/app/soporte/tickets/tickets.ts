@@ -110,6 +110,12 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
         }
       </div>
 
+      @if (acotado(); as a) {
+        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+          <span class="font-medium">Mostrando:</span> {{ a.etiqueta }}
+          <button type="button" class="ml-auto text-xs font-medium underline-offset-2 hover:underline" (click)="acotado.set(null)">Quitar</button>
+        </div>
+      }
       <div class="flex flex-wrap items-center gap-2">
         <input
           hlmInput
@@ -244,6 +250,17 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
 export class Tickets implements OnInit, OnDestroy {
   /** ?bandeja=asignados (desde el Dashboard): abre con esa tarjeta elegida */
   readonly bandeja = input<string | undefined>(undefined);
+  /**
+   * Desde los indicadores del dashboard: ?categoria=, ?desde=AAAA-MM-DD, ?hasta= (sin incluir), ?resueltos=1 (el periodo
+   * es de la resolución) y ?etiqueta= (lo que se muestra arriba para poder quitarlo)
+   */
+  readonly categoriaPedida = input<string | undefined>(undefined, { alias: 'categoria' });
+  readonly desdePedido = input<string | undefined>(undefined, { alias: 'desde' });
+  readonly hastaPedido = input<string | undefined>(undefined, { alias: 'hasta' });
+  readonly resueltosPedido = input<string | undefined>(undefined, { alias: 'resueltos' });
+  readonly etiquetaPedida = input<string | undefined>(undefined, { alias: 'etiqueta' });
+  /** El acotamiento venido del dashboard (null: ninguno o ya se quitó) */
+  readonly acotado = signal<{ categoria?: string; desde?: string; hasta?: string; resueltos?: boolean; etiqueta: string } | null>(null);
   private readonly http = inject(ApiService);
 
   readonly esTi = signal(false);
@@ -274,6 +291,10 @@ export class Tickets implements OnInit, OnDestroy {
       prioridad: this.prioridades().join(','),
       grupo: this.grupos().join(','),
       vista: this.vista(),
+      categoria: this.acotado()?.categoria,
+      desde: this.acotado()?.desde,
+      hasta: this.acotado()?.hasta,
+      resueltos: this.acotado()?.resueltos ? true : undefined,
     });
     this.esTi.set(bandeja.esTi);
     this.puedeRepartir.set(bandeja.puedeRepartir);
@@ -386,6 +407,7 @@ export class Tickets implements OnInit, OnDestroy {
       this.prioridades();
       this.grupos();
       this.vista();
+      this.acotado();
       untracked(() => this.listado.cargar(1).catch((error) => avisos.error(error)));
     });
   }
@@ -397,6 +419,15 @@ export class Tickets implements OnInit, OnDestroy {
   private readonly recargar = agrupar(() => this.listado.cargar().catch(() => undefined));
 
   ngOnInit(): void {
+    if (this.categoriaPedida() || this.desdePedido() || this.hastaPedido()) {
+      this.acotado.set({
+        categoria: this.categoriaPedida(),
+        desde: this.desdePedido(),
+        hasta: this.hastaPedido(),
+        resueltos: !!this.resueltosPedido(),
+        etiqueta: this.etiquetaPedida() ?? 'Desde el dashboard',
+      });
+    }
     const bandeja = BANDEJAS[this.bandeja() ?? ''];
     if (bandeja) {
       this.vista.set(bandeja.vista);

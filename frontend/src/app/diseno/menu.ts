@@ -42,7 +42,12 @@ export const MENU: GrupoMenu[] = [
         permiso: 'inventario.actas.ver',
       },
       // El gerente que firma informes de baja (con el número de los que le esperan)
-      { titulo: 'Mis informes de baja', ruta: '/inventario/bajas', icono: 'lucideFileX', soloSi: 'firmaInformesBaja' },
+      {
+        titulo: 'Mis informes de baja',
+        ruta: '/inventario/bajas',
+        icono: 'lucideFileX',
+        soloSi: 'firmaInformesBaja',
+      },
       // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
       {
         titulo: 'Mis vacaciones',

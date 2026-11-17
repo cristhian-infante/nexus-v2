@@ -25,7 +25,7 @@ public class TableroGerencia {
     private final JdbcTemplate bd;
 
     /** Una barra de una lista (categoría, área…) */
-    public record Barra(String nombre, long total) {
+    public record Barra(long id, String nombre, long total) {
     }
 
     /** Un mes de la tendencia: tickets creados y resueltos */
@@ -105,17 +105,17 @@ public class TableroGerencia {
 
     private List<Barra> categorias() {
         return bd.query("""
-                SELECT c.nombre, COUNT(*) AS total FROM tickets t JOIN ticket_categorias c ON c.id = t.categoria_id
-                 WHERE t.created_at >= CURRENT_DATE - ? GROUP BY c.nombre ORDER BY total DESC, c.nombre LIMIT 6
-                """, (r, n) -> new Barra(r.getString(1), r.getLong(2)), DIAS);
+                SELECT c.id, c.nombre, COUNT(*) AS total FROM tickets t JOIN ticket_categorias c ON c.id = t.categoria_id
+                 WHERE t.created_at >= CURRENT_DATE - ? GROUP BY c.id, c.nombre ORDER BY total DESC, c.nombre LIMIT 6
+                """, (r, n) -> new Barra(r.getLong(1), r.getString(2), r.getLong(3)), DIAS);
     }
 
     /** Las áreas que más solicitudes hicieron en los últimos 90 días */
     private List<Barra> areas() {
         return bd.query("""
-                SELECT a.nombre, COUNT(*) AS total FROM solicitudes s JOIN areas a ON a.id = s.area_id
-                 WHERE s.created_at >= CURRENT_DATE - 90 GROUP BY a.nombre ORDER BY total DESC, a.nombre LIMIT 6
-                """, (r, n) -> new Barra(r.getString(1), r.getLong(2)));
+                SELECT a.id, a.nombre, COUNT(*) AS total FROM solicitudes s JOIN areas a ON a.id = s.area_id
+                 WHERE s.created_at >= CURRENT_DATE - 90 GROUP BY a.id, a.nombre ORDER BY total DESC, a.nombre LIMIT 6
+                """, (r, n) -> new Barra(r.getLong(1), r.getString(2), r.getLong(3)));
     }
 
     private static Double redondear(Object valor) {

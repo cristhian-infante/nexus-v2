@@ -34,7 +34,13 @@ interface EquipoDePersona {
 /** Lo que la persona tiene ahora, y cuántas asignaciones de equipos tuvo en total */
 interface Pertenencias {
   equipos: EquipoDePersona[];
-  lineas: { lineaId: number; numero: string; operador: string | null; plan: string | null; equipo: string | null }[];
+  lineas: {
+    lineaId: number;
+    numero: string;
+    operador: string | null;
+    plan: string | null;
+    equipo: string | null;
+  }[];
   historial: number;
 }
 
@@ -45,7 +51,15 @@ interface Pertenencias {
  */
 @Component({
   selector: 'nx-persona-detalle',
-  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, FichaPersonaComponente, TransferirAsignacion, CorregirAsignacion],
+  imports: [
+    RouterLink,
+    DatePipe,
+    NgIcon,
+    HlmButtonImports,
+    FichaPersonaComponente,
+    TransferirAsignacion,
+    CorregirAsignacion,
+  ],
   providers: [
     provideIcons({
       lucideArrowRight,
@@ -135,7 +149,10 @@ interface Pertenencias {
                 size="sm"
                 variant="outline"
                 routerLink="/inventario/asignaciones/nueva"
-                [queryParams]="{ persona: ficha()?.numeroDocumento ?? ficha()?.nombre, personaId: id() }"
+                [queryParams]="{
+                  persona: ficha()?.numeroDocumento ?? ficha()?.nombre,
+                  personaId: id(),
+                }"
                 ><ng-icon name="lucidePlus" />Asignar equipo</a
               >
             }
@@ -144,30 +161,63 @@ interface Pertenencias {
             <ul class="divide-y">
               @for (e of p.equipos; track e.asignacionId) {
                 <li class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                  <span
+                    class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
                     ><ng-icon name="lucideLaptop" size="16"
                   /></span>
                   <div class="min-w-0 flex-1">
-                    <a class="font-mono font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/asignaciones', e.asignacionId]">{{
-                      e.etiqueta
-                    }}</a>
+                    <a
+                      class="font-mono font-medium hover:text-primary hover:underline"
+                      [routerLink]="['/inventario/asignaciones', e.asignacionId]"
+                      >{{ e.etiqueta }}</a
+                    >
                     <p class="truncate text-xs text-muted-foreground">
-                      {{ e.tipo ?? 'Equipo' }}{{ e.modelo ? ' · ' + e.modelo : '' }}{{ e.desde ? ' · desde ' + (e.desde | date: 'dd/MM/yyyy') : '' }} ·
-                      {{ e.acta === 'APROBADO' ? 'acta firmada' : e.acta === 'PENDIENTE' ? 'acta por firmar' : 'sin acta' }}
+                      {{ e.tipo ?? 'Equipo' }}{{ e.modelo ? ' · ' + e.modelo : ''
+                      }}{{ e.desde ? ' · desde ' + (e.desde | date: 'dd/MM/yyyy') : '' }} ·
+                      {{
+                        e.acta === 'APROBADO'
+                          ? 'acta firmada'
+                          : e.acta === 'PENDIENTE'
+                            ? 'acta por firmar'
+                            : 'sin acta'
+                      }}
                     </p>
                   </div>
                   @if (e.tipoAsignacion !== 'VENTA') {
                     <div class="flex flex-wrap gap-1.5">
-                      @if (e.acta !== 'APROBADO' && sesion.puede('inventario.asignaciones.asignar')) {
-                        <button hlmBtn size="sm" variant="ghost" type="button" (click)="corrigiendo.set(e)"><ng-icon name="lucidePencil" />Corregir</button>
+                      @if (
+                        e.acta !== 'APROBADO' && sesion.puede('inventario.asignaciones.asignar')
+                      ) {
+                        <button
+                          hlmBtn
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          (click)="corrigiendo.set(e)"
+                        >
+                          <ng-icon name="lucidePencil" />Corregir
+                        </button>
                       }
-                      @if (sesion.puede('inventario.asignaciones.asignar') && sesion.puede('inventario.asignaciones.devolver')) {
-                        <button hlmBtn size="sm" variant="ghost" type="button" (click)="transfiriendo.set(e)">
+                      @if (
+                        sesion.puede('inventario.asignaciones.asignar') &&
+                        sesion.puede('inventario.asignaciones.devolver')
+                      ) {
+                        <button
+                          hlmBtn
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          (click)="transfiriendo.set(e)"
+                        >
                           <ng-icon name="lucideArrowRightLeft" />Transferir
                         </button>
                       }
                       @if (sesion.puede('inventario.asignaciones.devolver')) {
-                        <a hlmBtn size="sm" variant="ghost" [routerLink]="['/inventario/asignaciones', e.asignacionId, 'devolver']"
+                        <a
+                          hlmBtn
+                          size="sm"
+                          variant="ghost"
+                          [routerLink]="['/inventario/asignaciones', e.asignacionId, 'devolver']"
                           ><ng-icon name="lucideUndo2" />Devolver</a
                         >
                       }
@@ -177,23 +227,29 @@ interface Pertenencias {
               }
               @for (l of p.lineas; track l.lineaId) {
                 <li class="flex items-center gap-3 px-5 py-3 text-sm">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                  <span
+                    class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
                     ><ng-icon name="lucideSmartphone" size="16"
                   /></span>
                   <div class="min-w-0 flex-1">
                     <p class="font-medium tabular-nums">{{ l.numero }}</p>
                     <p class="truncate text-xs text-muted-foreground">
-                      Línea {{ l.operador ?? '' }}{{ l.plan ? ' · ' + l.plan : '' }}{{ l.equipo ? ' · en ' + l.equipo : '' }}
+                      Línea {{ l.operador ?? '' }}{{ l.plan ? ' · ' + l.plan : ''
+                      }}{{ l.equipo ? ' · en ' + l.equipo : '' }}
                     </p>
                   </div>
                 </li>
               }
               @if (p.equipos.length === 0 && p.lineas.length === 0) {
-                <li class="px-5 py-6 text-center text-sm text-muted-foreground">No tiene equipos ni líneas asignados.</li>
+                <li class="px-5 py-6 text-center text-sm text-muted-foreground">
+                  No tiene equipos ni líneas asignados.
+                </li>
               }
             </ul>
             @if (p.historial > p.equipos.length) {
-              <p class="border-t px-5 py-2 text-xs text-muted-foreground">Tuvo {{ p.historial }} asignaciones de equipos en total.</p>
+              <p class="border-t px-5 py-2 text-xs text-muted-foreground">
+                Tuvo {{ p.historial }} asignaciones de equipos en total.
+              </p>
             }
           } @else {
             <div class="m-5 h-16 animate-pulse rounded-lg bg-muted"></div>
@@ -264,7 +320,9 @@ export class PersonaDetalle {
   private async cargarPertenencias(id: string): Promise<void> {
     this.pertenencias.set(null);
     try {
-      this.pertenencias.set(await this.http.get<Pertenencias>(`/api/organizacion/personas/${id}/pertenencias`));
+      this.pertenencias.set(
+        await this.http.get<Pertenencias>(`/api/organizacion/personas/${id}/pertenencias`),
+      );
     } catch {
       // Sin esta parte la ficha se ve igual
       this.pertenencias.set({ equipos: [], lineas: [], historial: 0 });

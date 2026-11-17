@@ -176,7 +176,8 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         desde: '3.0.0',
-        texto: 'Nuevo nombre y logo: ORVEX, en el menú, la pantalla de ingreso, la pestaña del navegador y el ícono de la app en el celular.',
+        texto:
+          'Nuevo nombre y logo: ORVEX, en el menú, la pantalla de ingreso, la pestaña del navegador y el ícono de la app en el celular.',
         icono: 'lucideSparkles',
         destacado: true,
       },
@@ -189,7 +190,8 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         desde: '3.0.0',
-        texto: 'El buscador (Ctrl+K) también hace cosas: escribe «asignar», «nuevo ticket» o «duplicadas» y te lleva directo.',
+        texto:
+          'El buscador (Ctrl+K) también hace cosas: escribe «asignar», «nuevo ticket» o «duplicadas» y te lleva directo.',
         icono: 'lucideSearch',
       },
       {

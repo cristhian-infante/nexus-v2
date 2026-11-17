@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { GrupoBusqueda, ResultadoBusqueda, accionesQueCoinciden, esAtajoDeBusqueda, indexar, moverSeleccion } from './buscador-global';
+import {
+  GrupoBusqueda,
+  ResultadoBusqueda,
+  accionesQueCoinciden,
+  esAtajoDeBusqueda,
+  indexar,
+  moverSeleccion,
+} from './buscador-global';
 
 describe('accionesQueCoinciden', () => {
   const todo = () => true;
 
   it('encuentra la acción por el inicio de sus palabras, sin importar tildes ni mayúsculas', () => {
-    expect(accionesQueCoinciden('asig', todo).map((a) => a.titulo)).toEqual(['Asignar equipo', 'Equipos asignados sin persona']);
+    expect(accionesQueCoinciden('asig', todo).map((a) => a.titulo)).toEqual([
+      'Asignar equipo',
+      'Equipos asignados sin persona',
+    ]);
     expect(accionesQueCoinciden('nuevo tick', todo).map((a) => a.titulo)).toEqual(['Nuevo ticket']);
     expect(accionesQueCoinciden('DEVOLUCIÓN', todo).map((a) => a.titulo)).toEqual(['Mis actas']);
     expect(accionesQueCoinciden('', todo)).toEqual([]);
@@ -14,11 +24,20 @@ describe('accionesQueCoinciden', () => {
   it('no ofrece lo que el usuario no puede hacer', () => {
     const soloSinPermiso = (permiso?: string) => !permiso;
     expect(accionesQueCoinciden('asignar', soloSinPermiso)).toEqual([]);
-    expect(accionesQueCoinciden('actas', soloSinPermiso).map((a) => a.titulo)).toEqual(['Mis actas']);
+    expect(accionesQueCoinciden('actas', soloSinPermiso).map((a) => a.titulo)).toEqual([
+      'Mis actas',
+    ]);
   });
 });
 
-const resultado = (titulo: string): ResultadoBusqueda => ({ tipo: 'equipo', codigo: null, titulo, subtitulo: null, ruta: '/x', exacto: false });
+const resultado = (titulo: string): ResultadoBusqueda => ({
+  tipo: 'equipo',
+  codigo: null,
+  titulo,
+  subtitulo: null,
+  ruta: '/x',
+  exacto: false,
+});
 
 describe('indexar', () => {
   it('numera los resultados en el orden en que se muestran, grupo por grupo', () => {

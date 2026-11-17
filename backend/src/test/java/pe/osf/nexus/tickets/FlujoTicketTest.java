@@ -417,6 +417,15 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.resumen.sinAsignar").value(2))
                 .andExpect(jsonPath("$.tecnicos.length()").value(3));
 
+        // Desde los indicadores del dashboard: por categoría y por periodo (de creación o de resolución)
+        mvc.perform(get(API).param("categoria", String.valueOf(siga)).header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
+        bd.update("UPDATE tickets SET created_at = '2026-01-15', resuelto_at = '2026-02-03' WHERE id = ?", ajeno);
+        mvc.perform(get(API).param("desde", "2026-01-01").param("hasta", "2026-02-01").header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.tickets.total").value(1))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(ajeno));
+        mvc.perform(get(API).param("desde", "2026-02-01").param("hasta", "2026-03-01").param("resueltos", "true").header("Authorization", tecnico1))
+                .andExpect(jsonPath("$.tickets.total").value(1));
+
         mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
     }
 
