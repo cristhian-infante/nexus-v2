@@ -50,9 +50,17 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
               ><ng-icon name="lucideClock" size="12" />Último ingreso:
               {{ u.ultimoLoginMicrosoft ? (u.ultimoLoginMicrosoft | date: 'd MMM yyyy, HH:mm') : 'nunca' }}</span
             >
-            @if (sesion.puede('seguridad.usuarios.editar')) {
-              <button hlmBtn variant="outline" size="sm" (click)="editando.set(u)"><ng-icon name="lucidePencil" />Editar</button>
-            }
+            <div class="flex flex-wrap justify-center gap-2 md:justify-end">
+              @if (sesion.puede('seguridad.usuarios.editar')) {
+                <button hlmBtn variant="outline" size="sm" (click)="editando.set(u)"><ng-icon name="lucidePencil" />Editar</button>
+              }
+              <!-- La misma persona: sus equipos y líneas están en su ficha de Personas -->
+              @if (ficha()?.personaId && sesion.puede('organizacion.personas.ver')) {
+                <a hlmBtn variant="outline" size="sm" [routerLink]="['/inventario/personas', ficha()!.personaId]"
+                  ><ng-icon name="lucideBriefcase" />Equipos y líneas</a
+                >
+              }
+            </div>
           </div>
         </nx-ficha-persona>
 
