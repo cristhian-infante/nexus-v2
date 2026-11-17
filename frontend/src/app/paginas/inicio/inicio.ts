@@ -106,7 +106,14 @@ interface Resumen {
     }[];
   } | null;
   /** Para TI: lo del inventario que hay que arreglar a mano (Calidad de datos) */
-  datosPorRevisar?: { asignadosSinPersona: number; personasDuplicadas: number } | null;
+  datosPorRevisar?: {
+    asignadosSinPersona: number;
+    personasDuplicadas: number;
+    /** Quienes dejaron la empresa y aún tienen equipos */
+    cesadosConEquipos?: number;
+    /** Quienes entraron en los últimos 30 días y no tienen equipo */
+    ingresosSinEquipo?: number;
+  } | null;
   /** Para TI (todos) o para el técnico (los suyos) */
   mantenimientos: {
     atrasados: number;
@@ -391,6 +398,21 @@ export class Inicio implements OnInit {
         ruta: '/software/licencias',
         parametros: { vigencia: 'por_vencer' },
         icono: 'lucideKeyRound',
+      },
+      {
+        texto: 'Cesados que aún tienen equipos',
+        total: r.datosPorRevisar?.cesadosConEquipos ?? 0,
+        ruta: '/inventario/calidad-datos',
+        fragmento: 'cesados',
+        icono: 'lucideUserX',
+        urgente: true,
+      },
+      {
+        texto: 'Ingresos recientes sin equipo',
+        total: r.datosPorRevisar?.ingresosSinEquipo ?? 0,
+        ruta: '/inventario/calidad-datos',
+        fragmento: 'ingresos',
+        icono: 'lucideUsers',
       },
       {
         texto: 'Equipos asignados sin persona',

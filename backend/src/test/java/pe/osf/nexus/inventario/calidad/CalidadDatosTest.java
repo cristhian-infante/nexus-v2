@@ -186,4 +186,22 @@ class CalidadDatosTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.totalAsignadosSinPersona").value(1))
                 .andExpect(jsonPath("$.asignadosSinPersona[0].etiqueta").value("OSFLAP0100"));
     }
+
+    @Test
+    void avisaQuienSeFueConEquiposYQuienEntroSinEquipo() throws Exception {
+        long laptop = equipo("OSFLAP0200", null, null, null);
+        // Luis dejó la empresa (persona inactiva) y aún tiene la laptop
+        long luis = bd.queryForObject("INSERT INTO personas (nombres, apellidos, estado) VALUES ('Luis', 'Soto', false) RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", laptop, luis);
+        // Ana entró ayer y no tiene equipo (su usuario es el de la prueba)
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, fecha_ingreso) VALUES ('Ana', 'Ruiz', CURRENT_DATE - 1) RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", ana);
+
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalCesadosConEquipos").value(1))
+                .andExpect(jsonPath("$.cesadosConEquipos[0].nombre").value("Soto, Luis"))
+                .andExpect(jsonPath("$.cesadosConEquipos[0].equipos").value(1))
+                .andExpect(jsonPath("$.totalIngresosSinEquipo").value(1))
+                .andExpect(jsonPath("$.ingresosSinEquipo[0].personaId").value(ana));
+    }
 }

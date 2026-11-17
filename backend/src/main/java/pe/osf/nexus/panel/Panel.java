@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.calidad.CalidadDatos;
 import pe.osf.nexus.organizacion.UnionDePersonas;
 
 /**
@@ -208,6 +209,9 @@ public class Panel {
                 """, vacio));
         datos.put("personasDuplicadas", contar("SELECT COUNT(*) FROM (SELECT 1 FROM (SELECT " + UnionDePersonas.claveDeNombreSql("p")
                 + " AS clave FROM personas p WHERE p.deleted_at IS NULL) p WHERE p.clave IS NOT NULL GROUP BY p.clave HAVING COUNT(*) > 1) d", vacio));
+        // Ceses e ingresos: quien dejó la empresa con equipos y quien entró hace poco sin equipo
+        datos.put("cesadosConEquipos", contar("SELECT COUNT(DISTINCT p.id) " + CalidadDatos.CESADOS_CON_EQUIPOS, vacio));
+        datos.put("ingresosSinEquipo", contar("SELECT COUNT(DISTINCT p.id) " + CalidadDatos.INGRESOS_SIN_EQUIPO, vacio));
 
         return datos;
     }

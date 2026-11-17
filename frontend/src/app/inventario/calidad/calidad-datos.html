@@ -334,6 +334,74 @@
       }
     </section>
 
+    <!-- Ceses: quien dejó la empresa (su cuenta de Microsoft se desactivó) y aún tiene equipos que recuperar -->
+    <section id="cesados" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Cesados con equipos',
+            descripcion: 'Personas inactivas (su cuenta de Microsoft se desactivó o TI las desactivó) que aún tienen equipos asignados. Recupéralos y registra la devolución.',
+            total: d.totalCesadosConEquipos,
+          }
+        "
+      />
+      @if (d.cesadosConEquipos.length > 0) {
+        <ul class="divide-y">
+          @for (c of d.cesadosConEquipos; track c.personaId) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0 truncate">
+                <span class="font-medium">{{ c.nombre }}</span>
+                <span class="text-xs text-muted-foreground">{{ c.documento ? ' · DNI ' + c.documento : '' }}</span>
+              </span>
+              <a [routerLink]="['/inventario/personas', c.personaId]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                {{ c.equipos }} {{ c.equipos === 1 ? 'equipo' : 'equipos' }} <ng-icon name="lucideChevronRight" size="14" />
+              </a>
+            </li>
+          }
+        </ul>
+        @if (d.totalCesadosConEquipos > d.cesadosConEquipos.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.cesadosConEquipos.length }} de {{ d.totalCesadosConEquipos }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
+    <!-- Ingresos: quien entró en los últimos 30 días y aún no tiene equipo -->
+    <section id="ingresos" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Ingresos sin equipo',
+            descripcion: 'Personas que entraron en los últimos 30 días (según RR.HH. o su cuenta de Microsoft) y aún no tienen equipo asignado.',
+            total: d.totalIngresosSinEquipo,
+          }
+        "
+      />
+      @if (d.ingresosSinEquipo.length > 0) {
+        <ul class="divide-y">
+          @for (i of d.ingresosSinEquipo; track i.personaId) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0 truncate">
+                <span class="font-medium">{{ i.nombre }}</span>
+                <span class="text-xs text-muted-foreground">{{ i.cargo ? ' · ' + i.cargo : '' }}{{ i.desde ? ' · desde ' + (i.desde | date: 'dd/MM/yyyy') : '' }}</span>
+              </span>
+              <a [routerLink]="['/inventario/personas', i.personaId]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                Ver y asignar <ng-icon name="lucideChevronRight" size="14" />
+              </a>
+            </li>
+          }
+        </ul>
+        @if (d.totalIngresosSinEquipo > d.ingresosSinEquipo.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.ingresosSinEquipo.length }} de {{ d.totalIngresosSinEquipo }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
     <!-- Equipos asignados sin persona: vinieron EN USO sin usuario en la lista de Microsoft; no se devuelven hasta ponerles quién los tiene -->
     <section id="sin-persona" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container

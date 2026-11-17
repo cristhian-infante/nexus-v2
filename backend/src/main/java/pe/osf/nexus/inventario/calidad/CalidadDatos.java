@@ -82,6 +82,20 @@ public class CalidadDatos {
     public record AsignadoSinPersona(long asignacionId, String etiqueta, String tipo, LocalDateTime desde) {
     }
 
+    /**
+     * Alguien que dejó la empresa y aún tiene equipos: su persona está inactiva (la sincronización con Microsoft
+     * desactivó su cuenta, o TI la desactivó) y tiene asignaciones vigentes. Hay que recuperarlos.
+     */
+    public record CesadoConEquipos(long personaId, String nombre, String documento, long equipos) {
+    }
+
+    /** Alguien que entró hace poco (su ingreso de RR.HH. o su cuenta, en los últimos días) y aún no tiene equipo */
+    public record IngresoSinEquipo(long personaId, String nombre, String cargo, java.time.LocalDate desde) {
+    }
+
+    /** Cuántos días atrás cuenta un ingreso como reciente */
+    static final int DIAS_INGRESO = 30;
+
     /** Hasta cuántos casos se listan de cada revisión nueva (el total se cuenta aparte) */
     static final int LISTADOS = 30;
 
@@ -93,7 +107,9 @@ public class CalidadDatos {
                           List<SoftwareDuplicado> software, int diasParaFirmar, List<ModeloSinFoto> modelosSinFoto, long totalModelosSinFoto,
                           List<SinAccesoRemoto> sinAccesoRemoto, long totalSinAccesoRemoto, List<AreaSinGerente> areasSinGerente,
                           List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas,
-                          List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona) {
+                          List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona,
+                          List<CesadoConEquipos> cesadosConEquipos, long totalCesadosConEquipos,
+                          List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo) {
     }
 
     public Resumen resumen() {
@@ -101,7 +117,8 @@ public class CalidadDatos {
                 contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(), contar("m.id", MODELOS_SIN_FOTO),
                 sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(),
                 bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
-                asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA));
+                asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
+                cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO));
     }
 
     /** Modelos sin foto que tienen al menos un equipo en el inventario */
@@ -160,6 +177,38 @@ public class CalidadDatos {
         return bd.query("SELECT a.id, e.etiqueta, t.nombre AS tipo, a.fecha_asignacion " + ASIGNADOS_SIN_PERSONA + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
                 (r, n) -> new AsignadoSinPersona(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"),
                         r.getTimestamp("fecha_asignacion") == null ? null : r.getTimestamp("fecha_asignacion").toLocalDateTime()));
+    }
+
+    /** Personas inactivas con asignaciones de equipos vigentes */
+    public static final String CESADOS_CON_EQUIPOS = """
+            FROM personas p
+            JOIN asignaciones a ON a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+            JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+           WHERE p.deleted_at IS NULL AND NOT p.estado AND a.tipo_asignacion IS DISTINCT FROM 'VENTA'
+            """;
+
+    /** Personas activas con usuario que entraron en los últimos días y no tienen ningún equipo asignado */
+    public static final String INGRESOS_SIN_EQUIPO = """
+            FROM personas p
+            JOIN users u ON u.persona_id = p.id AND u.deleted_at IS NULL AND u.estado
+            LEFT JOIN cargos c ON c.id = p.cargo_id
+           WHERE p.deleted_at IS NULL AND p.estado
+             AND COALESCE(p.fecha_ingreso, u.created_at::date) >= CURRENT_DATE - %d
+             AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
+            """.formatted(DIAS_INGRESO);
+
+    public List<CesadoConEquipos> cesadosConEquipos() {
+        return bd.query("SELECT p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, p.numero_documento, COUNT(*) AS equipos "
+                        + CESADOS_CON_EQUIPOS + " GROUP BY p.id ORDER BY equipos DESC, nombre LIMIT " + LISTADOS,
+                (r, n) -> new CesadoConEquipos(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("numero_documento"),
+                        r.getLong("equipos")));
+    }
+
+    public List<IngresoSinEquipo> ingresosSinEquipo() {
+        return bd.query("SELECT DISTINCT ON (p.id) p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, c.nombre AS cargo,"
+                        + " COALESCE(p.fecha_ingreso, u.created_at::date) AS desde " + INGRESOS_SIN_EQUIPO + " ORDER BY p.id LIMIT " + LISTADOS,
+                (r, n) -> new IngresoSinEquipo(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("cargo"),
+                        r.getDate("desde") == null ? null : r.getDate("desde").toLocalDate()));
     }
 
     public List<AreaSinGerente> areasSinGerente() {

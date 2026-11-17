@@ -79,6 +79,12 @@ interface ResumenCalidad {
   /** Equipos asignados sin persona (no se pueden devolver hasta ponerles quién los tiene; hasta 30) */
   asignadosSinPersona: { asignacionId: number; etiqueta: string; tipo: string | null; desde: string | null }[];
   totalAsignadosSinPersona: number;
+  /** Quienes dejaron la empresa (persona inactiva) y aún tienen equipos (hasta 30) */
+  cesadosConEquipos: { personaId: number; nombre: string; documento: string | null; equipos: number }[];
+  totalCesadosConEquipos: number;
+  /** Quienes entraron hace poco y aún no tienen equipo (hasta 30) */
+  ingresosSinEquipo: { personaId: number; nombre: string; cargo: string | null; desde: string | null }[];
+  totalIngresosSinEquipo: number;
 }
 
 /** Una persona de un par evidente */
@@ -184,6 +190,8 @@ export class CalidadDatos implements OnInit {
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
       { id: 'sin-persona', titulo: 'Asignados sin persona', total: datos.totalAsignadosSinPersona },
+      { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
+      { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
     ];
   });
 
