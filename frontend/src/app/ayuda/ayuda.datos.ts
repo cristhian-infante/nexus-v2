@@ -646,7 +646,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/personas',
         pasos: [
           'Si la misma persona está dos veces (una con el DNI errado), las ves en Inventario › Calidad de datos › Personas duplicadas.',
-          'En Personas, en la del DNI errado, pulsa ⋯ › Unir con otra persona y elige la correcta (te sugiere la que se llama igual).',
+          'Las evidentes (una sin usuario que se llama igual que la que sí lo tiene) se unen de una vez con el botón Unir los evidentes: revisa la lista, desmarca las que no y confirma.',
+          'Las demás, en Personas: en la del DNI errado pulsa ⋯ › Unir con otra persona y elige la correcta (te sugiere la que se llama igual).',
           'Sus equipos, líneas, mantenimientos y firmas pasan a la correcta con su fecha original, y el duplicado se elimina. Las actas ya generadas no cambian.',
         ],
       },

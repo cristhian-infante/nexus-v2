@@ -2,8 +2,14 @@ package pe.osf.nexus.organizacion;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -24,10 +30,8 @@ import pe.osf.nexus.comun.UsuarioActual;
 @RequiredArgsConstructor
 public class UnionDePersonas {
 
-    /** El nombre completo normalizado (mayúsculas, sin espacios de más) del alias dado: así se reconocen los duplicados */
-    public static String nombreNormalizado(String alias) {
-        return "UPPER(REGEXP_REPLACE(TRIM(CONCAT(" + alias + ".nombres, ' ', " + alias + ".apellidos)), '\\s+', ' ', 'g'))";
-    }
+    private static final String CON_TILDE = "áéíóúüñàèìòùÁÉÍÓÚÜÑÀÈÌÒÙ";
+    private static final String SIN_TILDE = "aeiouunaeiouAEIOUUNAEIOU";
 
     /** Lo que tiene cada persona: estas columnas pasan de la duplicada a la correcta */
     private static final List<String[]> REFERENCIAS = List.of(
@@ -49,7 +53,44 @@ public class UnionDePersonas {
               LEFT JOIN empresas em ON em.id = p.empresa_id
             """;
 
+    /** Hasta cuántos pares evidentes se muestran y se unen de una vez */
+    static final int EVIDENTES = 200;
+
     private final JdbcTemplate bd;
+
+    /**
+     * La clave del nombre de la persona del alias dado, en SQL: sus palabras en mayúsculas, sin tildes y en orden
+     * alfabético. Así "Zamora Pereira, Abnnel Gabriel" y "ABNNEL GABRIEL ZAMORA PEREIRA" son la misma persona. Da lo
+     * mismo que {@link #claveDeNombre(String)}.
+     */
+    public static String claveDeNombreSql(String alias) {
+        return "(SELECT string_agg(w, ' ' ORDER BY w COLLATE \"C\") FROM unnest(regexp_split_to_array(UPPER(translate(TRIM(CONCAT(" + alias
+                + ".nombres, ' ', " + alias + ".apellidos)), '" + CON_TILDE + "', '" + SIN_TILDE + "')), '\\s+')) w WHERE w <> '')";
+    }
+
+    /** La clave de un nombre (en cualquier orden, con o sin coma ni tildes), igual que la de SQL; null si está vacío */
+    public static String claveDeNombre(String nombreCompleto) {
+        if (nombreCompleto == null) {
+            return null;
+        }
+        String sinTildes = Normalizer.normalize(nombreCompleto.replace(',', ' '), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        String clave = Arrays.stream(sinTildes.toUpperCase(Locale.ROOT).trim().split("\\s+")).filter(w -> !w.isEmpty()).sorted()
+                .collect(Collectors.joining(" "));
+
+        return clave.isEmpty() ? null : clave;
+    }
+
+    /** La única persona (no eliminada) que se llama así; null si no hay ninguna o hay más de una */
+    public Long unicaConElNombre(String nombreCompleto) {
+        String clave = claveDeNombre(nombreCompleto);
+        if (clave == null) {
+            return null;
+        }
+        List<Long> ids = bd.queryForList("SELECT p.id FROM personas p WHERE p.deleted_at IS NULL AND " + claveDeNombreSql("p") + " = ? LIMIT 2",
+                Long.class, clave);
+
+        return ids.size() == 1 ? ids.getFirst() : null;
+    }
 
     /** Una persona en la ventana de unir: con qué se reconoce, si tiene usuario y cuántos equipos tiene ahora */
     public record PersonaParaUnir(long id, String nombre, String tipoDocumento, String numeroDocumento, String empresa, boolean tieneUsuario,
@@ -65,6 +106,10 @@ public class UnionDePersonas {
      */
     public record Resumen(PersonaParaUnir persona, long asignaciones, long lineas, long mantenimientos, long actasFirmadas, long informesBaja,
                           List<PersonaParaUnir> sugeridas) {
+    }
+
+    /** Un duplicado evidente: se llama igual que la correcta, que es la única de ese nombre con usuario, y él no tiene usuario */
+    public record Evidente(PersonaParaUnir duplicada, PersonaParaUnir correcta) {
     }
 
     public Resumen resumen(long id) {
@@ -99,25 +144,80 @@ public class UnionDePersonas {
             throw new ErrorDeValidacion(Map.of("destinoId",
                     "Las dos tienen usuario: una persona solo puede tener uno. Desvincula el usuario que sobra antes de unirlas."));
         }
-
-        // El usuario (si tenía) también pasa: la persona correcta sigue su estado (trigger V30)
-        for (String[] referencia : REFERENCIAS) {
-            bd.update("UPDATE " + referencia[0] + " SET " + referencia[1] + " = ? WHERE " + referencia[1] + " = ?", destinoId, id);
-        }
-        bd.update("UPDATE personas SET estado = false, deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?",
-                UsuarioActual.id(), id);
+        pasar(id, destinoId);
 
         return Map.of("mensaje", "Listo: todo lo de " + duplicada.nombre() + " pasó a " + correcta.nombre() + " y el duplicado se eliminó.");
+    }
+
+    /**
+     * Los duplicados evidentes: personas sin usuario que se llaman igual (sin importar orden, mayúsculas ni tildes) que
+     * otra, la única de ese nombre con usuario (la que trajo Microsoft con el DNI de RR.HH.).
+     */
+    public List<Evidente> evidentes() {
+        var pares = paresEvidentes();
+        var resultado = new ArrayList<Evidente>();
+        pares.forEach((duplicada, correcta) -> resultado.add(new Evidente(persona(duplicada), persona(correcta))));
+
+        return resultado;
+    }
+
+    /** Une los duplicados evidentes elegidos (los que dejaron de serlo se saltan); devuelve cuántos se unieron */
+    @Transactional
+    public Map<String, Object> unirEvidentes(List<Long> duplicadas) {
+        if (duplicadas == null || duplicadas.isEmpty()) {
+            throw new ErrorDeValidacion(Map.of("duplicadas", "Elige al menos una persona para unir."));
+        }
+        var pares = paresEvidentes();
+        int unidas = 0;
+        for (Long duplicada : duplicadas) {
+            Long correcta = pares.get(duplicada);
+            if (correcta != null) {
+                pasar(duplicada, correcta);
+                unidas++;
+            }
+        }
+
+        return Map.of("unidas", unidas, "mensaje", unidas == 1 ? "Se unió 1 persona duplicada." : "Se unieron " + unidas + " personas duplicadas.");
+    }
+
+    /** Duplicada → correcta de los duplicados evidentes */
+    private Map<Long, Long> paresEvidentes() {
+        var pares = new LinkedHashMap<Long, Long>();
+        bd.query("""
+                WITH c AS (SELECT p.id, p.apellidos, p.nombres, %s AS clave,
+                                  EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL) AS con_usuario
+                             FROM personas p WHERE p.deleted_at IS NULL),
+                     g AS (SELECT clave FROM c WHERE clave IS NOT NULL GROUP BY clave
+                            HAVING COUNT(*) > 1 AND COUNT(*) FILTER (WHERE con_usuario) = 1)
+                SELECT d.id AS duplicada, k.id AS correcta
+                  FROM c d JOIN g ON g.clave = d.clave JOIN c k ON k.clave = d.clave AND k.con_usuario
+                 WHERE NOT d.con_usuario
+                 ORDER BY d.apellidos, d.nombres, d.id
+                 LIMIT %d
+                """.formatted(claveDeNombreSql("p"), EVIDENTES), r -> {
+            pares.put(r.getLong("duplicada"), r.getLong("correcta"));
+        });
+
+        return pares;
+    }
+
+    /** Pasa todo de una persona a otra y elimina la primera; el usuario (si tenía) también pasa (la persona sigue su estado, V30) */
+    private void pasar(long duplicada, long correcta) {
+        for (String[] referencia : REFERENCIAS) {
+            bd.update("UPDATE " + referencia[0] + " SET " + referencia[1] + " = ? WHERE " + referencia[1] + " = ?", correcta, duplicada);
+        }
+        bd.update("UPDATE personas SET estado = false, deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?",
+                UsuarioActual.id(), duplicada);
     }
 
     private PersonaParaUnir persona(long id) {
         return Filas.primeraONula(bd.query(SELECCION + " WHERE p.id = ? AND p.deleted_at IS NULL", this::fila, id));
     }
 
-    /** Las otras personas que se llaman igual (el mismo nombre completo, sin importar mayúsculas ni espacios) */
+    /** Las otras personas que se llaman igual (sin importar orden, mayúsculas ni tildes) */
     private List<PersonaParaUnir> sugeridas(long id) {
-        return bd.query(SELECCION + " WHERE p.deleted_at IS NULL AND p.id <> ? AND " + nombreNormalizado("p")
-                        + " = (SELECT " + nombreNormalizado("o") + " FROM personas o WHERE o.id = ?) ORDER BY tiene_usuario DESC, p.estado DESC, p.id LIMIT 5",
+        return bd.query(SELECCION + " WHERE p.deleted_at IS NULL AND p.id <> ? AND " + claveDeNombreSql("p")
+                        + " = (SELECT " + claveDeNombreSql("o") + " FROM personas o WHERE o.id = ?) ORDER BY tiene_usuario DESC, p.estado DESC, p.id LIMIT 5",
                 this::fila, id, id);
     }
 

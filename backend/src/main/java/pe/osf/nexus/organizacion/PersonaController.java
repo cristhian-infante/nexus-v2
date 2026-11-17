@@ -158,6 +158,24 @@ public class PersonaController {
         return union.unir(id, datos.destinoId());
     }
 
+    /** Los duplicados elegidos para unir de una vez */
+    public record UnionEvidentes(List<Long> duplicadas) {
+    }
+
+    /** Los duplicados evidentes: sin usuario y con el mismo nombre que la única de ese nombre con usuario */
+    @GetMapping("/duplicados-evidentes")
+    @PreAuthorize("hasAuthority('organizacion.personas.eliminar')")
+    public List<UnionDePersonas.Evidente> duplicadosEvidentes() {
+        return union.evidentes();
+    }
+
+    /** Une de una vez los duplicados evidentes elegidos con su persona correcta */
+    @PostMapping("/unir-evidentes")
+    @PreAuthorize("hasAuthority('organizacion.personas.eliminar')")
+    public Map<String, Object> unirEvidentes(@RequestBody UnionEvidentes datos) {
+        return union.unirEvidentes(datos.duplicadas());
+    }
+
     /** Empresas, sedes y cargos para el formulario de edición */
     @GetMapping("/opciones")
     @PreAuthorize("hasAuthority('organizacion.personas.editar')")

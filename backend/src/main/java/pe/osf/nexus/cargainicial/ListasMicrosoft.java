@@ -1,6 +1,7 @@
 package pe.osf.nexus.cargainicial;
 
 import pe.osf.nexus.comun.Marca;
+import pe.osf.nexus.organizacion.UnionDePersonas;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -103,6 +104,8 @@ public class ListasMicrosoft {
         private final Set<String> dnis = new LinkedHashSet<>(bd.queryForList(
                 "SELECT numero_documento FROM personas WHERE deleted_at IS NULL AND numero_documento IS NOT NULL", String.class));
         private final List<Map<String, Object>> usuarios = bd.queryForList("SELECT name, email FROM users WHERE deleted_at IS NULL");
+        /** El DNI de cada nombre que ya está (vacío si dos personas se llaman igual: no se adivina cuál es) */
+        private final Map<String, String> dniPorNombre = dnisPorNombre();
         /** Las etiquetas que habrá en Nexus: las que ya están y las de la lista de equipos */
         private final Set<String> etiquetas = new LinkedHashSet<>(bd.queryForList(
                 "SELECT upper(etiqueta) FROM equipos WHERE deleted_at IS NULL", String.class));
@@ -231,10 +234,33 @@ public class ListasMicrosoft {
             valores.put("actualizado_por", autor(r.get("Modificado por")));
         }
 
-        /** Una persona que aún no está en Nexus (por su DNI): se agrega con el nombre de la lista */
-        private void persona(String dni, String apellidosYNombres, String empresa) {
+        private Map<String, String> dnisPorNombre() {
+            var porNombre = new HashMap<String, String>();
+            bd.query("SELECT " + UnionDePersonas.claveDeNombreSql("p") + " AS clave, p.numero_documento FROM personas p "
+                    + "WHERE p.deleted_at IS NULL AND p.numero_documento IS NOT NULL", r -> {
+                String clave = r.getString("clave");
+                if (clave != null) {
+                    porNombre.merge(clave, r.getString("numero_documento"), (uno, otro) -> "");
+                }
+            });
+
+            return porNombre;
+        }
+
+        /**
+         * La persona de la lista: la que ya está con ese DNI o, si el DNI no está pero alguien se llama igual (sin
+         * importar orden, mayúsculas ni tildes), esa misma (la lista trae DNI errados y así no se duplica). Si no, se
+         * agrega con el nombre de la lista. Devuelve el DNI con que queda.
+         */
+        private String persona(String dni, String apellidosYNombres, String empresa) {
             if (dni == null || dnis.contains(dni)) {
-                return;
+                return dni;
+            }
+            String yaEsta = dniPorNombre.get(UnionDePersonas.claveDeNombre(apellidosYNombres));
+            if (yaEsta != null && !yaEsta.isEmpty()) {
+                avisos.add(texto(apellidosYNombres) + " viene con DNI " + dni + ", pero ya está en " + Marca.nombre() + " con DNI " + yaEsta
+                        + ": se usa la que ya está (si es otra persona, corrígelo después de cargar).");
+                return yaEsta;
             }
             dnis.add(dni);
             String texto = texto(apellidosYNombres) == null ? dni : texto(apellidosYNombres);
@@ -258,6 +284,8 @@ public class ListasMicrosoft {
             valores.put("empresa_id", empresa);
             fila("personas", valores);
             avisos.add("Persona nueva (no la trajo Microsoft): " + texto + " · DNI " + dni + ".");
+
+            return dni;
         }
 
         // ── Inventario de Equipos ──
@@ -325,11 +353,11 @@ public class ListasMicrosoft {
                 String creado = dia(r.get("Creado"));
                 String modificado = dia(r.get("Modificado"));
                 if (anterior != null && !anterior.equals(actual)) {
-                    persona(anterior, r.get("Usuario anterior: Apellidos y Nombres"), empresa);
+                    anterior = persona(anterior, r.get("Usuario anterior: Apellidos y Nombres"), empresa);
                     asignacion(equipo, anterior, creado, modificado);
                 }
                 if (actual != null) {
-                    persona(actual, r.get("Usuario actual: Apellidos y Nombres"), empresa);
+                    actual = persona(actual, r.get("Usuario actual: Apellidos y Nombres"), empresa);
                     asignacion(equipo, actual, anterior != null && !anterior.equals(actual) ? modificado : creado, null);
                 } else if (enUso) {
                     sinUsuario++;
@@ -575,7 +603,7 @@ public class ListasMicrosoft {
                 fila("lineas", l);
 
                 if (dni != null && enUso) {
-                    persona(dni, r.get("Usuario: Apellidos y Nombres"), empresa);
+                    dni = persona(dni, r.get("Usuario: Apellidos y Nombres"), empresa);
                     var a = new LinkedHashMap<String, String>();
                     a.put("id", nuevoId("asignaciones_lineas"));
                     a.put("linea_id", l.get("id"));

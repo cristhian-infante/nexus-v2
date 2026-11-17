@@ -10,6 +10,7 @@ import {
   lucideFilePlus2,
   lucideFileUp,
   lucideImagePlus,
+  lucideMerge,
   lucidePencil,
   lucideTriangleAlert,
 } from '@ng-icons/lucide';
@@ -77,6 +78,22 @@ interface ResumenCalidad {
   totalPersonasDuplicadas: number;
 }
 
+/** Una persona de un par evidente */
+interface PersonaDelPar {
+  id: number;
+  nombre: string;
+  tipoDocumento: string | null;
+  numeroDocumento: string | null;
+  empresa: string | null;
+  equipos: number;
+}
+
+/** Un duplicado evidente y la persona correcta con la que se une */
+interface ParEvidente {
+  duplicada: PersonaDelPar;
+  correcta: PersonaDelPar;
+}
+
 type Dialogo = 'generar' | 'subir' | 'bloque';
 
 const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
@@ -109,6 +126,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
       lucideFilePlus2,
       lucideFileUp,
       lucideImagePlus,
+      lucideMerge,
       lucidePencil,
       lucideTriangleAlert,
     }),
@@ -171,6 +189,64 @@ export class CalidadDatos implements OnInit {
       await this.sinActa.cargar(1);
     } catch (error) {
       avisos.error(error);
+    }
+  }
+
+  // ── Unir de una vez los duplicados evidentes (sin usuario y con el mismo nombre que la única con usuario)
+
+  /** Los pares duplicada → correcta (null: la ventana está cerrada) */
+  readonly evidentes = signal<ParEvidente[] | null>(null);
+  readonly cargandoEvidentes = signal(false);
+  readonly elegidosEvidentes = signal<ReadonlySet<number>>(new Set());
+  readonly uniendoEvidentes = signal(false);
+
+  async abrirEvidentes(): Promise<void> {
+    this.cargandoEvidentes.set(true);
+    try {
+      const pares = await this.http.get<ParEvidente[]>(
+        '/api/organizacion/personas/duplicados-evidentes',
+      );
+      this.elegidosEvidentes.set(new Set(pares.map((p) => p.duplicada.id)));
+      this.evidentes.set(pares);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.cargandoEvidentes.set(false);
+    }
+  }
+
+  alternarEvidente(id: number): void {
+    this.elegidosEvidentes.update((elegidos) => {
+      const nuevos = new Set(elegidos);
+      nuevos.has(id) ? nuevos.delete(id) : nuevos.add(id);
+      return nuevos;
+    });
+  }
+
+  cerrarEvidentes(): void {
+    if (!this.uniendoEvidentes()) {
+      this.evidentes.set(null);
+    }
+  }
+
+  async unirEvidentes(): Promise<void> {
+    const duplicadas = [...this.elegidosEvidentes()];
+    if (duplicadas.length === 0) {
+      return;
+    }
+    this.uniendoEvidentes.set(true);
+    try {
+      const { mensaje } = await this.http.post<{ unidas: number; mensaje: string }>(
+        '/api/organizacion/personas/unir-evidentes',
+        { duplicadas },
+      );
+      avisos.exito(mensaje);
+      this.evidentes.set(null);
+      this.datos.set(await this.http.get<ResumenCalidad>('/api/inventario/calidad-datos'));
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.uniendoEvidentes.set(false);
     }
   }
 

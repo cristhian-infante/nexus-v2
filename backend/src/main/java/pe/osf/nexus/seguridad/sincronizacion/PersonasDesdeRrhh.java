@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.organizacion.UnionDePersonas;
 import pe.osf.nexus.rrhh.ClienteRrhh;
 import pe.osf.nexus.rrhh.RrhhNoDisponible;
 import pe.osf.nexus.rrhh.Trabajador;
@@ -158,8 +159,36 @@ public class PersonasDesdeRrhh {
         }
 
         Persona existente = porDocumento(trabajador.numeroDocumento());
+        if (existente == null) {
+            existente = corregirLaQueSeLlamaIgual(trabajador);
+        }
 
         return new DeRrhh(existente != null ? existente : crear(trabajador, cuenta), null);
+    }
+
+    /**
+     * Antes de crearla: si ya hay una persona sin usuario que se llama igual que el trabajador (sin importar orden,
+     * mayúsculas ni tildes), es la misma que trajo la lista de Microsoft con un DNI errado. Se le pone el DNI de
+     * RR.HH. y se usa esa (con sus equipos) en vez de crear un duplicado. Si hay más de una, no se adivina.
+     */
+    private Persona corregirLaQueSeLlamaIgual(Trabajador t) {
+        String clave = UnionDePersonas.claveDeNombre((t.nombres() == null ? "" : t.nombres()) + " " + t.apellidos());
+        if (clave == null) {
+            return null;
+        }
+        var ids = bd.queryForList("SELECT p.id FROM personas p WHERE p.deleted_at IS NULL AND " + UnionDePersonas.claveDeNombreSql("p") + " = ?"
+                + " AND NOT EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL) LIMIT 2", Long.class, clave);
+        if (ids.size() != 1) {
+            return null;
+        }
+        long id = ids.getFirst();
+        String anterior = bd.queryForObject("SELECT numero_documento FROM personas WHERE id = ?", String.class, id);
+        bd.update("UPDATE personas SET numero_documento = ?, tipo_documento = COALESCE(?, tipo_documento), actualizado_por = ?, "
+                + "updated_at = date_trunc('second', now()) WHERE id = ?", t.numeroDocumento(), t.tipoDocumento(), UsuarioActual.id(), id);
+        log.info("RR.HH.: la persona {} se llamaba igual que el trabajador; su DNI {} pasa a {} en vez de crear un duplicado.", id, anterior,
+                t.numeroDocumento());
+
+        return porDocumento(t.numeroDocumento());
     }
 
     /** DNI del supervisor o gerente: sin espacios; vacío = null */

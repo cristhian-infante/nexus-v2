@@ -43,6 +43,31 @@ class PersonaUnirTest extends PruebaIntegracion {
     }
 
     @Test
+    void losDuplicadosEvidentesSeUnenDeUnaVezConLaQueTieneUsuario() throws Exception {
+        String ti = usuarioCon("organizacion.personas.eliminar");
+        // Ana: la de RR.HH. tiene usuario; la de la lista, otro DNI, otro orden y sin tildes
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana María', 'Ruiz Paz', '44556677') RETURNING id",
+                Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", ana);
+        long anaLista = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('RUIZ PAZ', 'ANA MARIA', '0044556') RETURNING id",
+                Long.class);
+        // Dos Luis sin usuario: no se sabe cuál es el correcto, no es evidente
+        bd.update("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Luis', 'Soto', '111'), ('Luis', 'Soto', '222')");
+
+        mvc.perform(get(API + "/duplicados-evidentes").header("Authorization", ti))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].duplicada.id").value(anaLista))
+                .andExpect(jsonPath("$[0].correcta.id").value(ana));
+
+        mvc.perform(post(API + "/unir-evidentes").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"duplicadas\":[" + anaLista + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidas").value(1));
+        assertThat(bd.queryForObject("SELECT deleted_at IS NOT NULL FROM personas WHERE id = ?", Boolean.class, anaLista)).isTrue();
+        mvc.perform(get(API + "/duplicados-evidentes").header("Authorization", ti)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void elUsuarioDelDuplicadoPasaPeroSiLasDosTienenUsuarioNoSeUnen() throws Exception {
         String ti = usuarioCon("organizacion.personas.eliminar");
         usuarioCon();

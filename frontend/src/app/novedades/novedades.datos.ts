@@ -116,6 +116,41 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
+    version: '2.10',
+    fecha: '2026-11-17',
+    titulo: 'Una persona, un solo registro',
+    resumen:
+      'El sistema ya no duplica personas cuando la lista de Microsoft trae un DNI errado, y los duplicados que quedaron se unen de una vez.',
+    nuevo: [
+      {
+        desde: '2.10.0',
+        texto:
+          'En Calidad de datos › Personas duplicadas, el botón Unir los evidentes une de una vez a cada persona sin usuario con la que se llama igual y sí lo tiene. Revisas la lista, desmarcas las que no y confirmas.',
+        icono: 'lucideMerge',
+        permiso: 'organizacion.personas.eliminar',
+        enlace: '/inventario/calidad-datos',
+        destacado: true,
+      },
+    ],
+    mejorado: [
+      {
+        desde: '2.10.0',
+        texto:
+          'Al sincronizar con Microsoft, si la persona ya estaba con otro DNI (el errado de la lista) y se llama igual, se le corrige el DNI con el de RR.HH. y conserva sus equipos, en vez de crear otra.',
+        icono: 'lucideShieldCheck',
+        permiso: 'organizacion.personas.ver',
+      },
+      {
+        desde: '2.10.0',
+        texto:
+          'Los duplicados se reconocen aunque el nombre esté en otro orden, con o sin tildes ni mayúsculas (Zamora Pereira, Abnnel = ABNNEL ZAMORA PEREIRA).',
+        icono: 'lucideMerge',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/calidad-datos',
+      },
+    ],
+  },
+  {
     version: '2.9',
     fecha: '2026-11-16',
     titulo: 'Un dashboard y un perfil nuevos',

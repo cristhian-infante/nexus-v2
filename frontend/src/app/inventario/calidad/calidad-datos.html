@@ -364,6 +364,14 @@
         @if (d.totalPersonasDuplicadas > d.personasDuplicadas.length) {
           <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.personasDuplicadas.length }} de {{ d.totalPersonasDuplicadas }}.</p>
         }
+        @if (puedeUnirPersonas()) {
+          <div class="flex flex-col gap-2 border-t bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs text-muted-foreground">Las evidentes (una sin usuario que se llama igual que la que tiene usuario) se pueden unir de una vez.</p>
+            <button hlmBtn size="sm" type="button" class="shrink-0" [disabled]="cargandoEvidentes()" (click)="abrirEvidentes()">
+              <ng-icon name="lucideMerge" size="16" />{{ cargandoEvidentes() ? 'Buscando...' : 'Unir los evidentes' }}
+            </button>
+          </div>
+        }
       } @else {
         <ng-container *ngTemplateOutlet="sinProblemas" />
       }
@@ -587,5 +595,59 @@
         </hlm-dialog-footer>
       </form>
     }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Unir de una vez los duplicados evidentes: cada uno pasa todo lo suyo a la persona correcta y se elimina -->
+<hlm-dialog [state]="evidentes() ? 'open' : 'closed'" (closed)="cerrarEvidentes()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle>Unir los duplicados evidentes</h3>
+      <p hlmDialogDescription>
+        Cada persona de la izquierda (sin usuario, DNI errado) se une con la de la derecha (la de RR.HH., con usuario): sus equipos, líneas y firmas pasan con su
+        fecha original y el duplicado se elimina. Las actas ya generadas no cambian.
+      </p>
+    </hlm-dialog-header>
+
+    @if (evidentes(); as pares) {
+      @if (pares.length) {
+        <ul class="divide-y rounded-lg border">
+          @for (par of pares; track par.duplicada.id) {
+            <li>
+              <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+                <input type="checkbox" class="size-4 shrink-0 accent-primary" [checked]="elegidosEvidentes().has(par.duplicada.id)" (change)="alternarEvidente(par.duplicada.id)" />
+                <span class="grid min-w-0 flex-1 gap-1 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
+                  <span class="min-w-0">
+                    <span class="block truncate font-medium">{{ par.duplicada.nombre }}</span>
+                    <span class="block truncate text-xs text-muted-foreground">
+                      {{ par.duplicada.numeroDocumento ? (par.duplicada.tipoDocumento ?? 'DNI') + ' ' + par.duplicada.numeroDocumento : 'Sin documento' }} · {{ par.duplicada.equipos }}
+                      {{ par.duplicada.equipos === 1 ? 'equipo' : 'equipos' }}
+                    </span>
+                  </span>
+                  <ng-icon name="lucideChevronRight" size="16" class="hidden text-muted-foreground sm:block" />
+                  <span class="min-w-0">
+                    <span class="block truncate font-medium">{{ par.correcta.nombre }}</span>
+                    <span class="block truncate text-xs text-emerald-700 dark:text-emerald-400">
+                      {{ par.correcta.numeroDocumento ? (par.correcta.tipoDocumento ?? 'DNI') + ' ' + par.correcta.numeroDocumento : 'Sin documento' }} · con usuario
+                    </span>
+                  </span>
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          No hay duplicados evidentes. Los que quedan en la lista se revisan uno por uno en Personas (⋯ › Unir con otra persona).
+        </p>
+      }
+    }
+
+    <hlm-dialog-footer>
+      <button hlmBtn variant="outline" type="button" [disabled]="uniendoEvidentes()" (click)="cerrarEvidentes()">Cancelar</button>
+      <button hlmBtn type="button" [disabled]="elegidosEvidentes().size === 0 || uniendoEvidentes()" (click)="unirEvidentes()">
+        {{ uniendoEvidentes() ? 'Uniendo...' : 'Unir ' + elegidosEvidentes().size + (elegidosEvidentes().size === 1 ? ' persona' : ' personas') }}
+      </button>
+    </hlm-dialog-footer>
   </hlm-dialog-content>
 </hlm-dialog>

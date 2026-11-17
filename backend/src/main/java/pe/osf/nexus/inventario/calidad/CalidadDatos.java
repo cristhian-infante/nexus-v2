@@ -132,9 +132,9 @@ public class CalidadDatos {
                 (r, n) -> new SinAccesoRemoto(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("persona")));
     }
 
-    /** Los nombres completos (sin importar mayúsculas ni espacios) que tienen más de una persona */
-    private static final String PERSONAS_DUPLICADAS = "FROM personas p WHERE p.deleted_at IS NULL GROUP BY " + UnionDePersonas.nombreNormalizado("p")
-            + " HAVING COUNT(*) > 1";
+    /** Los nombres (sin importar orden, mayúsculas ni tildes) que tienen más de una persona */
+    private static final String PERSONAS_DUPLICADAS = "FROM (SELECT p.apellidos, p.nombres, " + UnionDePersonas.claveDeNombreSql("p")
+            + " AS clave FROM personas p WHERE p.deleted_at IS NULL) p WHERE p.clave IS NOT NULL GROUP BY p.clave HAVING COUNT(*) > 1";
 
     public List<PersonaDuplicada> personasDuplicadas() {
         return bd.query("SELECT MIN(TRIM(CONCAT(p.apellidos, ', ', p.nombres))) AS nombre, COUNT(*) AS personas " + PERSONAS_DUPLICADAS

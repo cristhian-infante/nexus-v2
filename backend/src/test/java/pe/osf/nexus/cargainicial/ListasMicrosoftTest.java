@@ -116,6 +116,22 @@ class ListasMicrosoftTest extends PruebaIntegracion {
     }
 
     @Test
+    void siElDniDeLaListaNoEstaPeroAlguienSeLlamaIgualSeUsaEsaPersonaEnVezDeDuplicarla() throws Exception {
+        // RR.HH. ya trajo a Ana con su DNI correcto; la lista la tiene con otro (errado) y su nombre en otro orden
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Ruiz Paz', '70000001') RETURNING id",
+                Long.class);
+
+        enviar(API, EQUIPOS, null)
+                .andExpect(jsonPath("$.resultado.guardado").value(true))
+                .andExpect(jsonPath("$.avisos[?(@ =~ /RUIZ PAZ, ANA viene con DNI 40112233.*70000001.*/)]").exists());
+
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM personas WHERE numero_documento = '40112233'", Integer.class)).isZero();
+        assertThat(bd.queryForObject("""
+                SELECT a.persona_id FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id WHERE e.etiqueta = 'OSFCMP0001' AND a.fecha_devolucion IS NULL
+                """, Long.class)).isEqualTo(ana);
+    }
+
+    @Test
     void lasLineasSePuedenCargarDespuesDeLosEquipos() throws Exception {
         enviar(API, EQUIPOS, null).andExpect(jsonPath("$.resultado.guardado").value(true));
         // Faltaron las líneas: la lista de líneas sigue disponible, la de equipos ya no

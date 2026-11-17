@@ -162,6 +162,21 @@ class SincronizacionEntraTest extends PruebaIntegracion {
     }
 
     @Test
+    void siYaEstabaConUnDniErradoSeLeCorrigeElDniEnVezDeCrearOtraPersona() {
+        // La lista de Microsoft la trajo con un DNI errado y ya tiene un equipo
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Paz Rojas', '0044556') RETURNING id",
+                Long.class);
+        graph(cuenta("id-ana", "Ana", "Paz Rojas", "faxNumber", "44556677"));
+        when(rrhh.obtenerActivo("44556677")).thenReturn(Optional.of(trabajador("44556677", "ANA", "PAZ", "ROJAS", "Analista")));
+
+        sincronizador.sincronizar(false, false);
+
+        assertThat(((Number) usuarioPorOid("id-ana").get("persona_id")).longValue()).isEqualTo(ana);
+        assertThat(bd.queryForObject("SELECT numero_documento FROM personas WHERE id = ?", String.class, ana)).isEqualTo("44556677");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM personas", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void laSimulacionMuestraLosCambiosPeroNoGuardaNada() {
         graph(cuenta("id-ana", "Ana", "Paz Rojas", "faxNumber", "44556677"));
         when(rrhh.obtenerActivo("44556677")).thenReturn(Optional.of(trabajador("44556677", "ANA", "PAZ", "ROJAS", "Analista")));
