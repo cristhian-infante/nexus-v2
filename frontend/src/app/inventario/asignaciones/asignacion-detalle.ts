@@ -1,9 +1,12 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
+  lucideArrowRightLeft,
+  lucidePencil,
+  lucideUserPlus,
   lucideArrowLeft,
   lucideArrowRight,
   lucideBox,
@@ -30,6 +33,7 @@ import { SesionService } from '../../nucleo/sesion.service';
 import { ESTADOS, EstadoEquipo, iconoDelTipo } from '../equipos/equipos.modelo';
 import { ESTADOS_ACTA, MOTIVOS_DEVOLUCION, TIPOS_ASIGNACION } from './asignaciones.modelo';
 import { numeroLegible } from '../lineas/lineas.modelo';
+import { CorregirAsignacion, TransferirAsignacion } from './transferir-y-corregir';
 
 interface DetalleAsignacion {
   id: number;
@@ -56,9 +60,12 @@ interface DetalleAsignacion {
 /** Ficha de una asignación: equipo, persona, fechas y sus actas (show de v1). */
 @Component({
   selector: 'nx-asignacion-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports],
+  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, TransferirAsignacion, CorregirAsignacion],
   providers: [
     provideIcons({
+      lucideArrowRightLeft,
+      lucidePencil,
+      lucideUserPlus,
       lucideArrowDown,
       lucideArrowLeft,
       lucideArrowRight,
@@ -106,9 +113,19 @@ interface DetalleAsignacion {
                 <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Vigente</span>
               }
             </div>
-            @if (!a.fechaDevolucion && !a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.devolver')) {
-              <a hlmBtn [routerLink]="['/inventario/asignaciones', a.id, 'devolver']"><ng-icon name="lucideUndo2" />Registrar devolución</a>
-            }
+            <div class="flex flex-wrap gap-2">
+              @if (!a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.asignar') && !tieneActaFirmada(a)) {
+                <button hlmBtn [variant]="a.persona.id ? 'outline' : 'default'" type="button" (click)="corrigiendo.set(true)"><ng-icon [name]="a.persona.id ? 'lucidePencil' : 'lucideUserPlus'" />{{ a.persona.id ? 'Corregir' : 'Poner a cargo' }}</button>
+              }
+              @if (!a.fechaDevolucion && !a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.asignar') && sesion.puede('inventario.asignaciones.devolver')) {
+                <button hlmBtn variant="outline" type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
+              }
+              @if (!a.fechaDevolucion && !a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.devolver')) {
+                <a hlmBtn [routerLink]="['/inventario/asignaciones', a.id, 'devolver']"><ng-icon name="lucideUndo2" />Registrar devolución</a>
+              }
+            </div>
+            <nx-transferir-asignacion [(abierta)]="transfiriendo" [asignacionId]="a.id" [etiqueta]="a.equipo.etiqueta" [personaActual]="a.persona.nombre" (hecho)="alTransferir()" />
+            <nx-corregir-asignacion [(abierta)]="corrigiendo" [asignacionId]="a.id" [personaActual]="a.persona.nombre" [etiqueta]="a.equipo.etiqueta" [sinPersona]="!a.persona.id" (hecho)="ngOnInit()" />
           </div>
 
           <div class="mt-5 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
@@ -270,6 +287,24 @@ export class AsignacionDetalle implements OnInit {
   protected readonly iniciales = iniciales;
   readonly asignacion = signal<DetalleAsignacion | null>(null);
   readonly noEncontrada = signal(false);
+  readonly transfiriendo = signal(false);
+  readonly corrigiendo = signal(false);
+  private readonly router = inject(Router);
+
+  /** Con un acta firmada ya no se corrige (se transfiere) */
+  tieneActaFirmada(a: DetalleAsignacion): boolean {
+    return a.actas.some((acta) => acta.estado === 'APROBADO');
+  }
+
+  /** Transferida: se va al equipo, que ahora tiene la otra persona */
+  async alTransferir(): Promise<void> {
+    const a = this.asignacion();
+    if (a?.equipo.etiqueta) {
+      await this.router.navigate(['/inventario/equipos', a.equipo.etiqueta]);
+    } else {
+      await this.ngOnInit();
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     try {

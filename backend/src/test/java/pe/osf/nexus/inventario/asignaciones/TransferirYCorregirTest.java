@@ -94,4 +94,20 @@ class TransferirYCorregirTest extends PruebaIntegracion {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("Su acta ya está firmada")));
     }
+
+    @Test
+    void aUnEquipoAsignadoSinPersonaSeLePoneQuienLoTieneYYaSePuedeTransferir() throws Exception {
+        // Vino de la lista de Microsoft EN USO pero sin usuario
+        bd.update("UPDATE equipos SET estado = 'ASIGNADO' WHERE id = ?", laptop);
+        long asignacion = bd.queryForObject("INSERT INTO asignaciones (equipo_id, fecha_asignacion) VALUES (?, '2025-03-01') RETURNING id", Long.class, laptop);
+
+        mvc.perform(patch(API + "/" + asignacion + "/corregir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + ana + ",\"motivo\":\"Estaba asignado sin persona\"}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT persona_id FROM asignaciones WHERE id = ?", Long.class, asignacion)).isEqualTo(ana);
+
+        mvc.perform(post(API + "/" + asignacion + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + "}"))
+                .andExpect(status().isOk());
+    }
 }

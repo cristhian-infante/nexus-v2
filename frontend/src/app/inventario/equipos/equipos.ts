@@ -25,6 +25,7 @@ import {
   lucideTrash2,
   lucideTv,
   lucideUndo2,
+  lucideArrowRightLeft,
   lucideWrench,
   lucideShieldCheck,
   lucideUserPlus,
@@ -34,6 +35,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
+import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { PanelFiltros } from '../../compartido/panel-filtros';
 import { ListadoServidor } from '../../compartido/listado';
@@ -60,7 +62,7 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, NgIcon, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, PanelFiltros, ImprimirEtiquetas, EscanerQr, OrdenColumna, HlmDropdownMenuImports],
+  imports: [RouterLink, DatePipe, NgIcon, TransferirAsignacion, CorregirAsignacion, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, PanelFiltros, ImprimirEtiquetas, EscanerQr, OrdenColumna, HlmDropdownMenuImports],
   providers: [
     provideIcons({
       lucideBox,
@@ -84,6 +86,7 @@ const API = '/api/inventario/equipos';
       lucideTrash2,
       lucideTv,
       lucideUndo2,
+      lucideArrowRightLeft,
       lucideWrench,
       lucideShieldCheck,
       lucideUserPlus,
@@ -181,6 +184,10 @@ export class Equipos implements OnInit {
     });
   }
   readonly escaneando = signal(false);
+  /** El equipo que se transfiere a otra persona desde el listado */
+  readonly transfiriendo = signal<FilaEquipo | null>(null);
+  /** El equipo asignado sin persona (vino así de la lista de Microsoft) al que se le pone quién lo tiene */
+  readonly poniendoACargo = signal<FilaEquipo | null>(null);
   private readonly router = inject(Router);
 
   /** La etiqueta leída del QR abre la ficha del equipo (como v1) */

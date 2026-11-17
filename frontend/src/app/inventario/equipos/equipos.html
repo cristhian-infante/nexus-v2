@@ -216,8 +216,14 @@
                     @if (sePuedeAsignar(equipo) && puedeEn('inventario.asignaciones.asignar')) {
                       <a hlmDropdownMenuItem routerLink="/inventario/asignaciones/nueva" [queryParams]="{ equipo: equipo.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
                     }
+                    @if (equipo.asignacionId && !equipo.asignadoA && puedeEn('inventario.asignaciones.asignar')) {
+                      <button hlmDropdownMenuItem (click)="poniendoACargo.set(equipo)"><ng-icon name="lucideUserPlus" />Poner a cargo de una persona</button>
+                    }
                     @if (equipo.asignacionId && puedeEn('inventario.asignaciones.devolver')) {
                       <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', equipo.asignacionId, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+                    }
+                    @if (equipo.asignacionId && equipo.asignadoA && puedeEn('inventario.asignaciones.devolver') && puedeEn('inventario.asignaciones.asignar')) {
+                      <button hlmDropdownMenuItem (click)="transfiriendo.set(equipo)"><ng-icon name="lucideArrowRightLeft" />Transferir a otra persona</button>
                     }
                     @if (puede('ver-detalle') && puedeEn('soporte.tickets.atender')) {
                       <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta]" [queryParams]="{ pestana: 'soporte', registrar: 1 }"
@@ -261,3 +267,23 @@
 
 <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="parametrosEtiquetas()" />
 <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEscaneado($event)" />
+@if (transfiriendo(); as t) {
+  <nx-transferir-asignacion
+    [abierta]="true"
+    (abiertaChange)="!$event && transfiriendo.set(null)"
+    [asignacionId]="t.asignacionId!"
+    [etiqueta]="t.etiqueta"
+    [personaActual]="t.asignadoA"
+    (hecho)="transfiriendo.set(null); listado.cargar()"
+  />
+}
+@if (poniendoACargo(); as p) {
+  <nx-corregir-asignacion
+    [abierta]="true"
+    (abiertaChange)="!$event && poniendoACargo.set(null)"
+    [asignacionId]="p.asignacionId!"
+    [etiqueta]="p.etiqueta"
+    [sinPersona]="true"
+    (hecho)="poniendoACargo.set(null); listado.cargar()"
+  />
+}
