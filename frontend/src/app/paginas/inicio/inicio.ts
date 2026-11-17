@@ -35,6 +35,7 @@ import { avisos } from '../../nucleo/avisos';
 import { nombreApp } from '../../nucleo/marca';
 import { SesionService } from '../../nucleo/sesion.service';
 import { MiEquipo, MisEquipos } from './mis-equipos';
+import { IndicadoresTi } from './indicadores-ti';
 
 interface TicketResumido {
   id: number;
@@ -228,6 +229,7 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
 @Component({
   selector: 'nx-inicio',
   imports: [
+    IndicadoresTi,
     RouterLink,
     DatePipe,
     DecimalPipe,

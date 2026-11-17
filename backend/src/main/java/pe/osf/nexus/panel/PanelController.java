@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +45,7 @@ public class PanelController {
     private final Panel panel;
     private final JdbcTemplate bd;
     private final Evidencias evidencias;
+    private final TableroGerencia tableroGerencia;
 
     public record AsignacionPropia(long id, LocalDateTime desde, LocalDateTime hasta, String tipo) {
     }
@@ -63,6 +65,13 @@ public class PanelController {
     @GetMapping
     public Map<String, Object> resumen(Authentication autenticacion) {
         return panel.resumen(lector(autenticacion));
+    }
+
+    /** El tablero para gerencia: inventario, mesa de ayuda y su tendencia, categorías y áreas que más piden */
+    @GetMapping("/gerencia")
+    @PreAuthorize("hasAuthority('" + GLOBAL + "')")
+    public TableroGerencia.Tablero gerencia() {
+        return tableroGerencia.tablero();
     }
 
     @GetMapping("/equipos-por-estado")

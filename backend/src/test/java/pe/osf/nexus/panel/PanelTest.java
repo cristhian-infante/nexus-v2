@@ -27,6 +27,31 @@ class PanelTest extends PruebaIntegracion {
     }
 
     @Test
+    void elTableroDeGerenciaResumeElInventarioYLaMesaDeAyuda() throws Exception {
+        long categoria = bd.queryForObject("INSERT INTO ticket_categorias (nombre) VALUES ('Hardware') RETURNING id", Long.class);
+        long usuario = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        // Uno resuelto en 4 horas, a tiempo; otro abierto
+        bd.update("""
+                INSERT INTO tickets (grupo, numero, titulo, descripcion, estado, categoria_id, creador_id, created_at, resuelto_at, vence_resolucion_at, updated_at)
+                VALUES ('soporte', 1, 'No enciende', 'x', 'resuelto', ?, ?, now() - interval '4 hours', now(), now() + interval '1 day', now()),
+                       ('soporte', 2, 'Sin red', 'x', 'nuevo', ?, ?, now(), NULL, NULL, now())
+                """, categoria, usuario, categoria, usuario);
+
+        mvc.perform(get("/api/panel/gerencia").header("Authorization", tokenAna)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/panel/gerencia").header("Authorization", usuarioCon("dashboard.ver-inventario-global")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inventario.total").value(3))
+                .andExpect(jsonPath("$.inventario.asignados").value(1))
+                .andExpect(jsonPath("$.mesaDeAyuda.creados").value(2))
+                .andExpect(jsonPath("$.mesaDeAyuda.resueltos").value(1))
+                .andExpect(jsonPath("$.mesaDeAyuda.abiertos").value(1))
+                .andExpect(jsonPath("$.mesaDeAyuda.horasResolucion").value(4.0))
+                .andExpect(jsonPath("$.mesaDeAyuda.porcentajeATiempo").value(100.0))
+                .andExpect(jsonPath("$.tendencia.length()").value(6))
+                .andExpect(jsonPath("$.categorias[0].nombre").value("Hardware"));
+    }
+
+    @Test
     void cadaUnoVeLoSuyoYTiVeElInventarioGlobal() throws Exception {
         long anaId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
         long categoria = bd.queryForObject("INSERT INTO ticket_categorias (nombre) VALUES ('Hardware') RETURNING id", Long.class);

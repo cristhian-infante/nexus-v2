@@ -116,14 +116,55 @@ export const ICONOS_NOVEDADES = {
 
 export const VERSIONES: VersionNovedades[] = [
   {
-    version: '2.10',
+    version: '3.0',
     fecha: '2026-11-17',
-    titulo: 'Una persona, un solo registro',
+    titulo: 'Nace ORVEX',
     resumen:
-      'El sistema ya no duplica personas cuando la lista de Microsoft trae un DNI errado, y los duplicados que quedaron se unen de una vez.',
+      'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Estrena logo, cada persona tiene un solo registro, los equipos se transfieren y corrigen en un paso, y el dashboard te dice lo que tienes que hacer.',
     nuevo: [
       {
-        desde: '2.10.0',
+        desde: '3.0.0',
+        texto:
+          'Transferir un equipo de una persona a otra en un solo paso: registra la devolución y la entrega, cada una con su acta para firmar. Desde la asignación, el equipo, la ficha de la persona o el menú ⋯ de Equipos.',
+        icono: 'lucideMoveRight',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/equipos',
+        destacado: true,
+      },
+      {
+        desde: '3.0.0',
+        texto:
+          'Corregir una asignación mal registrada (la persona o la fecha) con su motivo, mientras su acta no esté firmada. Y a los equipos asignados sin persona se les pone quién los tiene a cargo, para poder devolverlos.',
+        icono: 'lucidePencil',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/calidad-datos',
+      },
+      {
+        desde: '3.0.0',
+        texto:
+          'La ficha de cada persona muestra lo que tiene ahora (equipos y líneas) con sus acciones: asignar, transferir, devolver y corregir, sin ir a otra pantalla.',
+        icono: 'lucideBadgeCheck',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/personas',
+      },
+      {
+        desde: '3.0.0',
+        texto:
+          'Calidad de datos avisa quién dejó la empresa y aún tiene equipos, quién entró hace poco y no tiene equipo, y qué equipos están asignados sin persona.',
+        icono: 'lucideBellRing',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+      },
+      {
+        desde: '3.0.0',
+        texto:
+          'Para TI y gerencia, el dashboard muestra cómo atiende la mesa de ayuda: tickets de los últimos 30 días, tiempo de respuesta y de solución, cuántos a tiempo, la tendencia de 6 meses y lo que más se pide.',
+        icono: 'lucideLayoutDashboard',
+        permiso: 'dashboard.ver-inventario-global',
+        enlace: '/',
+      },
+      {
+        desde: '3.0.0',
         texto:
           'En Calidad de datos › Personas duplicadas, el botón Unir los evidentes une de una vez a cada persona sin usuario con la que se llama igual y sí lo tiene. Revisas la lista, desmarcas las que no y confirmas.',
         icono: 'lucideMerge',
@@ -134,14 +175,32 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        desde: '2.10.0',
+        desde: '3.0.0',
+        texto: 'Nuevo nombre y logo: ORVEX, en el menú, la pantalla de ingreso, la pestaña del navegador y el ícono de la app en el celular.',
+        icono: 'lucideSparkles',
+        destacado: true,
+      },
+      {
+        desde: '3.0.0',
+        texto:
+          'El dashboard te dice "Lo que tienes que hacer": actas e informes de baja por firmar, solicitudes por aprobar, tickets que esperan tu respuesta y, para TI, lo del inventario por corregir.',
+        icono: 'lucideLayoutDashboard',
+        enlace: '/',
+      },
+      {
+        desde: '3.0.0',
+        texto: 'El buscador (Ctrl+K) también hace cosas: escribe «asignar», «nuevo ticket» o «duplicadas» y te lleva directo.',
+        icono: 'lucideSearch',
+      },
+      {
+        desde: '3.0.0',
         texto:
           'Al sincronizar con Microsoft, si la persona ya estaba con otro DNI (el errado de la lista) y se llama igual, se le corrige el DNI con el de RR.HH. y conserva sus equipos, en vez de crear otra.',
         icono: 'lucideShieldCheck',
         permiso: 'organizacion.personas.ver',
       },
       {
-        desde: '2.10.0',
+        desde: '3.0.0',
         texto:
           'Los duplicados se reconocen aunque el nombre esté en otro orden, con o sin tildes ni mayúsculas (Zamora Pereira, Abnnel = ABNNEL ZAMORA PEREIRA).',
         icono: 'lucideMerge',

@@ -652,6 +652,36 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Transferir un equipo a otra persona',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/equipos',
+        pasos: [
+          'Abre el equipo, su asignación o la ficha de la persona que lo tiene (o el menú ⋯ de Equipos) y pulsa Transferir.',
+          'Elige a quién pasa, la fecha y en qué estado lo entrega. Pulsa Transferir.',
+          'Se registran la devolución de quien lo tenía y la entrega a la nueva persona, cada una con su acta para firmar. Sus líneas se quedan con quien las tenía.',
+        ],
+      },
+      {
+        titulo: 'Corregir una asignación o ponerle quién la tiene',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/calidad-datos',
+        pasos: [
+          'Si una asignación se registró a otra persona o con otra fecha, ábrela y pulsa Corregir: elige la persona o la fecha correcta y explica por qué. Solo se puede mientras su acta no esté firmada; firmada, se transfiere.',
+          'Si un equipo figura asignado sin persona (vino así de la lista de Microsoft), pulsa Poner a cargo y elige quién lo tiene. Desde ahí ya se puede devolver o transferir.',
+          'Los ves todos en Inventario › Calidad de datos › Equipos asignados sin persona.',
+        ],
+      },
+      {
+        titulo: 'Ver los indicadores de la mesa de ayuda',
+        permiso: 'dashboard.ver-inventario-global',
+        enlace: '/',
+        pasos: [
+          'Entra al Dashboard: si ves el inventario global (TI y gerencia), debajo del resumen está la mesa de ayuda.',
+          'Muestra los tickets de los últimos 30 días, el tiempo de respuesta y de solución, cuántos se resolvieron a tiempo, la tendencia de 6 meses y lo que más se pide.',
+          'Quienes dejaron la empresa con equipos y los ingresos sin equipo aparecen en Lo que tienes que hacer.',
+        ],
+      },
+      {
         titulo: 'Elegir las empresas de la pantalla de ingreso (TI)',
         permiso: 'inventario.empresas.editar',
         enlace: '/inventario/empresas',

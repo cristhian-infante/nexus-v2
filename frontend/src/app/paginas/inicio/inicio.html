@@ -119,6 +119,11 @@
   </div>
   }
 
+  <!-- Para TI y gerencia (inventario global): cómo atiende la mesa de ayuda y lo que más se pide -->
+  @if (r.global) {
+  <nx-indicadores-ti />
+  }
+
   <!-- Inventario: un solo gráfico de partes del total, con la leyenda como filtro -->
   @if (r.estadisticas; as e) {
   <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-equipos">
