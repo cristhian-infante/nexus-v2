@@ -330,6 +330,113 @@ public class Asignaciones {
         return new Resultado(asignacionId, actaId, codigoDe(actaId), null);
     }
 
+    // ── Transferir ─────────────────────────────────────────────────────────────
+
+    /**
+     * Pasar el equipo de una persona a otra en un paso.
+     *
+     * @param estadoFisico cómo lo entrega quien lo tenía (va en el acta de devolución)
+     */
+    public record DatosTransferencia(Long personaId, LocalDateTime fecha, String estadoFisico, String observaciones, Map<String, Boolean> checklist) {
+    }
+
+    public record ResultadoTransferencia(long asignacionId, String actaDevolucion, String actaEntrega) {
+    }
+
+    /**
+     * Transfiere el equipo a otra persona en un solo paso: registra la devolución de quien lo tenía (su acta de
+     * DEVOLUCIÓN) y la entrega a la nueva persona (su acta de ENTREGA), como si TI hubiera hecho las dos. Lo legal
+     * queda igual (cada uno firma la suya); el nombre del PC, el precio de reposición y los accesorios pasan tal
+     * cual. Las líneas se quedan con quien las tenía: son de la persona, no del equipo.
+     */
+    @Transactional
+    public ResultadoTransferencia transferir(long asignacionId, DatosTransferencia datos) {
+        if (datos.personaId() == null) {
+            throw new ErrorDeValidacion("personaId", "Elige a quién pasa el equipo.");
+        }
+        var actual = bd.query("""
+                SELECT a.equipo_id, a.persona_id, a.tipo_asignacion, a.precio_reposicion, a.moneda_reposicion, a.accesorios,
+                       e.nombre_pc, e.nombre_usuario_pc
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.id = ? AND a.deleted_at IS NULL AND a.fecha_devolucion IS NULL
+                """, (r, n) -> new Object[] {r.getLong(1), r.getObject(2, Long.class), r.getString(3), r.getBigDecimal(4), r.getString(5),
+                r.getString(6), r.getString(7), r.getString(8)}, asignacionId).stream().findFirst()
+                .orElseThrow(() -> new ErrorDeValidacion("general", "Solo se transfiere un equipo que alguien tiene ahora."));
+        if (datos.personaId().equals(actual[1])) {
+            throw new ErrorDeValidacion("personaId", "El equipo ya es de esa persona: elige a otra.");
+        }
+        String destino = bd.query("SELECT TRIM(CONCAT(nombres, ' ', apellidos)) FROM personas WHERE id = ? AND deleted_at IS NULL",
+                (r, n) -> r.getString(1), datos.personaId()).stream().findFirst()
+                .orElseThrow(() -> new ErrorDeValidacion("personaId", "La persona no existe."));
+        LocalDateTime fecha = (datos.fecha() == null ? LocalDateTime.now() : datos.fecha()).withNano(0);
+        String nota = "Transferido a " + destino + (vacioANulo(datos.observaciones()) == null ? "." : ": " + datos.observaciones().trim());
+
+        Resultado devolucion = devolver(asignacionId, new DatosDevolucionEquipo(fecha, "OTRO", null, null, null, datos.estadoFisico(), null,
+                nota.length() > 1000 ? nota.substring(0, 1000) : nota, false), List.of());
+        String tipo = "VENTA".equals(actual[2]) ? "ASIGNACION_DIRECTA" : (String) actual[2];
+        Resultado entrega = asignar(new DatosAsignacion((Long) actual[0], datos.personaId(), fecha, null, tipo, (String) actual[6], (String) actual[7],
+                (BigDecimal) actual[3], (String) actual[4], vacioANulo(datos.observaciones()), datos.checklist(), true, null, "USADO",
+                (String) actual[5], null), List.of());
+
+        return new ResultadoTransferencia(entrega.asignacionId(), devolucion.codigoActa(), entrega.codigoActa());
+    }
+
+    // ── Corregir ───────────────────────────────────────────────────────────────
+
+    /** Lo que se corrige de una asignación mal registrada; el motivo es obligatorio y queda en la auditoría */
+    public record DatosCorreccion(Long personaId, LocalDateTime fechaAsignacion, String motivo) {
+    }
+
+    /**
+     * Corrige la persona o la fecha de una asignación mal registrada (por ejemplo, la que se cargó a un duplicado).
+     * Solo si ninguna de sus actas está firmada: firmada, el documento ya dice quién lo recibió y el camino es
+     * transferir. Las actas pendientes se rehacen con los datos corregidos (la firma la pide la persona correcta) y
+     * las líneas entregadas con el equipo pasan también.
+     */
+    @Transactional
+    public void corregir(long asignacionId, DatosCorreccion datos) {
+        var errores = new LinkedHashMap<String, String>();
+        String motivo = vacioANulo(datos.motivo());
+        if (motivo == null || motivo.length() < 5) {
+            errores.put("motivo", "Explica por qué se corrige (queda en el historial).");
+        } else if (motivo.length() > 500) {
+            errores.put("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+        if (datos.personaId() == null && datos.fechaAsignacion() == null) {
+            errores.put("personaId", "Indica la persona o la fecha correcta.");
+        }
+        lanzarSiHay(errores);
+
+        var actual = bd.query("SELECT persona_id, fecha_asignacion, fecha_devolucion FROM asignaciones WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                (r, n) -> new Object[] {r.getObject(1, Long.class), r.getTimestamp(2).toLocalDateTime(),
+                        r.getTimestamp(3) == null ? null : r.getTimestamp(3).toLocalDateTime()}, asignacionId)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM actas WHERE asignacion_id = ? AND estado_aprobacion = 'APROBADO')",
+                Boolean.class, asignacionId))) {
+            throw new ErrorDeValidacion("general", "Su acta ya está firmada: no se corrige. Si el equipo lo tiene otra persona, transfiérelo.");
+        }
+        Long persona = datos.personaId() == null ? (Long) actual[0] : datos.personaId();
+        if (datos.personaId() != null && !Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM personas WHERE id = ? AND deleted_at IS NULL)", Boolean.class, datos.personaId()))) {
+            throw new ErrorDeValidacion("personaId", "La persona no existe.");
+        }
+        LocalDateTime fecha = datos.fechaAsignacion() == null ? (LocalDateTime) actual[1] : datos.fechaAsignacion().withNano(0);
+        if (actual[2] != null && fecha.isAfter((LocalDateTime) actual[2])) {
+            throw new ErrorDeValidacion("fechaAsignacion", "La asignación no puede ser después de su devolución.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE asignaciones SET persona_id = ?, fecha_asignacion = ?,
+                       observaciones = CONCAT_WS(E'\\n', observaciones, ?), actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, persona, fecha, "Corregida: " + motivo, usuario, asignacionId);
+        bd.update("UPDATE asignaciones_lineas SET persona_id = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE asignacion_id = ?",
+                persona, usuario, asignacionId);
+        bd.queryForList("SELECT id FROM actas WHERE asignacion_id = ? AND estado_aprobacion = 'PENDIENTE'", Long.class, asignacionId)
+                .forEach(actas::actualizarSnapshot);
+    }
+
     // ── Papelera ───────────────────────────────────────────────────────────────
 
     @Transactional

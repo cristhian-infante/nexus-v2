@@ -1,0 +1,97 @@
+package pe.osf.nexus.inventario.asignaciones;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Transferir un equipo de una persona a otra en un paso, y corregir una asignación mal registrada. */
+class TransferirYCorregirTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/asignaciones";
+
+    String ti;
+    long laptop;
+    long ana;
+    long luis;
+
+    @BeforeEach
+    void datos() {
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipo);
+        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Ruiz', '44556677') RETURNING id", Long.class);
+        luis = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Luis', 'Soto', '11223344') RETURNING id", Long.class);
+        ti = usuarioCon("inventario.asignaciones.ver", "inventario.asignaciones.asignar", "inventario.asignaciones.devolver");
+    }
+
+    private long asignarAAna() throws Exception {
+        mvc.perform(multipart(API)
+                        .file(new MockMultipartFile("datos", "", "application/json",
+                                "{\"equipoId\":%d,\"personaId\":%d,\"fechaAsignacion\":\"2026-10-20T09:00:00\",\"nombrePc\":\"PC-ANA\"}"
+                                        .formatted(laptop, ana).getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", ti))
+                .andExpect(status().isCreated());
+
+        return bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Long.class, laptop);
+    }
+
+    @Test
+    void transferirDevuelveYEntregaEnUnPasoConSusDosActas() throws Exception {
+        long deAna = asignarAAna();
+
+        mvc.perform(post(API + "/" + deAna + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + ",\"fecha\":\"2026-11-10T10:00:00\",\"estadoFisico\":\"BUENO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actaDevolucion").exists())
+                .andExpect(jsonPath("$.actaEntrega").exists());
+
+        // Ana lo devolvió ese día; Luis lo tiene desde ese día, con el mismo nombre de PC; el equipo sigue asignado
+        assertThat(bd.queryForObject("SELECT fecha_devolucion::text FROM asignaciones WHERE id = ?", String.class, deAna)).isEqualTo("2026-11-10 10:00:00");
+        assertThat(bd.queryForObject("SELECT persona_id FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Long.class, laptop)).isEqualTo(luis);
+        assertThat(bd.queryForObject("SELECT CONCAT(estado, ' ', nombre_pc) FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("ASIGNADO PC-ANA");
+        assertThat(bd.queryForList("SELECT tipo_documento FROM actas ORDER BY id", String.class)).containsExactly("ENTREGA", "DEVOLUCION", "ENTREGA");
+
+        // A la misma persona no
+        long deLuis = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Long.class, laptop);
+        mvc.perform(post(API + "/" + deLuis + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + "}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void corregirCambiaLaPersonaYLaFechaConSuMotivoSoloSiElActaNoEstaFirmada() throws Exception {
+        long asignacion = asignarAAna();
+
+        // Sin motivo no
+        mvc.perform(patch(API + "/" + asignacion + "/corregir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo").exists());
+
+        mvc.perform(patch(API + "/" + asignacion + "/corregir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + ",\"fechaAsignacion\":\"2026-10-01T08:00:00\",\"motivo\":\"Se cargó a otra persona\"}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT persona_id FROM asignaciones WHERE id = ?", Long.class, asignacion)).isEqualTo(luis);
+        assertThat(bd.queryForObject("SELECT fecha_asignacion::date::text FROM asignaciones WHERE id = ?", String.class, asignacion)).isEqualTo("2026-10-01");
+        assertThat(bd.queryForObject("SELECT observaciones FROM asignaciones WHERE id = ?", String.class, asignacion)).contains("Corregida: Se cargó a otra persona");
+        // El acta pendiente ya dice Luis: él la firma
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'numero_documento' FROM actas WHERE asignacion_id = ?", String.class, asignacion))
+                .isEqualTo("11223344");
+
+        // Con el acta firmada ya no se corrige: se transfiere
+        bd.update("UPDATE actas SET estado_aprobacion = 'APROBADO' WHERE asignacion_id = ?", asignacion);
+        mvc.perform(patch(API + "/" + asignacion + "/corregir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + ana + ",\"motivo\":\"Volver a Ana\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("Su acta ya está firmada")));
+    }
+}

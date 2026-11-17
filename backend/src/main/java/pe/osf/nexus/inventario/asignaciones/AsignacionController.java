@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -158,6 +159,22 @@ public class AsignacionController {
                               @RequestParam(required = false) List<String> categorias,
                               @RequestParam(required = false) List<String> notas) {
         return asignaciones.devolver(id, datos, fotos(fotos, categorias, notas));
+    }
+
+    /** Pasa el equipo a otra persona en un paso: la devolución de quien lo tenía y la entrega a la nueva, cada una con su acta */
+    @PostMapping("/{id}/transferir")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar') and hasAuthority('inventario.asignaciones.devolver')")
+    public Asignaciones.ResultadoTransferencia transferir(@PathVariable long id, @RequestBody Asignaciones.DatosTransferencia datos) {
+        return asignaciones.transferir(id, datos);
+    }
+
+    /** Corrige la persona o la fecha de una asignación mal registrada (sin acta firmada), con su motivo */
+    @PatchMapping("/{id}/corregir")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public Map<String, String> corregir(@PathVariable long id, @RequestBody Asignaciones.DatosCorreccion datos) {
+        asignaciones.corregir(id, datos);
+
+        return Map.of("mensaje", "Asignación corregida.");
     }
 
     @DeleteMapping("/{id}")
