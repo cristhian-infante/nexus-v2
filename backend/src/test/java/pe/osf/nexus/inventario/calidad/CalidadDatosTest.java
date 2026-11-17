@@ -173,4 +173,17 @@ class CalidadDatosTest extends PruebaIntegracion {
         return bd.queryForObject("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, " + fecha + ") RETURNING id",
                 Long.class, equipoId, personaId);
     }
+
+    @Test
+    void listaLosEquiposAsignadosSinPersona() throws Exception {
+        long sinPersona = equipo("OSFLAP0100", null, null, null);
+        long conPersona = equipo("OSFLAP0101", null, null, null);
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, fecha_asignacion) VALUES (?, now())", sinPersona);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", conPersona, ana);
+
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalAsignadosSinPersona").value(1))
+                .andExpect(jsonPath("$.asignadosSinPersona[0].etiqueta").value("OSFLAP0100"));
+    }
 }

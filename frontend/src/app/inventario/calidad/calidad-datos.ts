@@ -76,6 +76,9 @@ interface ResumenCalidad {
   /** Nombres que tienen varias personas (suele ser la misma con dos DNI; hasta 30) */
   personasDuplicadas: { nombre: string; personas: number }[];
   totalPersonasDuplicadas: number;
+  /** Equipos asignados sin persona (no se pueden devolver hasta ponerles quién los tiene; hasta 30) */
+  asignadosSinPersona: { asignacionId: number; etiqueta: string; tipo: string | null; desde: string | null }[];
+  totalAsignadosSinPersona: number;
 }
 
 /** Una persona de un par evidente */
@@ -180,6 +183,7 @@ export class CalidadDatos implements OnInit {
       { id: 'remoto', titulo: 'Sin acceso remoto', total: datos.totalSinAccesoRemoto },
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
+      { id: 'sin-persona', titulo: 'Asignados sin persona', total: datos.totalAsignadosSinPersona },
     ];
   });
 

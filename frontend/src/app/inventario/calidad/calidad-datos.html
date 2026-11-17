@@ -334,6 +334,40 @@
       }
     </section>
 
+    <!-- Equipos asignados sin persona: vinieron EN USO sin usuario en la lista de Microsoft; no se devuelven hasta ponerles quién los tiene -->
+    <section id="sin-persona" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Equipos asignados sin persona',
+            descripcion: 'Figuran asignados, pero no se sabe a quién: no se pueden devolver ni transferir. Ábrelos y usa «Poner a cargo» para elegir quién los tiene.',
+            total: d.totalAsignadosSinPersona,
+          }
+        "
+      />
+      @if (d.asignadosSinPersona.length > 0) {
+        <ul class="divide-y">
+          @for (a of d.asignadosSinPersona; track a.asignacionId) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0">
+                <span class="font-mono font-medium">{{ a.etiqueta }}</span>
+                <span class="text-xs text-muted-foreground">{{ a.tipo ? ' · ' + a.tipo : '' }}{{ a.desde ? ' · desde ' + (a.desde | date: 'dd/MM/yyyy') : '' }}</span>
+              </span>
+              <a [routerLink]="['/inventario/asignaciones', a.asignacionId]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                Poner a cargo <ng-icon name="lucideChevronRight" size="14" />
+              </a>
+            </li>
+          }
+        </ul>
+        @if (d.totalAsignadosSinPersona > d.asignadosSinPersona.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.asignadosSinPersona.length }} de {{ d.totalAsignadosSinPersona }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
     <!-- Personas duplicadas: la misma persona con dos DNI (la lista de Microsoft trajo uno errado) -->
     <section id="personas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container

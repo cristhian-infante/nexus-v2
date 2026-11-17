@@ -78,6 +78,10 @@ public class CalidadDatos {
     public record PersonaDuplicada(String nombre, long personas) {
     }
 
+    /** Un equipo asignado sin persona (vino EN USO sin usuario en la lista de Microsoft): no se puede devolver */
+    public record AsignadoSinPersona(long asignacionId, String etiqueta, String tipo, LocalDateTime desde) {
+    }
+
     /** Hasta cuántos casos se listan de cada revisión nueva (el total se cuenta aparte) */
     static final int LISTADOS = 30;
 
@@ -88,14 +92,16 @@ public class CalidadDatos {
     public record Resumen(int macs, List<SerieRepetida> series, List<LicenciaExcedida> licencias, long totalSinActa,
                           List<SoftwareDuplicado> software, int diasParaFirmar, List<ModeloSinFoto> modelosSinFoto, long totalModelosSinFoto,
                           List<SinAccesoRemoto> sinAccesoRemoto, long totalSinAccesoRemoto, List<AreaSinGerente> areasSinGerente,
-                          List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas) {
+                          List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas,
+                          List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona) {
     }
 
     public Resumen resumen() {
         return new Resumen(revisionMac.contarEquiposConProblemas(), seriesRepetidas(), licenciasExcedidas(),
                 contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(), contar("m.id", MODELOS_SIN_FOTO),
                 sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(),
-                bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class));
+                bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
+                asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA));
     }
 
     /** Modelos sin foto que tienen al menos un equipo en el inventario */
@@ -140,6 +146,20 @@ public class CalidadDatos {
         return bd.query("SELECT MIN(TRIM(CONCAT(p.apellidos, ', ', p.nombres))) AS nombre, COUNT(*) AS personas " + PERSONAS_DUPLICADAS
                         + " ORDER BY nombre LIMIT " + LISTADOS,
                 (r, n) -> new PersonaDuplicada(r.getString("nombre"), r.getLong("personas")));
+    }
+
+    /** Asignaciones vigentes sin persona */
+    private static final String ASIGNADOS_SIN_PERSONA = """
+            FROM asignaciones a
+            JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+            LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+           WHERE a.persona_id IS NULL AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+            """;
+
+    public List<AsignadoSinPersona> asignadosSinPersona() {
+        return bd.query("SELECT a.id, e.etiqueta, t.nombre AS tipo, a.fecha_asignacion " + ASIGNADOS_SIN_PERSONA + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
+                (r, n) -> new AsignadoSinPersona(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"),
+                        r.getTimestamp("fecha_asignacion") == null ? null : r.getTimestamp("fecha_asignacion").toLocalDateTime()));
     }
 
     public List<AreaSinGerente> areasSinGerente() {
