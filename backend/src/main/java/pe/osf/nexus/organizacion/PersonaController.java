@@ -140,6 +140,57 @@ public class PersonaController {
         return fichas.porPersona(id);
     }
 
+    /**
+     * Un equipo que la persona tiene ahora.
+     *
+     * @param acta el estado de su acta de entrega más reciente (PENDIENTE, APROBADO, RECHAZADO) o null si no tiene
+     */
+    public record EquipoDePersona(long asignacionId, String etiqueta, String tipo, String modelo, LocalDateTime desde, String tipoAsignacion,
+                                  String acta) {
+    }
+
+    /** Una línea que la persona tiene ahora */
+    public record LineaDePersona(long lineaId, String numero, String operador, String plan, String equipo) {
+    }
+
+    /** Lo que la persona tiene ahora, y cuántas asignaciones de equipos tuvo en total */
+    public record Pertenencias(List<EquipoDePersona> equipos, List<LineaDePersona> lineas, long historial) {
+    }
+
+    /** Lo que la persona tiene ahora (equipos y líneas), para actuar desde su ficha: transferir, devolver, corregir */
+    @GetMapping("/{id}/pertenencias")
+    @PreAuthorize("hasAuthority('organizacion.personas.ver')")
+    public Pertenencias pertenencias(@PathVariable long id) {
+        var equipos = bd.query("""
+                SELECT a.id, e.etiqueta, t.nombre AS tipo, TRIM(CONCAT(f.nombre, ' ', m.nombre)) AS modelo, a.fecha_asignacion, a.tipo_asignacion,
+                       (SELECT ac.estado_aprobacion FROM actas ac WHERE ac.asignacion_id = a.id AND ac.tipo_documento IN ('ENTREGA', 'VENTA')
+                         ORDER BY ac.id DESC LIMIT 1) AS acta
+                  FROM asignaciones a
+                  JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                 WHERE a.persona_id = ? AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                 ORDER BY a.fecha_asignacion DESC
+                """, (r, n) -> new EquipoDePersona(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"),
+                limpio(r.getString("modelo")), r.getTimestamp("fecha_asignacion") == null ? null : r.getTimestamp("fecha_asignacion").toLocalDateTime(),
+                r.getString("tipo_asignacion"), r.getString("acta")), id);
+        var lineas = bd.query("""
+                SELECT l.id, l.numero, o.nombre AS operador, pl.nombre AS plan, e.etiqueta AS equipo
+                  FROM asignaciones_lineas al
+                  JOIN lineas l ON l.id = al.linea_id
+                  LEFT JOIN planes_linea pl ON pl.id = l.plan_id
+                  LEFT JOIN operadores o ON o.id = pl.operador_id
+                  LEFT JOIN equipos e ON e.id = al.equipo_id
+                 WHERE al.persona_id = ? AND al.fecha_devolucion IS NULL AND al.deleted_at IS NULL
+                 ORDER BY l.numero
+                """, (r, n) -> new LineaDePersona(r.getLong("id"), r.getString("numero"), r.getString("operador"), r.getString("plan"),
+                r.getString("equipo")), id);
+        long historial = bd.queryForObject("SELECT COUNT(*) FROM asignaciones WHERE persona_id = ? AND deleted_at IS NULL", Long.class, id);
+
+        return new Pertenencias(equipos, lineas, historial);
+    }
+
     /** La persona elegida es la correcta con la que se une un duplicado */
     public record Union(Long destinoId) {
     }

@@ -23,32 +23,56 @@ export function ahoraLocal(): string {
  */
 @Component({
   selector: 'nx-transferir-asignacion',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, BuscarPersona],
+  imports: [
+    FormsModule,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    BuscarPersona,
+  ],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="cerrar()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[92vh] overflow-y-auto sm:max-w-lg"
+      >
         <form class="space-y-4" (ngSubmit)="transferir()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Transferir {{ etiqueta() }}</h3>
             <p hlmDialogDescription>
-              Pasa de {{ personaActual() ?? 'quien lo tiene' }} a otra persona en un solo paso: se registra su devolución y la entrega a la nueva,
-              cada una con su acta para firmar.
+              Pasa de {{ personaActual() ?? 'quien lo tiene' }} a otra persona en un solo paso: se
+              registra su devolución y la entrega a la nueva, cada una con su acta para firmar.
             </p>
           </hlm-dialog-header>
 
           <div class="space-y-1.5">
             <label hlmLabel for="transferirA">¿A quién pasa?</label>
             <nx-buscar-persona idEntrada="transferirA" [(elegida)]="destino" />
-            @if (errores()['personaId']) { <p class="text-sm text-destructive">{{ errores()['personaId'] }}</p> }
+            @if (errores()['personaId']) {
+              <p class="text-sm text-destructive">{{ errores()['personaId'] }}</p>
+            }
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="space-y-1.5">
               <label hlmLabel for="transferirFecha">Fecha</label>
-              <input hlmInput id="transferirFecha" name="fecha" type="datetime-local" class="w-full" [(ngModel)]="fecha" />
+              <input
+                hlmInput
+                id="transferirFecha"
+                name="fecha"
+                type="datetime-local"
+                class="w-full"
+                [(ngModel)]="fecha"
+              />
             </div>
             <div class="space-y-1.5">
               <label hlmLabel for="transferirEstado">Estado en que lo entrega</label>
-              <select id="transferirEstado" name="estado" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [(ngModel)]="estadoFisico">
+              <select
+                id="transferirEstado"
+                name="estado"
+                class="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+                [(ngModel)]="estadoFisico"
+              >
                 <option value="BUENO">Bueno</option>
                 <option value="REGULAR">Regular</option>
                 <option value="DAÑADO">Dañado</option>
@@ -57,14 +81,39 @@ export function ahoraLocal(): string {
           </div>
           <div class="space-y-1.5">
             <label hlmLabel for="transferirNotas">Observaciones (opcional)</label>
-            <textarea hlmInput id="transferirNotas" name="observaciones" rows="2" class="w-full" maxlength="900" [(ngModel)]="observaciones"></textarea>
+            <textarea
+              hlmInput
+              id="transferirNotas"
+              name="observaciones"
+              rows="2"
+              class="w-full"
+              maxlength="900"
+              [(ngModel)]="observaciones"
+            ></textarea>
           </div>
-          @if (errores()['general']) { <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{ errores()['general'] }}</p> }
-          <p class="text-xs text-muted-foreground">Sus líneas se quedan con quien las tenía. El nombre del PC, los accesorios y el precio de reposición pasan tal cual.</p>
+          @if (errores()['general']) {
+            <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              {{ errores()['general'] }}
+            </p>
+          }
+          <p class="text-xs text-muted-foreground">
+            Sus líneas se quedan con quien las tenía. El nombre del PC, los accesorios y el precio
+            de reposición pasan tal cual.
+          </p>
 
           <hlm-dialog-footer>
-            <button hlmBtn variant="outline" type="button" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-            <button hlmBtn type="submit" [disabled]="!destino() || guardando()">{{ guardando() ? 'Transfiriendo...' : 'Transferir' }}</button>
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              [disabled]="guardando()"
+              (click)="cerrar()"
+            >
+              Cancelar
+            </button>
+            <button hlmBtn type="submit" [disabled]="!destino() || guardando()">
+              {{ guardando() ? 'Transfiriendo...' : 'Transferir' }}
+            </button>
           </hlm-dialog-footer>
         </form>
       </hlm-dialog-content>
@@ -102,13 +151,18 @@ export class TransferirAsignacion {
     this.guardando.set(true);
     this.errores.set({});
     try {
-      const r = await this.http.post<{ actaDevolucion: string; actaEntrega: string }>(`${API}/${this.asignacionId()}/transferir`, {
-        personaId: destino.id,
-        fecha: this.fecha ? `${this.fecha}:00` : null,
-        estadoFisico: this.estadoFisico,
-        observaciones: this.observaciones || null,
-      });
-      avisos.exito(`Transferido a ${destino.nombre}. Actas por firmar: ${r.actaDevolucion} (devolución) y ${r.actaEntrega} (entrega).`);
+      const r = await this.http.post<{ actaDevolucion: string; actaEntrega: string }>(
+        `${API}/${this.asignacionId()}/transferir`,
+        {
+          personaId: destino.id,
+          fecha: this.fecha ? `${this.fecha}:00` : null,
+          estadoFisico: this.estadoFisico,
+          observaciones: this.observaciones || null,
+        },
+      );
+      avisos.exito(
+        `Transferido a ${destino.nombre}. Actas por firmar: ${r.actaDevolucion} (devolución) y ${r.actaEntrega} (entrega).`,
+      );
       this.abierta.set(false);
       this.destino.set(null);
       this.observaciones = '';
@@ -128,50 +182,103 @@ export class TransferirAsignacion {
  */
 @Component({
   selector: 'nx-corregir-asignacion',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, BuscarPersona],
+  imports: [
+    FormsModule,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    BuscarPersona,
+  ],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="cerrar()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[92vh] overflow-y-auto sm:max-w-lg"
+      >
         <form class="space-y-4" (ngSubmit)="corregir()">
           <hlm-dialog-header>
             @if (sinPersona()) {
               <h3 hlmDialogTitle>¿Quién tiene {{ etiqueta() ?? 'este equipo' }}?</h3>
               <p hlmDialogDescription>
-                Está asignado pero sin persona (vino así de la lista de Microsoft). Elige quién lo tiene a cargo: desde ahí ya se puede devolver o
-                transferir.
+                Está asignado pero sin persona (vino así de la lista de Microsoft). Elige quién lo
+                tiene a cargo: desde ahí ya se puede devolver o transferir.
               </p>
             } @else {
               <h3 hlmDialogTitle>Corregir la asignación</h3>
               <p hlmDialogDescription>
-                Para cuando se registró mal (otra persona u otra fecha). No crea actas nuevas: si la de entrega está pendiente, se rehace con los datos
-                corregidos. Con el acta firmada no se corrige: se transfiere.
+                Para cuando se registró mal (otra persona u otra fecha). No crea actas nuevas: si la
+                de entrega está pendiente, se rehace con los datos corregidos. Con el acta firmada
+                no se corrige: se transfiere.
               </p>
             }
           </hlm-dialog-header>
 
           <div class="space-y-1.5">
-            <label hlmLabel for="corregirPersona">{{ sinPersona() ? 'Persona a cargo' : 'Persona correcta' }}</label>
+            <label hlmLabel for="corregirPersona">{{
+              sinPersona() ? 'Persona a cargo' : 'Persona correcta'
+            }}</label>
             @if (!sinPersona()) {
-              <p class="text-xs text-muted-foreground">Ahora: {{ personaActual() ?? '—' }}. Déjala vacía si solo corriges la fecha.</p>
+              <p class="text-xs text-muted-foreground">
+                Ahora: {{ personaActual() ?? '—' }}. Déjala vacía si solo corriges la fecha.
+              </p>
             }
             <nx-buscar-persona idEntrada="corregirPersona" [(elegida)]="persona" />
-            @if (errores()['personaId']) { <p class="text-sm text-destructive">{{ errores()['personaId'] }}</p> }
+            @if (errores()['personaId']) {
+              <p class="text-sm text-destructive">{{ errores()['personaId'] }}</p>
+            }
           </div>
           <div class="space-y-1.5">
             <label hlmLabel for="corregirFecha">Fecha de asignación correcta</label>
-            <input hlmInput id="corregirFecha" name="fecha" type="datetime-local" class="w-full" [(ngModel)]="fecha" />
-            @if (errores()['fechaAsignacion']) { <p class="text-sm text-destructive">{{ errores()['fechaAsignacion'] }}</p> }
+            <input
+              hlmInput
+              id="corregirFecha"
+              name="fecha"
+              type="datetime-local"
+              class="w-full"
+              [(ngModel)]="fecha"
+            />
+            @if (errores()['fechaAsignacion']) {
+              <p class="text-sm text-destructive">{{ errores()['fechaAsignacion'] }}</p>
+            }
           </div>
           <div class="space-y-1.5">
-            <label hlmLabel for="corregirMotivo">{{ sinPersona() ? 'Nota (opcional)' : '¿Por qué se corrige?' }}</label>
-            <textarea hlmInput id="corregirMotivo" name="motivo" rows="2" class="w-full" maxlength="500" placeholder="Ej.: se cargó al duplicado con el DNI errado" [(ngModel)]="motivo"></textarea>
-            @if (errores()['motivo']) { <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p> }
+            <label hlmLabel for="corregirMotivo">{{
+              sinPersona() ? 'Nota (opcional)' : '¿Por qué se corrige?'
+            }}</label>
+            <textarea
+              hlmInput
+              id="corregirMotivo"
+              name="motivo"
+              rows="2"
+              class="w-full"
+              maxlength="500"
+              placeholder="Ej.: se cargó al duplicado con el DNI errado"
+              [(ngModel)]="motivo"
+            ></textarea>
+            @if (errores()['motivo']) {
+              <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+            }
           </div>
-          @if (errores()['general']) { <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{ errores()['general'] }}</p> }
+          @if (errores()['general']) {
+            <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              {{ errores()['general'] }}
+            </p>
+          }
 
           <hlm-dialog-footer>
-            <button hlmBtn variant="outline" type="button" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-            <button hlmBtn type="submit" [disabled]="guardando() || (sinPersona() && !persona())">{{ guardando() ? 'Guardando...' : sinPersona() ? 'Poner a cargo' : 'Corregir' }}</button>
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              [disabled]="guardando()"
+              (click)="cerrar()"
+            >
+              Cancelar
+            </button>
+            <button hlmBtn type="submit" [disabled]="guardando() || (sinPersona() && !persona())">
+              {{ guardando() ? 'Guardando...' : sinPersona() ? 'Poner a cargo' : 'Corregir' }}
+            </button>
           </hlm-dialog-footer>
         </form>
       </hlm-dialog-content>
@@ -203,16 +310,20 @@ export class CorregirAsignacion {
 
   async corregir(): Promise<void> {
     if (this.sinPersona() && !this.motivo.trim()) {
-      this.motivo = 'Estaba asignado sin persona (lista de Microsoft): se pone quién lo tiene a cargo.';
+      this.motivo =
+        'Estaba asignado sin persona (lista de Microsoft): se pone quién lo tiene a cargo.';
     }
     this.guardando.set(true);
     this.errores.set({});
     try {
-      const { mensaje } = await this.http.patch<{ mensaje: string }>(`${API}/${this.asignacionId()}/corregir`, {
-        personaId: this.persona()?.id ?? null,
-        fechaAsignacion: this.fecha ? `${this.fecha}:00` : null,
-        motivo: this.motivo,
-      });
+      const { mensaje } = await this.http.patch<{ mensaje: string }>(
+        `${API}/${this.asignacionId()}/corregir`,
+        {
+          personaId: this.persona()?.id ?? null,
+          fechaAsignacion: this.fecha ? `${this.fecha}:00` : null,
+          motivo: this.motivo,
+        },
+      );
       avisos.exito(mensaje);
       this.abierta.set(false);
       this.persona.set(null);

@@ -60,4 +60,20 @@ class PersonaEditarTest extends PruebaIntegracion {
         mvc.perform(put(API + "/" + ana).header("Authorization", usuarioCon("organizacion.personas.ver")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nombres\":\"Ana\"}")).andExpect(status().isForbidden());
     }
+
+    @Test
+    void laFichaDeLaPersonaTraeLoQueTieneAhora() throws Exception {
+        String ti = usuarioCon("organizacion.personas.ver");
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);
+        long actual = bd.queryForObject("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0001') RETURNING id", Long.class);
+        long antiguo = bd.queryForObject("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0002') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", actual, ana);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, fecha_devolucion) VALUES (?, ?, now(), now())", antiguo, ana);
+
+        mvc.perform(get(API + "/" + ana + "/pertenencias").header("Authorization", ti))
+                .andExpect(jsonPath("$.equipos.length()").value(1))
+                .andExpect(jsonPath("$.equipos[0].etiqueta").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.lineas.length()").value(0))
+                .andExpect(jsonPath("$.historial").value(2));
+    }
 }

@@ -45,7 +45,14 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
-import { ESTADOS, EstadoEquipo, FacetasEquipo, FilaEquipo, OpcionesEquipo, iconoDelTipo } from './equipos.modelo';
+import {
+  ESTADOS,
+  EstadoEquipo,
+  FacetasEquipo,
+  FilaEquipo,
+  OpcionesEquipo,
+  iconoDelTipo,
+} from './equipos.modelo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 
 interface FilaPapeleraEquipo {
@@ -62,7 +69,23 @@ const API = '/api/inventario/equipos';
 /** Listado de equipos con búsqueda y filtros de selección múltiple (como v1), y su papelera. */
 @Component({
   selector: 'nx-equipos',
-  imports: [RouterLink, DatePipe, NgIcon, TransferirAsignacion, CorregirAsignacion, HlmTableImports, HlmButtonImports, HlmInputImports, Paginacion, FiltroMultiple, PanelFiltros, ImprimirEtiquetas, EscanerQr, OrdenColumna, HlmDropdownMenuImports],
+  imports: [
+    RouterLink,
+    DatePipe,
+    NgIcon,
+    TransferirAsignacion,
+    CorregirAsignacion,
+    HlmTableImports,
+    HlmButtonImports,
+    HlmInputImports,
+    Paginacion,
+    FiltroMultiple,
+    PanelFiltros,
+    ImprimirEtiquetas,
+    EscanerQr,
+    OrdenColumna,
+    HlmDropdownMenuImports,
+  ],
   providers: [
     provideIcons({
       lucideBox,
@@ -114,9 +137,15 @@ export class Equipos implements OnInit {
   readonly modalidades = signal<string[]>([]);
 
   readonly hayFiltros = computed(() =>
-    [this.tipos(), this.fabricantesElegidos(), this.modelosElegidos(), this.empresas(), this.sedes(), this.estadosElegidos(), this.modalidades()].some(
-      (filtro) => filtro.length > 0,
-    ),
+    [
+      this.tipos(),
+      this.fabricantesElegidos(),
+      this.modelosElegidos(),
+      this.empresas(),
+      this.sedes(),
+      this.estadosElegidos(),
+      this.modalidades(),
+    ].some((filtro) => filtro.length > 0),
   );
 
   /** Búsqueda y filtros actuales, como los recibe la API (listado, Excel y etiquetas) */
@@ -131,13 +160,16 @@ export class Equipos implements OnInit {
     modalidad: this.modalidades().join(','),
   }));
 
-  readonly listado: ListadoServidor<FilaEquipo> = new ListadoServidor<FilaEquipo>((busqueda, pagina, orden) =>
-    this.http.get<Pagina<FilaEquipo>>(API, { ...this.filtros(), busqueda, pagina, orden }),
+  readonly listado: ListadoServidor<FilaEquipo> = new ListadoServidor<FilaEquipo>(
+    (busqueda, pagina, orden) =>
+      this.http.get<Pagina<FilaEquipo>>(API, { ...this.filtros(), busqueda, pagina, orden }),
   );
 
   /** Descarga directa (GET con la sesión): el navegador guarda el archivo */
   readonly urlExcel = computed(() => {
-    const parametros = new URLSearchParams(Object.entries(this.filtros()).filter(([, valor]) => valor !== ''));
+    const parametros = new URLSearchParams(
+      Object.entries(this.filtros()).filter(([, valor]) => valor !== ''),
+    );
     const consulta = parametros.toString();
 
     return `${this.apiUrl}${API}/exportar${consulta ? '?' + consulta : ''}`;
@@ -146,8 +178,14 @@ export class Equipos implements OnInit {
 
   // ── Equipos marcados para imprimir solo sus etiquetas (por etiqueta: se conservan al paginar y filtrar)
   readonly marcados = signal<Set<string>>(new Set());
-  readonly paginaMarcada = computed(() => this.listado.filas().length > 0 && this.listado.filas().every((e) => this.marcados().has(e.etiqueta)));
-  readonly algunoDeLaPagina = computed(() => this.listado.filas().some((e) => this.marcados().has(e.etiqueta)));
+  readonly paginaMarcada = computed(
+    () =>
+      this.listado.filas().length > 0 &&
+      this.listado.filas().every((e) => this.marcados().has(e.etiqueta)),
+  );
+  readonly algunoDeLaPagina = computed(() =>
+    this.listado.filas().some((e) => this.marcados().has(e.etiqueta)),
+  );
   /** Las primeras etiquetas marcadas, para la franja */
   readonly resumenMarcados = computed(() => {
     const lista = [...this.marcados()];
@@ -179,7 +217,9 @@ export class Equipos implements OnInit {
     const marcar = !this.paginaMarcada();
     this.marcados.update((actuales) => {
       const nuevos = new Set(actuales);
-      this.listado.filas().forEach((e) => (marcar ? nuevos.add(e.etiqueta) : nuevos.delete(e.etiqueta)));
+      this.listado
+        .filas()
+        .forEach((e) => (marcar ? nuevos.add(e.etiqueta) : nuevos.delete(e.etiqueta)));
       return nuevos;
     });
   }
@@ -209,15 +249,56 @@ export class Equipos implements OnInit {
 
   // ── Opciones de los filtros, en cascada: cada filtro solo ofrece lo que tiene equipos con los demás filtros
   //    (al elegir "Impresora", Fabricante solo muestra los fabricantes de impresoras), con la cantidad al lado
-  readonly opcionesTipos = computed(() => this.conFacetas((this.opciones()?.tiposActivo ?? []).map((t) => ({ valor: String(t.id), etiqueta: t.nombre })), 'tipos', this.tipos()));
-  readonly opcionesFabricantes = computed(() =>
-    this.conFacetas((this.opciones()?.fabricantes ?? []).map((f) => ({ valor: String(f.id), etiqueta: f.nombre })), 'fabricantes', this.fabricantesElegidos()),
+  readonly opcionesTipos = computed(() =>
+    this.conFacetas(
+      (this.opciones()?.tiposActivo ?? []).map((t) => ({
+        valor: String(t.id),
+        etiqueta: t.nombre,
+      })),
+      'tipos',
+      this.tipos(),
+    ),
   );
-  readonly opcionesModelos = computed(() => this.conFacetas((this.opciones()?.modelos ?? []).map((m) => ({ valor: String(m.id), etiqueta: m.nombre })), 'modelos', this.modelosElegidos()));
-  readonly opcionesEmpresas = computed(() => this.conFacetas((this.opciones()?.empresas ?? []).map((e) => ({ valor: String(e.id), etiqueta: e.nombre })), 'empresas', this.empresas()));
-  readonly opcionesSedes = computed(() => this.conFacetas((this.opciones()?.sedes ?? []).map((s) => ({ valor: String(s.id), etiqueta: s.nombre })), 'sedes', this.sedes()));
+  readonly opcionesFabricantes = computed(() =>
+    this.conFacetas(
+      (this.opciones()?.fabricantes ?? []).map((f) => ({
+        valor: String(f.id),
+        etiqueta: f.nombre,
+      })),
+      'fabricantes',
+      this.fabricantesElegidos(),
+    ),
+  );
+  readonly opcionesModelos = computed(() =>
+    this.conFacetas(
+      (this.opciones()?.modelos ?? []).map((m) => ({ valor: String(m.id), etiqueta: m.nombre })),
+      'modelos',
+      this.modelosElegidos(),
+    ),
+  );
+  readonly opcionesEmpresas = computed(() =>
+    this.conFacetas(
+      (this.opciones()?.empresas ?? []).map((e) => ({ valor: String(e.id), etiqueta: e.nombre })),
+      'empresas',
+      this.empresas(),
+    ),
+  );
+  readonly opcionesSedes = computed(() =>
+    this.conFacetas(
+      (this.opciones()?.sedes ?? []).map((s) => ({ valor: String(s.id), etiqueta: s.nombre })),
+      'sedes',
+      this.sedes(),
+    ),
+  );
   readonly opcionesEstados = computed(() =>
-    this.conFacetas((Object.keys(ESTADOS) as EstadoEquipo[]).map((estado) => ({ valor: estado, etiqueta: ESTADOS[estado].nombre })), 'estados', this.estadosElegidos()),
+    this.conFacetas(
+      (Object.keys(ESTADOS) as EstadoEquipo[]).map((estado) => ({
+        valor: estado,
+        etiqueta: ESTADOS[estado].nombre,
+      })),
+      'estados',
+      this.estadosElegidos(),
+    ),
   );
   readonly opcionesModalidad = computed(() =>
     this.conFacetas(
@@ -232,7 +313,11 @@ export class Equipos implements OnInit {
   );
 
   /** Deja las opciones con equipos (y las ya elegidas, para poder quitarlas) y les pone su cantidad */
-  private conFacetas(opciones: OpcionFiltro[], faceta: keyof FacetasEquipo, elegidas: string[]): OpcionFiltro[] {
+  private conFacetas(
+    opciones: OpcionFiltro[],
+    faceta: keyof FacetasEquipo,
+    elegidas: string[],
+  ): OpcionFiltro[] {
     const cantidades = this.facetas()?.[faceta];
     if (!cantidades) {
       return opciones;
@@ -272,10 +357,14 @@ export class Equipos implements OnInit {
   }
 
   ngOnInit(): void {
-    this.http.get<OpcionesEquipo>(`${API}/opciones`, { incluirInactivos: true }).then((opciones) => this.opciones.set(opciones));
+    this.http
+      .get<OpcionesEquipo>(`${API}/opciones`, { incluirInactivos: true })
+      .then((opciones) => this.opciones.set(opciones));
     this.contarPapelera();
     if (this.puede('editar')) {
-      this.http.get<{ total: number }>(`${API}/revision-mac/total`).then(({ total }) => this.macPorCorregir.set(total));
+      this.http
+        .get<{ total: number }>(`${API}/revision-mac/total`)
+        .then(({ total }) => this.macPorCorregir.set(total));
     }
   }
 
@@ -290,7 +379,9 @@ export class Equipos implements OnInit {
 
   /** Asignar: solo si está libre (disponible o reservado), como en la ficha */
   sePuedeAsignar(equipo: FilaEquipo): boolean {
-    return !equipo.asignacionId && (equipo.estado === 'DISPONIBLE' || equipo.estado === 'RESERVADO');
+    return (
+      !equipo.asignacionId && (equipo.estado === 'DISPONIBLE' || equipo.estado === 'RESERVADO')
+    );
   }
 
   async eliminar(equipo: FilaEquipo): Promise<void> {
@@ -328,7 +419,10 @@ export class Equipos implements OnInit {
   }
 
   async restaurar(fila: FilaPapeleraEquipo): Promise<void> {
-    await this.ejecutar(() => this.http.patch(`${API}/papelera/${fila.id}/restaurar`), `Equipo ${fila.nombre} restaurado.`);
+    await this.ejecutar(
+      () => this.http.patch(`${API}/papelera/${fila.id}/restaurar`),
+      `Equipo ${fila.nombre} restaurado.`,
+    );
   }
 
   async eliminarDefinitivo(fila: FilaPapeleraEquipo): Promise<void> {
@@ -340,7 +434,10 @@ export class Equipos implements OnInit {
     });
 
     if (confirmado) {
-      await this.ejecutar(() => this.http.delete(`${API}/papelera/${fila.id}`), `Equipo ${fila.nombre} eliminado permanentemente.`);
+      await this.ejecutar(
+        () => this.http.delete(`${API}/papelera/${fila.id}`),
+        `Equipo ${fila.nombre} eliminado permanentemente.`,
+      );
     }
   }
 

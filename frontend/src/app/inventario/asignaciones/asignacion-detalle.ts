@@ -48,9 +48,34 @@ interface DetalleAsignacion {
   entregadoPor: string | null;
   recibidoPor: string | null;
   eliminadaEn: string | null;
-  equipo: { id: number | null; etiqueta: string | null; tipo: string | null; fabricante: string | null; modelo: string | null; numeroSerie: string | null; estado: string | null; enPapelera: boolean };
-  persona: { id: number | null; nombre: string | null; tipoDocumento: string | null; numeroDocumento: string | null; correo: string | null; empresa: string | null; sede: string | null; cargo: string | null };
-  actas: { id: number; codigo: string; tipo: string; estado: string; version: number; creadaEn: string }[];
+  equipo: {
+    id: number | null;
+    etiqueta: string | null;
+    tipo: string | null;
+    fabricante: string | null;
+    modelo: string | null;
+    numeroSerie: string | null;
+    estado: string | null;
+    enPapelera: boolean;
+  };
+  persona: {
+    id: number | null;
+    nombre: string | null;
+    tipoDocumento: string | null;
+    numeroDocumento: string | null;
+    correo: string | null;
+    empresa: string | null;
+    sede: string | null;
+    cargo: string | null;
+  };
+  actas: {
+    id: number;
+    codigo: string;
+    tipo: string;
+    estado: string;
+    version: number;
+    creadaEn: string;
+  }[];
   /** Las líneas que se entregaron con el equipo */
   lineas: { id: number; numero: string; operador: string; plan: string; vigente: boolean }[];
   condicionEquipo: 'NUEVO' | 'USADO' | null;
@@ -60,7 +85,15 @@ interface DetalleAsignacion {
 /** Ficha de una asignación: equipo, persona, fechas y sus actas (show de v1). */
 @Component({
   selector: 'nx-asignacion-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, TransferirAsignacion, CorregirAsignacion],
+  imports: [
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    NgIcon,
+    HlmButtonImports,
+    TransferirAsignacion,
+    CorregirAsignacion,
+  ],
   providers: [
     provideIcons({
       lucideArrowRightLeft,
@@ -90,11 +123,16 @@ interface DetalleAsignacion {
     @if (noEncontrada()) {
       <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
         <p class="font-semibold">La asignación no existe.</p>
-        <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/asignaciones">Volver a asignaciones</a>
+        <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/asignaciones"
+          >Volver a asignaciones</a
+        >
       </div>
     } @else if (asignacion(); as a) {
       <div class="flex flex-col gap-6">
-        <a routerLink="/inventario/asignaciones" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
+        <a
+          routerLink="/inventario/asignaciones"
+          class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"
+        >
           <ng-icon name="lucideArrowLeft" size="14" />
           Asignaciones
         </a>
@@ -104,53 +142,124 @@ interface DetalleAsignacion {
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="text-xl font-bold tracking-tight md:text-2xl">Asignación #{{ a.id }}</h1>
-              <span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{{ tipos[a.tipoAsignacion ?? ''] ?? a.tipoAsignacion }}</span>
+              <span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{{
+                tipos[a.tipoAsignacion ?? ''] ?? a.tipoAsignacion
+              }}</span>
               @if (a.eliminadaEn) {
-                <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">En la papelera</span>
+                <span
+                  class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
+                  >En la papelera</span
+                >
               } @else if (a.fechaDevolucion) {
-                <span class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Devuelta</span>
+                <span
+                  class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  >Devuelta</span
+                >
               } @else {
-                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Vigente</span>
+                <span
+                  class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                  >Vigente</span
+                >
               }
             </div>
             <div class="flex flex-wrap gap-2">
-              @if (!a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.asignar') && !tieneActaFirmada(a)) {
-                <button hlmBtn [variant]="a.persona.id ? 'outline' : 'default'" type="button" (click)="corrigiendo.set(true)"><ng-icon [name]="a.persona.id ? 'lucidePencil' : 'lucideUserPlus'" />{{ a.persona.id ? 'Corregir' : 'Poner a cargo' }}</button>
+              @if (
+                !a.eliminadaEn &&
+                a.tipoAsignacion !== 'VENTA' &&
+                sesion.puede('inventario.asignaciones.asignar') &&
+                !tieneActaFirmada(a)
+              ) {
+                <button
+                  hlmBtn
+                  [variant]="a.persona.id ? 'outline' : 'default'"
+                  type="button"
+                  (click)="corrigiendo.set(true)"
+                >
+                  <ng-icon [name]="a.persona.id ? 'lucidePencil' : 'lucideUserPlus'" />{{
+                    a.persona.id ? 'Corregir' : 'Poner a cargo'
+                  }}
+                </button>
               }
-              @if (!a.fechaDevolucion && !a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.asignar') && sesion.puede('inventario.asignaciones.devolver')) {
-                <button hlmBtn variant="outline" type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
+              @if (
+                !a.fechaDevolucion &&
+                !a.eliminadaEn &&
+                a.tipoAsignacion !== 'VENTA' &&
+                sesion.puede('inventario.asignaciones.asignar') &&
+                sesion.puede('inventario.asignaciones.devolver')
+              ) {
+                <button hlmBtn variant="outline" type="button" (click)="transfiriendo.set(true)">
+                  <ng-icon name="lucideArrowRightLeft" />Transferir
+                </button>
               }
-              @if (!a.fechaDevolucion && !a.eliminadaEn && a.tipoAsignacion !== 'VENTA' && sesion.puede('inventario.asignaciones.devolver')) {
-                <a hlmBtn [routerLink]="['/inventario/asignaciones', a.id, 'devolver']"><ng-icon name="lucideUndo2" />Registrar devolución</a>
+              @if (
+                !a.fechaDevolucion &&
+                !a.eliminadaEn &&
+                a.tipoAsignacion !== 'VENTA' &&
+                sesion.puede('inventario.asignaciones.devolver')
+              ) {
+                <a hlmBtn [routerLink]="['/inventario/asignaciones', a.id, 'devolver']"
+                  ><ng-icon name="lucideUndo2" />Registrar devolución</a
+                >
               }
             </div>
-            <nx-transferir-asignacion [(abierta)]="transfiriendo" [asignacionId]="a.id" [etiqueta]="a.equipo.etiqueta" [personaActual]="a.persona.nombre" (hecho)="alTransferir()" />
-            <nx-corregir-asignacion [(abierta)]="corrigiendo" [asignacionId]="a.id" [personaActual]="a.persona.nombre" [etiqueta]="a.equipo.etiqueta" [sinPersona]="!a.persona.id" (hecho)="ngOnInit()" />
+            <nx-transferir-asignacion
+              [(abierta)]="transfiriendo"
+              [asignacionId]="a.id"
+              [etiqueta]="a.equipo.etiqueta"
+              [personaActual]="a.persona.nombre"
+              (hecho)="alTransferir()"
+            />
+            <nx-corregir-asignacion
+              [(abierta)]="corrigiendo"
+              [asignacionId]="a.id"
+              [personaActual]="a.persona.nombre"
+              [etiqueta]="a.equipo.etiqueta"
+              [sinPersona]="!a.persona.id"
+              (hecho)="ngOnInit()"
+            />
           </div>
 
-          <div class="mt-5 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div
+            class="mt-5 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+          >
             <!-- Equipo -->
             <div class="flex items-start gap-3 rounded-xl border bg-muted/30 p-4">
-              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ng-icon [name]="iconoDelTipo(a.equipo.tipo)" size="22" /></span>
+              <span
+                class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+                ><ng-icon [name]="iconoDelTipo(a.equipo.tipo)" size="22"
+              /></span>
               <div class="min-w-0 text-sm">
                 <p class="text-xs text-muted-foreground">Equipo</p>
                 @if (a.equipo.etiqueta && !a.equipo.enPapelera) {
-                  <a class="font-mono text-base font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', a.equipo.etiqueta]">{{ a.equipo.etiqueta }}</a>
+                  <a
+                    class="font-mono text-base font-semibold hover:text-primary hover:underline"
+                    [routerLink]="['/inventario/equipos', a.equipo.etiqueta]"
+                    >{{ a.equipo.etiqueta }}</a
+                  >
                 } @else {
-                  <p class="font-mono text-base font-semibold">{{ a.equipo.etiqueta ?? 'Equipo eliminado' }}</p>
+                  <p class="font-mono text-base font-semibold">
+                    {{ a.equipo.etiqueta ?? 'Equipo eliminado' }}
+                  </p>
                 }
-                <p class="truncate text-muted-foreground">{{ a.equipo.fabricante }} {{ a.equipo.modelo }}{{ a.equipo.tipo ? ' · ' + a.equipo.tipo : '' }}</p>
+                <p class="truncate text-muted-foreground">
+                  {{ a.equipo.fabricante }} {{ a.equipo.modelo
+                  }}{{ a.equipo.tipo ? ' · ' + a.equipo.tipo : '' }}
+                </p>
                 <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span class="font-mono">SN {{ a.equipo.numeroSerie ?? '—' }}</span>
                   @if (estadoEquipo(a.equipo.estado); as e) {
-                    <span class="rounded-full px-2 py-0.5 font-semibold" [class]="e.clase">{{ e.nombre }}</span>
+                    <span class="rounded-full px-2 py-0.5 font-semibold" [class]="e.clase">{{
+                      e.nombre
+                    }}</span>
                   }
                 </p>
               </div>
             </div>
 
             <div class="grid place-items-center text-muted-foreground" aria-hidden="true">
-              <span class="grid size-9 place-items-center rounded-full border bg-background shadow-xs">
+              <span
+                class="grid size-9 place-items-center rounded-full border bg-background shadow-xs"
+              >
                 <span class="hidden md:contents"><ng-icon name="lucideArrowRight" /></span>
                 <span class="contents md:hidden"><ng-icon name="lucideArrowDown" /></span>
               </span>
@@ -158,13 +267,19 @@ interface DetalleAsignacion {
 
             <!-- Persona -->
             <div class="flex items-start gap-3 rounded-xl border bg-muted/30 p-4">
-              <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ iniciales(a.persona.nombre) }}</span>
+              <span
+                class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+                >{{ iniciales(a.persona.nombre) }}</span
+              >
               <div class="min-w-0 text-sm">
                 <p class="text-xs text-muted-foreground">Persona</p>
-                <p class="truncate text-base font-semibold">{{ a.persona.nombre ?? 'Persona eliminada' }}</p>
+                <p class="truncate text-base font-semibold">
+                  {{ a.persona.nombre ?? 'Persona eliminada' }}
+                </p>
                 <p class="truncate text-muted-foreground">{{ a.persona.cargo ?? 'Sin cargo' }}</p>
                 <p class="mt-1 truncate text-xs text-muted-foreground">
-                  {{ a.persona.tipoDocumento ?? 'DNI' }} {{ a.persona.numeroDocumento ?? '—' }} · {{ a.persona.empresa ?? '—' }}{{ a.persona.sede ? ' · ' + a.persona.sede : '' }}
+                  {{ a.persona.tipoDocumento ?? 'DNI' }} {{ a.persona.numeroDocumento ?? '—' }} ·
+                  {{ a.persona.empresa ?? '—' }}{{ a.persona.sede ? ' · ' + a.persona.sede : '' }}
                 </p>
               </div>
             </div>
@@ -177,36 +292,62 @@ interface DetalleAsignacion {
             <h2 class="mb-4 font-semibold">Recorrido</h2>
             <ol class="relative ml-2 border-l">
               <li class="mb-5 ml-5">
-                <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-primary ring-4 ring-card"></span>
+                <span
+                  class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-primary ring-4 ring-card"
+                ></span>
                 <p class="text-sm font-medium">Entregado</p>
-                <p class="text-xs text-muted-foreground">{{ a.fechaAsignacion | date: 'd MMM yyyy, HH:mm' }} · por {{ a.entregadoPor ?? '—' }}</p>
+                <p class="text-xs text-muted-foreground">
+                  {{ a.fechaAsignacion | date: 'd MMM yyyy, HH:mm' }} · por
+                  {{ a.entregadoPor ?? '—' }}
+                </p>
               </li>
               @if (a.fechaDevolucionEstimada) {
                 <li class="mb-5 ml-5">
-                  <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-amber-500 ring-4 ring-card"></span>
+                  <span
+                    class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-amber-500 ring-4 ring-card"
+                  ></span>
                   <p class="text-sm font-medium">Devolución estimada</p>
-                  <p class="text-xs text-muted-foreground">{{ a.fechaDevolucionEstimada | date: 'd MMM yyyy' }}</p>
+                  <p class="text-xs text-muted-foreground">
+                    {{ a.fechaDevolucionEstimada | date: 'd MMM yyyy' }}
+                  </p>
                 </li>
               }
               @if (a.fechaDevolucion) {
                 <li class="ml-5">
-                  <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-zinc-400 ring-4 ring-card"></span>
-                  <p class="text-sm font-medium">Devuelto · {{ motivos[a.motivoDevolucion ?? ''] ?? a.motivoDevolucion }}</p>
-                  <p class="text-xs text-muted-foreground">{{ a.fechaDevolucion | date: 'd MMM yyyy, HH:mm' }} · recibió {{ a.recibidoPor ?? '—' }}</p>
+                  <span
+                    class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-zinc-400 ring-4 ring-card"
+                  ></span>
+                  <p class="text-sm font-medium">
+                    Devuelto · {{ motivos[a.motivoDevolucion ?? ''] ?? a.motivoDevolucion }}
+                  </p>
+                  <p class="text-xs text-muted-foreground">
+                    {{ a.fechaDevolucion | date: 'd MMM yyyy, HH:mm' }} · recibió
+                    {{ a.recibidoPor ?? '—' }}
+                  </p>
                 </li>
               } @else {
                 <li class="ml-5">
-                  <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-muted-foreground/40 bg-card ring-4 ring-card"></span>
+                  <span
+                    class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-muted-foreground/40 bg-card ring-4 ring-card"
+                  ></span>
                   <p class="text-sm text-muted-foreground">Aún en poder de la persona</p>
                 </li>
               }
             </ol>
-            @if (a.precioReposicion !== null || a.observaciones || a.condicionEquipo || a.lineas.length || a.accesorios) {
+            @if (
+              a.precioReposicion !== null ||
+              a.observaciones ||
+              a.condicionEquipo ||
+              a.lineas.length ||
+              a.accesorios
+            ) {
               <dl class="mt-5 space-y-3 border-t pt-4 text-sm">
                 @if (a.condicionEquipo) {
                   <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Condición del equipo</dt>
-                    <dd class="font-medium">{{ a.condicionEquipo === 'NUEVO' ? 'Nuevo' : 'Usado' }}</dd>
+                    <dd class="font-medium">
+                      {{ a.condicionEquipo === 'NUEVO' ? 'Nuevo' : 'Usado' }}
+                    </dd>
                   </div>
                 }
                 @if (a.accesorios) {
@@ -219,15 +360,25 @@ interface DetalleAsignacion {
                   <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Línea</dt>
                     <dd class="text-right">
-                      <a class="font-medium tabular-nums hover:underline" [routerLink]="['/inventario/lineas', linea.id]">{{ legible(linea.numero) }}</a>
-                      <span class="block text-xs text-muted-foreground">{{ linea.operador }} · {{ linea.plan }}{{ linea.vigente ? '' : ' · devuelta' }}</span>
+                      <a
+                        class="font-medium tabular-nums hover:underline"
+                        [routerLink]="['/inventario/lineas', linea.id]"
+                        >{{ legible(linea.numero) }}</a
+                      >
+                      <span class="block text-xs text-muted-foreground"
+                        >{{ linea.operador }} · {{ linea.plan
+                        }}{{ linea.vigente ? '' : ' · devuelta' }}</span
+                      >
                     </dd>
                   </div>
                 }
                 @if (a.precioReposicion !== null) {
                   <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Precio de reposición</dt>
-                    <dd class="font-medium tabular-nums">{{ a.monedaReposicion === 'USD' ? 'US$' : 'S/' }} {{ a.precioReposicion | number: '1.2-2' }}</dd>
+                    <dd class="font-medium tabular-nums">
+                      {{ a.monedaReposicion === 'USD' ? 'US$' : 'S/' }}
+                      {{ a.precioReposicion | number: '1.2-2' }}
+                    </dd>
                   </div>
                 }
                 @if (a.observaciones) {
@@ -242,23 +393,40 @@ interface DetalleAsignacion {
 
           <!-- Actas -->
           <section class="rounded-xl border bg-card p-5 shadow-xs">
-            <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideFileCheck" class="text-muted-foreground" />Actas</h2>
+            <h2 class="mb-4 flex items-center gap-2 font-semibold">
+              <ng-icon name="lucideFileCheck" class="text-muted-foreground" />Actas
+            </h2>
             <ul class="space-y-2">
               @for (acta of a.actas; track acta.id) {
                 <li>
-                  <a class="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/30 hover:bg-muted/40" [routerLink]="['/inventario/actas', acta.id]">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><ng-icon name="lucideFileText" /></span>
+                  <a
+                    class="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/30 hover:bg-muted/40"
+                    [routerLink]="['/inventario/actas', acta.id]"
+                  >
+                    <span
+                      class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                      ><ng-icon name="lucideFileText"
+                    /></span>
                     <span class="min-w-0 flex-1">
                       <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span class="font-mono text-sm font-semibold">{{ acta.codigo }}</span>
-                        <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estadosActa[acta.estado]?.clase">{{ estadosActa[acta.estado]?.nombre ?? acta.estado }}</span>
+                        <span
+                          class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                          [class]="estadosActa[acta.estado]?.clase"
+                          >{{ estadosActa[acta.estado]?.nombre ?? acta.estado }}</span
+                        >
                       </span>
-                      <span class="mt-0.5 block text-xs text-muted-foreground">{{ acta.tipo }} · versión {{ acta.version }} · {{ acta.creadaEn | date: 'dd/MM/yyyy' }}</span>
+                      <span class="mt-0.5 block text-xs text-muted-foreground"
+                        >{{ acta.tipo }} · versión {{ acta.version }} ·
+                        {{ acta.creadaEn | date: 'dd/MM/yyyy' }}</span
+                      >
                     </span>
                   </a>
                 </li>
               } @empty {
-                <li class="py-6 text-center text-sm text-muted-foreground">Esta asignación no tiene actas.</li>
+                <li class="py-6 text-center text-sm text-muted-foreground">
+                  Esta asignación no tiene actas.
+                </li>
               }
             </ul>
           </section>
@@ -308,7 +476,9 @@ export class AsignacionDetalle implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      this.asignacion.set(await this.http.get<DetalleAsignacion>(`/api/inventario/asignaciones/${this.id()}`));
+      this.asignacion.set(
+        await this.http.get<DetalleAsignacion>(`/api/inventario/asignaciones/${this.id()}`),
+      );
     } catch (error) {
       ErrorApi.desde(error).estado === 404 ? this.noEncontrada.set(true) : avisos.error(error);
     }
@@ -318,5 +488,4 @@ export class AsignacionDetalle implements OnInit {
   estadoEquipo(estado: string | null): (typeof ESTADOS)[EstadoEquipo] | null {
     return estado && estado in ESTADOS ? ESTADOS[estado as EstadoEquipo] : null;
   }
-
 }
