@@ -6,7 +6,11 @@ describe('indicadores de la mesa de ayuda', () => {
   it('cada mes abre sus tickets, recibidos o resueltos (diciembre llega hasta enero del año siguiente)', () => {
     expect(ticketsDelMes('2026-11', false)).toEqual({
       ruta: '/soporte/tickets',
-      filtros: { desde: '2026-11-01', hasta: '2026-12-01', etiqueta: 'tickets recibidos en noviembre 2026' },
+      filtros: {
+        desde: '2026-11-01',
+        hasta: '2026-12-01',
+        etiqueta: 'tickets recibidos en noviembre 2026',
+      },
     });
     expect(ticketsDelMes('2026-12', true).filtros).toEqual({
       desde: '2026-12-01',
