@@ -99,11 +99,11 @@
 
     @if (pendientes().length > 0) {
     <section aria-labelledby="titulo-pendientes" class="space-y-3">
-      <h2 id="titulo-pendientes" class="text-lg font-semibold tracking-tight">Requiere tu atención</h2>
+      <h2 id="titulo-pendientes" class="text-lg font-semibold tracking-tight">Lo que tienes que hacer</h2>
       <ul class="divide-y rounded-2xl border border-slate-200/70 bg-card px-4 shadow-sm shadow-sky-900/5 sm:px-5 dark:border-border">
         @for (p of pendientes(); track p.texto) {
         <li>
-          <a class="group flex items-center gap-3 py-3" [routerLink]="p.ruta" [queryParams]="p.parametros">
+          <a class="group flex items-center gap-3 py-3" [routerLink]="p.ruta" [queryParams]="p.parametros" [fragment]="p.fragmento">
             <span class="size-2 shrink-0 rounded-full" [class]="p.urgente ? 'bg-red-500' : 'bg-amber-400'"></span>
             <span class="min-w-0 flex-1 text-sm group-hover:text-primary">{{ p.texto }}</span>
             <span class="text-base font-semibold tabular-nums" [class.text-red-600]="p.urgente"

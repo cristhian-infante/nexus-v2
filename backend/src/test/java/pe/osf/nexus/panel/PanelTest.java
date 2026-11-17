@@ -52,6 +52,24 @@ class PanelTest extends PruebaIntegracion {
     }
 
     @Test
+    void laBandejaCuentaLasActasPorFirmarYATiLeMuestraLosDatosPorRevisar() throws Exception {
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+        bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion) VALUES (?, 'ENTREGA', 'OSFCMP9001', 1, 'PENDIENTE')",
+                asignacion);
+        // Un equipo asignado sin persona y una persona dos veces
+        long otro = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0009', 'ASIGNADO') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, fecha_asignacion) VALUES (?, now())", otro);
+        bd.update("INSERT INTO personas (nombres, apellidos) VALUES ('ANA', 'RUIZ')");
+
+        mvc.perform(get("/api/panel").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.mios.actasPorFirmar").value(1))
+                .andExpect(jsonPath("$.datosPorRevisar").doesNotExist());
+        mvc.perform(get("/api/panel").header("Authorization", usuarioCon("inventario.equipos.editar")))
+                .andExpect(jsonPath("$.datosPorRevisar.asignadosSinPersona").value(1))
+                .andExpect(jsonPath("$.datosPorRevisar.personasDuplicadas").value(1));
+    }
+
+    @Test
     void misEquiposTraeLoQueSirveParaReconocerlos() throws Exception {
         long fabricante = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
         long modelo = bd.queryForObject("INSERT INTO modelos (nombre, fabricante_id, tipo_activo_id, ruta_imagen) VALUES ('ThinkPad E15', ?, (SELECT id FROM tipo_activos WHERE abreviatura = 'LAP'), 'modelos/e15.png') RETURNING id",

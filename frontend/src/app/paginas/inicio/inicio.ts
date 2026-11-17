@@ -21,6 +21,9 @@ import {
   lucideUserCheck,
   lucideWrench,
   lucideCalendarDays,
+  lucideFileSignature,
+  lucideUserX,
+  lucideUsers,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -72,6 +75,9 @@ interface Resumen {
     solicitudesEnCurso: number;
     solicitudesPorAprobar: number;
     mantenimientosPorFirmar: number;
+    /** Actas de sus equipos e informes de baja que esperan su firma */
+    actasPorFirmar?: number;
+    informesBajaPorFirmar?: number;
     /** El próximo mantenimiento programado de un equipo del usuario */
     proximoMantenimiento: { id: number; etiqueta: string; fecha: string } | null;
     tickets: TicketResumido[];
@@ -99,6 +105,8 @@ interface Resumen {
       vigencia: string;
     }[];
   } | null;
+  /** Para TI: lo del inventario que hay que arreglar a mano (Calidad de datos) */
+  datosPorRevisar?: { asignadosSinPersona: number; personasDuplicadas: number } | null;
   /** Para TI (todos) o para el técnico (los suyos) */
   mantenimientos: {
     atrasados: number;
@@ -149,6 +157,8 @@ interface Pendiente {
   icono: string;
   /** Lo vencido se marca en rojo; lo demás, en ámbar */
   urgente?: boolean;
+  /** La sección de la página a la que lleva (#sin-persona) */
+  fragmento?: string;
 }
 
 /** "1 ticket vencido", "3 tickets vencidos" */
@@ -183,6 +193,7 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
   }
   const m = r.mios;
   const pendientes = [
+    m.actasPorFirmar ? cantidad(m.actasPorFirmar, 'acta por firmar', 'actas por firmar') : '',
     m.ticketsEsperandoRespuesta
       ? cantidad(
           m.ticketsEsperandoRespuesta,
@@ -239,6 +250,9 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
       lucideUserCheck,
       lucideWrench,
       lucideCalendarDays,
+      lucideFileSignature,
+      lucideUserX,
+      lucideUsers,
     }),
   ],
   templateUrl: './inicio.html',
@@ -295,6 +309,18 @@ export class Inicio implements OnInit {
       return [];
     }
     const lista: Pendiente[] = [
+      {
+        texto: 'Actas por firmar',
+        total: r.mios.actasPorFirmar ?? 0,
+        ruta: '/inventario/actas',
+        icono: 'lucideFileSignature',
+      },
+      {
+        texto: 'Informes de baja por firmar',
+        total: r.mios.informesBajaPorFirmar ?? 0,
+        ruta: '/inventario/bajas',
+        icono: 'lucideFileSignature',
+      },
       {
         texto: 'Solicitudes por aprobar',
         total: r.mios.solicitudesPorAprobar,
@@ -365,6 +391,20 @@ export class Inicio implements OnInit {
         ruta: '/software/licencias',
         parametros: { vigencia: 'por_vencer' },
         icono: 'lucideKeyRound',
+      },
+      {
+        texto: 'Equipos asignados sin persona',
+        total: r.datosPorRevisar?.asignadosSinPersona ?? 0,
+        ruta: '/inventario/calidad-datos',
+        fragmento: 'sin-persona',
+        icono: 'lucideUserX',
+      },
+      {
+        texto: 'Personas duplicadas',
+        total: r.datosPorRevisar?.personasDuplicadas ?? 0,
+        ruta: '/inventario/calidad-datos',
+        fragmento: 'personas',
+        icono: 'lucideUsers',
       },
     ];
 

@@ -49,6 +49,9 @@ describe('mensajeDelDia', () => {
     ).toBe(
       'Tienes 2 solicitudes por aprobar y 1 mantenimiento por firmar. Aquí abajo está todo lo tuyo.',
     );
+    expect(mensajeDelDia({ global: false, soporte: null, mios: mios({ actasPorFirmar: 1 }) })).toBe(
+      'Tienes 1 acta por firmar. Aquí abajo está todo lo tuyo.',
+    );
     expect(mensajeDelDia({ global: false, soporte: null, mios: mios() })).toContain('Todo al día');
     expect(mensajeDelDia(null)).toBe('');
   });

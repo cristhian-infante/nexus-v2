@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.organizacion.UnionDePersonas;
 
 /**
  * Datos del dashboard (DashboardController + DashboardService + PanelResumen de v1): estadísticas de
@@ -89,6 +90,7 @@ public class Panel {
         resumen.put("licencias", lector.puede("inventario.licencias.ver") ? licencias() : null);
         boolean veTodos = lector.puede("inventario.mantenimientos.ver");
         resumen.put("mantenimientos", veTodos || lector.puede("inventario.mantenimientos.atender") ? mantenimientos(lector, veTodos) : null);
+        resumen.put("datosPorRevisar", lector.puede("inventario.equipos.editar") ? datosPorRevisar() : null);
 
         return resumen;
     }
@@ -170,6 +172,13 @@ public class Panel {
         var persona = new MapSqlParameterSource("persona", lector.personaId()).addValue("hoy", LocalDate.now());
         mios.put("mantenimientosPorFirmar", lector.personaId() == null ? 0L
                 : contar("SELECT COUNT(*) FROM mantenimientos WHERE persona_id = :persona AND estado = 'POR_FIRMAR' AND deleted_at IS NULL", persona));
+        // Actas de sus equipos e informes de baja que esperan su firma (la bandeja "Lo que tienes que hacer")
+        mios.put("actasPorFirmar", lector.personaId() == null ? 0L : contar("""
+                SELECT COUNT(*) FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE a.persona_id = :persona AND a.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE'
+                """, persona));
+        mios.put("informesBajaPorFirmar", lector.personaId() == null ? 0L
+                : contar("SELECT COUNT(*) FROM informes_baja WHERE firmante_persona_id = :persona AND estado = 'POR_FIRMAR'", persona));
         mios.put("proximoMantenimiento", lector.personaId() == null ? null : Filas.primeraONula(bd.query("""
                 SELECT m.id, e.etiqueta, m.fecha_programada FROM mantenimientos m JOIN equipos e ON e.id = m.equipo_id
                   JOIN asignaciones a ON a.equipo_id = m.equipo_id AND a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
@@ -184,6 +193,23 @@ public class Panel {
                 r.getString(4), ESTADOS_SOLICITUD.getOrDefault(r.getString(4), r.getString(4)), fecha(r.getTimestamp(5)))));
 
         return mios;
+    }
+
+    /**
+     * Para TI, lo del inventario que hay que arreglar a mano (está en Calidad de datos): equipos asignados sin persona
+     * (no se pueden devolver) y personas cuyo nombre está más de una vez (duplicados por un DNI errado).
+     */
+    private Map<String, Object> datosPorRevisar() {
+        var vacio = new MapSqlParameterSource();
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("asignadosSinPersona", contar("""
+                SELECT COUNT(*) FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+                 WHERE a.persona_id IS NULL AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                """, vacio));
+        datos.put("personasDuplicadas", contar("SELECT COUNT(*) FROM (SELECT 1 FROM (SELECT " + UnionDePersonas.claveDeNombreSql("p")
+                + " AS clave FROM personas p WHERE p.deleted_at IS NULL) p WHERE p.clave IS NOT NULL GROUP BY p.clave HAVING COUNT(*) > 1) d", vacio));
+
+        return datos;
     }
 
     /**
