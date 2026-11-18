@@ -176,6 +176,12 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        texto: 'El caso de garantía guarda el formato del proveedor en PDF: se adjunta al cerrarlo o después, aunque ya esté cerrado.',
+        icono: 'lucideShieldCheck',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/garantias',
+      },
+      {
         texto: 'Nuevo nombre y logo, también en la app instalada: si el navegador te pide revisar la actualización, pulsa Actualizar.',
         icono: 'lucideSparkles',
         destacado: true,

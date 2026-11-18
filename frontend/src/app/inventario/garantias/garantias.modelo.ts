@@ -20,6 +20,8 @@ export interface CasoGarantia {
   demorado: boolean;
   abiertoPor: string | null;
   cerradoPor: string | null;
+  /** Ya se subió el formato de garantía del proveedor (PDF) */
+  tieneFormato: boolean;
 }
 
 /** Lo que se propone al abrir: el proveedor y la garantía de la última compra del equipo */

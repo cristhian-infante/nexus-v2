@@ -2,14 +2,17 @@ package pe.osf.nexus.inventario.garantias;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
@@ -106,6 +109,33 @@ class GarantiaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.caso.fechaEnvio").doesNotExist());
         assertThat(estado(laptop)).isEqualTo("ASIGNADO");
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipo_estado_historial WHERE equipo_id = ?", Integer.class, laptop)).isZero();
+    }
+
+    @Test
+    void elFormatoDeGarantiaSeSubeAunqueElCasoYaEsteCerrado() throws Exception {
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+        pedir("/api/inventario/garantias/" + caso + "/cerrar", "{\"resultado\":\"REPARADO\",\"detalle\":\"Se cambió la placa\"}")
+                .andExpect(jsonPath("$.caso.tieneFormato").value(false));
+
+        String ruta = "/api/inventario/garantias/" + caso + "/formato";
+        mvc.perform(multipart(ruta).file(new MockMultipartFile("archivo", "foto.png", "image/png", new byte[] {1, 2, 3, 4, 5, 6}))
+                        .header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.archivo").exists());
+        mvc.perform(get(ruta).header("Authorization", ti)).andExpect(status().isNotFound());
+
+        mvc.perform(multipart(ruta).file(new MockMultipartFile("archivo", "garantia.pdf", "application/pdf",
+                                "%PDF-1.4 formato".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                        .header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapa").value("CERRADO"))
+                .andExpect(jsonPath("$.tieneFormato").value(true));
+        mvc.perform(get(ruta).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        mvc.perform(multipart(ruta).file(new MockMultipartFile("archivo", "garantia.pdf", "application/pdf", "%PDF-1.4".getBytes()))
+                .header("Authorization", usuarioCon("inventario.equipos.ver-detalle"))).andExpect(status().isForbidden());
     }
 
     @Test

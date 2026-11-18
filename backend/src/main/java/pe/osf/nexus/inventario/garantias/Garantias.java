@@ -52,6 +52,7 @@ public class Garantias {
     private final EstadoDelEquipo estados;
     private final EquipoService equipos;
     private final Asignaciones asignaciones;
+    private final pe.osf.nexus.comun.ArchivosPrivados archivosPrivados;
 
     // ── Datos ───────────────────────────────────────────────────────────────────
 
@@ -71,11 +72,65 @@ public class Garantias {
 
     public record Caso(long id, String etiqueta, String equipo, String persona, String proveedor, String contacto, String numeroCaso,
                        String falla, LocalDate fechaReporte, LocalDate fechaEnvio, LocalDate fechaDevolucion, String etapa, String resultado,
-                       String detalleResultado, String equipoReemplazo, long diasFuera, boolean demorado, String abiertoPor, String cerradoPor) {
+                       String detalleResultado, String equipoReemplazo, long diasFuera, boolean demorado, String abiertoPor, String cerradoPor,
+                       boolean tieneFormato) {
     }
 
     /** Tras cerrar: si hubo reemplazo, el equipo nuevo y a quién asignarlo (la persona que tenía el anterior) */
     public record Cierre(Caso caso, String equipoNuevo, Long personaId, String personaBusqueda) {
+    }
+
+    // ── Formato de garantía ─────────────────────────────────────────────────────
+
+    private static final long MAXIMO_BYTES_FORMATO = 10L * 1024 * 1024;
+
+    /**
+     * El formato de garantía del proveedor, en PDF: se sube al cerrar el caso o después (aunque ya esté cerrado), y se
+     * puede cambiar si se subió otro archivo. El anterior no se borra.
+     */
+    @Transactional
+    public Caso subirFormato(long id, org.springframework.web.multipart.MultipartFile archivo) {
+        caso(id);
+        if (archivo == null || archivo.isEmpty()) {
+            throw new ErrorDeValidacion("archivo", "Elige el PDF del formato de garantía.");
+        }
+        if (archivo.getSize() > MAXIMO_BYTES_FORMATO) {
+            throw new ErrorDeValidacion("archivo", "El PDF no debe pesar más de 10 MB.");
+        }
+        byte[] contenido;
+        try {
+            contenido = archivo.getBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (contenido.length < 5 || !"%PDF-".equals(new String(contenido, 0, 5, java.nio.charset.StandardCharsets.US_ASCII))) {
+            throw new ErrorDeValidacion("archivo", "El archivo debe ser un PDF.");
+        }
+
+        String ruta = "garantias/%d_%s.pdf".formatted(id, LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        bd.update("""
+                UPDATE garantias SET url_formato = ?, formato_subido_por = ?, formato_subido_en = date_trunc('second', now()),
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, ruta, UsuarioActual.id(), id);
+        archivosPrivados.guardar(ruta, contenido);
+
+        return caso(id);
+    }
+
+    /** El PDF del formato, con el nombre para descargarlo */
+    public record Formato(java.nio.file.Path archivo, String nombre) {
+    }
+
+    public Formato formato(long id) {
+        Caso caso = caso(id);
+        String ruta = Filas.primeraONula(bd.queryForList("SELECT url_formato FROM garantias WHERE id = ?", String.class, id));
+        java.nio.file.Path archivo = ruta == null ? null : archivosPrivados.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("El caso no tiene formato de garantía.");
+        }
+
+        return new Formato(archivo, "garantia-" + caso.etiqueta() + (caso.numeroCaso() == null ? "" : "-" + caso.numeroCaso()) + ".pdf");
     }
 
     // ── Consultas ───────────────────────────────────────────────────────────────
@@ -299,7 +354,7 @@ public class Garantias {
         return new Caso(r.getLong("id"), r.getString("etiqueta"), r.getString("equipo"), r.getString("persona"), r.getString("proveedor"),
                 r.getString("contacto"), r.getString("numero_caso"), r.getString("falla"), reporte, envio, devolucion, etapa, r.getString("resultado"),
                 r.getString("detalle_resultado"), r.getString("reemplazo"), dias, !"CERRADO".equals(etapa) && dias > DIAS_DEMORA,
-                r.getString("abierto"), r.getString("cerrado"));
+                r.getString("abierto"), r.getString("cerrado"), r.getString("url_formato") != null);
     }
 
     private static LocalDate fecha(Date fecha) {

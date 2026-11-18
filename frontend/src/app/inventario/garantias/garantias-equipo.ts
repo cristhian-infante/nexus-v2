@@ -6,9 +6,11 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCircleAlert,
   lucideCircleCheck,
+  lucideFileText,
   lucidePackageCheck,
   lucideShieldCheck,
   lucideTruck,
+  lucideUpload,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -17,6 +19,8 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
+import { VisorDocumento } from '../../compartido/visor-documento';
 import {
   CasoGarantia,
   CierreGarantia,
@@ -45,12 +49,15 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
     HlmInputImports,
     HlmLabelImports,
     HlmTooltipImports,
+    VisorDocumento,
   ],
   providers: [
     provideIcons({
       lucideCircleAlert,
       lucideCircleCheck,
+      lucideFileText,
       lucidePackageCheck,
+      lucideUpload,
       lucideShieldCheck,
       lucideTruck,
     }),
@@ -78,7 +85,15 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                 <span class="text-xs text-muted-foreground">
                   reportado el {{ c.fechaReporte | date: 'd MMM yyyy' }} · {{ c.diasFuera }}
                   {{ c.diasFuera === 1 ? 'día' : 'días' }}
-                  {{ c.etapa === 'ENVIADO' ? 'con el proveedor' : c.etapa === 'REPORTADO' ? 'esperando al proveedor' : c.fechaEnvio ? 'fuera' : 'hasta que lo atendieron' }}
+                  {{
+                    c.etapa === 'ENVIADO'
+                      ? 'con el proveedor'
+                      : c.etapa === 'REPORTADO'
+                        ? 'esperando al proveedor'
+                        : c.fechaEnvio
+                          ? 'fuera'
+                          : 'hasta que lo atendieron'
+                  }}
                 </span>
               </div>
               @if (c.etapa !== 'CERRADO') {
@@ -96,7 +111,11 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                         : 'bg-muted text-muted-foreground'
                     "
                   >
-                    {{ c.etapa === 'ENVIADO' ? 'Se lo llevó el proveedor · ' + (c.fechaEnvio | date: 'd MMM') : 'En uso hasta que lo atiendan' }}
+                    {{
+                      c.etapa === 'ENVIADO'
+                        ? 'Se lo llevó el proveedor · ' + (c.fechaEnvio | date: 'd MMM')
+                        : 'En uso hasta que lo atiendan'
+                    }}
                   </li>
                   <li class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Atendido</li>
                 </ol>
@@ -140,6 +159,51 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                   </div>
                 }
               </dl>
+              <!-- El formato de garantía del proveedor: se sube al cerrar o después, aunque el caso ya esté cerrado -->
+              @if (c.tieneFormato || puedeGestionar()) {
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  @if (c.tieneFormato) {
+                    <button
+                      hlmBtn
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      (click)="verFormato(c)"
+                    >
+                      <ng-icon name="lucideFileText" />Ver formato de garantía
+                    </button>
+                  } @else if (c.etapa === 'CERRADO') {
+                    <span class="text-xs font-medium text-amber-700 dark:text-amber-400"
+                      >Falta el formato de garantía</span
+                    >
+                  }
+                  @if (puedeGestionar()) {
+                    <button
+                      hlmBtn
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      [disabled]="subiendoFormato() === c.id"
+                      (click)="selectorFormato.click()"
+                    >
+                      <ng-icon name="lucideUpload" />{{
+                        subiendoFormato() === c.id
+                          ? 'Subiendo...'
+                          : c.tieneFormato
+                            ? 'Cambiar formato'
+                            : 'Subir formato (PDF)'
+                      }}
+                    </button>
+                    <input
+                      #selectorFormato
+                      type="file"
+                      accept="application/pdf"
+                      class="hidden"
+                      (change)="elegirFormato(c, $event)"
+                    />
+                  }
+                </div>
+              }
               @if (c.etapa !== 'CERRADO' && puedeGestionar()) {
                 <div class="mt-3 flex flex-wrap gap-2">
                   @if (c.etapa === 'REPORTADO') {
@@ -163,7 +227,11 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                     "
                     (click)="abrirDialogo('cerrar', c)"
                   >
-                    <ng-icon name="lucidePackageCheck" />{{ c.etapa === 'REPORTADO' ? 'Su técnico lo atendió aquí' : 'El proveedor lo devolvió' }}
+                    <ng-icon name="lucidePackageCheck" />{{
+                      c.etapa === 'REPORTADO'
+                        ? 'Su técnico lo atendió aquí'
+                        : 'El proveedor lo devolvió'
+                    }}
                   </button>
                 </div>
                 <p class="mt-2 text-xs text-muted-foreground">
@@ -191,8 +259,8 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
               <hlm-dialog-header>
                 <h3 hlmDialogTitle>Enviar a garantía</h3>
                 <p hlmDialogDescription>
-                  El usuario sigue usando el equipo hasta que el técnico del proveedor lo atienda. Si el
-                  proveedor se lo lleva, lo indicas después y recién pasa a "En reparación".
+                  El usuario sigue usando el equipo hasta que el técnico del proveedor lo atienda.
+                  Si el proveedor se lo lleva, lo indicas después y recién pasa a "En reparación".
                 </p>
               </hlm-dialog-header>
               @if (propuesta(); as p) {
@@ -307,8 +375,8 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
               <hlm-dialog-header>
                 <h3 hlmDialogTitle>El proveedor se llevó el equipo</h3>
                 <p hlmDialogDescription>
-                  Pasa a "En reparación" (sigue asignado a su persona) y desde esta fecha se cuentan los días
-                  que está fuera.
+                  Pasa a "En reparación" (sigue asignado a su persona) y desde esta fecha se cuentan
+                  los días que está fuera.
                 </p>
               </hlm-dialog-header>
               <div class="grid gap-4 sm:grid-cols-2">
@@ -352,7 +420,13 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
           @case ('cerrar') {
             <form class="space-y-4" (ngSubmit)="cerrar()">
               <hlm-dialog-header>
-                <h3 hlmDialogTitle>{{ casoActual()?.etapa === 'REPORTADO' ? 'El técnico del proveedor lo atendió' : 'El proveedor devolvió el equipo' }}</h3>
+                <h3 hlmDialogTitle>
+                  {{
+                    casoActual()?.etapa === 'REPORTADO'
+                      ? 'El técnico del proveedor lo atendió'
+                      : 'El proveedor devolvió el equipo'
+                  }}
+                </h3>
                 <p hlmDialogDescription>¿Qué hizo el proveedor con el equipo?</p>
               </hlm-dialog-header>
               <div class="grid gap-2">
@@ -430,6 +504,20 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                   [(ngModel)]="detalle"
                 ></textarea>
               </div>
+              <div class="space-y-1.5">
+                <label hlmLabel for="g-formato">Formato de garantía (PDF, opcional)</label>
+                <input
+                  hlmInput
+                  id="g-formato"
+                  type="file"
+                  accept="application/pdf"
+                  class="w-full py-1.5"
+                  (change)="formatoAlCerrar.set($any($event.target).files?.[0] ?? null)"
+                />
+                <p class="text-xs text-muted-foreground">
+                  El que entrega el proveedor. Si aún no lo tienes, lo subes después desde el caso.
+                </p>
+              </div>
               <hlm-dialog-footer>
                 <button hlmBtn type="button" variant="outline" (click)="dialogo.set(null)">
                   Cancelar
@@ -443,6 +531,12 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
         }
       </hlm-dialog-content>
     </hlm-dialog>
+
+    <nx-visor-documento
+      [url]="formatoAbierto()?.url ?? null"
+      [titulo]="formatoAbierto()?.titulo ?? null"
+      (cerrar)="formatoAbierto.set(null)"
+    />
   `,
 })
 export class GarantiasEquipo implements OnInit {
@@ -477,6 +571,12 @@ export class GarantiasEquipo implements OnInit {
   readonly resultado = signal<string | null>(null);
   readonly serieNueva = signal('');
   readonly detalle = signal('');
+  /** El PDF del formato elegido al cerrar: se sube apenas se cierra el caso */
+  readonly formatoAlCerrar = signal<File | null>(null);
+  /** El caso cuyo formato se está subiendo */
+  readonly subiendoFormato = signal<number | null>(null);
+  readonly formatoAbierto = signal<{ url: string; titulo: string } | null>(null);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   constructor() {
     effect(() => {
@@ -546,6 +646,7 @@ export class GarantiasEquipo implements OnInit {
     this.resultado.set(null);
     this.serieNueva.set('');
     this.detalle.set('');
+    this.formatoAlCerrar.set(null);
     this.dialogo.set(dialogo);
   }
 
@@ -575,6 +676,44 @@ export class GarantiasEquipo implements OnInit {
     });
   }
 
+  verFormato(caso: CasoGarantia): void {
+    this.formatoAbierto.set({
+      url: `${this.apiUrl}/api/inventario/garantias/${caso.id}/formato`,
+      titulo: `Formato de garantía · ${caso.proveedor}${caso.numeroCaso ? ' · caso ' + caso.numeroCaso : ''}`,
+    });
+  }
+
+  async elegirFormato(caso: CasoGarantia, evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!archivo) {
+      return;
+    }
+    this.subiendoFormato.set(caso.id);
+    try {
+      await this.subirFormato(caso.id, archivo);
+      avisos.exito('Formato de garantía guardado.');
+      await this.cargar();
+    } catch (error) {
+      avisos.error(this.errorDeArchivo(error));
+    } finally {
+      this.subiendoFormato.set(null);
+    }
+  }
+
+  private subirFormato(casoId: number, archivo: File): Promise<CasoGarantia> {
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    return this.http.post<CasoGarantia>(`/api/inventario/garantias/${casoId}/formato`, datos);
+  }
+
+  /** El motivo exacto (no es PDF, pesa mucho) viene en el campo "archivo" */
+  private errorDeArchivo(error: unknown): ErrorApi {
+    const api = ErrorApi.desde(error);
+    return api.errores['archivo'] ? new ErrorApi(api.estado, api.errores['archivo']) : api;
+  }
+
   async cerrar(): Promise<void> {
     await this.guardar(async () => {
       const cierre = await this.http.post<CierreGarantia>(
@@ -586,6 +725,13 @@ export class GarantiasEquipo implements OnInit {
           numeroSerieNuevo: this.resultado() === 'REEMPLAZADO' ? this.serieNueva() : null,
         },
       );
+      // El caso ya quedó cerrado: si el PDF no sube, se avisa y se sube después desde el caso
+      const formato = this.formatoAlCerrar();
+      if (formato) {
+        await this.subirFormato(cierre.caso.id, formato).catch((error) =>
+          avisos.error(this.errorDeArchivo(error)),
+        );
+      }
       if (cierre.equipoNuevo && cierre.personaId) {
         avisos.exito(
           `Se registró ${cierre.equipoNuevo}. Asígnaselo a la misma persona para generar su acta.`,

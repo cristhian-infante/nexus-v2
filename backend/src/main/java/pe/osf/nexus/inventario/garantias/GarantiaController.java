@@ -62,6 +62,27 @@ public class GarantiaController {
         return garantias.enviar(id, datos == null ? new DatosEnvio(null, null) : datos);
     }
 
+    /** El formato de garantía del proveedor (PDF): al cerrar o después, aunque el caso ya esté cerrado */
+    @PostMapping(path = "/garantias/{id}/formato", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Caso subirFormato(@PathVariable long id,
+                             @org.springframework.web.bind.annotation.RequestPart(required = false) org.springframework.web.multipart.MultipartFile archivo) {
+        return garantias.subirFormato(id, archivo);
+    }
+
+    @GetMapping("/garantias/{id}/formato")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> formato(@PathVariable long id) {
+        var formato = garantias.formato(id);
+
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.inline()
+                        .filename(formato.nombre(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(new org.springframework.core.io.FileSystemResource(formato.archivo()));
+    }
+
     @PostMapping("/garantias/{id}/cerrar")
     @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
     public Cierre cerrar(@PathVariable long id, @RequestBody DatosCierre datos) {
