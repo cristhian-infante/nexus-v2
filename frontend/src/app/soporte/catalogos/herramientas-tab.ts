@@ -1,7 +1,7 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -10,7 +10,9 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
-import { ApiService } from '../../nucleo/api.service';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { API_CATALOGOS, Herramienta, ejecutarAccion } from './catalogos-soporte.modelo';
 
 /**
@@ -20,7 +22,7 @@ import { API_CATALOGOS, Herramienta, ejecutarAccion } from './catalogos-soporte.
 @Component({
   selector: 'nx-herramientas-remotas',
   imports: [NgIcon, FormsModule, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
-  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
+  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
@@ -43,7 +45,16 @@ import { API_CATALOGOS, Herramienta, ejecutarAccion } from './catalogos-soporte.
         <tbody hlmTBody>
           @for (h of herramientas(); track h.id) {
             <tr hlmTr [class.opacity-60]="!h.estado">
-              <td hlmTd class="font-medium">{{ h.nombre }}</td>
+              <td hlmTd class="font-medium">
+                <span class="flex items-center gap-2">
+                  @if (h.icono) {
+                    <img [src]="urlIcono(h.icono)" alt="" class="size-6 shrink-0 rounded border bg-white object-contain" loading="lazy" />
+                  } @else {
+                    <span class="grid size-6 shrink-0 place-items-center rounded border bg-muted text-muted-foreground" title="Sin ícono"><ng-icon name="lucideImage" size="12" /></span>
+                  }
+                  {{ h.nombre }}
+                </span>
+              </td>
               <td hlmTd class="text-center text-xs tabular-nums">{{ h.orden }}</td>
               <td hlmTd class="text-center text-xs tabular-nums" [class.text-muted-foreground]="!h.equiposCount" title="Equipos que tienen guardado su ID">{{ h.equiposCount }}</td>
               <td hlmTd>
@@ -99,6 +110,29 @@ import { API_CATALOGOS, Herramienta, ejecutarAccion } from './catalogos-soporte.
           @if (errores()['estado']) {
             <p class="text-sm text-destructive">{{ errores()['estado'] }}</p>
           }
+          <!-- Ícono: al editar se guarda al momento; al crear se elige ahora y se sube al guardar el programa -->
+          <div class="space-y-1.5 border-t pt-4">
+            <span hlmLabel>Ícono</span>
+            <div class="flex items-center gap-4">
+              @if (iconoVisible(); as url) {
+                <img [src]="url" alt="Ícono del programa" class="size-14 rounded-lg border bg-white object-contain" />
+              } @else {
+                <span class="grid size-14 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="22" /></span>
+              }
+              <div class="flex flex-col gap-2">
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoIcono() || guardando()" (click)="selectorIcono.click()">
+                  <ng-icon name="lucideImagePlus" />{{ subiendoIcono() ? 'Subiendo...' : iconoVisible() ? 'Cambiar ícono' : herramientaEditada() ? 'Subir ícono' : 'Elegir ícono' }}
+                </button>
+                <input #selectorIcono type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="elegirIcono($event)" />
+                @if (iconoVisible()) {
+                  <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoIcono()" (click)="quitarIcono()">
+                    <ng-icon name="lucideTrash2" />Quitar ícono
+                  </button>
+                }
+                <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 2 MB. {{ herramientaEditada() ? 'Se guarda al momento.' : 'Se guarda con el programa.' }}</p>
+              </div>
+            </div>
+          </div>
           <hlm-dialog-footer>
             <button hlmBtn type="button" variant="outline" (click)="editando.set(null)">Cancelar</button>
             <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
@@ -111,6 +145,7 @@ import { API_CATALOGOS, Herramienta, ejecutarAccion } from './catalogos-soporte.
 export class HerramientasTab {
   private readonly http = inject(ApiService);
   private readonly confirmacion = inject(ConfirmacionService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   readonly herramientas = input.required<Herramienta[]>();
   readonly cambio = output<void>();
@@ -121,9 +156,31 @@ export class HerramientasTab {
   readonly nombre = signal('');
   readonly orden = signal(0);
   readonly estado = signal(true);
+  /** El programa que se edita, con su ícono al día (el ícono se sube o se quita al momento, no al guardar) */
+  readonly herramientaEditada = signal<Herramienta | null>(null);
+  readonly subiendoIcono = signal(false);
+  /** El ícono elegido al crear el programa: se sube apenas se guarda */
+  readonly iconoPendiente = signal<File | null>(null);
+  readonly vistaPrevia = signal<string | null>(null);
+
+  /** Lo que se ve en el diálogo: el ícono guardado (al editar) o el elegido (al crear) */
+  iconoVisible(): string | null {
+    const editada = this.herramientaEditada();
+    if (editada) {
+      return editada.icono ? this.urlIcono(editada.icono) : null;
+    }
+
+    return this.vistaPrevia();
+  }
+
+  urlIcono(ruta: string): string {
+    return `${this.apiUrl}${ruta}`;
+  }
 
   abrir(herramienta: Herramienta | null): void {
     this.errores.set({});
+    this.herramientaEditada.set(herramienta);
+    this.elegirIconoPendiente(null);
     this.nombre.set(herramienta?.nombre ?? '');
     this.orden.set(herramienta?.orden ?? Math.max(0, ...this.herramientas().filter((h) => h.orden < 99).map((h) => h.orden)) + 1);
     this.estado.set(herramienta?.estado ?? true);
@@ -138,19 +195,100 @@ export class HerramientasTab {
 
     const datos = { nombre: this.nombre(), orden: this.orden(), estado: this.estado() };
     this.guardando.set(true);
-    const ok = await ejecutarAccion(
-      () =>
-        editando === 'nuevo'
-          ? this.http.post<{ message: string }>(`${API_CATALOGOS}/herramientas-remotas`, datos)
-          : this.http.put<{ message: string }>(`${API_CATALOGOS}/herramientas-remotas/${editando.id}`, datos),
-      this.errores,
-    );
+    const ok = await ejecutarAccion(async () => {
+      if (editando !== 'nuevo') {
+        return this.http.put<{ message: string }>(`${API_CATALOGOS}/herramientas-remotas/${editando.id}`, datos);
+      }
+      const creado = await this.http.post<{ id: number; message: string }>(`${API_CATALOGOS}/herramientas-remotas`, datos);
+      const icono = this.iconoPendiente();
+      if (icono) {
+        await this.subirIconoCreado(creado.id, icono);
+      }
+
+      return creado;
+    }, this.errores);
     this.guardando.set(false);
 
     if (ok) {
       this.editando.set(null);
+      this.elegirIconoPendiente(null);
       this.cambio.emit();
     }
+  }
+
+  /** Al crear: el ícono se guarda con el programa */
+  elegirIconoPendiente(archivo: File | null): void {
+    const anterior = this.vistaPrevia();
+    if (anterior) {
+      URL.revokeObjectURL(anterior);
+    }
+    this.iconoPendiente.set(archivo);
+    this.vistaPrevia.set(archivo ? URL.createObjectURL(archivo) : null);
+  }
+
+  async elegirIcono(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    const editada = this.herramientaEditada();
+    if (archivo && !editada) {
+      this.elegirIconoPendiente(archivo);
+    } else if (archivo && editada) {
+      await this.cambiarIcono(async () => {
+        const icono = await this.subirIcono(editada.id, archivo);
+        this.herramientaEditada.set({ ...editada, icono });
+      });
+    }
+  }
+
+  async quitarIcono(): Promise<void> {
+    const editada = this.herramientaEditada();
+    if (!editada) {
+      this.elegirIconoPendiente(null);
+      return;
+    }
+    await this.cambiarIcono(async () => {
+      await this.http.delete<{ message: string }>(`${API_CATALOGOS}/herramientas-remotas/${editada.id}/icono`);
+      this.herramientaEditada.set({ ...editada, icono: null });
+    });
+  }
+
+  private async subirIcono(id: number, archivo: File): Promise<string> {
+    const envio = new FormData();
+    envio.append('icono', archivo);
+
+    return (await this.http.post<{ icono: string }>(`${API_CATALOGOS}/herramientas-remotas/${id}/icono`, envio)).icono;
+  }
+
+  /**
+   * El programa ya quedó creado: si el ícono falla (formato, tamaño) se avisa, pero no se deshace la creación; se puede
+   * subir otro al editarlo.
+   */
+  private async subirIconoCreado(id: number, archivo: File): Promise<void> {
+    try {
+      await this.subirIcono(id, archivo);
+    } catch (error) {
+      this.avisarErrorIcono(error);
+    }
+  }
+
+  /** Sin aviso de éxito: el ícono se ve cambiar en la misma ventana; los errores sí */
+  private async cambiarIcono(pedido: () => Promise<void>): Promise<void> {
+    this.subiendoIcono.set(true);
+    try {
+      await pedido();
+      this.cambio.emit();
+    } catch (error) {
+      this.avisarErrorIcono(error);
+    } finally {
+      this.subiendoIcono.set(false);
+    }
+  }
+
+  /** El motivo exacto (formato, tamaño) viene en el campo "icono" */
+  private avisarErrorIcono(error: unknown): void {
+    const errorApi = ErrorApi.desde(error);
+    avisos.error(errorApi.errores['icono'] ? new ErrorApi(errorApi.estado, errorApi.errores['icono']) : errorApi);
   }
 
   async cambiarEstado(herramienta: Herramienta): Promise<void> {

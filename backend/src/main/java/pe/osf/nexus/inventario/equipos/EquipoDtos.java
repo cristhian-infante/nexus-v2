@@ -74,10 +74,15 @@ public final class EquipoDtos {
     public record TipoOpcion(Long id, String nombre, String categoria) {
     }
 
-    /** Opciones de los formularios y filtros. */
+    /**
+     * Opciones de los formularios y filtros.
+     *
+     * @param iconosHerramientas clave del programa de acceso remoto → dirección de su ícono (solo los que tienen)
+     */
     public record Opciones(List<TipoOpcion> tiposActivo, List<FabricanteConTipos> fabricantes, List<ModeloOpcion> modelos,
                            List<Referencia> empresas, List<Referencia> sedes, List<Referencia> sistemasOperativos,
-                           List<AplicacionOpcion> aplicaciones, List<String> estados, Map<String, String> herramientasRemotas) {
+                           List<AplicacionOpcion> aplicaciones, List<String> estados, Map<String, String> herramientasRemotas,
+                           Map<String, String> iconosHerramientas) {
     }
 
     public record FabricanteConTipos(Long id, String nombre, List<Long> tipoActivoIds) {

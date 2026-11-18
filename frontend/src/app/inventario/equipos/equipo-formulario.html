@@ -211,7 +211,10 @@
     <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideScreenShare" class="text-muted-foreground" />Acceso remoto y VPN</h2>
     <div class="flex flex-wrap gap-2">
       @for (herramienta of herramientas(); track herramienta[0]) {
-        <button type="button" class="rounded-full border px-3 py-1 text-sm" [class.bg-primary]="herramienta[0] in accesos()" [class.text-primary-foreground]="herramienta[0] in accesos()" (click)="alternarHerramienta(herramienta[0])">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm" [class.bg-primary]="herramienta[0] in accesos()" [class.text-primary-foreground]="herramienta[0] in accesos()" (click)="alternarHerramienta(herramienta[0])">
+          @if (iconoHerramienta(herramienta[0]); as icono) {
+            <img [src]="icono" alt="" class="size-4 shrink-0 rounded-sm bg-white object-contain" />
+          }
           {{ herramienta[1] }}
         </button>
       }
@@ -220,7 +223,12 @@
       @for (herramienta of herramientas(); track herramienta[0]; let i = $index) {
         @if (herramienta[0] in accesos()) {
           <div class="space-y-1.5">
-            <label hlmLabel>Código de {{ herramienta[1] }}</label>
+            <label hlmLabel class="flex items-center gap-1.5">
+              @if (iconoHerramienta(herramienta[0]); as icono) {
+                <img [src]="icono" alt="" class="size-4 shrink-0 rounded-sm object-contain" />
+              }
+              Código de {{ herramienta[1] }}
+            </label>
             <input hlmInput class="w-full font-mono" [value]="accesos()[herramienta[0]]" (input)="escribirCodigo(herramienta[0], $any($event.target).value)" />
           </div>
         }

@@ -25,6 +25,8 @@ export interface MovimientoAuditoria {
   /** Pantalla del registro, si tiene y todavía existe */
   enlace: string | null;
   cambios: CambioAuditado[];
+  /** Qué se hizo, en una frase ("Ubicación: Oficina General (PIURA)", "Cargó imagen") */
+  descripcion: string | null;
 }
 
 export interface OpcionesAuditoria {

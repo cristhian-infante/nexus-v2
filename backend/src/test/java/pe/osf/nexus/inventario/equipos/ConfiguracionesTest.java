@@ -11,37 +11,64 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
+/** Las configuraciones de la ficha son el checklist del acta de entrega: lo último entre el acta y lo que marcó TI. */
 class ConfiguracionesTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/equipos/OSFLAP0001/configuraciones";
 
+    long equipo;
+
     @BeforeEach
     void datos() {
-        bd.update("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0001')");
+        equipo = bd.queryForObject("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0001') RETURNING id", Long.class);
     }
 
     @Test
-    void sinChecklistTodoEstaEnNoYAlGuardarRegistraQuienVerifico() throws Exception {
+    void sinChecklistSalenLosItemsDelActaSinMarcarYAlGuardarRegistraQuienVerifico() throws Exception {
         String ti = usuarioCon("inventario.equipos.ver-detalle", "inventario.equipos.editar");
 
+        // Sin tipo, es de cómputo: los 17 ítems de la hoja del acta
         mvc.perform(get(API).header("Authorization", ti))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.checklist.bloqueoUsb").value(false))
+                .andExpect(jsonPath("$.items.length()").value(17))
+                .andExpect(jsonPath("$.items[0].clave").value("usuario_admin"))
+                .andExpect(jsonPath("$.items[0].texto").value("Creación de usuario Administrador"))
+                .andExpect(jsonPath("$.items[0].marcado").value(false))
                 .andExpect(jsonPath("$.fechaVerificacion").doesNotExist());
 
-        String json = """
-                {"bloqueoUsb":true,"controlesBasc":false,"onedrive":true,"siga":false,"discoX":false,"bartender":true}
-                """;
-        mvc.perform(put(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json))
+        mvc.perform(put(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vpn\":true,\"bloqueo_usb\":true,\"no_existe\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.checklist.onedrive").value(true))
+                .andExpect(jsonPath("$.items[2].clave").value("vpn"))
+                .andExpect(jsonPath("$.items[2].marcado").value(true))
                 .andExpect(jsonPath("$.verificadoPor").value("Usuario de prueba 1"))
-                .andExpect(jsonPath("$.fechaVerificacion").exists());
+                .andExpect(jsonPath("$.acta").doesNotExist());
+        assertThat(bd.queryForObject("SELECT items::text FROM checklist_seguridad", String.class)).doesNotContain("no_existe");
+        assertThat(bd.queryForObject("SELECT bloqueo_usb FROM checklist_seguridad", Boolean.class)).isTrue();
+    }
 
-        // El segundo guardado actualiza la misma fila
-        mvc.perform(put(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json.replace("\"siga\":false", "\"siga\":true")))
-                .andExpect(jsonPath("$.checklist.siga").value(true));
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM checklist_seguridad", Integer.class)).isEqualTo(1);
+    @Test
+    void elChecklistDelActaDeEntregaMasNuevaSaleEnLaFicha() throws Exception {
+        String ti = usuarioCon("inventario.equipos.ver-detalle", "inventario.equipos.editar");
+        // TI marcó en la ficha hace un año; luego se entregó con un acta que marca otras cosas
+        bd.update("""
+                INSERT INTO checklist_seguridad (equipo_id, items, fecha_verificacion) VALUES (?, '{"vpn": true, "office": true}', now() - interval '1 year')
+                """, equipo);
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);
+        long asignacion = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA') RETURNING id
+                """, Long.class, equipo, persona);
+        bd.update("""
+                INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, checklist_configuracion, created_at)
+                VALUES (?, 'ENTREGA', 'ACT-0001', '{"vpn": false, "windows": true}', now())
+                """, asignacion);
+
+        mvc.perform(get(API).header("Authorization", ti))
+                .andExpect(jsonPath("$.acta").value("ACT-0001"))
+                .andExpect(jsonPath("$.items[?(@.clave == 'vpn')].marcado").value(false))
+                .andExpect(jsonPath("$.items[?(@.clave == 'windows')].marcado").value(true))
+                // Lo que el acta no dice se queda como lo marcó TI
+                .andExpect(jsonPath("$.items[?(@.clave == 'office')].marcado").value(true));
     }
 
     @Test

@@ -118,7 +118,8 @@ public class TicketConsultas {
     }
 
     public record Formulario(List<Categoria> categorias, List<Opcion> modulosSiga, List<Opcion> aplicaciones, List<Opcion> sedes, Long sedeUsuario,
-                             List<EquipoElegible> misEquipos, Limites limitesAdjuntos, Map<String, String> herramientasRemotas) {
+                             List<EquipoElegible> misEquipos, Limites limitesAdjuntos, Map<String, String> herramientasRemotas,
+                             Map<String, String> iconosHerramientas) {
     }
 
     /** Lo necesario para entregar un adjunto. */
@@ -443,7 +444,8 @@ public class TicketConsultas {
                 bd.query("SELECT id, nombre, descripcion FROM aplicaciones_internas WHERE estado ORDER BY orden, nombre",
                         (r, n) -> new Opcion(r.getLong(1), r.getString(2), r.getString(3))),
                 bd.query("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
-                sedeUsuario, misEquipos, AdjuntosTickets.limites(), herramientasRemotas.activas());
+                sedeUsuario, misEquipos, AdjuntosTickets.limites(), herramientasRemotas.activas(),
+                herramientasRemotas.iconos());
     }
 
     /** Equipos por etiqueta, serie o modelo (mínimo 2 caracteres, 15 resultados), para vincular desde la gestión. */

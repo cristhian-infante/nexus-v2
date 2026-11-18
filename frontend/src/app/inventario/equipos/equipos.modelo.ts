@@ -220,6 +220,8 @@ export interface OpcionesEquipo {
   aplicaciones: { id: number; nombre: string; esAntivirus: boolean }[];
   estados: EstadoEquipo[];
   herramientasRemotas: Record<string, string>;
+  /** Ícono de cada programa de acceso remoto que tiene uno: valor guardado → dirección (/api/...?v=...) */
+  iconosHerramientas: Record<string, string>;
 }
 
 /**

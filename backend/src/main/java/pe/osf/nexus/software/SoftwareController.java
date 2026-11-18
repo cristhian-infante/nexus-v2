@@ -1,8 +1,15 @@
 package pe.osf.nexus.software;
 
+import java.time.Duration;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,8 +20,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.software.CatalogoSoftware.Datos;
 import pe.osf.nexus.software.CatalogoSoftware.Fila;
@@ -63,6 +73,36 @@ public class SoftwareController {
     @PreAuthorize("hasAuthority('inventario.' + #slug + '.eliminar')")
     public void eliminar(@PathVariable String slug, @PathVariable long id) {
         catalogo.enviarAPapelera(TipoSoftware.desdeSlug(slug), id);
+    }
+
+    /** Imagen (logo) de la aplicación (multipart "imagen"); los sistemas operativos no llevan imagen (404) */
+    @PostMapping(value = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.' + #slug + '.editar')")
+    public Fila subirImagen(@PathVariable String slug, @PathVariable long id, @RequestPart(required = false) MultipartFile imagen) {
+        return catalogo.subirImagen(TipoSoftware.desdeSlug(slug), id, imagen);
+    }
+
+    @DeleteMapping("/{id}/imagen")
+    @PreAuthorize("hasAuthority('inventario.' + #slug + '.editar')")
+    public Fila quitarImagen(@PathVariable String slug, @PathVariable long id) {
+        return catalogo.quitarImagen(TipoSoftware.desdeSlug(slug), id);
+    }
+
+    /** La imagen de la aplicación para cualquiera con sesión (como la foto de los modelos) */
+    @GetMapping("/{id}/imagen")
+    public ResponseEntity<Resource> imagen(@PathVariable String slug, @PathVariable long id) {
+        var archivo = catalogo.imagen(TipoSoftware.desdeSlug(slug), id);
+        if (archivo == null) {
+            throw new NoEncontrado("La aplicación no tiene imagen.");
+        }
+        var tipo = MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(tipo)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(archivo));
     }
 
     @GetMapping("/papelera")

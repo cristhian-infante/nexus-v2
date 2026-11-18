@@ -3,7 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -20,6 +20,7 @@ import { FilaPapelera } from '../inventario/catalogos/pantalla-catalogo';
 import { PapeleraCatalogo } from '../inventario/catalogos/papelera-catalogo';
 import { ApiService, ErrorApi, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
+import { CONFIGURACION } from '../nucleo/configuracion';
 import { SesionService } from '../nucleo/sesion.service';
 import {
   ARQUITECTURAS,
@@ -98,7 +99,7 @@ const VACIO: DatosSoftware = {
     NgIcon,
     HlmDropdownMenuImports,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
+  providers: [provideIcons({ lucideEllipsis, lucideImage, lucideImagePlus, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './catalogo-software.html',
 })
 export class CatalogoSoftware implements OnInit {
@@ -106,6 +107,7 @@ export class CatalogoSoftware implements OnInit {
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   readonly slug: SlugSoftware = (this.ruta.snapshot.data['slug'] ?? this.ruta.snapshot.paramMap.get('slug')) === 'aplicaciones' ? 'aplicaciones' : 'sistemas-operativos';
   readonly tipo = TIPOS_SOFTWARE[this.slug];
@@ -132,7 +134,13 @@ export class CatalogoSoftware implements OnInit {
   readonly datos = signal<DatosSoftware>({ ...VACIO });
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
-  readonly titulo = computed(() => (this.editando() === 'nuevo' ? `Nuevo ${this.tipo.singular}` : `Editar ${this.tipo.singular}`));
+  readonly titulo = computed(() => (this.editando() === 'nuevo' ? `${this.tipo.nuevo} ${this.tipo.singular}` : `Editar ${this.tipo.singular}`));
+  /** La aplicación que se edita, con su imagen al día (la imagen se sube o se quita al momento, no al guardar) */
+  readonly filaEditada = signal<FilaSoftware | null>(null);
+  readonly subiendoImagen = signal(false);
+  /** La imagen elegida al registrar la aplicación: se sube apenas se guarda */
+  readonly imagenPendiente = signal<File | null>(null);
+  readonly vistaPrevia = signal<string | null>(null);
   readonly nombreMostrar = computed(() => `${this.datos().nombre} ${this.datos().version}`.replace(/\s+/g, ' ').trim());
 
   ngOnInit(): void {
@@ -159,6 +167,8 @@ export class CatalogoSoftware implements OnInit {
 
   abrir(fila: FilaSoftware | null): void {
     this.errores.set({});
+    this.filaEditada.set(fila);
+    this.elegirImagenPendiente(null);
     this.datos.set(
       fila
         ? {
@@ -205,6 +215,10 @@ export class CatalogoSoftware implements OnInit {
         editando === 'nuevo'
           ? await this.http.post<FilaSoftware>(this.api, this.datos())
           : await this.http.put<FilaSoftware>(`${this.api}/${editando.id}`, this.datos());
+      const imagen = this.imagenPendiente();
+      if (editando === 'nuevo' && imagen) {
+        await this.subirImagenCreada(fila, imagen);
+      }
       avisos.exito(editando === 'nuevo' ? `"${fila.nombre}" se registró correctamente.` : `"${fila.nombre}" se actualizó correctamente.`);
       this.cerrar();
       await this.listado.cargar();
@@ -250,6 +264,76 @@ export class CatalogoSoftware implements OnInit {
     if (confirmado) {
       await this.ejecutar(() => this.http.delete(`${this.api}/${fila.id}/definitivo`), `"${fila.nombre}" se eliminó permanentemente.`);
     }
+  }
+
+  /** La imagen de la aplicación (lleva la fecha del último cambio para que el navegador no muestre una vieja) */
+  urlImagen(fila: FilaSoftware): string {
+    return `${this.apiUrl}${this.api}/${fila.id}/imagen?v=${encodeURIComponent(fila.actualizadoEn ?? '')}`;
+  }
+
+  /** Al registrar: la imagen se guarda con la aplicación */
+  elegirImagenPendiente(archivo: File | null): void {
+    const anterior = this.vistaPrevia();
+    if (anterior) {
+      URL.revokeObjectURL(anterior);
+    }
+    this.imagenPendiente.set(archivo);
+    this.vistaPrevia.set(archivo ? URL.createObjectURL(archivo) : null);
+  }
+
+  async subirImagen(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    const fila = this.filaEditada();
+    if (archivo && !fila) {
+      this.elegirImagenPendiente(archivo);
+    } else if (archivo && fila) {
+      await this.cambiarImagen(() => this.http.post<FilaSoftware>(`${this.api}/${fila.id}/imagen`, this.envioImagen(archivo)));
+    }
+  }
+
+  async quitarImagen(): Promise<void> {
+    const fila = this.filaEditada();
+    if (fila) {
+      await this.cambiarImagen(() => this.http.delete<FilaSoftware>(`${this.api}/${fila.id}/imagen`));
+    }
+  }
+
+  private envioImagen(archivo: File): FormData {
+    const envio = new FormData();
+    envio.append('imagen', archivo);
+
+    return envio;
+  }
+
+  /** La aplicación ya quedó registrada: si la imagen falla (formato, tamaño) se avisa, pero se puede subir otra al editarla */
+  private async subirImagenCreada(fila: FilaSoftware, archivo: File): Promise<void> {
+    try {
+      await this.http.post<FilaSoftware>(`${this.api}/${fila.id}/imagen`, this.envioImagen(archivo));
+    } catch (error) {
+      this.avisarErrorImagen(error);
+    }
+    this.elegirImagenPendiente(null);
+  }
+
+  /** Sin aviso de éxito: la imagen se ve cambiar en la misma ventana (el aviso es al guardar); los errores sí */
+  private async cambiarImagen(pedido: () => Promise<FilaSoftware>): Promise<void> {
+    this.subiendoImagen.set(true);
+    try {
+      this.filaEditada.set(await pedido());
+      await this.listado.cargar();
+    } catch (error) {
+      this.avisarErrorImagen(error);
+    } finally {
+      this.subiendoImagen.set(false);
+    }
+  }
+
+  /** El motivo exacto (formato, tamaño) viene en el campo "imagen" */
+  private avisarErrorImagen(error: unknown): void {
+    const errorApi = ErrorApi.desde(error);
+    avisos.error(errorApi.errores['imagen'] ? new ErrorApi(errorApi.estado, errorApi.errores['imagen']) : errorApi);
   }
 
   error(campo: string): string | undefined {

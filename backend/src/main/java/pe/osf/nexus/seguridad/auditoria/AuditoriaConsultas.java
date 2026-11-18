@@ -51,7 +51,7 @@ public class AuditoriaConsultas {
      * @param enlace   ruta de la pantalla del registro, si tiene (y aún existe)
      */
     public record Movimiento(long id, LocalDateTime fecha, String accion, Long usuarioId, String usuario, String tabla, String tablaNombre,
-                             long registroId, String registro, String enlace, List<Cambio> cambios) {
+                             long registroId, String registro, String enlace, List<Cambio> cambios, String descripcion) {
     }
 
     public record Filtros(String tabla, Long usuarioId, LocalDate desde, LocalDate hasta, Long registroId, String busqueda) {
@@ -265,7 +265,8 @@ public class AuditoriaConsultas {
             String usuario = fila.usuarioId() == null ? SISTEMA : fila.usuario() != null ? fila.usuario() : "Usuario #" + fila.usuarioId();
 
             return new Movimiento(fila.id(), fila.fecha(), fila.accion(), fila.usuarioId(), usuario, fila.tabla(),
-                    CamposAuditados.nombreDeTabla(fila.tabla()), fila.registroId(), texto, registro == null ? null : registro.enlace(), cambios);
+                    CamposAuditados.nombreDeTabla(fila.tabla()), fila.registroId(), texto, registro == null ? null : registro.enlace(), cambios,
+                    descripcion(fila.accion(), cambios));
         }).toList();
     }
 
@@ -298,6 +299,42 @@ public class AuditoriaConsultas {
         String nombre = nombres.getOrDefault(catalogo, Map.of()).get(id);
 
         return nombre != null && !nombre.isBlank() ? nombre : "#" + id;
+    }
+
+    /**
+     * Qué se hizo, en una frase: "Ubicación: Oficina General (PIURA)", "Cargó Imagen", "Estado: Disponible → Asignado". Con
+     * varios campos, los dos primeros y cuántos más (el detalle completo se ve al abrir el registro).
+     */
+    static String descripcion(String accion, List<Cambio> cambios) {
+        if (!"EDITO".equals(accion) || cambios.isEmpty()) {
+            return switch (accion) {
+                case "CREO" -> "Registro nuevo";
+                case "ELIMINO" -> "Enviado a la papelera o eliminado";
+                case "RESTAURO" -> "Restaurado de la papelera";
+                default -> null;
+            };
+        }
+        var frases = cambios.stream().filter(cambio -> !cambio.campo().equals("deleted_at")).limit(2).map(AuditoriaConsultas::frase).toList();
+        long restantes = cambios.size() - frases.size();
+
+        return String.join(" · ", frases) + (restantes > 0 ? " · y " + restantes + (restantes == 1 ? " cambio más" : " cambios más") : "");
+    }
+
+    private static String frase(Cambio cambio) {
+        if (cambio.oculto()) {
+            return cambio.etiqueta() + " cambió";
+        }
+        if (cambio.despues() == null) {
+            return "Quitó " + cambio.etiqueta().toLowerCase();
+        }
+        if (cambio.despues().endsWith(" cargado") || cambio.despues().endsWith(" cargada")) {
+            return (cambio.antes() == null ? "Cargó " : "Cambió ") + cambio.etiqueta().toLowerCase();
+        }
+        if (cambio.antes() == null) {
+            return cambio.etiqueta() + ": " + cambio.despues();
+        }
+
+        return cambio.etiqueta() + ": " + cambio.antes() + " → " + cambio.despues();
     }
 
     private static String delResumen(List<Cambio> cambios, long registroId) {

@@ -249,7 +249,12 @@
               <ul class="divide-y rounded-lg border">
                 @for (a of accesos; track a.herramienta) {
                   <li class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                    <span class="text-muted-foreground">{{ nombreHerramienta(a.herramienta) }}</span>
+                    <span class="flex items-center gap-2 text-muted-foreground">
+                      @if (iconoHerramienta(a.herramienta); as icono) {
+                        <img [src]="icono" alt="" class="size-5 shrink-0 rounded-sm object-contain" />
+                      }
+                      {{ nombreHerramienta(a.herramienta) }}
+                    </span>
                     <span class="font-mono font-semibold">{{ a.codigo }}</span>
                   </li>
                 }
@@ -257,7 +262,10 @@
             } @else {
               <div class="space-y-2">
                 @for (a of accesos; track $index; let i = $index) {
-                  <div class="flex gap-2">
+                  <div class="flex items-center gap-2">
+                    @if (iconoHerramienta(a.herramienta); as icono) {
+                      <img [src]="icono" alt="" class="size-6 shrink-0 rounded-sm object-contain" />
+                    }
                     <select class="h-9 w-36 shrink-0 rounded-md border bg-background px-2 text-sm" [attr.aria-label]="'Programa ' + (i + 1)" [(ngModel)]="a.herramienta">
                       @for (h of herramientas(); track h.valor) {
                         <option [ngValue]="h.valor">{{ h.nombre }}</option>

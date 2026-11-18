@@ -114,6 +114,24 @@ class AuditoriaTest extends PruebaIntegracion {
     }
 
     @Test
+    void laUbicacionSaleConSuNombreYLaFotoComoCargadaConUnaFraseDeLoQueSeHizo() throws Exception {
+        crearEquipo();
+        long almacen = bd.queryForObject("INSERT INTO ubicaciones (sede_id, nombre) VALUES (?, 'Almacén') RETURNING id", Long.class, surco);
+        mvc.perform(patch(EQUIPOS + "/OSFLAP0001/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ubicacionId\":" + almacen + "}")).andExpect(status().isOk());
+
+        mvc.perform(get(EQUIPOS + "/OSFLAP0001/cambios").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'ubicacion_id')].etiqueta").value("Ubicación"))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'ubicacion_id')].despues").value("Almacén (Oficina Surco)"))
+                .andExpect(jsonPath("$.datos[0].descripcion").value("Ubicación: Almacén (Oficina Surco)"));
+
+        bd.update("UPDATE modelos SET ruta_imagen = 'modelos/553_fb648e10.jpg' WHERE id = ?", e14);
+        mvc.perform(get("/api/auditoria").param("tabla", "modelos").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].cambios[?(@.campo == 'ruta_imagen')].despues").value("Imagen cargada"))
+                .andExpect(jsonPath("$.datos[0].descripcion").value("Cargó imagen"));
+    }
+
+    @Test
     void enviarALaPapeleraYRestaurarQuedanComoEliminoYRestauro() throws Exception {
         long equipo = crearEquipo();
 

@@ -3,16 +3,19 @@ import { OpcionFiltro } from '../compartido/filtro-multiple';
 /** Tipos de software por URL: /software/{slug} → permisos inventario.{slug}.* (como v1) */
 export type SlugSoftware = 'sistemas-operativos' | 'aplicaciones';
 
-export const TIPOS_SOFTWARE: Record<SlugSoftware, { valor: string; singular: string; plural: string; descripcion: string }> = {
+/** Con "nuevo" ("Nuevo" o "Nueva", según el género del tipo) se arman el botón y el título del diálogo */
+export const TIPOS_SOFTWARE: Record<SlugSoftware, { valor: string; singular: string; nuevo: string; plural: string; descripcion: string }> = {
   'sistemas-operativos': {
     valor: 'sistema_operativo',
     singular: 'sistema operativo',
+    nuevo: 'Nuevo',
     plural: 'Sistemas operativos',
     descripcion: 'Sistemas operativos que se instalan en los equipos.',
   },
   aplicaciones: {
     valor: 'aplicacion',
     singular: 'aplicación',
+    nuevo: 'Nueva',
     plural: 'Aplicaciones',
     descripcion: 'Aplicaciones y antivirus, con la ficha de las aplicaciones internas.',
   },
@@ -45,6 +48,8 @@ export interface FilaSoftware {
   actualizadoPor: string | null;
   creadoEn: string | null;
   actualizadoEn: string | null;
+  /** Tiene imagen (logo): solo las aplicaciones */
+  tieneImagen: boolean;
 }
 
 export interface Opcion {

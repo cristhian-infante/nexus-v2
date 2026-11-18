@@ -11,6 +11,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FotoElegida, FotosConCategoria } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { CampoDeRed, DATOS_POR_CATEGORIA, DetalleEquipo, OpcionesEquipo, SiguienteEtiqueta, formatearMac } from './equipos.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
@@ -32,6 +33,7 @@ export class EquipoFormulario implements OnInit {
   readonly etiqueta = input<string>();
 
   private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
   private readonly router = inject(Router);
 
   readonly opciones = signal<OpcionesEquipo | null>(null);
@@ -172,6 +174,13 @@ export class EquipoFormulario implements OnInit {
 
       return nuevas;
     });
+  }
+
+  /** El ícono del programa de acceso remoto, o null si no tiene */
+  iconoHerramienta(herramienta: string): string | null {
+    const ruta = this.opciones()?.iconosHerramientas?.[herramienta];
+
+    return ruta ? `${this.apiUrl}${ruta}` : null;
   }
 
   alternarHerramienta(herramienta: string): void {

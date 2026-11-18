@@ -215,6 +215,8 @@ export interface FormularioTicket {
   limitesAdjuntos: LimitesAdjuntos;
   /** Programas de acceso remoto: valor guardado → nombre visible */
   herramientasRemotas: Record<string, string>;
+  /** Ícono de cada programa de acceso remoto que tiene uno: valor guardado → dirección (/api/...?v=...) */
+  iconosHerramientas: Record<string, string>;
 }
 
 export const API_TICKETS = '/api/soporte/tickets';

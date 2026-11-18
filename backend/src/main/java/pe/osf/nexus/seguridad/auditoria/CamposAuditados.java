@@ -48,6 +48,7 @@ final class CamposAuditados {
         tablas.put("equipo_software", "Software del equipo");
         tablas.put("checklist_seguridad", "Configuración de seguridad");
         tablas.put("firmas_usuarios", "Firma de usuario");
+        tablas.put("ubicaciones", "Ubicación");
 
         return tablas;
     }
@@ -226,7 +227,15 @@ final class CamposAuditados {
             Map.entry("condicion_equipo", "Condición del equipo"),
             Map.entry("asignaciones.accesorios", "Accesorios entregados"),
             Map.entry("forzada", "Forzada"),
-            Map.entry("motivo_forzada", "Motivo de forzarla"));
+            Map.entry("motivo_forzada", "Motivo de forzarla"),
+            Map.entry("ubicacion_id", "Ubicación"),
+            Map.entry("fijo", "Equipo fijo"),
+            Map.entry("items", "Configuraciones"),
+            Map.entry("url_pdf", "PDF firmado"),
+            Map.entry("hash_documento", "Huella del documento"),
+            Map.entry("ruta_logo", "Logo"),
+            Map.entry("ruta_icono", "Ícono"),
+            Map.entry("url_formato", "Formato de garantía"));
 
     /** Columna → catálogo al que apunta su id (para mostrar el nombre en vez del número) */
     static final Map<String, String> REFERENCIAS = Map.ofEntries(
@@ -254,7 +263,8 @@ final class CamposAuditados {
             Map.entry("plan_id", "planes_linea"),
             Map.entry("contrato_id", "contratos_linea"),
             Map.entry("operador_id", "operadores"),
-            Map.entry("linea_id", "lineas"));
+            Map.entry("linea_id", "lineas"),
+            Map.entry("ubicacion_id", "ubicaciones"));
 
     /** Catálogo → consulta de su nombre (columnas id y nombre; :ids es la lista de ids) */
     static final Map<String, String> NOMBRES = Map.ofEntries(
@@ -282,7 +292,16 @@ final class CamposAuditados {
             Map.entry("operadores", "SELECT id, nombre FROM operadores WHERE id IN (:ids)"),
             Map.entry("planes_linea", "SELECT id, nombre FROM planes_linea WHERE id IN (:ids)"),
             Map.entry("contratos_linea", "SELECT id, codigo FROM contratos_linea WHERE id IN (:ids)"),
-            Map.entry("lineas", "SELECT id, numero FROM lineas WHERE id IN (:ids)"));
+            Map.entry("lineas", "SELECT id, numero FROM lineas WHERE id IN (:ids)"),
+            Map.entry("ubicaciones", "SELECT u.id, u.nombre || ' (' || s.nombre || ')' FROM ubicaciones u JOIN sedes s ON s.id = u.sede_id WHERE u.id IN (:ids)"));
+
+    /** Columnas que guardan la ruta de un archivo subido: la ruta no le dice nada a la persona, solo que se cargó */
+    private static final Set<String> ARCHIVOS = Set.of("ruta_imagen", "url_pdf", "url_formato", "firma_ti_ruta", "ruta_logo", "ruta_icono");
+
+    /** Columnas con el checklist de configuraciones del acta (JSON clave → marcado): se muestran los ítems marcados */
+    private static final Set<String> CHECKLISTS = Set.of("checklist_configuracion", "items");
+
+    private static final tools.jackson.databind.json.JsonMapper LECTOR_JSON = tools.jackson.databind.json.JsonMapper.builder().build();
 
     /** Columnas con valores de un enum en MAYÚSCULAS ("EN_MANTENIMIENTO" → "En mantenimiento") */
     private static final Set<String> ENUMS = Set.of("estado", "estado_aprobacion", "categoria", "condicion_equipo", "tipo_asignacion", "motivo_asignacion", "motivo_devolucion",
@@ -322,12 +341,24 @@ final class CamposAuditados {
         if (nodo.isNumber()) {
             return nodo.asString();
         }
+        if (CHECKLISTS.contains(columna) && (nodo.isObject() || nodo.isString())) {
+            return checklist(nodo);
+        }
+        if (nodo.isArray()) {
+            var textos = new java.util.ArrayList<String>();
+            nodo.forEach(elemento -> textos.add(elemento.isString() ? elemento.stringValue() : elemento.toString()));
+            return textos.isEmpty() ? null : String.join(", ", textos);
+        }
         if (!nodo.isString()) {
             return nodo.isEmpty() ? null : nodo.toString();
         }
         String texto = nodo.stringValue();
         if (texto.isBlank()) {
             return null;
+        }
+        if (ARCHIVOS.contains(columna)) {
+            String minusculas = texto.toLowerCase();
+            return minusculas.endsWith(".pdf") ? "PDF cargado" : minusculas.matches(".*[.](jpe?g|png|webp|gif|svg)$") ? "Imagen cargada" : "Archivo cargado";
         }
         if (FECHA_HORA.matcher(texto).matches()) {
             try {
@@ -350,5 +381,28 @@ final class CamposAuditados {
         }
 
         return texto;
+    }
+
+    /** Los ítems marcados del checklist del acta, con su texto ("Configuración de VPN, Activación del Office") */
+    private static String checklist(JsonNode nodo) {
+        JsonNode marcados = nodo;
+        if (nodo.isString()) {
+            try {
+                marcados = LECTOR_JSON.readTree(nodo.stringValue());
+            } catch (RuntimeException error) {
+                return nodo.stringValue();
+            }
+        }
+        if (!marcados.isObject()) {
+            return marcados.toString();
+        }
+        var textos = new java.util.ArrayList<String>();
+        for (var item : pe.osf.nexus.actas.ChecklistEntrega.ITEMS) {
+            if (marcados.path(item.clave()).asBoolean(false)) {
+                textos.add(item.texto());
+            }
+        }
+
+        return textos.isEmpty() ? "Ninguna marcada" : String.join(", ", textos);
     }
 }

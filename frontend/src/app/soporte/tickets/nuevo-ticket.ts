@@ -10,6 +10,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { IconoCategoria, SelectorAdjuntos } from './piezas';
 import { ACTUALIZACIONES_SIGA, API_TICKETS, AccesoRemoto, EquipoElegible, FormularioTicket, GRUPOS, GrupoTicket, errorDeAdjuntos, imagenesPegadas, parteJson, revisarArchivos } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
@@ -39,6 +40,7 @@ export class NuevoTicket implements OnInit {
   readonly equipo = input<string>();
 
   private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
   private readonly router = inject(Router);
 
   protected readonly grupos = GRUPOS;
@@ -117,6 +119,13 @@ export class NuevoTicket implements OnInit {
   readonly errorRemoto = signal<string | null>(null);
 
   readonly herramientas = computed(() => Object.entries(this.opciones()?.herramientasRemotas ?? {}).map(([valor, nombre]) => ({ valor, nombre })));
+
+  /** El ícono del programa de acceso remoto, o null si no tiene */
+  iconoHerramienta(valor: string): string | null {
+    const ruta = this.opciones()?.iconosHerramientas?.[valor];
+
+    return ruta ? `${this.apiUrl}${ruta}` : null;
+  }
 
   nombreHerramienta(valor: string): string {
     return this.opciones()?.herramientasRemotas[valor] ?? valor;

@@ -65,6 +65,8 @@ export interface Herramienta {
   orden: number;
   estado: boolean;
   equiposCount: number;
+  /** Dirección de su ícono (/api/...?v=...), o null si no tiene */
+  icono: string | null;
 }
 
 export interface Aplicacion {

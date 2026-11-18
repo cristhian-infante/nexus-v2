@@ -176,6 +176,23 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        texto: 'Las Configuraciones de la ficha del equipo son las mismas del checklist del acta de entrega y toman lo marcado en su última acta.',
+        icono: 'lucideCircleCheck',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+      },
+      {
+        texto: 'La auditoría dice qué se hizo en una frase («Ubicación: Almacén (PIURA)», «Cargó imagen») y muestra nombres en vez de números o rutas de archivos.',
+        icono: 'lucideHistory',
+        permiso: 'seguridad.auditoria.ver',
+        enlace: '/seguridad/auditoria',
+      },
+      {
+        texto: 'Los programas de acceso remoto llevan su ícono y las aplicaciones su imagen, al crearlas o editarlas.',
+        icono: 'lucideImage',
+        permiso: 'inventario.equipos.editar',
+      },
+      {
         texto: 'El caso de garantía guarda el formato del proveedor en PDF: se adjunta al cerrarlo o después, aunque ya esté cerrado.',
         icono: 'lucideShieldCheck',
         permiso: 'inventario.equipos.cambiar-estado',

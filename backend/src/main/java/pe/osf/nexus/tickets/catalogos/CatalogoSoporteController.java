@@ -1,9 +1,17 @@
 package pe.osf.nexus.tickets.catalogos;
 
 import jakarta.validation.Valid;
+import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,8 +21,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Catalogos;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosAplicacion;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.DatosCategoria;
@@ -151,6 +162,41 @@ public class CatalogoSoporteController {
         catalogos.eliminarHerramienta(id);
 
         return new Mensaje("Programa eliminado.");
+    }
+
+    /** Ícono del programa (multipart "icono"): se muestra junto al nombre al elegir el acceso remoto. Devuelve su dirección. */
+    @PostMapping(value = "/herramientas-remotas/{id}/icono", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> subirIconoHerramienta(@PathVariable long id, @RequestPart(required = false) MultipartFile icono) {
+        var respuesta = new HashMap<String, Object>();
+        respuesta.put("icono", catalogos.subirIcono(id, icono));
+        respuesta.put("message", "Ícono actualizado.");
+
+        return respuesta;
+    }
+
+    @DeleteMapping("/herramientas-remotas/{id}/icono")
+    public Mensaje quitarIconoHerramienta(@PathVariable long id) {
+        catalogos.quitarIcono(id);
+
+        return new Mensaje("Ícono quitado.");
+    }
+
+    /** El ícono para cualquiera con sesión: lo ven quien reporta un ticket y la ficha del equipo (no solo quien administra el catálogo) */
+    @GetMapping("/herramientas-remotas/{id}/icono")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> iconoHerramienta(@PathVariable long id) {
+        var archivo = catalogos.icono(id);
+        if (archivo == null) {
+            throw new NoEncontrado("El programa no tiene ícono.");
+        }
+        var tipo = MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(tipo)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(archivo));
     }
 
     // ── Zonas y sedes

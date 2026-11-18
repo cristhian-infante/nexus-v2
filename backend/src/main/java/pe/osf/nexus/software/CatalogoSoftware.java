@@ -1,5 +1,7 @@
 package pe.osf.nexus.software;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -7,16 +9,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.TipoDeImagen;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
@@ -37,7 +43,11 @@ public class CatalogoSoftware {
     public static final Set<String> INFRAESTRUCTURAS = Set.of("on_premise", "azure", "aws", "gcp", "hibrido", "hosting");
     public static final Set<String> MECANISMOS_DESPLIEGUE = Set.of("kubernetes", "docker_compose", "maquina_virtual", "bare_metal");
 
+    /** La imagen (logo) de una aplicación: JPG, PNG o WEBP de hasta 2 MB */
+    private static final long MAXIMO_BYTES_IMAGEN = 2L * 1024 * 1024;
+
     private final NamedParameterJdbcTemplate bd;
+    private final Archivos archivos;
 
     /** Lo que llega del formulario. Los campos de la ficha se ignoran fuera de las aplicaciones. */
     public record Datos(String nombre, String version, String fabricante, String arquitectura, String descripcion, Boolean requiereLicencia,
@@ -49,7 +59,7 @@ public class CatalogoSoftware {
                        String descripcion, boolean requiereLicencia, boolean esAntivirus, String criticidad, String tipoAplicacion, String cicloVida,
                        String stackFront, String stackBack, String stackDb, String infraestructura, String mecanismoDespliegue,
                        String repositorioUrl, boolean estado, long licencias, long instalaciones, String creadoPor, String actualizadoPor,
-                       LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+                       LocalDateTime creadoEn, LocalDateTime actualizadoEn, boolean tieneImagen) {
     }
 
     /** Mismo formato que la papelera de los catálogos de inventario */
@@ -223,7 +233,81 @@ public class CatalogoSoftware {
                     "No se puede eliminar definitivamente: tiene licencias o instalaciones registradas (aunque estén en la papelera).");
         }
 
+        String imagen = bd.queryForObject("SELECT ruta_imagen FROM software WHERE id = :id", p, String.class);
         bd.update("DELETE FROM software WHERE id = :id", p);
+        if (imagen != null) {
+            archivos.borrar(imagen);
+        }
+    }
+
+    // =========================================================
+    //  IMAGEN (solo aplicaciones)
+    // =========================================================
+
+    /** Pone (o reemplaza) la imagen de la aplicación; la anterior se borra del disco. */
+    @Transactional
+    public Fila subirImagen(TipoSoftware tipo, long id, MultipartFile archivo) {
+        String anterior = rutaImagen(tipo, id);
+        byte[] contenido;
+        try {
+            contenido = archivo == null || archivo.isEmpty() ? null : archivo.getBytes();
+        } catch (IOException e) {
+            contenido = null;
+        }
+        if (contenido == null) {
+            throw new ErrorDeValidacion("imagen", "Elige una imagen.");
+        }
+        if (contenido.length > MAXIMO_BYTES_IMAGEN) {
+            throw new ErrorDeValidacion("imagen", "La imagen no debe pesar más de 2 MB.");
+        }
+        String extension = TipoDeImagen.extension(contenido);
+        if (extension == null) {
+            throw new ErrorDeValidacion("imagen", "La imagen debe ser JPG, PNG o WEBP.");
+        }
+
+        String ruta = "software/%d_%s.%s".formatted(id, UUID.randomUUID(), extension);
+        archivos.guardar(ruta, contenido);
+        cambiarRutaImagen(id, ruta);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return fila(tipo, id);
+    }
+
+    @Transactional
+    public Fila quitarImagen(TipoSoftware tipo, long id) {
+        String anterior = rutaImagen(tipo, id);
+        cambiarRutaImagen(id, null);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return fila(tipo, id);
+    }
+
+    /** El archivo de la imagen de la aplicación, o null si no tiene. */
+    @Transactional(readOnly = true)
+    public Path imagen(TipoSoftware tipo, long id) {
+        String ruta = rutaImagen(tipo, id);
+
+        return ruta == null ? null : archivos.buscar(ruta);
+    }
+
+    /** La ruta guardada (o null); 404 si no es una aplicación vigente: los sistemas operativos no llevan imagen. */
+    private String rutaImagen(TipoSoftware tipo, long id) {
+        if (tipo != TipoSoftware.APLICACION) {
+            throw new NoEncontrado("El registro no existe.");
+        }
+        existe(tipo, id);
+
+        return bd.queryForObject("SELECT ruta_imagen FROM software WHERE id = :id", new MapSqlParameterSource("id", id), String.class);
+    }
+
+    /** También cambia la fecha de actualización: con ella el listado pide la imagen nueva y no la que guardó el navegador */
+    private void cambiarRutaImagen(long id, String ruta) {
+        bd.update("UPDATE software SET ruta_imagen = :ruta, actualizado_por = :usuario, updated_at = date_trunc('second', now()) WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("ruta", ruta).addValue("usuario", UsuarioActual.id()));
     }
 
     // =========================================================
@@ -378,7 +462,7 @@ public class CatalogoSoftware {
                 r.getString("stack_front"), r.getString("stack_back"), r.getString("stack_db"), r.getString("infraestructura"),
                 r.getString("mecanismo_despliegue"), r.getString("repositorio_url"), r.getBoolean("estado"), r.getLong("total_licencias"),
                 r.getLong("total_instalaciones"), r.getString("creado_por_nombre"), r.getString("actualizado_por_nombre"), fecha(r, "created_at"),
-                fecha(r, "updated_at"));
+                fecha(r, "updated_at"), r.getString("ruta_imagen") != null);
     }
 
     private static LocalDateTime fecha(ResultSet r, String columna) throws SQLException {

@@ -178,7 +178,8 @@ public class EquipoController {
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.SISTEMA_OPERATIVO).stream().map(s -> new Referencia(s.getId(), s.getNombreCompleto())).toList(),
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.APLICACION).stream().map(s -> new AplicacionOpcion(s.getId(), s.getNombreCompleto(), s.isEsAntivirus())).toList(),
                 Arrays.stream(EstadoEquipo.values()).map(Enum::name).toList(),
-                herramientasRemotas.activas());
+                herramientasRemotas.activas(),
+                herramientasRemotas.iconos());
     }
 
     @GetMapping("/siguiente-etiqueta")
@@ -311,7 +312,7 @@ public class EquipoController {
 
     @PutMapping("/{etiqueta}/configuraciones")
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
-    public Configuraciones.Estado guardarConfiguraciones(@PathVariable String etiqueta, @RequestBody Configuraciones.Checklist checklist) {
+    public Configuraciones.Estado guardarConfiguraciones(@PathVariable String etiqueta, @RequestBody java.util.Map<String, Boolean> checklist) {
         return configuraciones.guardar(etiqueta, checklist);
     }
 

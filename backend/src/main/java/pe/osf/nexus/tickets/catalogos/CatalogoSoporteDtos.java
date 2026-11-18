@@ -38,8 +38,12 @@ public final class CatalogoSoporteDtos {
     public record Zona(long id, String nombre, long sedesCount) {
     }
 
-    /** Programa de acceso remoto; la clave es lo que se guarda en los equipos y no cambia al renombrar */
-    public record Herramienta(long id, String clave, String nombre, int orden, boolean estado, long equiposCount) {
+    /**
+     * Programa de acceso remoto; la clave es lo que se guarda en los equipos y no cambia al renombrar.
+     *
+     * @param icono la dirección de su ícono (/api/...?v=...), o null si no tiene
+     */
+    public record Herramienta(long id, String clave, String nombre, int orden, boolean estado, long equiposCount, String icono) {
     }
 
     public record SedeZona(long id, String nombre, Long zonaId) {

@@ -1,5 +1,7 @@
 package pe.osf.nexus.tickets.catalogos;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -7,13 +9,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.TipoDeImagen;
+import pe.osf.nexus.inventario.equipos.HerramientasRemotas;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Aplicacion;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Catalogos;
 import pe.osf.nexus.tickets.catalogos.CatalogoSoporteDtos.Categoria;
@@ -47,6 +54,10 @@ import pe.osf.nexus.tickets.catalogos.Etiquetas.Opcion;
 public class CatalogosSoporte {
 
     private final JdbcTemplate bd;
+    private final Archivos archivos;
+
+    /** El ícono de un programa de acceso remoto: JPG, PNG o WEBP de hasta 2 MB */
+    private static final long MAXIMO_BYTES_ICONO = 2L * 1024 * 1024;
 
     // =========================================================
     //  LISTADO
@@ -132,10 +143,10 @@ public class CatalogosSoporte {
             """;
 
     private List<Herramienta> herramientas() {
-        return bd.query("SELECT h.id, h.clave, h.nombre, h.orden, h.estado, (" + EQUIPOS_CON_HERRAMIENTA.formatted("h.clave") + ") AS equipos_count"
-                        + " FROM herramientas_remotas h ORDER BY h.orden, h.nombre",
+        return bd.query("SELECT h.id, h.clave, h.nombre, h.orden, h.estado, h.ruta_icono, (" + EQUIPOS_CON_HERRAMIENTA.formatted("h.clave")
+                        + ") AS equipos_count FROM herramientas_remotas h ORDER BY h.orden, h.nombre",
                 (r, n) -> new Herramienta(r.getLong("id"), r.getString("clave"), r.getString("nombre"), r.getInt("orden"), r.getBoolean("estado"),
-                        r.getLong("equipos_count")));
+                        r.getLong("equipos_count"), HerramientasRemotas.urlIcono(r.getLong("id"), r.getString("ruta_icono"))));
     }
 
     private List<Aplicacion> aplicaciones() {
@@ -335,7 +346,66 @@ public class CatalogosSoporte {
                     .formatted(equipos, equipos == 1 ? "equipo lo tiene guardado" : "equipos lo tienen guardado"));
         }
         exigirOtraHerramientaActiva(id);
+        String icono = rutaIcono(id);
         bd.update("DELETE FROM herramientas_remotas WHERE id = ?", id);
+        if (icono != null) {
+            archivos.borrar(icono);
+        }
+    }
+
+    /** Pone (o reemplaza) el ícono del programa; el anterior se borra del disco. Devuelve la dirección del nuevo. */
+    @Transactional
+    public String subirIcono(long id, MultipartFile archivo) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        byte[] contenido;
+        try {
+            contenido = archivo == null || archivo.isEmpty() ? null : archivo.getBytes();
+        } catch (IOException e) {
+            contenido = null;
+        }
+        if (contenido == null) {
+            throw new ErrorDeValidacion("icono", "Elige un ícono.");
+        }
+        if (contenido.length > MAXIMO_BYTES_ICONO) {
+            throw new ErrorDeValidacion("icono", "El ícono no debe pesar más de 2 MB.");
+        }
+        String extension = TipoDeImagen.extension(contenido);
+        if (extension == null) {
+            throw new ErrorDeValidacion("icono", "El ícono debe ser JPG, PNG o WEBP.");
+        }
+
+        String anterior = rutaIcono(id);
+        String ruta = "herramientas-remotas/%d_%s.%s".formatted(id, UUID.randomUUID(), extension);
+        archivos.guardar(ruta, contenido);
+        bd.update("UPDATE herramientas_remotas SET ruta_icono = ?, updated_at = now() WHERE id = ?", ruta, id);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return HerramientasRemotas.urlIcono(id, ruta);
+    }
+
+    @Transactional
+    public void quitarIcono(long id) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        String anterior = rutaIcono(id);
+        bd.update("UPDATE herramientas_remotas SET ruta_icono = NULL, updated_at = now() WHERE id = ?", id);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+    }
+
+    /** El archivo del ícono del programa, o null si no tiene. */
+    @Transactional(readOnly = true)
+    public Path icono(long id) {
+        existe("herramientas_remotas", id, "El programa no existe.");
+        String ruta = rutaIcono(id);
+
+        return ruta == null ? null : archivos.buscar(ruta);
+    }
+
+    private String rutaIcono(long id) {
+        return bd.queryForObject("SELECT ruta_icono FROM herramientas_remotas WHERE id = ?", String.class, id);
     }
 
     /** Sin distinguir mayúsculas, ni con el nombre ni con la clave de otro programa */

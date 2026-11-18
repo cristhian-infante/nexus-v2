@@ -11,7 +11,7 @@
         </button>
       }
       @if (puede('crear') && !verPapelera()) {
-        <button hlmBtn (click)="abrir(null)">Nuevo {{ tipo.singular }}</button>
+        <button hlmBtn (click)="abrir(null)">{{ tipo.nuevo }} {{ tipo.singular }}</button>
       }
     </div>
   </div>
@@ -55,12 +55,23 @@
           @for (s of listado.filas(); track s.id) {
             <tr hlmTr>
               <td hlmTd>
-                <div class="font-medium">{{ s.nombreMostrar }}</div>
-                <div class="text-xs text-muted-foreground">
-                  {{ s.instalaciones }} {{ s.instalaciones === 1 ? 'equipo' : 'equipos' }}
-                  @if (s.esAntivirus) {
-                    · <span hlmBadge variant="outline" class="text-[10px]">Antivirus</span>
+                <div class="flex items-center gap-3">
+                  @if (esAplicacion) {
+                    @if (s.tieneImagen) {
+                      <img [src]="urlImagen(s)" alt="" class="size-9 shrink-0 rounded-md border bg-white object-contain" loading="lazy" />
+                    } @else {
+                      <span class="grid size-9 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground" title="Sin imagen"><ng-icon name="lucideImage" size="16" /></span>
+                    }
                   }
+                  <div>
+                    <div class="font-medium">{{ s.nombreMostrar }}</div>
+                    <div class="text-xs text-muted-foreground">
+                      {{ s.instalaciones }} {{ s.instalaciones === 1 ? 'equipo' : 'equipos' }}
+                      @if (s.esAntivirus) {
+                        · <span hlmBadge variant="outline" class="text-[10px]">Antivirus</span>
+                      }
+                    </div>
+                  </div>
                 </div>
               </td>
               <td hlmTd>{{ s.fabricante ?? '—' }}</td>
@@ -178,6 +189,50 @@
       </div>
 
       @if (esAplicacion) {
+        <!-- Imagen (logo): al editar se guarda al momento; al registrar se elige ahora y se sube al guardar -->
+        <div class="space-y-1.5">
+          <span hlmLabel>Imagen</span>
+          <div class="flex items-center gap-4">
+            @if (filaEditada(); as f) {
+              @if (f.tieneImagen) {
+                <img [src]="urlImagen(f)" alt="Imagen de la aplicación" class="size-20 rounded-lg border bg-white object-contain" />
+              } @else {
+                <span class="grid size-20 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="24" /></span>
+              }
+              <div class="flex flex-col gap-2">
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoImagen()" (click)="selectorImagen.click()">
+                  <ng-icon name="lucideImagePlus" />{{ subiendoImagen() ? 'Subiendo...' : f.tieneImagen ? 'Cambiar imagen' : 'Subir imagen' }}
+                </button>
+                <input #selectorImagen type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="subirImagen($event)" />
+                @if (f.tieneImagen) {
+                  <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoImagen()" (click)="quitarImagen()">
+                    <ng-icon name="lucideTrash2" />Quitar imagen
+                  </button>
+                }
+                <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 2 MB. Se guarda al momento.</p>
+              </div>
+            } @else {
+              @if (vistaPrevia(); as url) {
+                <img [src]="url" alt="Imagen de la aplicación" class="size-20 rounded-lg border bg-white object-contain" />
+              } @else {
+                <span class="grid size-20 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="24" /></span>
+              }
+              <div class="flex flex-col gap-2">
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="guardando()" (click)="selectorImagenNueva.click()">
+                  <ng-icon name="lucideImagePlus" />{{ imagenPendiente() ? 'Cambiar imagen' : 'Elegir imagen' }}
+                </button>
+                <input #selectorImagenNueva type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="subirImagen($event)" />
+                @if (imagenPendiente()) {
+                  <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" (click)="elegirImagenPendiente(null)">
+                    <ng-icon name="lucideTrash2" />Quitar imagen
+                  </button>
+                }
+                <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 2 MB. Se guarda con la aplicación.</p>
+              </div>
+            }
+          </div>
+        </div>
+
         <fieldset class="space-y-3 rounded-md border p-3">
           <legend class="px-1 text-sm font-semibold">Ficha de la aplicación</legend>
           <div class="grid gap-3 sm:grid-cols-3">

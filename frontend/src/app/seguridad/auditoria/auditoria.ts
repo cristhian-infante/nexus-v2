@@ -77,7 +77,10 @@ const API = '/api/auditoria';
               }
             </p>
             <p class="text-xs text-muted-foreground">{{ m.usuario }}</p>
-            @if (m.cambios.length) {
+            @if (m.descripcion) {
+              <p class="mt-1 text-sm">{{ m.descripcion }}</p>
+            }
+            @if (m.cambios.length > 1) {
               <nx-lista-cambios class="mt-2 block rounded-lg bg-muted/40 p-2.5" [cambios]="m.cambios" />
             }
           </div>
@@ -122,11 +125,11 @@ const API = '/api/auditoria';
                     <span class="font-medium">{{ m.registro }}</span>
                   }
                 </td>
-                <td hlmTd class="text-muted-foreground">
-                  @if (m.cambios.length) {
-                    <span class="block max-w-72 truncate" [title]="campos(m)">{{ campos(m) }}</span>
+                <td hlmTd>
+                  @if (m.descripcion) {
+                    <span class="block max-w-96 truncate" [title]="m.descripcion">{{ m.descripcion }}</span>
                   } @else {
-                    —
+                    <span class="text-muted-foreground">—</span>
                   }
                 </td>
               </tr>
@@ -212,8 +215,4 @@ export class Auditoria implements OnInit {
     this.abiertas.set(abiertas);
   }
 
-  /** Resumen de la columna Cambios: los campos que cambiaron */
-  campos(movimiento: MovimientoAuditoria): string {
-    return movimiento.cambios.map((cambio) => cambio.etiqueta).join(', ');
-  }
 }
