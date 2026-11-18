@@ -170,7 +170,7 @@ public class Lineas {
 
     @Transactional(readOnly = true)
     public Opciones opciones() {
-        var empresas = bd.query("SELECT id, COALESCE(abreviatura, razon_social) AS nombre FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY 2",
+        var empresas = bd.query("SELECT id, razon_social AS nombre FROM empresas WHERE deleted_at IS NULL AND estado ORDER BY 2",
                 (r, n) -> new Empresa(r.getLong("id"), r.getString("nombre")));
 
         return new Opciones(empresas, operadores.activos(), planes.activos(null), contratos.activos(null));
@@ -573,7 +573,7 @@ public class Lineas {
     private static final String SELECT = """
             SELECT l.*, o.id AS operador_id, o.nombre AS operador, p.nombre AS plan, p.moneda,
                    CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END AS cargo,
-                   COALESCE(e.abreviatura, e.razon_social) AS empresa, c.codigo AS contrato, c.fecha_fin AS vence, q.etiqueta AS equipo,
+                   e.razon_social AS empresa, c.codigo AS contrato, c.fecha_fin AS vence, q.etiqueta AS equipo,
                    al.persona_id, TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) AS persona, pe.numero_documento""";
 
     private static final String DESDE = """

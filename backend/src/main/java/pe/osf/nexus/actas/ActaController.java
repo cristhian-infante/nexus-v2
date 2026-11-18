@@ -192,6 +192,15 @@ public class ActaController {
         return consultas.detalle(id, lector(autenticacion));
     }
 
+    /** Cierra sin firma un acta pendiente que nadie va a firmar (la persona se fue de la empresa, o se generó por error) */
+    @PostMapping("/{id}/cerrar-sin-firma")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Detalle cerrarSinFirma(@PathVariable long id, @RequestBody Rechazo cierre, Authentication autenticacion) {
+        actas.cerrarSinFirma(id, cierre.motivo());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
     private Lector lector(Authentication autenticacion) {
         long usuarioId = UsuarioActual.de(autenticacion).id();
         Long personaId = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = ?", (r, n) -> r.getObject(1, Long.class), usuarioId));

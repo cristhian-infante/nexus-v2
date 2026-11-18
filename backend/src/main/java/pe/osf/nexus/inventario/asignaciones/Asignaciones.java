@@ -326,6 +326,12 @@ public class Asignaciones {
                 cobra ? datos.costoReparacion() : null, monedaReparacion), notas);
         evidencias.guardarDeActa((Long) asignacion[1], (String) asignacion[2], asignacionId, actaId, "DEVOLUCION", fotos);
         estados.cambiar((Long) asignacion[1], averia ? "INOPERATIVO" : "DISPONIBLE", "Devuelto · acta " + codigoDe(actaId));
+        // Quien lo devuelve ya no está en la empresa (o no tiene persona): nadie va a firmar, el acta se cierra sin firma
+        if (!Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM asignaciones a JOIN personas p ON p.id = a.persona_id AND p.deleted_at IS NULL AND p.estado WHERE a.id = ?)
+                """, Boolean.class, asignacionId))) {
+            actas.cerrarSinFirma(actaId, "Quien lo tenía ya no está en la empresa: TI registró la devolución sin su firma.");
+        }
 
         return new Resultado(asignacionId, actaId, codigoDe(actaId), null);
     }

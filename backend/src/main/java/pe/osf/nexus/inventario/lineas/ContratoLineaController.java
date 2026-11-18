@@ -140,7 +140,7 @@ public class ContratoLineaController {
     }
 
     private static final String SELECT = """
-            SELECT c.*, o.nombre AS operador, COALESCE(e.abreviatura, e.razon_social) AS empresa,
+            SELECT c.*, o.nombre AS operador, e.razon_social AS empresa,
                    (SELECT COUNT(*) FROM lineas l WHERE l.contrato_id = c.id AND l.deleted_at IS NULL AND l.estado <> 'BAJA') AS lineas""";
 
     private static final String DESDE = "FROM contratos_linea c JOIN operadores o ON o.id = c.operador_id LEFT JOIN empresas e ON e.id = c.empresa_id";

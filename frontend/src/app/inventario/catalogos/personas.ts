@@ -13,6 +13,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ListadoServidor } from '../../compartido/listado';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
@@ -65,6 +66,8 @@ interface DatosPersona {
   departamento: string | null;
   /** Tiene usuario: la sincronización con RR.HH. puede volver a escribir sus datos */
   tieneUsuario?: boolean;
+  /** Su usuario de Nexus (null: ninguno) */
+  usuarioId?: number | null;
 }
 
 /** Una persona en la ventana de unir: con qué se reconoce, si tiene usuario y cuántos equipos tiene ahora */
@@ -100,6 +103,7 @@ const API = '/api/organizacion/personas';
 @Component({
   selector: 'nx-personas',
   imports: [
+    SelectorBuscable,
     HlmTableImports,
     HlmButtonImports,
     HlmBadgeImports,
@@ -146,6 +150,9 @@ export class Personas implements OnInit {
   readonly opciones = signal<OpcionesPersona | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
+  /** Los usuarios que se le pueden vincular (sin persona, o el suyo) y el que tenía al abrir */
+  readonly usuariosElegibles = signal<Opcion[]>([]);
+  private usuarioOriginal: number | null = null;
 
   /** La persona duplicada que se une con otra, lo que pasaría y la persona correcta elegida */
   readonly uniendo = signal<PersonaFila | null>(null);
@@ -182,11 +189,14 @@ export class Personas implements OnInit {
     this.datos.set(null);
     this.editando.set(fila);
     try {
-      const [datos, opciones] = await Promise.all([
+      const [datos, opciones, usuarios] = await Promise.all([
         this.http.get<DatosPersona>(`${API}/${fila.id}`),
         this.opciones() ?? this.http.get<OpcionesPersona>(`${API}/opciones`),
+        this.puede('asignar-usuario') ? this.http.get<Opcion[]>(`${API}/${fila.id}/usuarios-elegibles`) : Promise.resolve([]),
       ]);
       this.opciones.set(opciones);
+      this.usuariosElegibles.set(usuarios);
+      this.usuarioOriginal = datos.usuarioId ?? null;
       this.datos.set(datos);
     } catch (error) {
       avisos.error(error);
@@ -215,6 +225,11 @@ export class Personas implements OnInit {
     this.errores.set({});
     try {
       const { mensaje } = await this.http.put<{ mensaje: string }>(`${API}/${fila.id}`, datos);
+      // El usuario se vincula aparte (otro permiso): solo si cambió
+      const usuario = datos.usuarioId ?? null;
+      if (this.puede('asignar-usuario') && usuario !== this.usuarioOriginal) {
+        await this.http.put(`${API}/${fila.id}/usuario`, { usuarioId: usuario });
+      }
       avisos.exito(mensaje);
       this.editando.set(null);
       await this.listado.cargar();

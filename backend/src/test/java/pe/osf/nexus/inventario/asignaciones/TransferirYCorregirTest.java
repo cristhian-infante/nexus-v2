@@ -96,6 +96,32 @@ class TransferirYCorregirTest extends PruebaIntegracion {
     }
 
     @Test
+    void siQuienLoTeniaYaSeFueSuActaDeDevolucionSeCierraSinFirmaYTiPuedeCerrarOtras() throws Exception {
+        long deAna = asignarAAna();
+        // Ana dejó la empresa
+        bd.update("UPDATE personas SET estado = false WHERE id = ?", ana);
+
+        mvc.perform(post(API + "/" + deAna + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + "}"))
+                .andExpect(status().isOk());
+        // Nadie va a firmar la devolución de Ana: queda cerrada sin firma; la entrega a Luis sí espera su firma
+        assertThat(bd.queryForObject("SELECT estado_aprobacion FROM actas WHERE tipo_documento = 'DEVOLUCION'", String.class)).isEqualTo("SIN_FIRMA");
+        long entregaLuis = bd.queryForObject("SELECT MAX(id) FROM actas WHERE tipo_documento = 'ENTREGA'", Long.class);
+        assertThat(bd.queryForObject("SELECT estado_aprobacion FROM actas WHERE id = ?", String.class, entregaLuis)).isEqualTo("PENDIENTE");
+
+        // TI cierra sin firma un acta que nadie firmará, con su motivo
+        String tiActas = usuarioCon("inventario.actas.regenerar", "inventario.actas.ver-todas");
+        mvc.perform(post("/api/inventario/actas/" + entregaLuis + "/cerrar-sin-firma").header("Authorization", tiActas)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"\"}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post("/api/inventario/actas/" + entregaLuis + "/cerrar-sin-firma").header("Authorization", tiActas)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Se generó por error\"}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT estado_aprobacion || ' ' || motivo_rechazo FROM actas WHERE id = ?", String.class, entregaLuis))
+                .isEqualTo("SIN_FIRMA Se generó por error");
+    }
+
+    @Test
     void aUnEquipoAsignadoSinPersonaSeLePoneQuienLoTieneYYaSePuedeTransferir() throws Exception {
         // Vino de la lista de Microsoft EN USO pero sin usuario
         bd.update("UPDATE equipos SET estado = 'ASIGNADO' WHERE id = ?", laptop);

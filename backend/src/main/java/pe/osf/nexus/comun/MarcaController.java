@@ -32,7 +32,8 @@ public class MarcaController {
     public ResponseEntity<Map<String, Object>> manifest() {
         String nombre = Marca.nombre();
         var manifest = new LinkedHashMap<String, Object>();
-        manifest.put("name", nombre + " · Oceano Corp");
+        // Android arma la pantalla de inicio de la app con el nombre, el fondo y el ícono: solo el nombre, sobre blanco
+        manifest.put("name", nombre);
         manifest.put("short_name", nombre);
         manifest.put("description", Marca.eslogan());
         manifest.put("id", "/");
@@ -40,7 +41,7 @@ public class MarcaController {
         manifest.put("scope", "/");
         manifest.put("display", "standalone");
         manifest.put("orientation", "any");
-        manifest.put("background_color", "#0B1A2E");
+        manifest.put("background_color", "#FFFFFF");
         manifest.put("theme_color", "#0B3A5B");
         manifest.put("lang", "es-PE");
         manifest.put("dir", "ltr");

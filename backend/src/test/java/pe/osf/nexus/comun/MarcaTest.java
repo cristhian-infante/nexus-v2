@@ -41,7 +41,8 @@ class MarcaTest extends PruebaIntegracion {
         mvc.perform(get("/api/publico/manifest.webmanifest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.short_name").value("Faro"))
-                .andExpect(jsonPath("$.name").value("Faro · Oceano Corp"))
+                .andExpect(jsonPath("$.name").value("Faro"))
+                .andExpect(jsonPath("$.background_color").value("#FFFFFF"))
                 .andExpect(jsonPath("$.description").value("TI del grupo Oceano, siempre a la vista."))
                 .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png"));
 

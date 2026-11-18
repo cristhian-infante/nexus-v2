@@ -62,7 +62,7 @@ import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular';
+type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma';
 
 interface Dato {
   etiqueta: string;
@@ -189,6 +189,8 @@ export class ActaDetalle {
     const acta = this.acta();
     return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && this.sesion.puede('inventario.actas.regenerar');
   });
+  /** Una pendiente que nadie va a firmar (la persona se fue, o se generó por error): TI la cierra sin firma */
+  readonly puedeCerrarSinFirma = computed(() => this.puedeEditar());
   readonly puedeAnularVenta = computed(() => {
     const acta = this.acta();
     return acta?.tipo === 'VENTA' && acta.estado === 'PENDIENTE' && this.sesion.puede('inventario.equipos.vender');
@@ -335,6 +337,14 @@ export class ActaDetalle {
           : 'Firma digital registrada con la huella del documento para auditoría.',
       };
     }
+    if (acta.estado === 'SIN_FIRMA') {
+      return {
+        tono: 'info',
+        icono: 'lucideBan',
+        titulo: `Cerrada sin firma${acta.rechazadoPor ? ' por ' + acta.rechazadoPor : ''}`,
+        texto: acta.motivoRechazo ? `Motivo: ${acta.motivoRechazo}` : 'Nadie la va a firmar.',
+      };
+    }
     if (acta.estado === 'RECHAZADO') {
       return {
         tono: 'peligro',
@@ -399,6 +409,8 @@ export class ActaDetalle {
         hash: acta.hash,
         estado: 'hecho',
       });
+    } else if (acta.estado === 'SIN_FIRMA') {
+      pasos.push({ etiqueta: 'Cerrada sin firma', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'hecho' });
     } else {
       pasos.push({ etiqueta: 'Rechazada', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'rechazado' });
     }
@@ -505,6 +517,13 @@ export class ActaDetalle {
     await this.enviar(async () => {
       this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/rechazar`, { motivo: this.motivo.trim() }));
       avisos.exito('Acta rechazada.');
+    });
+  }
+
+  async cerrarSinFirma(): Promise<void> {
+    await this.enviar(async () => {
+      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/cerrar-sin-firma`, { motivo: this.motivo.trim() }));
+      avisos.exito('Acta cerrada sin firma: ya no espera la firma de nadie.');
     });
   }
 

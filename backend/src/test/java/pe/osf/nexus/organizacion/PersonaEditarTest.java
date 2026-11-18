@@ -62,6 +62,40 @@ class PersonaEditarTest extends PruebaIntegracion {
     }
 
     @Test
+    void alEditarSeEligeElUsuarioDeLaPersonaONinguno() throws Exception {
+        String ti = usuarioCon("organizacion.personas.editar", "organizacion.personas.asignar-usuario");
+        usuarioCon();
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);
+        long otra = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Luis', 'Soto') RETURNING id", Long.class);
+        long prueba2 = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba2@osf.pe'", Long.class);
+        long prueba1 = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", otra, prueba1);
+
+        // Se ofrecen los usuarios sin persona (no el de Luis)
+        mvc.perform(get(API + "/" + ana + "/usuarios-elegibles").header("Authorization", ti))
+                .andExpect(jsonPath("$[?(@.id == " + prueba2 + ")]").exists())
+                .andExpect(jsonPath("$[?(@.id == " + prueba1 + ")]").doesNotExist());
+
+        mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usuarioId\":" + prueba2 + "}")).andExpect(status().isOk());
+        mvc.perform(get(API + "/" + ana).header("Authorization", ti)).andExpect(jsonPath("$.usuarioId").value(prueba2));
+
+        // El de otra persona no se le quita a ella
+        mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":" + prueba1 + "}"))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Ninguno: Ana queda sin usuario
+        mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usuarioId\":null}")).andExpect(status().isOk());
+        mvc.perform(get(API + "/" + ana).header("Authorization", ti)).andExpect(jsonPath("$.usuarioId").isEmpty());
+
+        // Sin el permiso de asignar usuario, no
+        mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", usuarioCon("organizacion.personas.editar"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"usuarioId\":null}")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void laFichaDeLaPersonaTraeLoQueTieneAhora() throws Exception {
         String ti = usuarioCon("organizacion.personas.ver");
         long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Ruiz') RETURNING id", Long.class);

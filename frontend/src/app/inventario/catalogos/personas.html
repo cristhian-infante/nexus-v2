@@ -174,6 +174,19 @@
             <input hlmInput id="personaArea" name="departamento" class="w-full" placeholder="ADMINISTRACION" [ngModel]="d.departamento" (ngModelChange)="poner('departamento', $event)" />
             @if (error('departamento')) { <p class="text-sm text-destructive">{{ error('departamento') }}</p> }
           </div>
+          @if (puede('asignar-usuario')) {
+            <div class="space-y-1.5 sm:col-span-2">
+              <label hlmLabel for="personaUsuario">Usuario de {{ app }}</label>
+              <select id="personaUsuario" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('usuarioId', $any($event.target).value ? +$any($event.target).value : null)">
+                <option value="" [selected]="!d.usuarioId">Sin usuario</option>
+                @for (usuario of usuariosElegibles(); track usuario.id) {
+                  <option [value]="usuario.id" [selected]="usuario.id === d.usuarioId">{{ usuario.nombre }}</option>
+                }
+              </select>
+              <p class="text-xs text-muted-foreground">Solo aparecen los usuarios que aún no tienen persona. La persona sigue el estado (activo o inactivo) de su usuario.</p>
+              @if (error('usuarioId')) { <p class="text-sm text-destructive">{{ error('usuarioId') }}</p> }
+            </div>
+          }
         </div>
       } @else {
         <p class="py-8 text-center text-sm text-muted-foreground">Cargando...</p>

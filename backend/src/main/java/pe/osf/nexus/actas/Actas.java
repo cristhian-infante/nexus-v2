@@ -351,6 +351,36 @@ public class Actas {
                 "Ver el acta", aviso.beneficiarios(), UsuarioActual.id());
     }
 
+    /**
+     * Cierra sin firma un acta de entrega o devolución pendiente que nadie va a firmar (la persona ya no está en la
+     * empresa, o se generó por error): deja de pedir la firma y queda en el historial con su motivo. Una venta no:
+     * se anula.
+     */
+    @Transactional
+    public void cerrarSinFirma(long actaId, String motivo) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se cierra sin firma un acta que aún espera su firma.");
+        }
+        if (VENTA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Una venta no se cierra sin firma: anúlala.");
+        }
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "Escribe por qué se cierra sin firma.");
+        }
+        if (texto.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'SIN_FIRMA', motivo_rechazo = ?, rechazado_por = ?, fecha_rechazo = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, texto, usuario, usuario, actaId);
+    }
+
     private static List<Long> nulaComoVacia(Long usuario) {
         return usuario == null ? List.of() : List.of(usuario);
     }

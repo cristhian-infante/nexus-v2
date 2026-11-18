@@ -23,6 +23,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
   PENDIENTE: { titulo: 'No tienes actas pendientes', descripcion: 'Cuando te asignen un equipo, aparecerá aquí para que firmes.' },
   APROBADO: { titulo: 'No hay actas aprobadas', descripcion: 'Las actas que apruebes aparecerán en esta sección.' },
   RECHAZADO: { titulo: 'No hay actas rechazadas', descripcion: 'Las actas que rechaces aparecerán aquí con su motivo.' },
+  SIN_FIRMA: { titulo: 'No hay actas cerradas sin firma', descripcion: 'Las que TI cerró sin tu firma aparecerán aquí con su motivo.' },
 };
 
 /** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */

@@ -40,6 +40,11 @@
         @if (puedeEditar()) {
           <button hlmBtn variant="outline" (click)="abrir('editar')"><ng-icon name="lucidePencil" />Editar acta</button>
         }
+        @if (puedeCerrarSinFirma()) {
+          <button hlmBtn variant="outline" (click)="abrir('sin-firma')" title="Para cuando nadie la va a firmar: la persona ya no está en la empresa, o se generó por error">
+            <ng-icon name="lucideBan" />Cerrar sin firma
+          </button>
+        }
         @if (puedeRegenerar()) {
           <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')"><ng-icon name="lucideRefreshCw" />Regenerar acta</button>
         }
@@ -574,6 +579,48 @@
           <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
           <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
             {{ guardando() ? 'Rechazando...' : 'Rechazar acta' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Cerrar sin firma: nadie la va a firmar (la persona se fue de la empresa, o se generó por error) -->
+  <hlm-dialog [state]="dialogo() === 'sin-firma' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="cerrarSinFirma()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Cerrar sin firma el acta {{ a.codigo }}</h3>
+          <p hlmDialogDescription>
+            Deja de esperar la firma y queda en el historial con su motivo. La asignación o devolución que registra no cambia.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-sin-firma">Motivo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-sin-firma"
+            name="motivo"
+            rows="3"
+            maxlength="500"
+            class="w-full"
+            placeholder="Ya no está en la empresa / se generó por error…"
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando() || motivo.trim().length < 5">
+            {{ guardando() ? 'Cerrando...' : 'Cerrar sin firma' }}
           </button>
         </hlm-dialog-footer>
       </form>

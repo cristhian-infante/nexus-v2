@@ -74,7 +74,49 @@ public class PersonaController {
 
     /** Los datos que se editan de una persona; {@code tieneUsuario}: la sincronización con RR.HH. puede volver a escribirlos */
     public record DatosPersona(String tipoDocumento, String numeroDocumento, String nombres, String apellidos, String correo, Long empresaId,
-                               Long sedeId, Long cargoId, String departamento, Boolean tieneUsuario) {
+                               Long sedeId, Long cargoId, String departamento, Boolean tieneUsuario, Long usuarioId) {
+    }
+
+    /** El usuario que se le vincula a la persona (null: ninguno) */
+    public record Vinculo(Long usuarioId) {
+    }
+
+    /** Los usuarios que se le pueden vincular: los que no tienen persona, y el suyo */
+    @GetMapping("/{id}/usuarios-elegibles")
+    @PreAuthorize("hasAuthority('organizacion.personas.asignar-usuario')")
+    public List<Opcion> usuariosElegibles(@PathVariable long id) {
+        return bd.query("""
+                SELECT u.id, CONCAT(u.name, ' · ', u.email, CASE WHEN u.estado THEN '' ELSE ' (inactivo)' END)
+                  FROM users u
+                 WHERE u.deleted_at IS NULL AND (u.persona_id IS NULL OR u.persona_id = ?)
+                 ORDER BY u.estado DESC, u.name
+                """, (r, n) -> new Opcion(r.getLong(1), r.getString(2)), id);
+    }
+
+    /**
+     * Vincula a la persona el usuario elegido (o ninguno): el que tenía queda sin persona. Un usuario que ya es de otra
+     * persona no se le quita a esa. La persona sigue el estado de su usuario (trigger V30).
+     */
+    @PutMapping("/{id}/usuario")
+    @PreAuthorize("hasAuthority('organizacion.personas.asignar-usuario')")
+    @Transactional
+    public Map<String, String> vincularUsuario(@PathVariable long id, @RequestBody Vinculo vinculo) {
+        if (Filas.primeraONula(bd.queryForList("SELECT id FROM personas WHERE id = ? AND deleted_at IS NULL", Long.class, id)) == null) {
+            throw new NoEncontrado("La persona no existe.");
+        }
+        Long usuario = vinculo.usuarioId();
+        if (usuario != null && !Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND (persona_id IS NULL OR persona_id = ?))", Boolean.class,
+                usuario, id))) {
+            throw new ErrorDeValidacion(Map.of("usuarioId", "Ese usuario no existe o ya es de otra persona."));
+        }
+        bd.update("UPDATE users SET persona_id = NULL, updated_at = date_trunc('second', now()) WHERE persona_id = ? AND id IS DISTINCT FROM ?",
+                id, usuario);
+        if (usuario != null) {
+            bd.update("UPDATE users SET persona_id = ?, updated_at = date_trunc('second', now()) WHERE id = ?", id, usuario);
+        }
+
+        return Map.of("mensaje", usuario == null ? "La persona quedó sin usuario." : "Usuario vinculado a la persona.");
     }
 
     /** Todas las personas, con su estado y el de su usuario; {@code estado}: "activas", "inactivas" o vacío (todas) */
@@ -242,10 +284,12 @@ public class PersonaController {
         var p = Filas.primeraONula(bd.query("""
 
                 SELECT p.tipo_documento, p.numero_documento, p.nombres, p.apellidos, p.correo, p.empresa_id, p.sede_id, p.cargo_id, p.departamento,
-                       EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL) AS tiene_usuario
+                       EXISTS (SELECT 1 FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL) AS tiene_usuario,
+                       (SELECT u.id FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL ORDER BY u.estado DESC, u.id LIMIT 1) AS usuario_id
                   FROM personas p WHERE p.id = ? AND p.deleted_at IS NULL
                 """, (r, n) -> new DatosPersona(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5),
-                r.getObject(6, Long.class), r.getObject(7, Long.class), r.getObject(8, Long.class), r.getString(9), r.getBoolean(10)), id));
+                r.getObject(6, Long.class), r.getObject(7, Long.class), r.getObject(8, Long.class), r.getString(9), r.getBoolean(10),
+                r.getObject(11, Long.class)), id));
         if (p == null) {
             throw new NoEncontrado("La persona no existe.");
         }

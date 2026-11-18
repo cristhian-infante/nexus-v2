@@ -212,6 +212,7 @@ export class EquipoDetalle implements OnInit {
     PENDIENTE: 'Pendiente de firma',
     APROBADO: 'Firmada',
     RECHAZADO: 'Rechazada',
+    SIN_FIRMA: 'Cerrada sin firma',
   } as const;
 
   async ngOnInit(): Promise<void> {

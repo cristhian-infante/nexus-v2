@@ -123,6 +123,21 @@ export const VERSIONES: VersionNovedades[] = [
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Estrena logo, cada persona tiene un solo registro, los equipos se transfieren y corrigen en un paso, y el dashboard te dice lo que tienes que hacer.',
     nuevo: [
       {
+        desde: '3.0.1',
+        texto:
+          'Cerrar sin firma un acta que nadie va a firmar (la persona ya no está en la empresa, o se generó por error), con su motivo. Y al devolver o transferir el equipo de alguien que ya se fue, su acta de devolución se cierra sola.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas/todas',
+      },
+      {
+        desde: '3.0.1',
+        texto: 'Al editar una persona eliges su usuario (o ninguno), y la empresa, la sede y el cargo se buscan escribiendo. En Líneas, la empresa sale con su nombre.',
+        icono: 'lucidePencil',
+        permiso: 'organizacion.personas.editar',
+        enlace: '/inventario/personas',
+      },
+      {
         desde: '3.0.0',
         texto:
           'Transferir un equipo de una persona a otra en un solo paso: registra la devolución y la entrega, cada una con su acta para firmar. Desde la asignación, el equipo, la ficha de la persona o el menú ⋯ de Equipos.',
