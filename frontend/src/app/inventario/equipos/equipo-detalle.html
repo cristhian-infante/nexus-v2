@@ -104,6 +104,8 @@
           <dd class="mt-1 truncate font-medium">
             @if (e.asignacionActual; as a) {
               <a class="hover:text-primary hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
+            } @else if (ubicacion()?.fijo && ubicacion()?.nombre) {
+              <span class="text-muted-foreground">En uso en {{ ubicacion()!.nombre }}</span>
             } @else {
               <span class="text-muted-foreground">Sin asignar</span>
             }
@@ -112,6 +114,14 @@
         <div class="border-r p-4">
           <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideMapPin" size="12" />Sede</dt>
           <dd class="mt-1 truncate font-medium">{{ e.sede?.nombre ?? '—' }}</dd>
+          @if (ubicacion()?.nombre || (e.sede && puede('editar'))) {
+            <dd class="mt-0.5 flex items-center gap-1 text-xs">
+              <span class="truncate" [class.text-muted-foreground]="!ubicacion()?.nombre">› {{ ubicacion()?.nombre ?? 'Sin ubicación' }}</span>
+              @if (e.sede && puede('editar')) {
+                <button type="button" class="shrink-0 font-medium text-primary hover:underline" (click)="abrirCambioDeUbicacion()">Cambiar</button>
+              }
+            </dd>
+          }
         </div>
         <div class="p-4">
           <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideBuilding" size="12" />Empresa</dt>
@@ -356,6 +366,34 @@
   <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiqueta" [parametros]="{ equipos: e.etiqueta }" />
   <nx-vender-equipo [(abierto)]="vendiendo" [etiqueta]="e.etiqueta" />
   <nx-dar-de-baja [(abierto)]="dandoDeBaja" [etiqueta]="e.etiqueta" (hecho)="ngOnInit()" />
+
+  <hlm-dialog [state]="cambiandoUbicacion() ? 'open' : 'closed'" (closed)="cambiandoUbicacion.set(false)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="guardarUbicacion()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Ubicación de {{ e.etiqueta }}</h3>
+          <p class="text-sm text-muted-foreground">El lugar dentro de {{ e.sede?.nombre }} donde está el equipo.</p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="ubicacionEquipo">Ubicación</label>
+          <select id="ubicacionEquipo" name="ubicacionEquipo" class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                  [ngModel]="ubicacionElegida()" (ngModelChange)="ubicacionElegida.set($event)">
+            <option value="">Sin ubicación</option>
+            @for (u of ubicacionesDeLaSede(); track u.id) {
+              <option [value]="'' + u.id">{{ u.nombre }}</option>
+            }
+          </select>
+          @if (!ubicacionesDeLaSede().length) {
+            <p class="text-xs text-muted-foreground">Esta sede aún no tiene ubicaciones: se agregan en Sedes › Ubicaciones.</p>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" (click)="cambiandoUbicacion.set(false)">Cancelar</button>
+          <button hlmBtn type="submit">Guardar</button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
 
   <hlm-dialog [state]="cambiandoEstado() ? 'open' : 'closed'" (closed)="cambiandoEstado.set(false)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">

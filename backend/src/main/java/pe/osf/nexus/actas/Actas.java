@@ -305,6 +305,47 @@ public class Actas {
     }
 
     /**
+     * Cambia el PDF de un acta en papel subido por error (otro archivo, la página equivocada). Mientras está por revisar
+     * lo cambia quien la subió o TI: si lo cambia TI queda aprobada, si lo cambia la persona sigue por revisar. Ya
+     * aprobada, solo TI y con su motivo. El PDF anterior no se borra y el cambio queda en las observaciones.
+     */
+    @Transactional
+    public void reemplazarPapel(long actaId, byte[] pdf, LocalDateTime fechaFirma, String motivo, boolean esTi) {
+        var acta = buscar(actaId);
+        String rutaAnterior = Filas.primeraONula(bd.query("SELECT url_pdf FROM actas WHERE id = ?", (r, n) -> r.getString(1), actaId));
+        boolean porRevisar = EN_REVISION.equals(acta.estado());
+        if (rutaAnterior == null || VENTA.equals(acta.tipo()) || !(porRevisar || APROBADO.equals(acta.estado()))) {
+            throw new ErrorDeValidacion("general", "Solo se cambia el PDF de un acta que se subió firmada en papel.");
+        }
+        if (!porRevisar && !esTi) {
+            throw new ErrorDeValidacion("general", "El acta ya fue aceptada: pide a TI que cambie el PDF.");
+        }
+        String texto = motivo == null ? "" : motivo.trim();
+        if (!porRevisar && texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "Explica por qué se cambia (por ejemplo: se subió otro archivo).");
+        }
+        if (texto.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
+        String ruta = "actas/%s_%s.pdf".formatted(acta.codigo(), LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        String nota = "PDF firmado reemplazado por " + (quien == null ? "TI" : quien) + " el "
+                + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + (texto.isEmpty() ? "." : ": " + texto);
+        String estado = esTi ? APROBADO : EN_REVISION;
+
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = ?, aprobado_por = ?, fecha_aprobacion = ?, hash_documento = ?, url_pdf = ?,
+                       observaciones_admin = CONCAT_WS(chr(10), NULLIF(observaciones_admin, ''), CAST(? AS text)),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, estado, usuario, fechaFirma.withNano(0), HashActa.sha256(pdf), ruta, nota, usuario, actaId);
+
+        archivosPrivados.guardar(ruta, pdf);
+    }
+
+    /**
      * TI revisa el acta en papel que subió la persona: si el PDF es el acta y está firmada, la acepta (queda aprobada);
      * si no (no está firmada, no es el acta…), la rechaza con su motivo: vuelve a esperar la firma y a la persona le
      * llega el motivo para que la vuelva a subir o la firme en el sistema.

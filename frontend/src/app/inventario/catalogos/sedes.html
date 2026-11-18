@@ -36,7 +36,7 @@
               <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
             </td>
               <td hlmTd class="text-right">
-                @if (puede('editar') || puede('cambiar-estado') || puede('eliminar')) {
+                @if (puede('ver')) {
                   <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
                     <ng-icon name="lucideEllipsis" />
                   </button>
@@ -45,6 +45,7 @@
                       @if (puede('editar')) {
                         <button hlmDropdownMenuItem (click)="abrir(fila)"><ng-icon name="lucidePencil" />Editar</button>
                       }
+                      <button hlmDropdownMenuItem (click)="abrirUbicaciones(fila)"><ng-icon name="lucideMapPin" />Ubicaciones</button>
                       @if (puede('cambiar-estado')) {
                         <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
                       }
@@ -101,5 +102,58 @@
         <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
       </hlm-dialog-footer>
     </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog [state]="sedeDeUbicaciones() ? 'open' : 'closed'" (closed)="cerrarUbicaciones()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle>Ubicaciones de {{ sedeDeUbicaciones()?.nombre }}</h3>
+      <p class="text-sm text-muted-foreground">Los lugares de la sede (oficinas, almacenes, salas) donde están los equipos fijos: impresoras, PCs, servidores.</p>
+    </hlm-dialog-header>
+
+    @if (puede('crear') || puede('editar')) {
+      <form class="flex gap-2" (ngSubmit)="agregarUbicacion()">
+        <input hlmInput name="nuevaUbicacion" class="flex-1" placeholder="Oficina de Administración" aria-label="Nueva ubicación"
+               [ngModel]="nuevaUbicacion()" (ngModelChange)="nuevaUbicacion.set($event)" />
+        <button hlmBtn type="submit" [disabled]="!nuevaUbicacion().trim()">Agregar</button>
+      </form>
+    }
+    @if (errorUbicacion()) {
+      <p class="text-sm text-destructive" role="alert">{{ errorUbicacion() }}</p>
+    }
+
+    <ul class="max-h-80 divide-y overflow-y-auto rounded-lg border" [attr.aria-busy]="cargandoUbicaciones()">
+      @for (ubicacion of ubicaciones(); track ubicacion.id) {
+        <li class="flex items-center gap-2 px-3 py-2 text-sm">
+          @if (renombrando()?.id === ubicacion.id) {
+            <input hlmInput class="h-8 flex-1" [attr.aria-label]="'Nuevo nombre de ' + ubicacion.nombre" [value]="renombrando()!.nombre"
+                   (input)="renombrando.set({ id: ubicacion.id, nombre: $any($event.target).value })" (keydown.enter)="guardarNombre()" />
+            <button hlmBtn size="icon-sm" variant="ghost" title="Guardar" aria-label="Guardar nombre" (click)="guardarNombre()"><ng-icon name="lucideCheck" /></button>
+            <button hlmBtn size="icon-sm" variant="ghost" title="Cancelar" aria-label="Cancelar" (click)="renombrando.set(null)"><ng-icon name="lucideX" /></button>
+          } @else {
+            <ng-icon name="lucideMapPin" class="shrink-0 text-muted-foreground" />
+            <span class="flex-1">{{ ubicacion.nombre }}</span>
+            <span class="text-xs text-muted-foreground tabular-nums">{{ ubicacion.equipos }} {{ ubicacion.equipos === 1 ? 'equipo' : 'equipos' }}</span>
+            @if (puede('editar')) {
+              <button hlmBtn size="icon-sm" variant="ghost" title="Renombrar" [attr.aria-label]="'Renombrar ' + ubicacion.nombre"
+                      (click)="renombrando.set({ id: ubicacion.id, nombre: ubicacion.nombre })"><ng-icon name="lucidePencil" /></button>
+            }
+            @if (puede('eliminar')) {
+              <button hlmBtn size="icon-sm" variant="ghost" class="text-destructive" title="Eliminar" [attr.aria-label]="'Eliminar ' + ubicacion.nombre"
+                      (click)="eliminarUbicacion(ubicacion)"><ng-icon name="lucideTrash2" /></button>
+            }
+          }
+        </li>
+      } @empty {
+        <li class="px-3 py-6 text-center text-sm text-muted-foreground">
+          {{ cargandoUbicaciones() ? 'Cargando...' : 'Esta sede aún no tiene ubicaciones.' }}
+        </li>
+      }
+    </ul>
+
+    <hlm-dialog-footer>
+      <button hlmBtn type="button" variant="outline" (click)="cerrarUbicaciones()">Cerrar</button>
+    </hlm-dialog-footer>
   </hlm-dialog-content>
 </hlm-dialog>

@@ -228,6 +228,30 @@ public class ActaController {
         return consultas.detalle(id, lector(autenticacion));
     }
 
+    /** Cambia el PDF de un acta en papel subido por error: la persona mientras está por revisar; TI también ya aprobada, con motivo */
+    @PostMapping(path = "/{id}/reemplazar-papel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Detalle reemplazarPapel(@PathVariable long id, @org.springframework.web.bind.annotation.RequestPart(required = false) MultipartFile archivo,
+                                   @RequestParam(required = false) java.time.LocalDate fechaFirma, @RequestParam(required = false) String motivo,
+                                   Authentication autenticacion) {
+        Detalle acta = consultas.detalle(id, lector(autenticacion));
+        boolean esTi = autenticacion.getAuthorities().stream().anyMatch(a -> "inventario.actas.regenerar".equals(a.getAuthority()));
+        if (!acta.esBeneficiario() && !esTi) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo la persona del acta o TI cambian el acta firmada.");
+        }
+        var errores = new java.util.LinkedHashMap<String, String>();
+        byte[] contenido = pe.osf.nexus.inventario.calidad.RegularizacionDeActas.pdfValido(archivo, errores);
+        java.time.LocalDate fecha = fechaFirma == null ? java.time.LocalDate.now() : fechaFirma;
+        if (fecha.isAfter(java.time.LocalDate.now())) {
+            errores.put("fechaFirma", "La fecha de firma no puede ser futura.");
+        }
+        if (!errores.isEmpty()) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion(errores);
+        }
+        actas.reemplazarPapel(id, contenido, fecha.equals(java.time.LocalDate.now()) ? java.time.LocalDateTime.now() : fecha.atStartOfDay(), motivo, esTi);
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
     /** La revisión de TI de un acta en papel que subió la persona: aceptar, o rechazar con su motivo */
     public record RevisionPapel(boolean aceptar, String motivo) {
     }

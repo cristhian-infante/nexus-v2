@@ -10,6 +10,7 @@ import {
   lucideFilePlus2,
   lucideFileUp,
   lucideImagePlus,
+  lucideMapPin,
   lucideMerge,
   lucidePencil,
   lucideTriangleAlert,
@@ -39,6 +40,19 @@ import {
   resumenBloque,
 } from './sin-acta.modelo';
 import { nombreApp } from '../../nucleo/marca';
+
+/** Una nota de equipos fijos que parece un lugar, con cuántos equipos la tienen en esa sede */
+interface SugerenciaUbicacion {
+  sedeId: number;
+  sede: string;
+  nombre: string;
+  equipos: number;
+}
+
+interface SugerenciasUbicacion {
+  sugerencias: SugerenciaUbicacion[];
+  fijosSinUbicacion: number;
+}
 
 interface EquipoResumido {
   id: number;
@@ -135,6 +149,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
       lucideFilePlus2,
       lucideFileUp,
       lucideImagePlus,
+      lucideMapPin,
       lucideMerge,
       lucidePencil,
       lucideTriangleAlert,
@@ -161,6 +176,8 @@ export class CalidadDatos implements OnInit {
   readonly puedeSubirFotos = computed(() => this.sesion.puede('inventario.modelos.editar'));
   readonly puedeVerAreas = computed(() => this.sesion.puede('soporte.solicitudes.configurar'));
   readonly puedeUnirPersonas = computed(() => this.sesion.puede('organizacion.personas.eliminar'));
+  /** Ubicar equipos fijos (impresoras, PCs…) a partir de lo que dicen sus notas */
+  readonly puedeUbicarEquipos = computed(() => this.sesion.puede('inventario.equipos.editar'));
   /** El modelo cuya foto se está subiendo */
   readonly subiendoFoto = signal<number | null>(null);
 
@@ -179,7 +196,7 @@ export class CalidadDatos implements OnInit {
       return [];
     }
 
-    return [
+    const tarjetas = [
       { id: 'macs', titulo: 'MAC', total: datos.macs },
       { id: 'series', titulo: 'Series repetidas', total: datos.series.length },
       { id: 'licencias', titulo: 'Licencias excedidas', total: datos.licencias.length },
@@ -193,6 +210,9 @@ export class CalidadDatos implements OnInit {
       { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
       { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
     ];
+    const ubicaciones = this.sugerencias();
+
+    return ubicaciones ? [...tarjetas, { id: 'ubicaciones', titulo: 'Fijos sin ubicación', total: ubicaciones.fijosSinUbicacion }] : tarjetas;
   });
 
   async ngOnInit(): Promise<void> {
@@ -201,6 +221,57 @@ export class CalidadDatos implements OnInit {
       await this.sinActa.cargar(1);
     } catch (error) {
       avisos.error(error);
+    }
+    await this.cargarSugerencias();
+  }
+
+  // ── Ubicaciones de los equipos fijos desde sus notas ("Oficina de Administración")
+
+  readonly sugerencias = signal<SugerenciasUbicacion | null>(null);
+  /** Las elegidas, por sede y nombre */
+  readonly elegidasUbicacion = signal<ReadonlySet<string>>(new Set());
+  readonly ubicando = signal(false);
+
+  protected claveSugerencia(s: SugerenciaUbicacion): string {
+    return `${s.sedeId}|${s.nombre.toLowerCase()}`;
+  }
+
+  private async cargarSugerencias(): Promise<void> {
+    if (!this.puedeUbicarEquipos()) {
+      return;
+    }
+    try {
+      const sugerencias = await this.http.get<SugerenciasUbicacion>('/api/inventario/ubicaciones/sugerencias');
+      this.sugerencias.set(sugerencias);
+      this.elegidasUbicacion.set(new Set());
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  alternarSugerencia(s: SugerenciaUbicacion): void {
+    const clave = this.claveSugerencia(s);
+    this.elegidasUbicacion.update((elegidas) => {
+      const nuevas = new Set(elegidas);
+      nuevas.has(clave) ? nuevas.delete(clave) : nuevas.add(clave);
+      return nuevas;
+    });
+  }
+
+  async ubicarDesdeNotas(): Promise<void> {
+    const elegidas = (this.sugerencias()?.sugerencias ?? []).filter((s) => this.elegidasUbicacion().has(this.claveSugerencia(s)));
+    if (elegidas.length === 0) {
+      return;
+    }
+    this.ubicando.set(true);
+    try {
+      const { mensaje } = await this.http.post<{ ubicados: number; mensaje: string }>('/api/inventario/ubicaciones/desde-notas', { elegidas });
+      avisos.exito(mensaje);
+      await this.cargarSugerencias();
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.ubicando.set(false);
     }
   }
 

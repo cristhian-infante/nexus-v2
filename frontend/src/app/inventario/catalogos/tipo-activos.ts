@@ -27,6 +27,8 @@ export interface TipoActivo {
   categoria: CategoriaActivo;
   creadoEn: string;
   actualizadoEn: string;
+  /** Equipo fijo (impresora, PC, servidor…): se ubica en un lugar de la sede */
+  fijo: boolean;
 }
 
 /** Tipos de activo (Laptop, Monitor…): la abreviatura forma la etiqueta de los equipos. */
@@ -51,7 +53,10 @@ export interface TipoActivo {
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './tipo-activos.html',
 })
-export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; abreviatura: string; descripcion: string | null; categoria: CategoriaActivo }> {
+export class TipoActivos extends PantallaCatalogo<
+  TipoActivo,
+  { nombre: string; abreviatura: string; descripcion: string | null; categoria: CategoriaActivo; fijo: boolean }
+> {
   protected readonly api = '/api/inventario/tipo-activos';
   protected readonly permisos = 'inventario.tipo-activos';
   protected readonly singular = 'tipo de activo';
@@ -60,6 +65,7 @@ export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; 
   readonly abreviatura = signal('');
   readonly descripcion = signal('');
   readonly categoria = signal<CategoriaActivo>('COMPUTO');
+  readonly fijo = signal(false);
   protected readonly categorias = CATEGORIAS_ACTIVO;
   protected readonly clavesCategoria = Object.keys(CATEGORIAS_ACTIVO) as CategoriaActivo[];
 
@@ -68,9 +74,16 @@ export class TipoActivos extends PantallaCatalogo<TipoActivo, { nombre: string; 
     this.abreviatura.set(fila?.abreviatura ?? '');
     this.descripcion.set(fila?.descripcion ?? '');
     this.categoria.set(fila?.categoria ?? 'COMPUTO');
+    this.fijo.set(fila?.fijo ?? false);
   }
 
   protected datosDelFormulario() {
-    return { nombre: this.nombre(), abreviatura: this.abreviatura(), descripcion: this.descripcion() || null, categoria: this.categoria() };
+    return {
+      nombre: this.nombre(),
+      abreviatura: this.abreviatura(),
+      descripcion: this.descripcion() || null,
+      categoria: this.categoria(),
+      fijo: this.fijo(),
+    };
   }
 }

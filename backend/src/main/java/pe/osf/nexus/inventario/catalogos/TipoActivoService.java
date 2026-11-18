@@ -135,6 +135,9 @@ public class TipoActivoService {
         if (datos.categoria() != null && !datos.categoria().isBlank()) {
             tipo.setCategoria(datos.categoria().trim().toUpperCase(java.util.Locale.ROOT));
         }
+        if (datos.fijo() != null) {
+            tipo.setFijo(datos.fijo());
+        }
     }
 
     private static String limpiar(String busqueda) {

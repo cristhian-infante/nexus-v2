@@ -81,6 +81,78 @@ public class UbicacionController {
     }
 
     /** Se elimina si ya no tiene equipos; si tiene, primero se les cambia la ubicación */
+    /** Una nota de equipos fijos que parece un lugar ("Oficina de Administración"), con cuántos equipos la tienen en esa sede */
+    public record Sugerencia(long sedeId, String sede, String nombre, long equipos) {
+    }
+
+    /** Lo que Calidad de datos muestra: las notas que pueden ser ubicaciones y cuántos fijos siguen sin ubicación */
+    public record Sugerencias(List<Sugerencia> sugerencias, long fijosSinUbicacion) {
+    }
+
+    /** Las notas que se pueden volver ubicación; TI elige cuáles */
+    public record Conversion(List<Sugerencia> elegidas) {
+    }
+
+    /** Notas cortas (hasta 60 caracteres) de equipos fijos sin ubicación, agrupadas por sede: probablemente su lugar */
+    private static final String NOTAS_DE_FIJOS = """
+            FROM equipos e
+            JOIN tipo_activos t ON t.id = e.tipo_activo_id AND t.fijo
+            JOIN sedes s ON s.id = e.sede_id
+           WHERE e.deleted_at IS NULL AND e.ubicacion_id IS NULL
+             AND NULLIF(TRIM(e.notas_condicion), '') IS NOT NULL AND length(TRIM(e.notas_condicion)) <= 60
+            """;
+
+    @GetMapping("/sugerencias")
+    @PreAuthorize("hasAuthority('inventario.equipos.editar')")
+    public Sugerencias sugerencias() {
+        var sugerencias = bd.query("SELECT s.id, s.nombre, MIN(TRIM(e.notas_condicion)) AS nombre_nota, COUNT(*) " + NOTAS_DE_FIJOS
+                        + " GROUP BY s.id, s.nombre, lower(TRIM(e.notas_condicion)) ORDER BY s.nombre, COUNT(*) DESC LIMIT 200",
+                (r, n) -> new Sugerencia(r.getLong(1), r.getString(2), r.getString(3), r.getLong(4)));
+        long sinUbicacion = bd.queryForObject("""
+                SELECT COUNT(*) FROM equipos e JOIN tipo_activos t ON t.id = e.tipo_activo_id AND t.fijo
+                 WHERE e.deleted_at IS NULL AND e.ubicacion_id IS NULL
+                """, Long.class);
+
+        return new Sugerencias(sugerencias, sinUbicacion);
+    }
+
+    /**
+     * Vuelve ubicaciones las notas elegidas: crea el lugar en su sede (o usa el que ya existe con ese nombre) y se lo
+     * pone a los equipos fijos de esa sede con esa nota. La nota no se borra.
+     */
+    @PostMapping("/desde-notas")
+    @PreAuthorize("hasAuthority('inventario.equipos.editar')")
+    @Transactional
+    public Map<String, Object> desdeNotas(@RequestBody Conversion conversion) {
+        if (conversion.elegidas() == null || conversion.elegidas().isEmpty()) {
+            throw new ErrorDeValidacion("elegidas", "Elige al menos una nota.");
+        }
+        Long usuario = UsuarioActual.id();
+        int ubicadas = 0;
+        for (Sugerencia s : conversion.elegidas()) {
+            String nombre = s.nombre() == null ? "" : s.nombre().trim().replaceAll("\\s+", " ");
+            if (nombre.isEmpty() || nombre.length() > 150) {
+                continue;
+            }
+            Long ubicacion = bd.queryForList("SELECT id FROM ubicaciones WHERE sede_id = ? AND lower(nombre) = lower(?) AND deleted_at IS NULL",
+                    Long.class, s.sedeId(), nombre).stream().findFirst().orElse(null);
+            if (ubicacion == null) {
+                ubicacion = bd.queryForObject("""
+                        INSERT INTO ubicaciones (sede_id, nombre, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                        """, Long.class, s.sedeId(), nombre, usuario, usuario);
+            }
+            ubicadas += bd.update("""
+                    UPDATE equipos e SET ubicacion_id = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                      FROM tipo_activos t
+                     WHERE t.id = e.tipo_activo_id AND t.fijo AND e.deleted_at IS NULL AND e.ubicacion_id IS NULL
+                       AND e.sede_id = ? AND lower(TRIM(e.notas_condicion)) = lower(?)
+                    """, ubicacion, usuario, s.sedeId(), s.nombre() == null ? "" : s.nombre().trim());
+        }
+
+        return Map.of("ubicados", ubicadas, "mensaje", ubicadas == 1 ? "Se ubicó 1 equipo." : "Se ubicaron " + ubicadas + " equipos.");
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('inventario.sedes.eliminar')")
     @Transactional

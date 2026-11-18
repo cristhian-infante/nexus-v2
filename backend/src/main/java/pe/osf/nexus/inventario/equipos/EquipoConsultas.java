@@ -68,7 +68,41 @@ public class EquipoConsultas {
     /** Una fila del listado de equipos. */
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
-                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia) {
+                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia, String ubicacion) {
+    }
+
+    /** Dónde está el equipo dentro de su sede (si tiene) y si su tipo es fijo (se ubica en un lugar, no va con una persona) */
+    public record UbicacionDelEquipo(Long id, String nombre, boolean fijo) {
+    }
+
+    public long idPorEtiqueta(String etiqueta) {
+        return bd.queryForList("SELECT id FROM equipos WHERE upper(etiqueta) = upper(:etiqueta) AND deleted_at IS NULL",
+                new MapSqlParameterSource("etiqueta", etiqueta), Long.class).stream().findFirst()
+                .orElseThrow(() -> new pe.osf.nexus.comun.NoEncontrado("El equipo no existe."));
+    }
+
+    /** Pone (o quita, con null) el lugar del equipo: tiene que ser de su misma sede */
+    public void cambiarUbicacion(long equipoId, Long ubicacionId) {
+        if (ubicacionId != null && !Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM ubicaciones u JOIN equipos e ON e.sede_id = u.sede_id
+                                WHERE u.id = :ubicacion AND e.id = :equipo AND u.deleted_at IS NULL)
+                """, new MapSqlParameterSource("ubicacion", ubicacionId).addValue("equipo", equipoId), Boolean.class))) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion("ubicacionId", "Elige una ubicación de la sede del equipo.");
+        }
+        bd.update("UPDATE equipos SET ubicacion_id = :ubicacion, actualizado_por = :usuario, updated_at = date_trunc('second', now()) WHERE id = :equipo",
+                new MapSqlParameterSource("ubicacion", ubicacionId).addValue("usuario", pe.osf.nexus.comun.UsuarioActual.id()).addValue("equipo", equipoId));
+    }
+
+    public UbicacionDelEquipo ubicacionDe(long equipoId) {
+        return bd.query("""
+                SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo
+                  FROM equipos e
+                  LEFT JOIN ubicaciones ub ON ub.id = e.ubicacion_id AND ub.deleted_at IS NULL
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE e.id = :id
+                """, new MapSqlParameterSource("id", equipoId),
+                (r, n) -> new UbicacionDelEquipo(r.getObject("id", Long.class), r.getString("nombre"), r.getBoolean("fijo")))
+                .stream().findFirst().orElse(new UbicacionDelEquipo(null, null, false));
     }
 
     private static final String DESDE = """
@@ -78,6 +112,7 @@ public class EquipoConsultas {
               LEFT JOIN modelos m ON m.id = e.modelo_id
               LEFT JOIN empresas em ON em.id = e.empresa_id
               LEFT JOIN sedes s ON s.id = e.sede_id
+              LEFT JOIN ubicaciones ub ON ub.id = e.ubicacion_id AND ub.deleted_at IS NULL
               LEFT JOIN LATERAL (
                     SELECT a.id, a.fecha_asignacion, p.nombres, p.apellidos, p.numero_documento
                       FROM asignaciones a JOIN personas p ON p.id = a.persona_id
@@ -294,7 +329,7 @@ public class EquipoConsultas {
     private static String seleccion() {
         return """
                 SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
-                       em.razon_social AS empresa, s.nombre AS sede,
+                       em.razon_social AS empresa, s.nombre AS sede, ub.nombre AS ubicacion,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
                        actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id,
                 """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado, " + EN_GARANTIA + " AS en_garantia ";
@@ -306,7 +341,7 @@ public class EquipoConsultas {
         return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
-                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"));
+                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"), r.getString("ubicacion"));
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {
@@ -317,7 +352,7 @@ public class EquipoConsultas {
             condiciones.add("""
                     (e.etiqueta ILIKE :busqueda OR e.numero_serie ILIKE :busqueda OR f.nombre ILIKE :busqueda
                      OR t.nombre ILIKE :busqueda OR m.nombre ILIKE :busqueda OR em.razon_social ILIKE :busqueda
-                     OR s.nombre ILIKE :busqueda OR actual.nombres ILIKE :busqueda OR actual.apellidos ILIKE :busqueda
+                     OR s.nombre ILIKE :busqueda OR ub.nombre ILIKE :busqueda OR actual.nombres ILIKE :busqueda OR actual.apellidos ILIKE :busqueda
                      OR actual.numero_documento ILIKE :busqueda)""");
         }
 

@@ -209,6 +209,21 @@ export class ActaDetalle {
     const acta = this.acta();
     return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar'));
   });
+  /** TI de actas: la que sube en papel queda aprobada directo y puede cambiar el PDF de una ya aprobada */
+  readonly esTi = computed(() => this.sesion.puede('inventario.actas.regenerar'));
+  /**
+   * Se subió el PDF equivocado: mientras está por revisar lo cambia quien la subió o TI; ya aprobada, solo TI (con
+   * motivo). Las firmadas en el sistema no se tocan.
+   */
+  readonly puedeCambiarPapel = computed(() => {
+    const acta = this.acta();
+    if (!acta?.firmadaEnPapel || acta.tipo === 'VENTA') {
+      return false;
+    }
+    return (acta.estado === 'EN_REVISION' && (acta.esBeneficiario || this.esTi())) || (acta.estado === 'APROBADO' && this.esTi());
+  });
+  /** El diálogo de subir el acta en papel cambia el PDF que ya tiene */
+  readonly cambiandoPapel = computed(() => this.acta()?.estado !== 'PENDIENTE');
   /** Una cerrada sin firma por error se reabre: vuelve a esperar la firma */
   readonly puedeReabrir = computed(() => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'));
   readonly puedeAnularVenta = computed(() => {
@@ -590,10 +605,17 @@ export class ActaDetalle {
     const datos = new FormData();
     datos.append('archivo', archivo);
     datos.append('fechaFirma', this.fechaFirmaPapel);
+    const cambiando = this.cambiandoPapel();
+    if (cambiando && this.motivo.trim()) {
+      datos.append('motivo', this.motivo.trim());
+    }
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/firmada-en-papel`, datos));
+      const ruta = cambiando ? 'reemplazar-papel' : 'firmada-en-papel';
+      const acta = await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/${ruta}`, datos);
+      this.acta.set(acta);
       this.archivoFirmado.set(null);
-      avisos.exito('Acta firmada en papel registrada: quedó aprobada con el PDF que subiste.');
+      const queda = acta.estado === 'EN_REVISION' ? 'queda por revisar: TI verá que sea el acta y que esté firmada.' : 'quedó aprobada.';
+      avisos.exito(cambiando ? `PDF cambiado: ${queda}` : `Acta firmada en papel registrada: ${queda}`);
     });
   }
 
@@ -713,7 +735,7 @@ export class ActaDetalle {
       this.terminos.set(null);
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
         this.abrir('editar');
-      } else if (this.abrirSubida() === '1' && this.puedeSubirFirmada()) {
+      } else if (this.abrirSubida() === '1' && (this.puedeSubirFirmada() || this.puedeCambiarPapel())) {
         this.abrir('papel');
       }
     } catch (error) {

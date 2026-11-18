@@ -65,7 +65,8 @@ import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
 import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
-import { DetalleEquipo, ESTADOS, EstadoEquipo, iconoDelTipo } from './equipos.modelo';
+import { DetalleEquipo, ESTADOS, EstadoEquipo, UbicacionDelEquipo, iconoDelTipo } from './equipos.modelo';
+import { Ubicacion } from '../catalogos/sedes';
 import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
 
@@ -230,6 +231,41 @@ export class EquipoDetalle implements OnInit {
     await this.cargarEquipo();
   }
 
+  /** El lugar del equipo dentro de su sede (oficina, almacén…) */
+  readonly ubicacion = signal<UbicacionDelEquipo | null>(null);
+  readonly cambiandoUbicacion = signal(false);
+  readonly ubicacionesDeLaSede = signal<Ubicacion[]>([]);
+  /** La elegida en la ventana: '' es "sin ubicación" */
+  readonly ubicacionElegida = signal('');
+
+  async abrirCambioDeUbicacion(): Promise<void> {
+    const sede = this.equipo()?.sede;
+    if (!sede) {
+      return;
+    }
+    this.ubicacionElegida.set(this.ubicacion()?.id ? String(this.ubicacion()!.id) : '');
+    this.cambiandoUbicacion.set(true);
+    try {
+      this.ubicacionesDeLaSede.set(await this.http.get<Ubicacion[]>('/api/inventario/ubicaciones', { sedeId: sede.id }));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  async guardarUbicacion(): Promise<void> {
+    try {
+      this.ubicacion.set(
+        await this.http.patch<UbicacionDelEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/ubicacion`, {
+          ubicacionId: this.ubicacionElegida() ? Number(this.ubicacionElegida()) : null,
+        }),
+      );
+      this.cambiandoUbicacion.set(false);
+      avisos.exito('Ubicación actualizada.');
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
   /** También al abrir o cerrar un caso de garantía: el equipo cambió de estado */
   async cargarEquipo(): Promise<void> {
     try {
@@ -237,6 +273,9 @@ export class EquipoDetalle implements OnInit {
         await this.http.get<DetalleEquipo>(
           `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}`,
         ),
+      );
+      this.ubicacion.set(
+        await this.http.get<UbicacionDelEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/ubicacion`).catch(() => null),
       );
     } catch (error) {
       if (ErrorApi.desde(error).estado === 404) {

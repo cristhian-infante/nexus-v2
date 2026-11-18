@@ -50,7 +50,12 @@
           @for (tipo of listado.filas(); track tipo.id) {
             <tr hlmTr>
               <td hlmTd class="font-mono font-semibold">{{ tipo.abreviatura }}</td>
-              <td hlmTd class="font-medium">{{ tipo.nombre }}</td>
+              <td hlmTd class="font-medium">
+                {{ tipo.nombre }}
+                @if (tipo.fijo) {
+                  <span hlmBadge variant="outline" class="ml-1" title="Se ubica en un lugar de la sede">Fijo</span>
+                }
+              </td>
               <td hlmTd>{{ categorias[tipo.categoria].nombre }}</td>
               <td hlmTd class="max-w-xs truncate text-muted-foreground">{{ tipo.descripcion ?? '—' }}</td>
               <td hlmTd>
@@ -137,6 +142,14 @@
           <p class="text-sm text-destructive">{{ error('categoria') }}</p>
         }
       </div>
+
+      <label class="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <input type="checkbox" name="fijo" class="mt-0.5 size-4 accent-primary" [ngModel]="fijo()" (ngModelChange)="fijo.set($event)" />
+        <span>
+          <span class="block font-medium">Equipo fijo</span>
+          <span class="block text-xs text-muted-foreground">Impresoras, PCs, servidores…: no van con una persona, se ubican en un lugar de la sede (oficina, almacén, sala).</span>
+        </span>
+      </label>
 
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>

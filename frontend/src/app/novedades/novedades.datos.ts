@@ -133,9 +133,18 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.1',
         texto:
-          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: TI revisa que sea el acta y que esté firmada, y la acepta (queda aprobada) o te dice por qué no. Si la sube TI, queda aprobada directo. Vale para entregas y devoluciones.',
+          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: TI revisa que sea el acta y que esté firmada, y la acepta (queda aprobada) o te dice por qué no. Si la sube TI, queda aprobada directo. ¿Se subió otro archivo por error? Cambiar PDF firmado lo reemplaza (ya aprobada, solo TI y con su motivo). Vale para entregas y devoluciones.',
         icono: 'lucideFileText',
         enlace: '/inventario/actas',
+        destacado: true,
+      },
+      {
+        desde: '3.0.1',
+        texto:
+          'Ubicación exacta de los equipos fijos (impresoras, PCs, servidores…): cada sede tiene sus lugares (Oficina de Administración, Almacén…) y en la ficha del equipo pulsas Cambiar junto a la sede. Si no tiene a nadie, dice En uso en ese lugar. En Calidad de datos, las notas que ya decían el lugar se vuelven ubicaciones con un clic.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
         destacado: true,
       },
       {

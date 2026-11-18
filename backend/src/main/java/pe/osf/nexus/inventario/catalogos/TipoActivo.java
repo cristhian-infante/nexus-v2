@@ -40,4 +40,8 @@ public class TipoActivo extends EntidadConPapelera {
      */
     @Column(nullable = false, length = 20)
     private String categoria = "COMPUTO";
+
+    /** Equipo fijo (impresora, PC, servidor…): se ubica en un lugar de la sede, no va con una persona */
+    @Column(nullable = false)
+    private boolean fijo;
 }

@@ -1,0 +1,92 @@
+package pe.osf.nexus.organizacion;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import pe.osf.nexus.soporte.PruebaIntegracion;
+
+/** Ubicaciones dentro de cada sede para los equipos fijos (impresoras, PCs…). */
+class UbicacionTest extends PruebaIntegracion {
+
+    private static final String API = "/api/inventario/ubicaciones";
+
+    String ti;
+    long paita;
+    long surco;
+    long impresora;
+
+    @BeforeEach
+    void datos() {
+        ti = usuarioCon("inventario.sedes.ver", "inventario.sedes.crear", "inventario.sedes.editar", "inventario.sedes.eliminar",
+                "inventario.equipos.editar", "inventario.equipos.ver-detalle", "inventario.equipos.ver");
+        paita = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PLANTA PAITA') RETURNING id", Long.class);
+        surco = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('OFICINA SURCO') RETURNING id", Long.class);
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, fijo) VALUES ('Impresora', 'IMP', true) RETURNING id", Long.class);
+        impresora = bd.queryForObject("""
+                INSERT INTO equipos (etiqueta, estado, tipo_activo_id, sede_id, notas_condicion)
+                VALUES ('DIBIMP0014', 'ASIGNADO', ?, ?, 'Oficina de Administración') RETURNING id
+                """, Long.class, tipo, paita);
+    }
+
+    @Test
+    void cadaSedeTieneSusLugaresSinRepetirYNoSeEliminaUnoConEquipos() throws Exception {
+        String respuesta = mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sedeId\":" + paita + ",\"nombre\":\" Almacén  central \"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long almacen = Long.parseLong(respuesta.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        // El mismo nombre en la misma sede no; en otra sede sí
+        mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sedeId\":" + paita + ",\"nombre\":\"ALMACÉN CENTRAL\"}")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sedeId\":" + surco + ",\"nombre\":\"Almacén central\"}")).andExpect(status().isCreated());
+
+        // La impresora va al almacén de su sede; uno de otra sede, no
+        long deSurco = bd.queryForObject("SELECT id FROM ubicaciones WHERE sede_id = ?", Long.class, surco);
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ubicacionId\":" + deSurco + "}")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ubicacionId\":" + almacen + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Almacén central"))
+                .andExpect(jsonPath("$.fijo").value(true));
+        mvc.perform(get("/api/inventario/equipos").param("busqueda", "almacén").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].ubicacion").value("Almacén central"));
+
+        // Con un equipo, no se elimina
+        mvc.perform(delete(API + "/" + almacen).header("Authorization", ti)).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void lasNotasDeLosFijosSeVuelvenUbicacionesCuandoTiLasElige() throws Exception {
+        mvc.perform(get(API + "/sugerencias").header("Authorization", ti))
+                .andExpect(jsonPath("$.fijosSinUbicacion").value(1))
+                .andExpect(jsonPath("$.sugerencias[0].nombre").value("Oficina de Administración"))
+                .andExpect(jsonPath("$.sugerencias[0].equipos").value(1));
+
+        mvc.perform(post(API + "/desde-notas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"elegidas\":[{\"sedeId\":" + paita + ",\"sede\":\"PLANTA PAITA\",\"nombre\":\"Oficina de Administración\",\"equipos\":1}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ubicados").value(1));
+        assertThat(bd.queryForObject("SELECT u.nombre FROM equipos e JOIN ubicaciones u ON u.id = e.ubicacion_id WHERE e.id = ?", String.class, impresora))
+                .isEqualTo("Oficina de Administración");
+        mvc.perform(get(API + "/sugerencias").header("Authorization", ti)).andExpect(jsonPath("$.fijosSinUbicacion").value(0));
+    }
+
+    @Test
+    void elTipoDeActivoSeMarcaComoFijo() throws Exception {
+        String admin = usuarioCon("inventario.tipo-activos.ver", "inventario.tipo-activos.crear");
+        mvc.perform(post("/api/inventario/tipo-activos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Servidor\",\"abreviatura\":\"SRV\",\"categoria\":\"COMPUTO\",\"fijo\":true}"))
+                .andExpect(status().is2xxSuccessful())
+                .andExpect(jsonPath("$.fijo").value(true));
+        assertThat(bd.queryForObject("SELECT fijo FROM tipo_activos WHERE nombre = 'Servidor'", Boolean.class)).isTrue();
+    }
+}

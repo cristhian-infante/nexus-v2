@@ -35,6 +35,15 @@ export interface FilaEquipo {
   alquilado: boolean;
   /** Tiene un caso de garantía abierto (está con el proveedor): no se abre otro */
   enGarantia: boolean;
+  /** El lugar dentro de la sede (equipos fijos: impresoras, PCs…) */
+  ubicacion: string | null;
+}
+
+/** Dónde está el equipo dentro de su sede; fijo: su tipo de activo es de equipos que no van con una persona */
+export interface UbicacionDelEquipo {
+  id: number | null;
+  nombre: string | null;
+  fijo: boolean;
 }
 
 export interface AccesoRemoto {

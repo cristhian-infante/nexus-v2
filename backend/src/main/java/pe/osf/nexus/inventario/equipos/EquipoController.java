@@ -251,6 +251,26 @@ public class EquipoController {
         return servicio.actualizar(etiqueta, datos);
     }
 
+    /** Dónde está el equipo dentro de su sede y si su tipo es fijo */
+    @GetMapping("/{etiqueta}/ubicacion")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public EquipoConsultas.UbicacionDelEquipo ubicacion(@PathVariable String etiqueta) {
+        return consultas.ubicacionDe(consultas.idPorEtiqueta(etiqueta));
+    }
+
+    public record CambioDeUbicacion(Long ubicacionId) {
+    }
+
+    /** Cambia el lugar del equipo dentro de su sede (o lo quita): queda en el historial de cambios */
+    @PatchMapping("/{etiqueta}/ubicacion")
+    @PreAuthorize("hasAuthority('inventario.equipos.editar')")
+    @Transactional
+    public EquipoConsultas.UbicacionDelEquipo cambiarUbicacion(@PathVariable String etiqueta, @RequestBody CambioDeUbicacion cambio) {
+        long id = consultas.idPorEtiqueta(etiqueta);
+        consultas.cambiarUbicacion(id, cambio.ubicacionId());
+        return consultas.ubicacionDe(id);
+    }
+
     @PatchMapping("/{etiqueta}/estado")
     @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
     public Detalle cambiarEstado(@PathVariable String etiqueta, @RequestBody CambioDeEstado cambio) {

@@ -217,6 +217,12 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                           <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"
                             ><ng-icon name="lucideEye" />Ver</a
                           >
+                          @if (acta.estado === 'EN_REVISION') {
+                            <!-- Subió otro archivo por error: lo cambia mientras TI no la revisa -->
+                            <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]" [queryParams]="{ subir: 1 }"
+                              ><ng-icon name="lucideUpload" />Cambiar PDF firmado</a
+                            >
+                          }
                         }
                         @if (puedePdf()) {
                           <button

@@ -120,7 +120,9 @@
             <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="estados[equipo.estado].clase">{{ estados[equipo.estado].nombre }}</span>
           </div>
           <p class="text-sm">{{ [equipo.fabricante, equipo.modelo].join(' ').trim() || '—' }} <span class="text-muted-foreground">· {{ equipo.tipoActivo ?? '' }}</span></p>
-          <p class="text-xs text-muted-foreground">{{ equipo.asignadoA ?? 'Sin asignar' }} · {{ equipo.sede ?? 'Sin sede' }}</p>
+          <p class="text-xs text-muted-foreground">
+            {{ equipo.asignadoA ?? 'Sin asignar' }} · {{ equipo.sede ?? 'Sin sede' }}@if (equipo.ubicacion) { › {{ equipo.ubicacion }}}
+          </p>
         </a>
       } @empty {
         <p class="py-8 text-center text-muted-foreground">{{ listado.cargando() ? 'Cargando...' : 'No hay equipos.' }}</p>
@@ -183,12 +185,17 @@
                 @if (equipo.asignadoA) {
                   <div>{{ equipo.asignadoA }}</div>
                   <div class="text-xs text-muted-foreground">desde {{ equipo.asignadoDesde | date: 'dd/MM/yyyy' }}</div>
+                } @else if (equipo.ubicacion) {
+                  <div class="text-muted-foreground">En uso en {{ equipo.ubicacion }}</div>
                 } @else {
                   <span class="text-muted-foreground">—</span>
                 }
               </td>
               <td hlmTd>
                 <div>{{ equipo.sede ?? '—' }}</div>
+                @if (equipo.ubicacion) {
+                  <div class="text-xs font-medium">› {{ equipo.ubicacion }}</div>
+                }
                 <div class="text-xs text-muted-foreground">
                   {{ equipo.empresa ?? '' }}
                   @if (equipo.alquilado) {

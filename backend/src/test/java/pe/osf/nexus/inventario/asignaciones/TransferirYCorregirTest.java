@@ -90,6 +90,15 @@ class TransferirYCorregirTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.estado").value("EN_REVISION"))
                 .andExpect(jsonPath("$.firmadaEnPapel").value(true));
 
+        // Se equivocó de archivo: mientras está por revisar lo cambia ella misma y sigue por revisar
+        String hashAnterior = bd.queryForObject("SELECT hash_documento FROM actas WHERE id = ?", String.class, acta);
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/reemplazar-papel")
+                        .file(new MockMultipartFile("archivo", "acta.pdf", "application/pdf", "%PDF-1.4 la correcta".getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", tokenAna))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_REVISION"));
+        assertThat(bd.queryForObject("SELECT hash_documento FROM actas WHERE id = ?", String.class, acta)).isNotEqualTo(hashAnterior);
+
         // TI no la acepta (no está firmada): vuelve a pendiente, sin el PDF, con el motivo
         String tiActas = usuarioCon("inventario.actas.regenerar", "inventario.actas.ver-todas");
         mvc.perform(post("/api/inventario/actas/" + acta + "/revision-papel").header("Authorization", tiActas).contentType(MediaType.APPLICATION_JSON)
@@ -118,6 +127,25 @@ class TransferirYCorregirTest extends PruebaIntegracion {
                         .header("Authorization", tiActas))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("APROBADO"));
+
+        // TI eligió el archivo equivocado: lo cambia, ya aprobada, con su motivo
+        String hashAnterior = bd.queryForObject("SELECT hash_documento FROM actas WHERE id = ?", String.class, acta);
+        var correcta = new MockMultipartFile("archivo", "acta.pdf", "application/pdf", "%PDF-1.4 la correcta".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/reemplazar-papel").file(correcta).header("Authorization", tiActas))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo").exists());
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/reemplazar-papel").file(correcta).param("motivo", "Se subió otro archivo")
+                        .header("Authorization", tiActas))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                .andExpect(jsonPath("$.observacionesAdmin").value(org.hamcrest.Matchers.containsString("reemplazado por")));
+        assertThat(bd.queryForObject("SELECT hash_documento FROM actas WHERE id = ?", String.class, acta)).isNotEqualTo(hashAnterior);
+
+        // Un acta firmada en el sistema (sin PDF subido) no se cambia
+        bd.update("UPDATE actas SET url_pdf = NULL WHERE id = ?", acta);
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/reemplazar-papel").file(correcta).param("motivo", "Se subió otro archivo")
+                        .header("Authorization", tiActas))
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

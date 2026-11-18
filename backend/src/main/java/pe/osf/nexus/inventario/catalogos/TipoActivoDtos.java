@@ -20,15 +20,17 @@ public final class TipoActivoDtos {
             String abreviatura,
             String descripcion,
             Boolean estado,
-            String categoria) {
+            String categoria,
+            /* Equipo fijo: se ubica en un lugar de la sede (null: no cambia) */
+            Boolean fijo) {
     }
 
     public record Fila(Long id, String nombre, String abreviatura, String descripcion, boolean estado, String categoria,
-                       LocalDateTime creadoEn, LocalDateTime actualizadoEn) {
+                       LocalDateTime creadoEn, LocalDateTime actualizadoEn, boolean fijo) {
 
         static Fila de(TipoActivo tipo) {
             return new Fila(tipo.getId(), tipo.getNombre(), tipo.getAbreviatura(), tipo.getDescripcion(), tipo.isEstado(), tipo.getCategoria(),
-                    tipo.getCreadoEn(), tipo.getActualizadoEn());
+                    tipo.getCreadoEn(), tipo.getActualizadoEn(), tipo.isFijo());
         }
     }
 

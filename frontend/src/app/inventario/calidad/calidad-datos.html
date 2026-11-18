@@ -478,6 +478,50 @@
         <ng-container *ngTemplateOutlet="sinProblemas" />
       }
     </section>
+
+    <!-- Equipos fijos sin ubicación: las notas cortas ("Oficina de Administración") se vuelven ubicaciones de su sede -->
+    @if (sugerencias(); as s) {
+      <section id="ubicaciones" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+        <ng-container
+          *ngTemplateOutlet="
+            encabezado;
+            context: {
+              titulo: 'Equipos fijos sin ubicación',
+              descripcion: 'Impresoras, PCs y otros equipos fijos que no dicen en qué lugar de la sede están. Sus notas parecen lugares: elige cuáles se vuelven ubicaciones y se les pone a esos equipos.',
+              total: s.fijosSinUbicacion,
+            }
+          "
+        />
+        @if (s.sugerencias.length > 0) {
+          <ul class="max-h-96 divide-y overflow-y-auto">
+            @for (sug of s.sugerencias; track claveSugerencia(sug)) {
+              <li>
+                <label class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/40">
+                  <input type="checkbox" class="size-4 accent-primary" [checked]="elegidasUbicacion().has(claveSugerencia(sug))" (change)="alternarSugerencia(sug)" />
+                  <span class="min-w-0 flex-1">
+                    <span class="font-medium">{{ sug.nombre }}</span>
+                    <span class="text-xs text-muted-foreground"> · {{ sug.sede }}</span>
+                  </span>
+                  <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ sug.equipos }} {{ sug.equipos === 1 ? 'equipo' : 'equipos' }}</span>
+                </label>
+              </li>
+            }
+          </ul>
+          <div class="flex flex-col gap-2 border-t bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs text-muted-foreground">Las notas no se borran. Si la nota no es un lugar ("pantalla rota"), no la marques.</p>
+            <button hlmBtn size="sm" type="button" class="shrink-0" [disabled]="ubicando() || elegidasUbicacion().size === 0" (click)="ubicarDesdeNotas()">
+              <ng-icon name="lucideMapPin" size="16" />{{ ubicando() ? 'Ubicando...' : 'Crear ubicaciones (' + elegidasUbicacion().size + ')' }}
+            </button>
+          </div>
+        } @else if (s.fijosSinUbicacion > 0) {
+          <p class="px-4 py-4 text-sm text-muted-foreground">
+            Sus notas no dicen dónde están: ábrelos desde Equipos y usa «Cambiar» en Sede para ponerles su ubicación.
+          </p>
+        } @else {
+          <ng-container *ngTemplateOutlet="sinProblemas" />
+        }
+      </section>
+    }
   } @else {
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {

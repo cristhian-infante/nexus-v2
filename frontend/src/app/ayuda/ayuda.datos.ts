@@ -404,6 +404,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Subir el acta firmada a mano (o cambiar el PDF)',
+        permiso: 'inventario.actas.ver',
+        enlace: '/inventario/actas',
+        pasos: [
+          'Imprime el acta, fírmala a mano y escanéala en PDF (sirve una app de escáner del celular).',
+          'Abre el acta (o en Mis actas, ⋯ › Subir acta firmada), elige el PDF y la fecha en que se firmó.',
+          'Si la subes tú, queda Por revisar hasta que TI vea que es el acta y que está firmada. Si la sube TI, queda aprobada.',
+          '¿Subiste otro archivo por error? Pulsa Cambiar PDF firmado y elige el correcto. Ya aprobada, solo TI la cambia, con su motivo.',
+        ],
+      },
+      {
         titulo: 'Ver, descargar o imprimir el acta en PDF',
         permiso: 'inventario.actas.descargar-pdf',
         pasos: [
@@ -669,6 +680,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Si una asignación se registró a otra persona o con otra fecha, ábrela y pulsa Corregir: elige la persona o la fecha correcta y explica por qué. Solo se puede mientras su acta no esté firmada; firmada, se transfiere.',
           'Si un equipo figura asignado sin persona (vino así de la lista de Microsoft), pulsa Poner a cargo y elige quién lo tiene. Desde ahí ya se puede devolver o transferir.',
           'Los ves todos en Inventario › Calidad de datos › Equipos asignados sin persona.',
+        ],
+      },
+      {
+        titulo: 'Ubicar un equipo fijo dentro de su sede',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/sedes',
+        pasos: [
+          'En Tipos de activo, marca Equipo fijo en los que no van con una persona (impresoras, PCs, servidores, proyectores).',
+          'En Sedes, ⋯ › Ubicaciones, agrega los lugares de la sede: Oficina de Administración, Almacén, Sala de reuniones…',
+          'Abre el equipo y, junto a su sede, pulsa Cambiar para elegir el lugar. Si nadie lo tiene asignado, se ve En uso en ese lugar; en Equipos también se busca por la ubicación.',
+          'En Calidad de datos › Equipos fijos sin ubicación, las notas que ya decían dónde estaban se vuelven ubicaciones: marca las que son lugares y pulsa Crear ubicaciones.',
         ],
       },
       {
