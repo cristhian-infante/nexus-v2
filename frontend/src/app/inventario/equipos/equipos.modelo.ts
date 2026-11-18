@@ -37,6 +37,8 @@ export interface FilaEquipo {
   enGarantia: boolean;
   /** El lugar dentro de la sede (equipos fijos: impresoras, PCs…) */
   ubicacion: string | null;
+  /** Su tipo de activo es fijo (impresora, PC de escritorio…): se ubica en un lugar, no va con una persona */
+  fijo: boolean;
 }
 
 /** Dónde está el equipo dentro de su sede; fijo: su tipo de activo es de equipos que no van con una persona */
@@ -44,6 +46,7 @@ export interface UbicacionDelEquipo {
   id: number | null;
   nombre: string | null;
   fijo: boolean;
+  sedeId: number | null;
 }
 
 export interface AccesoRemoto {

@@ -258,16 +258,17 @@ public class EquipoController {
         return consultas.ubicacionDe(consultas.idPorEtiqueta(etiqueta));
     }
 
-    public record CambioDeUbicacion(Long ubicacionId) {
+    /** sedeId: la sede a la que pasa (null o la misma: se queda); ubicacionId: su lugar en esa sede (null: ninguno) */
+    public record CambioDeUbicacion(Long sedeId, Long ubicacionId) {
     }
 
-    /** Cambia el lugar del equipo dentro de su sede (o lo quita): queda en el historial de cambios */
+    /** Cambia la sede del equipo y su lugar dentro de ella (o lo quita): queda en el historial de cambios */
     @PatchMapping("/{etiqueta}/ubicacion")
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
     @Transactional
     public EquipoConsultas.UbicacionDelEquipo cambiarUbicacion(@PathVariable String etiqueta, @RequestBody CambioDeUbicacion cambio) {
         long id = consultas.idPorEtiqueta(etiqueta);
-        consultas.cambiarUbicacion(id, cambio.ubicacionId());
+        consultas.cambiarUbicacion(id, cambio.sedeId(), cambio.ubicacionId());
         return consultas.ubicacionDe(id);
     }
 

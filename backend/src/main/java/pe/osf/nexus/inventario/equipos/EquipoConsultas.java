@@ -68,11 +68,12 @@ public class EquipoConsultas {
     /** Una fila del listado de equipos. */
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
-                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia, String ubicacion) {
+                             LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia, String ubicacion,
+                             boolean fijo) {
     }
 
     /** Dónde está el equipo dentro de su sede (si tiene) y si su tipo es fijo (se ubica en un lugar, no va con una persona) */
-    public record UbicacionDelEquipo(Long id, String nombre, boolean fijo) {
+    public record UbicacionDelEquipo(Long id, String nombre, boolean fijo, Long sedeId) {
     }
 
     public long idPorEtiqueta(String etiqueta) {
@@ -81,8 +82,21 @@ public class EquipoConsultas {
                 .orElseThrow(() -> new pe.osf.nexus.comun.NoEncontrado("El equipo no existe."));
     }
 
-    /** Pone (o quita, con null) el lugar del equipo: tiene que ser de su misma sede */
-    public void cambiarUbicacion(long equipoId, Long ubicacionId) {
+    /**
+     * Mueve el equipo de sede (si viene una distinta) y le pone (o quita, con null) su lugar: tiene que ser de esa sede.
+     * Si cambia de sede sin lugar, el de la otra sede se quita.
+     */
+    public void cambiarUbicacion(long equipoId, Long sedeId, Long ubicacionId) {
+        if (sedeId != null) {
+            if (!Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM sedes WHERE id = :sede AND deleted_at IS NULL)",
+                    new MapSqlParameterSource("sede", sedeId), Boolean.class))) {
+                throw new pe.osf.nexus.comun.ErrorDeValidacion("sedeId", "Elige una sede.");
+            }
+            bd.update("""
+                    UPDATE equipos SET sede_id = :sede, ubicacion_id = NULL, actualizado_por = :usuario, updated_at = date_trunc('second', now())
+                     WHERE id = :equipo AND sede_id IS DISTINCT FROM :sede
+                    """, new MapSqlParameterSource("sede", sedeId).addValue("usuario", pe.osf.nexus.comun.UsuarioActual.id()).addValue("equipo", equipoId));
+        }
         if (ubicacionId != null && !Boolean.TRUE.equals(bd.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM ubicaciones u JOIN equipos e ON e.sede_id = u.sede_id
                                 WHERE u.id = :ubicacion AND e.id = :equipo AND u.deleted_at IS NULL)
@@ -95,14 +109,24 @@ public class EquipoConsultas {
 
     public UbicacionDelEquipo ubicacionDe(long equipoId) {
         return bd.query("""
-                SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo
+                SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo, e.sede_id
                   FROM equipos e
                   LEFT JOIN ubicaciones ub ON ub.id = e.ubicacion_id AND ub.deleted_at IS NULL
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                  WHERE e.id = :id
                 """, new MapSqlParameterSource("id", equipoId),
-                (r, n) -> new UbicacionDelEquipo(r.getObject("id", Long.class), r.getString("nombre"), r.getBoolean("fijo")))
-                .stream().findFirst().orElse(new UbicacionDelEquipo(null, null, false));
+                (r, n) -> new UbicacionDelEquipo(r.getObject("id", Long.class), r.getString("nombre"), r.getBoolean("fijo"),
+                        r.getObject("sede_id", Long.class)))
+                .stream().findFirst().orElse(new UbicacionDelEquipo(null, null, false, null));
+    }
+
+    /** Al editar el equipo y cambiarle la sede, el lugar de la sede anterior ya no vale */
+    public void quitarUbicacionDeOtraSede(long equipoId) {
+        bd.update("""
+                UPDATE equipos e SET ubicacion_id = NULL
+                 WHERE e.id = :equipo AND e.ubicacion_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM ubicaciones u WHERE u.id = e.ubicacion_id AND u.sede_id = e.sede_id)
+                """, new MapSqlParameterSource("equipo", equipoId));
     }
 
     private static final String DESDE = """
@@ -329,7 +353,7 @@ public class EquipoConsultas {
     private static String seleccion() {
         return """
                 SELECT e.id, e.etiqueta, e.numero_serie, e.estado, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo,
-                       em.razon_social AS empresa, s.nombre AS sede, ub.nombre AS ubicacion,
+                       em.razon_social AS empresa, s.nombre AS sede, ub.nombre AS ubicacion, COALESCE(t.fijo, false) AS fijo,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
                        actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id,
                 """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado, " + EN_GARANTIA + " AS en_garantia ";
@@ -341,7 +365,8 @@ public class EquipoConsultas {
         return new FilaEquipo(r.getLong("id"), r.getString("etiqueta"), r.getString("numero_serie"), r.getString("estado"),
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
-                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"), r.getString("ubicacion"));
+                r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"), r.getString("ubicacion"),
+                r.getBoolean("fijo"));
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {

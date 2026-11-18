@@ -120,133 +120,85 @@ export const VERSIONES: VersionNovedades[] = [
     fecha: '2026-11-17',
     titulo: 'Nace ORVEX',
     resumen:
-      'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Estrena logo, cada persona tiene un solo registro, los equipos se transfieren y corrigen en un paso, y el dashboard te dice lo que tienes que hacer.',
+      'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
       {
-        desde: '3.0.2',
-        texto:
-          'La app instalada (en la PC o el celular) toma el logo de ORVEX: cuando el navegador te pida revisar la actualización, pulsa Actualizar.',
-        icono: 'lucideSparkles',
-      },
-      {
-        desde: '3.0.1',
-        texto:
-          'Cerrar sin firma un acta que nadie va a firmar (la persona ya no está en la empresa, o se generó por error), con su motivo. Y al devolver o transferir el equipo de alguien que ya se fue, su acta de devolución se cierra sola. Si se cerró por error, Reabrir acta la vuelve a pendiente.',
-        icono: 'lucideFileX',
-        permiso: 'inventario.actas.regenerar',
-        enlace: '/inventario/actas/todas',
-      },
-      {
-        desde: '3.0.1',
-        texto:
-          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: TI revisa que sea el acta y que esté firmada, y la acepta (queda aprobada) o te dice por qué no. Si la sube TI, queda aprobada directo. ¿Se subió otro archivo por error? Cambiar PDF firmado lo reemplaza (ya aprobada, solo TI y con su motivo). Vale para entregas y devoluciones.',
-        icono: 'lucideFileText',
-        enlace: '/inventario/actas',
-        destacado: true,
-      },
-      {
-        desde: '3.0.1',
-        texto:
-          'Ubicación exacta de los equipos fijos (impresoras, PCs, servidores…): cada sede tiene sus lugares (Oficina de Administración, Almacén…) y en la ficha del equipo pulsas Cambiar junto a la sede. Si no tiene a nadie, dice En uso en ese lugar. En Calidad de datos, las notas que ya decían el lugar se vuelven ubicaciones con un clic.',
-        icono: 'lucideMapPin',
-        permiso: 'inventario.equipos.editar',
-        enlace: '/inventario/calidad-datos',
-        destacado: true,
-      },
-      {
-        desde: '3.0.1',
-        texto:
-          'En Personas, ⋯ › Asignar usuario (o al editarla) eliges su usuario o ninguno; si ya es de otra persona te dice de quién. La empresa, la sede y el cargo se buscan escribiendo, y en Líneas la empresa sale con su nombre.',
-        icono: 'lucidePencil',
-        permiso: 'organizacion.personas.editar',
-        enlace: '/inventario/personas',
-      },
-      {
-        desde: '3.0.0',
-        texto:
-          'Transferir un equipo de una persona a otra en un solo paso: registra la devolución y la entrega, cada una con su acta para firmar. Desde la asignación, el equipo, la ficha de la persona o el menú ⋯ de Equipos.',
+        texto: 'Transferir un equipo de una persona a otra en un paso: se registran la devolución y la entrega, cada una con su acta.',
         icono: 'lucideMoveRight',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/equipos',
         destacado: true,
       },
       {
-        desde: '3.0.0',
-        texto:
-          'Corregir una asignación mal registrada (la persona o la fecha) con su motivo, mientras su acta no esté firmada. Y a los equipos asignados sin persona se les pone quién los tiene a cargo, para poder devolverlos.',
-        icono: 'lucidePencil',
-        permiso: 'inventario.asignaciones.asignar',
-        enlace: '/inventario/calidad-datos',
-      },
-      {
-        desde: '3.0.0',
-        texto:
-          'La ficha de cada persona muestra lo que tiene ahora (equipos y líneas) con sus acciones: asignar, transferir, devolver y corregir, sin ir a otra pantalla.',
-        icono: 'lucideBadgeCheck',
-        permiso: 'organizacion.personas.ver',
-        enlace: '/inventario/personas',
-      },
-      {
-        desde: '3.0.0',
-        texto:
-          'Calidad de datos avisa quién dejó la empresa y aún tiene equipos, quién entró hace poco y no tiene equipo, y qué equipos están asignados sin persona.',
-        icono: 'lucideBellRing',
+        texto: 'Ubicación de los equipos fijos (impresoras, PCs…): en Equipos › ⋯ › Cambiar ubicación eliges la sede y el lugar (Oficina de Administración, Almacén…). Los lugares de cada sede están en Sedes › ⋯ › Ubicaciones.',
+        icono: 'lucideMapPin',
         permiso: 'inventario.equipos.editar',
-        enlace: '/inventario/calidad-datos',
+        enlace: '/inventario/equipos',
+        destacado: true,
       },
       {
-        desde: '3.0.0',
-        texto:
-          'Para TI y gerencia, el dashboard muestra cómo atiende la mesa de ayuda: tickets de los últimos 30 días, tiempo de respuesta y de solución, cuántos a tiempo, la tendencia de 6 meses y lo que más se pide.',
-        icono: 'lucideLayoutDashboard',
-        permiso: 'dashboard.ver-inventario-global',
-        enlace: '/',
+        texto: 'Subir el acta firmada a mano en PDF (en el acta o en Mis actas › ⋯). TI la revisa y la acepta; si se subió otro archivo, Cambiar PDF firmado lo reemplaza.',
+        icono: 'lucideFileText',
+        enlace: '/inventario/actas',
+        destacado: true,
       },
       {
-        desde: '3.0.0',
-        texto:
-          'En Calidad de datos › Personas duplicadas, el botón Unir los evidentes une de una vez a cada persona sin usuario con la que se llama igual y sí lo tiene. Revisas la lista, desmarcas las que no y confirmas.',
+        texto: 'Unir los evidentes: en Calidad de datos › Personas duplicadas, une de una vez a cada persona sin usuario con la que se llama igual.',
         icono: 'lucideMerge',
         permiso: 'organizacion.personas.eliminar',
         enlace: '/inventario/calidad-datos',
         destacado: true,
       },
+      {
+        texto: 'Corregir una asignación mal registrada (persona o fecha) mientras su acta no esté firmada, y cerrar sin firma un acta que nadie firmará.',
+        icono: 'lucidePencil',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/calidad-datos',
+      },
+      {
+        texto: 'La ficha de cada persona muestra sus equipos y líneas con sus acciones: asignar, transferir, devolver y corregir.',
+        icono: 'lucideBadgeCheck',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/personas',
+      },
+      {
+        texto: 'Calidad de datos avisa quién dejó la empresa con equipos, quién entró sin equipo y qué equipos fijos no tienen lugar.',
+        icono: 'lucideBellRing',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+      },
+      {
+        texto: 'Para TI y gerencia, el dashboard muestra cómo atiende la mesa de ayuda: tiempos, tickets a tiempo y tendencia de 6 meses.',
+        icono: 'lucideLayoutDashboard',
+        permiso: 'dashboard.ver-inventario-global',
+        enlace: '/',
+      },
     ],
     mejorado: [
       {
-        desde: '3.0.0',
-        texto:
-          'Nuevo nombre y logo: ORVEX, en el menú, la pantalla de ingreso, la pestaña del navegador y el ícono de la app en el celular.',
+        texto: 'Nuevo nombre y logo, también en la app instalada: si el navegador te pide revisar la actualización, pulsa Actualizar.',
         icono: 'lucideSparkles',
         destacado: true,
       },
       {
-        desde: '3.0.0',
-        texto:
-          'El dashboard te dice "Lo que tienes que hacer": actas e informes de baja por firmar, solicitudes por aprobar, tickets que esperan tu respuesta y, para TI, lo del inventario por corregir.',
+        texto: 'El dashboard te dice "Lo que tienes que hacer": actas por firmar, solicitudes por aprobar y tickets que esperan tu respuesta.',
         icono: 'lucideLayoutDashboard',
         enlace: '/',
       },
       {
-        desde: '3.0.0',
-        texto:
-          'El buscador (Ctrl+K) también hace cosas: escribe «asignar», «nuevo ticket» o «duplicadas» y te lleva directo.',
+        texto: 'El buscador (Ctrl+K) también hace cosas: escribe «asignar» o «nuevo ticket» y te lleva directo.',
         icono: 'lucideSearch',
       },
       {
-        desde: '3.0.0',
-        texto:
-          'Al sincronizar con Microsoft, si la persona ya estaba con otro DNI (el errado de la lista) y se llama igual, se le corrige el DNI con el de RR.HH. y conserva sus equipos, en vez de crear otra.',
-        icono: 'lucideShieldCheck',
-        permiso: 'organizacion.personas.ver',
+        texto: 'En Personas, ⋯ › Asignar usuario; la empresa, la sede y el cargo se buscan escribiendo.',
+        icono: 'lucidePencil',
+        permiso: 'organizacion.personas.editar',
+        enlace: '/inventario/personas',
       },
       {
-        desde: '3.0.0',
-        texto:
-          'Los duplicados se reconocen aunque el nombre esté en otro orden, con o sin tildes ni mayúsculas (Zamora Pereira, Abnnel = ABNNEL ZAMORA PEREIRA).',
-        icono: 'lucideMerge',
+        texto: 'Al sincronizar con Microsoft se corrige el DNI de quien ya estaba con otro, y los duplicados se reconocen aunque el nombre esté en otro orden o sin tildes.',
+        icono: 'lucideShieldCheck',
         permiso: 'organizacion.personas.ver',
-        enlace: '/inventario/calidad-datos',
       },
     ],
   },

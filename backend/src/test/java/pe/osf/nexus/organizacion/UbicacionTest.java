@@ -58,7 +58,21 @@ class UbicacionTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.nombre").value("Almacén central"))
                 .andExpect(jsonPath("$.fijo").value(true));
         mvc.perform(get("/api/inventario/equipos").param("busqueda", "almacén").header("Authorization", ti))
-                .andExpect(jsonPath("$.datos[0].ubicacion").value("Almacén central"));
+                .andExpect(jsonPath("$.datos[0].ubicacion").value("Almacén central"))
+                .andExpect(jsonPath("$.datos[0].fijo").value(true));
+
+        // Se lleva a otra sede: pasa con el lugar de esa sede; sin lugar, el de la sede anterior se quita
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sedeId\":" + surco + ",\"ubicacionId\":" + deSurco + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Almacén central"));
+        assertThat(bd.queryForObject("SELECT sede_id FROM equipos WHERE etiqueta = 'DIBIMP0014'", Long.class)).isEqualTo(surco);
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sedeId\":" + paita + ",\"ubicacionId\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").doesNotExist());
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ubicacionId\":" + almacen + "}")).andExpect(status().isOk());
 
         // Con un equipo, no se elimina
         mvc.perform(delete(API + "/" + almacen).header("Authorization", ti)).andExpect(status().isUnprocessableEntity());

@@ -683,13 +683,13 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
-        titulo: 'Ubicar un equipo fijo dentro de su sede',
+        titulo: 'Cambiar la sede o el lugar de un equipo fijo',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/sedes',
         pasos: [
           'En Tipos de activo, marca Equipo fijo en los que no van con una persona (impresoras, PCs, servidores, proyectores).',
           'En Sedes, ⋯ › Ubicaciones, agrega los lugares de la sede: Oficina de Administración, Almacén, Sala de reuniones…',
-          'Abre el equipo y, junto a su sede, pulsa Cambiar para elegir el lugar. Si nadie lo tiene asignado, se ve En uso en ese lugar; en Equipos también se busca por la ubicación.',
+          'En Equipos, ⋯ › Cambiar ubicación (o en la ficha, Cambiar junto a la sede): eliges la sede y el lugar. Si se lleva a otra sede, se cambia aquí mismo. Si nadie lo tiene asignado, se ve En uso en ese lugar; en Equipos también se busca por la ubicación.',
           'En Calidad de datos › Equipos fijos sin ubicación, las notas que ya decían dónde estaban se vuelven ubicaciones: marca las que son lugares y pulsa Crear ubicaciones.',
         ],
       },

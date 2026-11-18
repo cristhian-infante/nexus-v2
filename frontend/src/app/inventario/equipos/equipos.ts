@@ -26,6 +26,7 @@ import {
   lucideTv,
   lucideUndo2,
   lucideArrowRightLeft,
+  lucideMapPin,
   lucideWrench,
   lucideShieldCheck,
   lucideUserPlus,
@@ -54,6 +55,7 @@ import {
   iconoDelTipo,
 } from './equipos.modelo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
+import { CambiarUbicacion } from './cambiar-ubicacion';
 
 interface FilaPapeleraEquipo {
   id: number;
@@ -75,6 +77,7 @@ const API = '/api/inventario/equipos';
     NgIcon,
     TransferirAsignacion,
     CorregirAsignacion,
+    CambiarUbicacion,
     HlmTableImports,
     HlmButtonImports,
     HlmInputImports,
@@ -110,6 +113,7 @@ const API = '/api/inventario/equipos';
       lucideTv,
       lucideUndo2,
       lucideArrowRightLeft,
+      lucideMapPin,
       lucideWrench,
       lucideShieldCheck,
       lucideUserPlus,
@@ -228,6 +232,8 @@ export class Equipos implements OnInit {
   readonly transfiriendo = signal<FilaEquipo | null>(null);
   /** El equipo asignado sin persona (vino así de la lista de Microsoft) al que se le pone quién lo tiene */
   readonly poniendoACargo = signal<FilaEquipo | null>(null);
+  /** El equipo fijo al que se le cambia la sede o el lugar desde el listado */
+  readonly ubicando = signal<FilaEquipo | null>(null);
   private readonly router = inject(Router);
 
   /** La etiqueta leída del QR abre la ficha del equipo (como v1) */

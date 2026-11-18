@@ -220,6 +220,13 @@
                     @if (puede('editar')) {
                       <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', equipo.etiqueta, 'editar']"><ng-icon name="lucidePencil" />Editar</a>
                     }
+                    @if (equipo.fijo && puede('editar')) {
+                      <button hlmDropdownMenuItem (click)="ubicando.set(equipo)"
+                        ><ng-icon name="lucideMapPin" /><span class="flex flex-col"
+                          ><span>Cambiar ubicación</span><span class="text-xs font-normal text-muted-foreground">Sede y lugar donde está</span></span
+                        ></button
+                      >
+                    }
                     @if (sePuedeAsignar(equipo) && puedeEn('inventario.asignaciones.asignar')) {
                       <a hlmDropdownMenuItem routerLink="/inventario/asignaciones/nueva" [queryParams]="{ equipo: equipo.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
                     }
@@ -274,6 +281,9 @@
 
 <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="parametrosEtiquetas()" />
 <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEscaneado($event)" />
+@if (ubicando(); as u) {
+  <nx-cambiar-ubicacion [abierta]="true" (abiertaChange)="!$event && ubicando.set(null)" [etiqueta]="u.etiqueta" (guardado)="ubicando.set(null); listado.cargar()" />
+}
 @if (transfiriendo(); as t) {
   <nx-transferir-asignacion
     [abierta]="true"

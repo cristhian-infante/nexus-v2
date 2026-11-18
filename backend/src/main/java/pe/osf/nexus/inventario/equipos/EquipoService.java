@@ -155,6 +155,8 @@ public class EquipoService {
         lanzarSiHay(errores);
 
         aplicar(equipo, datos, referencias);
+        equipos.flush();
+        consultas.quitarUbicacionDeOtraSede(equipo.getId());
         sincronizarSoftware(equipo.getId(), datos);
         // Como v1: el software instalado toma una licencia libre, si hay
         licencias.asignarAEquipo(equipo.getId());
