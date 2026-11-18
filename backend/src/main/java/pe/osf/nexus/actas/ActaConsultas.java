@@ -59,7 +59,7 @@ public class ActaConsultas {
                           String monedaReparacion, BigDecimal precioVenta, String monedaVenta, Object cronograma, String precioEnLetras,
                           String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
                           List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
-                          boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo) {
+                          boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo, boolean beneficiarioActivo) {
     }
 
     private static final String COLUMNAS_FILA = """
@@ -224,7 +224,11 @@ public class ActaConsultas {
                 precio == null ? null : MontoEnLetras.convertir(precio), (String) a.get("hash_documento"), fecha(a.get("created_at")),
                 (String) a.get("creado_por_nombre"), (String) a.get("entregado_por_nombre"), (String) a.get("recibido_por_nombre"), firmas,
                 evidencias, anteriorId == null ? null : new Version(anteriorId, (String) a.get("anterior_codigo"), ((Number) a.get("anterior_version")).intValue()),
-                posteriores, esBeneficiario, a.get("url_pdf") != null, imagenEquipo);
+                posteriores, esBeneficiario, a.get("url_pdf") != null, imagenEquipo,
+                // Si la persona ya no está en la empresa, nadie va a firmar: la pantalla lo avisa antes de reabrir
+                a.get("persona_id") != null && Boolean.TRUE.equals(bd.getJdbcTemplate().queryForObject(
+                        "SELECT estado FROM personas WHERE id = ? AND deleted_at IS NULL UNION ALL SELECT false LIMIT 1", Boolean.class,
+                        numero(a.get("persona_id")))));
     }
 
     /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */

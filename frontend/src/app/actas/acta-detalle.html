@@ -40,6 +40,11 @@
         @if (puedeEditar()) {
           <button hlmBtn variant="outline" (click)="abrir('editar')"><ng-icon name="lucidePencil" />Editar acta</button>
         }
+        @if (puedeReabrir()) {
+          <button hlmBtn variant="outline" (click)="abrir('reabrir')" title="Si se cerró sin firma por error: vuelve a esperar la firma">
+            <ng-icon name="lucideRotateCcw" />Reabrir acta
+          </button>
+        }
         @if (puedeCerrarSinFirma()) {
           <button hlmBtn variant="outline" (click)="abrir('sin-firma')" title="Para cuando nadie la va a firmar: la persona ya no está en la empresa, o se generó por error">
             <ng-icon name="lucideBan" />Cerrar sin firma
@@ -582,6 +587,28 @@
           </button>
         </hlm-dialog-footer>
       </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Reabrir: deshace un "cerrar sin firma" hecho por error -->
+  <hlm-dialog [state]="dialogo() === 'reabrir' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Reabrir el acta {{ a.codigo }}</h3>
+        <p hlmDialogDescription>Vuelve a "Pendiente de firma" y la persona recibe otra vez el aviso para firmarla. El cierre queda en la auditoría.</p>
+      </hlm-dialog-header>
+      @if (a.beneficiarioActivo === false) {
+        <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          La persona de esta acta ya no está en la empresa: nadie podrá firmarla. Reábrela solo si se cerró por error.
+        </p>
+      }
+      @if (errores()['general']) {
+        <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="button" [disabled]="guardando()" (click)="reabrir()">{{ guardando() ? 'Reabriendo...' : 'Reabrir acta' }}</button>
+      </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>
 

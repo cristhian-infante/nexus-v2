@@ -71,19 +71,21 @@ class PersonaEditarTest extends PruebaIntegracion {
         long prueba1 = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE id = ?", otra, prueba1);
 
-        // Se ofrecen los usuarios sin persona (no el de Luis)
+        // Se listan todos; el de Luis dice a quién está vinculado
         mvc.perform(get(API + "/" + ana + "/usuarios-elegibles").header("Authorization", ti))
                 .andExpect(jsonPath("$[?(@.id == " + prueba2 + ")]").exists())
-                .andExpect(jsonPath("$[?(@.id == " + prueba1 + ")]").doesNotExist());
+                .andExpect(jsonPath("$[?(@.id == " + prueba1 + ")].nombre").value(org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.endsWith("— vinculado a Luis Soto"))));
 
         mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usuarioId\":" + prueba2 + "}")).andExpect(status().isOk());
         mvc.perform(get(API + "/" + ana).header("Authorization", ti)).andExpect(jsonPath("$.usuarioId").value(prueba2));
 
-        // El de otra persona no se le quita a ella
+        // El de otra persona no se le quita a ella: se avisa a quién está vinculado
         mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"usuarioId\":" + prueba1 + "}"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errors.usuarioId[0]").value(org.hamcrest.Matchers.containsString("ya se encuentra vinculado a otra persona: Luis Soto")));
 
         // Ninguno: Ana queda sin usuario
         mvc.perform(put(API + "/" + ana + "/usuario").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)

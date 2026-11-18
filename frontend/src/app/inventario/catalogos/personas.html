@@ -59,7 +59,7 @@
               <span hlmBadge [variant]="fila.estado ? 'default' : 'secondary'">{{ fila.estado ? 'Activa' : 'Inactiva' }}</span>
             </td>
             <td hlmTd class="text-right">
-              @if (puede('editar') || puede('cambiar-estado') || puede('eliminar')) {
+              @if (puede('editar') || puede('cambiar-estado') || puede('eliminar') || puede('asignar-usuario')) {
                 <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + fila.nombre" title="Acciones">
                   <ng-icon name="lucideEllipsis" />
                 </button>
@@ -70,6 +70,9 @@
                     }
                     @if (puede('cambiar-estado')) {
                       <button hlmDropdownMenuItem (click)="cambiarEstado(fila)"><ng-icon name="lucidePower" />{{ fila.estado ? 'Desactivar' : 'Activar' }}</button>
+                    }
+                    @if (puede('asignar-usuario')) {
+                      <button hlmDropdownMenuItem (click)="abrirAsignarUsuario(fila)"><ng-icon name="lucideUserCog" />Asignar usuario</button>
                     }
                     @if (puede('eliminar')) {
                       <button hlmDropdownMenuItem (click)="abrirUnir(fila)"><ng-icon name="lucideMerge" />Unir con otra persona</button>
@@ -183,7 +186,7 @@
                   <option [value]="usuario.id" [selected]="usuario.id === d.usuarioId">{{ usuario.nombre }}</option>
                 }
               </select>
-              <p class="text-xs text-muted-foreground">Solo aparecen los usuarios que aún no tienen persona. La persona sigue el estado (activo o inactivo) de su usuario.</p>
+              <p class="text-xs text-muted-foreground">Los que ya son de otra persona dicen de quién. La persona sigue el estado (activo o inactivo) de su usuario.</p>
               @if (error('usuarioId')) { <p class="text-sm text-destructive">{{ error('usuarioId') }}</p> }
             </div>
           }
@@ -284,3 +287,34 @@
     }
   </div>
 </ng-template>
+
+<!-- Asignar usuario: el usuario de la persona (o ninguno); si el elegido ya es de otra persona, se avisa de quién -->
+<hlm-dialog [state]="asignando() ? 'open' : 'closed'" (closed)="cerrarAsignar()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <form class="space-y-4" (ngSubmit)="asignarUsuario()">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Asignar usuario</h3>
+        <p hlmDialogDescription>{{ asignando()?.nombre }}: elige su usuario de {{ app }}, o ninguno. La persona sigue el estado de su usuario.</p>
+      </hlm-dialog-header>
+
+      <div class="space-y-1.5">
+        <label hlmLabel for="asignarUsuario">Usuario</label>
+        <select id="asignarUsuario" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="usuarioElegido.set($any($event.target).value ? +$any($event.target).value : null); errorAsignar.set(null)">
+          <option value="" [selected]="!usuarioElegido()">Sin usuario</option>
+          @for (usuario of usuariosElegibles(); track usuario.id) {
+            <option [value]="usuario.id" [selected]="usuario.id === usuarioElegido()">{{ usuario.nombre }}</option>
+          }
+        </select>
+        <p class="text-xs text-muted-foreground">Los que ya están vinculados a otra persona dicen a quién.</p>
+      </div>
+      @if (errorAsignar()) {
+        <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{ errorAsignar() }}</p>
+      }
+
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" [disabled]="asignandoAhora()" (click)="cerrarAsignar()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="asignandoAhora()">{{ asignandoAhora() ? 'Guardando...' : 'Guardar' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

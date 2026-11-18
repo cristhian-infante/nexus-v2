@@ -381,6 +381,30 @@ public class Actas {
                 """, texto, usuario, usuario, actaId);
     }
 
+    /**
+     * Deshace un "cerrar sin firma" hecho por error: el acta vuelve a esperar la firma de la persona y a ella le llega
+     * otra vez el aviso. El cierre (quién, cuándo y por qué) y la reapertura quedan en la auditoría.
+     */
+    @Transactional
+    public void reabrir(long actaId) {
+        var acta = buscar(actaId);
+        if (!"SIN_FIRMA".equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se reabre un acta cerrada sin firma.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'PENDIENTE', motivo_rechazo = NULL, rechazado_por = NULL, fecha_rechazo = NULL,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, actaId);
+
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "por_firmar", "Tienes un acta por firmar", "clipboard-list",
+                "TI reabrió el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ". Revísala y fírmala.", null,
+                "Revisar y firmar", aviso.beneficiarios(), usuario);
+    }
+
     private static List<Long> nulaComoVacia(Long usuario) {
         return usuario == null ? List.of() : List.of(usuario);
     }

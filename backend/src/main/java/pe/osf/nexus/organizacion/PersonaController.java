@@ -81,16 +81,19 @@ public class PersonaController {
     public record Vinculo(Long usuarioId) {
     }
 
-    /** Los usuarios que se le pueden vincular: los que no tienen persona, y el suyo */
+    /** Los usuarios para vincular: todos; de los que ya son de otra persona se dice de quién (al elegirlos, se avisa) */
     @GetMapping("/{id}/usuarios-elegibles")
     @PreAuthorize("hasAuthority('organizacion.personas.asignar-usuario')")
     public List<Opcion> usuariosElegibles(@PathVariable long id) {
         return bd.query("""
-                SELECT u.id, CONCAT(u.name, ' · ', u.email, CASE WHEN u.estado THEN '' ELSE ' (inactivo)' END)
+                SELECT u.id, CONCAT(u.name, ' · ', u.email, CASE WHEN u.estado THEN '' ELSE ' (inactivo)' END,
+                                    CASE WHEN u.persona_id IS NOT NULL AND u.persona_id <> ?
+                                         THEN ' — vinculado a ' || TRIM(CONCAT(p.nombres, ' ', p.apellidos)) END)
                   FROM users u
-                 WHERE u.deleted_at IS NULL AND (u.persona_id IS NULL OR u.persona_id = ?)
-                 ORDER BY u.estado DESC, u.name
-                """, (r, n) -> new Opcion(r.getLong(1), r.getString(2)), id);
+                  LEFT JOIN personas p ON p.id = u.persona_id
+                 WHERE u.deleted_at IS NULL
+                 ORDER BY (u.persona_id IS NULL OR u.persona_id = ?) DESC, u.estado DESC, u.name
+                """, (r, n) -> new Opcion(r.getLong(1), r.getString(2)), id, id);
     }
 
     /**
@@ -105,10 +108,17 @@ public class PersonaController {
             throw new NoEncontrado("La persona no existe.");
         }
         Long usuario = vinculo.usuarioId();
-        if (usuario != null && !Boolean.TRUE.equals(bd.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND (persona_id IS NULL OR persona_id = ?))", Boolean.class,
-                usuario, id))) {
-            throw new ErrorDeValidacion(Map.of("usuarioId", "Ese usuario no existe o ya es de otra persona."));
+        if (usuario != null) {
+            var elegido = bd.query("""
+                    SELECT u.name, u.persona_id, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona
+                      FROM users u LEFT JOIN personas p ON p.id = u.persona_id
+                     WHERE u.id = ? AND u.deleted_at IS NULL
+                    """, (r, n) -> new Object[] {r.getString(1), r.getObject(2, Long.class), r.getString(3)}, usuario).stream().findFirst()
+                    .orElseThrow(() -> new ErrorDeValidacion(Map.of("usuarioId", "Ese usuario no existe.")));
+            if (elegido[1] != null && (Long) elegido[1] != id) {
+                throw new ErrorDeValidacion(Map.of("usuarioId", "El usuario " + elegido[0] + " ya se encuentra vinculado a otra persona: "
+                        + (elegido[2] == null ? "sin nombre" : elegido[2]) + ". Desvincúlalo de ella primero."));
+            }
         }
         bd.update("UPDATE users SET persona_id = NULL, updated_at = date_trunc('second', now()) WHERE persona_id = ? AND id IS DISTINCT FROM ?",
                 id, usuario);

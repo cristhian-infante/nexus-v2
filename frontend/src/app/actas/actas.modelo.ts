@@ -116,6 +116,8 @@ export interface DetalleActa {
   firmadaEnPapel: boolean;
   /** Foto del equipo: la frontal del acta o la de su modelo (ruta de la API), o null */
   imagenEquipo: string | null;
+  /** La persona del acta sigue en la empresa (activa): si no, nadie la va a firmar */
+  beneficiarioActivo?: boolean;
 }
 
 export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {

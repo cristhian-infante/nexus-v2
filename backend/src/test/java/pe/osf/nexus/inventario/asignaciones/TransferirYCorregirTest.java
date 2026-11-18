@@ -119,6 +119,14 @@ class TransferirYCorregirTest extends PruebaIntegracion {
                 .andExpect(status().isOk());
         assertThat(bd.queryForObject("SELECT estado_aprobacion || ' ' || motivo_rechazo FROM actas WHERE id = ?", String.class, entregaLuis))
                 .isEqualTo("SIN_FIRMA Se generó por error");
+
+        // Se cerró por error: se reabre y vuelve a esperar la firma (sin el motivo del cierre)
+        mvc.perform(post("/api/inventario/actas/" + entregaLuis + "/reabrir").header("Authorization", tiActas)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.beneficiarioActivo").value(true));
+        assertThat(bd.queryForObject("SELECT motivo_rechazo FROM actas WHERE id = ?", String.class, entregaLuis)).isNull();
+        // Una pendiente no se reabre
+        mvc.perform(post("/api/inventario/actas/" + entregaLuis + "/reabrir").header("Authorization", tiActas)).andExpect(status().isUnprocessableContent());
     }
 
     @Test

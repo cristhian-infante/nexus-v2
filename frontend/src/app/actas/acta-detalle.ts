@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
+  lucideRotateCcw,
   lucideBox,
   lucideCheck,
   lucideCircleCheck,
@@ -62,7 +63,7 @@ import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma';
+type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir';
 
 interface Dato {
   etiqueta: string;
@@ -97,6 +98,7 @@ const API = '/api/inventario/actas';
   providers: [
     provideIcons({
       lucideBan,
+      lucideRotateCcw,
       lucideBox,
       lucideCheck,
       lucideCircleCheck,
@@ -191,6 +193,8 @@ export class ActaDetalle {
   });
   /** Una pendiente que nadie va a firmar (la persona se fue, o se generó por error): TI la cierra sin firma */
   readonly puedeCerrarSinFirma = computed(() => this.puedeEditar());
+  /** Una cerrada sin firma por error se reabre: vuelve a esperar la firma */
+  readonly puedeReabrir = computed(() => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'));
   readonly puedeAnularVenta = computed(() => {
     const acta = this.acta();
     return acta?.tipo === 'VENTA' && acta.estado === 'PENDIENTE' && this.sesion.puede('inventario.equipos.vender');
@@ -517,6 +521,13 @@ export class ActaDetalle {
     await this.enviar(async () => {
       this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/rechazar`, { motivo: this.motivo.trim() }));
       avisos.exito('Acta rechazada.');
+    });
+  }
+
+  async reabrir(): Promise<void> {
+    await this.enviar(async () => {
+      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/reabrir`, {}));
+      avisos.exito('Acta reabierta: vuelve a esperar la firma y la persona recibió el aviso.');
     });
   }
 

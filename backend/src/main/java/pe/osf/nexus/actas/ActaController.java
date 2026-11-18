@@ -201,6 +201,15 @@ public class ActaController {
         return consultas.detalle(id, lector(autenticacion));
     }
 
+    /** Deshace un "cerrar sin firma" hecho por error: vuelve a esperar la firma */
+    @PostMapping("/{id}/reabrir")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Detalle reabrir(@PathVariable long id, Authentication autenticacion) {
+        actas.reabrir(id);
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
     private Lector lector(Authentication autenticacion) {
         long usuarioId = UsuarioActual.de(autenticacion).id();
         Long personaId = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = ?", (r, n) -> r.getObject(1, Long.class), usuarioId));

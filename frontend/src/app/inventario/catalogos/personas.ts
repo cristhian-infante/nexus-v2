@@ -4,7 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideMerge, lucidePencil, lucidePower } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -118,7 +118,7 @@ const API = '/api/organizacion/personas';
     OrdenColumna,
     NgIcon,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower })],
+  providers: [provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog })],
   templateUrl: './personas.html',
 })
 export class Personas implements OnInit {
@@ -153,6 +153,55 @@ export class Personas implements OnInit {
   /** Los usuarios que se le pueden vincular (sin persona, o el suyo) y el que tenía al abrir */
   readonly usuariosElegibles = signal<Opcion[]>([]);
   private usuarioOriginal: number | null = null;
+
+  /** Asignar usuario desde el menú de la fila: la persona, el usuario elegido y el aviso si no se pudo */
+  readonly asignando = signal<PersonaFila | null>(null);
+  readonly usuarioElegido = signal<number | null>(null);
+  readonly errorAsignar = signal<string | null>(null);
+  readonly asignandoAhora = signal(false);
+
+  async abrirAsignarUsuario(fila: PersonaFila): Promise<void> {
+    this.errorAsignar.set(null);
+    this.usuariosElegibles.set([]);
+    this.asignando.set(fila);
+    try {
+      const [datos, usuarios] = await Promise.all([
+        this.http.get<DatosPersona>(`${API}/${fila.id}`),
+        this.http.get<Opcion[]>(`${API}/${fila.id}/usuarios-elegibles`),
+      ]);
+      this.usuariosElegibles.set(usuarios);
+      this.usuarioElegido.set(datos.usuarioId ?? null);
+    } catch (error) {
+      avisos.error(error);
+      this.asignando.set(null);
+    }
+  }
+
+  cerrarAsignar(): void {
+    if (!this.asignandoAhora()) {
+      this.asignando.set(null);
+    }
+  }
+
+  async asignarUsuario(): Promise<void> {
+    const fila = this.asignando();
+    if (!fila) {
+      return;
+    }
+    this.asignandoAhora.set(true);
+    this.errorAsignar.set(null);
+    try {
+      const { mensaje } = await this.http.put<{ mensaje: string }>(`${API}/${fila.id}/usuario`, { usuarioId: this.usuarioElegido() });
+      avisos.exito(mensaje);
+      this.asignando.set(null);
+      await this.listado.cargar();
+    } catch (error) {
+      const e = ErrorApi.desde(error);
+      e.estado === 422 ? this.errorAsignar.set(Object.values(e.errores)[0] ?? e.message) : avisos.error(e);
+    } finally {
+      this.asignandoAhora.set(false);
+    }
+  }
 
   /** La persona duplicada que se une con otra, lo que pasaría y la persona correcta elegida */
   readonly uniendo = signal<PersonaFila | null>(null);
@@ -192,7 +241,9 @@ export class Personas implements OnInit {
       const [datos, opciones, usuarios] = await Promise.all([
         this.http.get<DatosPersona>(`${API}/${fila.id}`),
         this.opciones() ?? this.http.get<OpcionesPersona>(`${API}/opciones`),
-        this.puede('asignar-usuario') ? this.http.get<Opcion[]>(`${API}/${fila.id}/usuarios-elegibles`) : Promise.resolve([]),
+        this.puede('asignar-usuario')
+          ? this.http.get<Opcion[]>(`${API}/${fila.id}/usuarios-elegibles`)
+          : Promise.resolve([]),
       ]);
       this.opciones.set(opciones);
       this.usuariosElegibles.set(usuarios);
@@ -268,7 +319,10 @@ export class Personas implements OnInit {
       return;
     }
     try {
-      const pagina = await this.http.get<Pagina<PersonaFila>>(API, { busqueda: texto.trim(), pagina: 1 });
+      const pagina = await this.http.get<Pagina<PersonaFila>>(API, {
+        busqueda: texto.trim(),
+        pagina: 1,
+      });
       if (consulta === this.busquedaUnion) {
         this.encontradas.set(
           pagina.datos
@@ -304,13 +358,17 @@ export class Personas implements OnInit {
     this.uniendoAhora.set(true);
     this.errorUnion.set(null);
     try {
-      const { mensaje } = await this.http.post<{ mensaje: string }>(`${API}/${duplicada.id}/unir`, { destinoId: destino.id });
+      const { mensaje } = await this.http.post<{ mensaje: string }>(`${API}/${duplicada.id}/unir`, {
+        destinoId: destino.id,
+      });
       avisos.exito(mensaje);
       this.uniendo.set(null);
       await this.listado.cargar();
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
-      errorApi.estado === 422 ? this.errorUnion.set(Object.values(errorApi.errores)[0] ?? errorApi.message) : avisos.error(errorApi);
+      errorApi.estado === 422
+        ? this.errorUnion.set(Object.values(errorApi.errores)[0] ?? errorApi.message)
+        : avisos.error(errorApi);
     } finally {
       this.uniendoAhora.set(false);
     }

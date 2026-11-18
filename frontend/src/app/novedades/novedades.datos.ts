@@ -125,14 +125,15 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.1',
         texto:
-          'Cerrar sin firma un acta que nadie va a firmar (la persona ya no está en la empresa, o se generó por error), con su motivo. Y al devolver o transferir el equipo de alguien que ya se fue, su acta de devolución se cierra sola.',
+          'Cerrar sin firma un acta que nadie va a firmar (la persona ya no está en la empresa, o se generó por error), con su motivo. Y al devolver o transferir el equipo de alguien que ya se fue, su acta de devolución se cierra sola. Si se cerró por error, Reabrir acta la vuelve a pendiente.',
         icono: 'lucideFileX',
         permiso: 'inventario.actas.regenerar',
         enlace: '/inventario/actas/todas',
       },
       {
         desde: '3.0.1',
-        texto: 'Al editar una persona eliges su usuario (o ninguno), y la empresa, la sede y el cargo se buscan escribiendo. En Líneas, la empresa sale con su nombre.',
+        texto:
+          'En Personas, ⋯ › Asignar usuario (o al editarla) eliges su usuario o ninguno; si ya es de otra persona te dice de quién. La empresa, la sede y el cargo se buscan escribiendo, y en Líneas la empresa sale con su nombre.',
         icono: 'lucidePencil',
         permiso: 'organizacion.personas.editar',
         enlace: '/inventario/personas',
