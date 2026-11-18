@@ -104,7 +104,7 @@ public class ActaConsultas {
 
     public Conteos conteosMias(Lector lector) {
         if (lector.personaId() == null) {
-            return new Conteos(0, 0, 0, 0);
+            return new Conteos(0, 0, 0, 0, 0);
         }
 
         return conteos(" AND a.persona_id = :persona", new MapSqlParameterSource("persona", lector.personaId()));
