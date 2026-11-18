@@ -87,7 +87,7 @@ export class AvisosEnPantalla {
     if (donde === 'escritorio') {
       const notificacion = new Notification(aviso.titulo, {
         body: aviso.mensaje,
-        icon: '/favicon-96x96.png',
+        icon: '/favicon-96x96.png?v=orvex',
         tag: aviso.url ?? undefined,
       });
       notificacion.onclick = () => {

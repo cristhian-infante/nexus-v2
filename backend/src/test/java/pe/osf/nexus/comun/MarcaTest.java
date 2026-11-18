@@ -44,7 +44,7 @@ class MarcaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.name").value("Faro"))
                 .andExpect(jsonPath("$.background_color").value("#FFFFFF"))
                 .andExpect(jsonPath("$.description").value("TI del grupo Oceano, siempre a la vista."))
-                .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png"));
+                .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png?v=orvex"));
 
         // Vacía, se queda con el de siempre
         Marca.fijar("  ");

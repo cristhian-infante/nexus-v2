@@ -20,7 +20,10 @@ public class MarcaController {
     public record DatosMarca(String nombre, String eslogan) {
     }
 
-    private static final String ICONO = "/icons/icon-192.png";
+    /** Cambia cuando cambia el logo: los íconos se guardan en caché un año, y con otra URL el navegador y la app instalada los vuelven a pedir */
+    private static final String VERSION_ICONOS = "?v=orvex";
+
+    private static final String ICONO = "/icons/icon-192.png" + VERSION_ICONOS;
 
     @GetMapping("/marca")
     public DatosMarca marca() {
@@ -48,8 +51,8 @@ public class MarcaController {
         manifest.put("categories", List.of("business", "productivity"));
         manifest.put("icons", List.of(
                 Map.of("src", ICONO, "sizes", "192x192", "type", "image/png", "purpose", "any"),
-                Map.of("src", "/icons/icon-512.png", "sizes", "512x512", "type", "image/png", "purpose", "any"),
-                Map.of("src", "/icons/icon-maskable-512.png", "sizes", "512x512", "type", "image/png", "purpose", "maskable")));
+                Map.of("src", "/icons/icon-512.png" + VERSION_ICONOS, "sizes", "512x512", "type", "image/png", "purpose", "any"),
+                Map.of("src", "/icons/icon-maskable-512.png" + VERSION_ICONOS, "sizes", "512x512", "type", "image/png", "purpose", "maskable")));
         manifest.put("shortcuts", List.of(
                 atajo("Reportar un problema", "Nuevo ticket", "/soporte/tickets/nuevo"),
                 atajo("Mis tickets", "Tickets", "/soporte/tickets"),

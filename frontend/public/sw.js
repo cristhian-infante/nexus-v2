@@ -13,7 +13,7 @@
  *
  * Al cambiar este archivo, sube VERSION: el navegador instala el nuevo y borra las cachés de versiones anteriores.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE_PAGINA = `nexus-pagina-${VERSION}`;
 const CACHE_ARCHIVOS = `nexus-archivos-${VERSION}`;
 /** Los archivos con hash de builds anteriores se van acumulando: se guardan como mucho estos */
@@ -141,8 +141,8 @@ self.addEventListener('push', (evento) => {
   evento.waitUntil(
     self.registration.showNotification(aviso.titulo || 'Nexus', {
       body: aviso.mensaje || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icons/icon-192.png?v=orvex',
+      badge: '/icons/icon-192.png?v=orvex',
       lang: 'es-PE',
       data: { url: aviso.url || '/' },
     }),

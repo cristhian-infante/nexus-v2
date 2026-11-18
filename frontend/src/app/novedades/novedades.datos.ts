@@ -123,6 +123,12 @@ export const VERSIONES: VersionNovedades[] = [
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Estrena logo, cada persona tiene un solo registro, los equipos se transfieren y corrigen en un paso, y el dashboard te dice lo que tienes que hacer.',
     nuevo: [
       {
+        desde: '3.0.2',
+        texto:
+          'La app instalada (en la PC o el celular) toma el logo de ORVEX: cuando el navegador te pida revisar la actualización, pulsa Actualizar.',
+        icono: 'lucideSparkles',
+      },
+      {
         desde: '3.0.1',
         texto:
           'Cerrar sin firma un acta que nadie va a firmar (la persona ya no está en la empresa, o se generó por error), con su motivo. Y al devolver o transferir el equipo de alguien que ya se fue, su acta de devolución se cierra sola. Si se cerró por error, Reabrir acta la vuelve a pendiente.',
