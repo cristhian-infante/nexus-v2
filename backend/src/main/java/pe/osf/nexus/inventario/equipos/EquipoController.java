@@ -57,6 +57,7 @@ public class EquipoController {
 
     private final EquipoService servicio;
     private final EquipoConsultas consultas;
+    private final EstadoDelEquipo estadoDelEquipo;
     private final TipoActivoRepository tipos;
     private final FabricanteRepository fabricantes;
     private final ModeloRepository modelos;
@@ -258,8 +259,11 @@ public class EquipoController {
         return consultas.ubicacionDe(consultas.idPorEtiqueta(etiqueta));
     }
 
-    /** sedeId: la sede a la que pasa (null o la misma: se queda); ubicacionId: su lugar en esa sede (null: ninguno) */
-    public record CambioDeUbicacion(Long sedeId, Long ubicacionId) {
+    /**
+     * sedeId: la sede a la que pasa (null o la misma: se queda); ubicacionId: su lugar en esa sede (null: ninguno); enUso:
+     * un equipo fijo se pone (o deja de estar) en uso en ese lugar, sin persona (null: no se toca).
+     */
+    public record CambioDeUbicacion(Long sedeId, Long ubicacionId, Boolean enUso) {
     }
 
     /** Cambia la sede del equipo y su lugar dentro de ella (o lo quita): queda en el historial de cambios */
@@ -269,6 +273,20 @@ public class EquipoController {
     public EquipoConsultas.UbicacionDelEquipo cambiarUbicacion(@PathVariable String etiqueta, @RequestBody CambioDeUbicacion cambio) {
         long id = consultas.idPorEtiqueta(etiqueta);
         consultas.cambiarUbicacion(id, cambio.sedeId(), cambio.ubicacionId());
+        var ubicacion = consultas.ubicacionDe(id);
+        boolean ponerEnUso = Boolean.TRUE.equals(cambio.enUso()) && ubicacion.fijo();
+        // Sin lugar (o al desmarcarlo) un fijo en uso sin persona vuelve a disponible; con persona, se devuelve aparte
+        if (ubicacion.enUso() && !ubicacion.conPersona() && (ubicacion.nombre() == null || Boolean.FALSE.equals(cambio.enUso()))) {
+            estadoDelEquipo.cambiar(id, "DISPONIBLE", "Ya no está en uso en su lugar");
+        } else if (ponerEnUso && !ubicacion.enUso()) {
+            if (ubicacion.nombre() == null) {
+                throw new pe.osf.nexus.comun.ErrorDeValidacion("ubicacionId", "Elige el lugar donde está en uso.");
+            }
+            if (!java.util.Set.of("DISPONIBLE", "RESERVADO").contains(ubicacion.estado())) {
+                throw new pe.osf.nexus.comun.ErrorDeValidacion("enUso", "El equipo no está disponible: primero cambia su estado.");
+            }
+            estadoDelEquipo.cambiar(id, "ASIGNADO", "En uso en " + ubicacion.nombre());
+        }
         return consultas.ubicacionDe(id);
     }
 

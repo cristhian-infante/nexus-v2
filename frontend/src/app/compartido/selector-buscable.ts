@@ -138,8 +138,8 @@ export class SelectorBuscable implements OnInit, DoCheck, OnDestroy {
     const panel = this.documento.createElement('div');
     // Por encima de los modales (el overlay de Angular CDK usa z-index 1000)
     panel.className = 'fixed z-[1100] flex max-h-80 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg outline-none';
-    // El campo de búsqueda solo en las listas largas
-    const conBuscador = this.select.options.length > OPCIONES_PARA_BUSCAR;
+    // El campo de búsqueda solo en las listas largas, o siempre si el select lo pide con data-buscador
+    const conBuscador = this.select.options.length > OPCIONES_PARA_BUSCAR || this.select.hasAttribute('data-buscador');
     panel.innerHTML = `
       ${conBuscador ? `<div class="border-b p-2">
         <input type="text" class="h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" placeholder="Buscar..." aria-label="Buscar opción" autocomplete="off" />

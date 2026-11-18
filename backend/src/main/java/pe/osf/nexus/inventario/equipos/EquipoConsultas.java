@@ -72,8 +72,11 @@ public class EquipoConsultas {
                              boolean fijo) {
     }
 
-    /** Dónde está el equipo dentro de su sede (si tiene) y si su tipo es fijo (se ubica en un lugar, no va con una persona) */
-    public record UbicacionDelEquipo(Long id, String nombre, boolean fijo, Long sedeId) {
+    /**
+     * Dónde está el equipo dentro de su sede (si tiene) y si su tipo es fijo (se ubica en un lugar, no va con una persona).
+     * enUso: está asignado (un fijo, en uso en su lugar); conPersona: tiene una asignación abierta, que se devuelve aparte.
+     */
+    public record UbicacionDelEquipo(Long id, String nombre, boolean fijo, Long sedeId, String estado, boolean enUso, boolean conPersona) {
     }
 
     public long idPorEtiqueta(String etiqueta) {
@@ -109,15 +112,18 @@ public class EquipoConsultas {
 
     public UbicacionDelEquipo ubicacionDe(long equipoId) {
         return bd.query("""
-                SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo, e.sede_id
+                SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo, e.sede_id, e.estado,
+                       EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL
+                                  AND a.deleted_at IS NULL) AS con_asignacion
                   FROM equipos e
                   LEFT JOIN ubicaciones ub ON ub.id = e.ubicacion_id AND ub.deleted_at IS NULL
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                  WHERE e.id = :id
                 """, new MapSqlParameterSource("id", equipoId),
                 (r, n) -> new UbicacionDelEquipo(r.getObject("id", Long.class), r.getString("nombre"), r.getBoolean("fijo"),
-                        r.getObject("sede_id", Long.class)))
-                .stream().findFirst().orElse(new UbicacionDelEquipo(null, null, false, null));
+                        r.getObject("sede_id", Long.class), r.getString("estado"), "ASIGNADO".equals(r.getString("estado")),
+                        r.getBoolean("con_asignacion")))
+                .stream().findFirst().orElseThrow(() -> new pe.osf.nexus.comun.NoEncontrado("El equipo no existe."));
     }
 
     /** Al editar el equipo y cambiarle la sede, el lugar de la sede anterior ya no vale */

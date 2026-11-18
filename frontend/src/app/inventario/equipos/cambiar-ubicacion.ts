@@ -5,6 +5,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { Ubicacion } from '../catalogos/sedes';
 import { OpcionesEquipo, UbicacionDelEquipo } from './equipos.modelo';
 
@@ -16,7 +17,7 @@ const API = '/api/inventario/equipos';
  */
 @Component({
   selector: 'nx-cambiar-ubicacion',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports],
+  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmLabelImports, SelectorBuscable],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="cerrar()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
@@ -31,6 +32,7 @@ const API = '/api/inventario/equipos';
             <select
               id="ubicacionSede"
               name="sede"
+              data-buscador
               class="h-9 w-full rounded-md border bg-background px-3 text-sm"
               [disabled]="cargando()"
               [ngModel]="sedeId()"
@@ -51,6 +53,7 @@ const API = '/api/inventario/equipos';
             <select
               id="ubicacionLugar"
               name="lugar"
+              data-buscador
               class="h-9 w-full rounded-md border bg-background px-3 text-sm"
               [disabled]="cargando() || !sedeId()"
               [ngModel]="ubicacionId()"
@@ -69,6 +72,32 @@ const API = '/api/inventario/equipos';
               </p>
             }
           </div>
+
+          <!-- Un equipo fijo no va con una persona: está en uso en su lugar -->
+          @if (fijo() && !conPersona()) {
+            <label
+              class="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm"
+              [class.opacity-60]="!ubicacionId()"
+            >
+              <input
+                type="checkbox"
+                name="enUso"
+                class="mt-0.5 size-4 accent-primary"
+                [disabled]="!ubicacionId()"
+                [ngModel]="enUso() && !!ubicacionId()"
+                (ngModelChange)="enUso.set($event)"
+              />
+              <span>
+                <span class="font-medium">En uso en este lugar</span>
+                <span class="block text-xs text-muted-foreground"
+                  >Queda como Asignado, sin persona. Desmárcalo cuando deje de usarse.</span
+                >
+              </span>
+            </label>
+            @if (errores()['enUso']) {
+              <p class="text-sm text-destructive">{{ errores()['enUso'] }}</p>
+            }
+          }
 
           <hlm-dialog-footer>
             <button
@@ -101,6 +130,11 @@ export class CambiarUbicacion {
   readonly ubicaciones = signal<Ubicacion[]>([]);
   readonly sedeId = signal<number | null>(null);
   readonly ubicacionId = signal<number | null>(null);
+  /** Su tipo es fijo: se puede poner en uso en su lugar */
+  readonly fijo = signal(false);
+  /** Tiene una asignación con persona: su uso lo lleva la asignación */
+  readonly conPersona = signal(false);
+  readonly enUso = signal(false);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
   readonly errores = signal<Record<string, string>>({});
@@ -130,6 +164,9 @@ export class CambiarUbicacion {
       }
       this.sedeId.set(actual.sedeId);
       this.ubicacionId.set(actual.id);
+      this.fijo.set(actual.fijo);
+      this.conPersona.set(actual.conPersona);
+      this.enUso.set(actual.enUso);
       await this.cargarUbicaciones();
     } catch (error) {
       avisos.error(error);
@@ -174,6 +211,7 @@ export class CambiarUbicacion {
         {
           sedeId: this.sedeId(),
           ubicacionId: this.ubicacionId(),
+          enUso: this.fijo() && !this.conPersona() ? this.enUso() && !!this.ubicacionId() : null,
         },
       );
       avisos.exito('Ubicación actualizada.');

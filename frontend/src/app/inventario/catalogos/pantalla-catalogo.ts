@@ -63,6 +63,11 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
   /** Lo que se envía a la API desde el formulario. */
   protected abstract datosDelFormulario(): Datos;
 
+  /** Lo que se hace con lo recién creado antes de cerrar (por ejemplo, subir la foto elegida al crearlo) */
+  protected async despuesDeCrear(_creado: Fila): Promise<void> {
+    return;
+  }
+
   abrir(fila: Fila | null): void {
     this.errores.set({});
     this.llenarFormulario(fila);
@@ -84,7 +89,7 @@ export abstract class PantallaCatalogo<Fila extends { id: number; nombre: string
 
     try {
       if (editando === 'nuevo') {
-        await this.http.post(this.api, this.datosDelFormulario());
+        await this.despuesDeCrear(await this.http.post<Fila>(this.api, this.datosDelFormulario()));
         avisos.exito(`${this.mayuscula(this.singular)} ${this.genero('creado')} exitosamente.`);
       } else {
         await this.http.put(`${this.api}/${editando.id}`, this.datosDelFormulario());

@@ -185,7 +185,7 @@
                 @if (equipo.asignadoA) {
                   <div>{{ equipo.asignadoA }}</div>
                   <div class="text-xs text-muted-foreground">desde {{ equipo.asignadoDesde | date: 'dd/MM/yyyy' }}</div>
-                } @else if (equipo.ubicacion) {
+                } @else if (equipo.ubicacion && equipo.estado === 'ASIGNADO') {
                   <div class="text-muted-foreground">En uso en {{ equipo.ubicacion }}</div>
                 } @else {
                   <span class="text-muted-foreground">—</span>
@@ -222,7 +222,7 @@
                     }
                     @if (equipo.fijo && puede('editar')) {
                       <button hlmDropdownMenuItem (click)="ubicando.set(equipo)"
-                        ><ng-icon name="lucideMapPin" /><span class="flex flex-col"
+                        ><ng-icon name="lucideMapPin" /><span class="flex flex-col text-left"
                           ><span>Cambiar ubicación</span><span class="text-xs font-normal text-muted-foreground">Sede y lugar donde está</span></span
                         ></button
                       >

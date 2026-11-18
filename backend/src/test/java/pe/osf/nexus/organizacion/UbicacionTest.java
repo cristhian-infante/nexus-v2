@@ -71,8 +71,23 @@ class UbicacionTest extends PruebaIntegracion {
                         .content("{\"sedeId\":" + paita + ",\"ubicacionId\":null}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombre").doesNotExist());
+        // Sin lugar, la que estaba en uso sin persona queda disponible
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE etiqueta = 'DIBIMP0014'", String.class)).isEqualTo("DISPONIBLE");
+
+        // Se pone en uso en su lugar (sin persona) y se deja de usar
         mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"ubicacionId\":" + almacen + "}")).andExpect(status().isOk());
+                        .content("{\"ubicacionId\":null,\"enUso\":true}"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ubicacionId\":" + almacen + ",\"enUso\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enUso").value(true));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE etiqueta = 'DIBIMP0014'", String.class)).isEqualTo("ASIGNADO");
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/ubicacion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ubicacionId\":" + almacen + ",\"enUso\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enUso").value(false))
+                .andExpect(jsonPath("$.nombre").value("Almacén central"));
 
         // Con un equipo, no se elimina
         mvc.perform(delete(API + "/" + almacen).header("Authorization", ti)).andExpect(status().isUnprocessableEntity());

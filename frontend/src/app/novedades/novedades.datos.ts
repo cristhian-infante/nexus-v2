@@ -130,7 +130,7 @@ export const VERSIONES: VersionNovedades[] = [
         destacado: true,
       },
       {
-        texto: 'Ubicación de los equipos fijos (impresoras, PCs…): en Equipos › ⋯ › Cambiar ubicación eliges la sede y el lugar (Oficina de Administración, Almacén…). Los lugares de cada sede están en Sedes › ⋯ › Ubicaciones.',
+        texto: 'Ubicación de los equipos fijos (impresoras, PCs…): en Equipos › ⋯ › Cambiar ubicación eliges la sede y el lugar (Oficina de Administración, Almacén…) y si está en uso ahí. Los lugares de cada sede están en Sedes › ⋯ › Ubicaciones.',
         icono: 'lucideMapPin',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/equipos',

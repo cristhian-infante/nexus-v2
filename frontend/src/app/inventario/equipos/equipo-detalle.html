@@ -104,7 +104,7 @@
           <dd class="mt-1 truncate font-medium">
             @if (e.asignacionActual; as a) {
               <a class="hover:text-primary hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
-            } @else if (ubicacion()?.fijo && ubicacion()?.nombre) {
+            } @else if (ubicacion()?.enUso && ubicacion()?.nombre) {
               <span class="text-muted-foreground">En uso en {{ ubicacion()!.nombre }}</span>
             } @else {
               <span class="text-muted-foreground">Sin asignar</span>

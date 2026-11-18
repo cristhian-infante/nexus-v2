@@ -47,6 +47,11 @@ export interface UbicacionDelEquipo {
   nombre: string | null;
   fijo: boolean;
   sedeId: number | null;
+  estado: string;
+  /** Está asignado: un fijo, en uso en su lugar */
+  enUso: boolean;
+  /** Tiene una asignación abierta con persona */
+  conPersona: boolean;
 }
 
 export interface AccesoRemoto {

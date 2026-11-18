@@ -117,6 +117,9 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   /** El modelo que se edita, con su foto al día (la foto se sube o se quita al momento, no al guardar) */
   readonly modeloEditado = signal<Modelo | null>(null);
   readonly subiendoImagen = signal(false);
+  /** La foto elegida al crear el modelo: se sube apenas se guarda */
+  readonly fotoPendiente = signal<File | null>(null);
+  readonly vistaPrevia = signal<string | null>(null);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** Primero el fabricante; luego solo sus tipos (como v1) */
@@ -142,6 +145,7 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
 
   protected llenarFormulario(fila: Modelo | null): void {
     this.modeloEditado.set(fila);
+    this.elegirFotoPendiente(null);
     this.fabricanteId.set(fila?.fabricante.id ?? null);
     this.tipoActivoId.set(fila?.tipoActivo.id ?? null);
     this.nombre.set(fila?.nombre ?? '');
@@ -159,11 +163,33 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
     return `${this.apiUrl}${this.api}/${modelo.id}/imagen?v=${encodeURIComponent(modelo.actualizadoEn ?? '')}`;
   }
 
+  /** Al crear: la foto se guarda con el modelo */
+  elegirFotoPendiente(archivo: File | null): void {
+    const anterior = this.vistaPrevia();
+    if (anterior) {
+      URL.revokeObjectURL(anterior);
+    }
+    this.fotoPendiente.set(archivo);
+    this.vistaPrevia.set(archivo ? URL.createObjectURL(archivo) : null);
+  }
+
+  protected override async despuesDeCrear(creado: Modelo): Promise<void> {
+    const foto = this.fotoPendiente();
+    if (!foto) {
+      return;
+    }
+    this.modeloEditado.set(creado);
+    await this.guardarImagen(foto);
+    this.elegirFotoPendiente(null);
+  }
+
   async subirImagen(evento: Event): Promise<void> {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.[0];
     entrada.value = '';
-    if (archivo) {
+    if (archivo && !this.modeloEditado()) {
+      this.elegirFotoPendiente(archivo);
+    } else if (archivo) {
       await this.guardarImagen(archivo);
     }
   }
