@@ -68,6 +68,29 @@ class TransferirYCorregirTest extends PruebaIntegracion {
     }
 
     @Test
+    void laPersonaSubeSuActaImpresaYFirmadaAManoYQuedaAprobada() throws Exception {
+        asignarAAna();
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE tipo_documento = 'ENTREGA'", Long.class);
+        String tokenAna = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", ana);
+        var pdf = new MockMultipartFile("archivo", "acta.pdf", "application/pdf", "%PDF-1.4 acta firmada".getBytes(StandardCharsets.UTF_8));
+
+        // Otro que no es Ana ni TI, no
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel").file(pdf).header("Authorization", usuarioCon()))
+                .andExpect(status().isForbidden());
+        // Un archivo que no es PDF, no
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel")
+                        .file(new MockMultipartFile("archivo", "foto.png", "image/png", new byte[] {1, 2, 3, 4, 5, 6})).header("Authorization", tokenAna))
+                .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel").file(pdf).param("fechaFirma", "2026-11-01")
+                        .header("Authorization", tokenAna))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                .andExpect(jsonPath("$.firmadaEnPapel").value(true));
+    }
+
+    @Test
     void corregirCambiaLaPersonaYLaFechaConSuMotivoSoloSiElActaNoEstaFirmada() throws Exception {
         long asignacion = asignarAAna();
 

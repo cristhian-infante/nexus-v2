@@ -73,7 +73,11 @@ export interface SnapshotActa {
   valor_penalidad?: number | string | null;
   moneda_penalidad?: string | null;
   /** Venta: modalidad (PLANILLA o ABONO) y los datos del formato que no están en las fichas */
-  venta?: { modalidad?: 'PLANILLA' | 'ABONO'; ciudad?: string | null; cargo?: string | null } | null;
+  venta?: {
+    modalidad?: 'PLANILLA' | 'ABONO';
+    ciudad?: string | null;
+    cargo?: string | null;
+  } | null;
 }
 
 export interface DetalleActa {
@@ -121,16 +125,37 @@ export interface DetalleActa {
 }
 
 export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {
-  ENTREGA: { nombre: 'Entrega', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
-  DEVOLUCION: { nombre: 'Devolución', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
-  VENTA: { nombre: 'Venta', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+  ENTREGA: {
+    nombre: 'Entrega',
+    clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+  },
+  DEVOLUCION: {
+    nombre: 'Devolución',
+    clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+  },
+  VENTA: {
+    nombre: 'Venta',
+    clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
 };
 
 export const ESTADOS_ACTA: Record<EstadoActa, { nombre: string; clase: string }> = {
-  PENDIENTE: { nombre: 'Pendiente', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-  APROBADO: { nombre: 'Aprobado', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
-  RECHAZADO: { nombre: 'Rechazado', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
-  SIN_FIRMA: { nombre: 'Cerrada sin firma', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+  PENDIENTE: {
+    nombre: 'Pendiente',
+    clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  APROBADO: {
+    nombre: 'Aprobado',
+    clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  RECHAZADO: {
+    nombre: 'Rechazado',
+    clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+  },
+  SIN_FIRMA: {
+    nombre: 'Cerrada sin firma',
+    clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+  },
 };
 
 export const ETIQUETAS_CHECKLIST: Record<ClaveChecklist, string> = {
@@ -155,7 +180,9 @@ export const ETIQUETAS_CHECKLIST: Record<ClaveChecklist, string> = {
 
 /** Las claves que trae un checklist, en el orden de la hoja */
 export function clavesDe(checklist: Checklist | null | undefined): ClaveChecklist[] {
-  return (Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[]).filter((clave) => !!checklist && clave in checklist);
+  return (Object.keys(ETIQUETAS_CHECKLIST) as ClaveChecklist[]).filter(
+    (clave) => !!checklist && clave in checklist,
+  );
 }
 
 export const MOTIVOS_DEVOLUCION: Record<string, string> = {
@@ -188,10 +215,26 @@ export const CATEGORIAS_EVIDENCIA: Record<string, string> = {
   OTRO: 'Otro',
 };
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 
 /** 1250.5 → "S/ 1,250.50" (como Intl es-PE, pero igual en cualquier navegador). USD → "$ 1,250.50". */
-export function formatoMoneda(monto: number | string | null | undefined, moneda: string | null = 'PEN'): string {
+export function formatoMoneda(
+  monto: number | string | null | undefined,
+  moneda: string | null = 'PEN',
+): string {
   const numero = Number(monto ?? 0);
   const simbolo = moneda === 'USD' ? 'US$' : 'S/';
   const [entero, decimales] = Math.abs(numero).toFixed(2).split('.');

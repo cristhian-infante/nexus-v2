@@ -4,7 +4,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog } from '@ng-icons/lucide';
+import {
+  lucideEllipsis,
+  lucideMerge,
+  lucidePencil,
+  lucidePower,
+  lucideUserCog,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -118,7 +124,9 @@ const API = '/api/organizacion/personas';
     OrdenColumna,
     NgIcon,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog })],
+  providers: [
+    provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog }),
+  ],
   templateUrl: './personas.html',
 })
 export class Personas implements OnInit {
@@ -191,13 +199,17 @@ export class Personas implements OnInit {
     this.asignandoAhora.set(true);
     this.errorAsignar.set(null);
     try {
-      const { mensaje } = await this.http.put<{ mensaje: string }>(`${API}/${fila.id}/usuario`, { usuarioId: this.usuarioElegido() });
+      const { mensaje } = await this.http.put<{ mensaje: string }>(`${API}/${fila.id}/usuario`, {
+        usuarioId: this.usuarioElegido(),
+      });
       avisos.exito(mensaje);
       this.asignando.set(null);
       await this.listado.cargar();
     } catch (error) {
       const e = ErrorApi.desde(error);
-      e.estado === 422 ? this.errorAsignar.set(Object.values(e.errores)[0] ?? e.message) : avisos.error(e);
+      e.estado === 422
+        ? this.errorAsignar.set(Object.values(e.errores)[0] ?? e.message)
+        : avisos.error(e);
     } finally {
       this.asignandoAhora.set(false);
     }

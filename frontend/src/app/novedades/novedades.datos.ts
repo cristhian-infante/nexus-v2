@@ -133,6 +133,14 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.1',
         texto:
+          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: queda aprobada como firmada en papel. Vale para entregas y devoluciones.',
+        icono: 'lucideFileText',
+        enlace: '/inventario/actas',
+        destacado: true,
+      },
+      {
+        desde: '3.0.1',
+        texto:
           'En Personas, ⋯ › Asignar usuario (o al editarla) eliges su usuario o ninguno; si ya es de otra persona te dice de quién. La empresa, la sede y el cargo se buscan escribiendo, y en Líneas la empresa sale con su nombre.',
         icono: 'lucidePencil',
         permiso: 'organizacion.personas.editar',

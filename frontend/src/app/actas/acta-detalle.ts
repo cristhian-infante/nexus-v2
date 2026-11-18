@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
+  lucideUpload,
   lucideRotateCcw,
   lucideBox,
   lucideCheck,
@@ -63,7 +64,7 @@ import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir';
+type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir' | 'papel';
 
 interface Dato {
   etiqueta: string;
@@ -98,6 +99,7 @@ const API = '/api/inventario/actas';
   providers: [
     provideIcons({
       lucideBan,
+      lucideUpload,
       lucideRotateCcw,
       lucideBox,
       lucideCheck,
@@ -132,6 +134,11 @@ export class ActaDetalle {
   readonly id = input.required<string>();
   /** ?editar=1 (desde Calidad de datos): abre enseguida el editor si el acta todavía se puede editar */
   readonly abrirEditor = input<string | undefined>(undefined, { alias: 'editar' });
+  /** ?subir=1 (desde Mis actas): abre la ventana para subir el acta firmada en papel */
+  readonly abrirSubida = input<string | undefined>(undefined, { alias: 'subir' });
+  /** El PDF del acta impresa y firmada a mano, y el día que se firmó */
+  readonly archivoFirmado = signal<File | null>(null);
+  fechaFirmaPapel = new Date().toISOString().slice(0, 10);
 
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
@@ -193,6 +200,11 @@ export class ActaDetalle {
   });
   /** Una pendiente que nadie va a firmar (la persona se fue, o se generó por error): TI la cierra sin firma */
   readonly puedeCerrarSinFirma = computed(() => this.puedeEditar());
+  /** La imprimió y la firmó a mano: la sube la propia persona o TI */
+  readonly puedeSubirFirmada = computed(() => {
+    const acta = this.acta();
+    return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar'));
+  });
   /** Una cerrada sin firma por error se reabre: vuelve a esperar la firma */
   readonly puedeReabrir = computed(() => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'));
   readonly puedeAnularVenta = computed(() => {
@@ -524,6 +536,26 @@ export class ActaDetalle {
     });
   }
 
+  elegirArchivoFirmado(evento: Event): void {
+    const archivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
+    this.archivoFirmado.set(archivo);
+  }
+
+  async subirFirmada(): Promise<void> {
+    const archivo = this.archivoFirmado();
+    if (!archivo) {
+      return;
+    }
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    datos.append('fechaFirma', this.fechaFirmaPapel);
+    await this.enviar(async () => {
+      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/firmada-en-papel`, datos));
+      this.archivoFirmado.set(null);
+      avisos.exito('Acta firmada en papel registrada: quedó aprobada con el PDF que subiste.');
+    });
+  }
+
   async reabrir(): Promise<void> {
     await this.enviar(async () => {
       this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/reabrir`, {}));
@@ -640,6 +672,8 @@ export class ActaDetalle {
       this.terminos.set(null);
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
         this.abrir('editar');
+      } else if (this.abrirSubida() === '1' && this.puedeSubirFirmada()) {
+        this.abrir('papel');
       }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);

@@ -282,7 +282,7 @@ public class RegularizacionDeActas {
     }
 
     /** Un PDF de verdad (empieza con %PDF) de hasta 10 MB. */
-    private static byte[] pdfValido(MultipartFile archivo, Map<String, String> errores) {
+    public static byte[] pdfValido(MultipartFile archivo, Map<String, String> errores) {
         if (archivo == null || archivo.isEmpty()) {
             errores.put("archivo", "Elige el PDF del acta firmada.");
             return null;

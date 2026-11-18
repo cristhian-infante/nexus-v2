@@ -273,8 +273,8 @@ public class Actas {
     @Transactional
     public void aprobarEnPapel(long actaId, byte[] pdf, LocalDateTime fechaFirma) {
         var acta = buscar(actaId);
-        if (!PENDIENTE.equals(acta.estado()) || !ENTREGA.equals(acta.tipo())) {
-            throw new ErrorDeValidacion("general", "Solo se aprueba en papel un acta de entrega pendiente.");
+        if (!PENDIENTE.equals(acta.estado()) || VENTA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Solo se sube firmada un acta de entrega o devolución que espera su firma.");
         }
 
         Long usuario = UsuarioActual.id();

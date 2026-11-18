@@ -201,6 +201,32 @@ public class ActaController {
         return consultas.detalle(id, lector(autenticacion));
     }
 
+    /**
+     * El acta impresa y firmada a mano: se sube el PDF escaneado y queda aprobada (firmada en papel). La sube la propia
+     * persona o TI (quien puede editar actas).
+     */
+    @PostMapping(path = "/{id}/firmada-en-papel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Detalle subirFirmadaEnPapel(@PathVariable long id, @org.springframework.web.bind.annotation.RequestPart(required = false) MultipartFile archivo,
+                                       @RequestParam(required = false) java.time.LocalDate fechaFirma, Authentication autenticacion) {
+        Detalle acta = consultas.detalle(id, lector(autenticacion));
+        boolean esTi = autenticacion.getAuthorities().stream().anyMatch(a -> "inventario.actas.regenerar".equals(a.getAuthority()));
+        if (!acta.esBeneficiario() && !esTi) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo la persona del acta o TI suben el acta firmada.");
+        }
+        var errores = new java.util.LinkedHashMap<String, String>();
+        byte[] contenido = pe.osf.nexus.inventario.calidad.RegularizacionDeActas.pdfValido(archivo, errores);
+        java.time.LocalDate fecha = fechaFirma == null ? java.time.LocalDate.now() : fechaFirma;
+        if (fecha.isAfter(java.time.LocalDate.now())) {
+            errores.put("fechaFirma", "La fecha de firma no puede ser futura.");
+        }
+        if (!errores.isEmpty()) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion(errores);
+        }
+        actas.aprobarEnPapel(id, contenido, fecha.equals(java.time.LocalDate.now()) ? java.time.LocalDateTime.now() : fecha.atStartOfDay());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
     /** Deshace un "cerrar sin firma" hecho por error: vuelve a esperar la firma */
     @PostMapping("/{id}/reabrir")
     @PreAuthorize("hasAuthority('inventario.actas.regenerar')")

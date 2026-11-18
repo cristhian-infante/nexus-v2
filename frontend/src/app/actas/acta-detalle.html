@@ -32,6 +32,11 @@
           </button>
           <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
+        @if (puedeSubirFirmada()) {
+          <button hlmBtn variant="outline" (click)="abrir('papel')" title="Si la imprimiste y la firmaste a mano: sube el PDF escaneado">
+            <ng-icon name="lucideUpload" />Subir acta firmada
+          </button>
+        }
         @if (puedeAnularVenta()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('anular')">
             <ng-icon name="lucideBan" />Anular venta
@@ -585,6 +590,52 @@
           <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
             {{ guardando() ? 'Rechazando...' : 'Rechazar acta' }}
           </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Subir el acta impresa y firmada a mano (PDF escaneado): queda aprobada en papel -->
+  <hlm-dialog [state]="dialogo() === 'papel' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="subirFirmada()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Subir el acta {{ a.codigo }} firmada</h3>
+          <p hlmDialogDescription>
+            Si la imprimiste y la firmaste a mano, escanéala (o tómale fotos con una app de escáner) y súbela en PDF. Queda aprobada como
+            firmada en papel.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="archivo-firmado">PDF del acta firmada</label>
+          <input
+            id="archivo-firmado"
+            type="file"
+            accept="application/pdf"
+            class="block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium"
+            [disabled]="guardando()"
+            (change)="elegirArchivoFirmado($event)"
+          />
+          <p class="text-xs text-muted-foreground">Hasta 10 MB.</p>
+          @if (errores()['archivo']) {
+            <p class="text-sm text-destructive">{{ errores()['archivo'] }}</p>
+          }
+        </div>
+        <div class="space-y-1.5">
+          <label hlmLabel for="fecha-firma-papel">Fecha en que se firmó</label>
+          <input id="fecha-firma-papel" name="fechaFirma" type="date" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [disabled]="guardando()" [(ngModel)]="fechaFirmaPapel" />
+          @if (errores()['fechaFirma']) {
+            <p class="text-sm text-destructive">{{ errores()['fechaFirma'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="guardando() || !archivoFirmado()">{{ guardando() ? 'Subiendo...' : 'Subir acta firmada' }}</button>
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>

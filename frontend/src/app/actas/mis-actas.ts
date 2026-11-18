@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucidePrinter, lucideSignature } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -52,7 +52,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     NgIcon,
     HlmDropdownMenuImports,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature })],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload })],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -195,9 +195,12 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                     <ng-template #acciones>
                       <hlm-dropdown-menu class="w-48">
                         @if (acta.estado === 'PENDIENTE') {
-                          <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"
-                            ><ng-icon name="lucideSignature" />Revisar y firmar</a
-                          >
+                          <!-- Firmar ya está a la vista: aquí, la otra forma, imprimirla, firmarla y subirla -->
+                          @if (acta.tipo !== 'VENTA') {
+                            <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]" [queryParams]="{ subir: 1 }"
+                              ><ng-icon name="lucideUpload" />Subir acta firmada</a
+                            >
+                          }
                         } @else {
                           <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"
                             ><ng-icon name="lucideEye" />Ver</a
