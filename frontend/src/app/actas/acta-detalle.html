@@ -32,6 +32,14 @@
           </button>
           <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
+        @if (puedeRevisarPapel()) {
+          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('no-aceptar')">
+            <ng-icon name="lucideX" />No aceptar
+          </button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando()" (click)="aceptarPapel()">
+            <ng-icon name="lucideCheck" />Aceptar acta en papel
+          </button>
+        }
         @if (puedeSubirFirmada()) {
           <button hlmBtn variant="outline" (click)="abrir('papel')" title="Si la imprimiste y la firmaste a mano: sube el PDF escaneado">
             <ng-icon name="lucideUpload" />Subir acta firmada
@@ -589,6 +597,44 @@
           <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
           <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
             {{ guardando() ? 'Rechazando...' : 'Rechazar acta' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- No aceptar el acta en papel: no está firmada, no es esta acta… -->
+  <hlm-dialog [state]="dialogo() === 'no-aceptar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <form class="space-y-4" (ngSubmit)="noAceptarPapel()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>No aceptar el acta en papel</h3>
+          <p hlmDialogDescription>El acta vuelve a esperar la firma y a la persona le llega el motivo para que la suba bien o la firme en el sistema.</p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-no-aceptar">Motivo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-no-aceptar"
+            name="motivo"
+            rows="3"
+            maxlength="500"
+            class="w-full"
+            placeholder="No está firmada / no es esta acta / no se lee…"
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 5">
+            {{ guardando() ? 'Guardando...' : 'No aceptar' }}
           </button>
         </hlm-dialog-footer>
       </form>

@@ -106,6 +106,8 @@ interface Resumen {
       vigencia: string;
     }[];
   } | null;
+  /** Para TI: actas que la persona subió firmadas en papel, esperando su revisión */
+  actasPapelPorRevisar?: number | null;
   /** Para TI: lo del inventario que hay que arreglar a mano (Calidad de datos) */
   datosPorRevisar?: {
     asignadosSinPersona: number;
@@ -322,6 +324,13 @@ export class Inicio implements OnInit {
         texto: 'Actas por firmar',
         total: r.mios.actasPorFirmar ?? 0,
         ruta: '/inventario/actas',
+        icono: 'lucideFileSignature',
+      },
+      {
+        texto: 'Actas en papel por revisar',
+        total: r.actasPapelPorRevisar ?? 0,
+        ruta: '/inventario/actas/todas',
+        parametros: { estado: 'EN_REVISION' },
         icono: 'lucideFileSignature',
       },
       {

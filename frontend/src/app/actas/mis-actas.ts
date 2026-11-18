@@ -2,7 +2,13 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload } from '@ng-icons/lucide';
+import {
+  lucideEllipsis,
+  lucideEye,
+  lucidePrinter,
+  lucideSignature,
+  lucideUpload,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -32,6 +38,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     titulo: 'No hay actas rechazadas',
     descripcion: 'Las actas que rechaces aparecerán aquí con su motivo.',
   },
+  EN_REVISION: { titulo: 'No hay actas por revisar', descripcion: 'Las que subas firmadas en papel aparecerán aquí hasta que TI las revise.' },
   SIN_FIRMA: {
     titulo: 'No hay actas cerradas sin firma',
     descripcion: 'Las que TI cerró sin tu firma aparecerán aquí con su motivo.',
@@ -52,7 +59,9 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     NgIcon,
     HlmDropdownMenuImports,
   ],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload })],
+  providers: [
+    provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload }),
+  ],
   template: `
     <div class="flex flex-col gap-4">
       <div>
@@ -197,7 +206,10 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                         @if (acta.estado === 'PENDIENTE') {
                           <!-- Firmar ya está a la vista: aquí, la otra forma, imprimirla, firmarla y subirla -->
                           @if (acta.tipo !== 'VENTA') {
-                            <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]" [queryParams]="{ subir: 1 }"
+                            <a
+                              hlmDropdownMenuItem
+                              [routerLink]="['/inventario/actas', acta.id]"
+                              [queryParams]="{ subir: 1 }"
                               ><ng-icon name="lucideUpload" />Subir acta firmada</a
                             >
                           }

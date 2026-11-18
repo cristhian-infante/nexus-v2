@@ -86,8 +86,38 @@ class TransferirYCorregirTest extends PruebaIntegracion {
         mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel").file(pdf).param("fechaFirma", "2026-11-01")
                         .header("Authorization", tokenAna))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                // La subió Ana: no queda aprobada hasta que TI revise el PDF
+                .andExpect(jsonPath("$.estado").value("EN_REVISION"))
                 .andExpect(jsonPath("$.firmadaEnPapel").value(true));
+
+        // TI no la acepta (no está firmada): vuelve a pendiente, sin el PDF, con el motivo
+        String tiActas = usuarioCon("inventario.actas.regenerar", "inventario.actas.ver-todas");
+        mvc.perform(post("/api/inventario/actas/" + acta + "/revision-papel").header("Authorization", tiActas).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aceptar\":false,\"motivo\":\"No está firmada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.firmadaEnPapel").value(false))
+                .andExpect(jsonPath("$.motivoRechazo").value("No se aceptó el acta en papel: No está firmada"));
+
+        // La vuelve a subir y TI la acepta
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel").file(pdf).header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.estado").value("EN_REVISION"));
+        mvc.perform(post("/api/inventario/actas/" + acta + "/revision-papel").header("Authorization", tiActas).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aceptar\":true}"))
+                .andExpect(jsonPath("$.estado").value("APROBADO"));
+    }
+
+    @Test
+    void tiSubeElActaFirmadaDeLaPersonaYQuedaAprobadaDirecto() throws Exception {
+        asignarAAna();
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE tipo_documento = 'ENTREGA'", Long.class);
+        String tiActas = usuarioCon("inventario.actas.regenerar", "inventario.actas.ver-todas");
+
+        mvc.perform(multipart("/api/inventario/actas/" + acta + "/firmada-en-papel")
+                        .file(new MockMultipartFile("archivo", "acta.pdf", "application/pdf", "%PDF-1.4 firmada".getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", tiActas))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("APROBADO"));
     }
 
     @Test

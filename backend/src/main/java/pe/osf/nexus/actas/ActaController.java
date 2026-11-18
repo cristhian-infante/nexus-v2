@@ -222,7 +222,20 @@ public class ActaController {
         if (!errores.isEmpty()) {
             throw new pe.osf.nexus.comun.ErrorDeValidacion(errores);
         }
-        actas.aprobarEnPapel(id, contenido, fecha.equals(java.time.LocalDate.now()) ? java.time.LocalDateTime.now() : fecha.atStartOfDay());
+        // La que sube la persona queda por revisar: TI mira que sea el acta y que esté firmada
+        actas.aprobarEnPapel(id, contenido, fecha.equals(java.time.LocalDate.now()) ? java.time.LocalDateTime.now() : fecha.atStartOfDay(), !esTi);
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** La revisión de TI de un acta en papel que subió la persona: aceptar, o rechazar con su motivo */
+    public record RevisionPapel(boolean aceptar, String motivo) {
+    }
+
+    @PostMapping("/{id}/revision-papel")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Detalle revisarPapel(@PathVariable long id, @RequestBody RevisionPapel revision, Authentication autenticacion) {
+        actas.revisarPapel(id, revision.aceptar(), revision.motivo());
 
         return consultas.detalle(id, lector(autenticacion));
     }

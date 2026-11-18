@@ -2,7 +2,8 @@
 
 export type TipoActa = 'ENTREGA' | 'DEVOLUCION' | 'VENTA';
 /** SIN_FIRMA: TI la cerró sin firma (la persona se fue de la empresa, o se generó por error) */
-export type EstadoActa = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'SIN_FIRMA';
+/** EN_REVISION: la persona la subió firmada en papel y TI revisa el PDF */
+export type EstadoActa = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'SIN_FIRMA' | 'EN_REVISION';
 
 export interface FilaActa {
   id: number;
@@ -24,6 +25,8 @@ export interface ConteosActas {
   aprobadas: number;
   rechazadas: number;
   total: number;
+  /** Subidas firmadas en papel por la persona, esperando la revisión de TI */
+  porRevisar?: number;
 }
 
 /** Los 17 ítems de la hoja oficial, en su orden (ChecklistEntrega del backend) */
@@ -152,6 +155,7 @@ export const ESTADOS_ACTA: Record<EstadoActa, { nombre: string; clase: string }>
     nombre: 'Rechazado',
     clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
   },
+  EN_REVISION: { nombre: 'Por revisar', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
   SIN_FIRMA: {
     nombre: 'Cerrada sin firma',
     clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',

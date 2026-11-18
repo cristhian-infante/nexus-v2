@@ -417,7 +417,7 @@ public class Asignaciones {
                 (r, n) -> new Object[] {r.getObject(1, Long.class), r.getTimestamp(2).toLocalDateTime(),
                         r.getTimestamp(3) == null ? null : r.getTimestamp(3).toLocalDateTime()}, asignacionId)
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
-        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM actas WHERE asignacion_id = ? AND estado_aprobacion = 'APROBADO')",
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM actas WHERE asignacion_id = ? AND estado_aprobacion IN ('APROBADO', 'EN_REVISION'))",
                 Boolean.class, asignacionId))) {
             throw new ErrorDeValidacion("general", "Su acta ya está firmada: no se corrige. Si el equipo lo tiene otra persona, transfiérelo.");
         }

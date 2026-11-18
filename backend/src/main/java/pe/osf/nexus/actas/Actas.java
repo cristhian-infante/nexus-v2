@@ -38,6 +38,8 @@ public class Actas {
     public static final String VENTA = "VENTA";
     public static final String PENDIENTE = "PENDIENTE";
     public static final String APROBADO = "APROBADO";
+    /** Firmada en papel por la persona, esperando que TI revise el PDF */
+    public static final String EN_REVISION = "EN_REVISION";
     public static final String RECHAZADO = "RECHAZADO";
 
     /** type de la notificación (en la campana, como las de v1) */
@@ -272,6 +274,15 @@ public class Actas {
      */
     @Transactional
     public void aprobarEnPapel(long actaId, byte[] pdf, LocalDateTime fechaFirma) {
+        aprobarEnPapel(actaId, pdf, fechaFirma, false);
+    }
+
+    /**
+     * @param porRevisar la subió la propia persona: queda "por revisar" (EN_REVISION) hasta que TI mire el PDF y la
+     *                   acepte o la rechace; la que sube TI se aprueba directo
+     */
+    @Transactional
+    public void aprobarEnPapel(long actaId, byte[] pdf, LocalDateTime fechaFirma, boolean porRevisar) {
         var acta = buscar(actaId);
         if (!PENDIENTE.equals(acta.estado()) || VENTA.equals(acta.tipo())) {
             throw new ErrorDeValidacion("general", "Solo se sube firmada un acta de entrega o devolución que espera su firma.");
@@ -281,16 +292,60 @@ public class Actas {
         String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
         String ruta = "actas/%s_%s.pdf".formatted(acta.codigo(), LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
         String nota = "Acta firmada en papel; PDF escaneado subido por " + (quien == null ? "TI" : quien) + " el "
-                + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".";
+                + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + (porRevisar ? " (por revisar)." : ".");
 
         bd.update("""
-                UPDATE actas SET estado_aprobacion = 'APROBADO', aprobado_por = ?, fecha_aprobacion = ?, hash_documento = ?, url_pdf = ?,
-                       observaciones_admin = CONCAT_WS(chr(10), NULLIF(observaciones_admin, ''), CAST(? AS text)), actualizado_por = ?,
-                       updated_at = date_trunc('second', now())
+                UPDATE actas SET estado_aprobacion = ?, aprobado_por = ?, fecha_aprobacion = ?, hash_documento = ?, url_pdf = ?,
+                       motivo_rechazo = NULL, observaciones_admin = CONCAT_WS(chr(10), NULLIF(observaciones_admin, ''), CAST(? AS text)),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
-                """, usuario, fechaFirma.withNano(0), HashActa.sha256(pdf), ruta, nota, usuario, actaId);
+                """, porRevisar ? EN_REVISION : APROBADO, usuario, fechaFirma.withNano(0), HashActa.sha256(pdf), ruta, nota, usuario, actaId);
 
         archivosPrivados.guardar(ruta, pdf);
+    }
+
+    /**
+     * TI revisa el acta en papel que subió la persona: si el PDF es el acta y está firmada, la acepta (queda aprobada);
+     * si no (no está firmada, no es el acta…), la rechaza con su motivo: vuelve a esperar la firma y a la persona le
+     * llega el motivo para que la vuelva a subir o la firme en el sistema.
+     */
+    @Transactional
+    public void revisarPapel(long actaId, boolean aceptar, String motivo) {
+        var acta = buscar(actaId);
+        if (!EN_REVISION.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Solo se revisa un acta en papel que espera revisión.");
+        }
+        Long usuario = UsuarioActual.id();
+        String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
+        if (aceptar) {
+            bd.update("""
+                    UPDATE actas SET estado_aprobacion = 'APROBADO',
+                           observaciones_admin = CONCAT_WS(chr(10), NULLIF(observaciones_admin, ''), CAST(? AS text)),
+                           actualizado_por = ?, updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, "Revisada y aceptada por " + (quien == null ? "TI" : quien) + ".", usuario, actaId);
+            return;
+        }
+
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "Explica por qué no se acepta (por ejemplo: no está firmada, no es el acta).");
+        }
+        if (texto.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'PENDIENTE', aprobado_por = NULL, fecha_aprobacion = NULL, hash_documento = NULL, url_pdf = NULL,
+                       motivo_rechazo = ?, rechazado_por = ?, fecha_rechazo = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, "No se aceptó el acta en papel: " + texto, usuario, usuario, actaId);
+
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "papel_rechazado", "Tu acta en papel no se aceptó", "circle-x",
+                "TI no aceptó el acta " + aviso.codigo() + aviso.equipo() + " que subiste firmada en papel. Motivo: " + texto
+                        + ". Vuelve a subirla o fírmala en el sistema.", texto,
+                "Ver el acta", aviso.beneficiarios(), usuario);
     }
 
     /** Vuelve a tomar la foto de los datos de un acta pendiente (cambiaron el tipo o el precio de su asignación). */

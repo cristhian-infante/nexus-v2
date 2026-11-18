@@ -92,6 +92,10 @@ public class Panel {
         boolean veTodos = lector.puede("inventario.mantenimientos.ver");
         resumen.put("mantenimientos", veTodos || lector.puede("inventario.mantenimientos.atender") ? mantenimientos(lector, veTodos) : null);
         resumen.put("datosPorRevisar", lector.puede("inventario.equipos.editar") ? datosPorRevisar() : null);
+        // Actas que la persona subió firmadas en papel: TI revisa el PDF y las acepta o rechaza
+        resumen.put("actasPapelPorRevisar", lector.puede("inventario.actas.regenerar")
+                ? contar("SELECT COUNT(*) FROM actas WHERE estado_aprobacion = 'EN_REVISION' AND deleted_at IS NULL", new MapSqlParameterSource())
+                : null);
 
         return resumen;
     }

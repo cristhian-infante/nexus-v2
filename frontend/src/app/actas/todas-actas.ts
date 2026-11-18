@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEllipsis, lucideEye, lucidePrinter } from '@ng-icons/lucide';
@@ -158,6 +158,7 @@ export class TodasActas implements OnInit {
   protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; icono: string; tono: TonoIndicador; estado: EstadoActa | '' }[] = [
     { clave: 'pendientes', nombre: 'Pendientes', icono: 'lucideClock', tono: 'aviso', estado: 'PENDIENTE' },
     { clave: 'aprobadas', nombre: 'Aprobadas', icono: 'lucideCircleCheck', tono: 'exito', estado: 'APROBADO' },
+    { clave: 'porRevisar', nombre: 'En papel por revisar', icono: 'lucideTriangleAlert', tono: 'aviso', estado: 'EN_REVISION' },
     { clave: 'rechazadas', nombre: 'Rechazadas', icono: 'lucideCircleX', tono: 'peligro', estado: 'RECHAZADO' },
     { clave: 'total', nombre: 'Total', icono: 'lucideFiles', tono: 'neutro', estado: '' },
   ];
@@ -169,7 +170,13 @@ export class TodasActas implements OnInit {
     this.http.get<Pagina<FilaActa>>(API, { tipo: this.tipo(), estado: this.estado(), buscar, pagina, orden }),
   );
 
+  /** ?estado=EN_REVISION (desde el dashboard): abre filtrada por ese estado */
+  readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
+
   ngOnInit(): void {
+    if (this.estadoPedido()) {
+      this.estado.set(this.estadoPedido() as EstadoActa);
+    }
     this.listado.cargar(1).catch(avisos.error);
     this.http
       .get<ConteosActas>(`${API}/conteos`)

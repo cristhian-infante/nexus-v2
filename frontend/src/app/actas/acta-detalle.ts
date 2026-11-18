@@ -9,6 +9,7 @@ import {
   lucideRotateCcw,
   lucideBox,
   lucideCheck,
+  lucideFileText,
   lucideCircleCheck,
   lucideCircleX,
   lucideClock,
@@ -64,7 +65,7 @@ import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir' | 'papel';
+type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir' | 'papel' | 'no-aceptar';
 
 interface Dato {
   etiqueta: string;
@@ -103,6 +104,7 @@ const API = '/api/inventario/actas';
       lucideRotateCcw,
       lucideBox,
       lucideCheck,
+      lucideFileText,
       lucideCircleCheck,
       lucideCircleX,
       lucideClock,
@@ -200,6 +202,8 @@ export class ActaDetalle {
   });
   /** Una pendiente que nadie va a firmar (la persona se fue, o se generó por error): TI la cierra sin firma */
   readonly puedeCerrarSinFirma = computed(() => this.puedeEditar());
+  /** La persona la subió firmada en papel: TI mira el PDF y la acepta o no */
+  readonly puedeRevisarPapel = computed(() => this.acta()?.estado === 'EN_REVISION' && this.sesion.puede('inventario.actas.regenerar'));
   /** La imprimió y la firmó a mano: la sube la propia persona o TI */
   readonly puedeSubirFirmada = computed(() => {
     const acta = this.acta();
@@ -361,6 +365,24 @@ export class ActaDetalle {
         texto: acta.motivoRechazo ? `Motivo: ${acta.motivoRechazo}` : 'Nadie la va a firmar.',
       };
     }
+    if (acta.estado === 'EN_REVISION') {
+      return {
+        tono: 'info',
+        icono: 'lucideFileText',
+        titulo: 'Firmada en papel · por revisar',
+        texto: acta.esBeneficiario
+          ? 'Subiste el acta firmada a mano. TI revisará el PDF; cuando la acepte quedará aprobada.'
+          : 'La persona subió el acta firmada a mano. Abre el PDF y revisa que sea esta acta y que esté firmada.',
+      };
+    }
+    if (acta.estado === 'PENDIENTE' && acta.motivoRechazo?.startsWith('No se aceptó el acta en papel')) {
+      return {
+        tono: 'peligro',
+        icono: 'lucideCircleX',
+        titulo: 'El acta en papel que se subió no se aceptó',
+        texto: `${acta.motivoRechazo.replace('No se aceptó el acta en papel: ', 'Motivo: ')}. Vuelve a subirla firmada o fírmala en el sistema.`,
+      };
+    }
     if (acta.estado === 'RECHAZADO') {
       return {
         tono: 'peligro',
@@ -425,6 +447,9 @@ export class ActaDetalle {
         hash: acta.hash,
         estado: 'hecho',
       });
+    } else if (acta.estado === 'EN_REVISION') {
+      pasos.push({ etiqueta: 'Subida firmada en papel', fecha: acta.fechaAprobacion, quien: acta.aprobadoPor, estado: 'hecho' });
+      pasos.push({ etiqueta: 'Revisión de TI', fecha: null, texto: 'TI revisa el PDF', estado: 'actual' });
     } else if (acta.estado === 'SIN_FIRMA') {
       pasos.push({ etiqueta: 'Cerrada sin firma', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'hecho' });
     } else {
@@ -533,6 +558,22 @@ export class ActaDetalle {
     await this.enviar(async () => {
       this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/rechazar`, { motivo: this.motivo.trim() }));
       avisos.exito('Acta rechazada.');
+    });
+  }
+
+  async aceptarPapel(): Promise<void> {
+    await this.enviar(async () => {
+      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, { aceptar: true }));
+      avisos.exito('Acta en papel aceptada: quedó aprobada.');
+    });
+  }
+
+  async noAceptarPapel(): Promise<void> {
+    await this.enviar(async () => {
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, { aceptar: false, motivo: this.motivo.trim() }),
+      );
+      avisos.exito('No se aceptó: el acta vuelve a esperar la firma y la persona recibió el motivo.');
     });
   }
 

@@ -40,7 +40,8 @@ public class ActaConsultas {
                            LocalDateTime creadaEn, LocalDateTime aprobadaEn, String aprobadaPor, String rechazadaPor) {
     }
 
-    public record Conteos(long pendientes, long aprobadas, long rechazadas, long total) {
+    /** @param porRevisar firmadas en papel por la persona, esperando que TI revise el PDF */
+    public record Conteos(long pendientes, long aprobadas, long rechazadas, long total, long porRevisar) {
     }
 
     public record Firma(long id, String tipo, String firmante, LocalDateTime firmadoEn) {
@@ -147,13 +148,15 @@ public class ActaConsultas {
                 SELECT COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'PENDIENTE') AS pendientes,
                        COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'APROBADO') AS aprobadas,
                        COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'RECHAZADO') AS rechazadas,
+                       COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'EN_REVISION') AS por_revisar,
                        COUNT(*) AS total
                   FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
                  WHERE ac.deleted_at IS NULL
                 """ + filtro, parametros);
 
         return new Conteos(((Number) fila.get("pendientes")).longValue(), ((Number) fila.get("aprobadas")).longValue(),
-                ((Number) fila.get("rechazadas")).longValue(), ((Number) fila.get("total")).longValue());
+                ((Number) fila.get("rechazadas")).longValue(), ((Number) fila.get("total")).longValue(),
+                ((Number) fila.get("por_revisar")).longValue());
     }
 
     /** La ficha completa; 403 si el lector no puede verla. */

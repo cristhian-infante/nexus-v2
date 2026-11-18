@@ -133,7 +133,7 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.1',
         texto:
-          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: queda aprobada como firmada en papel. Vale para entregas y devoluciones.',
+          '¿Imprimiste el acta y la firmaste a mano? En el acta (o en Mis actas › ⋯) pulsa Subir acta firmada y sube el PDF escaneado: TI revisa que sea el acta y que esté firmada, y la acepta (queda aprobada) o te dice por qué no. Si la sube TI, queda aprobada directo. Vale para entregas y devoluciones.',
         icono: 'lucideFileText',
         enlace: '/inventario/actas',
         destacado: true,
