@@ -386,7 +386,7 @@ export class Equipos implements OnInit {
   /** Asignar: solo si está libre (disponible o reservado), como en la ficha */
   sePuedeAsignar(equipo: FilaEquipo): boolean {
     return (
-      !equipo.asignacionId && (equipo.estado === 'DISPONIBLE' || equipo.estado === 'RESERVADO')
+      !equipo.asignacionId && ['DISPONIBLE', 'RESERVADO', 'ASIGNADO'].includes(equipo.estado)
     );
   }
 

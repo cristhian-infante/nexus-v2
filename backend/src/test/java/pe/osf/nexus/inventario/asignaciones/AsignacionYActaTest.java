@@ -236,7 +236,16 @@ class AsignacionYActaTest extends PruebaIntegracion {
 
         asignar(laptop, "")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.equipoId[0]").value("El equipo no se puede asignar: está ASIGNADO. Solo se asignan equipos disponibles o reservados."));
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("El equipo no se puede asignar: está ASIGNADO. Solo se asignan equipos disponibles, reservados o en uso sin persona."));
+    }
+
+    @Test
+    void unEquipoEnUsoSinPersonaSeLeAsignaAAlguien() throws Exception {
+        // Marcado en uso en su lugar (o vino así de la lista de Microsoft): Asignado, pero sin asignación
+        bd.update("UPDATE equipos SET estado = 'ASIGNADO' WHERE id = ?", laptop);
+
+        asignar(laptop, "").andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Integer.class, laptop)).isEqualTo(1);
     }
 
     @Test

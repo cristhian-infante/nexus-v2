@@ -99,7 +99,7 @@ public class AsignacionController {
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                   LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
-                 WHERE e.deleted_at IS NULL AND e.estado IN ('DISPONIBLE', 'RESERVADO')
+                 WHERE e.deleted_at IS NULL AND e.estado IN ('DISPONIBLE', 'RESERVADO', 'ASIGNADO')
                    AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
                  ORDER BY e.etiqueta
                 """, (r, n) -> {

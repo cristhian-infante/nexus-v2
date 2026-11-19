@@ -40,7 +40,7 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO') && sesion.puede('inventario.asignaciones.asignar')) {
+          @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO' || e.estado === 'ASIGNADO') && sesion.puede('inventario.asignaciones.asignar')) {
             <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
           }
           @if (e.asignacionActual && !e.asignacionActual.persona && sesion.puede('inventario.asignaciones.asignar')) {

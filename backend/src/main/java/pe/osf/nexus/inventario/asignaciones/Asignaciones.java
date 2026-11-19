@@ -128,16 +128,20 @@ public class Asignaciones {
                                EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL
                                          AND a.deleted_at IS NULL AND a.tipo_asignacion = 'VENTA') AS en_venta,
                                COALESCE((SELECT t.categoria FROM tipo_activos t WHERE t.id = e.tipo_activo_id), 'COMPUTO') AS categoria,
-                               NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id) AS nuevo
+                               NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id) AS nuevo,
+                               NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL
+                                             AND a.deleted_at IS NULL) AS sin_asignacion
                           FROM equipos e WHERE e.id = ? AND e.deleted_at IS NULL FOR UPDATE OF e
                         """, (r, n) -> new Object[] {r.getLong(1), r.getString(2), r.getString(3), r.getObject(4, Long.class), r.getBoolean(5),
-                        r.getString(6), r.getBoolean(7)},
+                        r.getString(6), r.getBoolean(7), r.getBoolean(8)},
                 datos.equipoId()).stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("equipoId", "El equipo no existe."));
         if ((Boolean) equipo[4]) {
             throw new ErrorDeValidacion("equipoId", "El equipo está reservado por una venta pendiente de firma: anúlala desde el acta si no se concretará.");
         }
-        if (!ASIGNABLES.contains((String) equipo[2])) {
-            throw new ErrorDeValidacion("equipoId", "El equipo no se puede asignar: está " + equipo[2] + ". Solo se asignan equipos disponibles o reservados.");
+        // En uso en su lugar sin persona (Asignado sin asignación): también se le puede asignar a alguien
+        boolean enUsoSinPersona = "ASIGNADO".equals(equipo[2]) && (Boolean) equipo[7];
+        if (!ASIGNABLES.contains((String) equipo[2]) && !enUsoSinPersona) {
+            throw new ErrorDeValidacion("equipoId", "El equipo no se puede asignar: está " + equipo[2] + ". Solo se asignan equipos disponibles, reservados o en uso sin persona.");
         }
 
         var persona = bd.query("SELECT id, estado, sede_id, numero_documento, TRIM(CONCAT(nombres, ' ', apellidos)) FROM personas WHERE id = ? AND deleted_at IS NULL",
