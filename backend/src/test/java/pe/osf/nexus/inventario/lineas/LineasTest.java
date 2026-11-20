@@ -171,6 +171,32 @@ class LineasTest extends PruebaIntegracion {
     }
 
     @Test
+    void elOperadorLlevaSuLogoYLaFichaDelCelularMuestraSuLinea() throws Exception {
+        linea("987654321", ",\"equipoId\":%d".formatted(celular));
+        String editor = usuarioCon("inventario.operadores.ver", "inventario.operadores.editar", "inventario.equipos.ver-detalle");
+        String logo = "/api/inventario/operadores/" + entel + "/logo";
+        mvc.perform(multipart(logo).file(new MockMultipartFile("logo", "x.txt", "text/plain", "hola".getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", editor))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.logo").exists());
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+        mvc.perform(multipart(logo).file(new MockMultipartFile("logo", "entel.png", "image/png", png)).header("Authorization", editor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoUrl").value(org.hamcrest.Matchers.startsWith(logo)));
+        mvc.perform(get(logo).header("Authorization", usuarioCon())).andExpect(status().isOk());
+
+        // La ficha del celular muestra el número de su línea con su operador
+        mvc.perform(get("/api/inventario/equipos/OSFTLF0001/lineas").header("Authorization", editor))
+                .andExpect(jsonPath("$[0].numero").value("987654321"))
+                .andExpect(jsonPath("$[0].operador").value("ENTEL"))
+                .andExpect(jsonPath("$[0].operadorLogoUrl").value(org.hamcrest.Matchers.startsWith(logo)));
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001/lineas").header("Authorization", editor)).andExpect(jsonPath("$.length()").value(0));
+        // Y el listado de líneas también trae el logo de su operador
+        mvc.perform(get(API).header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].operadorLogoUrl").value(org.hamcrest.Matchers.startsWith(logo)));
+    }
+
+    @Test
     void alAsignarElCelularSuLineaVaConElYSaleEnElActa() throws Exception {
         long enOtroCelular = linea("987654321", ",\"equipoId\":%d,\"iccid\":\"8951101130118430395F\"".formatted(celular2));
         mvc.perform(get(API + "/para-asignar").param("numero", "9876").param("equipoId", String.valueOf(celular)).header("Authorization", ti))

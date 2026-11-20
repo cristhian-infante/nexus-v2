@@ -30,6 +30,8 @@ export interface Linea {
   numero: string;
   operadorId: number;
   operador: string;
+  /** El logo del operador (Claro, Entel…); null si no tiene */
+  operadorLogoUrl: string | null;
   planId: number;
   plan: string;
   /** Lo que paga al mes (con descuento si aplica) */

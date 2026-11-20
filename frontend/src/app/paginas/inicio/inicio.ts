@@ -35,6 +35,7 @@ import { avisos } from '../../nucleo/avisos';
 import { nombreApp } from '../../nucleo/marca';
 import { SesionService } from '../../nucleo/sesion.service';
 import { MiEquipo, MisEquipos } from './mis-equipos';
+import { MiFirmaCorreo } from '../../operaciones/firmas-correo/mi-firma-correo';
 import { IndicadoresTi } from './indicadores-ti';
 
 interface TicketResumido {
@@ -240,6 +241,7 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
     HlmInputImports,
     Paginacion,
     MisEquipos,
+    MiFirmaCorreo,
   ],
   providers: [
     provideIcons({

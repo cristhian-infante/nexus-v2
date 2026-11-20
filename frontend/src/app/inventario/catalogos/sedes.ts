@@ -29,6 +29,8 @@ export interface SedeFila {
   nombre: string;
   localidad: string | null;
   pais: string | null;
+  /** La que sale en la firma de correo de quienes trabajan aquí (puede tener dos líneas) */
+  direccion: string | null;
   estado: boolean;
   equipos: number;
   personas: number;
@@ -39,6 +41,7 @@ interface DatosSede {
   nombre: string;
   localidad: string | null;
   pais: string | null;
+  direccion: string | null;
 }
 
 /** Sedes: oficinas y plantas donde están los equipos y las personas. Se desactivan, no se borran. */
@@ -69,15 +72,22 @@ export class Sedes extends PantallaCatalogo<SedeFila, DatosSede> {
   readonly nombre = signal('');
   readonly localidad = signal('');
   readonly pais = signal('Perú');
+  readonly direccion = signal('');
 
   protected llenarFormulario(fila: SedeFila | null): void {
     this.nombre.set(fila?.nombre ?? '');
     this.localidad.set(fila?.localidad ?? '');
     this.pais.set(fila?.pais ?? 'Perú');
+    this.direccion.set(fila?.direccion ?? '');
   }
 
   protected datosDelFormulario(): DatosSede {
-    return { nombre: this.nombre(), localidad: this.localidad().trim() || null, pais: this.pais().trim() || null };
+    return {
+      nombre: this.nombre(),
+      localidad: this.localidad().trim() || null,
+      pais: this.pais().trim() || null,
+      direccion: this.direccion().trim() || null,
+    };
   }
 
   /** La sede cuyas ubicaciones se están viendo */

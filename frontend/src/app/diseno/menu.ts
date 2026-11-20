@@ -252,6 +252,12 @@ export const MENU: GrupoMenu[] = [
         permiso: 'operaciones.vacaciones.ver',
       },
       {
+        titulo: 'Firmas de correo',
+        ruta: '/operaciones/firmas-correo',
+        icono: 'lucideMail',
+        permiso: 'operaciones.firmas-correo.gestionar',
+      },
+      {
         titulo: 'Compras y alquileres',
         ruta: '/operaciones/compras',
         icono: 'lucideShoppingCart',

@@ -110,6 +110,25 @@ public class EquipoConsultas {
                 new MapSqlParameterSource("ubicacion", ubicacionId).addValue("usuario", pe.osf.nexus.comun.UsuarioActual.id()).addValue("equipo", equipoId));
     }
 
+    /** Una línea del equipo (un celular con su chip): el número, el operador con su logo y el plan */
+    public record LineaDelEquipo(long id, String numero, String operador, String operadorLogoUrl, String plan, String estado) {
+    }
+
+    public java.util.List<LineaDelEquipo> lineasDe(long equipoId) {
+        return bd.query("""
+                SELECT l.id, l.numero, o.id AS operador_id, o.nombre AS operador, o.ruta_logo, o.updated_at AS operador_actualizado,
+                       pl.nombre AS plan, l.estado
+                  FROM lineas l
+                  LEFT JOIN planes_linea pl ON pl.id = l.plan_id
+                  LEFT JOIN operadores o ON o.id = pl.operador_id
+                 WHERE l.equipo_id = :equipo AND l.deleted_at IS NULL
+                 ORDER BY l.id
+                """, new MapSqlParameterSource("equipo", equipoId), (r, n) -> new LineaDelEquipo(r.getLong("id"), r.getString("numero"),
+                r.getString("operador"), r.getObject("operador_id") == null ? null
+                : pe.osf.nexus.inventario.lineas.OperadorController.logoUrl(r.getLong("operador_id"), r.getString("ruta_logo"),
+                r.getTimestamp("operador_actualizado")), r.getString("plan"), r.getString("estado")));
+    }
+
     public UbicacionDelEquipo ubicacionDe(long equipoId) {
         return bd.query("""
                 SELECT ub.id, ub.nombre, COALESCE(t.fijo, false) AS fijo, e.sede_id, e.estado,

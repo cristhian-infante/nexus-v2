@@ -4,8 +4,8 @@ import java.util.List;
 
 /** Estados de un ticket (EstadoTicket de v1): el valor es el que se guarda en tickets.estado. */
 public enum EstadoTicket {
-    NUEVO("nuevo", "Nuevo"),
-    EN_PROGRESO("en_progreso", "En progreso"),
+    NUEVO("nuevo", "En espera"),
+    EN_PROGRESO("en_progreso", "En atención"),
     ESPERANDO_USUARIO("esperando_usuario", "Esperando usuario"),
     RESUELTO("resuelto", "Resuelto"),
     CERRADO("cerrado", "Cerrado");

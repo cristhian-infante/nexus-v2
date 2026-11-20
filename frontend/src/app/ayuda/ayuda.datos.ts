@@ -209,7 +209,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Atender un ticket (TI)',
         permiso: 'soporte.tickets.ver-todos',
         pasos: [
-          'Abre el ticket y pulsa "Tomar ticket" o "Iniciar atención"; con Responsable lo asignas a otra persona.',
+          'Abre el ticket y pulsa "Atender" (o "Tomar ticket" si aún no tiene responsable): recién ahí pasa de En espera a En atención. Con Responsable lo asignas a otra persona.',
           'En la Conversación elige "Respuesta pública" o "Nota interna" y pulsa Enviar.',
           'En Gestión cambia el Estado y la Prioridad, y al resolver llena "¿Cuál fue el problema?" y "Solución aplicada".',
           'Pulsa "Guardar cambios".',
@@ -681,6 +681,18 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Si una asignación se registró a otra persona o con otra fecha, ábrela y pulsa Corregir: elige la persona o la fecha correcta y explica por qué. Solo se puede mientras su acta no esté firmada; firmada, se transfiere.',
           'Si un equipo figura asignado sin persona (vino así de la lista de Microsoft), pulsa Poner a cargo y elige quién lo tiene. Desde ahí ya se puede devolver o transferir.',
           'Los ves todos en Inventario › Calidad de datos › Equipos asignados sin persona.',
+        ],
+      },
+      {
+        titulo: 'Armar la firma de correo de una empresa (TI)',
+        permiso: 'operaciones.firmas-correo.gestionar',
+        enlace: '/operaciones/firmas-correo',
+        pasos: [
+          'En Illustrator, exporta en PNG el fondo de la firma con lo fijo (logo, líneas, íconos) y sin los datos de la persona.',
+          'En Operaciones › Firmas de correo, elige la empresa, pulsa Subir fondo y sube también las fuentes de su diseño (TTF u OTF).',
+          'Agrega los datos (Nombre, Cargo, Correo, Dirección, Teléfono y Web según su sede, o un Texto fijo) y arrástralos a su lugar: al acercar uno a otro se alinea solo con una línea guía. A la derecha cambias la fuente, el tamaño, el color, las mayúsculas y su ícono.',
+          'Debajo de la firma, en «Dirección, teléfono y web por sede», escribe los de cada local y marca sus sedes. Elige una persona para ver cómo queda su firma, pon el Tamaño en el correo (el ancho de Illustrator, p. ej. 540) y pulsa Guardar: desde ese momento cada persona de la empresa la ve en su dashboard y la descarga.',
+          'Si cambia un teléfono o una dirección, edítalo en la plantilla. El cargo y la sede salen de los datos de RR.HH.: al actualizarlos, la firma ya sale con lo nuevo.',
         ],
       },
       {

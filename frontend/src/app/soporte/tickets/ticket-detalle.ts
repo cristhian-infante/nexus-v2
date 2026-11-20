@@ -187,7 +187,7 @@ export class TicketDetalle implements OnDestroy {
   /** Al marcarlo Resuelto se describe también cuál fue el problema: queda como constancia en el equipo */
   readonly pideProblema = computed(() => this.estadoElegido() === 'resuelto' && this.ticket()?.estado !== 'resuelto');
   /** El técnico asignado "inicia la atención"; los demás "toman" el ticket */
-  readonly textoTomar = computed(() => (this.ticket()?.asignadoId && this.ticket()?.asignadoId === this.sesion.usuario()?.id ? 'Iniciar atención' : 'Tomar ticket'));
+  readonly textoTomar = computed(() => (this.ticket()?.asignadoId && this.ticket()?.asignadoId === this.sesion.usuario()?.id ? 'Atender' : 'Tomar ticket'));
 
   readonly indicePaso = computed(() => {
     const estado = this.ticket()?.estado;

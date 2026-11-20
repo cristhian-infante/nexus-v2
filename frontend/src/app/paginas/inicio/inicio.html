@@ -256,6 +256,9 @@
     <!-- Mis equipos: una vitrina por equipo -->
     <nx-mis-equipos class="lg:col-span-2" [equipos]="r.misEquipos" />
 
+    <!-- Mi firma de correo: solo si su empresa ya tiene plantilla -->
+    <nx-mi-firma-correo class="empty:hidden lg:col-span-2" />
+
     <!-- Mis tickets y solicitudes -->
     <section class="grid gap-x-10 rounded-2xl border bg-card p-5 md:p-6 lg:col-span-2 lg:grid-cols-2"
       aria-labelledby="titulo-mis-tickets">

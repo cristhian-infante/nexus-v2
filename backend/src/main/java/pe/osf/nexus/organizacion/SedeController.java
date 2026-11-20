@@ -57,10 +57,13 @@ public class SedeController {
             @Size(max = 255, message = "El campo localidad no debe ser mayor que 255 caracteres.")
             String localidad,
             @Size(max = 255, message = "El campo país no debe ser mayor que 255 caracteres.")
-            String pais) {
+            String pais,
+            /* Sale en la firma de correo de quienes trabajan en la sede (puede tener dos líneas) */
+            @Size(max = 500, message = "El campo dirección no debe ser mayor que 500 caracteres.")
+            String direccion) {
     }
 
-    public record Fila(long id, String nombre, String localidad, String pais, boolean estado, long equipos, long personas,
+    public record Fila(long id, String nombre, String localidad, String pais, String direccion, boolean estado, long equipos, long personas,
                        LocalDateTime actualizadoEn) {
     }
 
@@ -81,7 +84,7 @@ public class SedeController {
                        (SELECT COUNT(*) FROM personas p WHERE p.sede_id = s.id AND p.deleted_at IS NULL) AS personas
                   FROM sedes s""" + donde + " ORDER BY " + Orden.sql(orden, ORDEN, "s.nombre, s.id") + " LIMIT :limite OFFSET :desplazamiento",
                 parametros, (r, n) -> new Fila(r.getLong("id"), r.getString("nombre"), r.getString("localidad"), r.getString("pais"),
-                        r.getBoolean("estado"), r.getLong("equipos"), r.getLong("personas"),
+                        r.getString("direccion"), r.getBoolean("estado"), r.getLong("equipos"), r.getLong("personas"),
                         r.getTimestamp("updated_at") == null ? null : r.getTimestamp("updated_at").toLocalDateTime()));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
@@ -93,8 +96,8 @@ public class SedeController {
     @Transactional
     public Map<String, Long> crear(@Valid @RequestBody Datos datos) {
         long id = bd.queryForObject("""
-                INSERT INTO sedes (nombre, localidad, pais, estado, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (:nombre, :localidad, :pais, true, :usuario, :usuario, date_trunc('second', now()), date_trunc('second', now()))
+                INSERT INTO sedes (nombre, localidad, pais, direccion, estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (:nombre, :localidad, :pais, :direccion, true, :usuario, :usuario, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, parametros(datos, null), Long.class);
 
@@ -107,7 +110,7 @@ public class SedeController {
     public void actualizar(@PathVariable long id, @Valid @RequestBody Datos datos) {
         existe(id);
         bd.update("""
-                UPDATE sedes SET nombre = :nombre, localidad = :localidad, pais = :pais, actualizado_por = :usuario,
+                UPDATE sedes SET nombre = :nombre, localidad = :localidad, pais = :pais, direccion = :direccion, actualizado_por = :usuario,
                                  updated_at = date_trunc('second', now())
                  WHERE id = :id
                 """, parametros(datos, id));
@@ -127,6 +130,7 @@ public class SedeController {
         var parametros = new MapSqlParameterSource("nombre", datos.nombre().trim())
                 .addValue("localidad", vacioANulo(datos.localidad()))
                 .addValue("pais", vacioANulo(datos.pais()) == null ? "Perú" : datos.pais().trim())
+                .addValue("direccion", vacioANulo(datos.direccion()))
                 .addValue("usuario", UsuarioActual.id())
                 .addValue("id", id == null ? -1L : id);
         Boolean repetida = bd.queryForObject(

@@ -22,6 +22,7 @@ import {
   lucideLaptop,
   lucideLayoutGrid,
   lucideMapPin,
+  lucideChevronDown,
   lucideMemoryStick,
   lucideMonitor,
   lucideMouse,
@@ -65,21 +66,21 @@ import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
 import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
-import { DetalleEquipo, ESTADOS, EstadoEquipo, UbicacionDelEquipo, iconoDelTipo } from './equipos.modelo';
+import {
+  DetalleEquipo,
+  ESTADOS,
+  EstadoEquipo,
+  UbicacionDelEquipo,
+  iconoDelTipo,
+} from './equipos.modelo';
 import { CambiarUbicacion } from './cambiar-ubicacion';
+import { CambiarEstado } from './cambiar-estado';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { formatearCelular } from '../../operaciones/firmas-correo/firma-correo';
 import { ESTADOS_INFORME, TIPOS_MANTENIMIENTO } from '../mantenimientos/mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
 
 type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'historial';
-
-/** Estados que piden motivo (EstadoEquipo.PIDEN_MOTIVO del backend) */
-const PIDEN_MOTIVO: EstadoEquipo[] = [
-  'RESERVADO',
-  'INOPERATIVO',
-  'INACTIVO',
-  'EN_MANTENIMIENTO',
-  'EN_REPARACION',
-];
 
 /** Ficha del equipo: datos, especificaciones, software, asignación e historiales; cambio de estado. */
 @Component({
@@ -102,8 +103,10 @@ const PIDEN_MOTIVO: EstadoEquipo[] = [
     TransferirAsignacion,
     CorregirAsignacion,
     CambiarUbicacion,
+    CambiarEstado,
     HlmTooltipImports,
     HlmButtonImports,
+    HlmDropdownMenuImports,
     HlmDialogImports,
     HlmLabelImports,
     HlmTextareaImports,
@@ -129,6 +132,7 @@ const PIDEN_MOTIVO: EstadoEquipo[] = [
       lucideLayers,
       lucideLayoutGrid,
       lucideMapPin,
+      lucideChevronDown,
       lucideMemoryStick,
       lucideMonitor,
       lucideMouse,
@@ -164,6 +168,8 @@ export class EquipoDetalle implements OnInit {
   readonly registrar = input<string | undefined>();
   /** ?garantia=1 (desde el menú de la lista) abre el formulario "Enviar a garantía" */
   readonly garantia = input<string | undefined>();
+  /** ?estado=1 (desde el menú de la lista) abre "Cambiar estado"; ?estado=INOPERATIVO lo deja ya elegido */
+  readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
 
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
@@ -178,8 +184,6 @@ export class EquipoDetalle implements OnInit {
   readonly poniendoACargo = signal(false);
 
   readonly cambiandoEstado = signal(false);
-  readonly destino = signal<EstadoEquipo | null>(null);
-  readonly motivo = signal('');
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   readonly imprimiendoEtiqueta = signal(false);
@@ -202,7 +206,7 @@ export class EquipoDetalle implements OnInit {
   readonly pedirGarantia = signal(0);
   protected readonly iconoDelTipo = iconoDelTipo;
   protected readonly iniciales = iniciales;
-  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
   protected readonly tipoDeActa = {
     ENTREGA: 'Entrega',
     DEVOLUCION: 'Devolución',
@@ -230,12 +234,35 @@ export class EquipoDetalle implements OnInit {
       this.enviarAGarantia();
     }
     await this.cargarEquipo();
+    const estado = this.estadoPedido();
+    const equipo = this.equipo();
+    if (
+      estado &&
+      equipo &&
+      this.puede('cambiar-estado') &&
+      !equipo.enGarantia &&
+      equipo.estadosSiguientes.length > 0
+    ) {
+      this.abrirCambioDeEstado();
+    }
   }
 
   /** El lugar del equipo dentro de su sede (oficina, almacén…) */
   readonly ubicacion = signal<UbicacionDelEquipo | null>(null);
   /** La ventana de sede y lugar */
   readonly cambiandoUbicacion = signal(false);
+
+  /** Las líneas (chips) del equipo: un celular muestra su número y su operador */
+  readonly lineas = signal<
+    {
+      id: number;
+      numero: string;
+      operador: string | null;
+      operadorLogoUrl: string | null;
+      plan: string | null;
+    }[]
+  >([]);
+  protected readonly celular = formatearCelular;
 
   /** También al abrir o cerrar un caso de garantía: el equipo cambió de estado */
   async cargarEquipo(): Promise<void> {
@@ -246,7 +273,18 @@ export class EquipoDetalle implements OnInit {
         ),
       );
       this.ubicacion.set(
-        await this.http.get<UbicacionDelEquipo>(`/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/ubicacion`).catch(() => null),
+        await this.http
+          .get<UbicacionDelEquipo>(
+            `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/ubicacion`,
+          )
+          .catch(() => null),
+      );
+      this.lineas.set(
+        await this.http
+          .get<ReturnType<typeof this.lineas>>(
+            `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/lineas`,
+          )
+          .catch(() => []),
       );
     } catch (error) {
       if (ErrorApi.desde(error).estado === 404) {
@@ -293,44 +331,9 @@ export class EquipoDetalle implements OnInit {
     return `${this.apiUrl}/api/inventario/actas/${actaId}/pdf`;
   }
 
-  pideMotivo(estado: EstadoEquipo | null): boolean {
-    return estado !== null && PIDEN_MOTIVO.includes(estado);
-  }
-
+  /** La ventana de cambiar estado (la arma CambiarEstado) */
   abrirCambioDeEstado(): void {
-    this.destino.set(null);
-    this.motivo.set('');
-    this.errores.set({});
     this.cambiandoEstado.set(true);
-  }
-
-  /** Pasar a inactivo es darlo de baja: con su informe (OSFC-TI-FT-03), si tiene permiso */
-  readonly conInforme = computed(() => this.destino() === 'INACTIVO' && this.puede('dar-baja'));
-
-  async cambiarEstado(): Promise<void> {
-    if (this.conInforme()) {
-      this.cambiandoEstado.set(false);
-      this.dandoDeBaja.set(true);
-      return;
-    }
-    this.guardando.set(true);
-    try {
-      const equipo = await this.http.patch<DetalleEquipo>(
-        `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/estado`,
-        {
-          estado: this.destino(),
-          motivo: this.motivo() || null,
-        },
-      );
-      this.equipo.set(equipo);
-      this.cambiandoEstado.set(false);
-      avisos.exito(`Estado cambiado a ${ESTADOS[equipo.estado].nombre}.`);
-    } catch (error) {
-      const errorApi = ErrorApi.desde(error);
-      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
-    } finally {
-      this.guardando.set(false);
-    }
   }
 
   async eliminar(): Promise<void> {

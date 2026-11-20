@@ -31,6 +31,16 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2.5">
               <h1 class="font-mono text-2xl font-bold tracking-tight">{{ e.etiqueta }}</h1>
+              <span class="-ml-1 flex items-center">
+                <button hlmBtn variant="ghost" size="icon-sm" title="Imprimir etiqueta" (click)="imprimiendoEtiqueta.set(true)">
+                  <ng-icon name="lucidePrinter" /><span class="sr-only">Imprimir etiqueta</span>
+                </button>
+                @if (puede('editar')) {
+                  <a hlmBtn variant="ghost" size="icon-sm" title="Editar" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">
+                    <ng-icon name="lucidePencil" /><span class="sr-only">Editar</span>
+                  </a>
+                }
+              </span>
               <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estados[e.estado].clase">{{ estados[e.estado].nombre }}</span>
               @if (e.enGarantia) {
                 <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">En garantía</span>
@@ -39,56 +49,59 @@
             <p class="mt-0.5 text-muted-foreground">{{ e.fabricante?.nombre }} {{ e.modelo?.nombre }}{{ e.tipoActivo?.nombre ? ' · ' + e.tipoActivo?.nombre : '' }}</p>
           </div>
         </div>
+        <!-- La acción principal según el estado; lo demás, en "Más acciones" -->
         <div class="flex flex-wrap items-center gap-2">
-          @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO' || e.estado === 'ASIGNADO') && sesion.puede('inventario.asignaciones.asignar')) {
-            <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
-          }
-          @if (e.asignacionActual && !e.asignacionActual.persona && sesion.puede('inventario.asignaciones.asignar')) {
-            <button hlmBtn type="button" (click)="poniendoACargo.set(true)"><ng-icon name="lucideUserPlus" />Poner a cargo</button>
+          @if (e.enGarantia) {
+            <button hlmBtn variant="outline" hlmTooltip="Ya tiene un caso abierto con el proveedor" (click)="cambiarPestana('soporte')">
+              <ng-icon name="lucideShieldCheck" />Ver garantía en curso
+            </button>
           }
           @if (e.asignacionActual && sesion.puede('inventario.asignaciones.devolver')) {
             <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', e.asignacionActual.id, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
           }
           @if (e.asignacionActual?.persona && sesion.puede('inventario.asignaciones.devolver') && sesion.puede('inventario.asignaciones.asignar')) {
-            <button hlmBtn variant="outline" type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
+            <button hlmBtn type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
           }
+          @if (e.asignacionActual && !e.asignacionActual.persona && sesion.puede('inventario.asignaciones.asignar')) {
+            <button hlmBtn type="button" (click)="poniendoACargo.set(true)"><ng-icon name="lucideUserPlus" />Poner a cargo</button>
+          }
+          @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO' || e.estado === 'ASIGNADO') && sesion.puede('inventario.asignaciones.asignar')) {
+            <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
+          }
+          <button hlmBtn variant="outline" [hlmDropdownMenuTrigger]="masAcciones" align="end">
+            Más acciones <ng-icon name="lucideChevronDown" />
+          </button>
+          <ng-template #masAcciones>
+            <hlm-dropdown-menu class="w-60">
+              @if (puedeRegistrarSoporte() || (puede('cambiar-estado') && e.estado !== 'INACTIVO' && !e.enGarantia)) {
+                <p class="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Soporte</p>
+                @if (puedeRegistrarSoporte()) {
+                  <button hlmDropdownMenuItem (click)="registrarSoporte()"><ng-icon name="lucideWrench" />Registrar soporte</button>
+                }
+                @if (puede('cambiar-estado') && e.estado !== 'INACTIVO' && !e.enGarantia) {
+                  <button hlmDropdownMenuItem (click)="enviarAGarantia()"><ng-icon name="lucideShieldCheck" />Enviar a garantía</button>
+                }
+              }
+              <p class="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">Equipo</p>
+              @if (puede('cambiar-estado') && e.estadosSiguientes.length > 0 && !e.enGarantia) {
+                <button hlmDropdownMenuItem (click)="abrirCambioDeEstado()"><ng-icon name="lucideRefreshCw" />Cambiar estado</button>
+              }
+              @if (puede('editar')) {
+                <button hlmDropdownMenuItem (click)="cambiandoUbicacion.set(true)"><ng-icon name="lucideMapPin" />Cambiar ubicación</button>
+              }
+              <button hlmDropdownMenuItem (click)="imprimiendoEtiqueta.set(true)"><ng-icon name="lucidePrinter" />Imprimir etiqueta</button>
+              @if (!e.asignacionActual && e.estado === 'DISPONIBLE' && sesion.puede('inventario.equipos.vender')) {
+                <button hlmDropdownMenuItem (click)="vendiendo.set(true)"><ng-icon name="lucideBadgeDollarSign" />Vender</button>
+              }
+              @if (puede('eliminar')) {
+                <hlm-dropdown-menu-separator />
+                <button hlmDropdownMenuItem variant="destructive" (click)="eliminar()"><ng-icon name="lucideTrash2" />Eliminar</button>
+              }
+            </hlm-dropdown-menu>
+          </ng-template>
           @if (e.asignacionActual; as actual) {
             <nx-transferir-asignacion [(abierta)]="transfiriendo" [asignacionId]="actual.id" [etiqueta]="e.etiqueta" [personaActual]="actual.persona" (hecho)="cargarEquipo()" />
             <nx-corregir-asignacion [(abierta)]="poniendoACargo" [asignacionId]="actual.id" [etiqueta]="e.etiqueta" [sinPersona]="true" (hecho)="cargarEquipo()" />
-          }
-          @if (puedeRegistrarSoporte()) {
-            <button hlmBtn variant="outline" hlmTooltip="Anota un soporte que hiciste a este equipo sin que nadie generara un ticket" (click)="registrarSoporte()">
-              <ng-icon name="lucideWrench" />Registrar soporte
-            </button>
-          }
-          @if (e.enGarantia) {
-            <button hlmBtn variant="outline" hlmTooltip="Ya tiene un caso abierto con el proveedor: no se abre otro hasta que vuelva" (click)="cambiarPestana('soporte')">
-              <ng-icon name="lucideShieldCheck" />Ver garantía en curso
-            </button>
-          } @else if (puede('cambiar-estado') && e.estado !== 'INACTIVO') {
-            <button hlmBtn variant="outline" hlmTooltip="No se pudo solucionar y lo cubre la garantía: abre un caso con el proveedor" (click)="enviarAGarantia()">
-              <ng-icon name="lucideShieldCheck" />Enviar a garantía
-            </button>
-          }
-          @if (puede('cambiar-estado') && e.estadosSiguientes.length > 0 && !e.enGarantia) {
-            <button hlmBtn variant="outline" (click)="abrirCambioDeEstado()"><ng-icon name="lucideRefreshCw" />Cambiar estado</button>
-          }
-          @if (puede('editar')) {
-            <a hlmBtn variant="outline" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']"><ng-icon name="lucidePencil" />Editar</a>
-          }
-          <span class="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden="true"></span>
-          <button hlmBtn variant="ghost" size="icon" title="Imprimir etiqueta" (click)="imprimiendoEtiqueta.set(true)">
-            <ng-icon name="lucidePrinter" /><span class="sr-only">Imprimir etiqueta</span>
-          </button>
-          @if (!e.asignacionActual && e.estado === 'DISPONIBLE' && sesion.puede('inventario.equipos.vender')) {
-            <button hlmBtn variant="ghost" size="icon" title="Vender" (click)="vendiendo.set(true)">
-              <ng-icon name="lucideBadgeDollarSign" /><span class="sr-only">Vender</span>
-            </button>
-          }
-          @if (puede('eliminar')) {
-            <button hlmBtn variant="ghost" size="icon" class="text-destructive hover:text-destructive" title="Eliminar" (click)="eliminar()">
-              <ng-icon name="lucideTrash2" /><span class="sr-only">Eliminar</span>
-            </button>
           }
         </div>
       </div>
@@ -188,6 +201,26 @@
                 <p class="text-sm text-muted-foreground">Este equipo no está asignado.</p>
               }
             </section>
+
+            <!-- La línea del celular: su número y su operador -->
+            @if (lineas().length) {
+              <section class="rounded-xl border bg-card p-5 shadow-xs">
+                <h2 class="mb-3 font-semibold">{{ lineas().length === 1 ? 'Línea' : 'Líneas' }}</h2>
+                @for (l of lineas(); track l.id) {
+                  <a class="flex items-center gap-3 rounded-lg p-1 hover:bg-muted/50" [routerLink]="['/inventario/lineas', l.id]">
+                    @if (l.operadorLogoUrl) {
+                      <img [src]="apiUrl + l.operadorLogoUrl" [alt]="'Logo de ' + l.operador" class="h-8 w-16 shrink-0 object-contain object-left" />
+                    } @else {
+                      <span class="grid h-9 w-16 shrink-0 place-items-center rounded border bg-muted text-[10px] font-semibold text-muted-foreground">{{ l.operador ?? '—' }}</span>
+                    }
+                    <span class="min-w-0">
+                      <span class="block font-medium tabular-nums">{{ celular(l.numero) }}</span>
+                      <span class="block truncate text-xs text-muted-foreground">{{ l.operador ?? 'Sin operador' }}{{ l.plan ? ' · ' + l.plan : '' }}</span>
+                    </span>
+                  </a>
+                }
+              </section>
+            }
 
             <section class="rounded-xl border bg-card p-5 shadow-xs">
               <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideScreenShare" class="text-muted-foreground" />Acceso remoto</h2>
@@ -371,48 +404,7 @@
 
   <nx-cambiar-ubicacion [(abierta)]="cambiandoUbicacion" [etiqueta]="e.etiqueta" (guardado)="cargarEquipo()" />
 
-  <hlm-dialog [state]="cambiandoEstado() ? 'open' : 'closed'" (closed)="cambiandoEstado.set(false)">
-    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
-      <form class="space-y-4" (ngSubmit)="cambiarEstado()">
-        <hlm-dialog-header>
-          <h3 hlmDialogTitle>Cambiar estado de {{ e.etiqueta }}</h3>
-          <p hlmDialogDescription>Ahora está {{ estados[e.estado].nombre.toLowerCase() }}.</p>
-        </hlm-dialog-header>
-
-        <div class="grid gap-2">
-          @for (estado of e.estadosSiguientes; track estado) {
-            <label class="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm hover:bg-muted" [class.border-primary]="destino() === estado">
-              <input type="radio" name="destino" class="accent-primary" [checked]="destino() === estado" (change)="destino.set(estado)" />
-              {{ estados[estado].nombre }}
-            </label>
-          }
-          @if (errores()['estado']) {
-            <p class="text-sm text-destructive">{{ errores()['estado'] }}</p>
-          }
-        </div>
-
-        @if (conInforme()) {
-          <p class="rounded-md bg-muted p-3 text-sm">
-            Darlo de baja pide el <strong>informe técnico de baja</strong> (OSFC-TI-FT-03): en el siguiente paso lo llenas y eliges al gerente
-            del área que lo firmará.
-          </p>
-        } @else {
-          <div class="space-y-1.5">
-            <label hlmLabel for="motivo">Motivo {{ pideMotivo(destino()) ? '' : '(opcional)' }}</label>
-            <textarea hlmTextarea id="motivo" name="motivo" rows="3" class="w-full" maxlength="500" [(ngModel)]="motivo"></textarea>
-            @if (errores()['motivo']) {
-              <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
-            }
-          </div>
-        }
-
-        <hlm-dialog-footer>
-          <button hlmBtn type="button" variant="outline" (click)="cambiandoEstado.set(false)">Cancelar</button>
-          <button hlmBtn type="submit" [disabled]="!destino() || guardando()">{{ guardando() ? 'Guardando...' : conInforme() ? 'Continuar al informe de baja' : 'Cambiar estado' }}</button>
-        </hlm-dialog-footer>
-      </form>
-    </hlm-dialog-content>
-  </hlm-dialog>
+  <nx-cambiar-estado [(abierta)]="cambiandoEstado" [etiqueta]="e.etiqueta" (cambiado)="equipo.set($event)" (darDeBaja)="dandoDeBaja.set(true)" />
 } @else {
   <div class="flex flex-col gap-6">
     <div class="h-4 w-24 animate-pulse rounded bg-muted"></div>

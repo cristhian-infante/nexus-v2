@@ -21,6 +21,7 @@ import {
   lucidePlus,
   lucideUserCheck,
   lucideUserX,
+  lucideHourglass,
 } from '@ng-icons/lucide';
 import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -76,6 +77,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
   activos: { vista: null, estados: ['activos'] },
   asignados: { vista: 'asignados', estados: ['activos'] },
   sin_asignar: { vista: 'sin_asignar', estados: [] },
+  en_espera: { vista: null, estados: ['nuevo'] },
   vencidos: { vista: 'vencidos', estados: [] },
   por_confirmar: { vista: 'reportados', estados: ['resuelto'] },
   cerrados: { vista: null, estados: ['cerrado'] },
@@ -109,6 +111,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
       lucideInbox,
       lucideUserCheck,
       lucideUserX,
+      lucideHourglass,
       lucideAlarmClock,
       lucideCircleCheckBig,
       lucidePlus,
@@ -444,7 +447,7 @@ export class Tickets implements OnInit, OnDestroy {
   readonly vista = signal<string | null>(null);
 
   readonly opcionesEstado: OpcionFiltro[] = [
-    { valor: 'activos', etiqueta: 'En atención (todos)' },
+    { valor: 'activos', etiqueta: 'Por resolver (todos)' },
     ...ESTADOS.map((e) => ({ valor: e.valor, etiqueta: e.etiqueta })),
   ];
   readonly opcionesPrioridad: OpcionFiltro[] = PRIORIDADES.map((p) => ({
@@ -489,10 +492,10 @@ export class Tickets implements OnInit, OnDestroy {
     const tarjetas: TarjetaBandeja[] = [
       {
         clave: 'activos',
-        titulo: 'En atención',
-        ayuda: esTi ? 'Todos los tickets abiertos' : 'Tus tickets abiertos',
+        titulo: 'Por resolver',
+        ayuda: esTi ? 'Todos los que aún no se resuelven' : 'Tus tickets que aún no se resuelven',
         explicacion: esTi
-          ? 'Todos los tickets que siguen abiertos (nuevos, en atención o esperando al usuario), de cualquier técnico.'
+          ? 'Todos los tickets que siguen abiertos (en espera, en atención o esperando al usuario), de cualquier técnico.'
           : 'Tus tickets que TI todavía está atendiendo. Entra a cada uno para ver la conversación.',
         valor: r?.activos ?? 0,
         icono: 'lucideInbox',
@@ -503,6 +506,18 @@ export class Tickets implements OnInit, OnDestroy {
     ];
     if (esTi) {
       tarjetas.push(
+        {
+          clave: 'en_espera',
+          titulo: 'En espera',
+          ayuda: 'Nadie empezó a atenderlos',
+          explicacion:
+            'Tickets abiertos que ningún técnico empezó a atender. Pasan a En atención cuando su responsable pulsa Atender.',
+          valor: r?.enEspera ?? 0,
+          icono: 'lucideHourglass',
+          color: 'text-orange-600 bg-orange-500/10',
+          vista: null,
+          estados: ['nuevo'],
+        },
         {
           clave: 'asignados',
           titulo: 'Asignados a mí',

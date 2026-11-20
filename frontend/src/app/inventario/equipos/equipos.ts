@@ -27,6 +27,8 @@ import {
   lucideUndo2,
   lucideArrowRightLeft,
   lucideMapPin,
+  lucideBadgeDollarSign,
+  lucideRefreshCw,
   lucideWrench,
   lucideShieldCheck,
   lucideUserPlus,
@@ -56,6 +58,9 @@ import {
 } from './equipos.modelo';
 import { ImprimirEtiquetas } from './imprimir-etiquetas';
 import { CambiarUbicacion } from './cambiar-ubicacion';
+import { VenderEquipo } from './vender-equipo';
+import { CambiarEstado } from './cambiar-estado';
+import { DarDeBaja } from '../bajas/dar-de-baja';
 
 interface FilaPapeleraEquipo {
   id: number;
@@ -78,6 +83,9 @@ const API = '/api/inventario/equipos';
     TransferirAsignacion,
     CorregirAsignacion,
     CambiarUbicacion,
+    VenderEquipo,
+    CambiarEstado,
+    DarDeBaja,
     HlmTableImports,
     HlmButtonImports,
     HlmInputImports,
@@ -114,6 +122,8 @@ const API = '/api/inventario/equipos';
       lucideUndo2,
       lucideArrowRightLeft,
       lucideMapPin,
+      lucideBadgeDollarSign,
+      lucideRefreshCw,
       lucideWrench,
       lucideShieldCheck,
       lucideUserPlus,
@@ -234,6 +244,12 @@ export class Equipos implements OnInit {
   readonly poniendoACargo = signal<FilaEquipo | null>(null);
   /** El equipo fijo al que se le cambia la sede o el lugar desde el listado */
   readonly ubicando = signal<FilaEquipo | null>(null);
+  /** El equipo disponible que se vende desde el listado */
+  readonly vendiendo = signal<FilaEquipo | null>(null);
+  /** El equipo al que se le cambia el estado (inoperativo, en reparación…) desde el listado */
+  readonly cambiandoEstado = signal<FilaEquipo | null>(null);
+  /** El que se da de baja (pasar a inactivo con permiso de baja lleva su informe) */
+  readonly dandoDeBaja = signal<FilaEquipo | null>(null);
   private readonly router = inject(Router);
 
   /** La etiqueta leída del QR abre la ficha del equipo (como v1) */
@@ -385,9 +401,7 @@ export class Equipos implements OnInit {
 
   /** Asignar: solo si está libre (disponible o reservado), como en la ficha */
   sePuedeAsignar(equipo: FilaEquipo): boolean {
-    return (
-      !equipo.asignacionId && ['DISPONIBLE', 'RESERVADO', 'ASIGNADO'].includes(equipo.estado)
-    );
+    return !equipo.asignacionId && ['DISPONIBLE', 'RESERVADO', 'ASIGNADO'].includes(equipo.estado);
   }
 
   async eliminar(equipo: FilaEquipo): Promise<void> {

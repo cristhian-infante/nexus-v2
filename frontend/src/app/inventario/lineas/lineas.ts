@@ -131,7 +131,7 @@ export class Lineas implements OnInit {
     }),
   );
 
-  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
 
   /** El Excel con todas las líneas de la búsqueda y los filtros de ahora */
   readonly urlExcel = computed(() => {

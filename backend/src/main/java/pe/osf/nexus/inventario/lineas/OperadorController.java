@@ -48,6 +48,10 @@ public class OperadorController {
             "actualizado", "o.updated_at");
 
     private final NamedParameterJdbcTemplate bd;
+    private final pe.osf.nexus.comun.Archivos archivos;
+
+    /** El logo pesa poco: 2 MB es de sobra */
+    private static final long MAXIMO_BYTES_LOGO = 2L * 1024 * 1024;
 
     public record Datos(
             @NotBlank(message = "El campo nombre es obligatorio.")
@@ -57,7 +61,8 @@ public class OperadorController {
             String ruc) {
     }
 
-    public record Fila(long id, String nombre, String ruc, boolean estado, long planes, long lineas, LocalDateTime actualizadoEn) {
+    /** logoUrl: su logo (con la fecha del cambio, para que el navegador no use uno viejo); null si no tiene */
+    public record Fila(long id, String nombre, String ruc, boolean estado, long planes, long lineas, LocalDateTime actualizadoEn, String logoUrl) {
     }
 
     public record Opcion(long id, String nombre) {
@@ -77,7 +82,8 @@ public class OperadorController {
                 "FROM operadores o WHERE o.deleted_at IS NULL AND (o.nombre ILIKE :busqueda OR COALESCE(o.ruc, '') ILIKE :busqueda)",
                 Orden.sql(orden, ORDEN, "o.nombre, o.id"), parametros, pagina,
                 (r, n) -> new Fila(r.getLong("id"), r.getString("nombre"), r.getString("ruc"), r.getBoolean("estado"), r.getLong("planes"),
-                        r.getLong("lineas"), Paginado.fechaHora(r, "updated_at")));
+                        r.getLong("lineas"), Paginado.fechaHora(r, "updated_at"), logoUrl(r.getLong("id"), r.getString("ruta_logo"),
+                        r.getTimestamp("updated_at"))));
     }
 
     /** Los activos, para los formularios */
@@ -148,7 +154,97 @@ public class OperadorController {
         usos.put("SELECT COUNT(*) FROM planes_linea WHERE operador_id = :id", "planes");
         usos.put("SELECT COUNT(*) FROM contratos_linea WHERE operador_id = :id", "contratos");
         SinUsos.exigir(bd, id, usos, "lo usan", "Elimina o pasa primero sus planes y contratos, o desactívalo.");
+        String logo = rutaLogo(id);
         bd.update("DELETE FROM operadores WHERE id = :id", new MapSqlParameterSource("id", id));
+        if (logo != null) {
+            archivos.borrar(logo);
+        }
+    }
+
+    /** "/api/inventario/operadores/3/logo?v=…" o null si no tiene */
+    public static String logoUrl(long id, String rutaLogo, java.sql.Timestamp actualizado) {
+        return rutaLogo == null ? null : "/api/inventario/operadores/%d/logo?v=%d".formatted(id, actualizado == null ? 0 : actualizado.getTime() / 1000);
+    }
+
+    /** Pone (o reemplaza) el logo (multipart "logo"): JPG, PNG o WEBP de hasta 2 MB; el anterior se borra del disco */
+    @PostMapping(value = "/{id}/logo", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.operadores.editar')")
+    @Transactional
+    public Map<String, String> subirLogo(@PathVariable long id,
+                                         @org.springframework.web.bind.annotation.RequestPart(required = false) org.springframework.web.multipart.MultipartFile logo) {
+        existe(id);
+        byte[] contenido;
+        try {
+            contenido = logo == null || logo.isEmpty() ? null : logo.getBytes();
+        } catch (java.io.IOException e) {
+            contenido = null;
+        }
+        if (contenido == null) {
+            throw new ErrorDeValidacion("logo", "Elige el logo.");
+        }
+        if (contenido.length > MAXIMO_BYTES_LOGO) {
+            throw new ErrorDeValidacion("logo", "El logo no debe pesar más de 2 MB.");
+        }
+        String extension = pe.osf.nexus.comun.TipoDeImagen.extension(contenido);
+        if (extension == null) {
+            throw new ErrorDeValidacion("logo", "El logo debe ser JPG, PNG o WEBP.");
+        }
+        String anterior = rutaLogo(id);
+        String ruta = "operadores/%d_%s.%s".formatted(id, java.util.UUID.randomUUID(), extension);
+        archivos.guardar(ruta, contenido);
+        cambiarLogo(id, ruta);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return java.util.Collections.singletonMap("logoUrl", logoActual(id));
+    }
+
+    @DeleteMapping("/{id}/logo")
+    @PreAuthorize("hasAuthority('inventario.operadores.editar')")
+    @Transactional
+    public Map<String, String> quitarLogo(@PathVariable long id) {
+        existe(id);
+        String anterior = rutaLogo(id);
+        cambiarLogo(id, null);
+        if (anterior != null) {
+            archivos.borrar(anterior);
+        }
+
+        return java.util.Collections.singletonMap("logoUrl", null);
+    }
+
+    /** El logo para cualquiera con sesión (sale junto a la línea en la ficha del equipo) */
+    @GetMapping("/{id}/logo")
+    @PreAuthorize("isAuthenticated()")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> logo(@PathVariable long id) {
+        String ruta = rutaLogo(id);
+        var archivo = ruta == null ? null : archivos.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("El operador no tiene logo.");
+        }
+
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                        .orElse(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM))
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(7)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new org.springframework.core.io.FileSystemResource(archivo));
+    }
+
+    private String rutaLogo(long id) {
+        return bd.query("SELECT ruta_logo FROM operadores WHERE id = :id AND deleted_at IS NULL", new MapSqlParameterSource("id", id),
+                (r, n) -> r.getString(1)).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private String logoActual(long id) {
+        return bd.query("SELECT ruta_logo, updated_at FROM operadores WHERE id = :id", new MapSqlParameterSource("id", id),
+                (r, n) -> logoUrl(id, r.getString(1), r.getTimestamp(2))).stream().findFirst().orElse(null);
+    }
+
+    private void cambiarLogo(long id, String ruta) {
+        bd.update("UPDATE operadores SET ruta_logo = :ruta, actualizado_por = :usuario, updated_at = date_trunc('second', now()) WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("ruta", ruta).addValue("usuario", UsuarioActual.id()));
     }
 
     private void existe(long id) {

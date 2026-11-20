@@ -35,6 +35,7 @@ import {
   lucideTags,
   lucideFileX,
   lucideMerge,
+  lucideMail,
 } from '@ng-icons/lucide';
 
 /**
@@ -112,6 +113,7 @@ export const ICONOS_NOVEDADES = {
   lucideTags,
   lucideFileX,
   lucideMerge,
+  lucideMail,
 };
 
 export const VERSIONES: VersionNovedades[] = [
@@ -122,6 +124,18 @@ export const VERSIONES: VersionNovedades[] = [
     resumen:
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
+      {
+        texto: 'Tu firma de correo, en tu dashboard: con el diseño de tu empresa, tu cargo y la dirección de tu sede al día. La descargas y la pones en Outlook.',
+        icono: 'lucideMail',
+        enlace: '/',
+        destacado: true,
+      },
+      {
+        texto: 'Firmas de correo para TI: sube el fondo de cada empresa (hecho en Illustrator), sus fuentes, y acomoda encima el nombre, el cargo, el correo, la dirección y el teléfono.',
+        icono: 'lucideMail',
+        permiso: 'operaciones.firmas-correo.gestionar',
+        enlace: '/operaciones/firmas-correo',
+      },
       {
         texto: 'Transferir un equipo de una persona a otra en un paso: se registran la devolución y la entrega, cada una con su acta.',
         icono: 'lucideMoveRight',
@@ -186,6 +200,39 @@ export const VERSIONES: VersionNovedades[] = [
         icono: 'lucideHistory',
         permiso: 'seguridad.auditoria.ver',
         enlace: '/seguridad/auditoria',
+      },
+      {
+        texto: 'Firma manual: elige la empresa, toma su plantilla, escribe o corrige los datos y descárgala (para quien aún no está en ORVEX).',
+        icono: 'lucideMail',
+        permiso: 'operaciones.firmas-correo.gestionar',
+        enlace: '/operaciones/firmas-correo/manual',
+      },
+      {
+        texto: 'La ficha del equipo muestra solo la acción que toca (Asignar, Transferir, Devolver) y lo demás en Más acciones. Desde la tabla también se cambia el estado y se vende, sin entrar al equipo.',
+        icono: 'lucideLayoutGrid',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+      },
+      {
+        texto: 'Un equipo disponible que ya no funciona se marca Inoperativo con la falla en el motivo; si TI lo arregla, vuelve a Disponible.',
+        icono: 'lucideWrench',
+        permiso: 'inventario.equipos.cambiar-estado',
+      },
+      {
+        texto: 'El celular muestra en su ficha el número de su línea con el logo del operador (se sube en Operadores); el logo también sale en Líneas.',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.equipos.ver-detalle',
+      },
+      {
+        texto: 'Tickets: un ticket queda En espera hasta que su técnico pulsa Atender (recién ahí pasa a En atención). Nuevas tarjetas: Por resolver y En espera.',
+        icono: 'lucideHeadset',
+        enlace: '/soporte/tickets',
+      },
+      {
+        texto: 'Imprimir etiquetas por rango: escribe desde qué etiqueta hasta cuál (PLXCMP0012 a PLXCMP0024) y desmarca las que no quieras.',
+        icono: 'lucideTags',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
       },
       {
         texto: 'Los programas de acceso remoto llevan su ícono y las aplicaciones su imagen, al crearlas o editarlas.',

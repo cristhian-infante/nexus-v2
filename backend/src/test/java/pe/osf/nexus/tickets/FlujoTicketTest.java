@@ -415,6 +415,8 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.tickets.datos[0].sla.estado").value("vencida"))
                 .andExpect(jsonPath("$.resumen.vencidos").value(1))
                 .andExpect(jsonPath("$.resumen.sinAsignar").value(2))
+                // En espera: los abiertos que nadie empezó a atender (siguen en "nuevo")
+                .andExpect(jsonPath("$.resumen.enEspera").value(bd.queryForObject("SELECT COUNT(*) FROM tickets WHERE estado = 'nuevo'", Integer.class)))
                 .andExpect(jsonPath("$.tecnicos.length()").value(3));
 
         // Desde los indicadores del dashboard: por categoría y por periodo (de creación o de resolución)

@@ -220,6 +220,30 @@ const migradas: Routes = [
     title: 'Reportes de soporte · Nexus',
   },
   {
+    path: 'operaciones/firmas-correo',
+    loadComponent: () =>
+      import('./operaciones/firmas-correo/firmas-correo').then((m) => m.FirmasCorreo),
+    canActivate: [conPermiso],
+    data: { permiso: 'operaciones.firmas-correo.gestionar' },
+    title: 'Firmas de correo · Nexus',
+  },
+  {
+    path: 'operaciones/firmas-correo/manual',
+    loadComponent: () =>
+      import('./operaciones/firmas-correo/firma-manual').then((m) => m.FirmaManual),
+    canActivate: [conPermiso],
+    data: { permiso: 'operaciones.firmas-correo.gestionar' },
+    title: 'Firma manual · Nexus',
+  },
+  {
+    path: 'operaciones/firmas-correo/:empresaId',
+    loadComponent: () =>
+      import('./operaciones/firmas-correo/plantilla-firma').then((m) => m.EditorPlantillaFirma),
+    canActivate: [conPermiso],
+    data: { permiso: 'operaciones.firmas-correo.gestionar' },
+    title: 'Plantilla de firma · Nexus',
+  },
+  {
     path: 'operaciones/vacaciones',
     loadComponent: () => import('./operaciones/vacaciones/vacaciones').then((m) => m.Vacaciones),
     canActivate: [conPermiso],

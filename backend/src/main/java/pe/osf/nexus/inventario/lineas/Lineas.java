@@ -61,7 +61,8 @@ public class Lineas {
     public record Fila(long id, String numero, long operadorId, String operador, long planId, String plan, BigDecimal cargo, String moneda,
                        boolean aplicaDescuento, Long empresaId, String empresa, String estado, Long contratoId, String contrato,
                        LocalDate venceContrato, Long equipoId, String equipo, Long personaId, String persona, String personaDocumento,
-                       String iccid, LocalDate fechaActivacion, String observaciones, LocalDateTime actualizadoEn) {
+                       String iccid, LocalDate fechaActivacion, String observaciones, LocalDateTime actualizadoEn,
+                       String operadorLogoUrl) {
     }
 
     public record Historial(long id, Long personaId, String persona, String personaDocumento, Long equipoId, String equipo,
@@ -571,7 +572,8 @@ public class Lineas {
     }
 
     private static final String SELECT = """
-            SELECT l.*, o.id AS operador_id, o.nombre AS operador, p.nombre AS plan, p.moneda,
+            SELECT l.*, o.id AS operador_id, o.nombre AS operador, o.ruta_logo AS operador_logo, o.updated_at AS operador_actualizado,
+                   p.nombre AS plan, p.moneda,
                    CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END AS cargo,
                    e.razon_social AS empresa, c.codigo AS contrato, c.fecha_fin AS vence, q.etiqueta AS equipo,
                    al.persona_id, TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) AS persona, pe.numero_documento""";
@@ -592,6 +594,7 @@ public class Lineas {
                 r.getObject("empresa_id", Long.class), r.getString("empresa"), r.getString("estado"), r.getObject("contrato_id", Long.class),
                 r.getString("contrato"), Paginado.fecha(r, "vence"), r.getObject("equipo_id", Long.class), r.getString("equipo"),
                 r.getObject("persona_id", Long.class), r.getString("persona"), r.getString("numero_documento"), r.getString("iccid"),
-                Paginado.fecha(r, "fecha_activacion"), r.getString("observaciones"), Paginado.fechaHora(r, "updated_at"));
+                Paginado.fecha(r, "fecha_activacion"), r.getString("observaciones"), Paginado.fechaHora(r, "updated_at"),
+                OperadorController.logoUrl(r.getLong("operador_id"), r.getString("operador_logo"), r.getTimestamp("operador_actualizado")));
     }
 }

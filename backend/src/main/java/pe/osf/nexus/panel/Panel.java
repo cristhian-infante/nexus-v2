@@ -32,7 +32,7 @@ public class Panel {
 
     public static final Set<String> ESTADOS = Set.of("ASIGNADO", "DISPONIBLE", "RESERVADO", "EN_MANTENIMIENTO", "EN_REPARACION", "INOPERATIVO", "INACTIVO");
 
-    private static final Map<String, String> ESTADOS_TICKET = Map.of("nuevo", "Nuevo", "en_progreso", "En progreso",
+    private static final Map<String, String> ESTADOS_TICKET = Map.of("nuevo", "En espera", "en_progreso", "En atención",
             "esperando_usuario", "Esperando usuario", "resuelto", "Resuelto", "cerrado", "Cerrado");
     private static final Map<String, String> PRIORIDADES = Map.of("baja", "Baja", "media", "Media", "alta", "Alta", "critica", "Crítica");
     private static final Map<String, String> ESTADOS_SOLICITUD = Map.of("requiere_atencion", "Requiere atención",

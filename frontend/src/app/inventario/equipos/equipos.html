@@ -259,6 +259,20 @@
                         ></a
                       >
                     }
+                    @if (puede('ver-detalle') && puede('cambiar-estado') && !equipo.enGarantia) {
+                      <button hlmDropdownMenuItem (click)="cambiandoEstado.set(equipo)"
+                        ><ng-icon name="lucideRefreshCw" /><span class="flex flex-col text-left"
+                          ><span>Cambiar estado</span><span class="text-xs font-normal text-muted-foreground">Inoperativo, en reparación… con su motivo</span></span
+                        ></button
+                      >
+                    }
+                    @if (!equipo.asignacionId && equipo.estado === 'DISPONIBLE' && puede('vender')) {
+                      <button hlmDropdownMenuItem (click)="vendiendo.set(equipo)"
+                        ><ng-icon name="lucideBadgeDollarSign" /><span class="flex flex-col text-left"
+                          ><span>Vender</span><span class="text-xs font-normal text-muted-foreground">Genera el acta de venta</span></span
+                        ></button
+                      >
+                    }
                     @if (puede('eliminar')) {
                       <hlm-dropdown-menu-separator />
                       <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(equipo)"><ng-icon name="lucideTrash2" />Eliminar</button>
@@ -281,6 +295,21 @@
 
 <nx-imprimir-etiquetas [(abierto)]="imprimiendoEtiquetas" [parametros]="parametrosEtiquetas()" />
 <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEscaneado($event)" />
+@if (cambiandoEstado(); as c) {
+  <nx-cambiar-estado
+    [abierta]="true"
+    (abiertaChange)="!$event && cambiandoEstado.set(null)"
+    [etiqueta]="c.etiqueta"
+    (cambiado)="cambiandoEstado.set(null); listado.cargar()"
+    (darDeBaja)="dandoDeBaja.set(c); cambiandoEstado.set(null)"
+  />
+}
+@if (dandoDeBaja(); as b) {
+  <nx-dar-de-baja [abierto]="true" (abiertoChange)="!$event && dandoDeBaja.set(null)" [etiqueta]="b.etiqueta" (hecho)="dandoDeBaja.set(null); listado.cargar()" />
+}
+@if (vendiendo(); as v) {
+  <nx-vender-equipo [abierto]="true" (abiertoChange)="!$event && vendiendo.set(null)" [etiqueta]="v.etiqueta" />
+}
 @if (ubicando(); as u) {
   <nx-cambiar-ubicacion [abierta]="true" (abiertaChange)="!$event && ubicando.set(null)" [etiqueta]="u.etiqueta" (guardado)="ubicando.set(null); listado.cargar()" />
 }

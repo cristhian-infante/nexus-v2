@@ -26,7 +26,14 @@
       <tbody hlmTBody>
         @for (fila of listado.filas(); track fila.id) {
           <tr hlmTr>
-            <td hlmTd class="font-medium">{{ fila.nombre }}</td>
+            <td hlmTd class="font-medium">
+              <span class="flex items-center gap-2">
+                @if (urlLogo(fila); as logo) {
+                  <img [src]="logo" [alt]="'Logo de ' + fila.nombre" class="h-7 w-14 rounded bg-white object-contain p-0.5" loading="lazy" />
+                }
+                {{ fila.nombre }}
+              </span>
+            </td>
             <td hlmTd class="text-muted-foreground tabular-nums">{{ fila.ruc ?? '—' }}</td>
             <td hlmTd class="text-right tabular-nums">{{ fila.planes }}</td>
             <td hlmTd class="text-right tabular-nums">{{ fila.lineas }}</td>
@@ -88,6 +95,34 @@
         @if (error('ruc')) {
           <p class="text-sm text-destructive">{{ error('ruc') }}</p>
         }
+      </div>
+
+      <!-- El logo: sale junto al número de la línea en la ficha del celular -->
+      <div class="space-y-1.5 border-t pt-4">
+        <span hlmLabel>Logo</span>
+        <div class="flex items-center gap-4">
+          @if (operadorEditado() ? urlLogo(operadorEditado()) : vistaPrevia(); as logo) {
+            <img [src]="logo" alt="Logo del operador" class="h-14 w-28 rounded-lg border bg-white object-contain p-1" />
+          } @else {
+            <span class="grid h-14 w-28 place-items-center rounded-lg border border-dashed text-xs text-muted-foreground">Sin logo</span>
+          }
+          <div class="flex flex-col gap-2">
+            <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoLogo()" (click)="selectorLogo.click()">
+              <ng-icon name="lucideImagePlus" />{{ subiendoLogo() ? 'Subiendo...' : 'Elegir logo' }}
+            </button>
+            <input #selectorLogo type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="elegirLogo($event)" />
+            @if (operadorEditado()?.logoUrl) {
+              <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" (click)="quitarLogo()">
+                <ng-icon name="lucideTrash2" />Quitar logo
+              </button>
+            } @else if (logoPendiente()) {
+              <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" (click)="elegirLogoPendiente(null)">
+                <ng-icon name="lucideTrash2" />Quitar logo
+              </button>
+            }
+            <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 2 MB.</p>
+          </div>
+        </div>
       </div>
 
       <hlm-dialog-footer>

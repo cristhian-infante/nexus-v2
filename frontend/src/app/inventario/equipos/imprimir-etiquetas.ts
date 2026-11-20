@@ -8,7 +8,20 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
-import { DatosEtiquetas, EquipoEtiqueta, TAMANOS_ETIQUETA, TamanoEtiqueta, guardarTamano, htmlEtiqueta, imprimirEtiquetas, tamanoGuardado } from './etiquetas';
+import {
+  DatosEtiquetas,
+  EquipoEtiqueta,
+  TAMANOS_ETIQUETA,
+  TamanoEtiqueta,
+  etiquetasDelRango,
+  guardarTamano,
+  htmlEtiqueta,
+  imprimirEtiquetas,
+  tamanoGuardado,
+} from './etiquetas';
+
+/** Etiquetas por pedido al buscar un rango (para no armar direcciones demasiado largas) */
+const POR_PEDIDO = 100;
 
 /** Etiquetas que se muestran en la vista previa (se imprimen todas) */
 const EN_VISTA_PREVIA = 24;
@@ -36,6 +49,8 @@ interface EmpresaEtiqueta {
           <p hlmDialogDescription>
             @if (modo() === 'manual') {
               Escribe los datos de la etiqueta; se imprimen las copias que pidas, una por hoja.
+            } @else if (modo() === 'rango') {
+              Escribe desde qué etiqueta hasta cuál y desmarca las que no quieras imprimir.
             } @else if (datos(); as d) {
               {{ d.total === 1 ? '1 etiqueta' : d.equipos.length + ' etiquetas' }}, una por hoja del tamaño elegido.
             } @else {
@@ -53,6 +68,10 @@ interface EmpresaEtiqueta {
           <button type="button" role="tab" class="rounded-md px-3 py-1.5 font-medium transition" [attr.aria-selected]="modo() === 'manual'"
             [class]="modo() === 'manual' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'" (click)="escribir()">
             Escribir etiqueta
+          </button>
+          <button type="button" role="tab" class="rounded-md px-3 py-1.5 font-medium transition" [attr.aria-selected]="modo() === 'rango'"
+            [class]="modo() === 'rango' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'" (click)="modo.set('rango')">
+            Por rango
           </button>
         </div>
 
@@ -103,8 +122,67 @@ interface EmpresaEtiqueta {
           </div>
         }
 
+        @if (modo() === 'rango') {
+          <form class="flex flex-wrap items-end gap-3" (ngSubmit)="buscarRango()">
+            <div class="space-y-1.5">
+              <label hlmLabel for="r-desde">Desde</label>
+              <input hlmInput id="r-desde" name="rDesde" class="w-44 font-mono uppercase" placeholder="PLXCMP0012" [(ngModel)]="desde" />
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="r-hasta">Hasta</label>
+              <input hlmInput id="r-hasta" name="rHasta" class="w-44 font-mono uppercase" placeholder="PLXCMP0024" [(ngModel)]="hasta" />
+            </div>
+            <button hlmBtn type="submit" variant="outline" [disabled]="buscandoRango() || !desde.trim() || !hasta.trim()">
+              {{ buscandoRango() ? 'Buscando...' : 'Ver etiquetas' }}
+            </button>
+          </form>
+          @if (errorRango()) {
+            <p class="text-sm text-destructive">{{ errorRango() }}</p>
+          }
+          @if (delRango().length > 0) {
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>
+                  <strong>{{ elegidasDelRango().length }}</strong> de {{ delRango().length }} marcadas
+                  @if (faltantes().length) {
+                    <span class="text-muted-foreground"> · no existen: {{ faltantes().join(', ') }}</span>
+                  }
+                </span>
+                <span class="flex gap-3">
+                  <button type="button" class="font-medium text-primary hover:underline" (click)="marcarTodas(true)">Todas</button>
+                  <button type="button" class="font-medium text-primary hover:underline" (click)="marcarTodas(false)">Ninguna</button>
+                </span>
+              </div>
+              <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                @for (equipo of delRango(); track equipo.etiqueta) {
+                  <label
+                    class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs"
+                    [class.bg-primary/10]="marcadas().has(equipo.etiqueta)"
+                    [class.border-primary]="marcadas().has(equipo.etiqueta)"
+                    [class.text-muted-foreground]="!marcadas().has(equipo.etiqueta)"
+                  >
+                    <input type="checkbox" class="size-3.5 accent-primary" [checked]="marcadas().has(equipo.etiqueta)" (change)="alternar(equipo.etiqueta)" />
+                    {{ equipo.etiqueta }}
+                  </label>
+                }
+              </div>
+            </div>
+          }
+        }
+
         <div class="max-h-[55vh] overflow-auto rounded-md border bg-muted/40 p-4">
-          @if (modo() === 'manual') {
+          @if (modo() === 'rango') {
+            @if (elegidasDelRango().length) {
+              <div class="flex flex-wrap justify-center gap-3" [innerHTML]="vistaRango()"></div>
+              @if (elegidasDelRango().length > enVistaPrevia) {
+                <p class="mt-3 text-center text-xs text-muted-foreground">Vista previa de las primeras {{ enVistaPrevia }}.</p>
+              }
+            } @else {
+              <p class="py-6 text-center text-sm text-muted-foreground">
+                {{ delRango().length ? 'Marca al menos una etiqueta.' : 'Escribe el rango y pulsa Ver etiquetas.' }}
+              </p>
+            }
+          } @else if (modo() === 'manual') {
             @if (manual().etiqueta.trim()) {
               <div class="flex flex-wrap justify-center gap-3" [style.zoom]="1.8" [innerHTML]="vistaManual()"></div>
             } @else {
@@ -122,7 +200,7 @@ interface EmpresaEtiqueta {
 
         <hlm-dialog-footer>
           <button hlmBtn variant="outline" (click)="abierto.set(false)">Cancelar</button>
-          <button hlmBtn [disabled]="(modo() === 'manual' ? !manual().etiqueta.trim() : !datos()?.equipos?.length) || imprimiendo()" (click)="imprimir()">
+          <button hlmBtn [disabled]="!hayParaImprimir() || imprimiendo()" (click)="imprimir()">
             {{ imprimiendo() ? 'Preparando...' : 'Imprimir' }}
           </button>
         </hlm-dialog-footer>
@@ -147,7 +225,35 @@ export class ImprimirEtiquetas {
   readonly unaSola = computed(() => this.datos()?.equipos.length === 1);
 
   // ── Etiqueta escrita a mano
-  readonly modo = signal<'equipos' | 'manual'>('equipos');
+  readonly modo = signal<'equipos' | 'manual' | 'rango'>('equipos');
+
+  /** Por rango: los equipos que existen entre "desde" y "hasta", y los marcados para imprimir */
+  desde = '';
+  hasta = '';
+  readonly delRango = signal<EquipoEtiqueta[]>([]);
+  readonly faltantes = signal<string[]>([]);
+  readonly marcadas = signal<ReadonlySet<string>>(new Set());
+  readonly errorRango = signal<string | null>(null);
+  readonly buscandoRango = signal(false);
+  readonly elegidasDelRango = computed(() => this.delRango().filter((equipo) => this.marcadas().has(equipo.etiqueta)));
+  readonly vistaRango = computed<SafeHtml>(() =>
+    this.sanitizer.bypassSecurityTrustHtml(
+      this.elegidasDelRango()
+        .slice(0, EN_VISTA_PREVIA)
+        .map((equipo) => `<div style="box-shadow:0 1px 3px rgba(0,0,0,.2)">${htmlEtiqueta(equipo, this.tamano())}</div>`)
+        .join(''),
+    ),
+  );
+  readonly hayParaImprimir = computed(() => {
+    switch (this.modo()) {
+      case 'manual':
+        return !!this.manual().etiqueta.trim();
+      case 'rango':
+        return this.elegidasDelRango().length > 0;
+      default:
+        return !!this.datos()?.equipos?.length;
+    }
+  });
   readonly manual = signal<{ etiqueta: string; numeroSerie: string; marca: string; modelo: string }>({ etiqueta: '', numeroSerie: '', marca: '', modelo: '' });
   readonly empresaManual = signal<EmpresaEtiqueta | null>(null);
   readonly empresas = signal<EmpresaEtiqueta[]>([]);
@@ -215,13 +321,66 @@ export class ImprimirEtiquetas {
     this.imprimiendo.set(true);
     try {
       const copias = Math.min(50, Math.max(1, Math.floor(Number(this.copias()) || 1)));
-      const equipos = this.modo() === 'manual' ? Array.from({ length: copias }, () => this.equipoManual()) : this.datos()!.equipos;
+      const equipos =
+        this.modo() === 'manual'
+          ? Array.from({ length: copias }, () => this.equipoManual())
+          : this.modo() === 'rango'
+            ? this.elegidasDelRango()
+            : this.datos()!.equipos;
       await imprimirEtiquetas(equipos, this.tamano());
     } catch (error) {
       avisos.error(error);
     } finally {
       this.imprimiendo.set(false);
     }
+  }
+
+  /** Trae los equipos del rango (los que existen) y los deja todos marcados */
+  async buscarRango(): Promise<void> {
+    const rango = etiquetasDelRango(this.desde, this.hasta);
+    this.errorRango.set('error' in rango ? rango.error : null);
+    if ('error' in rango) {
+      return;
+    }
+    this.buscandoRango.set(true);
+    try {
+      const encontrados: EquipoEtiqueta[] = [];
+      for (let i = 0; i < rango.etiquetas.length; i += POR_PEDIDO) {
+        const datos = await this.http.get<DatosEtiquetas>('/api/inventario/equipos/etiquetas', {
+          equipos: rango.etiquetas.slice(i, i + POR_PEDIDO).join(','),
+        });
+        encontrados.push(...datos.equipos.map((e) => (e.empresa ? { ...e, empresa: { ...e.empresa, logoUrl: this.direccionLogo(e.empresa.logoUrl) } } : e)));
+      }
+      const orden = new Map(rango.etiquetas.map((etiqueta, i) => [etiqueta, i]));
+      encontrados.sort((a, b) => (orden.get(a.etiqueta.toUpperCase()) ?? 0) - (orden.get(b.etiqueta.toUpperCase()) ?? 0));
+      const existentes = new Set(encontrados.map((e) => e.etiqueta.toUpperCase()));
+      this.delRango.set(encontrados);
+      this.faltantes.set(rango.etiquetas.filter((etiqueta) => !existentes.has(etiqueta)));
+      this.marcadas.set(new Set(encontrados.map((e) => e.etiqueta)));
+      if (encontrados.length === 0) {
+        this.errorRango.set('No hay equipos registrados en ese rango.');
+      }
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.buscandoRango.set(false);
+    }
+  }
+
+  alternar(etiqueta: string): void {
+    this.marcadas.update((marcadas) => {
+      const nuevas = new Set(marcadas);
+      if (nuevas.has(etiqueta)) {
+        nuevas.delete(etiqueta);
+      } else {
+        nuevas.add(etiqueta);
+      }
+      return nuevas;
+    });
+  }
+
+  marcarTodas(todas: boolean): void {
+    this.marcadas.set(new Set(todas ? this.delRango().map((e) => e.etiqueta) : []));
   }
 
   /** El logo registrado viene de la API (lleva su base); el que viene con Nexus es un archivo del frontend */

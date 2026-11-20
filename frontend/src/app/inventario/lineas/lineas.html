@@ -58,8 +58,15 @@
               <span class="block text-xs font-normal text-muted-foreground">{{ fila.empresa ?? '' }}</span>
             </td>
             <td hlmTd class="max-w-52 whitespace-normal">
-              <span class="block">{{ fila.plan }}</span>
-              <span class="text-xs text-muted-foreground">{{ fila.operador }}</span>
+              <span class="flex items-center gap-2">
+                @if (fila.operadorLogoUrl) {
+                  <img [src]="apiUrl + fila.operadorLogoUrl" [alt]="fila.operador" [title]="fila.operador" class="h-6 w-12 shrink-0 object-contain object-left" loading="lazy" />
+                }
+                <span class="min-w-0">
+                  <span class="block">{{ fila.plan }}</span>
+                  <span class="text-xs text-muted-foreground">{{ fila.operador }}</span>
+                </span>
+              </span>
             </td>
             <td hlmTd class="text-right tabular-nums whitespace-nowrap">
               {{ simbolo(fila.moneda) }} {{ fila.cargo | number: '1.2-2' }}
@@ -268,8 +275,13 @@
 <hlm-dialog [state]="historialDe() ? 'open' : 'closed'" (closed)="historialDe.set(null)">
   <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
     @if (historialDe(); as linea) {
-      <hlm-dialog-header>
-        <h3 hlmDialogTitle class="tabular-nums">Línea {{ legible(linea.numero) }}</h3>
+      <hlm-dialog-header class="pr-8">
+        <div class="flex items-center gap-3">
+          @if (linea.operadorLogoUrl) {
+            <img [src]="apiUrl + linea.operadorLogoUrl" [alt]="'Logo de ' + linea.operador" class="h-9 w-16 shrink-0 object-contain object-left" />
+          }
+          <h3 hlmDialogTitle class="tabular-nums">Línea {{ legible(linea.numero) }}</h3>
+        </div>
         <p class="text-sm text-muted-foreground">
           {{ linea.operador }} · {{ linea.plan }} · {{ simbolo(linea.moneda) }} {{ linea.cargo | number: '1.2-2' }}{{ linea.aplicaDescuento ? ' (con descuento)' : '' }}
           · {{ estados[linea.estado].nombre }}{{ linea.iccid ? ' · chip ' + linea.iccid : '' }}

@@ -173,3 +173,28 @@ export async function imprimirEtiquetas(equipos: EquipoEtiqueta[], tamano: Taman
   ventana.focus();
   ventana.print();
 }
+
+/** Etiquetas de un rango que se pueden pedir de una vez */
+export const MAXIMO_RANGO = 500;
+
+/**
+ * Las etiquetas de un rango, "PLXCMP0012" a "PLXCMP0024": mismo prefijo, el número va de uno a otro y se rellena con
+ * ceros como el de "desde". Devuelve el error para mostrar si no es un rango válido.
+ */
+export function etiquetasDelRango(desde: string, hasta: string): { etiquetas: string[] } | { error: string } {
+  const inicio = /^([A-Z]+)(\d+)$/.exec(desde.trim().toUpperCase());
+  const fin = /^([A-Z]+)(\d+)$/.exec(hasta.trim().toUpperCase());
+  if (!inicio || !fin) {
+    return { error: 'Escribe las dos etiquetas completas, por ejemplo PLXCMP0012 y PLXCMP0024.' };
+  }
+  if (inicio[1] !== fin[1]) {
+    return { error: `Las dos etiquetas deben empezar igual (${inicio[1]} y ${fin[1]} no coinciden).` };
+  }
+  const [a, b] = [Number(inicio[2]), Number(fin[2])].sort((x, y) => x - y);
+  if (b - a + 1 > MAXIMO_RANGO) {
+    return { error: `El rango tiene ${b - a + 1} etiquetas: el máximo es ${MAXIMO_RANGO}.` };
+  }
+  const ancho = inicio[2].length;
+
+  return { etiquetas: Array.from({ length: b - a + 1 }, (_, i) => inicio[1] + String(a + i).padStart(ancho, '0')) };
+}

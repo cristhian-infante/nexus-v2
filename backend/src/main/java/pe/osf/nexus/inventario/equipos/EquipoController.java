@@ -253,6 +253,13 @@ public class EquipoController {
         return servicio.actualizar(etiqueta, datos);
     }
 
+    /** Las líneas (chips) del equipo, con su operador: un celular muestra su número en la ficha */
+    @GetMapping("/{etiqueta}/lineas")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public java.util.List<EquipoConsultas.LineaDelEquipo> lineas(@PathVariable String etiqueta) {
+        return consultas.lineasDe(consultas.idPorEtiqueta(etiqueta));
+    }
+
     /** Dónde está el equipo dentro de su sede y si su tipo es fijo */
     @GetMapping("/{etiqueta}/ubicacion")
     @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")

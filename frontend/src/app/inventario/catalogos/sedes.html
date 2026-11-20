@@ -97,6 +97,16 @@
         </div>
       </div>
 
+      <div class="space-y-1.5">
+        <label hlmLabel for="direccion">Dirección</label>
+        <textarea hlmInput id="direccion" name="direccion" rows="2" maxlength="500" class="min-h-16 w-full py-2" [(ngModel)]="direccion"
+          placeholder="Manuel Olguin 211 - Of. 1201&#10;Surco, Lima, Perú"></textarea>
+        <p class="text-xs text-muted-foreground">Sale en la firma de correo de quienes trabajan en esta sede. Puede ir en dos líneas.</p>
+        @if (error('direccion')) {
+          <p class="text-sm text-destructive">{{ error('direccion') }}</p>
+        }
+      </div>
+
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
         <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>

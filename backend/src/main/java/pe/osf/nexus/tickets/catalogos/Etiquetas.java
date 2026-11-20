@@ -21,7 +21,7 @@ public final class Etiquetas {
     /** De menor a mayor, como PrioridadTicket::cases() */
     public static final Map<String, String> PRIORIDADES = mapa("baja", "Baja", "media", "Media", "alta", "Alta", "critica", "Crítica");
 
-    public static final Map<String, String> ESTADOS_TICKET = mapa("nuevo", "Nuevo", "en_progreso", "En progreso",
+    public static final Map<String, String> ESTADOS_TICKET = mapa("nuevo", "En espera", "en_progreso", "En atención",
             "esperando_usuario", "Esperando usuario", "resuelto", "Resuelto", "cerrado", "Cerrado");
 
     /** Estados en los que el ticket sigue en atención */

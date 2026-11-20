@@ -27,12 +27,12 @@ public enum EstadoEquipo {
     public static final Set<EstadoEquipo> PIDEN_MOTIVO = EnumSet.of(RESERVADO, INOPERATIVO, INACTIVO, EN_MANTENIMIENTO, EN_REPARACION);
 
     private static final Map<EstadoEquipo, Set<EstadoEquipo>> TRANSICIONES = Map.of(
-            DISPONIBLE, EnumSet.of(RESERVADO, EN_MANTENIMIENTO, EN_REPARACION, INACTIVO),
+            DISPONIBLE, EnumSet.of(RESERVADO, EN_MANTENIMIENTO, EN_REPARACION, INOPERATIVO, INACTIVO),
             ASIGNADO, EnumSet.of(EN_MANTENIMIENTO, EN_REPARACION),
             RESERVADO, EnumSet.of(DISPONIBLE),
             EN_MANTENIMIENTO, EnumSet.of(DISPONIBLE, INOPERATIVO, EN_REPARACION),
             EN_REPARACION, EnumSet.of(DISPONIBLE, INOPERATIVO, INACTIVO),
-            INOPERATIVO, EnumSet.of(EN_REPARACION, INACTIVO),
+            INOPERATIVO, EnumSet.of(DISPONIBLE, EN_REPARACION, INACTIVO),
             INACTIVO, EnumSet.of(DISPONIBLE));
 
     /** ¿Se puede pasar de este estado a {@code destino} con un cambio de estado manual? */

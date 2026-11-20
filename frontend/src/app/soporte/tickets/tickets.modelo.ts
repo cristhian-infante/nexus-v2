@@ -52,6 +52,8 @@ export interface Contadores {
   asignados: number | null;
   sinAsignar: number | null;
   vencidos: number | null;
+  /** Abiertos que ningún técnico empezó a atender */
+  enEspera: number | null;
 }
 
 export interface Bandeja {
@@ -222,8 +224,8 @@ export interface FormularioTicket {
 export const API_TICKETS = '/api/soporte/tickets';
 
 export const ESTADOS: { valor: EstadoTicket; etiqueta: string }[] = [
-  { valor: 'nuevo', etiqueta: 'Nuevo' },
-  { valor: 'en_progreso', etiqueta: 'En progreso' },
+  { valor: 'nuevo', etiqueta: 'En espera' },
+  { valor: 'en_progreso', etiqueta: 'En atención' },
   { valor: 'esperando_usuario', etiqueta: 'Esperando usuario' },
   { valor: 'resuelto', etiqueta: 'Resuelto' },
   { valor: 'cerrado', etiqueta: 'Cerrado' },

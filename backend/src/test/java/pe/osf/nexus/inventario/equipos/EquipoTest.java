@@ -196,6 +196,15 @@ class EquipoTest extends PruebaIntegracion {
         mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"RESERVADO\",\"motivo\":\"x\"}"))
                 .andExpect(jsonPath("$.errors.estado[0]").value("Un equipo en reparacion no puede pasar a reservado."));
 
+        // Un disponible con una falla se marca inoperativo (con la falla en el motivo) y, si TI lo arregla, vuelve a disponible
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"DISPONIBLE\"}"))
+                .andExpect(jsonPath("$.estadosSiguientes").value(org.hamcrest.Matchers.hasItem("INOPERATIVO")));
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"INOPERATIVO\",\"motivo\":\"No enciende\"}"))
+                .andExpect(jsonPath("$.estado").value("INOPERATIVO"));
+        mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"DISPONIBLE\"}"))
+                .andExpect(jsonPath("$.estado").value("DISPONIBLE"));
+
         mvc.perform(patch(url).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"BAJA\"}"))
                 .andExpect(jsonPath("$.errors.estado[0]").value("El estado seleccionado no es válido."));
     }
