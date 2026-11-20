@@ -85,7 +85,7 @@ public class FirmasCorreo {
                 SELECT e.id, e.razon_social, p.ruta_fondo IS NOT NULL AS tiene_fondo, COALESCE(jsonb_array_length(p.campos), 0) AS campos,
                        p.updated_at
                   FROM empresas e LEFT JOIN plantillas_firma p ON p.empresa_id = e.id
-                 WHERE e.deleted_at IS NULL AND e.estado
+                 WHERE e.deleted_at IS NULL AND e.estado AND e.pertenece_holding
                  ORDER BY e.razon_social
                 """, (r, n) -> new EmpresaConPlantilla(r.getLong(1), r.getString(2), r.getBoolean(3), r.getInt(4),
                 r.getTimestamp(5) == null ? null : r.getTimestamp(5).toLocalDateTime()));
@@ -285,6 +285,10 @@ public class FirmasCorreo {
         if (datos.empresaId() == null) {
             return new MiFirma(false, "No tienes una empresa registrada: pide a RR.HH. que la actualice.", null, datos);
         }
+        // Las firmas son solo de las empresas del holding: las demás (contratistas, terceros) no tienen
+        if (!Boolean.TRUE.equals(bd.queryForObject("SELECT pertenece_holding FROM empresas WHERE id = ?", Boolean.class, datos.empresaId()))) {
+            return new MiFirma(false, "Las firmas de correo son para las empresas del grupo.", null, datos);
+        }
         var plantilla = plantilla(datos.empresaId());
         if (plantilla.fondoUrl() == null || plantilla.campos().isEmpty()) {
             return new MiFirma(false, "La firma de " + plantilla.empresa() + " aún no está lista: TI la está armando.", null, datos);
@@ -361,6 +365,9 @@ public class FirmasCorreo {
         if (!Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM empresas WHERE id = ? AND deleted_at IS NULL)", Boolean.class,
                 empresaId))) {
             throw new NoEncontrado("La empresa no existe.");
+        }
+        if (!Boolean.TRUE.equals(bd.queryForObject("SELECT pertenece_holding FROM empresas WHERE id = ?", Boolean.class, empresaId))) {
+            throw new ErrorDeValidacion("general", "Las firmas de correo son solo para las empresas del grupo.");
         }
         Long usuario = UsuarioActual.id();
         bd.update("""

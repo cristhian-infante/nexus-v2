@@ -145,6 +145,14 @@ class FirmaCorreoTest extends PruebaIntegracion {
         mvc.perform(get(API + "/plantillas").header("Authorization", ti))
                 .andExpect(jsonPath("$[0].empresa").value("OCEANO SEAFOOD S.A."))
                 .andExpect(jsonPath("$[0].tieneFondo").value(false));
+
+        // Una empresa fuera del holding (un contratista) no tiene firma de correo
+        long tercero = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura, pertenece_holding) VALUES ('CONTRATISTA S.A.C.', 'CTR', false) RETURNING id",
+                Long.class);
+        mvc.perform(get(API + "/plantillas").header("Authorization", ti)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(multipart(API + "/plantillas/" + tercero + "/fondo").file(new MockMultipartFile("fondo", "x.png", "image/png", PNG))
+                        .header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent());
         mvc.perform(multipart(API + "/plantillas/" + empresa + "/fuentes").file(new MockMultipartFile("fuente", "x.txt", "text/plain", "hola".getBytes()))
                         .header("Authorization", ti))
                 .andExpect(status().isUnprocessableContent())
