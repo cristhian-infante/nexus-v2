@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEllipsis, lucideEye, lucideMonitor, lucideRotateCcw, lucideTrash2, lucideUndo2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -30,7 +31,7 @@ const API = '/api/inventario/asignaciones';
 /** Listado de asignaciones (vigentes y devueltas), con búsqueda y papelera, como v1. */
 @Component({
   selector: 'nx-asignaciones',
-  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, HlmDropdownMenuImports],
+  imports: [RouterLink, Ver, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, HlmDropdownMenuImports],
   providers: [provideIcons({ lucideEllipsis, lucideEye, lucideMonitor, lucideRotateCcw, lucideTrash2, lucideUndo2 })],
   template: `
     <div class="flex flex-col gap-4">
@@ -158,7 +159,7 @@ const API = '/api/inventario/asignaciones';
                       <hlm-dropdown-menu class="w-48">
                         <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', fila.id]"><ng-icon name="lucideEye" />Ver</a>
                         @if (fila.etiqueta && puedeEn('inventario.equipos.ver-detalle')) {
-                          <a hlmDropdownMenuItem [routerLink]="['/inventario/equipos', fila.etiqueta]"><ng-icon name="lucideMonitor" />Ver equipo</a>
+                          <a hlmDropdownMenuItem nxVer="equipo" [nxVerId]="fila.etiqueta"><ng-icon name="lucideMonitor" />Ver equipo</a>
                         }
                         @if (!fila.fechaDevolucion && puede('devolver') && fila.tipoAsignacion !== 'VENTA') {
                           <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', fila.id, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>

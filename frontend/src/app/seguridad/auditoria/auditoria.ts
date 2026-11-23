@@ -10,6 +10,8 @@ import { ListadoServidor } from '../../compartido/listado';
 import { OrdenColumna } from '../../compartido/orden-columna';
 import { Paginacion } from '../../compartido/paginacion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { vistaDeRuta } from '../../compartido/vista-de-ruta';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { ACCIONES, MovimientoAuditoria, OpcionesAuditoria } from './auditoria.modelo';
@@ -24,7 +26,7 @@ const API = '/api/auditoria';
  */
 @Component({
   selector: 'nx-auditoria',
-  imports: [SelectorBuscable, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, OrdenColumna, Paginacion, ListaCambios],
+  imports: [SelectorBuscable, RouterLink, Ver, DatePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, OrdenColumna, Paginacion, ListaCambios],
   providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideExternalLink })],
   template: `
     <div class="flex flex-col gap-4">
@@ -70,7 +72,9 @@ const API = '/api/auditoria';
             </div>
             <p class="mt-1 text-sm">
               <span class="text-muted-foreground">{{ m.tablaNombre }}:</span>
-              @if (m.enlace) {
+              @if (vistaDe(m.enlace); as vista) {
+                <a class="font-medium hover:text-primary hover:underline" [nxVer]="vista.tipo" [nxVerId]="vista.id">{{ m.registro }}</a>
+              } @else if (m.enlace) {
                 <a class="font-medium hover:text-primary hover:underline" [routerLink]="m.enlace">{{ m.registro }}</a>
               } @else {
                 <span class="font-medium">{{ m.registro }}</span>
@@ -118,7 +122,10 @@ const API = '/api/auditoria';
                 <td hlmTd><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="acciones[m.accion].clase">{{ acciones[m.accion].nombre }}</span></td>
                 <td hlmTd>{{ m.tablaNombre }}</td>
                 <td hlmTd>
-                  @if (m.enlace) {
+                  @if (vistaDe(m.enlace); as vista) {
+                    <a class="inline-flex items-center gap-1 font-medium hover:text-primary hover:underline" [nxVer]="vista.tipo" [nxVerId]="vista.id" (click)="$event.stopPropagation()"
+                      [title]="'Ver ' + m.registro">{{ m.registro }}</a>
+                  } @else if (m.enlace) {
                     <a class="inline-flex items-center gap-1 font-medium hover:text-primary hover:underline" [routerLink]="m.enlace" (click)="$event.stopPropagation()"
                       [title]="'Abrir ' + m.registro">{{ m.registro }}<ng-icon name="lucideExternalLink" size="12" class="text-muted-foreground" /></a>
                   } @else {
@@ -157,6 +164,8 @@ export class Auditoria implements OnInit {
   private readonly http = inject(ApiService);
 
   protected readonly acciones = ACCIONES;
+  /** Si el enlace del registro es la ficha de algo, se ve en la vista rápida sin salir de la auditoría */
+  protected readonly vistaDe = vistaDeRuta;
   readonly opciones = signal<OpcionesAuditoria | null>(null);
   readonly tabla = signal('');
   readonly usuario = signal('');

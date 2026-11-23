@@ -87,7 +87,7 @@
             </td>
             <td hlmTd class="font-mono text-sm">
               @if (fila.equipo) {
-                <a class="hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a>
+                <a class="hover:underline" nxVer="equipo" [nxVerId]="fila.equipo">{{ fila.equipo }}</a>
               } @else {
                 <span class="font-sans text-muted-foreground">{{ fila.estado === 'ASIGNADA' ? 'Solo chip' : '—' }}</span>
               }
@@ -298,8 +298,8 @@
             </div>
             <p class="text-muted-foreground">
               Desde {{ paso.fechaAsignacion | date: 'dd/MM/yyyy HH:mm' }}{{ paso.entregadoPor ? ' · entregó ' + paso.entregadoPor : '' }}
-              @if (paso.equipo) { · en <a class="font-mono hover:underline" [routerLink]="['/inventario/equipos', paso.equipo]">{{ paso.equipo }}</a> }
-              @if (paso.asignacionId) { · <a class="hover:underline" [routerLink]="['/inventario/asignaciones', paso.asignacionId]">ver asignación</a> }
+              @if (paso.equipo) { · en <a class="font-mono hover:underline" nxVer="equipo" [nxVerId]="paso.equipo">{{ paso.equipo }}</a> }
+              @if (paso.asignacionId) { · <a class="hover:underline" nxVer="asignacion" [nxVerId]="paso.asignacionId">ver asignación</a> }
             </p>
             @if (paso.fechaDevolucion) {
               <p class="text-muted-foreground">

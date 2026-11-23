@@ -1,4 +1,5 @@
 import { Component, ElementRef, Injector, OnDestroy, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { EnlaceRemotoPipe } from '../../compartido/enlace-remoto.pipe';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -49,6 +50,7 @@ import {
   textoEvento,
 } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 
 /** Un elemento de la conversación: un mensaje o un evento del historial, en orden de fecha */
 type ElementoConversacion = { tipo: 'mensaje'; fecha: string; mensaje: Comentario; continua: boolean } | { tipo: 'evento'; fecha: string; evento: Historial };
@@ -80,9 +82,10 @@ const ACTUALIZAR_CADA_MS = 60_000;
 @Component({
   selector: 'nx-ticket-detalle',
   imports: [
-    SelectorBuscable,
+    EnlaceRemotoPipe, SelectorBuscable,
     FormsModule,
     RouterLink,
+    Ver,
     NgIcon,
     HlmButtonImports,
     HlmDialogImports,

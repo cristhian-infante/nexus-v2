@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowLeftRight,
@@ -53,7 +53,7 @@ import {
     DatePipe,
     DecimalPipe,
     FormsModule,
-    RouterLink,
+    Ver,
     HlmTableImports,
     HlmButtonImports,
     HlmDialogImports,

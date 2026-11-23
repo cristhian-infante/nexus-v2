@@ -45,7 +45,7 @@
           <dt class="text-xs text-muted-foreground">Equipo</dt>
           <dd>
             @if (sesion.puede('inventario.equipos.ver-detalle')) {
-              <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', i.equipo.etiqueta]">{{ i.equipo.etiqueta }}</a>
+              <a class="font-mono font-semibold hover:text-primary hover:underline" nxVer="equipo" [nxVerId]="i.equipo.etiqueta">{{ i.equipo.etiqueta }}</a>
             } @else {
               <span class="font-mono font-semibold">{{ i.equipo.etiqueta }}</span>
             }

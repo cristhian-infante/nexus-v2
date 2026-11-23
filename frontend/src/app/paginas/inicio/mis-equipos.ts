@@ -24,6 +24,7 @@ import {
   lucideWrench,
 } from '@ng-icons/lucide';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 
@@ -130,7 +131,7 @@ export function numeroLegible(numero: string): string {
  */
 @Component({
   selector: 'nx-mis-equipos',
-  imports: [RouterLink, NgIcon, SelectorBuscable],
+  imports: [RouterLink, Ver, NgIcon, SelectorBuscable],
   providers: [
     provideIcons({
       lucideBatteryCharging,
@@ -319,7 +320,7 @@ export function numeroLegible(numero: string): string {
                 </a>
                 @if (e.actaId) {
                   <a
-                    [routerLink]="['/inventario/actas', e.actaId]"
+                    nxVer="acta" [nxVerId]="e.actaId"
                     class="grid w-12 place-items-center border-l transition hover:bg-muted hover:text-primary"
                     [attr.aria-label]="'Ver el acta de ' + nombre(e)"
                     title="Ver el acta de entrega"

@@ -49,9 +49,11 @@
                 <td hlmTd>
                   <div class="flex flex-wrap gap-x-4 gap-y-1">
                     @for (e of s.equipos; track e.id) {
-                      <a class="font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">
-                        {{ e.etiqueta }} <span class="text-xs font-normal text-muted-foreground">({{ e.estado }})</span>
-                      </a>
+                      <span class="inline-flex items-center gap-1.5">
+                        <a class="font-medium text-primary hover:underline" nxVer="equipo" [nxVerId]="e.etiqueta">{{ e.etiqueta }}</a>
+                        <span class="text-xs text-muted-foreground">({{ e.estado }})</span>
+                        <button type="button" class="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline" (click)="abrirSerie(e.etiqueta, s.serie)">Corregir</button>
+                      </span>
                     }
                   </div>
                 </td>
@@ -155,7 +157,7 @@
                       </td>
                     }
                     <!-- Hasta migrar asignaciones (fase 2) el enlace lleva a la ficha del equipo -->
-                    <td hlmTd><a class="font-mono font-medium text-primary hover:underline" [routerLink]="['/inventario/equipos', fila.equipo]">{{ fila.equipo }}</a></td>
+                    <td hlmTd><a class="font-mono font-medium text-primary hover:underline" nxVer="equipo" [nxVerId]="fila.equipo">{{ fila.equipo }}</a></td>
                     <td hlmTd>{{ fila.persona ?? '—' }}</td>
                     <td hlmTd class="tabular-nums">{{ fila.fechaAsignacion | date: 'dd/MM/yyyy' }}</td>
                     <td hlmTd [class]="estadoActa(fila).clase">
@@ -178,7 +180,7 @@
                                 <button hlmDropdownMenuItem (click)="abrir('subir', fila)"><ng-icon name="lucideFileUp" />Subir acta firmada (PDF)</button>
                               }
                               @if (puedeVerActas() && fila.actaId) {
-                                <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', fila.actaId]"><ng-icon name="lucideEye" />Ver acta</a>
+                                <a hlmDropdownMenuItem nxVer="acta" [nxVerId]="fila.actaId"><ng-icon name="lucideEye" />Ver acta</a>
                               }
                               @if (puedeEditarActas() && fila.actaId && fila.acta === 'PENDIENTE') {
                                 <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', fila.actaId]" [queryParams]="{ editar: 1 }">
@@ -288,13 +290,13 @@
         <ul class="divide-y">
           @for (e of d.sinAccesoRemoto; track e.id) {
             <li>
-              <a class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-muted/50" [routerLink]="['/inventario/equipos', e.etiqueta, 'editar']">
+              <div class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                 <span class="min-w-0">
-                  <span class="font-mono font-medium text-primary">{{ e.etiqueta }}</span>
+                  <a class="font-mono font-medium text-primary hover:underline" nxVer="equipo" [nxVerId]="e.etiqueta">{{ e.etiqueta }}</a>
                   <span class="text-muted-foreground"> · {{ e.tipo ?? 'Sin tipo' }}{{ e.persona ? ' · ' + e.persona : '' }}</span>
                 </span>
-                <ng-icon name="lucideChevronRight" size="16" class="shrink-0 text-muted-foreground" />
-              </a>
+                <button type="button" class="shrink-0 text-xs font-medium text-primary hover:underline" (click)="abrirAcceso(e.etiqueta)">Agregar acceso remoto</button>
+              </div>
             </li>
           }
         </ul>
@@ -354,7 +356,7 @@
                 <span class="font-medium">{{ c.nombre }}</span>
                 <span class="text-xs text-muted-foreground">{{ c.documento ? ' · DNI ' + c.documento : '' }}</span>
               </span>
-              <a [routerLink]="['/inventario/personas', c.personaId]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <a nxVer="persona" [nxVerId]="c.personaId" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
                 {{ c.equipos }} {{ c.equipos === 1 ? 'equipo' : 'equipos' }} <ng-icon name="lucideChevronRight" size="14" />
               </a>
             </li>
@@ -395,8 +397,8 @@
                       No necesita equipo
                     </button>
                   }
-                  <a [routerLink]="['/inventario/personas', i.personaId]" class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                    Ver y asignar <ng-icon name="lucideChevronRight" size="14" />
+                  <a nxVer="persona" [nxVerId]="i.personaId" class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                    Ver persona <ng-icon name="lucideChevronRight" size="14" />
                   </a>
                 </span>
               </div>
@@ -436,7 +438,7 @@
             @for (m of marcados; track m.personaId) {
               <li class="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                 <span class="min-w-0 truncate">
-                  <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/personas', m.personaId]">{{ m.nombre }}</a>
+                  <a class="font-medium hover:text-primary hover:underline" nxVer="persona" [nxVerId]="m.personaId">{{ m.nombre }}</a>
                   <span class="text-xs text-muted-foreground">
                     · {{ m.motivo }} · {{ m.marcadoPor ?? 'TI' }}, {{ m.marcadoEn | date: 'dd/MM/yyyy' }}
                   </span>
@@ -548,6 +550,14 @@
                   <span class="min-w-0 flex-1">
                     <span class="font-medium">{{ sug.nombre }}</span>
                     <span class="text-xs text-muted-foreground"> · {{ sug.sede }}</span>
+                    <span class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      @for (eq of sug.detalle; track eq.etiqueta) {
+                        <span class="inline-flex items-center gap-1">
+                          <a class="font-mono font-medium text-primary hover:underline" title="Ver el equipo" nxVer="equipo" [nxVerId]="eq.etiqueta">{{ eq.etiqueta }}</a>
+                          @if (eq.descripcion) { <span>{{ eq.descripcion }}</span> }
+                        </span>
+                      }
+                    </span>
                   </span>
                   <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ sug.equipos }} {{ sug.equipos === 1 ? 'equipo' : 'equipos' }}</span>
                 </label>
@@ -618,9 +628,20 @@
           <h3 hlmDialogTitle>¿Dónde están?</h3>
           <p hlmDialogDescription>
             {{ equiposElegidos() === 1 ? 'El equipo' : 'Los ' + equiposElegidos() + ' equipos' }} de {{ sedeElegida()?.nombre }} con
-            {{ notasElegidas().length === 1 ? 'la nota «' + notasElegidas()[0].nombre + '»' : 'las ' + notasElegidas().length + ' notas marcadas' }}.
+            {{ notasElegidas().length === 1 ? 'la nota «' + notasElegidas()[0].nombre + '»' : 'las ' + notasElegidas().length + ' notas marcadas' }}:
           </p>
         </hlm-dialog-header>
+
+        <ul class="max-h-32 space-y-1 overflow-y-auto rounded-md bg-muted/40 px-3 py-2 text-sm">
+          @for (nota of notasElegidas(); track claveSugerencia(nota)) {
+            @for (eq of nota.detalle; track eq.etiqueta) {
+              <li class="flex min-w-0 items-baseline gap-2">
+                <a class="shrink-0 font-mono font-medium text-primary hover:underline" title="Ver el equipo" nxVer="equipo" [nxVerId]="eq.etiqueta">{{ eq.etiqueta }}</a>
+                <span class="truncate text-muted-foreground">{{ eq.descripcion || 'Sin tipo ni modelo' }}</span>
+              </li>
+            }
+          }
+        </ul>
 
         @if (ubicaciones.length > 0) {
           <ul class="max-h-64 divide-y overflow-y-auto rounded-md border">
@@ -666,6 +687,93 @@
           </button>
         </hlm-dialog-footer>
       </div>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Corregir la serie de un equipo (Series repetidas) -->
+<hlm-dialog [state]="corrigiendoSerie() ? 'open' : 'closed'" (closed)="corrigiendoSerie.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    @if (corrigiendoSerie(); as etiqueta) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); guardarSerie()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Corregir la serie de {{ etiqueta }}</h3>
+          <p hlmDialogDescription>Escribe la serie (o el IMEI) que tiene el equipo. Solo cambia la serie.</p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="nueva-serie">N° de serie</label>
+          <input hlmInput id="nueva-serie" class="w-full font-mono" [value]="nuevaSerie()" (input)="nuevaSerie.set($any($event.target).value)" />
+          @if (errorCorreccion()) {
+            <p class="text-sm text-destructive">{{ errorCorreccion() }}</p>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="corrigiendo()" (click)="corrigiendoSerie.set(null)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="corrigiendo() || !nuevaSerie().trim()">{{ corrigiendo() ? 'Guardando...' : 'Guardar serie' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Agregar el acceso remoto de un equipo (Sin acceso remoto) -->
+<hlm-dialog [state]="agregandoAcceso() ? 'open' : 'closed'" (closed)="agregandoAcceso.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    @if (agregandoAcceso(); as etiqueta) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); guardarAcceso()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Acceso remoto de {{ etiqueta }}</h3>
+          <p hlmDialogDescription>El programa y el ID que se ve al abrirlo en el equipo.</p>
+        </hlm-dialog-header>
+        <div class="space-y-2">
+          <div class="grid grid-cols-[10rem_1fr_2rem] gap-2 text-sm font-medium">
+            <span>Programa</span>
+            <span>ID</span>
+          </div>
+          @for (fila of filasAcceso(); track $index; let i = $index) {
+            <div class="grid grid-cols-[10rem_1fr_2rem] items-center gap-2">
+              <select
+                class="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                [attr.aria-label]="'Programa ' + (i + 1)"
+                (change)="cambiarFilaAcceso(i, { herramienta: $any($event.target).value })"
+              >
+                @for (h of programasDeFila(i); track h.clave) {
+                  <option [value]="h.clave" [selected]="h.clave === fila.herramienta">{{ h.nombre }}</option>
+                }
+              </select>
+              <input
+                hlmInput
+                class="w-full font-mono"
+                placeholder="Ej.: 123 456 789"
+                [attr.aria-label]="'ID ' + (i + 1)"
+                [value]="fila.codigo"
+                (input)="cambiarFilaAcceso(i, { codigo: $any($event.target).value })"
+              />
+              @if (filasAcceso().length > 1) {
+                <button
+                  type="button"
+                  class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title="Quitar este programa"
+                  aria-label="Quitar este programa"
+                  (click)="quitarFilaAcceso(i)"
+                >
+                  ×
+                </button>
+              }
+            </div>
+          }
+          @if (quedanProgramas()) {
+            <button type="button" class="text-sm font-medium text-primary hover:underline" (click)="agregarFilaAcceso()">+ Agregar otro programa</button>
+          }
+        </div>
+        @if (errorCorreccion()) {
+          <p class="text-sm text-destructive">{{ errorCorreccion() }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="corrigiendo()" (click)="agregandoAcceso.set(null)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="corrigiendo() || !accesosCompletos()">{{ corrigiendo() ? 'Guardando...' : 'Guardar' }}</button>
+        </hlm-dialog-footer>
+      </form>
     }
   </hlm-dialog-content>
 </hlm-dialog>

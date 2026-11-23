@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFileX, lucidePrinter, lucideSignature, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -23,7 +24,7 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
  */
 @Component({
   selector: 'nx-informe-baja',
-  imports: [DatePipe, FormsModule, RouterLink, NgIcon, FirmaCanvas, VisorDocumento, DarDeBaja, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [DatePipe, FormsModule, RouterLink, Ver, NgIcon, FirmaCanvas, VisorDocumento, DarDeBaja, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [provideIcons({ lucideFileX, lucidePrinter, lucideSignature, lucideX })],
   template: `
     @if (noEncontrado()) {
@@ -70,7 +71,7 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
               <dt class="text-xs text-muted-foreground">Equipo</dt>
               <dd>
                 @if (sesion.puede('inventario.equipos.ver-detalle')) {
-                  <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
+                  <a class="font-mono font-semibold hover:text-primary hover:underline" nxVer="equipo" [nxVerId]="i.etiqueta">{{ i.etiqueta }}</a>
                 } @else {
                   <span class="font-mono font-semibold">{{ i.etiqueta }}</span>
                 }

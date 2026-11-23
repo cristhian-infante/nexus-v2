@@ -8,7 +8,7 @@
   @if (desdeSolicitud(); as s) {
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
       <p>
-        Para la solicitud <a class="font-mono font-semibold text-primary hover:underline" [routerLink]="['/soporte/solicitudes', s.id]">{{ s.codigo }}</a>
+        Para la solicitud <a class="font-mono font-semibold text-primary hover:underline" nxVer="solicitud" [nxVerId]="s.id">{{ s.codigo }}</a>
         · {{ s.resumen }} para <span class="font-medium">{{ s.personaNombre }}</span>. La asignación y su acta quedan vinculadas a ella.
       </p>
       @if (!persona()) {

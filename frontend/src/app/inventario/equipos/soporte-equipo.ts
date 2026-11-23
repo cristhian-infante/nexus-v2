@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2, lucideWrench } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -51,7 +51,7 @@ function ahoraLocal(): string {
   selector: 'nx-soporte-equipo',
   imports: [
     DatePipe,
-    RouterLink,
+    Ver,
     NgIcon,
     FormsModule,
     HlmButtonImports,
@@ -85,7 +85,7 @@ function ahoraLocal(): string {
                 @if (a.ticketId) {
                   <a
                     class="font-mono text-sm font-semibold text-primary hover:underline"
-                    [routerLink]="['/soporte/tickets', a.ticketId]"
+                    nxVer="ticket" [nxVerId]="a.ticketId"
                     >{{ a.codigo }}</a
                   >
                   <span

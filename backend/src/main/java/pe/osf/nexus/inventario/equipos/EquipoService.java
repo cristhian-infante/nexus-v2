@@ -185,6 +185,35 @@ public class EquipoService {
         return detalle(equipo);
     }
 
+    /** Corrige solo el número de serie (o el IMEI de un celular), desde Calidad de datos › Series repetidas */
+    @Transactional
+    public Detalle actualizarSerie(String etiqueta, String numeroSerie) {
+        var equipo = buscar(etiqueta);
+        boolean movil = equipo.getTipoActivo() != null && "MOVIL".equals(equipo.getTipoActivo().getCategoria());
+        String serie = texto(numeroSerie);
+        if (serie == null) {
+            throw new ErrorDeValidacion("numeroSerie", movil ? "Escribe el IMEI." : "Escribe el número de serie.");
+        }
+        if (equipos.serieEnUso(serie, equipo.getId())) {
+            throw new ErrorDeValidacion("numeroSerie", movil ? "Ese IMEI ya está registrado en otro equipo." : "Ese número de serie ya lo tiene otro equipo.");
+        }
+        equipo.setNumeroSerie(serie);
+
+        return detalle(equipo);
+    }
+
+    /** Cambia solo los accesos remotos (AnyDesk, RustDesk…), desde Calidad de datos › Sin acceso remoto */
+    @Transactional
+    public Detalle actualizarAccesosRemotos(String etiqueta, List<AccesoRemoto> accesos) {
+        var equipo = buscar(etiqueta);
+        var errores = new LinkedHashMap<String, String>();
+        validarAccesosRemotos(accesos, errores);
+        lanzarSiHay(errores);
+        equipo.setAccesosRemotos(accesosLimpios(accesos));
+
+        return detalle(equipo);
+    }
+
     // ── Estados ────────────────────────────────────────────────────────────────
 
     /** Cambio de estado manual: solo a los destinos permitidos, con motivo cuando se pide, y con historial. */

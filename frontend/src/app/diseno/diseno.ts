@@ -56,6 +56,8 @@ import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
 import { seccionDeAyuda } from '../ayuda/ayuda';
 import { EscanerQr } from '../compartido/escaner-qr';
+import { VistaRapida } from '../compartido/vista-rapida/vista-rapida';
+import { VistaRapidaService } from '../compartido/vista-rapida/vista-rapida.service';
 import { iniciales } from '../compartido/iniciales';
 import { ListadoServidor } from '../compartido/listado';
 import { ApiService } from '../nucleo/api.service';
@@ -92,7 +94,7 @@ const PESTANAS_POSIBLES: PestanaMovil[] = [
 /** Diseño general: menú lateral según los permisos del usuario, cabecera con la ubicación actual y el contenido de cada pantalla. */
 @Component({
   selector: 'nx-diseno',
-  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr],
+  imports: [RouterOutlet, RouterLink, NgIcon, HlmSidebarImports, BuscadorGlobal, Campana, EscanerQr, VistaRapida],
   providers: [
     provideIcons({
       lucideRefreshCw,
@@ -379,6 +381,7 @@ export class Diseno {
   });
 
   /** Iniciales del usuario para el avatar del pie del menú */
+  protected readonly vistas = inject(VistaRapidaService);
   protected readonly iniciales = computed(() => iniciales(this.sesion.usuario()?.nombre));
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
   /** Su foto de Microsoft; si no tiene (o falla) quedan las iniciales */
@@ -485,7 +488,7 @@ export class Diseno {
   }
 
   protected abrirEquipo(etiqueta: string): void {
-    this.router.navigate(['/inventario/equipos', etiqueta]);
+    this.vistas.abrir('equipo', etiqueta);
   }
 
   protected submenuAbierto(item: ItemMenu): boolean {

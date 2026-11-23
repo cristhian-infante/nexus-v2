@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCircleAlert,
@@ -42,7 +43,7 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
   imports: [
     DatePipe,
     FormsModule,
-    RouterLink,
+    Ver,
     NgIcon,
     HlmButtonImports,
     HlmDialogImports,
@@ -142,7 +143,7 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                         <br /><span class="text-muted-foreground">Equipo nuevo: </span>
                         <a
                           class="font-mono font-medium text-primary hover:underline"
-                          [routerLink]="['/inventario/equipos', c.equipoReemplazo]"
+                          nxVer="equipo" [nxVerId]="c.equipoReemplazo"
                           >{{ c.equipoReemplazo }}</a
                         >
                       }

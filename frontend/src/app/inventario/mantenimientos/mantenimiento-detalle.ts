@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBan, lucideClipboardPen, lucideEllipsis, lucideEye, lucideFileText, lucidePencil, lucideWrench } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -26,7 +27,7 @@ import { VisorDocumento } from '../../compartido/visor-documento';
 /** Detalle de una programación de mantenimiento: datos, mensaje, avance y sus equipos con el informe de cada uno. */
 @Component({
   selector: 'nx-mantenimiento-detalle',
-  imports: [VisorDocumento, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmTableImports, CancelarProgramacion],
+  imports: [VisorDocumento, RouterLink, Ver, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmTableImports, CancelarProgramacion],
   providers: [provideIcons({ lucideBan, lucideClipboardPen, lucideEllipsis, lucideEye, lucideFileText, lucidePencil, lucideWrench })],
   template: `
     @if (puedeVer()) {
@@ -125,7 +126,7 @@ import { VisorDocumento } from '../../compartido/visor-documento';
                 @for (item of p.equipos; track item.mantenimientoId) {
                   <tr hlmTr>
                     <td hlmTd>
-                      <a class="font-mono font-semibold hover:text-primary hover:underline" [routerLink]="['/inventario/equipos', item.etiqueta]">{{ item.etiqueta }}</a>
+                      <a class="font-mono font-semibold hover:text-primary hover:underline" nxVer="equipo" [nxVerId]="item.etiqueta">{{ item.etiqueta }}</a>
                       <div class="text-xs text-muted-foreground">{{ item.descripcion ?? '' }}{{ item.sede ? ' · ' + item.sede : '' }}</div>
                     </td>
                     <td hlmTd>{{ item.persona ?? 'Sin asignar' }}</td>

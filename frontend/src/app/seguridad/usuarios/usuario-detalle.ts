@@ -20,6 +20,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { FichaPersona, FichaPersonaComponente } from '../../compartido/ficha-persona';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { UsuarioFormulario } from './usuario-formulario';
 import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usuarios.modelo';
 
@@ -32,6 +33,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
   selector: 'nx-usuario-detalle',
   imports: [
     RouterLink,
+    Ver,
     DatePipe,
     FormsModule,
     NgIcon,
@@ -126,7 +128,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
                   hlmBtn
                   variant="outline"
                   size="sm"
-                  [routerLink]="['/inventario/personas', ficha()!.personaId]"
+                  nxVer="persona" [nxVerId]="ficha()!.personaId"
                   ><ng-icon name="lucideBriefcase" />Equipos y líneas</a
                 >
               }

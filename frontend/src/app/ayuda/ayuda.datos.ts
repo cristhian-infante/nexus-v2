@@ -366,7 +366,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Entra a Inventario › Calidad de datos.',
           'Revisa cada sección: MAC incompletas o repetidas, números de serie repetidos, licencias con más instalaciones que puestos, equipos asignados sin acta firmada y software duplicado.',
           'En Ingresos sin equipo, si la persona no lleva equipo (un operario), pulsa No necesita equipo y escribe el motivo: deja de salir. Abajo ves a las marcadas y las quitas si cambia.',
-          'Cada caso lleva a la pantalla donde se corrige.',
+          'Al pulsar un equipo, una persona o un acta se abre en un modal sin salir de la página. En Series repetidas, Corregir cambia solo la serie; en Sin acceso remoto, Agregar acceso remoto guarda uno o varios programas con su ID.',
         ],
       },
     ],

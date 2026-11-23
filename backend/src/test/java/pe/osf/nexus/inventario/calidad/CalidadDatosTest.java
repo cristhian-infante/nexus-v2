@@ -190,6 +190,33 @@ class CalidadDatosTest extends PruebaIntegracion {
     }
 
     @Test
+    void laSerieYElAccesoRemotoSeCorrigenSinAbrirTodoElEquipo() throws Exception {
+        equipo("OSFLAP0300", "PF0001", null, null);
+        equipo("OSFLAP0301", "PF0001", null, null);
+        bd.update("INSERT INTO herramientas_remotas (clave, nombre, estado) VALUES ('Anydesk', 'AnyDesk', true) ON CONFLICT DO NOTHING");
+
+        // La serie no puede quedar vacía ni repetir la de otro equipo
+        mvc.perform(patch("/api/inventario/equipos/OSFLAP0301/serie").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"numeroSerie\":\"PF0001\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.numeroSerie").exists());
+        mvc.perform(patch("/api/inventario/equipos/OSFLAP0301/serie").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"numeroSerie\":\"PF0002\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroSerie").value("PF0002"));
+
+        // El acceso remoto se agrega solo, sin tocar lo demás del equipo
+        mvc.perform(patch("/api/inventario/equipos/OSFLAP0300/accesos-remotos").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accesosRemotos\":[{\"herramienta\":\"Anydesk\",\"codigo\":\"\"}]}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(patch("/api/inventario/equipos/OSFLAP0300/accesos-remotos").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accesosRemotos\":[{\"herramienta\":\"Anydesk\",\"codigo\":\"123 456 789\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accesosRemotos[0].herramienta").value("Anydesk"))
+                .andExpect(jsonPath("$.numeroSerie").value("PF0001"));
+    }
+
+    @Test
     void avisaQuienSeFueConEquiposYQuienEntroSinEquipo() throws Exception {
         long laptop = equipo("OSFLAP0200", null, null, null);
         // Luis dejó la empresa (persona inactiva) y aún tiene la laptop

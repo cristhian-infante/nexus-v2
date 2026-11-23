@@ -234,3 +234,8 @@
 @defer (when escaneando()) {
   <nx-escaner-qr [(abierto)]="escaneando" (leido)="abrirEquipo($event)" />
 }
+
+<!-- La vista rápida (equipo, persona, acta… en un modal): se descarga la primera vez que se abre una -->
+@defer (when vistas.actual()) {
+  <nx-vista-rapida />
+}

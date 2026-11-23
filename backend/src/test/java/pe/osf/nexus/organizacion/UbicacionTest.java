@@ -98,7 +98,10 @@ class UbicacionTest extends PruebaIntegracion {
         mvc.perform(get(API + "/sugerencias").header("Authorization", ti))
                 .andExpect(jsonPath("$.fijosSinUbicacion").value(1))
                 .andExpect(jsonPath("$.sugerencias[0].nombre").value("Oficina de Administración"))
-                .andExpect(jsonPath("$.sugerencias[0].equipos").value(1));
+                .andExpect(jsonPath("$.sugerencias[0].equipos").value(1))
+                // Se ve qué equipo es, no solo su nota
+                .andExpect(jsonPath("$.sugerencias[0].detalle[0].etiqueta").exists())
+                .andExpect(jsonPath("$.sugerencias[0].detalle[0].descripcion").exists());
 
         mvc.perform(post(API + "/desde-notas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"elegidas\":[{\"sedeId\":" + paita + ",\"sede\":\"PLANTA PAITA\",\"nombre\":\"Oficina de Administración\",\"equipos\":1}]}"))

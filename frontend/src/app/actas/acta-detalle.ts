@@ -64,6 +64,7 @@ import { haceCuanto } from '../diseno/campana';
 import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
+import { Ver } from '../compartido/vista-rapida/ver.directive';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir' | 'papel' | 'no-aceptar';
 
@@ -96,7 +97,7 @@ const API = '/api/inventario/actas';
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [VisorDocumento, SelectorBuscable, FotosConCategoria, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [VisorDocumento, SelectorBuscable, FotosConCategoria, RouterLink, Ver, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({
       lucideBan,

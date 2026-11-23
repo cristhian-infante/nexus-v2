@@ -129,6 +129,12 @@ export const VERSIONES: VersionNovedades[] = [
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
       {
+        texto: 'Vista rápida: el equipo, la persona, el acta, la asignación, la línea, el ticket, la solicitud o el mantenimiento se abren en un modal encima de donde estás, sin perder tu lugar. Desde ahí abres otro (Atrás vuelve) o la ficha completa; Ctrl + clic la abre en otra pestaña.',
+        icono: 'lucideLayoutGrid',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
         texto: 'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',
@@ -212,6 +218,19 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        texto: 'Calidad de datos sin salir de la página: corrige la serie repetida y agrega los accesos remotos (uno o varios programas) en un modal; en Fijos sin ubicación ves qué equipo es cada nota.',
+        icono: 'lucideCircleCheck',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+        desde: '3.0.10',
+      },
+      {
+        texto: 'En el ticket, el código de AnyDesk o RustDesk de la conexión remota abre el programa y se conecta.',
+        icono: 'lucideScreenShare',
+        enlace: '/soporte/tickets',
+        desde: '3.0.10',
+      },
       {
         texto: 'Ingresos sin equipo: marca a quien no lleva equipo (un operario) con su motivo y deja de salir; las marcadas se ven y se quitan abajo.',
         icono: 'lucideCircleCheck',

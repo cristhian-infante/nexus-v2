@@ -34,6 +34,7 @@ import { EstadoSolicitudInsignia } from './estado-solicitud';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ACCIONES_HISTORIAL, API_SOLICITUDES, BLOQUES, Bloque, DetalleSolicitud, LISTA_BLOQUES, MINUTOS_ESPERA_LARGA, TareaSolicitud, iniciales, textoEspera } from './solicitudes.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 
 type Dialogo = 'aprobar' | 'rechazar' | 'completar';
 
@@ -50,7 +51,7 @@ interface Paso {
  */
 @Component({
   selector: 'nx-solicitud-detalle',
-  imports: [SelectorBuscable, DatePipe, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports, EstadoSolicitudInsignia],
+  imports: [SelectorBuscable, DatePipe, FormsModule, RouterLink, Ver, NgIcon, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports, EstadoSolicitudInsignia],
   providers: [
     provideIcons({
       lucideAppWindowMac,

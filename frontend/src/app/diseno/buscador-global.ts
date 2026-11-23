@@ -32,6 +32,8 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { nombreApp } from '../nucleo/marca';
 import { SesionService } from '../nucleo/sesion.service';
+import { vistaDeRuta } from '../compartido/vista-de-ruta';
+import { VistaRapidaService } from '../compartido/vista-rapida/vista-rapida.service';
 
 /** Un resultado de GET /api/buscar */
 export interface ResultadoBusqueda {
@@ -415,6 +417,7 @@ export class BuscadorGlobal {
   protected readonly app = nombreApp();
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly vistas = inject(VistaRapidaService);
   private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
 
   protected readonly minimo = MINIMO_BUSQUEDA;
@@ -558,8 +561,14 @@ export class BuscadorGlobal {
     }
   }
 
+  /** Una ficha (equipo, persona, ticket…) se abre en la vista rápida; el resto lleva a su pantalla */
   protected ir(resultado: ResultadoBusqueda): void {
     this.cerrar();
+    const vista = resultado.tipo === 'accion' ? null : vistaDeRuta(resultado.ruta);
+    if (vista) {
+      this.vistas.abrir(vista.tipo, vista.id);
+      return;
+    }
     this.router.navigateByUrl(resultado.ruta);
   }
 

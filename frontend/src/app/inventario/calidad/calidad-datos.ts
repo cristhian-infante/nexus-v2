@@ -40,6 +40,7 @@ import {
   resumenBloque,
 } from './sin-acta.modelo';
 import { nombreApp } from '../../nucleo/marca';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 
 /** Una nota de equipos fijos que parece un lugar, con cuántos equipos la tienen en esa sede */
 interface SugerenciaUbicacion {
@@ -47,6 +48,8 @@ interface SugerenciaUbicacion {
   sede: string;
   nombre: string;
   equipos: number;
+  /** Qué equipos son: su etiqueta y tipo, fabricante y modelo */
+  detalle: { etiqueta: string; descripcion: string }[];
 }
 
 /** Una ubicación de la sede, con cuántos equipos tiene */
@@ -98,13 +101,28 @@ interface ResumenCalidad {
   personasDuplicadas: { nombre: string; personas: number }[];
   totalPersonasDuplicadas: number;
   /** Equipos asignados sin persona (no se pueden devolver hasta ponerles quién los tiene; hasta 30) */
-  asignadosSinPersona: { asignacionId: number; etiqueta: string; tipo: string | null; desde: string | null }[];
+  asignadosSinPersona: {
+    asignacionId: number;
+    etiqueta: string;
+    tipo: string | null;
+    desde: string | null;
+  }[];
   totalAsignadosSinPersona: number;
   /** Quienes dejaron la empresa (persona inactiva) y aún tienen equipos (hasta 30) */
-  cesadosConEquipos: { personaId: number; nombre: string; documento: string | null; equipos: number }[];
+  cesadosConEquipos: {
+    personaId: number;
+    nombre: string;
+    documento: string | null;
+    equipos: number;
+  }[];
   totalCesadosConEquipos: number;
   /** Quienes entraron hace poco y aún no tienen equipo (hasta 30) */
-  ingresosSinEquipo: { personaId: number; nombre: string; cargo: string | null; desde: string | null }[];
+  ingresosSinEquipo: {
+    personaId: number;
+    nombre: string;
+    cargo: string | null;
+    desde: string | null;
+  }[];
   totalIngresosSinEquipo: number;
   /** Cuántos marcó TI como que no llevan equipo (operarios…) */
   totalNoRequierenEquipo: number;
@@ -146,6 +164,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
 @Component({
   selector: 'nx-calidad-datos',
   imports: [
+    Ver,
     RouterLink,
     DatePipe,
     DecimalPipe,
@@ -233,7 +252,16 @@ export class CalidadDatos implements OnInit {
     ];
     const ubicaciones = this.sugerencias();
 
-    return ubicaciones ? [...tarjetas, { id: 'ubicaciones', titulo: 'Fijos sin ubicación', total: ubicaciones.fijosSinUbicacion }] : tarjetas;
+    return ubicaciones
+      ? [
+          ...tarjetas,
+          {
+            id: 'ubicaciones',
+            titulo: 'Fijos sin ubicación',
+            total: ubicaciones.fijosSinUbicacion,
+          },
+        ]
+      : tarjetas;
   });
 
   async ngOnInit(): Promise<void> {
@@ -262,7 +290,9 @@ export class CalidadDatos implements OnInit {
       return;
     }
     try {
-      const sugerencias = await this.http.get<SugerenciasUbicacion>('/api/inventario/ubicaciones/sugerencias');
+      const sugerencias = await this.http.get<SugerenciasUbicacion>(
+        '/api/inventario/ubicaciones/sugerencias',
+      );
       this.sugerencias.set(sugerencias);
       this.elegidasUbicacion.set(new Set());
     } catch (error) {
@@ -279,9 +309,136 @@ export class CalidadDatos implements OnInit {
     });
   }
 
+  // ── Corregir aquí mismo la serie o el acceso remoto de un equipo (sin abrir todo su formulario)
+
+  /** El equipo cuya serie se corrige (null: cerrado) */
+  readonly corrigiendoSerie = signal<string | null>(null);
+  readonly nuevaSerie = signal('');
+  /** El equipo al que se le agrega el acceso remoto (null: cerrado) */
+  readonly agregandoAcceso = signal<string | null>(null);
+  readonly herramientas = signal<{ clave: string; nombre: string }[]>([]);
+  /** Un programa y su ID por fila: un equipo puede tener varios (AnyDesk y RustDesk) */
+  readonly filasAcceso = signal<{ herramienta: string; codigo: string }[]>([]);
+  /** Se puede agregar otra fila mientras quede un programa sin usar */
+  readonly quedanProgramas = computed(() => this.filasAcceso().length < this.herramientas().length);
+  /** Guardar se activa cuando todas las filas tienen su ID */
+  readonly accesosCompletos = computed(
+    () =>
+      this.filasAcceso().length > 0 &&
+      this.filasAcceso().every((f) => !!f.herramienta && !!f.codigo.trim()),
+  );
+  readonly errorCorreccion = signal<string | null>(null);
+  readonly corrigiendo = signal(false);
+
+  abrirSerie(etiqueta: string, serieActual: string): void {
+    this.errorCorreccion.set(null);
+    this.nuevaSerie.set(serieActual);
+    this.corrigiendoSerie.set(etiqueta);
+  }
+
+  async guardarSerie(): Promise<void> {
+    const etiqueta = this.corrigiendoSerie();
+    if (!etiqueta) {
+      return;
+    }
+    await this.corregir(async () => {
+      await this.http.patch(`/api/inventario/equipos/${encodeURIComponent(etiqueta)}/serie`, {
+        numeroSerie: this.nuevaSerie(),
+      });
+      this.corrigiendoSerie.set(null);
+      avisos.exito(`Serie de ${etiqueta} corregida.`);
+    });
+  }
+
+  async abrirAcceso(etiqueta: string): Promise<void> {
+    this.errorCorreccion.set(null);
+    if (this.herramientas().length === 0) {
+      try {
+        const { nombres } = await this.http.get<{ nombres: Record<string, string> }>(
+          '/api/inventario/equipos/herramientas-remotas',
+        );
+        this.herramientas.set(
+          Object.entries(nombres).map(([clave, nombre]) => ({ clave, nombre })),
+        );
+      } catch (error) {
+        avisos.error(error);
+        return;
+      }
+    }
+    this.filasAcceso.set([]);
+    this.agregarFilaAcceso();
+    this.agregandoAcceso.set(etiqueta);
+  }
+
+  /** Otra fila, con el primer programa que aún no se eligió */
+  agregarFilaAcceso(): void {
+    const usados = new Set(this.filasAcceso().map((f) => f.herramienta));
+    const libre = this.herramientas().find((h) => !usados.has(h.clave));
+    if (libre) {
+      this.filasAcceso.update((filas) => [...filas, { herramienta: libre.clave, codigo: '' }]);
+    }
+  }
+
+  quitarFilaAcceso(indice: number): void {
+    this.filasAcceso.update((filas) => filas.filter((_, i) => i !== indice));
+  }
+
+  cambiarFilaAcceso(
+    indice: number,
+    cambio: Partial<{ herramienta: string; codigo: string }>,
+  ): void {
+    this.filasAcceso.update((filas) =>
+      filas.map((f, i) => (i === indice ? { ...f, ...cambio } : f)),
+    );
+  }
+
+  /** En cada fila se ofrecen su programa y los que no usan las otras */
+  programasDeFila(indice: number): { clave: string; nombre: string }[] {
+    const usadosPorOtras = new Set(
+      this.filasAcceso()
+        .filter((_, i) => i !== indice)
+        .map((f) => f.herramienta),
+    );
+    return this.herramientas().filter((h) => !usadosPorOtras.has(h.clave));
+  }
+
+  async guardarAcceso(): Promise<void> {
+    const etiqueta = this.agregandoAcceso();
+    if (!etiqueta) {
+      return;
+    }
+    await this.corregir(async () => {
+      await this.http.patch(
+        `/api/inventario/equipos/${encodeURIComponent(etiqueta)}/accesos-remotos`,
+        {
+          accesosRemotos: this.filasAcceso(),
+        },
+      );
+      this.agregandoAcceso.set(null);
+      avisos.exito(`Acceso remoto de ${etiqueta} guardado.`);
+    });
+  }
+
+  /** Guarda, recarga el resumen y, si falla, deja el error en el modal */
+  private async corregir(guardar: () => Promise<void>): Promise<void> {
+    this.corrigiendo.set(true);
+    this.errorCorreccion.set(null);
+    try {
+      await guardar();
+      this.datos.set(await this.http.get<ResumenCalidad>('/api/inventario/calidad-datos'));
+    } catch (error) {
+      const problema = ErrorApi.desde(error);
+      this.errorCorreccion.set(Object.values(problema.errores)[0] ?? problema.message);
+    } finally {
+      this.corrigiendo.set(false);
+    }
+  }
+
   /** Las notas marcadas */
   readonly notasElegidas = computed(() =>
-    (this.sugerencias()?.sugerencias ?? []).filter((s) => this.elegidasUbicacion().has(this.claveSugerencia(s))),
+    (this.sugerencias()?.sugerencias ?? []).filter((s) =>
+      this.elegidasUbicacion().has(this.claveSugerencia(s)),
+    ),
   );
   /** La sede de las notas marcadas (null si no hay o son de varias: la ubicación es de una sola sede) */
   readonly sedeElegida = computed(() => {
@@ -289,7 +446,9 @@ export class CalidadDatos implements OnInit {
     const nota = this.notasElegidas()[0];
     return sedes.size === 1 ? { id: nota.sedeId, nombre: nota.sede } : null;
   });
-  readonly equiposElegidos = computed(() => this.notasElegidas().reduce((total, s) => total + s.equipos, 0));
+  readonly equiposElegidos = computed(() =>
+    this.notasElegidas().reduce((total, s) => total + s.equipos, 0),
+  );
 
   /** El modal: las ubicaciones de la sede (null mientras está cerrado) */
   readonly ubicacionesDeSede = signal<UbicacionDeSede[] | null>(null);
@@ -307,7 +466,9 @@ export class CalidadDatos implements OnInit {
     this.nuevaUbicacion.set('');
     this.errorUbicacion.set(null);
     try {
-      this.ubicacionesDeSede.set(await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`));
+      this.ubicacionesDeSede.set(
+        await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`),
+      );
     } catch (error) {
       avisos.error(error);
     }
@@ -323,8 +484,13 @@ export class CalidadDatos implements OnInit {
     this.creandoUbicacion.set(true);
     this.errorUbicacion.set(null);
     try {
-      const { id } = await this.http.post<{ id: number }>('/api/inventario/ubicaciones', { sedeId: sede.id, nombre });
-      this.ubicacionesDeSede.set(await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`));
+      const { id } = await this.http.post<{ id: number }>('/api/inventario/ubicaciones', {
+        sedeId: sede.id,
+        nombre,
+      });
+      this.ubicacionesDeSede.set(
+        await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`),
+      );
       this.ubicacionElegida.set(id);
       this.nuevaUbicacion.set('');
     } catch (error) {
@@ -342,10 +508,13 @@ export class CalidadDatos implements OnInit {
     }
     this.ubicando.set(true);
     try {
-      const { mensaje } = await this.http.post<{ ubicados: number; mensaje: string }>('/api/inventario/ubicaciones/desde-notas', {
-        elegidas,
-        ubicacionId,
-      });
+      const { mensaje } = await this.http.post<{ ubicados: number; mensaje: string }>(
+        '/api/inventario/ubicaciones/desde-notas',
+        {
+          elegidas,
+          ubicacionId,
+        },
+      );
       avisos.exito(mensaje);
       this.ubicacionesDeSede.set(null);
       await this.cargarSugerencias();

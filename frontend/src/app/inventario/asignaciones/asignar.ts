@@ -3,6 +3,7 @@ import { DatePipe, KeyValuePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -83,7 +84,7 @@ interface Resultado {
     DatePipe,
     PasosFormulario,
     FormsModule,
-    RouterLink,
+    RouterLink, Ver,
     HlmButtonImports,
     HlmDialogImports,
     HlmInputImports,

@@ -359,7 +359,7 @@
                   </span>
                   <span class="flex items-center gap-1">
                     @if (a.actaId) {
-                      <a hlmBtn variant="ghost" size="icon" class="size-7" [routerLink]="['/inventario/actas', a.actaId]" aria-label="Ver acta">
+                      <a hlmBtn variant="ghost" size="icon" class="size-7" nxVer="acta" [nxVerId]="a.actaId" aria-label="Ver acta">
                         <ng-icon name="lucideFileText" size="14" />
                       </a>
                     }

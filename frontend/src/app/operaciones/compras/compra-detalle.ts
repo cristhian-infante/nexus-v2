@@ -9,6 +9,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { enCelular } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
 import { VisorDocumento, nombreDeDocumento } from '../../compartido/visor-documento';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -57,7 +58,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
 /** Ficha de una compra: montos, proveedor, equipos (solo las columnas de precio con datos) y documentos. */
 @Component({
   selector: 'nx-compra-detalle',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, VisorDocumento],
+  imports: [RouterLink, Ver, DatePipe, DecimalPipe, NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, Paginacion, VisorDocumento],
   providers: [provideIcons({ lucideFileText })],
   template: `
     <a routerLink="/operaciones/compras" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Compras</span></a>
@@ -129,7 +130,7 @@ const COLUMNAS: { campo: keyof ItemDetalle; nombre: string }[] = [
                 <tr hlmTr>
                   <td hlmTd>
                     @if (i.etiqueta) {
-                      <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', i.etiqueta]">{{ i.etiqueta }}</a>
+                      <a class="font-mono font-semibold hover:underline" nxVer="equipo" [nxVerId]="i.etiqueta">{{ i.etiqueta }}</a>
                     }
                     <div class="text-xs text-muted-foreground">{{ i.equipo ?? '—' }}</div>
                   </td>

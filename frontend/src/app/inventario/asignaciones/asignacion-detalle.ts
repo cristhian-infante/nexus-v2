@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
@@ -86,7 +87,7 @@ interface DetalleAsignacion {
 @Component({
   selector: 'nx-asignacion-detalle',
   imports: [
-    RouterLink,
+    RouterLink, Ver,
     DatePipe,
     DecimalPipe,
     NgIcon,
@@ -233,7 +234,7 @@ interface DetalleAsignacion {
                 @if (a.equipo.etiqueta && !a.equipo.enPapelera) {
                   <a
                     class="font-mono text-base font-semibold hover:text-primary hover:underline"
-                    [routerLink]="['/inventario/equipos', a.equipo.etiqueta]"
+                    nxVer="equipo" [nxVerId]="a.equipo.etiqueta"
                     >{{ a.equipo.etiqueta }}</a
                   >
                 } @else {
@@ -362,7 +363,7 @@ interface DetalleAsignacion {
                     <dd class="text-right">
                       <a
                         class="font-medium tabular-nums hover:underline"
-                        [routerLink]="['/inventario/lineas', linea.id]"
+                        nxVer="linea" [nxVerId]="linea.id"
                         >{{ legible(linea.numero) }}</a
                       >
                       <span class="block text-xs text-muted-foreground"
@@ -401,7 +402,7 @@ interface DetalleAsignacion {
                 <li>
                   <a
                     class="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/30 hover:bg-muted/40"
-                    [routerLink]="['/inventario/actas', acta.id]"
+                    nxVer="acta" [nxVerId]="acta.id"
                   >
                     <span
                       class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"

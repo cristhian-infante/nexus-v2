@@ -3,6 +3,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, untrack
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCamera,
@@ -70,7 +71,7 @@ interface FotoPendiente {
  */
 @Component({
   selector: 'nx-informe-mantenimiento',
-  imports: [TomarFoto, VisorDocumento, RouterLink, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [TomarFoto, VisorDocumento, RouterLink, Ver, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({ lucideCamera, lucideCheck, lucideCloudOff, lucidePrinter, lucideRefreshCw, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX }),
   ],

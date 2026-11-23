@@ -82,7 +82,11 @@ public class UbicacionController {
 
     /** Se elimina si ya no tiene equipos; si tiene, primero se les cambia la ubicación */
     /** Una nota de equipos fijos que parece un lugar ("Oficina de Administración"), con cuántos equipos la tienen en esa sede */
-    public record Sugerencia(long sedeId, String sede, String nombre, long equipos) {
+    public record Sugerencia(long sedeId, String sede, String nombre, long equipos, List<EquipoDeNota> detalle) {
+    }
+
+    /** Un equipo con esa nota: su etiqueta y qué es (tipo, fabricante y modelo) */
+    public record EquipoDeNota(String etiqueta, String descripcion) {
     }
 
     /** Lo que Calidad de datos muestra: las notas que pueden ser ubicaciones y cuántos fijos siguen sin ubicación */
@@ -101,6 +105,8 @@ public class UbicacionController {
             FROM equipos e
             JOIN tipo_activos t ON t.id = e.tipo_activo_id AND t.fijo
             JOIN sedes s ON s.id = e.sede_id
+            LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+            LEFT JOIN modelos m ON m.id = e.modelo_id
            WHERE e.deleted_at IS NULL AND e.ubicacion_id IS NULL
              AND NULLIF(TRIM(e.notas_condicion), '') IS NOT NULL AND length(TRIM(e.notas_condicion)) <= 60
             """;
@@ -108,15 +114,29 @@ public class UbicacionController {
     @GetMapping("/sugerencias")
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
     public Sugerencias sugerencias() {
-        var sugerencias = bd.query("SELECT s.id, s.nombre, MIN(TRIM(e.notas_condicion)) AS nombre_nota, COUNT(*) " + NOTAS_DE_FIJOS
+        // Cada equipo va como "etiqueta<US>descripción", separados por <RS> (caracteres que no salen en un texto)
+        var sugerencias = bd.query("SELECT s.id, s.nombre, MIN(TRIM(e.notas_condicion)) AS nombre_nota, COUNT(*),"
+                        + " string_agg(e.etiqueta || chr(31) || TRIM(CONCAT_WS(' ', t.nombre, f.nombre, m.nombre)), chr(30) ORDER BY e.etiqueta) "
+                        + NOTAS_DE_FIJOS
                         + " GROUP BY s.id, s.nombre, lower(TRIM(e.notas_condicion)) ORDER BY s.nombre, COUNT(*) DESC LIMIT 200",
-                (r, n) -> new Sugerencia(r.getLong(1), r.getString(2), r.getString(3), r.getLong(4)));
+                (r, n) -> new Sugerencia(r.getLong(1), r.getString(2), r.getString(3), r.getLong(4), equiposDeNota(r.getString(5))));
         long sinUbicacion = bd.queryForObject("""
                 SELECT COUNT(*) FROM equipos e JOIN tipo_activos t ON t.id = e.tipo_activo_id AND t.fijo
                  WHERE e.deleted_at IS NULL AND e.ubicacion_id IS NULL
                 """, Long.class);
 
         return new Sugerencias(sugerencias, sinUbicacion);
+    }
+
+    private static List<EquipoDeNota> equiposDeNota(String agrupados) {
+        if (agrupados == null || agrupados.isEmpty()) {
+            return List.of();
+        }
+
+        return java.util.Arrays.stream(agrupados.split("\u001e"))
+                .map(equipo -> equipo.split("\u001f", 2))
+                .map(partes -> new EquipoDeNota(partes[0], partes.length > 1 ? partes[1] : ""))
+                .toList();
     }
 
     /**

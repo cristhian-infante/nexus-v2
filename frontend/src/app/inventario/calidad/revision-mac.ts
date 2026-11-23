@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -31,11 +32,11 @@ const NOMBRES: Record<CampoMac, string> = { macWifi: 'MAC WiFi', macEthernet: 'M
 /** Un equipo de la revisión, con sus dos MAC editables y su botón de guardar. */
 @Component({
   selector: 'nx-fila-revision-mac',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports],
+  imports: [Ver, HlmButtonImports, HlmInputImports, HlmLabelImports],
   template: `
     <form class="grid gap-4 rounded-xl border bg-card shadow-xs p-4 lg:grid-cols-[minmax(0,14rem)_1fr_1fr_auto] lg:items-start" (submit)="$event.preventDefault(); guardar()">
       <div class="space-y-1">
-        <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/equipos', equipo().etiqueta]">{{ equipo().etiqueta }}</a>
+        <a class="font-mono font-semibold hover:underline" nxVer="equipo" [nxVerId]="equipo().etiqueta">{{ equipo().etiqueta }}</a>
         <p class="text-xs text-muted-foreground">{{ descripcion() }}</p>
         <span class="inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="estados[equipo().estado].clase">
           {{ estados[equipo().estado].nombre }}

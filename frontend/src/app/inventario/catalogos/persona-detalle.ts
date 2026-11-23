@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowRight,
@@ -52,7 +53,7 @@ interface Pertenencias {
 @Component({
   selector: 'nx-persona-detalle',
   imports: [
-    RouterLink,
+    RouterLink, Ver,
     DatePipe,
     NgIcon,
     HlmButtonImports,
@@ -168,7 +169,7 @@ interface Pertenencias {
                   <div class="min-w-0 flex-1">
                     <a
                       class="font-mono font-medium hover:text-primary hover:underline"
-                      [routerLink]="['/inventario/asignaciones', e.asignacionId]"
+                      nxVer="asignacion" [nxVerId]="e.asignacionId"
                       >{{ e.etiqueta }}</a
                     >
                     <p class="truncate text-xs text-muted-foreground">

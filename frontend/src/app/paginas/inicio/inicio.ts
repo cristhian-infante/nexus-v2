@@ -29,6 +29,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { ListadoServidor } from '../../compartido/listado';
 import { Paginacion } from '../../compartido/paginacion';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { ESTADOS, EstadoEquipo, ORDEN_ESTADOS } from '../../inventario/equipos/equipos.modelo';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
@@ -234,6 +235,7 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
   imports: [
     IndicadoresTi,
     RouterLink,
+    Ver,
     DatePipe,
     DecimalPipe,
     NgIcon,

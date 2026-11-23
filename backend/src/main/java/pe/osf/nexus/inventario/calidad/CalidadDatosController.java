@@ -46,6 +46,24 @@ public class CalidadDatosController {
     public record MotivoSinEquipo(String motivo) {
     }
 
+    public record CorreccionDeSerie(String numeroSerie) {
+    }
+
+    public record CorreccionDeAccesos(List<pe.osf.nexus.inventario.equipos.AccesoRemoto> accesosRemotos) {
+    }
+
+    /** Series repetidas: corrige la serie de un equipo sin abrir todo su formulario */
+    @PatchMapping("/equipos/{etiqueta}/serie")
+    public Detalle corregirSerie(@PathVariable String etiqueta, @RequestBody CorreccionDeSerie correccion) {
+        return equipos.actualizarSerie(etiqueta, correccion.numeroSerie());
+    }
+
+    /** Sin acceso remoto: agrega el código de AnyDesk o RustDesk sin abrir todo su formulario */
+    @PatchMapping("/equipos/{etiqueta}/accesos-remotos")
+    public Detalle corregirAccesosRemotos(@PathVariable String etiqueta, @RequestBody CorreccionDeAccesos correccion) {
+        return equipos.actualizarAccesosRemotos(etiqueta, correccion.accesosRemotos());
+    }
+
     /** Quienes TI marcó como que no llevan equipo (operarios…) */
     @GetMapping("/calidad-datos/no-requieren-equipo")
     @Transactional(readOnly = true)

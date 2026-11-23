@@ -117,7 +117,7 @@
           <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideUserRound" size="12" />Asignado a</dt>
           <dd class="mt-1 truncate font-medium">
             @if (e.asignacionActual; as a) {
-              <a class="hover:text-primary hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
+              <a class="hover:text-primary hover:underline" nxVer="asignacion" [nxVerId]="a.id">{{ a.persona ?? '—' }}</a>
             } @else if (ubicacion()?.enUso && ubicacion()?.nombre) {
               <span class="text-muted-foreground">En uso en {{ ubicacion()!.nombre }}</span>
             } @else {
@@ -191,7 +191,7 @@
             <section class="rounded-xl border bg-card p-5 shadow-xs">
               <h2 class="mb-4 font-semibold">Asignación actual</h2>
               @if (e.asignacionActual; as a) {
-                <a class="flex items-center gap-3 rounded-lg p-1 hover:bg-muted/50" [routerLink]="['/inventario/asignaciones', a.id]">
+                <a class="flex items-center gap-3 rounded-lg p-1 hover:bg-muted/50" nxVer="asignacion" [nxVerId]="a.id">
                   <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ iniciales(a.persona) }}</span>
                   <span class="min-w-0">
                     <span class="block truncate font-medium">{{ a.persona ?? '—' }}</span>
@@ -208,7 +208,7 @@
               <section class="rounded-xl border bg-card p-5 shadow-xs">
                 <h2 class="mb-3 font-semibold">{{ lineas().length === 1 ? 'Línea' : 'Líneas' }}</h2>
                 @for (l of lineas(); track l.id) {
-                  <a class="flex items-center gap-3 rounded-lg p-1 hover:bg-muted/50" [routerLink]="['/inventario/lineas', l.id]">
+                  <a class="flex items-center gap-3 rounded-lg p-1 hover:bg-muted/50" nxVer="linea" [nxVerId]="l.id">
                     @if (l.operadorLogoUrl) {
                       <img [src]="apiUrl + l.operadorLogoUrl" [alt]="'Logo de ' + l.operador" class="h-8 w-16 shrink-0 object-contain object-left" />
                     } @else {
@@ -236,7 +236,7 @@
                     {{ herramienta(acceso.herramienta) }}
                   </span>
                   <span class="flex shrink-0 items-center gap-1">
-                    @if (enlaceRemoto(acceso.herramienta, acceso.codigo); as enlace) {
+                    @if (acceso.herramienta | enlaceRemoto: acceso.codigo; as enlace) {
                       <a
                         [href]="enlace"
                         class="font-mono font-medium text-primary hover:underline"
@@ -329,7 +329,7 @@
               @for (a of e.historialDeAsignaciones; track a.id) {
                 <li class="mb-5 ml-5 last:mb-0">
                   <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-4 ring-card" [class]="a.hasta ? 'bg-muted-foreground/40' : 'bg-primary'"></span>
-                  <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/asignaciones', a.id]">{{ a.persona ?? '—' }}</a>
+                  <a class="font-medium hover:text-primary hover:underline" nxVer="asignacion" [nxVerId]="a.id">{{ a.persona ?? '—' }}</a>
                   <p class="text-xs text-muted-foreground">
                     {{ a.desde | date: 'dd/MM/yyyy' }} – {{ a.hasta ? (a.hasta | date: 'dd/MM/yyyy') : 'vigente' }}{{ a.tipo ? ' · ' + a.tipo : '' }}
                   </p>
@@ -341,7 +341,7 @@
                       @for (acta of a.actas; track acta.id) {
                         <span class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
                           <ng-icon name="lucideFileText" size="13" class="text-muted-foreground" />
-                          <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/actas', acta.id]"
+                          <a class="font-medium hover:text-primary hover:underline" nxVer="acta" [nxVerId]="acta.id"
                             [title]="'Ver el acta de ' + tipoDeActa[acta.tipo]">{{ acta.codigo }}</a>
                           <span class="text-muted-foreground">· {{ tipoDeActa[acta.tipo] }} · {{ estadoDeActa[acta.estado] }}</span>
                           @if (sesion.puede('inventario.actas.descargar-pdf')) {

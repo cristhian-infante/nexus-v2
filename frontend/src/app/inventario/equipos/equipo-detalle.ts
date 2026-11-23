@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import { EnlaceRemotoPipe } from '../../compartido/enlace-remoto.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCopy,
@@ -88,8 +89,8 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
 @Component({
   selector: 'nx-equipo-detalle',
   imports: [
-    VisorDocumento,
-    RouterLink,
+    EnlaceRemotoPipe, VisorDocumento,
+    RouterLink, Ver,
     DatePipe,
     FormsModule,
     NgIcon,
@@ -175,7 +176,6 @@ export class EquipoDetalle implements OnInit {
   readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
 
   private readonly http = inject(ApiService);
-  private readonly sanitizador = inject(DomSanitizer);
   protected readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
   private readonly confirmacion = inject(ConfirmacionService);
@@ -407,27 +407,6 @@ export class EquipoDetalle implements OnInit {
       { Anydesk: 'AnyDesk', Rustdesk: 'RustDesk', Teamviewer: 'TeamViewer' }[valor] ??
       valor
     );
-  }
-
-  /**
-   * El enlace que abre el programa conectándose a ese código (AnyDesk y RustDesk lo registran en Windows al
-   * instalarse); null si el programa no tiene uno.
-   */
-  enlaceRemoto(valor: string, codigo: string): SafeUrl | null {
-    const id = (codigo ?? '').replace(/\s+/g, '');
-    // Solo un ID (letras, números, @ . _ -): así el enlace no puede llevar otra cosa
-    if (!/^[A-Za-z0-9@._-]+$/.test(id)) {
-      return null;
-    }
-    const enlaces: Record<string, string> = {
-      anydesk: `anydesk:${id}`,
-      rustdesk: `rustdesk://${id}`,
-      teamviewer: `teamviewer10://control?device=${id}`,
-    };
-    const enlace = enlaces[valor.toLowerCase()];
-
-    // Angular bloquea los esquemas que no conoce (anydesk:, rustdesk://): este lo arma la app con un ID validado
-    return enlace ? this.sanitizador.bypassSecurityTrustUrl(enlace) : null;
   }
 
   async copiarCodigo(codigo: string): Promise<void> {

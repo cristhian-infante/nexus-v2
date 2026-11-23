@@ -190,7 +190,7 @@
         @for (eq of equiposDelEstado.filas(); track eq.id) {
         <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
           <a class="font-mono font-semibold hover:text-primary hover:underline"
-            [routerLink]="['/inventario/equipos', eq.etiqueta]">{{ eq.etiqueta }}</a>
+            nxVer="equipo" [nxVerId]="eq.etiqueta">{{ eq.etiqueta }}</a>
           <span class="text-muted-foreground">{{ eq.fabricante }} {{ eq.modelo }}{{ eq.tipo ? ' · ' + eq.tipo : ''
             }}</span>
           <span class="text-muted-foreground">{{ eq.usuario ?? eq.sede ?? '' }}</span>
@@ -231,6 +231,7 @@
       }
     </div>
     <h3 class="mt-6 text-sm font-semibold">Mi cola</h3>
+    <!-- Mi cola: son tickets para atender, se abren en su página (ahí se trabajan) -->
     <ul class="mt-1 divide-y text-sm">
       @for (t of s.cola; track t.id) {
       <li>
@@ -277,7 +278,7 @@
           @for (t of r.mios.tickets; track t.id) {
           <li>
             <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
-              [routerLink]="['/soporte/tickets', t.id]">
+              nxVer="ticket" [nxVerId]="t.id">
               <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ t.codigo
                   }}</span><span class="block truncate font-medium">{{ t.titulo }}</span></span>
               <span class="shrink-0 text-xs text-muted-foreground">{{ t.estadoEtiqueta }}</span>
@@ -303,7 +304,7 @@
           @for (s of r.mios.solicitudes; track s.id) {
           <li>
             <a class="flex items-center justify-between gap-3 py-3 hover:text-primary"
-              [routerLink]="['/soporte/solicitudes', s.id]">
+              nxVer="solicitud" [nxVerId]="s.id">
               <span class="min-w-0"><span class="block font-mono text-xs text-muted-foreground">{{ s.codigo
                   }}</span><span class="block truncate font-medium">{{ s.persona }}</span></span>
               <span class="shrink-0 text-xs text-muted-foreground">{{ s.estadoEtiqueta }}</span>
