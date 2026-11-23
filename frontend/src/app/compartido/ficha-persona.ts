@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBriefcase,
@@ -194,6 +194,14 @@ interface Dato {
           class="relative grid size-28 shrink-0 place-items-center rounded-full border-4 border-card bg-primary text-4xl font-bold text-primary-foreground shadow-lg"
         >
           {{ iniciales(ficha()?.nombre) }}
+          @if (foto(); as url) {
+            <img
+              [src]="url"
+              alt=""
+              class="absolute inset-0 size-full rounded-full object-cover"
+              (error)="fotoFallida.set(url)"
+            />
+          }
           @if (ficha()?.usuarioActivo !== null && ficha()?.usuarioActivo !== undefined) {
             <span
               class="absolute right-1.5 bottom-1.5 size-5 rounded-full border-[3px] border-card"
@@ -342,6 +350,19 @@ export class FichaPersonaComponente {
   readonly ficha = input<FichaPersona | null>(null);
   /** Debajo, de dónde vienen los datos (en Mi perfil, para que sepa dónde corregirlos) */
   readonly mostrarOrigen = input(false);
+
+  /** La foto de su cuenta de Microsoft; si no tiene (o falla) quedan las iniciales */
+  protected readonly fotoFallida = signal<string | null>(null);
+  readonly foto = computed(() => {
+    const ficha = this.ficha();
+    const ruta = ficha?.usuarioId
+      ? `/api/usuarios/${ficha.usuarioId}/foto`
+      : ficha?.personaId
+        ? `/api/personas/${ficha.personaId}/foto`
+        : null;
+    const url = ruta ? this.apiUrl + ruta : null;
+    return url && url !== this.fotoFallida() ? url : null;
+  });
 
   /** El registrado viene de la API (lleva su base); el que viene con Nexus es del frontend */
   readonly logo = computed(() => {

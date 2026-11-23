@@ -1,9 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideCopy,
   lucideArrowLeft,
   lucideArrowRight,
   lucideBadgeDollarSign,
@@ -113,6 +115,7 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
   ],
   providers: [
     provideIcons({
+      lucideCopy,
       lucideArrowLeft,
       lucideArrowRight,
       lucideBadgeDollarSign,
@@ -172,6 +175,7 @@ export class EquipoDetalle implements OnInit {
   readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
 
   private readonly http = inject(ApiService);
+  private readonly sanitizador = inject(DomSanitizer);
   protected readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
   private readonly confirmacion = inject(ConfirmacionService);
@@ -279,6 +283,15 @@ export class EquipoDetalle implements OnInit {
           )
           .catch(() => null),
       );
+      if (this.equipo()?.accesosRemotos?.length && !Object.keys(this.programas().nombres).length) {
+        this.programas.set(
+          await this.http
+            .get<{ nombres: Record<string, string>; iconos: Record<string, string> }>(
+              '/api/inventario/equipos/herramientas-remotas',
+            )
+            .catch(() => ({ nombres: {}, iconos: {} })),
+        );
+      }
       this.lineas.set(
         await this.http
           .get<ReturnType<typeof this.lineas>>(
@@ -382,7 +395,53 @@ export class EquipoDetalle implements OnInit {
     ].map((dato) => ({ ...dato, valor: dato.valor ?? '—' }));
   }
 
+  /** Los programas de acceso remoto: su nombre y su ícono (los que tienen uno) */
+  readonly programas = signal<{ nombres: Record<string, string>; iconos: Record<string, string> }>({
+    nombres: {},
+    iconos: {},
+  });
+
   herramienta(valor: string): string {
-    return { Anydesk: 'AnyDesk', Rustdesk: 'RustDesk', Teamviewer: 'TeamViewer' }[valor] ?? valor;
+    return (
+      this.programas().nombres[valor] ??
+      { Anydesk: 'AnyDesk', Rustdesk: 'RustDesk', Teamviewer: 'TeamViewer' }[valor] ??
+      valor
+    );
+  }
+
+  /**
+   * El enlace que abre el programa conectándose a ese código (AnyDesk y RustDesk lo registran en Windows al
+   * instalarse); null si el programa no tiene uno.
+   */
+  enlaceRemoto(valor: string, codigo: string): SafeUrl | null {
+    const id = (codigo ?? '').replace(/\s+/g, '');
+    // Solo un ID (letras, números, @ . _ -): así el enlace no puede llevar otra cosa
+    if (!/^[A-Za-z0-9@._-]+$/.test(id)) {
+      return null;
+    }
+    const enlaces: Record<string, string> = {
+      anydesk: `anydesk:${id}`,
+      rustdesk: `rustdesk://${id}`,
+      teamviewer: `teamviewer10://control?device=${id}`,
+    };
+    const enlace = enlaces[valor.toLowerCase()];
+
+    // Angular bloquea los esquemas que no conoce (anydesk:, rustdesk://): este lo arma la app con un ID validado
+    return enlace ? this.sanitizador.bypassSecurityTrustUrl(enlace) : null;
+  }
+
+  async copiarCodigo(codigo: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(codigo.replace(/\s+/g, ''));
+      avisos.exito('Código copiado.');
+    } catch {
+      avisos.error('No se pudo copiar el código.');
+    }
+  }
+
+  /** El ícono del programa, o null si no tiene */
+  iconoHerramienta(valor: string): string | null {
+    const ruta = this.programas().iconos[valor];
+    return ruta ? this.apiUrl + ruta : null;
   }
 }

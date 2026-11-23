@@ -253,6 +253,16 @@ public class EquipoController {
         return servicio.actualizar(etiqueta, datos);
     }
 
+    /** Los programas de acceso remoto: nombre (clave → nombre) e ícono de los que tienen, para la ficha del equipo */
+    public record ProgramasRemotos(java.util.Map<String, String> nombres, java.util.Map<String, String> iconos) {
+    }
+
+    @GetMapping("/herramientas-remotas")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public ProgramasRemotos programasRemotos() {
+        return new ProgramasRemotos(herramientasRemotas.todas(), herramientasRemotas.iconos());
+    }
+
     /** Las líneas (chips) del equipo, con su operador: un celular muestra su número en la ficha */
     @GetMapping("/{etiqueta}/lineas")
     @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")

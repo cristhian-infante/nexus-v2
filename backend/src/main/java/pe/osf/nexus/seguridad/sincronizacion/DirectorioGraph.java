@@ -115,6 +115,25 @@ public class DirectorioGraph implements DirectorioEntra {
         return todasLasPaginas(primera, "usuarios");
     }
 
+    /**
+     * La foto de la cuenta (240x240, la que se ve en Outlook y Teams), o null si no tiene. Pide permiso de aplicación
+     * User.Read.All, el mismo de la sincronización.
+     */
+    public byte[] foto(String objectId) {
+        if (objectId == null || !objectId.matches("[0-9a-fA-F-]{36}")) {
+            return null;
+        }
+        try {
+            return http.get()
+                    .uri(URI.create(propiedades.graphUrl() + "/v1.0/users/" + objectId + "/photos/240x240/$value"))
+                    .header("Authorization", "Bearer " + tokenVigente())
+                    .retrieve()
+                    .body(byte[].class);
+        } catch (HttpClientErrorException.NotFound sinFoto) {
+            return null;
+        }
+    }
+
     @Override
     public Map<String, Object> cuenta(String objectId) {
         URI url = UriComponentsBuilder.fromUriString(propiedades.graphUrl() + "/v1.0/users/{id}")

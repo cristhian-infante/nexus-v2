@@ -32,7 +32,7 @@ public interface EquipoRepository extends JpaRepository<Equipo, Long> {
     /** ¿Otro equipo (también en la papelera: el unique de la base los incluye) tiene esa serie? */
     @Query(nativeQuery = true, value = """
             SELECT EXISTS (SELECT 1 FROM equipos
-                            WHERE UPPER(TRIM(numero_serie)) = UPPER(TRIM(:serie)) AND (CAST(:exceptoId AS bigint) IS NULL OR id <> :exceptoId))
+                            WHERE (UPPER(TRIM(numero_serie)) = UPPER(TRIM(:serie)) OR TRIM(imei_2) = TRIM(:serie)) AND (CAST(:exceptoId AS bigint) IS NULL OR id <> :exceptoId))
             """)
     boolean serieEnUso(@Param("serie") String serie, @Param("exceptoId") Long exceptoId);
 

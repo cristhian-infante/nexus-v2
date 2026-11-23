@@ -107,6 +107,21 @@ class UbicacionTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT u.nombre FROM equipos e JOIN ubicaciones u ON u.id = e.ubicacion_id WHERE e.id = ?", String.class, impresora))
                 .isEqualTo("Oficina de Administración");
         mvc.perform(get(API + "/sugerencias").header("Authorization", ti)).andExpect(jsonPath("$.fijosSinUbicacion").value(0));
+
+        // La nota no es un lugar ("funciona bien"): TI elige a qué ubicación de la sede va el equipo
+        bd.update("UPDATE equipos SET ubicacion_id = NULL, notas_condicion = 'funciona bien' WHERE id = ?", impresora);
+        long almacen = bd.queryForObject("INSERT INTO ubicaciones (sede_id, nombre) VALUES (?, 'Almacén') RETURNING id", Long.class, paita);
+        long otraSede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('OFICINA LIMA') RETURNING id", Long.class);
+        long deLima = bd.queryForObject("INSERT INTO ubicaciones (sede_id, nombre) VALUES (?, 'Recepción') RETURNING id", Long.class, otraSede);
+        String nota = "{\"elegidas\":[{\"sedeId\":" + paita + ",\"sede\":\"PLANTA PAITA\",\"nombre\":\"funciona bien\",\"equipos\":1}],\"ubicacionId\":%d}";
+        mvc.perform(post(API + "/desde-notas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(nota.formatted(deLima)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.ubicacionId").exists());
+        mvc.perform(post(API + "/desde-notas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(nota.formatted(almacen)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ubicados").value(1));
+        assertThat(bd.queryForObject("SELECT ubicacion_id FROM equipos WHERE id = ?", Long.class, impresora)).isEqualTo(almacen);
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM ubicaciones WHERE lower(nombre) = 'funciona bien'", Long.class)).isZero();
     }
 
     @Test

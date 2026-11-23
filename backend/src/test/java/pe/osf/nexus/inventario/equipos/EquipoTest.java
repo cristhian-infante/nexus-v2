@@ -241,10 +241,20 @@ class EquipoTest extends PruebaIntegracion {
         long moto = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre) VALUES (?, ?, 'Moto G') RETURNING id", Long.class, celular, lenovo);
 
         crear("""
-                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"IMEI1","color":"Negro"}
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"356789012345678","imei2":"356789012345686","color":"Negro"}
                 """.formatted(celular, lenovo, moto, empresa, sede))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.etiqueta").value("OSFTLF0001"));
+                .andExpect(jsonPath("$.etiqueta").value("OSFTLF0001"))
+                .andExpect(jsonPath("$.categoriaActivo").value("MOVIL"))
+                .andExpect(jsonPath("$.imei2").value("356789012345686"));
+
+        // Un celular de doble SIM tiene dos IMEI: el segundo tiene 15 dígitos y ninguno se repite en otro equipo
+        crear("""
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"356789012345686","imei2":"123","color":"Negro"}
+                """.formatted(celular, lenovo, moto, empresa, sede))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.numeroSerie[0]").value("Ese IMEI ya está registrado en otro equipo."))
+                .andExpect(jsonPath("$.errors.imei2[0]").value("El IMEI 2 tiene 15 dígitos."));
 
         crear("""
                 {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"numeroSerie":"PF1","color":"Negro"}

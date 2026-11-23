@@ -20,7 +20,7 @@ public final class EquipoDtos {
     public record Datos(Long tipoActivoId, Long fabricanteId, Long modeloId, Long empresaId, Long sedeId, String numeroSerie,
                         String color, String ip, String macWifi, String macEthernet, String nombrePc, String nombreUsuarioPc,
                         String dominio, Boolean osLicenciado, String vpn, LocalDate ultimoMantenimiento, String notasCondicion,
-                        Long sistemaOperativoId, List<Long> aplicaciones, List<AccesoRemoto> accesosRemotos) {
+                        Long sistemaOperativoId, List<Long> aplicaciones, List<AccesoRemoto> accesosRemotos, String imei2) {
     }
 
     public record CambioDeEstado(String estado, String motivo) {
@@ -50,7 +50,7 @@ public final class EquipoDtos {
                           List<Map<String, Object>> historialDeEstados, List<Map<String, Object>> historialDeAsignaciones,
                           List<MantenimientoConsultas.MantenimientoDelEquipo> historialDeMantenimientos,
                           ImagenDelEquipo imagen, LocalDateTime creadoEn, LocalDateTime actualizadoEn, boolean alquilado,
-                          boolean enGarantia) {
+                          boolean enGarantia, String categoriaActivo, String imei2) {
     }
 
     /**

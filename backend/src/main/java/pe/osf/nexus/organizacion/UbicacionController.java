@@ -89,8 +89,11 @@ public class UbicacionController {
     public record Sugerencias(List<Sugerencia> sugerencias, long fijosSinUbicacion) {
     }
 
-    /** Las notas que se pueden volver ubicación; TI elige cuáles */
-    public record Conversion(List<Sugerencia> elegidas) {
+    /**
+     * Las notas elegidas por TI. Con ubicacionId, sus equipos van a esa ubicación (todas las notas deben ser de su sede);
+     * sin él, cada nota se vuelve una ubicación con su mismo nombre.
+     */
+    public record Conversion(List<Sugerencia> elegidas, Long ubicacionId) {
     }
 
     /** Notas cortas (hasta 60 caracteres) de equipos fijos sin ubicación, agrupadas por sede: probablemente su lugar */
@@ -128,13 +131,23 @@ public class UbicacionController {
             throw new ErrorDeValidacion("elegidas", "Elige al menos una nota.");
         }
         Long usuario = UsuarioActual.id();
+        Long sedeElegida = null;
+        if (conversion.ubicacionId() != null) {
+            sedeElegida = bd.queryForList("SELECT sede_id FROM ubicaciones WHERE id = ? AND deleted_at IS NULL", Long.class, conversion.ubicacionId())
+                    .stream().findFirst().orElseThrow(() -> new ErrorDeValidacion("ubicacionId", "La ubicación elegida ya no existe."));
+            for (Sugerencia s : conversion.elegidas()) {
+                if (s.sedeId() != sedeElegida) {
+                    throw new ErrorDeValidacion("ubicacionId", "La ubicación es de otra sede: elige notas de una sola sede.");
+                }
+            }
+        }
         int ubicadas = 0;
         for (Sugerencia s : conversion.elegidas()) {
             String nombre = s.nombre() == null ? "" : s.nombre().trim().replaceAll("\\s+", " ");
             if (nombre.isEmpty() || nombre.length() > 150) {
                 continue;
             }
-            Long ubicacion = bd.queryForList("SELECT id FROM ubicaciones WHERE sede_id = ? AND lower(nombre) = lower(?) AND deleted_at IS NULL",
+            Long ubicacion = sedeElegida != null ? conversion.ubicacionId() : bd.queryForList("SELECT id FROM ubicaciones WHERE sede_id = ? AND lower(nombre) = lower(?) AND deleted_at IS NULL",
                     Long.class, s.sedeId(), nombre).stream().findFirst().orElse(null);
             if (ubicacion == null) {
                 ubicacion = bd.queryForObject("""

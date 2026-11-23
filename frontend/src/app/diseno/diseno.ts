@@ -65,6 +65,7 @@ import { ColaSinConexion } from '../nucleo/cola-sin-conexion';
 import { InactividadService } from '../nucleo/inactividad';
 import { NotificacionesPush } from '../nucleo/notificaciones-push';
 import { SesionService } from '../nucleo/sesion.service';
+import { CONFIGURACION } from '../nucleo/configuracion';
 import { TiempoRealService, agrupar } from '../nucleo/tiempo-real.service';
 import { NovedadesService } from '../novedades/novedades';
 import { BuscadorGlobal } from './buscador-global';
@@ -379,6 +380,14 @@ export class Diseno {
 
   /** Iniciales del usuario para el avatar del pie del menú */
   protected readonly iniciales = computed(() => iniciales(this.sesion.usuario()?.nombre));
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  /** Su foto de Microsoft; si no tiene (o falla) quedan las iniciales */
+  protected readonly miFotoFallida = signal<string | null>(null);
+  protected readonly miFoto = computed(() => {
+    const id = this.sesion.usuario()?.id;
+    const url = id ? `${this.apiUrl}/api/usuarios/${id}/foto` : null;
+    return url && url !== this.miFotoFallida() ? url : null;
+  });
 
   /** Ruta del ítem del menú que corresponde a la pantalla actual (la más larga que la contiene) y su grupo */
   private readonly ubicacion = computed<{ grupo: string; padre?: string; item: ItemMenu } | null>(() => {

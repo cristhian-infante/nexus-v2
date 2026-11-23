@@ -64,6 +64,10 @@ class IconoHerramientaRemotaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.iconosHerramientas.Rustdesk").doesNotExist());
         mvc.perform(get("/api/inventario/equipos/opciones").header("Authorization", usuarioCon("inventario.equipos.ver")))
                 .andExpect(jsonPath("$.iconosHerramientas.Anydesk").value(startsWith(API + anydesk + "/icono?v=")));
+        // La ficha del equipo muestra el ícono junto a cada acceso remoto
+        mvc.perform(get("/api/inventario/equipos/herramientas-remotas").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(jsonPath("$.nombres.Anydesk").exists())
+                .andExpect(jsonPath("$.iconos.Anydesk").value(startsWith(API + anydesk + "/icono?v=")));
 
         // Al reemplazarlo cambia la ruta (y con ella la dirección: el navegador no muestra el viejo)
         String ruta = bd.queryForObject("SELECT ruta_icono FROM herramientas_remotas WHERE id = ?", String.class, anydesk);

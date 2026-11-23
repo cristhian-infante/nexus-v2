@@ -109,8 +109,9 @@
       <!-- Datos clave -->
       <dl class="grid grid-cols-2 border-t bg-muted/30 text-sm md:grid-cols-4">
         <div class="border-r border-b p-4 md:border-b-0">
-          <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideHash" size="12" />N° de serie</dt>
+          <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideHash" size="12" />{{ e.categoriaActivo === 'MOVIL' ? (e.imei2 ? 'IMEI 1 / IMEI 2' : 'IMEI') : 'N° de serie' }}</dt>
           <dd class="mt-1 truncate font-mono font-medium">{{ e.numeroSerie ?? '—' }}</dd>
+          @if (e.imei2) { <dd class="truncate font-mono font-medium">{{ e.imei2 }}</dd> }
         </div>
         <div class="border-b p-4 md:border-r md:border-b-0">
           <dt class="flex items-center gap-1.5 text-xs text-muted-foreground"><ng-icon name="lucideUserRound" size="12" />Asignado a</dt>
@@ -226,8 +227,35 @@
               <h2 class="mb-4 flex items-center gap-2 font-semibold"><ng-icon name="lucideScreenShare" class="text-muted-foreground" />Acceso remoto</h2>
               @for (acceso of e.accesosRemotos; track acceso.herramienta) {
                 <div class="flex items-center justify-between gap-2 border-b py-2 text-sm last:border-0">
-                  <span class="text-muted-foreground">{{ herramienta(acceso.herramienta) }}</span>
-                  <span class="font-mono font-medium select-all">{{ acceso.codigo }}</span>
+                  <span class="flex min-w-0 items-center gap-2 text-muted-foreground">
+                    @if (iconoHerramienta(acceso.herramienta); as icono) {
+                      <img [src]="icono" alt="" class="size-5 shrink-0 object-contain" />
+                    } @else {
+                      <ng-icon name="lucideScreenShare" size="16" class="shrink-0" />
+                    }
+                    {{ herramienta(acceso.herramienta) }}
+                  </span>
+                  <span class="flex shrink-0 items-center gap-1">
+                    @if (enlaceRemoto(acceso.herramienta, acceso.codigo); as enlace) {
+                      <a
+                        [href]="enlace"
+                        class="font-mono font-medium text-primary hover:underline"
+                        [title]="'Abrir ' + herramienta(acceso.herramienta) + ' y conectarse a este equipo'"
+                        >{{ acceso.codigo }}</a
+                      >
+                    } @else {
+                      <span class="font-mono font-medium select-all">{{ acceso.codigo }}</span>
+                    }
+                    <button
+                      type="button"
+                      class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                      title="Copiar código"
+                      aria-label="Copiar código"
+                      (click)="copiarCodigo(acceso.codigo)"
+                    >
+                      <ng-icon name="lucideCopy" size="14" />
+                    </button>
+                  </span>
                 </div>
               } @empty {
                 <p class="text-sm text-muted-foreground">Sin herramientas registradas.</p>

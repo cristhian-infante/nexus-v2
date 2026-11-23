@@ -49,6 +49,8 @@ export class EquipoFormulario implements OnInit {
   readonly tipoActivoId = signal<number | null>(null);
   readonly modeloId = signal<number | null>(null);
   readonly numeroSerie = signal('');
+  /** El segundo IMEI de un celular de doble SIM (el primero va en numeroSerie) */
+  readonly imei2 = signal('');
   readonly color = signal('');
   readonly notasCondicion = signal('');
   readonly ip = signal('');
@@ -241,6 +243,7 @@ export class EquipoFormulario implements OnInit {
       tipoActivoId: this.tipoActivoId(),
       modeloId: this.modeloId(),
       numeroSerie: this.numeroSerie(),
+      imei2: this.categoria() === 'MOVIL' ? this.imei2() : '',
       color: this.color(),
       notasCondicion: this.notasCondicion(),
       ip: this.ip(),
@@ -287,6 +290,7 @@ export class EquipoFormulario implements OnInit {
     this.tipoActivoId.set(e.tipoActivo?.id ?? null);
     this.modeloId.set(e.modelo?.id ?? null);
     this.numeroSerie.set(e.numeroSerie ?? '');
+    this.imei2.set(e.imei2 ?? '');
     this.color.set(e.color ?? '');
     this.notasCondicion.set(e.notasCondicion ?? '');
     this.ip.set(e.ip ?? '');

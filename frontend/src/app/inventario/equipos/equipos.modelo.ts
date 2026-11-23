@@ -79,7 +79,11 @@ export interface DetalleEquipo {
   alquilado: boolean;
   /** Tiene un caso de garantía abierto (está con el proveedor): no se abre otro */
   enGarantia: boolean;
+  /** COMPUTO, MOVIL…: en un celular el número de serie es su IMEI */
+  categoriaActivo: CategoriaActivo | null;
   numeroSerie: string | null;
+  /** El segundo IMEI de un celular de doble SIM */
+  imei2: string | null;
   color: string | null;
   ip: string | null;
   macWifi: string | null;

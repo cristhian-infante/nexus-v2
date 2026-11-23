@@ -383,14 +383,39 @@
       @if (d.ingresosSinEquipo.length > 0) {
         <ul class="divide-y">
           @for (i of d.ingresosSinEquipo; track i.personaId) {
-            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-              <span class="min-w-0 truncate">
-                <span class="font-medium">{{ i.nombre }}</span>
-                <span class="text-xs text-muted-foreground">{{ i.cargo ? ' · ' + i.cargo : '' }}{{ i.desde ? ' · desde ' + (i.desde | date: 'dd/MM/yyyy') : '' }}</span>
-              </span>
-              <a [routerLink]="['/inventario/personas', i.personaId]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
-                Ver y asignar <ng-icon name="lucideChevronRight" size="14" />
-              </a>
+            <li class="px-4 py-2.5 text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <span class="min-w-0 truncate">
+                  <span class="font-medium">{{ i.nombre }}</span>
+                  <span class="text-xs text-muted-foreground">{{ i.cargo ? ' · ' + i.cargo : '' }}{{ i.desde ? ' · desde ' + (i.desde | date: 'dd/MM/yyyy') : '' }}</span>
+                </span>
+                <span class="flex shrink-0 items-center gap-4">
+                  @if (marcandoSinEquipo() !== i.personaId) {
+                    <button type="button" class="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline" (click)="empezarSinEquipo(i.personaId)">
+                      No necesita equipo
+                    </button>
+                  }
+                  <a [routerLink]="['/inventario/personas', i.personaId]" class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                    Ver y asignar <ng-icon name="lucideChevronRight" size="14" />
+                  </a>
+                </span>
+              </div>
+              @if (marcandoSinEquipo() === i.personaId) {
+                <form class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center" (submit)="$event.preventDefault(); guardarSinEquipo(i.personaId)">
+                  <input
+                    hlmInput
+                    class="h-8 flex-1 text-sm"
+                    maxlength="200"
+                    placeholder="¿Por qué no necesita equipo? Por ejemplo: operario de planta"
+                    [value]="motivoSinEquipo()"
+                    (input)="motivoSinEquipo.set($any($event.target).value)"
+                  />
+                  <span class="flex gap-2">
+                    <button hlmBtn size="sm" type="submit" [disabled]="guardandoSinEquipo() || !motivoSinEquipo().trim()">Guardar</button>
+                    <button hlmBtn size="sm" variant="ghost" type="button" (click)="marcandoSinEquipo.set(null)">Cancelar</button>
+                  </span>
+                </form>
+              }
             </li>
           }
         </ul>
@@ -399,6 +424,28 @@
         }
       } @else {
         <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+      @if (d.totalNoRequierenEquipo > 0) {
+        <div class="border-t px-4 py-2">
+          <button type="button" class="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline" (click)="alternarNoRequierenEquipo()">
+            {{ noRequierenEquipo() ? 'Ocultar' : 'Ver' }} {{ d.totalNoRequierenEquipo === 1 ? 'la persona marcada' : 'las ' + d.totalNoRequierenEquipo + ' personas marcadas' }} como que no necesita equipo
+          </button>
+        </div>
+        @if (noRequierenEquipo(); as marcados) {
+          <ul class="divide-y border-t bg-muted/30">
+            @for (m of marcados; track m.personaId) {
+              <li class="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                <span class="min-w-0 truncate">
+                  <a class="font-medium hover:text-primary hover:underline" [routerLink]="['/inventario/personas', m.personaId]">{{ m.nombre }}</a>
+                  <span class="text-xs text-muted-foreground">
+                    · {{ m.motivo }} · {{ m.marcadoPor ?? 'TI' }}, {{ m.marcadoEn | date: 'dd/MM/yyyy' }}
+                  </span>
+                </span>
+                <button type="button" class="shrink-0 text-xs font-medium text-primary hover:underline" (click)="quitarSinEquipo(m)">Quitar</button>
+              </li>
+            }
+          </ul>
+        }
       }
     </section>
 
@@ -508,9 +555,15 @@
             }
           </ul>
           <div class="flex flex-col gap-2 border-t bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-xs text-muted-foreground">Las notas no se borran. Si la nota no es un lugar ("pantalla rota"), no la marques.</p>
-            <button hlmBtn size="sm" type="button" class="shrink-0" [disabled]="ubicando() || elegidasUbicacion().size === 0" (click)="ubicarDesdeNotas()">
-              <ng-icon name="lucideMapPin" size="16" />{{ ubicando() ? 'Ubicando...' : 'Crear ubicaciones (' + elegidasUbicacion().size + ')' }}
+            <p class="text-xs text-muted-foreground">
+              @if (elegidasUbicacion().size > 0 && !sedeElegida()) {
+                <span class="text-amber-600 dark:text-amber-400">Marca notas de una sola sede: la ubicación es de una sede.</span>
+              } @else {
+                Marca las notas de una sede y elige en qué lugar están sus equipos. Las notas no se borran.
+              }
+            </p>
+            <button hlmBtn size="sm" type="button" class="shrink-0" [disabled]="!sedeElegida()" (click)="abrirUbicar()">
+              <ng-icon name="lucideMapPin" size="16" />Ubicar equipos ({{ equiposElegidos() }})
             </button>
           </div>
         } @else if (s.fijosSinUbicacion > 0) {
@@ -555,6 +608,67 @@
     </span>
   </div>
 </ng-template>
+
+<!-- Ubicar los equipos de las notas marcadas: una ubicación de la sede, o una nueva -->
+<hlm-dialog [state]="ubicacionesDeSede() ? 'open' : 'closed'" (closed)="ubicacionesDeSede.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    @if (ubicacionesDeSede(); as ubicaciones) {
+      <div class="space-y-4">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>¿Dónde están?</h3>
+          <p hlmDialogDescription>
+            {{ equiposElegidos() === 1 ? 'El equipo' : 'Los ' + equiposElegidos() + ' equipos' }} de {{ sedeElegida()?.nombre }} con
+            {{ notasElegidas().length === 1 ? 'la nota «' + notasElegidas()[0].nombre + '»' : 'las ' + notasElegidas().length + ' notas marcadas' }}.
+          </p>
+        </hlm-dialog-header>
+
+        @if (ubicaciones.length > 0) {
+          <ul class="max-h-64 divide-y overflow-y-auto rounded-md border">
+            @for (u of ubicaciones; track u.id) {
+              <li>
+                <label class="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/40">
+                  <input type="radio" name="ubicacion" class="size-4 accent-primary" [checked]="ubicacionElegida() === u.id" (change)="ubicacionElegida.set(u.id)" />
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ u.nombre }}</span>
+                  <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ u.equipos }} {{ u.equipos === 1 ? 'equipo' : 'equipos' }}</span>
+                </label>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="rounded-md border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">{{ sedeElegida()?.nombre }} aún no tiene ubicaciones: crea la primera.</p>
+        }
+
+        <form class="space-y-1.5" (submit)="$event.preventDefault(); crearUbicacion()">
+          <label hlmLabel for="nueva-ubicacion">Nueva ubicación en {{ sedeElegida()?.nombre }}</label>
+          <div class="flex gap-2">
+            <input
+              hlmInput
+              id="nueva-ubicacion"
+              class="flex-1"
+              maxlength="150"
+              placeholder="Ej.: Oficina de Administración"
+              [value]="nuevaUbicacion()"
+              (input)="nuevaUbicacion.set($any($event.target).value)"
+            />
+            <button hlmBtn type="submit" variant="outline" [disabled]="creandoUbicacion() || !nuevaUbicacion().trim()">
+              {{ creandoUbicacion() ? 'Creando...' : 'Crear' }}
+            </button>
+          </div>
+          @if (errorUbicacion()) {
+            <p class="text-sm text-destructive">{{ errorUbicacion() }}</p>
+          }
+        </form>
+
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="ubicando()" (click)="ubicacionesDeSede.set(null)">Cancelar</button>
+          <button hlmBtn type="button" [disabled]="ubicando() || ubicacionElegida() === null" (click)="ubicarDesdeNotas()">
+            {{ ubicando() ? 'Ubicando...' : 'Ubicar aquí' }}
+          </button>
+        </hlm-dialog-footer>
+      </div>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
 
 <!-- Tipo de asignación y precio de reposición (generar y subir) -->
 <ng-template #tipoYPrecio>

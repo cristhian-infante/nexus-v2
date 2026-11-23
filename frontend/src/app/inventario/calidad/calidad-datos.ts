@@ -49,6 +49,13 @@ interface SugerenciaUbicacion {
   equipos: number;
 }
 
+/** Una ubicación de la sede, con cuántos equipos tiene */
+interface UbicacionDeSede {
+  id: number;
+  nombre: string;
+  equipos: number;
+}
+
 interface SugerenciasUbicacion {
   sugerencias: SugerenciaUbicacion[];
   fijosSinUbicacion: number;
@@ -99,7 +106,21 @@ interface ResumenCalidad {
   /** Quienes entraron hace poco y aún no tienen equipo (hasta 30) */
   ingresosSinEquipo: { personaId: number; nombre: string; cargo: string | null; desde: string | null }[];
   totalIngresosSinEquipo: number;
+  /** Cuántos marcó TI como que no llevan equipo (operarios…) */
+  totalNoRequierenEquipo: number;
 }
+
+/** Alguien marcado como que no lleva equipo */
+interface NoRequiereEquipo {
+  personaId: number;
+  nombre: string;
+  cargo: string | null;
+  motivo: string;
+  marcadoEn: string;
+  marcadoPor: string | null;
+}
+
+const API_SIN_EQUIPO = '/api/inventario/calidad-datos/no-requieren-equipo';
 
 /** Una persona de un par evidente */
 interface PersonaDelPar {
@@ -258,15 +279,75 @@ export class CalidadDatos implements OnInit {
     });
   }
 
+  /** Las notas marcadas */
+  readonly notasElegidas = computed(() =>
+    (this.sugerencias()?.sugerencias ?? []).filter((s) => this.elegidasUbicacion().has(this.claveSugerencia(s))),
+  );
+  /** La sede de las notas marcadas (null si no hay o son de varias: la ubicación es de una sola sede) */
+  readonly sedeElegida = computed(() => {
+    const sedes = new Set(this.notasElegidas().map((s) => s.sedeId));
+    const nota = this.notasElegidas()[0];
+    return sedes.size === 1 ? { id: nota.sedeId, nombre: nota.sede } : null;
+  });
+  readonly equiposElegidos = computed(() => this.notasElegidas().reduce((total, s) => total + s.equipos, 0));
+
+  /** El modal: las ubicaciones de la sede (null mientras está cerrado) */
+  readonly ubicacionesDeSede = signal<UbicacionDeSede[] | null>(null);
+  readonly ubicacionElegida = signal<number | null>(null);
+  readonly nuevaUbicacion = signal('');
+  readonly errorUbicacion = signal<string | null>(null);
+  readonly creandoUbicacion = signal(false);
+
+  async abrirUbicar(): Promise<void> {
+    const sede = this.sedeElegida();
+    if (!sede) {
+      return;
+    }
+    this.ubicacionElegida.set(null);
+    this.nuevaUbicacion.set('');
+    this.errorUbicacion.set(null);
+    try {
+      this.ubicacionesDeSede.set(await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Crea la ubicación en la sede y la deja elegida */
+  async crearUbicacion(): Promise<void> {
+    const sede = this.sedeElegida();
+    const nombre = this.nuevaUbicacion().trim();
+    if (!sede || !nombre) {
+      return;
+    }
+    this.creandoUbicacion.set(true);
+    this.errorUbicacion.set(null);
+    try {
+      const { id } = await this.http.post<{ id: number }>('/api/inventario/ubicaciones', { sedeId: sede.id, nombre });
+      this.ubicacionesDeSede.set(await this.http.get<UbicacionDeSede[]>(`/api/inventario/ubicaciones?sedeId=${sede.id}`));
+      this.ubicacionElegida.set(id);
+      this.nuevaUbicacion.set('');
+    } catch (error) {
+      this.errorUbicacion.set(ErrorApi.desde(error).message);
+    } finally {
+      this.creandoUbicacion.set(false);
+    }
+  }
+
   async ubicarDesdeNotas(): Promise<void> {
-    const elegidas = (this.sugerencias()?.sugerencias ?? []).filter((s) => this.elegidasUbicacion().has(this.claveSugerencia(s)));
-    if (elegidas.length === 0) {
+    const elegidas = this.notasElegidas();
+    const ubicacionId = this.ubicacionElegida();
+    if (elegidas.length === 0 || ubicacionId === null) {
       return;
     }
     this.ubicando.set(true);
     try {
-      const { mensaje } = await this.http.post<{ ubicados: number; mensaje: string }>('/api/inventario/ubicaciones/desde-notas', { elegidas });
+      const { mensaje } = await this.http.post<{ ubicados: number; mensaje: string }>('/api/inventario/ubicaciones/desde-notas', {
+        elegidas,
+        ubicacionId,
+      });
       avisos.exito(mensaje);
+      this.ubicacionesDeSede.set(null);
       await this.cargarSugerencias();
     } catch (error) {
       avisos.error(error);
@@ -368,6 +449,64 @@ export class CalidadDatos implements OnInit {
       ids.forEach((id) => (marcar ? nuevo.add(id) : nuevo.delete(id)));
       return nuevo;
     });
+  }
+
+  // ── Ingresos que no necesitan equipo (operarios…)
+
+  /** La fila donde se escribe el motivo */
+  readonly marcandoSinEquipo = signal<number | null>(null);
+  readonly motivoSinEquipo = signal('');
+  readonly guardandoSinEquipo = signal(false);
+  /** null mientras no se abre la lista */
+  readonly noRequierenEquipo = signal<NoRequiereEquipo[] | null>(null);
+
+  empezarSinEquipo(personaId: number): void {
+    this.motivoSinEquipo.set('');
+    this.marcandoSinEquipo.set(personaId);
+  }
+
+  async guardarSinEquipo(personaId: number): Promise<void> {
+    this.guardandoSinEquipo.set(true);
+    try {
+      await this.http.put(`${API_SIN_EQUIPO}/${personaId}`, { motivo: this.motivoSinEquipo() });
+      this.marcandoSinEquipo.set(null);
+      await this.recargarSinEquipo();
+      avisos.exito('Listo: ya no sale como ingreso sin equipo.');
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.guardandoSinEquipo.set(false);
+    }
+  }
+
+  async quitarSinEquipo(persona: NoRequiereEquipo): Promise<void> {
+    try {
+      await this.http.delete(`${API_SIN_EQUIPO}/${persona.personaId}`);
+      await this.recargarSinEquipo();
+      avisos.exito(`${persona.nombre} vuelve a contarse como que necesita equipo.`);
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  async alternarNoRequierenEquipo(): Promise<void> {
+    if (this.noRequierenEquipo()) {
+      this.noRequierenEquipo.set(null);
+      return;
+    }
+    try {
+      this.noRequierenEquipo.set(await this.http.get<NoRequiereEquipo[]>(API_SIN_EQUIPO));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Vuelve a leer el resumen (y la lista de marcados, si está abierta) */
+  private async recargarSinEquipo(): Promise<void> {
+    this.datos.set(await this.http.get<ResumenCalidad>('/api/inventario/calidad-datos'));
+    if (this.noRequierenEquipo()) {
+      this.noRequierenEquipo.set(await this.http.get<NoRequiereEquipo[]>(API_SIN_EQUIPO));
+    }
   }
 
   // ── Diálogos

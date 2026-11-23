@@ -294,11 +294,23 @@ public class EquipoService {
             errores.putIfAbsent("modeloId", "El modelo elegido no es del tipo " + tipo.getNombre() + ".");
         }
 
+        // Un celular o tablet se identifica por su IMEI (el primero va en el número de serie); los de doble SIM tienen dos
+        boolean movil = tipo != null && "MOVIL".equals(tipo.getCategoria());
         String serie = texto(datos.numeroSerie());
         if (serie == null && alCrear) {
-            errores.put("numeroSerie", "El campo número de serie es obligatorio.");
+            errores.put("numeroSerie", movil ? "El campo IMEI es obligatorio." : "El campo número de serie es obligatorio.");
         } else if (serie != null && equipos.serieEnUso(serie, equipoId)) {
-            errores.put("numeroSerie", "El valor del campo número de serie ya está en uso.");
+            errores.put("numeroSerie", movil ? "Ese IMEI ya está registrado en otro equipo." : "El valor del campo número de serie ya está en uso.");
+        }
+        String imei2 = movil ? texto(datos.imei2()) : null;
+        if (imei2 != null) {
+            if (!imei2.matches("[0-9]{15}")) {
+                errores.put("imei2", "El IMEI 2 tiene 15 dígitos.");
+            } else if (imei2.equals(serie)) {
+                errores.put("imei2", "El IMEI 2 no puede ser igual al IMEI 1.");
+            } else if (equipos.serieEnUso(imei2, equipoId)) {
+                errores.put("imei2", "Ese IMEI ya está registrado en otro equipo.");
+            }
         }
 
         obligatorio(datos.color(), "color", "color", alCrear, errores);
@@ -406,6 +418,8 @@ public class EquipoService {
         equipo.setEmpresa(referencias.empresa());
         equipo.setSede(referencias.sede());
         equipo.setNumeroSerie(texto(datos.numeroSerie()));
+        // Solo un celular o tablet tiene un segundo IMEI
+        equipo.setImei2(referencias.tipo() != null && "MOVIL".equals(referencias.tipo().getCategoria()) ? texto(datos.imei2()) : null);
         equipo.setColor(texto(datos.color()));
         equipo.setIp(texto(datos.ip()));
         equipo.setMacWifi(Mac.formatear(datos.macWifi()));
@@ -479,7 +493,8 @@ public class EquipoService {
                 e.getAccesosRemotos() == null ? List.of() : e.getAccesosRemotos(), sistemaOperativo, aplicaciones, especificaciones, vigente,
                 consultas.historialDeEstados(e.getId()), asignaciones,
                 mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn(),
-                e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding(), consultas.enGarantia(e.getId()));
+                e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding(), consultas.enGarantia(e.getId()),
+                e.getTipoActivo() == null ? null : e.getTipoActivo().getCategoria(), e.getImei2());
     }
 
     /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */

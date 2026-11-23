@@ -72,7 +72,12 @@
     <div hlmSidebarFooter class="border-t border-sidebar-border p-3">
       <div class="flex items-center gap-3">
         <a routerLink="/settings/profile" class="group flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring" title="Mi perfil">
-          <span class="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold text-sidebar-accent-foreground ring-1 ring-sidebar-border">{{ iniciales() }}</span>
+          <span class="relative grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold text-sidebar-accent-foreground ring-1 ring-sidebar-border">
+            {{ iniciales() }}
+            @if (miFoto(); as url) {
+              <img [src]="url" alt="" class="absolute inset-0 size-full rounded-full object-cover" (error)="miFotoFallida.set(url)" />
+            }
+          </span>
           <span class="min-w-0 leading-tight">
             <span class="block truncate text-sm font-medium">{{ sesion.usuario()?.nombre }}</span>
             <span class="block truncate text-xs text-sidebar-foreground/60">{{ sesion.usuario()?.correo }}</span>
@@ -146,8 +151,11 @@
             <ng-icon name="lucideChevronLeft" size="24" />
           </a>
         } @else {
-          <a routerLink="/settings/profile" class="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground md:hidden" aria-label="Mi perfil">
+          <a routerLink="/settings/profile" class="relative grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground md:hidden" aria-label="Mi perfil">
             {{ iniciales() }}
+            @if (miFoto(); as url) {
+              <img [src]="url" alt="" class="absolute inset-0 size-full rounded-full object-cover" (error)="miFotoFallida.set(url)" />
+            }
           </a>
         }
         <!-- Como en iOS: la pantalla muestra su título grande y aquí aparece al bajar -->

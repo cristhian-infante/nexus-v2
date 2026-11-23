@@ -109,7 +109,11 @@ public class CalidadDatos {
                           List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas,
                           List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona,
                           List<CesadoConEquipos> cesadosConEquipos, long totalCesadosConEquipos,
-                          List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo) {
+                          List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo) {
+    }
+
+    /** Alguien que TI marcó como que no lleva equipo (un operario): ya no sale en "Ingresos sin equipo" */
+    public record NoRequiereEquipo(long personaId, String nombre, String cargo, String motivo, LocalDateTime marcadoEn, String marcadoPor) {
     }
 
     public Resumen resumen() {
@@ -118,7 +122,8 @@ public class CalidadDatos {
                 sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(),
                 bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
                 asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
-                cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO));
+                cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
+                contar("p.id", NO_REQUIEREN_EQUIPO));
     }
 
     /** Modelos sin foto que tienen al menos un equipo en el inventario */
@@ -194,6 +199,7 @@ public class CalidadDatos {
             LEFT JOIN cargos c ON c.id = p.cargo_id
            WHERE p.deleted_at IS NULL AND p.estado
              AND COALESCE(p.fecha_ingreso, u.created_at::date) >= CURRENT_DATE - %d
+             AND p.no_requiere_equipo_en IS NULL
              AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
             """.formatted(DIAS_INGRESO);
 
@@ -202,6 +208,32 @@ public class CalidadDatos {
                         + CESADOS_CON_EQUIPOS + " GROUP BY p.id ORDER BY equipos DESC, nombre LIMIT " + LISTADOS,
                 (r, n) -> new CesadoConEquipos(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("numero_documento"),
                         r.getLong("equipos")));
+    }
+
+    private static final String NO_REQUIEREN_EQUIPO = "FROM personas p WHERE p.deleted_at IS NULL AND p.no_requiere_equipo_en IS NOT NULL";
+
+    public List<NoRequiereEquipo> noRequierenEquipo() {
+        return bd.query("""
+                SELECT p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, c.nombre AS cargo, p.no_requiere_equipo_motivo AS motivo,
+                       p.no_requiere_equipo_en AS en, u.name AS por
+                  FROM personas p
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                  LEFT JOIN users u ON u.id = p.no_requiere_equipo_por
+                 WHERE p.deleted_at IS NULL AND p.no_requiere_equipo_en IS NOT NULL
+                 ORDER BY p.no_requiere_equipo_en DESC
+                """, new MapSqlParameterSource(),
+                (r, n) -> new NoRequiereEquipo(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("cargo"),
+                        r.getString("motivo"), r.getTimestamp("en").toLocalDateTime(), r.getString("por")));
+    }
+
+    /** TI marca que la persona no lleva equipo (o lo quita, con motivo null): sale o vuelve a "Ingresos sin equipo" */
+    public boolean marcarNoRequiereEquipo(long personaId, String motivo, Long usuarioId) {
+        var p = new MapSqlParameterSource("id", personaId).addValue("motivo", motivo).addValue("usuario", usuarioId);
+        String cambio = motivo == null
+                ? "no_requiere_equipo_motivo = NULL, no_requiere_equipo_en = NULL, no_requiere_equipo_por = NULL"
+                : "no_requiere_equipo_motivo = :motivo, no_requiere_equipo_en = now(), no_requiere_equipo_por = :usuario";
+
+        return bd.update("UPDATE personas SET " + cambio + " WHERE id = :id AND deleted_at IS NULL", p) > 0;
     }
 
     public List<IngresoSinEquipo> ingresosSinEquipo() {

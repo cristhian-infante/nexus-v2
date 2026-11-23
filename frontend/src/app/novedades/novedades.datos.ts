@@ -36,6 +36,8 @@ import {
   lucideFileX,
   lucideMerge,
   lucideMail,
+  lucideScreenShare,
+  lucideUserRound,
 } from '@ng-icons/lucide';
 
 /**
@@ -114,6 +116,8 @@ export const ICONOS_NOVEDADES = {
   lucideFileX,
   lucideMerge,
   lucideMail,
+  lucideScreenShare,
+  lucideUserRound,
 };
 
 export const VERSIONES: VersionNovedades[] = [
@@ -124,6 +128,25 @@ export const VERSIONES: VersionNovedades[] = [
     resumen:
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
+      {
+        texto: 'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
+        icono: 'lucideUserRound',
+        desde: '3.0.9',
+      },
+      {
+        texto: 'Acceso remoto en un clic: en la ficha del equipo, el código de AnyDesk o RustDesk abre el programa y se conecta; al lado, Copiar.',
+        icono: 'lucideScreenShare',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+        desde: '3.0.9',
+      },
+      {
+        texto: 'Celulares con IMEI: al registrar un celular o tablet se pide su IMEI en vez del número de serie, y un IMEI 2 si es de doble SIM.',
+        icono: 'lucideSmartphone',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/nuevo',
+        desde: '3.0.9',
+      },
       {
         texto: 'Tu firma de correo, en tu dashboard: con el diseño de tu empresa, tu cargo y la dirección de tu sede al día. La descargas y la pones en Outlook.',
         icono: 'lucideMail',
@@ -189,6 +212,27 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        texto: 'Ingresos sin equipo: marca a quien no lleva equipo (un operario) con su motivo y deja de salir; las marcadas se ven y se quitan abajo.',
+        icono: 'lucideCircleCheck',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+        desde: '3.0.9',
+      },
+      {
+        texto: 'Equipos fijos sin ubicación: marca sus notas, pulsa Ubicar equipos y elige una ubicación de la sede o créala ahí mismo.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+        desde: '3.0.9',
+      },
+      {
+        texto: 'Los íconos de AnyDesk y RustDesk salen junto a su código en la ficha del equipo.',
+        icono: 'lucideScreenShare',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+        desde: '3.0.9',
+      },
       {
         texto: 'Las Configuraciones de la ficha del equipo son las mismas del checklist del acta de entrega y toman lo marcado en su última acta.',
         icono: 'lucideCircleCheck',

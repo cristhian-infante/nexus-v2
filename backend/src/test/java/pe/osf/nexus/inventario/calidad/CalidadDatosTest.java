@@ -1,8 +1,10 @@
 package pe.osf.nexus.inventario.calidad;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -203,5 +205,23 @@ class CalidadDatosTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.cesadosConEquipos[0].equipos").value(1))
                 .andExpect(jsonPath("$.totalIngresosSinEquipo").value(1))
                 .andExpect(jsonPath("$.ingresosSinEquipo[0].personaId").value(ana));
+
+        // Ana es operaria: no lleva equipo. Sin motivo no se marca; con motivo sale de la lista
+        String marca = "/api/inventario/calidad-datos/no-requieren-equipo/" + ana;
+        mvc.perform(put(marca).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\" \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo").exists());
+        mvc.perform(put(marca).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Operaria de planta\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalIngresosSinEquipo").value(0))
+                .andExpect(jsonPath("$.totalNoRequierenEquipo").value(1));
+        mvc.perform(get("/api/inventario/calidad-datos/no-requieren-equipo").header("Authorization", ti))
+                .andExpect(jsonPath("$[0].nombre").value("Ruiz, Ana"))
+                .andExpect(jsonPath("$[0].motivo").value("Operaria de planta"));
+
+        // Quitar la marca la devuelve a la lista
+        mvc.perform(delete(marca).header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti)).andExpect(jsonPath("$.totalIngresosSinEquipo").value(1));
     }
 }

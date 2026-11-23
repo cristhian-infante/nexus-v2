@@ -67,6 +67,10 @@ public class Equipo extends EntidadConPapelera {
     @Column(name = "numero_serie")
     private String numeroSerie;
 
+    /** El segundo IMEI de un celular de doble SIM (el primero va en numeroSerie) */
+    @Column(name = "imei_2")
+    private String imei2;
+
     private String color;
 
     private String ip;

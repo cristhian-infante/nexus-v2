@@ -108,10 +108,18 @@
       </div>
 
       <div class="space-y-1.5">
-        <label hlmLabel for="serie">N° de serie @if (!editando()) { <span class="text-destructive">*</span> }</label>
-        <input hlmInput id="serie" name="serie" class="w-full font-mono" [(ngModel)]="numeroSerie" />
+        <label hlmLabel for="serie">{{ categoria() === 'MOVIL' ? 'IMEI 1' : 'N° de serie' }} @if (!editando()) { <span class="text-destructive">*</span> }</label>
+        <input hlmInput id="serie" name="serie" class="w-full font-mono" [(ngModel)]="numeroSerie" [attr.inputmode]="categoria() === 'MOVIL' ? 'numeric' : null" />
         @if (error('numeroSerie')) { <p class="text-sm text-destructive">{{ error('numeroSerie') }}</p> }
       </div>
+
+      @if (categoria() === 'MOVIL') {
+        <div class="space-y-1.5">
+          <label hlmLabel for="imei2">IMEI 2 <span class="text-xs font-normal text-muted-foreground">(si es doble SIM)</span></label>
+          <input hlmInput id="imei2" name="imei2" class="w-full font-mono" maxlength="15" inputmode="numeric" [(ngModel)]="imei2" />
+          @if (error('imei2')) { <p class="text-sm text-destructive">{{ error('imei2') }}</p> }
+        </div>
+      }
 
       <div class="space-y-1.5">
         <label hlmLabel for="color">Color @if (!editando()) { <span class="text-destructive">*</span> }</label>
