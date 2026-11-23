@@ -219,7 +219,7 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        texto: 'Calidad de datos sin salir de la página: corrige la serie repetida y agrega los accesos remotos (uno o varios programas) en un modal; en Fijos sin ubicación ves qué equipo es cada nota.',
+        texto: 'Calidad de datos más corta y sin salir de la página: las tarjetas de arriba muestran un tema a la vez; corriges la serie repetida y agregas los accesos remotos (uno o varios programas) en un modal, y en Fijos sin ubicación ves qué equipo es cada nota. Ingresos sin equipo usa la fecha de ingreso de RR.HH.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',

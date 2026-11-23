@@ -225,6 +225,10 @@ class CalidadDatosTest extends PruebaIntegracion {
         // Ana entró ayer y no tiene equipo (su usuario es el de la prueba)
         long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, fecha_ingreso) VALUES ('Ana', 'Ruiz', CURRENT_DATE - 1) RETURNING id", Long.class);
         bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", ana);
+        // Beto tiene cuenta nueva pero RR.HH. no registró su ingreso: no cuenta (la fecha es la de RR.HH.)
+        usuarioCon();
+        long beto = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Beto', 'Paz') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", beto);
 
         mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
                 .andExpect(jsonPath("$.totalCesadosConEquipos").value(1))

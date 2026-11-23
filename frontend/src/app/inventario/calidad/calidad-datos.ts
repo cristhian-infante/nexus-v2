@@ -218,8 +218,6 @@ export class CalidadDatos implements OnInit {
   readonly puedeUnirPersonas = computed(() => this.sesion.puede('organizacion.personas.eliminar'));
   /** Ubicar equipos fijos (impresoras, PCs…) a partir de lo que dicen sus notas */
   readonly puedeUbicarEquipos = computed(() => this.sesion.puede('inventario.equipos.editar'));
-  /** El modelo cuya foto se está subiendo */
-  readonly subiendoFoto = signal<number | null>(null);
 
   readonly datos = signal<ResumenCalidad | null>(null);
   readonly sinActa = new ListadoServidor<SinActaFirmada>((busqueda, pagina, orden) =>
@@ -242,7 +240,6 @@ export class CalidadDatos implements OnInit {
       { id: 'licencias', titulo: 'Licencias excedidas', total: datos.licencias.length },
       { id: 'actas', titulo: 'Sin acta firmada', total: datos.totalSinActa },
       { id: 'software', titulo: 'Software duplicado', total: datos.software.length },
-      { id: 'fotos', titulo: 'Modelos sin foto', total: datos.totalModelosSinFoto },
       { id: 'remoto', titulo: 'Sin acceso remoto', total: datos.totalSinAccesoRemoto },
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
@@ -805,36 +802,13 @@ export class CalidadDatos implements OnInit {
     }
   }
 
-  /** Sube la foto de un modelo y lo quita de la lista: desde ya la ven todos sus equipos */
-  async subirFoto(modeloId: number, entrada: HTMLInputElement): Promise<void> {
-    const archivo = entrada.files?.[0];
-    entrada.value = '';
-    if (!archivo) {
-      return;
-    }
-    const envio = new FormData();
-    envio.append('imagen', archivo);
-    this.subiendoFoto.set(modeloId);
-    try {
-      await this.http.post(`/api/inventario/modelos/${modeloId}/imagen`, envio);
-      this.datos.update((d) =>
-        d
-          ? {
-              ...d,
-              modelosSinFoto: d.modelosSinFoto.filter((m) => m.id !== modeloId),
-              totalModelosSinFoto: Math.max(0, d.totalModelosSinFoto - 1),
-            }
-          : d,
-      );
-      avisos.exito('Foto guardada: ya la ven todos los equipos de ese modelo.');
-    } catch (error) {
-      avisos.error(error);
-    } finally {
-      this.subiendoFoto.set(null);
-    }
-  }
+  /** La sección que se eligió en las tarjetas (null: aún no se eligió) */
+  readonly seccionElegida = signal<string | null>(null);
+  /** La que se ve: la elegida o, al entrar, la primera que tiene algo por corregir */
+  readonly seccionVista = computed(() => this.seccionElegida() ?? this.resumen().find((t) => t.total > 0)?.id ?? 'macs');
 
+  /** Las tarjetas son pestañas: se ve una sección a la vez */
   irA(id: string): void {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    this.seccionElegida.set(id);
   }
 }

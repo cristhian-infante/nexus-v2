@@ -192,13 +192,13 @@ public class CalidadDatos {
            WHERE p.deleted_at IS NULL AND NOT p.estado AND a.tipo_asignacion IS DISTINCT FROM 'VENTA'
             """;
 
-    /** Personas activas con usuario que entraron en los últimos días y no tienen ningún equipo asignado */
+    /** Personas activas con usuario que entraron (según RR.HH.) en los últimos días y no tienen ningún equipo asignado */
     public static final String INGRESOS_SIN_EQUIPO = """
             FROM personas p
             JOIN users u ON u.persona_id = p.id AND u.deleted_at IS NULL AND u.estado
             LEFT JOIN cargos c ON c.id = p.cargo_id
            WHERE p.deleted_at IS NULL AND p.estado
-             AND COALESCE(p.fecha_ingreso, u.created_at::date) >= CURRENT_DATE - %d
+             AND p.fecha_ingreso >= CURRENT_DATE - %d
              AND p.no_requiere_equipo_en IS NULL
              AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
             """.formatted(DIAS_INGRESO);
@@ -238,7 +238,7 @@ public class CalidadDatos {
 
     public List<IngresoSinEquipo> ingresosSinEquipo() {
         return bd.query("SELECT DISTINCT ON (p.id) p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, c.nombre AS cargo,"
-                        + " COALESCE(p.fecha_ingreso, u.created_at::date) AS desde " + INGRESOS_SIN_EQUIPO + " ORDER BY p.id LIMIT " + LISTADOS,
+                        + " p.fecha_ingreso AS desde " + INGRESOS_SIN_EQUIPO + " ORDER BY p.id LIMIT " + LISTADOS,
                 (r, n) -> new IngresoSinEquipo(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("cargo"),
                         r.getDate("desde") == null ? null : r.getDate("desde").toLocalDate()));
     }

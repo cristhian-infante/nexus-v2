@@ -1,13 +1,21 @@
 <div class="flex flex-col gap-4">
   <div>
     <h1 class="text-2xl font-bold tracking-tight">Calidad de datos</h1>
-    <p class="text-sm text-muted-foreground">Datos del inventario que están mal cargados. Cada caso enlaza a la pantalla donde se corrige.</p>
+    <p class="text-sm text-muted-foreground">Datos del inventario que están mal cargados. Elige un tema para ver sus casos y corregirlos aquí mismo.</p>
   </div>
 
   @if (datos(); as d) {
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       @for (tarjeta of resumen(); track tarjeta.id) {
-        <button type="button" class="rounded-xl text-left" (click)="irA(tarjeta.id)">
+        <button
+          type="button"
+          class="rounded-xl text-left transition"
+          [class.ring-2]="seccionVista() === tarjeta.id"
+          [class.ring-primary]="seccionVista() === tarjeta.id"
+          [class.opacity-70]="seccionVista() !== tarjeta.id && tarjeta.total === 0"
+          [attr.aria-pressed]="seccionVista() === tarjeta.id"
+          (click)="irA(tarjeta.id)"
+        >
           <nx-indicador [valor]="tarjeta.total" [etiqueta]="tarjeta.titulo" [icono]="tarjeta.total > 0 ? 'lucideTriangleAlert' : 'lucideCircleCheck'" [tono]="tarjeta.total > 0 ? 'aviso' : 'exito'" />
         </button>
       }
@@ -20,7 +28,7 @@
     </ng-template>
 
     <!-- MAC -->
-    <section id="macs" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="macs" [class.hidden]="seccionVista() !== 'macs'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container *ngTemplateOutlet="encabezado; context: { titulo: 'MAC incompletas o repetidas', descripcion: 'Equipos con una MAC que no tiene 12 caracteres o que está en otro equipo.', total: d.macs }" />
       @if (d.macs > 0) {
         <a routerLink="/inventario/equipos/revision-mac" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-muted/50">
@@ -33,7 +41,7 @@
     </section>
 
     <!-- Series -->
-    <section id="series" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="series" [class.hidden]="seccionVista() !== 'series'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Números de serie repetidos', descripcion: 'El mismo número de serie en más de un equipo: uno de ellos está mal escrito o el equipo se registró dos veces.', total: d.series.length }"
       />
@@ -67,7 +75,7 @@
     </section>
 
     <!-- Licencias -->
-    <section id="licencias" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="licencias" [class.hidden]="seccionVista() !== 'licencias'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Licencias con más instalaciones que puestos', descripcion: 'Software instalado en más equipos que los puestos que suman sus licencias activas: falta registrar licencias o sobran instalaciones.', total: d.licencias.length }"
       />
@@ -100,7 +108,7 @@
     </section>
 
     <!-- Actas -->
-    <section id="actas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="actas" [class.hidden]="seccionVista() !== 'actas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Equipos asignados sin acta firmada', descripcion: 'Asignaciones vigentes de hace más de ' + d.diasParaFirmar + ' días sin acta de entrega aprobada.', total: d.totalSinActa }"
       />
@@ -209,7 +217,7 @@
     </section>
 
     <!-- Software -->
-    <section id="software" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="software" [class.hidden]="seccionVista() !== 'software'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="encabezado; context: { titulo: 'Software registrado dos veces', descripcion: 'El mismo software y versión escrito distinto (con o sin tildes, mayúsculas o espacios). Conviene dejar uno y pasar sus instalaciones.', total: d.software.length }"
       />
@@ -230,52 +238,8 @@
       }
     </section>
 
-    <!-- Modelos sin foto -->
-    <section id="fotos" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
-      <ng-container
-        *ngTemplateOutlet="
-          encabezado;
-          context: {
-            titulo: 'Modelos sin foto',
-            descripcion: 'Quien usa el equipo lo reconoce por su foto en el dashboard. Una foto por modelo sirve para todos sus equipos: empieza por los de más equipos.',
-            total: d.totalModelosSinFoto,
-          }
-        "
-      />
-      @if (d.modelosSinFoto.length > 0) {
-        <ul class="divide-y">
-          @for (m of d.modelosSinFoto; track m.id) {
-            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-              <span class="min-w-0">
-                <span class="block truncate font-medium">{{ m.fabricante ? m.fabricante + ' ' : '' }}{{ m.nombre }}</span>
-                <span class="text-xs text-muted-foreground">{{ m.tipo ?? 'Sin tipo' }} · {{ m.equipos }} {{ m.equipos === 1 ? 'equipo' : 'equipos' }}</span>
-              </span>
-              @if (puedeSubirFotos()) {
-                <label
-                  class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition hover:bg-muted"
-                  [class.pointer-events-none]="subiendoFoto() === m.id"
-                  [class.opacity-60]="subiendoFoto() === m.id"
-                >
-                  <ng-icon name="lucideImagePlus" size="14" /> {{ subiendoFoto() === m.id ? 'Subiendo…' : 'Subir foto' }}
-                  <input #foto type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" (change)="subirFoto(m.id, foto)" />
-                </label>
-              }
-            </li>
-          }
-        </ul>
-        @if (d.totalModelosSinFoto > d.modelosSinFoto.length) {
-          <p class="border-t px-4 py-2 text-xs text-muted-foreground">
-            Se muestran {{ d.modelosSinFoto.length }} de {{ d.totalModelosSinFoto }}. Los demás, en
-            <a routerLink="/inventario/modelos" class="font-medium text-primary hover:underline">Registro maestro › Modelos</a>.
-          </p>
-        }
-      } @else {
-        <ng-container *ngTemplateOutlet="sinProblemas" />
-      }
-    </section>
-
     <!-- Sin acceso remoto -->
-    <section id="remoto" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="remoto" [class.hidden]="seccionVista() !== 'remoto'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
@@ -309,7 +273,7 @@
     </section>
 
     <!-- Áreas sin gerente -->
-    <section id="areas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="areas" [class.hidden]="seccionVista() !== 'areas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
@@ -337,7 +301,7 @@
     </section>
 
     <!-- Ceses: quien dejó la empresa (su cuenta de Microsoft se desactivó) y aún tiene equipos que recuperar -->
-    <section id="cesados" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="cesados" [class.hidden]="seccionVista() !== 'cesados'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
@@ -371,13 +335,13 @@
     </section>
 
     <!-- Ingresos: quien entró en los últimos 30 días y aún no tiene equipo -->
-    <section id="ingresos" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="ingresos" [class.hidden]="seccionVista() !== 'ingresos'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
           context: {
             titulo: 'Ingresos sin equipo',
-            descripcion: 'Personas que entraron en los últimos 30 días (según RR.HH. o su cuenta de Microsoft) y aún no tienen equipo asignado.',
+            descripcion: 'Personas que entraron en los últimos 30 días según RR.HH. (su fecha de ingreso) y aún no tienen equipo asignado.',
             total: d.totalIngresosSinEquipo,
           }
         "
@@ -452,7 +416,7 @@
     </section>
 
     <!-- Equipos asignados sin persona: vinieron EN USO sin usuario en la lista de Microsoft; no se devuelven hasta ponerles quién los tiene -->
-    <section id="sin-persona" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="sin-persona" [class.hidden]="seccionVista() !== 'sin-persona'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
@@ -486,7 +450,7 @@
     </section>
 
     <!-- Personas duplicadas: la misma persona con dos DNI (la lista de Microsoft trajo uno errado) -->
-    <section id="personas" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+    <section id="personas" [class.hidden]="seccionVista() !== 'personas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
         *ngTemplateOutlet="
           encabezado;
@@ -530,7 +494,7 @@
 
     <!-- Equipos fijos sin ubicación: las notas cortas ("Oficina de Administración") se vuelven ubicaciones de su sede -->
     @if (sugerencias(); as s) {
-      <section id="ubicaciones" class="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <section id="ubicaciones" [class.hidden]="seccionVista() !== 'ubicaciones'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
         <ng-container
           *ngTemplateOutlet="
             encabezado;
