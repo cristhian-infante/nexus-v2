@@ -88,6 +88,20 @@ public class FirmaCorreoController {
     }
 
     /** La firma de quien inició sesión (su dashboard la muestra y la descarga) */
+    /** La firma de una persona, para que TI la vea y la corrija */
+    @GetMapping("/personas/{personaId}")
+    @PreAuthorize("hasAuthority('operaciones.firmas-correo.gestionar')")
+    public FirmasCorreo.FirmaDePersona dePersona(@PathVariable long personaId) {
+        return firmas.dePersona(personaId);
+    }
+
+    /** Corrige solo la firma de esa persona (sin tocar la plantilla de su empresa ni sus datos de RR.HH.) */
+    @PutMapping("/personas/{personaId}")
+    @PreAuthorize("hasAuthority('operaciones.firmas-correo.gestionar')")
+    public FirmasCorreo.FirmaDePersona ajustar(@PathVariable long personaId, @RequestBody FirmasCorreo.Ajustes ajustes) {
+        return firmas.guardarAjustes(personaId, ajustes);
+    }
+
     @GetMapping("/mia")
     @PreAuthorize("isAuthenticated()")
     public MiFirma mia() {

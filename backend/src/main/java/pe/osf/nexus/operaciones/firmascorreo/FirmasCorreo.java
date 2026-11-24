@@ -71,9 +71,24 @@ public class FirmasCorreo {
     public record EmpresaConPlantilla(long empresaId, String empresa, boolean tieneFondo, int campos, LocalDateTime actualizadoEn) {
     }
 
-    /** Los datos de una persona que van en su firma */
+    /**
+     * Los datos de una persona que van en su firma. telefono, web y direccionFirma: los que TI ajustó solo para ella
+     * (ganan a los de su sede); null, los de su sede.
+     */
     public record DatosFirma(long personaId, String nombres, String apellidos, String cargo, String correo, String direccion, String sede,
-                             String empresa, Long empresaId, String nombreFirma, Long sedeId, String celular) {
+                             String empresa, Long empresaId, String nombreFirma, Long sedeId, String celular, String telefono, String web,
+                             String direccionFirma) {
+    }
+
+    /** Lo que se ajusta en la firma de una sola persona; vacío = el dato de siempre */
+    public record Ajustes(String nombre, String cargo, String correo, String celular, String telefono, String web, String direccion) {
+    }
+
+    /**
+     * La firma de una persona para TI: cómo sale (con sus ajustes), qué se ajustó y los datos de siempre (de RR.HH., su
+     * línea y su cuenta), para ver qué se cambió.
+     */
+    public record FirmaDePersona(MiFirma firma, Ajustes ajustes, DatosFirma originales) {
     }
 
     /** La firma de quien inició sesión: su plantilla y sus datos, o por qué todavía no la tiene */
@@ -233,21 +248,28 @@ public class FirmasCorreo {
 
     /** Los datos de una persona: su nombre, su cargo, su correo (el de su cuenta de Microsoft, no el de RR.HH.) y la dirección de su sede */
     public DatosFirma datos(long personaId) {
+        return datos(personaId, true);
+    }
+
+    /** conAjustes false: los datos de siempre, sin lo que TI ajustó para su firma */
+    private DatosFirma datos(long personaId, boolean conAjustes) {
         var datos = Filas.primeraONula(bd.query("""
-                SELECT p.id, p.nombres, p.apellidos, c.nombre AS cargo,
-                       (SELECT u.email FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1) AS correo,
-                       s.direccion, s.nombre AS sede, e.razon_social, p.empresa_id, p.nombre_firma, p.sede_id,
-                       (SELECT l.numero FROM asignaciones_lineas al JOIN lineas l ON l.id = al.linea_id
+                SELECT p.id, p.nombres, p.apellidos, COALESCE(a.cargo, c.nombre) AS cargo,
+                       COALESCE(a.correo, (SELECT u.email FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1)) AS correo,
+                       s.direccion, s.nombre AS sede, e.razon_social, p.empresa_id, CASE WHEN ? THEN p.nombre_firma END, p.sede_id,
+                       COALESCE(a.celular, (SELECT l.numero FROM asignaciones_lineas al JOIN lineas l ON l.id = al.linea_id
                          WHERE al.persona_id = p.id AND al.fecha_devolucion IS NULL AND al.deleted_at IS NULL AND l.deleted_at IS NULL
-                         ORDER BY al.fecha_asignacion DESC, al.id DESC LIMIT 1) AS celular
+                         ORDER BY al.fecha_asignacion DESC, al.id DESC LIMIT 1)) AS celular,
+                       a.telefono, a.web, a.direccion
                   FROM personas p
                   LEFT JOIN cargos c ON c.id = p.cargo_id
                   LEFT JOIN sedes s ON s.id = p.sede_id
                   LEFT JOIN empresas e ON e.id = p.empresa_id
+                  LEFT JOIN firmas_correo_ajustes a ON a.persona_id = p.id AND ?
                  WHERE p.id = ? AND p.deleted_at IS NULL
                 """, (r, n) -> new DatosFirma(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6),
                 r.getString(7), r.getString(8), r.getObject(9, Long.class), r.getString(10),
-                r.getObject(11, Long.class), r.getString(12)), personaId));
+                r.getObject(11, Long.class), r.getString(12), r.getString(13), r.getString(14), r.getString(15)), conAjustes, conAjustes, personaId));
         if (datos == null) {
             throw new NoEncontrado("La persona no existe.");
         }
@@ -281,6 +303,76 @@ public class FirmasCorreo {
         if (personaId == null) {
             return new MiFirma(false, "Tu usuario no está unido a una persona: pide a TI que lo una.", null, null);
         }
+
+        return firmaDe(personaId);
+    }
+
+    /** La firma de una persona para TI: cómo sale, qué se le ajustó y sus datos de siempre */
+    @Transactional(readOnly = true)
+    public FirmaDePersona dePersona(long personaId) {
+        var ajustes = Filas.primeraONula(bd.query("""
+                SELECT p.nombre_firma, a.cargo, a.correo, a.celular, a.telefono, a.web, a.direccion
+                  FROM personas p LEFT JOIN firmas_correo_ajustes a ON a.persona_id = p.id
+                 WHERE p.id = ? AND p.deleted_at IS NULL
+                """, (r, n) -> new Ajustes(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6),
+                r.getString(7)), personaId));
+        if (ajustes == null) {
+            throw new NoEncontrado("La persona no existe.");
+        }
+
+        return new FirmaDePersona(firmaDe(personaId), ajustes, datos(personaId, false));
+    }
+
+    /**
+     * Corrige la firma de una sola persona (TI): lo que se escribe gana a lo de RR.HH., su línea o su sede; vacío vuelve
+     * a lo de siempre. La plantilla de la empresa y los datos de RR.HH. no cambian.
+     */
+    @Transactional
+    public FirmaDePersona guardarAjustes(long personaId, Ajustes ajustes) {
+        dePersona(personaId);
+        String nombre = limpio(ajustes.nombre(), "nombre", 100);
+        String cargo = limpio(ajustes.cargo(), "cargo", 150);
+        String correo = limpio(ajustes.correo(), "correo", 150);
+        String celular = limpio(ajustes.celular(), "celular", 30);
+        String telefono = limpio(ajustes.telefono(), "telefono", 50);
+        String web = limpio(ajustes.web(), "web", 150);
+        String direccion = ajustes.direccion() == null || ajustes.direccion().isBlank() ? null : ajustes.direccion().trim();
+        if (direccion != null && direccion.length() > 500) {
+            throw new ErrorDeValidacion("direccion", "La dirección no debe ser mayor que 500 caracteres.");
+        }
+        if (correo != null && !correo.matches("[^@ ]+@[^@ ]+[.][^@ ]+")) {
+            throw new ErrorDeValidacion("correo", "Escribe un correo válido (nombre@empresa.pe).");
+        }
+
+        bd.update("UPDATE personas SET nombre_firma = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                nombre, UsuarioActual.id(), personaId);
+        if (cargo == null && correo == null && celular == null && telefono == null && web == null && direccion == null) {
+            bd.update("DELETE FROM firmas_correo_ajustes WHERE persona_id = ?", personaId);
+        } else {
+            bd.update("""
+                    INSERT INTO firmas_correo_ajustes (persona_id, cargo, correo, celular, telefono, web, direccion, actualizado_por, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()))
+                    ON CONFLICT (persona_id) DO UPDATE SET cargo = EXCLUDED.cargo, correo = EXCLUDED.correo, celular = EXCLUDED.celular,
+                        telefono = EXCLUDED.telefono, web = EXCLUDED.web, direccion = EXCLUDED.direccion,
+                        actualizado_por = EXCLUDED.actualizado_por, updated_at = EXCLUDED.updated_at
+                    """, personaId, cargo, correo, celular, telefono, web, direccion, UsuarioActual.id());
+        }
+
+        return dePersona(personaId);
+    }
+
+    /** Una línea de texto sin espacios de más (vacía: null), con su largo máximo */
+    private static String limpio(String texto, String campo, int maximo) {
+        String limpio = texto == null ? "" : String.join(" ", texto.trim().split("[ \t\r\n]+"));
+        if (limpio.length() > maximo) {
+            throw new ErrorDeValidacion(campo, "No debe ser mayor que " + maximo + " caracteres.");
+        }
+
+        return limpio.isEmpty() ? null : limpio;
+    }
+
+    /** La firma de una persona, si su empresa ya tiene plantilla con fondo (o por qué todavía no) */
+    private MiFirma firmaDe(long personaId) {
         var datos = datos(personaId);
         if (datos.empresaId() == null) {
             return new MiFirma(false, "No tienes una empresa registrada: pide a RR.HH. que la actualice.", null, datos);

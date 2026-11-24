@@ -28,6 +28,28 @@ function campo(cambios: Partial<CampoFirma>): CampoFirma {
 }
 
 describe('firma de correo', () => {
+  it('lo que TI ajustó solo para esa persona gana al teléfono, la web y la dirección de su sede', () => {
+    const sede = [
+      {
+        id: 'u1',
+        direccion: 'Av. Sede 1',
+        telefono: '+51 700 0000',
+        web: 'www.osf.pe',
+        sedeIds: [21],
+      },
+    ];
+    expect(textoDelCampo(campo({ tipo: 'telefono' }), DAHALLANA, sede)).toBe('+51 700 0000');
+    const ajustada = {
+      ...DAHALLANA,
+      telefono: '+51 1 700 1111',
+      web: 'www.plx.pe',
+      direccionFirma: 'Calle Propia 9',
+    };
+    expect(textoDelCampo(campo({ tipo: 'telefono' }), ajustada, sede)).toBe('+51 1 700 1111');
+    expect(textoDelCampo(campo({ tipo: 'web' }), ajustada, sede)).toBe('www.plx.pe');
+    expect(textoDelCampo(campo({ tipo: 'direccion' }), ajustada, sede)).toBe('Calle Propia 9');
+  });
+
   it('pone mayúsculas iniciales y deja en minúscula las palabras cortas', () => {
     expect(mayusculasIniciales('AUXILIAR DE TESORERIA')).toBe('Auxiliar de Tesoreria');
     expect(mayusculasIniciales('de la planta')).toBe('De la Planta');

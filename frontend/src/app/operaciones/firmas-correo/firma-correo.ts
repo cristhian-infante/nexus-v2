@@ -155,6 +155,10 @@ export interface DatosFirma {
   sedeId: number | null;
   /** El número de la línea que tiene asignada (959745039) */
   celular: string | null;
+  /** Lo que TI ajustó solo para su firma: ganan a los de su sede (null o ausente: los de su sede) */
+  telefono?: string | null;
+  web?: string | null;
+  direccionFirma?: string | null;
 }
 
 /** Lo que va en el dashboard de cada persona */
@@ -263,13 +267,13 @@ export function textoDelCampo(
       // Un correo siempre en minúsculas
       return datos ? (datos.correo ?? '').toLowerCase() : ejemplo;
     case 'direccion':
-      texto = ubicacion?.direccion || (datos ? (datos.direccion ?? '') : ejemplo);
+      texto = datos?.direccionFirma || ubicacion?.direccion || (datos ? (datos.direccion ?? '') : ejemplo);
       break;
     case 'telefono':
-      texto = ubicacion?.telefono || (datos ? '' : ejemplo);
+      texto = datos?.telefono || ubicacion?.telefono || (datos ? '' : ejemplo);
       break;
     case 'web':
-      texto = ubicacion?.web || (datos ? '' : ejemplo);
+      texto = datos?.web || ubicacion?.web || (datos ? '' : ejemplo);
       break;
     case 'celular':
       // El de la línea que tiene asignada; sin línea, no sale

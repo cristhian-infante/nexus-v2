@@ -226,6 +226,13 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Firma de correo de cada persona: en su ficha de usuario, «Firma de correo» muestra cómo le sale y, si algo está mal, se corrige solo su firma sin tocar la plantilla de la empresa ni RR.HH.',
+        icono: 'lucideMail',
+        permiso: 'operaciones.firmas-correo.gestionar',
+        enlace: '/seguridad/usuarios',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Dar de baja sin firma: al dar de baja eliges si lleva el informe técnico que firma el gerente o solo el motivo y el porqué (robo, siniestro, devuelto al proveedor…), sin que nadie firme.',
         icono: 'lucideFileX',
         permiso: 'inventario.equipos.dar-baja',

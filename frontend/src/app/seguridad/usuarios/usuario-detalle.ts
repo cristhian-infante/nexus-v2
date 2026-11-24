@@ -8,6 +8,7 @@ import {
   lucideClock,
   lucideIdCard,
   lucideKey,
+  lucideMail,
   lucideNetwork,
   lucidePencil,
   lucideShieldCheck,
@@ -20,6 +21,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { FichaPersona, FichaPersonaComponente } from '../../compartido/ficha-persona';
+import { FirmaDePersona } from '../../operaciones/firmas-correo/firma-de-persona';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { UsuarioFormulario } from './usuario-formulario';
 import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usuarios.modelo';
@@ -42,6 +44,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
     HlmInputImports,
     UsuarioFormulario,
     FichaPersonaComponente,
+    FirmaDePersona,
   ],
   providers: [
     provideIcons({
@@ -49,6 +52,7 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
       lucideClock,
       lucideIdCard,
       lucideKey,
+      lucideMail,
       lucideNetwork,
       lucidePencil,
       lucideShieldCheck,
@@ -124,13 +128,16 @@ import { API_USUARIOS, DetalleUsuario, OpcionesUsuario, iniciales } from './usua
               }
               <!-- La misma persona: sus equipos y líneas están en su ficha de Personas -->
               @if (ficha()?.personaId && sesion.puede('organizacion.personas.ver')) {
-                <a
-                  hlmBtn
-                  variant="outline"
-                  size="sm"
-                  nxVer="persona" [nxVerId]="ficha()!.personaId"
+                <a hlmBtn variant="outline" size="sm" nxVer="persona" [nxVerId]="ficha()!.personaId"
                   ><ng-icon name="lucideBriefcase" />Equipos y líneas</a
                 >
+              }
+              <!-- Su firma de correo: TI la ve y, si algo sale mal, la corrige solo para esta persona -->
+              @if (ficha()?.personaId && sesion.puede('operaciones.firmas-correo.gestionar')) {
+                <button hlmBtn variant="outline" size="sm" (click)="viendoFirma.set(true)">
+                  <ng-icon name="lucideMail" />Firma de correo
+                </button>
+                <nx-firma-de-persona [personaId]="ficha()!.personaId!" [(abierto)]="viendoFirma" />
               }
             </div>
           </div>
@@ -278,6 +285,8 @@ export class UsuarioDetalle implements OnInit {
   readonly ficha = signal<FichaPersona | null>(null);
   readonly noEncontrado = signal(false);
   readonly editando = signal<DetalleUsuario | null>(null);
+  /** El modal con su firma de correo */
+  readonly viendoFirma = signal(false);
   readonly opciones = signal<OpcionesUsuario | null>(null);
 
   readonly editandoRoles = signal(false);

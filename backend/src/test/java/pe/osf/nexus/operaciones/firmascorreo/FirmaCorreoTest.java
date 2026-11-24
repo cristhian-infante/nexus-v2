@@ -1,5 +1,6 @@
 package pe.osf.nexus.operaciones.firmascorreo;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -137,6 +138,37 @@ class FirmaCorreoTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fuentes.length()").value(0))
                 .andExpect(jsonPath("$.campos[0].fuenteId").doesNotExist());
+    }
+
+    @Test
+    void tiCorrigeLaFirmaDeUnaSolaPersonaSinTocarLaPlantillaNiRrhh() throws Exception {
+        long persona = bd.queryForObject("SELECT id FROM personas WHERE correo = 'dahallana.alvarez@osf.pe'", Long.class);
+        String api = API + "/personas/" + persona;
+        mvc.perform(get(api).header("Authorization", dahallana)).andExpect(status().isForbidden());
+        mvc.perform(get(api).header("Authorization", ti))
+                .andExpect(jsonPath("$.firma.datos.cargo").value("AUXILIAR DE TESORERIA"))
+                .andExpect(jsonPath("$.ajustes.cargo").doesNotExist());
+
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"no-es-correo\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.correo").exists());
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Dahallana Alvarez\",\"cargo\":\"Asistente de Tesorería\",\"telefono\":\"+51 1 700 0000\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firma.datos.cargo").value("Asistente de Tesorería"))
+                .andExpect(jsonPath("$.firma.datos.telefono").value("+51 1 700 0000"))
+                .andExpect(jsonPath("$.originales.cargo").value("AUXILIAR DE TESORERIA"));
+        // Ella también la ve corregida, y RR.HH. no cambió
+        mvc.perform(get(API + "/mia").header("Authorization", dahallana))
+                .andExpect(jsonPath("$.datos.cargo").value("Asistente de Tesorería"))
+                .andExpect(jsonPath("$.datos.nombreFirma").value("Dahallana Alvarez"));
+        assertThat(bd.queryForObject("SELECT c.nombre FROM personas p JOIN cargos c ON c.id = p.cargo_id WHERE p.id = ?", String.class, persona))
+                .isEqualTo("AUXILIAR DE TESORERIA");
+
+        // Vacío vuelve a lo de siempre
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(jsonPath("$.firma.datos.cargo").value("AUXILIAR DE TESORERIA"))
+                .andExpect(jsonPath("$.firma.datos.telefono").doesNotExist());
     }
 
     @Test

@@ -695,6 +695,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Agrega los datos (Nombre, Cargo, Correo, Dirección, Teléfono y Web según su sede, o un Texto fijo) y arrástralos a su lugar: al acercar uno a otro se alinea solo con una línea guía. A la derecha cambias la fuente, el tamaño, el color, las mayúsculas y su ícono.',
           'Debajo de la firma, en «Dirección, teléfono y web por sede», escribe los de cada local y marca sus sedes. Elige una persona para ver cómo queda su firma, pon el Tamaño en el correo (el ancho de Illustrator, p. ej. 540) y pulsa Guardar: desde ese momento cada persona de la empresa la ve en su dashboard y la descarga.',
           'Si cambia un teléfono o una dirección, edítalo en la plantilla. El cargo y la sede salen de los datos de RR.HH.: al actualizarlos, la firma ya sale con lo nuevo.',
+          'Si la firma de una sola persona sale mal, en Seguridad › Usuarios abre su ficha y pulsa Firma de correo: ves cómo le sale y con «¿Algo está mal? Editar esta firma» corriges su nombre, cargo, correo, celular, teléfono, web o dirección solo para ella (la plantilla y RR.HH. no cambian).',
         ],
       },
       {
