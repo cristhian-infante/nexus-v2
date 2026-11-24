@@ -347,6 +347,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Revisa los datos propuestos del informe (sucursal, ubicación, unidad funcional, usuario) y escribe el detalle de la revisión y el concepto técnico.',
           'En "Firma del gerente de área" escribe su DNI y elígelo.',
           'Pulsa "Dar de baja y enviar a firmar": el equipo queda inactivo y el gerente recibe el aviso para firmar el informe.',
+          'Si la baja no necesita informe ni firma (robo, siniestro, devuelto al proveedor…), elige "Sin firma" arriba del formulario: solo pones el motivo y por qué, y queda registrada al instante como "Sin firma".',
         ],
       },
       {

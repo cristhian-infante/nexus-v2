@@ -55,6 +55,33 @@ class InformeBajaTest extends PruebaIntegracion {
     }
 
     @Test
+    void sinFirmaSoloPideElMotivoYQuedaRegistradaAlInstante() throws Exception {
+        String sinFirma = "{\"conFirma\":false,\"relacionSolicitud\":\"%s\",\"detalleRevision\":\"%s\"}";
+        mvc.perform(post(API + "/equipos/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content(sinFirma.formatted("", "")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.relacionSolicitud").exists())
+                .andExpect(jsonPath("$.errors.detalleRevision").exists());
+
+        long id = Long.parseLong(mvc.perform(post(API + "/equipos/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content(sinFirma.formatted("Robo o pérdida", "Robado en la planta, con denuncia policial.")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
+
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, inoperativo)).isEqualTo("INACTIVO");
+        mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.estado").value("REGISTRADO"))
+                .andExpect(jsonPath("$.firmantePersonaId").doesNotExist())
+                .andExpect(jsonPath("$.puedeFirmar").value(false))
+                .andExpect(jsonPath("$.historial[0].accion").value("REGISTRADO"));
+        mvc.perform(get(API).param("estado", "REGISTRADO").header("Authorization", ti)).andExpect(jsonPath("$[0].id").value(id));
+        // Nadie la firma ni tiene formato
+        mvc.perform(post(API + "/" + id + "/firmar").header("Authorization", gerente).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\"}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get(API + "/" + id + "/pdf").header("Authorization", ti)).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void elBorradorProponeLaSedeYElUltimoUsuario() throws Exception {
         mvc.perform(get(API + "/equipos/osflap0001/borrador").header("Authorization", ti))
                 .andExpect(jsonPath("$.sucursal").value("PLANTA PAITA"))

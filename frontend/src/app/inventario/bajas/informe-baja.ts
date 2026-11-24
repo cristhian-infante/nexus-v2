@@ -54,9 +54,11 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
               </div>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button hlmBtn variant="outline" type="button" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Informe de baja ' + i.codigo })">
-                <ng-icon name="lucidePrinter" />Ver PDF
-              </button>
+              @if (i.estado !== 'REGISTRADO') {
+                <button hlmBtn variant="outline" type="button" (click)="documentoAbierto.set({ url: urlPdf(), titulo: 'Informe de baja ' + i.codigo })">
+                  <ng-icon name="lucidePrinter" />Ver PDF
+                </button>
+              }
               @if (i.puedeFirmar) {
                 <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
                   <ng-icon name="lucideX" />Rechazar
@@ -93,7 +95,7 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
             <div>
               <dt class="text-xs text-muted-foreground">Fechas</dt>
               <dd>Informe: {{ i.fechaInforme | date: 'dd/MM/yyyy' }}</dd>
-              <dd class="text-xs text-muted-foreground">Enviado el {{ i.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              <dd class="text-xs text-muted-foreground">{{ i.estado === 'REGISTRADO' ? 'Registrada' : 'Enviado' }} el {{ i.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
               @if (i.firmadoEn) {
                 <dd class="text-xs text-muted-foreground">Firmado el {{ i.firmadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
               }
@@ -135,7 +137,8 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
           </div>
 
           <div class="space-y-6">
-            <!-- Firmas -->
+            <!-- Firmas (una baja sin firma no las tiene) -->
+            @if (i.estado !== 'REGISTRADO') {
             <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
               <div class="flex items-center border-b bg-muted/30 px-4 py-2.5">
                 <h2 class="text-sm font-semibold">Firmas</h2>
@@ -178,6 +181,7 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
                 }
               </div>
             </section>
+            }
 
             <!-- Historial: por qué se rechazó y cómo se solucionó -->
             @if (i.historial.length) {
@@ -300,10 +304,16 @@ export class InformeBaja {
   }
 
   bloques(i: DetalleInformeBaja): [string, string][] {
+    if (i.estado === 'REGISTRADO') {
+      return [
+        ['Motivo', i.relacionSolicitud],
+        ['Por qué se dio de baja', i.detalleRevision],
+      ];
+    }
     return [
       ['Relación solicitud', i.relacionSolicitud],
       ['Detalle de la revisión del equipo informático', i.detalleRevision],
-      ['Concepto técnico', i.conceptoTecnico],
+      ['Concepto técnico', i.conceptoTecnico ?? '—'],
     ];
   }
 

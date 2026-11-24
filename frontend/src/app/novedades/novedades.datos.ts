@@ -226,6 +226,13 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Dar de baja sin firma: al dar de baja eliges si lleva el informe técnico que firma el gerente o solo el motivo y el porqué (robo, siniestro, devuelto al proveedor…), sin que nadie firme.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.equipos.dar-baja',
+        enlace: '/inventario/bajas',
+        desde: '3.0.10',
+      },
+      {
         texto: 'En el ticket, el código de AnyDesk o RustDesk de la conexión remota abre el programa y se conecta.',
         icono: 'lucideScreenShare',
         enlace: '/soporte/tickets',

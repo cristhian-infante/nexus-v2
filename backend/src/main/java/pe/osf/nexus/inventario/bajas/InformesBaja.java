@@ -42,6 +42,8 @@ public class InformesBaja {
     static final String POR_FIRMAR = "POR_FIRMAR";
     static final String FIRMADO = "FIRMADO";
     static final String RECHAZADO = "RECHAZADO";
+    /** Baja sin firma: TI solo registró el motivo, nadie firma */
+    static final String REGISTRADO = "REGISTRADO";
     /** Lo que dice el formato si no se cambia */
     static final String RELACION_POR_DEFECTO = "BAJA POR AVERÍAS Y OBSOLESCENCIA";
 
@@ -70,9 +72,13 @@ public class InformesBaja {
     public record Quien(long usuarioId, Long personaId, boolean verTodos, boolean darBaja) {
     }
 
-    /** {@code comentario}: al corregir un rechazado, qué se hizo con la observación (va al historial) */
+    /**
+     * {@code comentario}: al corregir un rechazado, qué se hizo con la observación (va al historial). {@code conFirma}
+     * false: baja sin firma (solo el motivo en relacionSolicitud y el detalle en detalleRevision); null o true: con informe.
+     */
     public record Datos(LocalDate fechaInforme, String sucursal, String ubicacion, String unidadFuncional, String usuarioEquipo,
-                        String relacionSolicitud, String detalleRevision, String conceptoTecnico, Long firmantePersonaId, String comentario) {
+                        String relacionSolicitud, String detalleRevision, String conceptoTecnico, Long firmantePersonaId, String comentario,
+                        Boolean conFirma) {
     }
 
     /** Un paso del historial: ENVIADO, RECHAZADO (con el motivo), CORREGIDO (con lo que hizo TI) o FIRMADO */
@@ -121,7 +127,8 @@ public class InformesBaja {
      */
     @Transactional
     public long darDeBaja(String etiqueta, Datos datos, Quien quien) {
-        Map<String, Object> firmante = validar(datos);
+        boolean conFirma = !Boolean.FALSE.equals(datos.conFirma());
+        Map<String, Object> firmante = conFirma ? validar(datos) : validarSinFirma(datos);
 
         var e = equipo(etiqueta);
         long equipoId = ((Number) e.get("id")).longValue();
@@ -148,16 +155,25 @@ public class InformesBaja {
         long id = bd.queryForObject("""
                 INSERT INTO informes_baja (codigo, equipo_id, estado, fecha_informe, sucursal, ubicacion, unidad_funcional, usuario_equipo,
                                            relacion_solicitud, detalle_revision, concepto_tecnico, snapshot_datos, tecnico_id, firma_ti_ruta,
-                                           firma_ti_nombre, firmante_persona_id, firmante_nombre, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, 'POR_FIRMAR', ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS json), ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()),
+                                           firma_ti_nombre, firmante_persona_id, firmante_nombre, con_firma, creado_por, actualizado_por, created_at,
+                                           updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS json), ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()),
                         date_trunc('second', now()))
                 RETURNING id
-                """, Long.class, codigo, equipoId, datos.fechaInforme() == null ? LocalDate.now() : datos.fechaInforme(), vacioANulo(datos.sucursal()),
+                """, Long.class, codigo, equipoId, conFirma ? POR_FIRMAR : REGISTRADO,
+                datos.fechaInforme() == null ? LocalDate.now() : datos.fechaInforme(), vacioANulo(datos.sucursal()),
                 vacioANulo(datos.ubicacion()), vacioANulo(datos.unidadFuncional()), vacioANulo(datos.usuarioEquipo()),
-                vacioANulo(datos.relacionSolicitud()), vacioANulo(datos.detalleRevision()), vacioANulo(datos.conceptoTecnico()),
-                json.writeValueAsString(snapshot), quien.usuarioId(), tecnico.rutaFirma(), tecnico.nombre(), datos.firmantePersonaId(),
-                firmante.get("nombre").toString().toUpperCase(java.util.Locale.ROOT), quien.usuarioId(), quien.usuarioId());
+                vacioANulo(datos.relacionSolicitud()), vacioANulo(datos.detalleRevision()), conFirma ? vacioANulo(datos.conceptoTecnico()) : null,
+                json.writeValueAsString(snapshot), quien.usuarioId(), conFirma ? tecnico.rutaFirma() : null, tecnico.nombre(),
+                conFirma ? datos.firmantePersonaId() : null,
+                conFirma ? firmante.get("nombre").toString().toUpperCase(java.util.Locale.ROOT) : null, conFirma, quien.usuarioId(),
+                quien.usuarioId());
 
+        if (!conFirma) {
+            // Sin firma: queda registrada y no se avisa a nadie
+            registrar(id, REGISTRADO, null, quien.usuarioId(), tecnico.nombre());
+            return id;
+        }
         registrar(id, "ENVIADO", null, quien.usuarioId(), tecnico.nombre());
 
         List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL AND estado", Long.class,
@@ -190,7 +206,7 @@ public class InformesBaja {
     @Transactional(readOnly = true)
     public List<Resumen> listar(Quien quien, String estado) {
         String filtroEstado = estado == null || estado.isBlank() ? "" : " AND i.estado = '" + (switch (estado) {
-            case POR_FIRMAR, FIRMADO, RECHAZADO -> estado;
+            case POR_FIRMAR, FIRMADO, RECHAZADO, REGISTRADO -> estado;
             default -> throw new ErrorDeValidacion("estado", "El estado no es válido.");
         }) + "'";
         if (quien.verTodos()) {
@@ -203,7 +219,8 @@ public class InformesBaja {
     @Transactional(readOnly = true)
     public Detalle detalle(long id, Quien quien) {
         var i = crudo(id);
-        boolean esFirmante = quien.personaId() != null && quien.personaId().equals(((Number) i.get("firmante_persona_id")).longValue());
+        Long firmantePersonaId = i.get("firmante_persona_id") == null ? null : ((Number) i.get("firmante_persona_id")).longValue();
+        boolean esFirmante = quien.personaId() != null && quien.personaId().equals(firmantePersonaId);
         if (!quien.verTodos() && !esFirmante) {
             throw new AccessDeniedException("No puedes ver este informe.");
         }
@@ -213,7 +230,7 @@ public class InformesBaja {
                 (String) s.get("numero_serie"), ((java.sql.Date) i.get("fecha_informe")).toLocalDate(), (String) i.get("sucursal"),
                 (String) i.get("ubicacion"), (String) i.get("unidad_funcional"), (String) i.get("usuario_equipo"), (String) i.get("relacion_solicitud"),
                 (String) i.get("detalle_revision"), (String) i.get("concepto_tecnico"), (String) i.get("firma_ti_nombre"),
-                ((Number) i.get("firmante_persona_id")).longValue(), (String) i.get("firmante_nombre"), (String) i.get("firmante_documento"),
+                firmantePersonaId, (String) i.get("firmante_nombre"), (String) i.get("firmante_documento"),
                 momento(i.get("created_at")), momento(i.get("firmado_en")), (String) i.get("observaciones_firmante"), momento(i.get("rechazado_en")),
                 (String) i.get("motivo_rechazo"), (String) i.get("hash_documento"), esFirmante && POR_FIRMAR.equals(i.get("estado")),
                 i.get("firma_ti_ruta") != null, i.get("firma_ruta") != null,
@@ -239,7 +256,7 @@ public class InformesBaja {
     Map<String, Object> crudo(long id) {
         Map<String, Object> fila = Filas.primeraONula(bd.queryForList("""
                 SELECT i.*, i.snapshot_datos::text AS snapshot, p.numero_documento AS firmante_documento
-                  FROM informes_baja i JOIN personas p ON p.id = i.firmante_persona_id
+                  FROM informes_baja i LEFT JOIN personas p ON p.id = i.firmante_persona_id
                  WHERE i.id = ? AND i.deleted_at IS NULL
                 """, id));
         if (fila == null) {
@@ -350,6 +367,29 @@ public class InformesBaja {
     }
 
     /** Revisa los datos del informe y devuelve al gerente elegido (id y nombre); 422 con lo que falte */
+    /** Baja sin firma: solo el motivo y el porqué (y la fecha, si no es futura) */
+    private Map<String, Object> validarSinFirma(Datos datos) {
+        var errores = new LinkedHashMap<String, String>();
+        if (datos.relacionSolicitud() == null || datos.relacionSolicitud().isBlank()) {
+            errores.put("relacionSolicitud", "Elige el motivo de la baja.");
+        } else {
+            texto(errores, "relacionSolicitud", datos.relacionSolicitud(), 500, true);
+        }
+        if (datos.detalleRevision() == null || datos.detalleRevision().isBlank()) {
+            errores.put("detalleRevision", "Escribe por qué se da de baja el equipo.");
+        } else {
+            texto(errores, "detalleRevision", datos.detalleRevision(), 5000, true);
+        }
+        if (datos.fechaInforme() != null && datos.fechaInforme().isAfter(LocalDate.now())) {
+            errores.put("fechaInforme", "La fecha no puede ser futura.");
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+
+        return Map.of();
+    }
+
     private Map<String, Object> validar(Datos datos) {
         var errores = new LinkedHashMap<String, String>();
         texto(errores, "relacionSolicitud", datos.relacionSolicitud(), 500, true);
@@ -391,6 +431,9 @@ public class InformesBaja {
                 id));
         if (i == null) {
             throw new NoEncontrado("El informe de baja no existe.");
+        }
+        if (i.get("firmante_persona_id") == null) {
+            throw new ErrorDeValidacion("general", "Esta baja se registró sin firma: no se firma.");
         }
         if (quien.personaId() == null || !quien.personaId().equals(((Number) i.get("firmante_persona_id")).longValue())) {
             throw new AccessDeniedException("Este informe lo firma otra persona.");

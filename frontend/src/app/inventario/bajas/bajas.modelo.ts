@@ -1,12 +1,24 @@
 /** Informes técnicos de baja (formato OSFC-TI-FT-03) */
 
-export type EstadoInformeBaja = 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO';
+/** REGISTRADO: baja sin firma (solo el motivo, nadie firma) */
+export type EstadoInformeBaja = 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO' | 'REGISTRADO';
 
 export const ESTADOS_INFORME_BAJA: Record<EstadoInformeBaja, { nombre: string; clase: string }> = {
   POR_FIRMAR: { nombre: 'Por firmar', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
   FIRMADO: { nombre: 'Firmado', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
   RECHAZADO: { nombre: 'Rechazado', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+  REGISTRADO: { nombre: 'Sin firma', clase: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
 };
+
+/** Los motivos de una baja sin firma (se guardan como texto; "Otro" se explica en el detalle) */
+export const MOTIVOS_BAJA_SIN_FIRMA = [
+  'Robo o pérdida',
+  'Siniestro (agua, incendio, golpe)',
+  'Devuelto al proveedor (alquiler o leasing)',
+  'Donación o venta',
+  'Registro de prueba o duplicado',
+  'Otro',
+];
 
 export interface ResumenInformeBaja {
   id: number;
@@ -14,7 +26,8 @@ export interface ResumenInformeBaja {
   estado: EstadoInformeBaja;
   etiqueta: string;
   equipo: string | null;
-  firmante: string;
+  /** null en una baja sin firma */
+  firmante: string | null;
   fechaInforme: string;
   firmadoEn: string | null;
   creadoEn: string;
@@ -39,7 +52,7 @@ export interface BorradorBaja {
 
 /** Un paso del historial del informe: quién y qué dijo (el motivo del rechazo, lo que corrigió TI...) */
 export interface PasoInformeBaja {
-  accion: 'ENVIADO' | 'RECHAZADO' | 'CORREGIDO' | 'FIRMADO';
+  accion: 'ENVIADO' | 'RECHAZADO' | 'CORREGIDO' | 'FIRMADO' | 'REGISTRADO';
   comentario: string | null;
   nombre: string | null;
   fecha: string;
@@ -50,6 +63,7 @@ export const ACCIONES_INFORME_BAJA: Record<PasoInformeBaja['accion'], { nombre: 
   RECHAZADO: { nombre: 'rechazó el informe', punto: 'bg-red-500' },
   CORREGIDO: { nombre: 'corrigió y reenvió el informe', punto: 'bg-amber-500' },
   FIRMADO: { nombre: 'firmó el informe', punto: 'bg-emerald-500' },
+  REGISTRADO: { nombre: 'registró la baja sin firma', punto: 'bg-slate-500' },
 };
 
 export interface DetalleInformeBaja {
@@ -67,10 +81,11 @@ export interface DetalleInformeBaja {
   usuarioEquipo: string | null;
   relacionSolicitud: string;
   detalleRevision: string;
-  conceptoTecnico: string;
+  /** null en una baja sin firma */
+  conceptoTecnico: string | null;
   tecnico: string | null;
-  firmantePersonaId: number;
-  firmante: string;
+  firmantePersonaId: number | null;
+  firmante: string | null;
   firmanteDocumento: string | null;
   creadoEn: string;
   firmadoEn: string | null;

@@ -82,6 +82,9 @@ public class InformeBajaController {
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> pdf(@PathVariable long id, Authentication autenticacion) {
         var informe = informes.detalle(id, quien(autenticacion));
+        if (InformesBaja.REGISTRADO.equals(informe.estado())) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion("general", "Esta baja se registró sin firma: no tiene formato.");
+        }
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

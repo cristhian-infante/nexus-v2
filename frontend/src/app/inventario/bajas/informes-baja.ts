@@ -55,7 +55,7 @@ import { ESTADOS_INFORME_BAJA, EstadoInformeBaja, ResumenInformeBaja } from './b
                   <span class="block text-xs text-muted-foreground">{{ i.equipo ?? '' }}</span>
                 </td>
                 <td hlmTd class="tabular-nums">{{ i.fechaInforme | date: 'dd/MM/yyyy' }}</td>
-                <td hlmTd>{{ i.firmante }}</td>
+                <td hlmTd>{{ i.firmante ?? 'Sin firma' }}</td>
                 <td hlmTd>
                   <span class="rounded px-1.5 py-0.5 text-xs font-medium" [class]="estados[i.estado].clase">{{ estados[i.estado].nombre }}</span>
                 </td>
@@ -80,6 +80,7 @@ export class InformesBaja implements OnInit {
     { valor: 'POR_FIRMAR', nombre: 'Por firmar' },
     { valor: 'FIRMADO', nombre: 'Firmados' },
     { valor: 'RECHAZADO', nombre: 'Rechazados' },
+    { valor: 'REGISTRADO', nombre: 'Sin firma' },
   ];
   readonly informes = signal<ResumenInformeBaja[] | null>(null);
   readonly filtro = signal<EstadoInformeBaja | ''>('');

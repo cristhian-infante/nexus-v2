@@ -10,7 +10,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
-import { BorradorBaja, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from './bajas.modelo';
+import { BorradorBaja, DetalleInformeBaja, ESTADOS_INFORME_BAJA, MOTIVOS_BAJA_SIN_FIRMA } from './bajas.modelo';
 import { nombreApp } from '../../nucleo/marca';
 
 /**
@@ -38,11 +38,36 @@ import { nombreApp } from '../../nucleo/marca';
               }
             } @else {
               <h3 hlmDialogTitle>Dar de baja {{ etiqueta() }}</h3>
-              <p hlmDialogDescription>
-                Informe técnico de baja (OSFC-TI-FT-03). El equipo pasa a inactivo y el informe se envía al gerente del área para que lo firme.
-              </p>
+              <p hlmDialogDescription>El equipo pasa a inactivo. Elige si la baja lleva el informe técnico firmado o solo su motivo.</p>
             }
           </hlm-dialog-header>
+
+          @if (!informe()) {
+            <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Tipo de baja">
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="conFirma()"
+                class="rounded-lg border p-3 text-left transition"
+                [class]="conFirma() ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'"
+                (click)="conFirma.set(true)"
+              >
+                <span class="block text-sm font-semibold">Con informe técnico</span>
+                <span class="block text-xs text-muted-foreground">Formato OSFC-TI-FT-03: se envía al gerente del área para que lo firme.</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="!conFirma()"
+                class="rounded-lg border p-3 text-left transition"
+                [class]="!conFirma() ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'"
+                (click)="conFirma.set(false)"
+              >
+                <span class="block text-sm font-semibold">Sin firma</span>
+                <span class="block text-xs text-muted-foreground">Solo el motivo y el porqué. Nadie firma; queda registrada al instante.</span>
+              </button>
+            </div>
+          }
 
           @if (borrador(); as b) {
             @if (b.asignado) {
@@ -58,6 +83,31 @@ import { nombreApp } from '../../nucleo/marca';
               <div><span class="block text-xs text-muted-foreground">Placa de inventario</span><span class="font-mono">{{ b.etiqueta }}</span></div>
             </div>
 
+            @if (!conFirma() && !informe()) {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <label hlmLabel for="bajaMotivo">Motivo</label>
+                  <select id="bajaMotivo" name="motivo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="motivo">
+                    <option value="">Elige el motivo...</option>
+                    @for (m of motivos; track m) {
+                      <option [value]="m">{{ m }}</option>
+                    }
+                  </select>
+                  @if (error('relacionSolicitud')) { <p class="text-sm text-destructive">{{ error('relacionSolicitud') }}</p> }
+                </div>
+                <div class="space-y-1.5">
+                  <label hlmLabel for="bajaFechaSinFirma">Fecha</label>
+                  <input hlmInput id="bajaFechaSinFirma" name="fechaSinFirma" type="date" class="w-full" [(ngModel)]="fechaInforme" />
+                  @if (error('fechaInforme')) { <p class="text-sm text-destructive">{{ error('fechaInforme') }}</p> }
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <label hlmLabel for="bajaPorque">¿Por qué se da de baja?</label>
+                <textarea hlmTextarea id="bajaPorque" name="porque" rows="4" class="w-full" [(ngModel)]="detalleRevision"
+                          placeholder="Ej.: se lo robaron en la planta; hay denuncia policial N° ..."></textarea>
+                @if (error('detalleRevision')) { <p class="text-sm text-destructive">{{ error('detalleRevision') }}</p> }
+              </div>
+            } @else {
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="space-y-1.5">
                 <label hlmLabel for="bajaSucursal">Sucursal</label>
@@ -105,6 +155,7 @@ import { nombreApp } from '../../nucleo/marca';
               <nx-buscar-persona [(elegida)]="firmante" idEntrada="bajaFirmante" />
               @if (error('firmantePersonaId')) { <p class="text-sm text-destructive">{{ error('firmantePersonaId') }}</p> }
             </div>
+            }
 
             @if (b.anteriores.length) {
               <div class="text-sm">
@@ -133,7 +184,7 @@ import { nombreApp } from '../../nucleo/marca';
           <hlm-dialog-footer>
             <button hlmBtn type="button" variant="outline" (click)="abierto.set(false)">Cancelar</button>
             <button hlmBtn type="submit" [variant]="informe() ? 'default' : 'destructive'" [disabled]="guardando() || !borrador() || borrador()!.asignado">
-              {{ guardando() ? 'Enviando...' : informe() ? 'Guardar y reenviar a firmar' : 'Dar de baja y enviar a firmar' }}
+              {{ guardando() ? 'Guardando...' : informe() ? 'Guardar y reenviar a firmar' : conFirma() ? 'Dar de baja y enviar a firmar' : 'Dar de baja' }}
             </button>
           </hlm-dialog-footer>
         </form>
@@ -158,6 +209,11 @@ export class DarDeBaja {
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   readonly firmante = signal<PersonaEncontrada | null>(null);
+  /** Con informe técnico firmado por el gerente, o sin firma (solo el motivo) */
+  readonly conFirma = signal(true);
+  protected readonly motivos = MOTIVOS_BAJA_SIN_FIRMA;
+  /** El motivo de una baja sin firma */
+  motivo = '';
 
   sucursal = '';
   fechaInforme = '';
@@ -186,6 +242,8 @@ export class DarDeBaja {
     this.borrador.set(null);
     this.errores.set({});
     this.firmante.set(null);
+    this.conFirma.set(true);
+    this.motivo = '';
     const informe = this.informe();
     if (informe) {
       this.desdeInforme(informe);
@@ -217,11 +275,11 @@ export class DarDeBaja {
     this.usuarioEquipo = i.usuarioEquipo ?? '';
     this.relacionSolicitud = i.relacionSolicitud;
     this.detalleRevision = i.detalleRevision;
-    this.conceptoTecnico = i.conceptoTecnico;
+    this.conceptoTecnico = i.conceptoTecnico ?? '';
     this.comentario = '';
     this.firmante.set({
-      id: i.firmantePersonaId,
-      nombre: i.firmante,
+      id: i.firmantePersonaId ?? 0,
+      nombre: i.firmante ?? '',
       tipoDocumento: i.firmanteDocumento ? 'DNI' : null,
       numeroDocumento: i.firmanteDocumento,
       correo: null,
@@ -249,7 +307,10 @@ export class DarDeBaja {
   async guardar(): Promise<void> {
     this.guardando.set(true);
     this.errores.set({});
-    const datos = {
+    const sinFirma = !this.conFirma() && !this.informe();
+    const datos = sinFirma
+      ? { conFirma: false, fechaInforme: this.fechaInforme || null, relacionSolicitud: this.motivo, detalleRevision: this.detalleRevision }
+      : {
       fechaInforme: this.fechaInforme || null,
       sucursal: this.sucursal,
       ubicacion: this.ubicacion,
@@ -269,7 +330,11 @@ export class DarDeBaja {
         avisos.exito(`Informe ${informe.codigo} corregido. Se reenvió a ${this.firmante()?.nombre} para su firma.`);
       } else {
         id = (await this.http.post<{ id: number }>(`/api/inventario/bajas/equipos/${encodeURIComponent(this.etiqueta())}`, datos)).id;
-        avisos.exito(`Equipo ${this.etiqueta()} dado de baja. El informe se envió a ${this.firmante()?.nombre} para su firma.`);
+        avisos.exito(
+          sinFirma
+            ? `Equipo ${this.etiqueta()} dado de baja (sin firma).`
+            : `Equipo ${this.etiqueta()} dado de baja. El informe se envió a ${this.firmante()?.nombre} para su firma.`,
+        );
       }
       this.abierto.set(false);
       this.hecho.emit(id);
