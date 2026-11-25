@@ -581,8 +581,10 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'Entra a Operaciones › Compras y alquileres y pulsa "Registrar compra".',
           'Llena el N° de documento, la Fecha, el Tipo (Compra o Alquiler) y el Proveedor.',
-          'En Montos y documentos elige la Moneda y llena el Subtotal y el IGV.',
-          'Agrega los equipos, con sus meses de garantía, y pulsa "Registrar compra".',
+          'En Montos y documentos elige la Moneda y llena el Subtotal y el IGV. En Documentos pega el enlace o pulsa "Subir PDF"; con el ojo lo ves antes de guardar.',
+          'Agrega los equipos con su precio sin IGV (como en la orden de compra): su suma debe cuadrar con el Subtotal.',
+          'Con varios modelos, en "Aplicar en bloque" elige el modelo en "A qué equipos", pon su precio y garantía y pulsa Aplicar; repite con cada modelo.',
+          'Pulsa "Registrar compra". En la ficha ves hasta cuándo dura la garantía y dónde está hoy cada equipo.',
         ],
       },
     ],

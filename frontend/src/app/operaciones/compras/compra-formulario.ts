@@ -12,6 +12,12 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_COMPRAS, simboloMoneda } from './compras';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { VisorDocumento, nombreDeDocumento } from '../../compartido/visor-documento';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX } from '@ng-icons/lucide';
+
+/** Los PDF subidos a ORVEX se enlazan así (los demás documentos son enlaces de otros sitios) */
+const RUTA_PDF_SUBIDO = '/api/operaciones/compras/archivos/';
 
 type CampoPrecio = 'precioCompraSoles' | 'precioCompraDolares' | 'precioAlquilerSoles' | 'precioAlquilerDolares';
 
@@ -73,7 +79,20 @@ export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
 /** Alta y edición de una compra o alquiler (create/edit de v1), con sus equipos, montos y documentos. */
 @Component({
   selector: 'nx-compra-formulario',
-  imports: [SelectorBuscable, DecimalPipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports],
+  imports: [
+    SelectorBuscable,
+    DecimalPipe,
+    FormsModule,
+    RouterLink,
+    NgIcon,
+    VisorDocumento,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTableImports,
+    HlmTextareaImports,
+  ],
+  providers: [provideIcons({ lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX })],
   templateUrl: './compra-formulario.html',
 })
 export class CompraFormulario implements OnInit {
@@ -133,6 +152,40 @@ export class CompraFormulario implements OnInit {
 
   /** "Aplicar a todos": lo que se llene se pone en todos los equipos (o en los filtrados) */
   masivo = { empresaId: null as number | null, precio: null as number | null, garantiaMeses: null as number | null };
+  /** A qué equipos se aplica: null = todos (o los filtrados); si no, solo los de ese modelo */
+  modeloMasivo: string | null = null;
+
+  /** El modelo de un equipo, para agrupar (fabricante y modelo, o "Sin modelo") */
+  private modeloDe(item: ItemCompra): string {
+    return item.descripcion?.trim() || 'Sin modelo';
+  }
+
+  /** Los modelos de la compra, con cuántos equipos y el precio que tienen (si todos tienen el mismo) */
+  readonly modelos = computed(() => {
+    const grupos = new Map<string, { nombre: string; cantidad: number; precios: Set<number | null> }>();
+    for (const item of this.items()) {
+      const nombre = this.modeloDe(item);
+      const grupo = grupos.get(nombre) ?? { nombre, cantidad: 0, precios: new Set<number | null>() };
+      grupo.cantidad++;
+      grupo.precios.add(item[this.campo()] ?? null);
+      grupos.set(nombre, grupo);
+    }
+    return [...grupos.values()]
+      .map((g) => ({ nombre: g.nombre, cantidad: g.cantidad, precio: g.precios.size === 1 ? [...g.precios][0] : undefined }))
+      .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
+  });
+
+  /** Elegir un modelo propone su precio actual (si todos sus equipos tienen el mismo) */
+  elegirModeloMasivo(nombre: string | null): void {
+    this.modeloMasivo = nombre;
+    const modelo = this.modelos().find((m) => m.nombre === nombre);
+    this.masivo = { ...this.masivo, precio: modelo && modelo.precio !== undefined ? modelo.precio : null };
+  }
+
+  /** Sin subtotal (compra antigua o aún sin llenar): se puede tomar la suma de los equipos */
+  usarSumaComoSubtotal(): void {
+    this.subtotal.set(this.sumaItems());
+  }
   /** Filtro de los equipos ya agregados (con muchos equipos) */
   readonly filtroItems = signal('');
   /** Los equipos que se ven, con su posición en la lista (los cambios y los errores van por posición) */
@@ -151,8 +204,20 @@ export class CompraFormulario implements OnInit {
   // supera el total saltaba con montos iguales
   readonly total = computed(() => redondear(Number(this.subtotal() ?? 0) + Number(this.igv() ?? 0)));
   readonly sumaItems = computed(() => sumarPrecios(this.items().map((item) => item[this.campo()])));
-  /** Cuánto supera la suma de los equipos al total (0 si no lo supera) */
-  readonly excedente = computed(() => Math.max(0, redondear(this.sumaItems() - this.total())));
+  /** Los precios de los equipos son los de la orden de compra, sin IGV: suman el subtotal */
+  readonly subtotalSinIgv = computed(() => redondear(Number(this.subtotal() ?? 0)));
+  /** Cuánto supera la suma de los equipos al subtotal (0 si no lo supera) */
+  readonly excedente = computed(() => Math.max(0, redondear(this.sumaItems() - this.subtotalSinIgv())));
+  /** Por cuánto se multiplica un precio sin IGV para tenerlo con IGV (1 si no hay IGV) */
+  readonly factorIgv = computed(() => {
+    const subtotal = Number(this.subtotal() ?? 0);
+    return subtotal > 0 && Number(this.igv() ?? 0) > 0 ? this.total() / subtotal : 1;
+  });
+
+  /** El precio con IGV, solo como referencia (null si no hay IGV o no hay precio) */
+  conIgv(precio: number | null | undefined): number | null {
+    return precio && this.factorIgv() !== 1 ? redondear(Number(precio) * this.factorIgv()) : null;
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -243,7 +308,12 @@ export class CompraFormulario implements OnInit {
 
   aplicarATodos(): void {
     const { empresaId, precio, garantiaMeses } = this.masivo;
-    const destino = new Set(this.itemsFiltrados().map((fila) => fila.indice));
+    const modelo = this.modeloMasivo;
+    const destino = new Set(
+      this.itemsFiltrados()
+        .filter((fila) => modelo === null || this.modeloDe(fila.item) === modelo)
+        .map((fila) => fila.indice),
+    );
     const campo = this.campo();
     this.items.update((items) =>
       items.map((item, indice) =>
@@ -257,8 +327,9 @@ export class CompraFormulario implements OnInit {
           : item,
       ),
     );
-    avisos.exito(`Se aplicó a ${destino.size} ${destino.size === 1 ? 'equipo' : 'equipos'}.`);
+    avisos.exito(`Se aplicó a ${destino.size} ${destino.size === 1 ? 'equipo' : 'equipos'}${modelo ? ' ' + modelo : ''}.`);
     this.masivo = { empresaId: null, precio: null, garantiaMeses: null };
+    this.modeloMasivo = null;
   }
 
   /** Al editar, si se llegó desde el detalle de la compra, se vuelve a él con el Atrás (no al listado) */
@@ -289,6 +360,51 @@ export class CompraFormulario implements OnInit {
       this.porcentajeIgv.set(porcentaje === null ? IGV_PERU : Math.round(porcentaje * 100) / 100);
     }
     this.modoIgv.set(modo);
+  }
+
+  // ── Documentos: enlaces y PDF subidos, con vista previa
+  /** El documento abierto en el visor */
+  readonly documentoAbierto = signal<string | null>(null);
+  readonly subiendo = signal(false);
+  protected readonly nombreDocumento = nombreDeDocumento;
+
+  esPdfSubido(url: string): boolean {
+    return url.startsWith(RUTA_PDF_SUBIDO);
+  }
+
+  /** Un enlace se puede previsualizar cuando ya parece un enlace completo */
+  sePuedeVer(url: string): boolean {
+    return this.esPdfSubido(url) || /^https?:\/\/\S+\.\S+/.test(url.trim());
+  }
+
+  quitarDocumento(indice: number): void {
+    this.documentos.update((docs) => {
+      const quedan = docs.filter((_, j) => j !== indice);
+      return quedan.length ? quedan : [''];
+    });
+  }
+
+  /** Sube los PDF elegidos y los agrega a los documentos (ocupan el lugar de un enlace vacío, si hay) */
+  async subirPdf(entrada: HTMLInputElement): Promise<void> {
+    const archivos = Array.from(entrada.files ?? []);
+    entrada.value = '';
+    if (!archivos.length) {
+      return;
+    }
+    this.subiendo.set(true);
+    try {
+      for (const archivo of archivos) {
+        const envio = new FormData();
+        envio.append('archivo', archivo);
+        const subido = await this.http.post<{ url: string; nombre: string }>(`${API_COMPRAS}/archivos`, envio);
+        this.documentos.update((docs) => [...docs.filter((d) => d.trim() !== ''), subido.url]);
+      }
+      avisos.exito(archivos.length === 1 ? 'PDF subido: se guarda con la compra.' : `${archivos.length} PDF subidos: se guardan con la compra.`);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.subiendo.set(false);
+    }
   }
 
   cambiarDocumento(indice: number, valor: string): void {

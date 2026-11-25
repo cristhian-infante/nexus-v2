@@ -121,16 +121,56 @@
           </div>
         </div>
         <div class="space-y-2">
-          <span hlmLabel>Documentos (enlaces)</span>
+          <span hlmLabel>Documentos</span>
+          <p class="text-xs text-muted-foreground">Pega el enlace de la orden, la factura o la guía, o sube el PDF. Con el ojo los ves antes de guardar.</p>
           @for (doc of documentos(); track $index; let i = $index) {
-            <div class="flex gap-2">
-              <input hlmInput class="w-full" placeholder="https://..." [value]="doc" (input)="cambiarDocumento(i, $any($event.target).value)" />
-              <button hlmBtn type="button" size="sm" variant="ghost" class="h-9 text-muted-foreground" title="Quitar enlace" (click)="documentos.set(documentos().filter((_, j) => j !== i))">✕</button>
-            </div>
+            @if (esPdfSubido(doc)) {
+              <div class="flex items-center gap-2 rounded-md border bg-muted/30 py-1 pr-1 pl-3">
+                <ng-icon name="lucideFileText" class="shrink-0 text-primary" />
+                <span class="min-w-0 flex-1 truncate text-sm font-medium" [title]="nombreDocumento(doc)">{{ nombreDocumento(doc) }}</span>
+                <span class="shrink-0 rounded bg-primary/10 px-1.5 text-[11px] font-medium text-primary">PDF subido</span>
+                <button hlmBtn type="button" size="icon-sm" variant="ghost" title="Ver" aria-label="Ver el PDF" (click)="documentoAbierto.set(doc)">
+                  <ng-icon name="lucideEye" />
+                </button>
+                <button hlmBtn type="button" size="icon-sm" variant="ghost" class="text-muted-foreground" title="Quitar" aria-label="Quitar el PDF" (click)="quitarDocumento(i)">
+                  <ng-icon name="lucideX" />
+                </button>
+              </div>
+            } @else {
+              <div class="flex gap-1.5">
+                <div class="relative w-full">
+                  <ng-icon name="lucideLink" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" size="15" />
+                  <input hlmInput class="w-full pl-9" placeholder="https://..." [value]="doc" (input)="cambiarDocumento(i, $any($event.target).value)" />
+                </div>
+                <button
+                  hlmBtn
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  class="shrink-0"
+                  title="Ver"
+                  aria-label="Ver el documento del enlace"
+                  [disabled]="!sePuedeVer(doc)"
+                  (click)="documentoAbierto.set(doc.trim())"
+                >
+                  <ng-icon name="lucideEye" />
+                </button>
+                <button hlmBtn type="button" size="icon" variant="ghost" class="shrink-0 text-muted-foreground" title="Quitar" aria-label="Quitar el enlace" (click)="quitarDocumento(i)">
+                  <ng-icon name="lucideX" />
+                </button>
+              </div>
+            }
           }
-          <button hlmBtn type="button" size="sm" variant="outline" (click)="documentos.set([...documentos(), ''])">+ Agregar enlace</button>
+          <div class="flex flex-wrap gap-2">
+            <button hlmBtn type="button" size="sm" variant="outline" (click)="documentos.set([...documentos(), ''])"><ng-icon name="lucideLink" class="mr-1.5" size="14" /> Agregar enlace</button>
+            <button hlmBtn type="button" size="sm" variant="outline" [disabled]="subiendo()" (click)="selectorPdf.click()">
+              <ng-icon name="lucideUpload" class="mr-1.5" size="14" /> {{ subiendo() ? 'Subiendo...' : 'Subir PDF' }}
+            </button>
+            <input #selectorPdf type="file" accept="application/pdf,.pdf" multiple class="hidden" (change)="subirPdf(selectorPdf)" />
+          </div>
           @if (error('documentos')) { <p class="text-sm text-destructive">{{ error('documentos') }}</p> }
         </div>
+        <nx-visor-documento [url]="documentoAbierto()" (cerrar)="documentoAbierto.set(null)" />
       </div>
     </section>
 
@@ -142,7 +182,7 @@
           @if (items().length > 0) {
             <p class="text-xs text-muted-foreground">
               Suma de precios: <span class="font-medium tabular-nums" [class]="excedente() > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'">{{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }}</span>
-              de {{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}
+              de {{ simbolo(moneda()) }} {{ subtotalSinIgv() | number: '1.2-2' }} (subtotal sin IGV)
             </p>
           }
         </div>
@@ -170,16 +210,30 @@
       @if (error('items')) { <p class="px-5 pt-3 text-sm text-destructive">{{ error('items') }}</p> }
       @if (items().length > 0 && excedente() > 0) {
         <p class="mx-5 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-          La suma de los equipos ({{ sumaItems() | number: '1.2-2' }}) supera el total ({{ total() | number: '1.2-2' }}).
+          La suma de los equipos ({{ sumaItems() | number: '1.2-2' }}) supera el subtotal sin IGV ({{ subtotalSinIgv() | number: '1.2-2' }}).
+          @if (!subtotalSinIgv()) {
+            <button type="button" class="ml-1 font-semibold underline underline-offset-2 hover:no-underline" (click)="usarSumaComoSubtotal()">
+              Usar {{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }} como subtotal
+            </button>
+          }
         </p>
       }
 
       @if (items().length > 0) {
-        <!-- Aplicar a todos: lo que se llene se pone en todos los equipos (o en los filtrados) -->
+        <!-- Aplicar en bloque: lo que se llene se pone en todos los equipos, en los filtrados o solo en los de un modelo -->
         <div class="flex flex-wrap items-end gap-3 border-b bg-muted/30 px-5 py-3">
-          <p class="w-full text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Aplicar a {{ filtroItems() ? 'los ' + itemsFiltrados().length + ' equipos filtrados' : 'todos los equipos' }}
-          </p>
+          <p class="w-full text-xs font-semibold tracking-wide text-muted-foreground uppercase">Aplicar en bloque</p>
+          <div class="min-w-48 flex-1 space-y-1 sm:max-w-72">
+            <label class="text-xs text-muted-foreground" for="masivo-modelo">A qué equipos</label>
+            <select id="masivo-modelo" name="masivoModelo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="modeloMasivo" (ngModelChange)="elegirModeloMasivo($event)">
+              <option [ngValue]="null">{{ filtroItems() ? 'Los ' + itemsFiltrados().length + ' filtrados' : 'Todos (' + items().length + ')' }}</option>
+              @if (modelos().length > 1) {
+                @for (m of modelos(); track m.nombre) {
+                  <option [ngValue]="m.nombre">{{ m.nombre }} ({{ m.cantidad }})</option>
+                }
+              }
+            </select>
+          </div>
           <div class="min-w-40 flex-1 space-y-1 sm:max-w-56">
             <label class="text-xs text-muted-foreground" for="masivo-empresa">Empresa</label>
             <select id="masivo-empresa" name="masivoEmpresa" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="masivo.empresaId">
@@ -190,7 +244,7 @@
             </select>
           </div>
           <div class="w-32 space-y-1">
-            <label class="text-xs text-muted-foreground" for="masivo-precio">Precio {{ simbolo(moneda()) }}</label>
+            <label class="text-xs text-muted-foreground" for="masivo-precio">Precio {{ simbolo(moneda()) }} (sin IGV)</label>
             <input hlmInput id="masivo-precio" name="masivoPrecio" type="number" min="0" step="0.01" class="w-full tabular-nums" placeholder="—" [(ngModel)]="masivo.precio" />
           </div>
           <div class="w-32 space-y-1">
@@ -214,7 +268,7 @@
                   <th hlmTh>Equipo</th>
                   <th hlmTh>Serie</th>
                   <th hlmTh class="min-w-44">Empresa</th>
-                  <th hlmTh class="w-32">Precio {{ simbolo(moneda()) }}</th>
+                  <th hlmTh class="w-36">Precio {{ simbolo(moneda()) }} <span class="font-normal normal-case">(sin IGV)</span></th>
                   <th hlmTh class="w-28">Garantía</th>
                   <th hlmTh class="min-w-44">Observaciones</th>
                   <th hlmTh class="w-12"><span class="sr-only">Quitar</span></th>
@@ -240,6 +294,9 @@
                     <td hlmTd data-label="Precio">
                       <input hlmInput type="number" min="0" step="0.01" class="w-full tabular-nums" placeholder="0.00" [attr.aria-label]="'Precio de ' + fila.item.etiqueta" [value]="fila.item[campo()] ?? ''"
                         (input)="cambiarItem(fila.indice, campo(), $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                      @if (conIgv(fila.item[campo()]); as conImpuesto) {
+                        <p class="mt-0.5 text-[11px] text-muted-foreground tabular-nums">con IGV {{ simbolo(moneda()) }} {{ conImpuesto | number: '1.2-2' }}</p>
+                      }
                       @if (error('items.' + fila.indice + '.' + campo())) { <p class="text-xs text-destructive">{{ error('items.' + fila.indice + '.' + campo()) }}</p> }
                     </td>
                     <td hlmTd data-label="Garantía (meses)">
@@ -275,11 +332,11 @@
           [class]="excedente() > 0 ? 'bg-red-50 font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'text-muted-foreground'"
           role="status"
         >
-          <span class="size-2 shrink-0 rounded-full" [class]="excedente() > 0 ? 'bg-red-500' : sumaItems() === total() ? 'bg-emerald-500' : 'bg-amber-400'"></span>
+          <span class="size-2 shrink-0 rounded-full" [class]="excedente() > 0 ? 'bg-red-500' : sumaItems() === subtotalSinIgv() ? 'bg-emerald-500' : 'bg-amber-400'"></span>
           @if (excedente() > 0) {
-            La suma de los equipos supera el total por {{ simbolo(moneda()) }} {{ excedente() | number: '1.2-2' }}
+            La suma de los equipos supera el subtotal sin IGV por {{ simbolo(moneda()) }} {{ excedente() | number: '1.2-2' }}
           } @else {
-            Equipos: {{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }} de {{ simbolo(moneda()) }} {{ total() | number: '1.2-2' }}
+            Equipos: {{ simbolo(moneda()) }} {{ sumaItems() | number: '1.2-2' }} de {{ simbolo(moneda()) }} {{ subtotalSinIgv() | number: '1.2-2' }} (sin IGV)
           }
         </p>
       }

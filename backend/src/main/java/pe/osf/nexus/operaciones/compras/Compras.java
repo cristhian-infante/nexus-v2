@@ -13,13 +13,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 
 /**
  * Compras y alquileres de equipos (CompraController + StoreCompraRequest de v1). El total es
- * subtotal + IGV (no se calcula el IGV ni se convierte la moneda) y cada ítem lleva el precio de la
+ * subtotal + IGV (no se calcula el IGV ni se convierte la moneda) y cada ítem lleva el precio sin IGV de la
  * columna que corresponde al tipo y la moneda. Corrección de v1: un equipo no puede estar en dos
  * compras vigentes (v1 solo lo evitaba en la pantalla).
  */
@@ -31,6 +32,67 @@ public class Compras {
     private static final Set<String> MONEDAS = Set.of("PEN", "USD");
 
     private final JdbcTemplate bd;
+    private final ArchivosPrivados archivosPrivados;
+
+    /** Los PDF subidos se guardan aparte y se enlazan con esta ruta: /api/operaciones/compras/archivos/{id}/{nombre} */
+    public static final String RUTA_ARCHIVOS = "/api/operaciones/compras/archivos/";
+    private static final String ID_ARCHIVO = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    private static final java.util.regex.Pattern ARCHIVO_SUBIDO = java.util.regex.Pattern.compile(
+            "^/api/operaciones/compras/archivos/" + ID_ARCHIVO + "/[^/]{1,200}$");
+    private static final long MAXIMO_BYTES_PDF = 20L * 1024 * 1024;
+
+    /** Un PDF ya subido: el enlace que se guarda entre los documentos de la compra y su nombre */
+    public record ArchivoSubido(String url, String nombre) {
+    }
+
+    /**
+     * Sube un PDF (la orden de compra, la factura, la guía…) para agregarlo a los documentos de una compra: se guarda en
+     * la carpeta privada y responde el enlace interno, que se guarda como cualquier otro documento al guardar la compra.
+     */
+    public ArchivoSubido subirArchivo(org.springframework.web.multipart.MultipartFile archivo) {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new ErrorDeValidacion("archivo", "Elige el PDF.");
+        }
+        if (archivo.getSize() > MAXIMO_BYTES_PDF) {
+            throw new ErrorDeValidacion("archivo", "El PDF no debe pesar más de 20 MB.");
+        }
+        byte[] contenido;
+        try {
+            contenido = archivo.getBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (contenido.length < 5 || !"%PDF-".equals(new String(contenido, 0, 5, java.nio.charset.StandardCharsets.US_ASCII))) {
+            throw new ErrorDeValidacion("archivo", "El archivo debe ser un PDF.");
+        }
+
+        String id = java.util.UUID.randomUUID().toString();
+        String original = archivo.getOriginalFilename() == null ? "" : archivo.getOriginalFilename();
+        String nombre = original.replaceAll(".*[/\\\\]", "").replaceAll("[^\\p{L}\\p{N} ._()-]", "_").trim();
+        if (nombre.isBlank() || nombre.equalsIgnoreCase(".pdf")) {
+            nombre = "documento.pdf";
+        }
+        if (!nombre.toLowerCase().endsWith(".pdf")) {
+            nombre = nombre + ".pdf";
+        }
+        if (nombre.length() > 150) {
+            nombre = nombre.substring(0, 146) + ".pdf";
+        }
+        archivosPrivados.guardar("compras/" + id + ".pdf", contenido);
+
+        return new ArchivoSubido(RUTA_ARCHIVOS + id + "/" + java.net.URLEncoder.encode(nombre, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"),
+                nombre);
+    }
+
+    /** El PDF subido con ese id (de su enlace), o 404 */
+    public java.nio.file.Path archivo(String id) {
+        java.nio.file.Path archivo = id != null && id.matches(ID_ARCHIVO) ? archivosPrivados.buscar("compras/" + id + ".pdf") : null;
+        if (archivo == null) {
+            throw new NoEncontrado("El documento no existe.");
+        }
+
+        return archivo;
+    }
 
     public record Item(Long equipoId, Long empresaId, BigDecimal precioCompraSoles, BigDecimal precioCompraDolares,
                        BigDecimal precioAlquilerSoles, BigDecimal precioAlquilerDolares, Integer garantiaMeses, String observaciones) {
@@ -142,8 +204,9 @@ public class Compras {
             if (limpia == null) {
                 continue;
             }
-            if (limpia.length() > 2048 || !(limpia.startsWith("http://") || limpia.startsWith("https://"))) {
-                errores.put("documentos", "Cada documento debe ser un enlace (http o https) de hasta 2048 caracteres.");
+            boolean subido = ARCHIVO_SUBIDO.matcher(limpia).matches();
+            if (limpia.length() > 2048 || !(subido || limpia.startsWith("http://") || limpia.startsWith("https://"))) {
+                errores.put("documentos", "Cada documento debe ser un enlace (http o https) de hasta 2048 caracteres o un PDF subido.");
             }
             documentos.add(limpia);
         }
@@ -189,9 +252,11 @@ public class Compras {
                 suma = suma.add(precio);
             }
         }
-        if (!items.isEmpty() && campo != null && suma.compareTo(total) > 0) {
-            errores.putIfAbsent("items", "La suma de los items (" + suma.stripTrailingZeros().toPlainString() + ") excede el total de la compra ("
-                    + total.stripTrailingZeros().toPlainString() + ").");
+        // Los precios de los equipos son los de la orden de compra, sin IGV: se comparan con el subtotal
+        BigDecimal subtotal = datos.subtotal() == null ? total : datos.subtotal();
+        if (!items.isEmpty() && campo != null && suma.compareTo(subtotal) > 0) {
+            errores.putIfAbsent("items", "La suma de los precios (" + suma.stripTrailingZeros().toPlainString() + ") excede el subtotal sin IGV de la compra ("
+                    + subtotal.stripTrailingZeros().toPlainString() + ").");
         }
 
         if (!errores.isEmpty()) {

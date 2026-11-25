@@ -44,9 +44,14 @@ public class CompraController {
                              BigDecimal total, int items, String creadoPor, LocalDateTime eliminadoEn, String eliminadoPor) {
     }
 
+    /**
+     * Un equipo de la compra y cómo está hoy: su tipo, su estado, a quién está asignado y sus reclamos de garantía
+     * (reclamoAbierto = alguno sigue en curso).
+     */
     public record ItemDetalle(Long equipoId, String etiqueta, String equipo, String numeroSerie, Long empresaId, String empresa,
                               BigDecimal precioCompraSoles, BigDecimal precioCompraDolares, BigDecimal precioAlquilerSoles,
-                              BigDecimal precioAlquilerDolares, Integer garantiaMeses, String observaciones) {
+                              BigDecimal precioAlquilerDolares, Integer garantiaMeses, String observaciones, String tipoActivo,
+                              String estado, String asignadoA, int reclamosGarantia, boolean reclamoAbierto) {
     }
 
     public record Detalle(long id, String numeroDocumento, String tipoCompra, LocalDate fechaCompra, String proveedor, String proveedorContacto,
@@ -127,16 +132,22 @@ public class CompraController {
         List<ItemDetalle> items = bd.query("""
                 SELECT ci.equipo_id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS equipo, e.numero_serie, ci.empresa_id,
                        em.razon_social, ci.precio_compra_soles, ci.precio_compra_dolares, ci.precio_alquiler_soles, ci.precio_alquiler_dolares,
-                       ci.garantia_meses, ci.observaciones
+                       ci.garantia_meses, ci.observaciones, t.nombre AS tipo, e.estado,
+                       (SELECT NULLIF(TRIM(CONCAT(pe.nombres, ' ', pe.apellidos)), '') FROM asignaciones a JOIN personas pe ON pe.id = a.persona_id
+                         WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL ORDER BY a.fecha_asignacion DESC LIMIT 1) AS asignado,
+                       (SELECT COUNT(*) FROM garantias g WHERE g.equipo_id = e.id) AS reclamos,
+                       EXISTS (SELECT 1 FROM garantias g WHERE g.equipo_id = e.id AND g.resultado IS NULL) AS reclamo_abierto
                   FROM compra_items ci
                   LEFT JOIN equipos e ON e.id = ci.equipo_id
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                   LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
                   LEFT JOIN empresas em ON em.id = ci.empresa_id
                  WHERE ci.compra_id = :id ORDER BY ci.id
                 """, p, (r, n) -> new ItemDetalle(r.getObject(1, Long.class), r.getString(2), r.getString(3), r.getString(4), r.getObject(5, Long.class),
                 r.getString(6), r.getBigDecimal(7), r.getBigDecimal(8), r.getBigDecimal(9), r.getBigDecimal(10), r.getObject(11, Integer.class),
-                r.getString(12)));
+                r.getString(12), r.getString("tipo"), r.getString("estado"), r.getString("asignado"), r.getInt("reclamos"),
+                r.getBoolean("reclamo_abierto")));
 
         return bd.query("""
                 SELECT c.*, u.name AS creado_por_nombre
@@ -148,6 +159,26 @@ public class CompraController {
                 r.getString("condiciones_garantia"), documentos, items, r.getString("creado_por_nombre"),
                 r.getTimestamp("created_at") == null ? null : r.getTimestamp("created_at").toLocalDateTime()))
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("La compra no existe."));
+    }
+
+    /** Sube un PDF para los documentos de la compra: responde su enlace interno, que se guarda con la compra. */
+    @PostMapping(path = "/archivos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar')")
+    public Compras.ArchivoSubido subirArchivo(
+            @org.springframework.web.bind.annotation.RequestPart(required = false) org.springframework.web.multipart.MultipartFile archivo) {
+        return compras.subirArchivo(archivo);
+    }
+
+    /** Un PDF subido, para verlo en el visor (el nombre de la ruta es el que se descarga). */
+    @GetMapping("/archivos/{id}/{nombre}")
+    @PreAuthorize("hasAnyAuthority('operaciones.compras.ver-detalles', 'operaciones.compras.crear', 'operaciones.compras.editar')")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> archivo(@PathVariable String id, @PathVariable String nombre) {
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.inline()
+                        .filename(nombre, java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(new org.springframework.core.io.FileSystemResource(compras.archivo(id)));
     }
 
     @PostMapping

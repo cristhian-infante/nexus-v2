@@ -280,6 +280,27 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Compras: los precios de los equipos son sin IGV (como en la orden de compra) y cuadran con el subtotal; en «Aplicar en bloque» eliges a qué modelo ponerle precio y garantía, y una compra sin subtotal toma la suma de sus equipos en un clic.',
+        icono: 'lucideShoppingCart',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras',
+        desde: '3.0.10',
+      },
+      {
+        texto: 'Documentos de la compra: además del enlace, sube el PDF de la orden o la factura, y mira cualquiera de los dos antes de guardar.',
+        icono: 'lucideFileText',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras',
+        desde: '3.0.10',
+      },
+      {
+        texto: 'La ficha de la compra, renovada: el proveedor arriba, el total con su IGV, hasta cuándo dura la garantía (vigente, por vencer o vencida) y dónde está hoy cada equipo: a quién está asignado, disponible o en garantía.',
+        icono: 'lucideLayoutDashboard',
+        permiso: 'operaciones.compras.ver-detalles',
+        enlace: '/operaciones/compras',
+        desde: '3.0.10',
+      },
+      {
         texto: 'En Mis actas, «Revisar y firmar» está en el menú ⋯ con las demás acciones.',
         icono: 'lucideSignature',
         enlace: '/inventario/actas',

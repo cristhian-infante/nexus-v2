@@ -14,7 +14,7 @@ type ClaseDocumento = 'pdf' | 'imagen' | 'otro';
 /** Nombre legible de un documento a partir de su enlace: el último tramo de la ruta, sin codificar */
 export function nombreDeDocumento(url: string): string {
   try {
-    const ruta = new URL(url).pathname.split('/').filter(Boolean);
+    const ruta = new URL(url, 'https://orvex.local').pathname.split('/').filter(Boolean);
     return decodeURIComponent(ruta.at(-1) ?? url);
   } catch {
     return url;

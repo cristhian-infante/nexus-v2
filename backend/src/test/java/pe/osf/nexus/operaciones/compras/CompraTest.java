@@ -49,7 +49,18 @@ class CompraTest extends PruebaIntegracion {
                 .andExpect(status().isCreated());
 
         long id = bd.queryForObject("SELECT id FROM compras WHERE numero_documento = 'F001-1'", Long.class);
+        // Cada equipo dice cómo está hoy: a quién está asignado y sus reclamos de garantía
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Ana', 'Ruiz', '44556677') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', now())",
+                laptop, persona);
+        bd.update("""
+                INSERT INTO garantias (equipo_id, proveedor, falla, fecha_reporte, estado_anterior, created_at, updated_at)
+                VALUES (?, 'Tech SAC', 'No enciende', CURRENT_DATE, 'ASIGNADO', now(), now())
+                """, laptop);
         mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.items[0].asignadoA").value("Ana Ruiz"))
+                .andExpect(jsonPath("$.items[0].reclamosGarantia").value(1))
+                .andExpect(jsonPath("$.items[0].reclamoAbierto").value(true))
                 .andExpect(jsonPath("$.total").value(3000))
                 .andExpect(jsonPath("$.documentos.length()").value(1))
                 .andExpect(jsonPath("$.documentos[0]").value("https://drive/f1.pdf"))
@@ -65,13 +76,50 @@ class CompraTest extends PruebaIntegracion {
     }
 
     @Test
-    void exigeElPrecioQueCorrespondeYQueNoSupereElTotal() throws Exception {
+    void subeUnPdfYLoGuardaComoDocumentoDeLaCompra() throws Exception {
+        var noPdf = new org.springframework.mock.web.MockMultipartFile("archivo", "orden.pdf", "application/pdf", "hola".getBytes());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(API + "/archivos").file(noPdf).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.archivo[0]").value("El archivo debe ser un PDF."));
+
+        var pdf = new org.springframework.mock.web.MockMultipartFile("archivo", "OC 1218.pdf", "application/pdf", "%PDF-1.4 prueba".getBytes());
+        String respuesta = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(API + "/archivos").file(pdf)
+                        .header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("OC 1218.pdf"))
+                .andReturn().getResponse().getContentAsString();
+        String url = com.jayway.jsonpath.JsonPath.read(respuesta, "$.url");
+        assertThat(url).startsWith("/api/operaciones/compras/archivos/").endsWith("/OC%201218.pdf");
+
+        // Se guarda con la compra como un documento más y se ve con la sesión
+        crear(compra("F009-1", "COMPRA", "PEN", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":100}".formatted(laptop, empresa))
+                .replace("\"https://drive/f1.pdf\"", "\"" + url + "\""))
+                .andExpect(status().isCreated());
+        mvc.perform(get(java.net.URI.create(url)).header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("application/pdf"));
+        mvc.perform(get("/api/operaciones/compras/archivos/no-es-un-id/x.pdf").header("Authorization", ti)).andExpect(status().isNotFound());
+        // Un enlace interno inventado no pasa
+        crear(compra("F009-2", "COMPRA", "PEN", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":100}".formatted(laptop2, empresa))
+                .replace("\"https://drive/f1.pdf\"", "\"/api/otra/cosa.pdf\""))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void exigeElPrecioQueCorrespondeYQueNoSupereElSubtotalSinIgv() throws Exception {
         crear(compra("A-1", "ALQUILER", "USD", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":50}".formatted(laptop, empresa)))
                 .andExpect(jsonPath("$.errors['items.0.precioAlquilerDolares'][0]").value("Indica el precio del equipo."));
 
         crear(compra("A-1", "ALQUILER", "USD", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioAlquilerDolares\":80},{\"equipoId\":%d,\"empresaId\":%d,\"precioAlquilerDolares\":30}"
                 .formatted(laptop, empresa, laptop2, empresa)))
-                .andExpect(jsonPath("$.errors.items[0]").value("La suma de los items (110) excede el total de la compra (100)."));
+                .andExpect(jsonPath("$.errors.items[0]").value("La suma de los precios (110) excede el subtotal sin IGV de la compra (100)."));
+
+        // Con IGV: los precios (sin IGV) suman el subtotal, no el total
+        String conIgv = compra("A-2", "COMPRA", "PEN", "360", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":%s}")
+                .replace("\"igv\":0", "\"igv\":64.80");
+        crear(conIgv.formatted(laptop, empresa, "424.80"))
+                .andExpect(jsonPath("$.errors.items[0]").value("La suma de los precios (424.8) excede el subtotal sin IGV de la compra (360)."));
+        crear(conIgv.formatted(laptop, empresa, "360")).andExpect(status().isCreated());
     }
 
     @Test
