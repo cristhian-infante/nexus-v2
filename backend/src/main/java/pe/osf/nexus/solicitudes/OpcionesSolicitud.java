@@ -28,9 +28,9 @@ public final class OpcionesSolicitud {
     public static final Map<String, String> MODOS_SAP = mapa("lectura", "Lectura", "escritura", "Escritura");
     public static final Map<String, String> TELEFONIA = mapa("ninguna", "No necesita", "solo_linea", "Solo línea móvil", "linea_y_equipo", "Línea móvil + celular");
 
-    /** Código visible de una solicitud: RQ-00012 (sobre "numero", no sobre el id). */
+    /** Código visible de una solicitud: SOL-00012 (sobre "numero", no sobre el id). Antes era RQ-. */
     public static String codigo(long numero) {
-        return "RQ-%05d".formatted(numero);
+        return "SOL-%05d".formatted(numero);
     }
 
     public static List<Opcion> opciones(Map<String, String> mapa) {

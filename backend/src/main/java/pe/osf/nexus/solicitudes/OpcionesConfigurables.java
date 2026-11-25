@@ -55,15 +55,23 @@ public class OpcionesConfigurables {
      * SELECT; todo lo que arma son constantes del código.
      */
     public static String nombresElegidos(String tipo) {
+        return """
+                (SELECT string_agg(o.nombre, chr(31) ORDER BY o.orden, o.id) FROM solicitud_opciones o
+                  WHERE o.tipo = '%s' AND %s)
+                """.formatted(tipo, elegida(tipo)).strip();
+    }
+
+    /**
+     * Condición "la opción o fue elegida en la solicitud s": por solicitud_opciones_elegidas o por su columna de
+     * siempre (alias si / se). Todo lo que arma son constantes del código.
+     */
+    public static String elegida(String tipo) {
         String alias = ALIAS.get(tipo);
         String deSiempre = COLUMNAS_DE_SIEMPRE.get(tipo).stream()
                 .map(columna -> " OR (o.clave = '%s' AND %s.%s)".formatted(columna, alias, columna))
                 .collect(Collectors.joining());
 
-        return """
-                (SELECT string_agg(o.nombre, chr(31) ORDER BY o.orden, o.id) FROM solicitud_opciones o
-                  WHERE o.tipo = '%s' AND (EXISTS (SELECT 1 FROM solicitud_opciones_elegidas x WHERE x.solicitud_id = s.id AND x.opcion_id = o.id)%s))
-                """.formatted(tipo, deSiempre).strip();
+        return "(EXISTS (SELECT 1 FROM solicitud_opciones_elegidas x WHERE x.solicitud_id = s.id AND x.opcion_id = o.id)%s)".formatted(deSiempre);
     }
 
     /** Los nombres que armó nombresElegidos, como lista (null → vacía) */

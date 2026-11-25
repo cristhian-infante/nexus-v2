@@ -28,6 +28,32 @@ public class TareasSolicitudes {
         log.info("{} recordatorios de solicitudes por aprobar.", recordarAprobaciones().size());
     }
 
+    @Scheduled(cron = "0 0 8 * * MON-SAT", zone = "America/Lima")
+    void recordarLlegadasProgramado() {
+        log.info("{} recordatorios de equipos por llegar.", recordarLlegadas());
+    }
+
+    /** Recuerda los equipos por llegar cuya fecha estimada ya llegó y aún no se entregan. */
+    public int recordarLlegadas() {
+        int enviados = 0;
+        for (Long tarea : bd.queryForList("""
+                SELECT t.id FROM solicitud_tareas t JOIN solicitudes s ON s.id = t.solicitud_id
+                 WHERE t.hecha_at IS NULL AND t.por_llegar_fecha <= CURRENT_DATE AND s.estado IN ('en_atencion', 'pend_completar')
+                   AND (t.recordatorio_llegada_at IS NULL OR t.recordatorio_llegada_at < t.por_llegar_fecha)
+                 ORDER BY t.id
+                """, Long.class)) {
+            try {
+                if (solicitudes.recordarLlegada(tarea)) {
+                    enviados++;
+                }
+            } catch (RuntimeException e) {
+                log.warn("Tarea {}: {}", tarea, e.getMessage());
+            }
+        }
+
+        return enviados;
+    }
+
     /**
      * Recuerda a cada aprobador sus solicitudes pendientes, una vez por día de oficina y hasta tres veces por paso (ver
      * {@link Solicitudes#recordarAprobacion}). Solo en horario de oficina: de noche o el fin de semana no se envía nada.

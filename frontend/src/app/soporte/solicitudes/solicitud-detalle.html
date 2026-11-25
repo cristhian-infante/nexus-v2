@@ -4,71 +4,65 @@
     <a hlmBtn variant="outline" class="mt-4" routerLink="/soporte/solicitudes">Volver a solicitudes</a>
   </div>
 } @else if (solicitud(); as s) {
-  <div class="flex flex-col gap-5">
-    <!-- Encabezado + recorrido -->
+  <div class="flex flex-col gap-4">
+    <!-- Encabezado: para quién es, en qué estado está y el recorrido a todo el ancho -->
     <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
-      <div class="flex flex-col gap-4 p-5 md:flex-row md:items-start">
-        <a hlmBtn variant="outline" size="icon" class="hidden shrink-0 md:inline-flex" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
+      <div class="flex flex-wrap items-start gap-x-4 gap-y-3 p-4 sm:p-5">
+        <a hlmBtn variant="ghost" size="icon" class="-ml-1 size-8 shrink-0" routerLink="/soporte/solicitudes" aria-label="Volver a solicitudes">
           <ng-icon name="lucideArrowLeft" />
         </a>
-        <div class="min-w-0 flex-1 space-y-2">
+        <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold">{{ s.codigo }}</span>
             <nx-estado-solicitud [estado]="s.estado" [etiqueta]="s.estadoEtiqueta" />
-            <span class="text-xs text-muted-foreground">{{ s.paraQuienEtiqueta }}</span>
+            <span class="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">{{ s.paraQuienEtiqueta }}</span>
           </div>
-          <h1 class="text-xl leading-tight font-bold tracking-tight md:text-2xl">{{ s.personaNombre }}</h1>
-          <p class="text-sm text-muted-foreground">
-            Pedida por <span class="font-medium text-foreground">{{ s.solicitante }}</span> · {{ s.creadaEn | date: 'dd/MM/yyyy HH:mm' }}
+          <h1 class="mt-1.5 truncate text-xl leading-tight font-bold tracking-tight sm:text-2xl">{{ s.personaNombre }}</h1>
+          <p class="mt-0.5 text-sm text-muted-foreground">
             @if (s.area) {
-              · {{ s.area }}
+              {{ s.area }} ·
             }
+            pidió <span class="font-medium text-foreground">{{ s.solicitante }}</span> el {{ s.creadaEn | date: "dd/MM/yyyy 'a las' HH:mm" }}
           </p>
         </div>
-        @if (s.puede.cancelar) {
-          <button hlmBtn variant="outline" class="shrink-0" [disabled]="ocupado()" (click)="cancelar()"><ng-icon name="lucideBan" class="mr-1.5" /> Cancelar solicitud</button>
+        @if (s.puede.reabrir || s.puede.cancelar) {
+          <div class="flex shrink-0 gap-2">
+            @if (s.puede.reabrir) {
+              <button hlmBtn variant="outline" size="sm" [disabled]="ocupado()" (click)="abrir('reabrir')"><ng-icon name="lucideRotateCcw" class="mr-1.5" /> Reabrir</button>
+            }
+            @if (s.puede.cancelar) {
+              <button hlmBtn variant="outline" size="sm" [disabled]="ocupado()" (click)="cancelar()"><ng-icon name="lucideBan" class="mr-1.5" /> Cancelar solicitud</button>
+            }
+          </div>
         }
       </div>
-      <div class="border-t bg-muted/20 px-5 py-4">
-        <ol class="grid gap-3 sm:auto-cols-fr sm:grid-flow-col">
-          @for (p of pasos(); track $index; let i = $index) {
-            <li class="flex items-start gap-2.5 sm:flex-col sm:items-center sm:text-center">
-              <span
-                class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold"
-                [class]="
-                  p.estado === 'hecho'
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : p.estado === 'actual'
-                      ? 'border-primary bg-background text-primary ring-4 ring-primary/15'
-                      : p.estado === 'rechazado'
-                        ? 'border-red-500 bg-red-500 text-white'
-                        : 'border-muted-foreground/25 text-muted-foreground'
-                "
-              >
-                @if (p.estado === 'hecho') {
-                  <ng-icon name="lucideCheck" size="14" />
-                } @else if (p.estado === 'rechazado') {
-                  <ng-icon name="lucideX" size="14" />
-                } @else {
-                  {{ i + 1 }}
-                }
-              </span>
-              <div class="min-w-0">
-                <p class="text-xs font-semibold" [class]="p.estado === 'actual' ? 'text-foreground' : 'text-muted-foreground'">{{ p.titulo }}</p>
-                @if (p.quien) {
-                  <p class="truncate text-xs text-muted-foreground">{{ p.quien }}</p>
-                }
-                @if (p.fecha && p.estado === 'hecho') {
-                  <p class="text-[11px] text-muted-foreground">{{ p.fecha | date: 'dd/MM/yyyy HH:mm' }}</p>
-                }
-              </div>
-            </li>
-          }
-        </ol>
-      </div>
+      <ol class="flex flex-wrap border-t bg-muted/20" aria-label="Recorrido de la solicitud">
+        @for (p of pasos(); track $index) {
+          <li class="relative min-w-[9rem] flex-1 px-4 pt-3.5 pb-3 sm:px-5">
+            <span
+              class="absolute inset-x-0 top-0 h-1"
+              [class]="p.estado === 'hecho' ? 'bg-emerald-500' : p.estado === 'actual' ? 'bg-primary' : p.estado === 'rechazado' ? 'bg-red-500' : 'bg-border'"
+            ></span>
+            <p class="flex items-center gap-1.5 text-xs font-semibold" [class]="p.estado === 'pendiente' ? 'text-muted-foreground' : 'text-foreground'">
+              @switch (p.estado) {
+                @case ('hecho') { <ng-icon name="lucideCircleCheckBig" size="13" class="text-emerald-600" /> }
+                @case ('rechazado') { <ng-icon name="lucideX" size="13" class="text-red-600" /> }
+                @case ('actual') { <span class="size-2 rounded-full bg-primary ring-4 ring-primary/15"></span> }
+              }
+              {{ p.titulo }}
+            </p>
+            <p class="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {{ p.quien ?? (p.estado === 'pendiente' ? 'Pendiente' : '') }}
+              @if (p.fecha && p.estado === 'hecho') {
+                · {{ p.fecha | date: 'dd/MM HH:mm' }}
+              }
+            </p>
+          </li>
+        }
+      </ol>
     </div>
 
-    <!-- Te toca aprobar -->
+    <!-- Avisos según quién mira -->
     @if (s.puede.redirigir) {
       <div class="flex flex-col gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-rose-900 dark:bg-rose-950/30">
         <div class="flex items-start gap-3">
@@ -90,9 +84,7 @@
       </div>
     }
     @if (s.puede.aprobar) {
-      <div
-        class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30"
-      >
+      <div class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30">
         <div class="flex items-start gap-3">
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600"><ng-icon name="lucideClipboardCheck" size="20" /></span>
           <div>
@@ -119,7 +111,6 @@
         </div>
       </div>
     }
-
     @if (s.estado === 'rechazada') {
       <div class="rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/30">
         <p class="font-semibold text-red-700 dark:text-red-400">Rechazada por {{ s.rechazadaPor }}</p>
@@ -129,227 +120,231 @@
       </div>
     }
 
-    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
-      <div class="flex min-w-0 flex-col gap-5">
-        <!-- Lo que se pide -->
-        <section>
-          <h2 class="mb-3 text-sm font-semibold">Lo que se pide</h2>
-          <div class="grid gap-3 md:grid-cols-2">
-            @for (clave of bloquesPedidos(); track clave) {
-              <div class="rounded-xl border bg-card p-4 shadow-xs">
-                <p class="mb-3 flex items-center gap-2 text-sm font-semibold">
-                  <span class="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="bloques[clave].icono" size="16" /></span>
-                  {{ bloques[clave].titulo }}
-                </p>
-                <div class="space-y-2.5 text-sm">
-                  @switch (clave) {
-                    @case ('correo') {
-                      @if (s.bloques.correo; as c) {
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Tipo de cuenta</p>
-                          <p class="mt-0.5">{{ c.tipo }}</p>
-                        </div>
-                        @if (c.licencias.length) {
-                          <div>
-                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Licencias</p>
-                            <div class="mt-1 flex flex-wrap gap-1.5">
-                              @for (x of c.licencias; track x) {
-                                <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
-                              }
-                            </div>
-                          </div>
-                        }
-                        @if (c.detalle) {
-                          <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ c.detalle }}</p>
-                        }
-                      }
-                    }
-                    @case ('siga') {
-                      @if (s.bloques.siga; as g) {
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Empresas</p>
-                          <div class="mt-1 flex flex-wrap gap-1.5">
-                            @for (x of g.empresas; track x) {
-                              <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
-                            }
-                          </div>
-                        </div>
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Módulos</p>
-                          <ul class="mt-1 divide-y rounded-lg border">
-                            @for (a of g.accesos; track $index) {
-                              <li class="flex items-center justify-between px-3 py-1.5 text-xs">
-                                <span>{{ a.modulo }}</span>
-                                <span class="font-medium text-muted-foreground">{{ a.permiso }}</span>
-                              </li>
-                            }
-                          </ul>
-                        </div>
-                        @if (g.detalle) {
-                          <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ g.detalle }}</p>
-                        }
-                      }
-                    }
-                    @case ('sap') {
-                      @if (s.bloques.sap; as p) {
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Sociedades</p>
-                          <div class="mt-1 flex flex-wrap gap-1.5">
-                            @for (x of p.empresas; track x) {
-                              <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
-                            }
-                          </div>
-                        </div>
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Modo</p>
-                          <p class="mt-0.5">{{ p.modo }}</p>
-                        </div>
-                        @if (p.detalle) {
-                          <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ p.detalle }}</p>
-                        }
-                      }
-                    }
-                    @default {
-                      @if (clave === 'ia' ? s.bloques.ia : s.bloques.equipo; as l) {
-                        <div>
-                          <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">{{ clave === 'ia' ? 'Herramientas' : 'Equipos' }}</p>
-                          <div class="mt-1 flex flex-wrap gap-1.5">
-                            @for (x of l.items; track x) {
-                              <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
-                            }
-                          </div>
-                        </div>
-                        @if (l.detalle) {
-                          <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ l.detalle }}</p>
-                        }
-                      }
-                    }
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        </section>
-
-        @if (s.estado === 'completada' && s.notasAtencion) {
-          <div class="rounded-xl border border-emerald-300 bg-card shadow-xs dark:border-emerald-900">
-            <p
-              class="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400"
-            >
-              <ng-icon name="lucideCircleCheckBig" size="16" /> Atención de TI
-            </p>
-            <p class="px-4 py-3 text-sm whitespace-pre-line">{{ s.notasAtencion }}</p>
-          </div>
-        }
-
-        <!-- Historial -->
-        <div class="rounded-xl border bg-card shadow-xs">
-          <p class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Historial</p>
-          <ol class="relative mx-4 my-4 space-y-3 border-l pl-4">
-            @for (h of s.historial; track h.id) {
-              <li class="relative">
-                <span class="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-primary"></span>
-                <p class="text-sm">
-                  <span class="font-medium">{{ h.usuario }}</span><span class="text-muted-foreground"> {{ acciones[h.accion] ?? h.accion }}</span>
-                </p>
-                @if (h.detalle) {
-                  <p class="mt-0.5 text-xs whitespace-pre-line text-muted-foreground">{{ h.detalle }}</p>
-                }
-                <p class="text-[11px] text-muted-foreground">{{ h.creadaEn | date: 'dd/MM/yyyy HH:mm' }}</p>
-              </li>
-            }
-          </ol>
-        </div>
-      </div>
-
-      <aside class="flex flex-col gap-4 xl:sticky xl:top-4">
-        <!-- Atención de TI -->
-        @if (s.puede.atender) {
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <!-- Centro: el trabajo y lo que pasó -->
+      <div class="flex min-w-0 flex-col gap-4">
+        @if (hayAtencion()) {
           <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
-            <p class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">
-              <ng-icon name="lucideHand" class="text-primary" size="16" /> Atención de TI
-            </p>
-            <div class="space-y-3 px-4 py-3">
-              <div class="grid gap-1.5">
-                <label hlmLabel class="text-xs" for="tecnico">Responsable</label>
-                <div class="flex gap-2">
-                  <select id="tecnico" name="tecnico" class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" [(ngModel)]="tecnicoId">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
+              <p class="flex items-center gap-2 text-sm font-semibold"><ng-icon name="lucideHand" class="text-primary" size="16" /> Atención de TI</p>
+              @if (s.tareas.length) {
+                <span class="text-xs text-muted-foreground">{{ s.tareas.length - tareasPendientes() }} de {{ s.tareas.length }} hechas</span>
+              }
+              @if (s.puede.asignar) {
+                <div class="ml-auto flex items-center gap-2">
+                  <label class="text-xs text-muted-foreground" for="tecnico">Responsable</label>
+                  <select id="tecnico" name="tecnico" class="h-8 w-48 rounded-md border bg-background px-2 text-sm" [(ngModel)]="tecnicoId">
                     <option [ngValue]="null">Elige un técnico</option>
                     @for (t of s.tecnicos; track t.id) {
                       <option [ngValue]="t.id">{{ t.nombre }}</option>
                     }
                   </select>
-                  <button hlmBtn variant="outline" [disabled]="!tecnicoId || ocupado()" (click)="asignar()">Asignar</button>
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    [disabled]="!tecnicoId || tecnicoId === responsableId || ocupado()"
+                    [title]="tecnicoId === responsableId ? 'Ya la está atendiendo: elige a otra persona para reasignarla' : ''"
+                    (click)="asignar()"
+                  >
+                    Asignar
+                  </button>
                 </div>
-              </div>
-              @if (s.estado === 'aprobada') {
-                <button hlmBtn variant="secondary" class="w-full" [disabled]="ocupado()" (click)="tomar()"><ng-icon name="lucideHand" class="mr-1.5" /> Tomarla yo</button>
-              }
-              @if (s.puede.completar) {
-                <button hlmBtn [variant]="tareasPendientes() ? 'outline' : 'default'" class="w-full" [disabled]="faltanEquipos() || ocupado()" (click)="abrir('completar')">
-                  <ng-icon name="lucideCircleCheckBig" class="mr-1.5" /> {{ tareasPendientes() ? 'Completar todo de una vez' : 'Marcar como completada' }}
-                </button>
-                @if (faltanEquipos()) {
-                  <p class="text-center text-xs text-amber-600 dark:text-amber-400">Antes registra con qué equipos se atendió.</p>
-                }
+              } @else {
+                <div class="ml-auto flex items-center gap-3">
+                  @if (s.tecnico) {
+                    <span class="text-xs text-muted-foreground">Responsable: <span class="text-foreground">{{ s.tecnico }}</span></span>
+                  }
+                  @if (s.puede.atender && puedeTrabajar() && !soyResponsable()) {
+                    <button hlmBtn variant="outline" size="sm" [disabled]="ocupado()" (click)="tomar()"><ng-icon name="lucideHand" class="mr-1.5" /> Tomarla yo</button>
+                  }
+                </div>
               }
             </div>
-          </div>
-        }
+            @if (s.tareas.length) {
+              <div class="h-1 bg-muted" aria-hidden="true">
+                <div class="h-1 bg-emerald-500 transition-all" [style.width.%]="((s.tareas.length - tareasPendientes()) / s.tareas.length) * 100"></div>
+              </div>
+            }
 
-        <!-- Lo que TI tiene que hacer: una tarea por cada cosa pedida -->
-        @if (s.tareas.length) {
-          <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
-            <p class="flex items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">
-              <span class="flex items-center gap-2"><ng-icon name="lucideSquareCheck" class="text-primary" size="16" /> Tareas de TI</span>
-              <span class="text-xs font-medium text-muted-foreground">{{ s.tareas.length - tareasPendientes() }} de {{ s.tareas.length }}</span>
-            </p>
-            <ul class="divide-y">
-              @for (t of s.tareas; track t.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="flex w-full items-start gap-2.5 px-4 py-2.5 text-left text-sm transition enabled:hover:bg-muted/40 disabled:cursor-default"
-                    [disabled]="!s.puede.completar || s.estado !== 'en_atencion' || ocupado()"
-                    [attr.aria-pressed]="t.hecha"
-                    (click)="marcarTarea(t)"
-                  >
-                    <ng-icon [name]="t.hecha ? 'lucideSquareCheck' : 'lucideSquare'" size="18" class="mt-px shrink-0" [class]="t.hecha ? 'text-emerald-600' : 'text-muted-foreground'" />
-                    <span class="min-w-0">
-                      <span class="block" [class]="t.hecha ? 'text-muted-foreground line-through' : ''">{{ t.titulo }}</span>
-                      @if (t.hecha && t.hechaPor) {
-                        <span class="block text-[11px] text-muted-foreground">{{ t.hechaPor }} · {{ t.hechaEn | date: 'dd/MM HH:mm' }}</span>
+            @if (s.estado === 'aprobada') {
+              <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+                <p class="text-sm text-muted-foreground">Aprobada: aún nadie de TI la toma. Al tomarla se arma la lista de lo que hay que hacer.</p>
+                <button hlmBtn size="sm" [disabled]="ocupado()" (click)="tomar()"><ng-icon name="lucideHand" class="mr-1.5" /> Tomarla yo</button>
+              </div>
+            }
+
+            @if (s.tareas.length) {
+              <ul class="divide-y">
+                @for (t of s.tareas; track t.id) {
+                  <li class="flex items-start gap-3 px-4 py-3 text-sm">
+                    @if (t.conEquipo) {
+                      <ng-icon [name]="t.equipo ? 'lucideSquareCheck' : 'lucideSquare'" size="18" class="mt-px shrink-0" [class]="t.equipo ? 'text-emerald-600' : 'text-muted-foreground'" />
+                    } @else {
+                      <button
+                        type="button"
+                        class="mt-px shrink-0 rounded transition enabled:hover:text-primary disabled:cursor-default"
+                        [disabled]="!puedeTrabajar() || t.entregada || ocupado()"
+                        [attr.aria-pressed]="t.hecha"
+                        [attr.aria-label]="t.hecha ? 'Volver a dejarla pendiente' : 'Marcar como hecha'"
+                        [title]="t.entregada ? 'Ya se entregó y se avisó' : puedeTrabajar() ? (t.hecha ? 'Volver a dejarla pendiente' : 'Marcar como hecha') : ''"
+                        (click)="marcarTarea(t)"
+                      >
+                        <ng-icon [name]="t.hecha ? 'lucideSquareCheck' : 'lucideSquare'" size="18" [class]="t.hecha ? 'text-emerald-600' : 'text-muted-foreground'" />
+                      </button>
+                    }
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p [class]="t.hecha ? 'text-muted-foreground' : ''">{{ t.titulo }}</p>
+                        @if (t.entregada) {
+                          <span class="rounded bg-emerald-100 px-1.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Entregado</span>
+                        } @else if (t.hecha) {
+                          <span class="rounded bg-sky-100 px-1.5 text-[11px] font-medium text-sky-700 dark:bg-sky-950 dark:text-sky-300">Listo para entregar</span>
+                        } @else if (t.porLlegarFecha) {
+                          <span class="rounded bg-amber-100 px-1.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                            >Por llegar · {{ t.porLlegarFecha | date: 'dd/MM' }}</span
+                          >
+                        }
+                      </div>
+                      @if (t.hecha && t.hechaPor && !t.equipo) {
+                        <p class="text-[11px] text-muted-foreground">{{ t.hechaPor }} · {{ t.hechaEn | date: 'dd/MM HH:mm' }}</p>
                       }
-                    </span>
+
+                      @if (t.conEquipo && t.equipo) {
+                        <div class="mt-2 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2">
+                          <ng-icon name="lucideLaptop" size="18" class="shrink-0 text-muted-foreground" />
+                          <div class="min-w-0 flex-1">
+                            <a class="font-mono text-sm font-semibold hover:underline" nxVer="asignacion" [nxVerId]="t.asignacionId">{{ t.equipo }}</a>
+                            <p class="truncate text-xs text-muted-foreground">
+                              {{ t.equipoDescripcion ?? 'Sin modelo' }}
+                              @if (t.actaId) {
+                                · <a class="hover:text-foreground hover:underline" nxVer="acta" [nxVerId]="t.actaId">acta {{ t.actaCodigo }}</a>
+                              }
+                              @if (t.hechaPor) {
+                                · {{ t.hechaPor }}
+                              }
+                            </p>
+                          </div>
+                          @if (t.actaEstado) {
+                            <span
+                              class="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium"
+                              [class]="
+                                t.actaEstado === 'APROBADO'
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                  : t.actaEstado === 'RECHAZADO'
+                                    ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              "
+                              >{{ t.actaEstado === 'APROBADO' ? 'Firmada' : t.actaEstado === 'RECHAZADO' ? 'Rechazada' : t.entregada ? 'Por firmar' : 'Se envía al entregar' }}</span
+                            >
+                          }
+                          @if (puedeElegirEquipos() && t.actaEstado !== 'APROBADO') {
+                            <button hlmBtn variant="outline" size="sm" class="shrink-0" [disabled]="ocupado()" (click)="tareaEquipo.set(t)">
+                              <ng-icon name="lucideRefreshCw" class="mr-1.5" size="14" /> Cambiar
+                            </button>
+                          }
+                        </div>
+                      } @else if (t.conEquipo) {
+                        @if (t.porLlegarFecha) {
+                          <div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                            <p>
+                              <ng-icon name="lucideTruck" size="14" class="mr-1 align-[-2px]" /> Llega aprox. el
+                              <span class="font-semibold">{{ t.porLlegarFecha | date: "EEEE d 'de' MMMM" }}</span>
+                              @if (t.porLlegarNota) {
+                                · {{ t.porLlegarNota }}
+                              }
+                            </p>
+                          </div>
+                        }
+                        @if (puedeElegirEquipos()) {
+                          <div class="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              class="flex h-9 min-w-48 flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm font-medium text-primary transition hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50"
+                              [disabled]="ocupado()"
+                              (click)="tareaEquipo.set(t)"
+                            >
+                              <ng-icon name="lucidePackagePlus" size="16" /> Elegir {{ (t.tipoEquipo ?? 'equipo').toLowerCase() }}
+                            </button>
+                            @if (t.porLlegarFecha) {
+                              <button hlmBtn variant="ghost" size="sm" class="h-9" [disabled]="ocupado()" (click)="abrirPorLlegar(t)">Cambiar fecha</button>
+                              <button hlmBtn variant="ghost" size="sm" class="h-9 text-muted-foreground" [disabled]="ocupado()" (click)="quitarPorLlegar(t)">Quitar</button>
+                            } @else {
+                              <button hlmBtn variant="outline" size="sm" class="h-9" [disabled]="ocupado()" (click)="abrirPorLlegar(t)" title="Hay stock, pero en otra sede o en camino">
+                                <ng-icon name="lucideTruck" class="mr-1.5" size="15" /> Por llegar
+                              </button>
+                            }
+                          </div>
+                        } @else if (!t.porLlegarFecha) {
+                          <p class="mt-0.5 text-xs text-muted-foreground">Aún no se elige el equipo.</p>
+                        }
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (puedeTrabajar()) {
+              <div class="flex flex-wrap items-center gap-3 border-t bg-muted/20 px-4 py-2.5">
+                <p class="min-w-0 flex-1 text-xs" [class]="faltantes().length ? 'text-muted-foreground' : 'text-emerald-700 dark:text-emerald-400'">
+                  @if (!faltantes().length) {
+                    Todo hecho: complétala para avisar a quien la pidió.
+                  } @else {
+                    <span class="font-medium text-foreground">Falta:</span> {{ faltantes().join(', ') }}
+                    @if (porEntregar()) {
+                      · <span class="text-sky-700 dark:text-sky-400">{{ porEntregar() === 1 ? '1 lista para entregar' : porEntregar() + ' listas para entregar' }}</span>
+                    }
+                  }
+                </p>
+                @if (!faltantes().length) {
+                  <button hlmBtn size="sm" [disabled]="faltanEquipos() || ocupado()" (click)="abrir('completar')">
+                    <ng-icon name="lucideCircleCheckBig" class="mr-1.5" /> Completar solicitud
                   </button>
-                </li>
-              }
-            </ul>
-            @if (s.puede.completar && s.estado === 'en_atencion' && tareasPendientes()) {
-              <p class="border-t bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground">Al marcar la última, la solicitud se completa sola y se avisa a quien la pidió.</p>
+                } @else if (porEntregar()) {
+                  <button hlmBtn size="sm" [disabled]="ocupado()" title="Entrega y avisa lo que ya está hecho; lo demás queda pendiente" (click)="abrir('entregar')">
+                    <ng-icon name="lucideSend" class="mr-1.5" /> Entregar lo listo
+                  </button>
+                } @else {
+                  <button hlmBtn size="sm" variant="outline" disabled title="Se activa cuando todo esté hecho">
+                    <ng-icon name="lucideCircleCheckBig" class="mr-1.5" /> Completar solicitud
+                  </button>
+                }
+              </div>
             }
           </div>
         }
 
-        <!-- Equipos con los que se atendió -->
+        @if (s.estado === 'completada' && s.notasAtencion) {
+          <div class="overflow-hidden rounded-xl border border-emerald-300 bg-card shadow-xs dark:border-emerald-900">
+            <p
+              class="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400"
+            >
+              <ng-icon name="lucideCircleCheckBig" size="16" /> Lo que hizo TI
+            </p>
+            <p class="px-4 py-3 text-sm whitespace-pre-line">{{ s.notasAtencion }}</p>
+          </div>
+        }
+
+        @if (!hayAtencion() && bloquesDetalle().length) {
+          <section class="space-y-2">
+            <h2 class="text-sm font-semibold">Lo que se pide</h2>
+            <ng-container *ngTemplateOutlet="detallePedido; context: { columnas: true }" />
+          </section>
+        }
+        <!-- Equipos vinculados que no son de ninguna tarea (y las solicitudes de antes, con una sola tarea de equipos) -->
         @if (verEquipos()) {
           <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
-            <p class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">
-              <ng-icon name="lucideLink2" class="text-primary" size="16" /> Equipos entregados
+            <p class="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold">
+              <ng-icon name="lucideLink2" class="text-primary" size="16" /> {{ tareasConEquipo() ? 'Otros equipos vinculados' : 'Equipos entregados' }}
             </p>
             <div class="space-y-2 px-4 py-3">
-              @if (s.asignaciones.length === 0) {
-                <div
-                  class="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
-                >
-                  @if (s.puede.atender) {
-                    Aún no se registra qué equipos se entregaron. Asígnalos desde aquí: la asignación y su acta quedan vinculadas a esta solicitud.
-                  } @else {
-                    TI todavía no registra los equipos entregados.
-                  }
-                </div>
+              @if (asignacionesListadas().length === 0) {
+                <p class="text-xs text-muted-foreground">
+                  {{ s.puede.atender ? 'Aún no se registra qué equipos se entregaron: asígnalos desde aquí y quedan vinculados con su acta.' : 'TI todavía no registra los equipos entregados.' }}
+                </p>
               }
-              @for (a of s.asignaciones; track a.id) {
+              @for (a of asignacionesListadas(); track a.id) {
                 <div class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
                   <span class="min-w-0">
                     <span class="block font-mono">{{ a.equipo }}</span>
@@ -364,19 +359,19 @@
                       </a>
                     }
                     @if (s.puede.atender) {
-                      <button hlmBtn variant="ghost" size="icon" class="size-7" [disabled]="ocupado()" (click)="desvincular(a.id)" aria-label="Desvincular">
+                      <button hlmBtn variant="ghost" size="icon" class="size-7" [disabled]="ocupado()" (click)="desvincular(a.id)" aria-label="Desvincular" title="Desvincular de la solicitud">
                         <ng-icon name="lucideUnlink" size="14" />
                       </button>
                     }
                   </span>
                 </div>
               }
-              @if (puedeAsignarEquipo()) {
-                <a hlmBtn variant="outline" class="w-full" routerLink="/inventario/asignaciones/nueva" [queryParams]="{ solicitud: s.id }">
+              @if (puedeAsignarEquipo() && !tareasConEquipo()) {
+                <a hlmBtn variant="outline" size="sm" class="w-full" routerLink="/inventario/asignaciones/nueva" [queryParams]="{ solicitud: s.id }">
                   <ng-icon name="lucidePackagePlus" class="mr-1.5" /> Asignar equipo
                 </a>
               }
-              @if (s.puede.atender && s.asignacionesDisponibles.length > 0) {
+              @if (s.puede.atender && s.asignacionesDisponibles.length > 0 && !tareasConEquipo()) {
                 <div class="space-y-1.5 pt-1">
                   <p class="text-[11px] text-muted-foreground">Asignaciones vigentes de la persona:</p>
                   @for (a of s.asignacionesDisponibles; track a.id) {
@@ -395,24 +390,66 @@
             </div>
           </div>
         }
-
-        <!-- Datos de la persona -->
+        <!-- Actividad: lo último primero; las repeticiones seguidas, juntas -->
         <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <p class="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">Datos de la persona</p>
-          <div class="px-4 py-3">
-            <dl class="grid gap-3">
-              @for (dato of datosPersona(); track dato.etiqueta) {
-                <div>
-                  <dt class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">{{ dato.etiqueta }}</dt>
-                  <dd class="mt-0.5 text-sm">{{ dato.valor }}</dd>
+          <p class="flex items-center justify-between border-b px-4 py-2.5 text-sm font-semibold">
+            Actividad
+            <span class="text-xs font-normal text-muted-foreground">{{ s.historial.length }} {{ s.historial.length === 1 ? 'movimiento' : 'movimientos' }}</span>
+          </p>
+          <ul class="divide-y">
+            @for (h of historialVisible(); track h.id) {
+              <li class="flex items-start gap-3 px-4 py-2.5">
+                <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">{{ iniciales(h.usuario) }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm leading-snug">
+                    <span class="font-medium">{{ h.usuario }}</span><span class="text-muted-foreground"> {{ acciones[h.accion] ?? h.accion }}</span>
+                    @if (h.veces > 1) {
+                      <span class="ml-1 rounded bg-muted px-1 text-[11px] text-muted-foreground">×{{ h.veces }}</span>
+                    }
+                  </p>
+                  @if (h.detalle) {
+                    <p class="mt-0.5 line-clamp-2 text-xs whitespace-pre-line text-muted-foreground" [title]="h.detalle">{{ h.detalle }}</p>
+                  }
                 </div>
-              }
-            </dl>
-            <div class="mt-4 flex items-center gap-3 border-t pt-3">
-              <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{{ iniciales(s.solicitante) }}</span>
+                <time class="shrink-0 pt-0.5 text-xs whitespace-nowrap text-muted-foreground">{{ h.creadaEn | date: 'dd/MM HH:mm' }}</time>
+              </li>
+            }
+          </ul>
+          @if (historial().length > 6) {
+            <button type="button" class="w-full border-t px-4 py-2 text-xs font-medium text-primary hover:bg-muted/40" (click)="verTodoHistorial.set(!verTodoHistorial())">
+              {{ verTodoHistorial() ? 'Ver solo lo último' : 'Ver toda la actividad (' + historial().length + ')' }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Derecha: lo que se consulta -->
+      <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <p class="border-b px-4 py-2.5 text-sm font-semibold">Para quién</p>
+          <div class="space-y-3 px-4 py-3">
+            @if (datosPersona().length) {
+              <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+                @for (dato of datosPersona(); track dato.etiqueta) {
+                  <dt class="text-xs leading-5 text-muted-foreground">{{ dato.etiqueta }}</dt>
+                  <dd class="min-w-0 break-words">{{ dato.valor }}</dd>
+                }
+              </dl>
+            }
+            @if (resumenPedido().length) {
+              <div>
+                <p class="mb-1 text-xs text-muted-foreground">Pide</p>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (x of resumenPedido(); track $index) {
+                    <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
+                  }
+                </div>
+              </div>
+            }
+            <div class="flex items-center gap-2.5 border-t pt-3">
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{{ iniciales(s.solicitante) }}</span>
               <div class="min-w-0">
-                <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Pidió</p>
-                <p class="truncate text-sm font-medium">{{ s.solicitante }}</p>
+                <p class="truncate text-sm"><span class="text-xs text-muted-foreground">Pidió</span> {{ s.solicitante }}</p>
                 @if (s.solicitanteCorreo) {
                   <p class="truncate text-xs text-muted-foreground">{{ s.solicitanteCorreo }}</p>
                 }
@@ -420,17 +457,158 @@
             </div>
           </div>
         </div>
+
+        @if (hayAtencion() && bloquesDetalle().length) {
+          <section class="space-y-2">
+            <h2 class="px-1 text-sm font-semibold">Detalle de lo pedido</h2>
+            <ng-container *ngTemplateOutlet="detallePedido; context: { columnas: false }" />
+          </section>
+        }
       </aside>
     </div>
   </div>
 
-  <!-- Aprobar, rechazar o completar -->
+  <ng-template #detallePedido let-columnas="columnas">
+            <div class="grid gap-3" [class]="columnas ? 'sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]' : ''">
+              @for (clave of bloquesDetalle(); track clave) {
+                <div class="rounded-xl border bg-card p-4 shadow-xs">
+                  <p class="mb-3 flex items-center gap-2 text-sm font-semibold">
+                    <span class="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><ng-icon [name]="bloques[clave].icono" size="16" /></span>
+                    {{ bloques[clave].titulo }}
+                  </p>
+                  <div class="space-y-2.5 text-sm">
+                    @switch (clave) {
+                      @case ('correo') {
+                        @if (s.bloques.correo; as c) {
+                          <div>
+                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Tipo de cuenta</p>
+                            <p class="mt-0.5">{{ c.tipo }}</p>
+                          </div>
+                          @if (c.licencias.length) {
+                            <div>
+                              <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Licencias</p>
+                              <div class="mt-1 flex flex-wrap gap-1.5">
+                                @for (x of c.licencias; track x) {
+                                  <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
+                                }
+                              </div>
+                            </div>
+                          }
+                          @if (c.detalle) {
+                            <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ c.detalle }}</p>
+                          }
+                        }
+                      }
+                      @case ('siga') {
+                        @if (s.bloques.siga; as g) {
+                          <div>
+                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Empresas</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                              @for (x of g.empresas; track x) {
+                                <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
+                              }
+                            </div>
+                          </div>
+                          <div>
+                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Módulos</p>
+                            <ul class="mt-1 divide-y rounded-lg border">
+                              @for (a of g.accesos; track $index) {
+                                <li class="flex items-center justify-between px-3 py-1.5 text-xs">
+                                  <span>{{ a.modulo }}</span>
+                                  <span class="font-medium text-muted-foreground">{{ a.permiso }}</span>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                          @if (g.detalle) {
+                            <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ g.detalle }}</p>
+                          }
+                        }
+                      }
+                      @case ('sap') {
+                        @if (s.bloques.sap; as p) {
+                          <div>
+                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Sociedades</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                              @for (x of p.empresas; track x) {
+                                <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
+                              }
+                            </div>
+                          </div>
+                          <div>
+                            <p class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">Modo</p>
+                            <p class="mt-0.5">{{ p.modo }}</p>
+                          </div>
+                          @if (p.detalle) {
+                            <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ p.detalle }}</p>
+                          }
+                        }
+                      }
+                      @default {
+                        @if (clave === 'ia' ? s.bloques.ia : s.bloques.equipo; as l) {
+                          <div class="flex flex-wrap gap-1.5">
+                            @for (x of l.items; track x) {
+                              <span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">{{ x }}</span>
+                            }
+                          </div>
+                          @if (l.detalle) {
+                            <p class="rounded-lg bg-muted/40 px-3 py-2 text-xs whitespace-pre-line text-muted-foreground">{{ l.detalle }}</p>
+                          }
+                        }
+                      }
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+  </ng-template>
+
+  <nx-elegir-equipo-tarea [(tarea)]="tareaEquipo" [solicitud]="s" (guardada)="equipoElegido($event)" />
+
+  <!-- Equipo por llegar: fecha estimada -->
+  <hlm-dialog [state]="tareaPorLlegar() ? 'open' : 'closed'" (closed)="tareaPorLlegar.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      @if (tareaPorLlegar(); as t) {
+        <form class="space-y-4" (ngSubmit)="guardarPorLlegar()">
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>{{ t.titulo }}: por llegar</h3>
+            <p hlmDialogDescription>
+              Hay stock, pero en otra sede o en camino. Puedes entregar lo demás ahora; este equipo queda pendiente y te recordamos si llega la fecha
+              sin entregarlo.
+            </p>
+          </hlm-dialog-header>
+          <div class="grid gap-1.5">
+            <label hlmLabel for="fecha-llegada">Fecha estimada de llegada</label>
+            <input hlmInput id="fecha-llegada" name="fecha" type="date" class="w-full" [min]="hoy" [(ngModel)]="fechaLlegada" required />
+            @if (errores()['fecha']) {
+              <p class="text-sm text-destructive">{{ errores()['fecha'] }}</p>
+            }
+          </div>
+          <div class="grid gap-1.5">
+            <label hlmLabel for="nota-llegada">Nota (opcional)</label>
+            <input hlmInput id="nota-llegada" name="nota" class="w-full" maxlength="300" placeholder="Viene de Paita con el courier" [(ngModel)]="notaLlegada" />
+            @for (campo of ['nota', 'general']; track campo) {
+              @if (errores()[campo]) {
+                <p class="text-sm text-destructive">{{ errores()[campo] }}</p>
+              }
+            }
+          </div>
+          <hlm-dialog-footer>
+            <button hlmBtn type="button" variant="outline" [disabled]="ocupado()" (click)="tareaPorLlegar.set(null)">Cancelar</button>
+            <button hlmBtn type="submit" [disabled]="ocupado() || !fechaLlegada">{{ ocupado() ? 'Guardando...' : 'Guardar' }}</button>
+          </hlm-dialog-footer>
+        </form>
+      }
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Aprobar, rechazar, completar o reabrir -->
   <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="dialogo.set(null)">
     <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
       @if (dialogo(); as d) {
         <form class="space-y-4" (ngSubmit)="confirmarDialogo()">
           <hlm-dialog-header>
-            <h3 hlmDialogTitle>{{ d === 'aprobar' ? 'Aprobar' : d === 'rechazar' ? 'Rechazar' : 'Completar' }} {{ s.codigo }}</h3>
+            <h3 hlmDialogTitle>{{ d === 'aprobar' ? 'Aprobar' : d === 'rechazar' ? 'Rechazar' : d === 'reabrir' ? 'Reabrir' : d === 'entregar' ? 'Entregar lo listo de' : 'Completar' }} {{ s.codigo }}</h3>
             <p hlmDialogDescription>
               @switch (d) {
                 @case ('aprobar') {
@@ -443,26 +621,37 @@
                 @case ('rechazar') {
                   Quien la pidió verá el motivo: dile qué corregir o por qué no procede.
                 }
+                @case ('entregar') {
+                  Se avisa a quien la pidió lo que ya está listo ({{ listasParaEntregar().join(', ') }}) y se envían a firmar las actas de esos equipos. La
+                  solicitud queda pendiente por completar: falta {{ faltantes().join(', ') }}.
+                }
+                @case ('reabrir') {
+                  Vuelve a estar en atención con el mismo técnico, para corregir lo entregado (por ejemplo, cambiar un equipo). El motivo queda en el historial.
+                }
                 @default {
-                  Cuenta qué se entregó: cuentas creadas, accesos dados, equipos. Lo verá quien la pidió.
+                  Se avisa a quien la pidió que su solicitud está completa
+                  @if (listasParaEntregar().length) {
+                    ({{ listasParaEntregar().join(', ') }})
+                  }
+                  y se envían a firmar las actas de los equipos que falten. Puedes agregar una nota.
                 }
               }
             </p>
           </hlm-dialog-header>
 
           <div class="grid gap-1.5">
-            <label hlmLabel for="texto-dialogo">{{ d === 'aprobar' ? 'Comentario (opcional)' : d === 'rechazar' ? 'Motivo' : 'Notas de la atención' }}</label>
+            <label hlmLabel for="texto-dialogo">{{ d === 'aprobar' ? 'Comentario (opcional)' : d === 'rechazar' || d === 'reabrir' ? 'Motivo' : 'Nota para quien la pidió (opcional)' }}</label>
             <textarea
               hlmTextarea
               id="texto-dialogo"
               name="texto"
               class="w-full"
-              [rows]="d === 'completar' ? 5 : 4"
-              [attr.maxlength]="d === 'completar' ? 5000 : 1000"
+              [rows]="d === 'completar' || d === 'entregar' ? 3 : 4"
+              [attr.maxlength]="d === 'completar' || d === 'entregar' ? 5000 : 1000"
               [disabled]="ocupado()"
               [(ngModel)]="texto"
             ></textarea>
-            @for (campo of ['comentario', 'motivo', 'notas', 'equipos']; track campo) {
+            @for (campo of ['comentario', 'motivo', 'notas', 'equipos', 'general']; track campo) {
               @if (errores()[campo]) {
                 <p class="text-sm text-destructive">{{ errores()[campo] }}</p>
               }
@@ -477,8 +666,12 @@
               <button hlmBtn type="submit" variant="destructive" [disabled]="ocupado() || texto.trim().length < 5">
                 {{ ocupado() ? 'Guardando...' : 'Rechazar solicitud' }}
               </button>
+            } @else if (d === 'reabrir') {
+              <button hlmBtn type="submit" [disabled]="ocupado() || texto.trim().length < 5">{{ ocupado() ? 'Guardando...' : 'Reabrir solicitud' }}</button>
+            } @else if (d === 'entregar') {
+              <button hlmBtn type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Entregando...' : 'Entregar y avisar' }}</button>
             } @else {
-              <button hlmBtn type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Guardando...' : 'Completar' }}</button>
+              <button hlmBtn type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Guardando...' : 'Completar solicitud' }}</button>
             }
           </hlm-dialog-footer>
         </form>
@@ -486,9 +679,9 @@
     </hlm-dialog-content>
   </hlm-dialog>
 } @else {
-  <div class="flex flex-col gap-5">
-    <div class="h-44 animate-pulse rounded-xl bg-muted"></div>
-    <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
+  <div class="flex flex-col gap-4">
+    <div class="h-20 animate-pulse rounded-xl bg-muted"></div>
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="h-80 animate-pulse rounded-xl bg-muted"></div>
       <div class="h-80 animate-pulse rounded-xl bg-muted"></div>
     </div>

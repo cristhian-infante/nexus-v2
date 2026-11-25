@@ -56,7 +56,7 @@
           </button>
         }
         @if (puedeEditar()) {
-          <button hlmBtn variant="outline" (click)="abrir('editar')"><ng-icon name="lucidePencil" />Editar acta</button>
+          <button hlmBtn variant="outline" (click)="editorAbierto.set(true)"><ng-icon name="lucidePencil" />Editar acta</button>
         }
         @if (puedeReabrir()) {
           <button hlmBtn variant="outline" (click)="abrir('reabrir')" title="Si se cerró sin firma por error: vuelve a esperar la firma">
@@ -379,7 +379,7 @@
             <div class="flex items-center justify-between gap-3 px-4 py-3">
               <p class="text-sm text-muted-foreground">Sin fotos</p>
               @if (puedeEditar()) {
-                <button hlmBtn size="sm" variant="outline" (click)="abrir('editar')"><ng-icon name="lucideImagePlus" />Agregar</button>
+                <button hlmBtn size="sm" variant="outline" (click)="editorAbierto.set(true)"><ng-icon name="lucideImagePlus" />Agregar</button>
               }
             </div>
           } @else {
@@ -825,23 +825,18 @@
     </hlm-dialog-content>
   </hlm-dialog>
 
-  <!-- Regenerar (acta rechazada: nueva versión) o editar (acta pendiente: la misma, con sus fotos) -->
-  <hlm-dialog [state]="dialogo() === 'regenerar' || dialogo() === 'editar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
-    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-      <form class="space-y-4" (ngSubmit)="dialogo() === 'editar' ? editar() : regenerar()">
+  <!-- Editar (acta pendiente: la misma, con sus fotos) -->
+  <nx-editar-acta [(abierto)]="editorAbierto" [detalle]="a" (guardado)="acta.set($event)" />
+
+  <!-- Regenerar (acta rechazada: nueva versión) -->
+  <hlm-dialog [state]="dialogo() === 'regenerar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <form class="space-y-4" (ngSubmit)="regenerar()">
         <hlm-dialog-header>
-          @if (dialogo() === 'editar') {
-            <h3 hlmDialogTitle>Editar acta</h3>
-            <p hlmDialogDescription>
-              El acta <strong>{{ a.codigo }}</strong> aún no se firma: corrige sus datos y sus fotos. También se actualizan los datos del equipo y
-              del beneficiario, y sigue pendiente de firma.
-            </p>
-          } @else {
-            <h3 hlmDialogTitle>Regenerar acta</h3>
-            <p hlmDialogDescription>
-              Corrige los datos del acta <strong>{{ a.codigo }}</strong> y genera una nueva versión para que el beneficiario la vuelva a aprobar.
-            </p>
-          }
+          <h3 hlmDialogTitle>Regenerar acta</h3>
+          <p hlmDialogDescription>
+            Corrige los datos del acta <strong>{{ a.codigo }}</strong> y genera una nueva versión para que el beneficiario la vuelva a aprobar.
+          </p>
         </hlm-dialog-header>
 
         @if (a.motivoRechazo) {
@@ -851,108 +846,93 @@
           </div>
         }
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="observaciones-admin">Observaciones del administrador</label>
-          <textarea
-            hlmTextarea
-            id="observaciones-admin"
-            name="observacionesAdmin"
-            rows="3"
-            maxlength="1000"
-            class="w-full"
-            placeholder="Ej: Se corrigió: mouse nuevo, cargador incluido..."
-            [disabled]="guardando()"
-            [(ngModel)]="observacionesAdmin"
-          ></textarea>
-          @if (errores()['observacionesAdmin']) {
-            <p class="text-sm text-destructive">{{ errores()['observacionesAdmin'] }}</p>
-          }
-        </div>
-
         @if (a.tipo === 'ENTREGA') {
-          @if (clavesChecklist().length) {
-          <div class="space-y-1.5">
-            <span hlmLabel>Checklist de configuración</span>
-            <div class="grid grid-cols-2 gap-2 rounded-lg border p-3">
-              @for (clave of clavesChecklist(); track clave) {
-                <label class="flex cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
-                  {{ etiquetasChecklist[clave] }}
-                </label>
-              }
-            </div>
-          </div>
-          }
-        } @else {
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="space-y-1.5">
-              <label hlmLabel for="motivo-devolucion">Motivo de devolución</label>
-              <select id="motivo-devolucion" name="motivoDevolucion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="motivoDevolucion">
-                @if (motivoDevolucion && !motivoDevolucionTexto(motivoDevolucion)) {
-                  <option [value]="motivoDevolucion">{{ motivoDevolucion }}</option>
-                }
-                @for (m of listaMotivos; track m[0]) {
-                  <option [value]="m[0]">{{ m[1] }}</option>
-                }
-              </select>
-              @if (errores()['motivoDevolucion']) {
-                <p class="text-sm text-destructive">{{ errores()['motivoDevolucion'] }}</p>
-              }
-            </div>
-            <div class="space-y-1.5">
-              <label hlmLabel for="estado-fisico">Estado físico del equipo</label>
-              <select id="estado-fisico" name="estadoFisico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="estadoFisico">
-                @for (e of listaEstadosFisicos; track e[0]) {
-                  <option [value]="e[0]">{{ e[1] }}</option>
-                }
-              </select>
-              @if (errores()['estadoFisico']) {
-                <p class="text-sm text-destructive">{{ errores()['estadoFisico'] }}</p>
-              }
-            </div>
-          </div>
-          <div class="space-y-1.5">
-            <label hlmLabel for="accesorios">Accesorios devueltos</label>
-            <input
-              id="accesorios"
-              name="accesorios"
-              class="h-9 w-full rounded-md border bg-background px-3 text-sm"
-              placeholder="Cargador, mouse... (separados por coma)"
-              [disabled]="guardando()"
-              [(ngModel)]="accesorios"
-            />
-            @if (errores()['accesorios']) {
-              <p class="text-sm text-destructive">{{ errores()['accesorios'] }}</p>
-            }
-          </div>
-        }
+          <!-- Entrega: las observaciones que salen en el acta -->
+          <section class="space-y-3 rounded-lg border p-4">
+            <h4 class="font-semibold">Entrega</h4>
+            <ng-container *ngTemplateOutlet="campoObservaciones" />
+          </section>
 
-        @if (dialogo() === 'editar') {
-          <div class="space-y-2">
-            <span hlmLabel>Evidencias fotográficas</span>
-            @if (a.evidencias.length > 0) {
-              <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                @for (ev of a.evidencias; track ev.id) {
-                  <div class="relative aspect-square overflow-hidden rounded-md border bg-muted" [class.opacity-40]="fotosQuitadas().includes(ev.id)">
-                    <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
-                    <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 py-1 text-[10px] font-medium text-white">
-                      {{ categorias[ev.categoria] ?? ev.categoria }}
-                    </span>
-                    <button
-                      type="button"
-                      class="absolute top-1 right-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-black/80"
-                      [disabled]="guardando()"
-                      (click)="alternarQuitada(ev.id)"
-                    >
-                      {{ fotosQuitadas().includes(ev.id) ? 'Deshacer' : 'Quitar' }}
-                    </button>
-                  </div>
+          @if (clavesChecklist().length) {
+            <section class="space-y-3 rounded-lg border p-4">
+              <h4 class="font-semibold">Checklist de configuración</h4>
+              <div class="grid gap-2 sm:grid-cols-2">
+                @for (clave of clavesChecklist(); track clave) {
+                  <label class="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
+                    {{ etiquetasChecklist[clave] }}
+                  </label>
                 }
               </div>
-            }
-            <nx-fotos-con-categoria [(fotos)]="fotosNuevas" [existentes]="a.evidencias.length - fotosQuitadas().length" [errorServidor]="errores()['archivo']" />
-          </div>
+            </section>
+          }
+        } @else {
+          <section class="space-y-3 rounded-lg border p-4">
+            <h4 class="font-semibold">Devolución</h4>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="space-y-1.5">
+                <label hlmLabel for="motivo-devolucion">Motivo de devolución</label>
+                <select id="motivo-devolucion" name="motivoDevolucion" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="motivoDevolucion">
+                  @if (motivoDevolucion && !motivoDevolucionTexto(motivoDevolucion)) {
+                    <option [value]="motivoDevolucion">{{ motivoDevolucion }}</option>
+                  }
+                  @for (m of listaMotivos; track m[0]) {
+                    <option [value]="m[0]">{{ m[1] }}</option>
+                  }
+                </select>
+                @if (errores()['motivoDevolucion']) {
+                  <p class="text-sm text-destructive">{{ errores()['motivoDevolucion'] }}</p>
+                }
+              </div>
+              <div class="space-y-1.5">
+                <label hlmLabel for="estado-fisico">Estado físico del equipo</label>
+                <select id="estado-fisico" name="estadoFisico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [disabled]="guardando()" [(ngModel)]="estadoFisico">
+                  @for (e of listaEstadosFisicos; track e[0]) {
+                    <option [value]="e[0]">{{ e[1] }}</option>
+                  }
+                </select>
+                @if (errores()['estadoFisico']) {
+                  <p class="text-sm text-destructive">{{ errores()['estadoFisico'] }}</p>
+                }
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label hlmLabel for="accesorios">Accesorios devueltos</label>
+              <input
+                id="accesorios"
+                name="accesorios"
+                class="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                placeholder="Cargador, mouse... (separados por coma)"
+                [disabled]="guardando()"
+                [(ngModel)]="accesorios"
+              />
+              @if (errores()['accesorios']) {
+                <p class="text-sm text-destructive">{{ errores()['accesorios'] }}</p>
+              }
+            </div>
+            <ng-container *ngTemplateOutlet="campoObservaciones" />
+          </section>
         }
+
+        <ng-template #campoObservaciones>
+          <div class="space-y-1.5">
+            <label hlmLabel for="observaciones-admin">Observaciones del administrador</label>
+            <textarea
+              hlmTextarea
+              id="observaciones-admin"
+              name="observacionesAdmin"
+              rows="3"
+              maxlength="1000"
+              class="w-full"
+              placeholder="Ej: Se corrigió: mouse nuevo, cargador incluido..."
+              [disabled]="guardando()"
+              [(ngModel)]="observacionesAdmin"
+            ></textarea>
+            @if (errores()['observacionesAdmin']) {
+              <p class="text-sm text-destructive">{{ errores()['observacionesAdmin'] }}</p>
+            }
+          </div>
+        </ng-template>
 
         @if (errores()['general']) {
           <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
@@ -960,13 +940,9 @@
 
         <hlm-dialog-footer>
           <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-          @if (dialogo() === 'editar') {
-            <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar cambios' }}</button>
-          } @else {
-            <button hlmBtn type="submit" class="bg-amber-600 text-white hover:bg-amber-700" [disabled]="guardando()">
-              {{ guardando() ? 'Regenerando...' : 'Regenerar y enviar' }}
-            </button>
-          }
+          <button hlmBtn type="submit" class="bg-amber-600 text-white hover:bg-amber-700" [disabled]="guardando()">
+            {{ guardando() ? 'Regenerando...' : 'Regenerar y enviar' }}
+          </button>
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>

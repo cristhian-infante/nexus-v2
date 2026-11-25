@@ -44,13 +44,14 @@ public class SolicitudConsultas {
     /** Desde aquí la espera de una aprobación se marca como atrasada: 2 días de oficina */
     public static final long MINUTOS_ESPERA_ATRASADA = 2 * HorarioLaboral.MINUTOS_POR_DIA;
 
-    /** "RQ-00012", "rq12" o "12" */
-    private static final Pattern NUMERO = Pattern.compile("^(?:rq-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
+    /** "SOL-00012", "sol12", el antiguo "RQ-00012" o "12" */
+    private static final Pattern NUMERO = Pattern.compile("^(?:(?:sol|rq)-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
 
     private final NamedParameterJdbcTemplate bd;
     private final Notificaciones notificaciones;
     private final JsonMapper json;
     private final OpcionesConfigurables opcionesConfigurables;
+    private final EquiposPedidos equiposPedidos;
 
     // ── Registros que viajan al frontend ───────────────────────────────────────
 
@@ -66,8 +67,13 @@ public class SolicitudConsultas {
                        LocalDateTime esperaDesde, Long minutosEspera, boolean puedoAprobar) {
     }
 
-    /** Una tarea de TI al atender (una por cada cosa pedida) */
-    public record Tarea(long id, String bloque, String titulo, boolean hecha, String hechaPor, LocalDateTime hechaEn) {
+    /**
+     * Una tarea de TI al atender (una por cada cosa pedida). Las de equipos ("Entregar Laptop") se hacen eligiendo el
+     * equipo: conEquipo, el tipo de activo que se ofrece (null = cualquiera) y el equipo elegido con su acta.
+     */
+    public record Tarea(long id, String bloque, String titulo, boolean hecha, String hechaPor, LocalDateTime hechaEn, String item,
+                        boolean conEquipo, Long tipoActivoId, String tipoEquipo, Long asignacionId, String equipo, String equipoDescripcion,
+                        Long actaId, String actaCodigo, String actaEstado, boolean entregada, LocalDate porLlegarFecha, String porLlegarNota) {
     }
 
     /**
@@ -112,7 +118,12 @@ public class SolicitudConsultas {
     public record Historial(long id, String accion, String detalle, String usuario, LocalDateTime creadaEn) {
     }
 
-    public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar, boolean redirigir) {
+    /**
+     * @param reabrir volver a abrir una completada (soporte.solicitudes.reabrir)
+     * @param asignar pasarla a otro técnico (soporte.solicitudes.asignar); sin él, solo "Tomarla yo"
+     */
+    public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar, boolean redirigir, boolean reabrir,
+                        boolean asignar) {
     }
 
     public record Usuario(long id, String nombre) {
@@ -184,6 +195,7 @@ public class SolicitudConsultas {
                     GREATEST(s.created_at, (SELECT MAX(hr.created_at) FROM solicitud_historial hr WHERE hr.solicitud_id = s.id AND hr.accion = 'redirigida')))
                 WHEN 'aprobada' THEN COALESCE(s.aprobada_gerente_at, s.aprobada_jefe_at, s.updated_at)
                 WHEN 'en_atencion' THEN COALESCE(s.en_atencion_at, s.updated_at)
+                WHEN 'pend_completar' THEN COALESCE(s.en_atencion_at, s.updated_at)
             END""";
 
     private static final String COLUMNAS_FILA = """
@@ -217,7 +229,7 @@ public class SolicitudConsultas {
      */
     private static final Map<String, String> ORDEN = Map.of(
             "persona", "s.persona_nombre",
-            "estado", "CASE s.estado WHEN 'requiere_atencion' THEN -2 WHEN 'pend_filtro' THEN -1 WHEN 'pend_jefe' THEN 0 WHEN 'pend_gerencia' THEN 1 WHEN 'aprobada' THEN 2 WHEN 'en_atencion' THEN 3"
+            "estado", "CASE s.estado WHEN 'requiere_atencion' THEN -2 WHEN 'pend_filtro' THEN -1 WHEN 'pend_jefe' THEN 0 WHEN 'pend_gerencia' THEN 1 WHEN 'aprobada' THEN 2 WHEN 'en_atencion' THEN 3 WHEN 'pend_completar' THEN 3"
                     + " WHEN 'completada' THEN 4 WHEN 'rechazada' THEN 5 ELSE 6 END",
             "siguiente", "CASE s.estado WHEN 'pend_filtro' THEN uf.name WHEN 'pend_jefe' THEN uj.name WHEN 'pend_gerencia' THEN ug.name ELSE ut.name END",
             "solicitante", "us.name",
@@ -257,7 +269,7 @@ public class SolicitudConsultas {
             case "esperan" -> condiciones.add("s.estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia')");
             case "sin_aprobador" -> condiciones.add("s.estado = 'requiere_atencion'");
             case "ti" -> condiciones.add("s.estado = 'aprobada'");
-            case "en_atencion" -> condiciones.add("s.estado = 'en_atencion'");
+            case "en_atencion" -> condiciones.add("s.estado IN ('en_atencion', 'pend_completar')");
             default -> {
             }
         }
@@ -324,8 +336,8 @@ public class SolicitudConsultas {
         return new Resumen(porAprobar, miasActivas, completadas, (long) esperando.size(), atrasadas,
                 contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'requiere_atencion'", soloUsuario),
                 contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", soloUsuario),
-                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", soloUsuario),
-                contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion' AND atendido_por = :usuario", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('en_atencion', 'pend_completar')", soloUsuario),
+                contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('en_atencion', 'pend_completar') AND atendido_por = :usuario", soloUsuario),
                 contar("SELECT COUNT(*) FROM solicitudes", soloUsuario));
     }
 
@@ -360,7 +372,8 @@ public class SolicitudConsultas {
         Long filtroId = numero(s.get("filtro_id"));
         Long jefeId = numero(s.get("jefe_id"));
         Long gerenteId = numero(s.get("gerente_id"));
-        if (!actor.verTodas() && !List.of(nulo(solicitanteId), nulo(filtroId), nulo(jefeId), nulo(gerenteId)).contains(actor.id())) {
+        // Quien atiende solicitudes (TI) las ve todas, para poder trabajar sus tareas
+        if (!actor.verTodas() && !actor.atender() && !List.of(nulo(solicitanteId), nulo(filtroId), nulo(jefeId), nulo(gerenteId)).contains(actor.id())) {
             throw new AccessDeniedException("No puedes ver esta solicitud.");
         }
 
@@ -374,8 +387,10 @@ public class SolicitudConsultas {
                 estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(aprobadorActual(estado, filtroId, jefeId, gerenteId)),
                 estado.esperaAprobacion() && Long.valueOf(actor.id()).equals(solicitanteId),
                 actor.atender() && estado.seAtiende(),
-                actor.atender() && estado.seAtiende() && (atendidoPor == null || atendidoPor == actor.id()),
-                actor.atender() && estado == EstadoSolicitud.REQUIERE_ATENCION);
+                actor.atender() && estado.seTrabaja(),
+                actor.atender() && estado == EstadoSolicitud.REQUIERE_ATENCION,
+                actor.reabrir() && estado == EstadoSolicitud.COMPLETADA,
+                actor.atender() && actor.asignar() && estado.seAtiende());
 
         List<AsignacionVinculada> asignaciones = bd.query("""
                 SELECT a.id, e.etiqueta, a.fecha_asignacion,
@@ -403,12 +418,32 @@ public class SolicitudConsultas {
             disponibles = asignacionesDisponibles(personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")));
         }
 
+        // El equipo de cada tarea, solo si su asignación sigue en pie (una deshecha ya no cuenta)
         List<Tarea> tareas = bd.query("""
-                SELECT t.id, t.bloque, t.titulo, t.hecha_at, u.name AS hecha_por
-                  FROM solicitud_tareas t LEFT JOIN users u ON u.id = t.hecha_por
+                SELECT t.id, t.bloque, t.titulo, t.hecha_at, u.name AS hecha_por, t.item, a.id AS asignacion_id, e.etiqueta,
+                       t.entregada_at, t.por_llegar_fecha, t.por_llegar_nota,
+                       NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS descripcion, ac.id AS acta_id, ac.codigo_documento, ac.estado_aprobacion
+                  FROM solicitud_tareas t
+                  LEFT JOIN users u ON u.id = t.hecha_por
+                  LEFT JOIN asignaciones a ON a.id = t.asignacion_id AND a.deleted_at IS NULL AND a.solicitud_id = t.solicitud_id
+                  LEFT JOIN equipos e ON e.id = a.equipo_id
+                  LEFT JOIN fabricantes f ON f.id = e.fabricante_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN LATERAL (SELECT x.id, x.codigo_documento, x.estado_aprobacion FROM actas x
+                                      WHERE x.asignacion_id = a.id AND x.tipo_documento = 'ENTREGA' AND x.deleted_at IS NULL
+                                      ORDER BY x.id DESC LIMIT 1) ac ON true
                  WHERE t.solicitud_id = :id ORDER BY t.orden, t.id
-                """, parametros, (r, n) -> new Tarea(r.getLong("id"), r.getString("bloque"), r.getString("titulo"), r.getTimestamp("hecha_at") != null,
-                r.getString("hecha_por"), fecha(r.getTimestamp("hecha_at"))));
+                """, parametros, (r, n) -> {
+            String item = r.getString("item");
+            boolean conEquipo = "equipo".equals(r.getString("bloque")) && EquiposPedidos.conEquipo(item);
+            var tipo = conEquipo ? equiposPedidos.tipoDe(item) : null;
+
+            return new Tarea(r.getLong("id"), r.getString("bloque"), r.getString("titulo"), r.getTimestamp("hecha_at") != null,
+                    r.getString("hecha_por"), fecha(r.getTimestamp("hecha_at")), item, conEquipo, tipo == null ? null : tipo.id(),
+                    tipo == null ? null : tipo.nombre(), r.getObject("asignacion_id", Long.class), r.getString("etiqueta"), r.getString("descripcion"),
+                    r.getObject("acta_id", Long.class), r.getString("codigo_documento"), r.getString("estado_aprobacion"),
+                    r.getTimestamp("entregada_at") != null, r.getObject("por_llegar_fecha", LocalDate.class), r.getString("por_llegar_nota"));
+        });
         LocalDateTime esperaDesde = fecha(s.get("espera_desde"));
 
         String filtro = (String) s.get("filtro_nombre");

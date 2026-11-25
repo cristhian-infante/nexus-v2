@@ -30,6 +30,7 @@ import pe.osf.nexus.actas.ActaConsultas.Detalle;
 import pe.osf.nexus.actas.ActaConsultas.FilaActa;
 import pe.osf.nexus.actas.ActaConsultas.Lector;
 import pe.osf.nexus.actas.Actas.Correccion;
+import pe.osf.nexus.actas.Actas.DatosEntrega;
 import pe.osf.nexus.actas.pdf.ActaPdf;
 import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.Filas;
@@ -157,6 +158,13 @@ public class ActaController {
         return consultas.detalle(id, lector(autenticacion));
     }
 
+    /** Lo que se capturó al asignar (precio, fechas, accesorios, nombre del PC...), para corregirlo en un acta de entrega pendiente. */
+    @GetMapping("/{id}/datos-entrega")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public DatosEntrega datosEntrega(@PathVariable long id) {
+        return actas.datosEntrega(id);
+    }
+
     /** Agrega una foto a un acta que aún no se firma. */
     @PostMapping(value = "/{id}/evidencias", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
@@ -260,6 +268,24 @@ public class ActaController {
     @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
     public Detalle revisarPapel(@PathVariable long id, @RequestBody RevisionPapel revision, Authentication autenticacion) {
         actas.revisarPapel(id, revision.aceptar(), revision.motivo());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Elimina un acta pendiente o rechazada (nadie la firmó), con su motivo: la asignación queda sin acta */
+    @PostMapping("/{id}/eliminar")
+    @PreAuthorize("hasAuthority('inventario.actas.eliminar')")
+    public ResponseEntity<Void> eliminar(@PathVariable long id, @RequestBody Rechazo eliminacion) {
+        actas.eliminar(id, eliminacion.motivo());
+
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Anula un acta firmada con su motivo: no se borra, queda ANULADO y sigue visible con su PDF */
+    @PostMapping("/{id}/anular")
+    @PreAuthorize("hasAuthority('inventario.actas.anular')")
+    public Detalle anular(@PathVariable long id, @RequestBody Rechazo anulacion, Authentication autenticacion) {
+        actas.anular(id, anulacion.motivo());
 
         return consultas.detalle(id, lector(autenticacion));
     }

@@ -35,8 +35,8 @@ public class TicketConsultas {
     public static final int POR_PAGINA = 15;
     public static final List<String> VISTAS = List.of("asignados", "sin_asignar", "reportados", "vencidos");
 
-    /** "TK-00012", "SA-3" o "12" buscan por número (con grupo si se indica el prefijo). */
-    private static final Pattern NUMERO = Pattern.compile("^(?:(tk|sa)-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
+    /** "TIC-00012", "APP-3" (o los antiguos TK-/SA-) o "12" buscan por número (con grupo si se indica el prefijo). */
+    private static final Pattern NUMERO = Pattern.compile("^(?:(tic|app|tk|sa)-?)?0*(\\d+)$", Pattern.CASE_INSENSITIVE);
     private static final String ACTIVOS = "('nuevo', 'en_progreso', 'esperando_usuario')";
 
     private final NamedParameterJdbcTemplate bd;
@@ -190,7 +190,7 @@ public class TicketConsultas {
                 parametros.addValue("numero", Integer.parseInt(numero.group(2)));
                 donde.append(" OR (t.numero = :numero");
                 if (numero.group(1) != null) {
-                    parametros.addValue("grupoBuscado", numero.group(1).equalsIgnoreCase("sa") ? "apps" : "soporte");
+                    parametros.addValue("grupoBuscado", GrupoTicket.dePrefijo(numero.group(1)).valor());
                     donde.append(" AND t.grupo = :grupoBuscado");
                 }
                 donde.append(")");

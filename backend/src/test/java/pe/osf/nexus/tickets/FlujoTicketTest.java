@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -101,7 +102,7 @@ class FlujoTicketTest extends BaseTickets {
         mvc.perform(get("/api/inventario/equipos/OSFLAP0007/atenciones").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].codigo").value(org.hamcrest.Matchers.startsWith("TK-")))
+                .andExpect(jsonPath("$[0].codigo").value(org.hamcrest.Matchers.startsWith("TIC-")))
                 .andExpect(jsonPath("$[0].estado").value("cerrado"))
                 .andExpect(jsonPath("$[0].problema").value("Ventilador obstruido, se apagaba por temperatura"))
                 .andExpect(jsonPath("$[0].solucion").value("Limpieza interna y cambio de pasta térmica"))
@@ -393,14 +394,17 @@ class FlujoTicketTest extends BaseTickets {
         // Quien reporta solo ve los suyos; primero el de prioridad alta
         mvc.perform(get(API).header("Authorization", reportante))
                 .andExpect(jsonPath("$.tickets.total").value(2))
-                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("SA-00001"))
+                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("APP-00001"))
                 .andExpect(jsonPath("$.esTi").value(false))
                 .andExpect(jsonPath("$.resumen.activos").value(2))
                 .andExpect(jsonPath("$.resumen.vencidos").doesNotExist());
 
-        mvc.perform(get(API).param("busqueda", "tk-2").header("Authorization", tecnico1))
-                .andExpect(jsonPath("$.tickets.total").value(1))
-                .andExpect(jsonPath("$.tickets.datos[0].id").value(ajeno));
+        // El prefijo nuevo y el antiguo (correos viejos) buscan lo mismo
+        for (String texto : List.of("tic-2", "TK-00002")) {
+            mvc.perform(get(API).param("busqueda", texto).header("Authorization", tecnico1))
+                    .andExpect(jsonPath("$.tickets.total").value(1))
+                    .andExpect(jsonPath("$.tickets.datos[0].id").value(ajeno));
+        }
         mvc.perform(get(API).param("busqueda", "1").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(2));
         mvc.perform(get(API).param("busqueda", "guía").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
         mvc.perform(get(API).param("vista", "asignados").header("Authorization", tecnico1)).andExpect(jsonPath("$.tickets.total").value(1));
@@ -440,6 +444,6 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.tickets.datos[0].id").value(mio));
         mvc.perform(get(API).param("orden", "titulo; DROP TABLE tickets").header("Authorization", reportante))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("SA-00001"));
+                .andExpect(jsonPath("$.tickets.datos[0].codigo").value("APP-00001"));
     }
 }

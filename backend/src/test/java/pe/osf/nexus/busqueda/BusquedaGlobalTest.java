@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
@@ -90,10 +91,14 @@ class BusquedaGlobalTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.grupos[?(@.tipo == 'actas')].resultados[*].codigo").value(contains("OSFCMP0001")));
 
         buscar("Luis", tokenAna).andExpect(jsonPath("$.grupos").isEmpty());
-        buscar("RQ-00002", tokenAna).andExpect(jsonPath("$.grupos").isEmpty());
-        buscar("RQ-00001", tokenAna)
-                .andExpect(jsonPath("$.grupos[0].tipo").value("solicitudes"))
-                .andExpect(jsonPath("$.grupos[0].resultados[0].ruta").value("/soporte/solicitudes/" + solicitudId(1)));
+        buscar("SOL-00002", tokenAna).andExpect(jsonPath("$.grupos").isEmpty());
+        // El prefijo nuevo y el antiguo (correos viejos) encuentran la misma solicitud
+        for (String codigo : List.of("SOL-00001", "RQ-00001")) {
+            buscar(codigo, tokenAna)
+                    .andExpect(jsonPath("$.grupos[0].tipo").value("solicitudes"))
+                    .andExpect(jsonPath("$.grupos[0].resultados[0].codigo").value("SOL-00001"))
+                    .andExpect(jsonPath("$.grupos[0].resultados[0].ruta").value("/soporte/solicitudes/" + solicitudId(1)));
+        }
     }
 
     @Test
@@ -158,11 +163,13 @@ class BusquedaGlobalTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.grupos[0].tipo").value("equipos"))
                 .andExpect(jsonPath("$.grupos[0].resultados[0].exacto").value(true));
 
-        // TK-00012 antes que cualquier otro ticket; el grupo de tickets encabeza
-        buscar("TK-00012", tokenTi)
-                .andExpect(jsonPath("$.grupos[0].tipo").value("tickets"))
-                .andExpect(jsonPath("$.grupos[0].resultados[0].codigo").value("TK-00012"))
-                .andExpect(jsonPath("$.grupos[0].resultados[0].exacto").value(true));
+        // TIC-00012 (o el antiguo TK-00012) antes que cualquier otro ticket; el grupo de tickets encabeza
+        for (String codigo : List.of("TIC-00012", "TK-00012")) {
+            buscar(codigo, tokenTi)
+                    .andExpect(jsonPath("$.grupos[0].tipo").value("tickets"))
+                    .andExpect(jsonPath("$.grupos[0].resultados[0].codigo").value("TIC-00012"))
+                    .andExpect(jsonPath("$.grupos[0].resultados[0].exacto").value(true));
+        }
 
         // Un código de acta exacto pone las actas por delante de equipos y asignaciones
         buscar("OSFCMP0002", tokenTi)

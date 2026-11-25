@@ -210,7 +210,7 @@ export class VistaSolicitud implements OnInit {
         texto: 'Atendió',
         fecha: s.completadaEn,
       });
-    } else if (s.estado === 'en_atencion') {
+    } else if (s.estado === 'en_atencion' || s.estado === 'pend_completar') {
       pasos.push({
         rol: 'TI',
         nombre: s.tecnico,

@@ -92,7 +92,7 @@ export const RECORRIDOS: Record<string, Recorrido> = {
       {
         elemento: '[data-recorrido="tickets-buscar"]',
         titulo: 'Buscar',
-        texto: 'Escribe el código (TK-12) o parte del título para encontrar un ticket.',
+        texto: 'Escribe el código (TIC-12) o parte del título para encontrar un ticket.',
       },
       {
         elemento: '[data-recorrido="tickets-lista"]',

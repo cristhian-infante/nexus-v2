@@ -277,7 +277,7 @@ class ReporteSoporteTest extends FixturasSoporte {
 
             var tickets = libro.getSheet("Tickets");
             var fila = tickets.getRow(1);
-            assertThat(fila.getCell(0).getStringCellValue()).isEqualTo("TK-00001");
+            assertThat(fila.getCell(0).getStringCellValue()).isEqualTo("TIC-00001");
             assertThat(fila.getCell(2).getStringCellValue()).isEqualTo("Hardware");
             assertThat(fila.getCell(3).getStringCellValue()).isEqualTo("Media");
             assertThat(fila.getCell(4).getStringCellValue()).isEqualTo("Resuelto");
@@ -286,7 +286,7 @@ class ReporteSoporteTest extends FixturasSoporte {
             assertThat(fila.getCell(12).getStringCellValue()).isEqualTo("Sí");
 
             var solicitudes = libro.getSheet("Solicitudes").getRow(1);
-            assertThat(solicitudes.getCell(0).getStringCellValue()).isEqualTo("RQ-00007");
+            assertThat(solicitudes.getCell(0).getStringCellValue()).isEqualTo("SOL-00007");
             assertThat(solicitudes.getCell(3).getStringCellValue()).isEqualTo("Pendiente del jefe");
             assertThat(solicitudes.getCell(5).getStringCellValue()).isEqualTo("Correo; IA (Claude, Copilot)");
         }

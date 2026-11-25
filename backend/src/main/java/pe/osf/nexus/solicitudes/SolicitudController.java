@@ -2,11 +2,14 @@ package pe.osf.nexus.solicitudes;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones.AsignacionActivaExistente;
 import pe.osf.nexus.solicitudes.ImportacionSolicitudes.Resultado;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Bandeja;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Detalle;
@@ -157,6 +161,28 @@ public class SolicitudController {
         return consultas.detalle(id, actor);
     }
 
+    /** "Entregar lo listo": entrega y avisa lo hecho; si ya no falta nada, la completa. */
+    @PostMapping("/{id}/entregar")
+    public Detalle entregar(@PathVariable long id, @RequestBody(required = false) Cierre cierre, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.entregarLoListo(id, cierre == null ? null : cierre.notas(), actor);
+
+        return consultas.detalle(id, actor);
+    }
+
+    /** @param fecha estimada de llegada del equipo (null = ya no está por llegar) */
+    public record PorLlegar(java.time.LocalDate fecha, String nota) {
+    }
+
+    /** El equipo de la tarea está por llegar (en otra sede o en camino), con su fecha estimada. */
+    @PostMapping("/{id}/tareas/{tareaId}/por-llegar")
+    public Detalle porLlegar(@PathVariable long id, @PathVariable long tareaId, @RequestBody PorLlegar datos, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.porLlegar(id, tareaId, datos.fecha(), datos.nota(), actor);
+
+        return consultas.detalle(id, actor);
+    }
+
     public record MarcaTarea(boolean hecha) {
     }
 
@@ -166,6 +192,47 @@ public class SolicitudController {
                                Authentication autenticacion) {
         var actor = Actor.de(autenticacion);
         solicitudes.marcarTarea(id, tareaId, marca == null || marca.hecha(), actor);
+
+        return consultas.detalle(id, actor);
+    }
+
+    /** Elige (o cambia) el equipo de una tarea de equipos: lo asigna con su acta y la tarea queda hecha. */
+    @PostMapping("/{id}/tareas/{tareaId}/equipo")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public Detalle elegirEquipo(@PathVariable long id, @PathVariable long tareaId, @RequestBody Solicitudes.EquipoDeTarea datos,
+                                Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.elegirEquipo(id, tareaId, datos, actor);
+
+        return consultas.detalle(id, actor);
+    }
+
+    /** Usa para la tarea un equipo que la persona ya tiene asignado (por ejemplo, uno que se desvinculó). */
+    @PostMapping("/{id}/tareas/{tareaId}/asignaciones/{asignacionId}")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.asignar')")
+    public Detalle usarAsignacion(@PathVariable long id, @PathVariable long tareaId, @PathVariable long asignacionId, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.usarAsignacion(id, tareaId, asignacionId, actor);
+
+        return consultas.detalle(id, actor);
+    }
+
+    /** Al elegir el equipo de una tarea: la persona ya tiene uno del mismo tipo (422 con sus datos, para decidir). */
+    @ExceptionHandler(AsignacionActivaExistente.class)
+    ResponseEntity<Map<String, Object>> asignacionActiva(AsignacionActivaExistente excepcion) {
+        return ResponseEntity.unprocessableContent().body(Map.of("message", excepcion.getMessage(), "errors", excepcion.getErrores(),
+                "asignacionActiva", excepcion.getActiva()));
+    }
+
+    public record Reapertura(String motivo) {
+    }
+
+    /** Vuelve a abrir una solicitud completada, con su motivo (soporte.solicitudes.reabrir). */
+    @PostMapping("/{id}/reabrir")
+    @PreAuthorize("hasAuthority('soporte.solicitudes.reabrir')")
+    public Detalle reabrir(@PathVariable long id, @RequestBody(required = false) Reapertura reapertura, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.reabrir(id, reapertura == null ? null : reapertura.motivo(), actor);
 
         return consultas.detalle(id, actor);
     }

@@ -116,7 +116,7 @@ public class Asignaciones {
         evidencias.validarFotos(fotos, errores);
         // Desde una solicitud: tiene que estar aprobada o en atención y pedir equipos
         if (datos.solicitudId() != null && !Boolean.TRUE.equals(bd.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM solicitudes s WHERE s.id = ? AND s.estado IN ('aprobada', 'en_atencion')
+                SELECT EXISTS (SELECT 1 FROM solicitudes s WHERE s.id = ? AND s.estado IN ('aprobada', 'en_atencion', 'pend_completar')
                                  AND EXISTS (SELECT 1 FROM solicitud_equipos se WHERE se.solicitud_id = s.id))
                 """, Boolean.class, datos.solicitudId()))) {
             errores.put("solicitudId", "La solicitud ya no espera equipos: debe estar aprobada o en atención.");
@@ -185,7 +185,8 @@ public class Asignaciones {
         lineas.asignarConEquipo(asignacionId, datos.equipoId(), datos.personaId(), datos.fechaAsignacion(), datos.lineas());
         String solicitud = vincularASolicitudPendiente(asignacionId, datos.personaId(), (String) persona[3], (String) equipo[1], datos.solicitudId());
         // El acta guarda solo los ítems del checklist que admite el tipo de equipo
-        long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones);
+        // Desde una solicitud, "Tienes un acta por firmar" llega al completarla (con todo lo entregado), no al elegir cada equipo
+        long actaId = actas.crearEntrega(asignacionId, datos.checklist(), observaciones, datos.solicitudId() == null);
         evidencias.guardarDeActa(datos.equipoId(), (String) equipo[1], asignacionId, actaId, "ENTREGA", fotos);
 
         return new Resultado(asignacionId, actaId, codigoDe(actaId), solicitud);
@@ -250,7 +251,7 @@ public class Asignaciones {
                 ? bd.queryForList("SELECT s.id, s.numero FROM solicitudes s WHERE s.id = ?", solicitudElegida)
                 : bd.queryForList("""
                 SELECT s.id, s.numero FROM solicitudes s
-                 WHERE s.estado IN ('aprobada', 'en_atencion')
+                 WHERE s.estado IN ('aprobada', 'en_atencion', 'pend_completar')
                    AND EXISTS (SELECT 1 FROM solicitud_equipos se WHERE se.solicitud_id = s.id)
                    AND ((s.para_quien = 'para_mi' AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.solicitante_id AND u.persona_id = ? AND u.deleted_at IS NULL))
                         OR (CAST(? AS varchar) IS NOT NULL AND s.para_quien = 'ingreso_nuevo' AND s.documento = ?))
@@ -443,8 +444,52 @@ public class Asignaciones {
                 """, persona, fecha, "Corregida: " + motivo, usuario, asignacionId);
         bd.update("UPDATE asignaciones_lineas SET persona_id = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE asignacion_id = ?",
                 persona, usuario, asignacionId);
-        bd.queryForList("SELECT id FROM actas WHERE asignacion_id = ? AND estado_aprobacion = 'PENDIENTE'", Long.class, asignacionId)
+        bd.queryForList("SELECT id FROM actas WHERE asignacion_id = ? AND estado_aprobacion = 'PENDIENTE' AND deleted_at IS NULL", Long.class, asignacionId)
                 .forEach(actas::actualizarSnapshot);
+    }
+
+    /**
+     * Deshace una entrega que la persona aún no firmó (se eligió el equipo equivocado): el acta de entrega se elimina
+     * con el motivo, las líneas que iban con el equipo vuelven a estar disponibles, la asignación pasa a la papelera y
+     * el equipo vuelve a estar disponible. Si ya firmó, no: hay que registrar la devolución.
+     *
+     * @return la etiqueta del equipo que se liberó
+     */
+    @Transactional
+    public String deshacerSinFirma(long asignacionId, String motivo) {
+        var asignacion = bd.query("""
+                SELECT a.equipo_id, COALESCE(e.etiqueta, '#' || a.id), a.fecha_devolucion IS NULL
+                  FROM asignaciones a LEFT JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.id = ? AND a.deleted_at IS NULL FOR UPDATE OF a
+                """, (r, n) -> new Object[] {r.getObject(1, Long.class), r.getString(2), r.getBoolean(3)}, asignacionId)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("La asignación no existe."));
+        if (!(Boolean) asignacion[2]) {
+            throw new ErrorDeValidacion("general", "El equipo " + asignacion[1] + " ya se devolvió: no hay entrega que deshacer.");
+        }
+        var acta = bd.query("""
+                SELECT id, estado_aprobacion FROM actas WHERE asignacion_id = ? AND tipo_documento = 'ENTREGA' AND deleted_at IS NULL
+                 ORDER BY id DESC LIMIT 1
+                """, (r, n) -> new Object[] {r.getLong(1), r.getString(2)}, asignacionId).stream().findFirst().orElse(null);
+        if (acta != null && "APROBADO".equals(acta[1])) {
+            throw new ErrorDeValidacion("general", "La persona ya firmó el acta de " + asignacion[1]
+                    + ": para cambiarlo registra la devolución desde la asignación y luego elige el nuevo.");
+        }
+
+        if (acta != null) {
+            actas.eliminar((Long) acta[0], motivo);
+        }
+        lineas.devolverConEquipo(asignacionId, true, LocalDateTime.now().withNano(0));
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE asignaciones SET deleted_at = date_trunc('second', now()), eliminado_por = ?, actualizado_por = ?,
+                       observaciones = CONCAT_WS(E'\\n', observaciones, ?), updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, usuario, "Deshecha: " + motivo, asignacionId);
+        if (asignacion[0] != null) {
+            estados.cambiar((Long) asignacion[0], "DISPONIBLE", "Se deshizo la entrega sin firmar: " + motivo);
+        }
+
+        return (String) asignacion[1];
     }
 
     // ── Papelera ───────────────────────────────────────────────────────────────

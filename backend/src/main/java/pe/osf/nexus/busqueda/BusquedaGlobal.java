@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.solicitudes.EstadoSolicitud;
+import pe.osf.nexus.solicitudes.OpcionesSolicitud;
 import pe.osf.nexus.tickets.EstadoTicket;
 import pe.osf.nexus.tickets.GrupoTicket;
 
@@ -38,7 +39,7 @@ import pe.osf.nexus.tickets.GrupoTicket;
  * - Informes de mantenimiento: todos con ver; el técnico, los suyos; el cliente, los de su persona.
  * - Compras: con operaciones.compras.ver-detalles. Licencias: con inventario.licencias.ver (al listado).
  *
- * Si el texto es un código exacto (etiqueta, serie, TK-00012, RQ-00003, código de acta, PRG-/MNT-,
+ * Si el texto es un código exacto (etiqueta, serie, TIC-00012, SOL-00003 (o los antiguos TK-/SA-/RQ-), código de acta, PRG-/MNT-,
  * n.° de documento), ese resultado va primero en su grupo y su grupo encabeza la respuesta.
  */
 @Component
@@ -54,8 +55,8 @@ public class BusquedaGlobal {
     /** Resultados por grupo */
     static final int POR_GRUPO = 5;
 
-    private static final Pattern TICKET = Pattern.compile("^(?:(tk|sa)-?)?0*(\\d{1,9})$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SOLICITUD = Pattern.compile("^(?:(rq)-?)?0*(\\d{1,9})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TICKET = Pattern.compile("^(?:(tic|app|tk|sa)-?)?0*(\\d{1,9})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SOLICITUD = Pattern.compile("^(?:(sol|rq)-?)?0*(\\d{1,9})$", Pattern.CASE_INSENSITIVE);
     private static final Pattern MAC = Pattern.compile("^[0-9a-f:.\\- ]+$", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -70,7 +71,7 @@ public class BusquedaGlobal {
     }
 
     /**
-     * @param codigo  código visible del resultado (TK-00012, RQ-00003, OSFCMP0001…) o null
+     * @param codigo  código visible del resultado (TIC-00012, SOL-00003, ENT-2026-0001…) o null
      * @param ruta    ruta del frontend a la que lleva
      * @param exacto  el texto buscado es exactamente su código, etiqueta, serie o documento
      */
@@ -179,7 +180,7 @@ public class BusquedaGlobal {
             p.addValue("numeroTicket", Integer.parseInt(numero.group(2)));
             porNumero = " OR t.numero = :numeroTicket";
             if (numero.group(1) != null) {
-                p.addValue("grupoTicket", numero.group(1).equalsIgnoreCase("sa") ? GrupoTicket.APPS.valor() : GrupoTicket.SOPORTE.valor());
+                p.addValue("grupoTicket", GrupoTicket.dePrefijo(numero.group(1)).valor());
                 porNumero = " OR (t.numero = :numeroTicket AND t.grupo = :grupoTicket)";
                 exacto = "(t.numero = :numeroTicket AND t.grupo = :grupoTicket)";
             }
@@ -222,7 +223,7 @@ public class BusquedaGlobal {
             var estado = EstadoSolicitud.de(r.getString("estado"));
             String solicitante = r.getString("solicitante");
 
-            return new Resultado("solicitud", "RQ-%05d".formatted(r.getInt("numero")), r.getString("persona_nombre"),
+            return new Resultado("solicitud", OpcionesSolicitud.codigo(r.getInt("numero")), r.getString("persona_nombre"),
                     unir(estado == null ? r.getString("estado") : estado.etiqueta(),
                             Objects.equals(solicitante, r.getString("persona_nombre")) ? null : conPrefijo("Pedida por ", solicitante)),
                     "/soporte/solicitudes/" + r.getLong("id"), r.getBoolean("exacto"));

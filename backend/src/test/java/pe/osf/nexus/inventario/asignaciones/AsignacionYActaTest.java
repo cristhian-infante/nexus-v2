@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Year;
 import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,12 @@ class AsignacionYActaTest extends PruebaIntegracion {
     private static final String API = "/api/inventario/asignaciones";
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
     private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+
+    /** Códigos de acta que genera el sistema (ENT-2026-0001: tipo, año de creación y correlativo) */
+    private static final String ENTREGA_1 = "ENT-" + Year.now() + "-0001";
+    private static final String DEVOLUCION_1 = "DEV-" + Year.now() + "-0001";
+    private static final String DEVOLUCION_2 = "DEV-" + Year.now() + "-0002";
+    private static final String VENTA_1 = "VEN-" + Year.now() + "-0001";
 
     @Value("${nexus.archivos.uploads}")
     String carpeta;
@@ -105,12 +112,12 @@ class AsignacionYActaTest extends PruebaIntegracion {
     void asignaCreaElActaDeEntregaYElBeneficiarioLaFirma() throws Exception {
         asignar(laptop, "", new MockMultipartFile("fotos", "frente.png", "image/png", PNG))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.codigoActa").value("OSFCMP0001"));
+                .andExpect(jsonPath("$.codigoActa").value(ENTREGA_1));
 
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("ASIGNADO");
         assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("PC-ANA");
         assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ?", String.class, laptop)).isEqualTo("Asignado a Ana Ruiz");
-        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFCMP0001'", Long.class);
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + ENTREGA_1 + "'", Long.class);
         // Una laptop admite los 17 ítems de la hoja: solo van marcados los que TI marcó
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas, json_object_keys(checklist_configuracion) WHERE id = ?", Integer.class, acta)).isEqualTo(17);
         assertThat(bd.queryForObject("SELECT CONCAT(checklist_configuracion->>'vpn', checklist_configuracion->>'office', checklist_configuracion->>'windows') FROM actas WHERE id = ?",
@@ -121,12 +128,12 @@ class AsignacionYActaTest extends PruebaIntegracion {
         // Ana recibe el aviso de que tiene un acta por firmar
         assertThat(bd.queryForObject("""
                 SELECT data::json->>'mensaje' FROM notifications n JOIN users u ON u.id = n.notifiable_id WHERE u.email = 'prueba2@osf.pe'
-                """, String.class)).isEqualTo("USUARIO DE PRUEBA 1 generó el acta de entrega OSFCMP0001 del equipo OSFLAP0001. Revísala y fírmala.");
+                """, String.class)).isEqualTo("USUARIO DE PRUEBA 1 generó el acta de entrega " + ENTREGA_1 + " del equipo OSFLAP0001. Revísala y fírmala.");
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE acta_id = ? AND tipo_evento = 'ENTREGA'", Integer.class, acta)).isEqualTo(1);
 
         // Ana la ve en "mis actas"; TI no puede firmar por ella
         mvc.perform(get("/api/inventario/actas").header("Authorization", tokenAna))
-                .andExpect(jsonPath("$.datos[0].codigo").value("OSFCMP0001"));
+                .andExpect(jsonPath("$.datos[0].codigo").value(ENTREGA_1));
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isForbidden());
@@ -155,7 +162,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(ultimoAviso("prueba1@osf.pe")).isEqualTo("Acta firmada");
 
         String ruta = bd.queryForObject("SELECT ruta_imagen_firma FROM firmas WHERE acta_id = ?", String.class, acta);
-        assertThat(ruta).startsWith("firmas/OSFCMP0001_");
+        assertThat(ruta).startsWith("firmas/" + ENTREGA_1 + "_");
         assertThat(Files.readAllBytes(Path.of(carpeta, ruta))).isEqualTo(PNG);
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
@@ -172,13 +179,13 @@ class AsignacionYActaTest extends PruebaIntegracion {
     @Test
     void unActaPendienteSeCorrigeYSeLeAgreganOQuitanFotosHastaQueSeFirma() throws Exception {
         asignar(laptop, "").andExpect(status().isCreated());
-        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFCMP0001'", Long.class);
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + ENTREGA_1 + "'", Long.class);
         String api = "/api/inventario/actas/" + acta;
 
         mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"observacionesAdmin\":\"Se entrega con mochila\",\"checklist\":{\"siga\":true}}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.codigo").value("OSFCMP0001"))
+                .andExpect(jsonPath("$.codigo").value(ENTREGA_1))
                 .andExpect(jsonPath("$.observacionesAdmin").value("Se entrega con mochila"));
         assertThat(bd.queryForObject("SELECT checklist_configuracion->>'siga' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("true");
 
@@ -205,6 +212,44 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.general[0]").value("Solo se puede editar un acta que aún no se firma."));
         mvc.perform(multipart(api + "/evidencias").file(new MockMultipartFile("archivo", "frente.png", "image/png", PNG)).header("Authorization", ti))
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void enUnActaDeEntregaPendienteSeCorrigenLosDatosDeLaEntregaComoElPrecio() throws Exception {
+        asignar(laptop, "").andExpect(status().isCreated());
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + ENTREGA_1 + "'", Long.class);
+        String api = "/api/inventario/actas/" + acta;
+        mvc.perform(get(api + "/datos-entrega").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.precioReposicion").isEmpty())
+                .andExpect(jsonPath("$.nombrePc").value("PC-ANA"))
+                .andExpect(jsonPath("$.esComputo").value(true));
+
+        // Se olvidó el precio: se corrige con lo demás y el acta (su snapshot) lo muestra
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"precioReposicion\":3500.50,\"monedaReposicion\":\"USD\",\"accesoriosEntregados\":\"Cargador, mochila\",\"nombrePc\":\"PC-ANA-02\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"));
+        assertThat(bd.queryForObject("SELECT CONCAT(precio_reposicion, ' ', moneda_reposicion, ' ', accesorios) FROM asignaciones WHERE equipo_id = ?",
+                String.class, laptop)).isEqualTo("3500.50 USD Cargador, mochila");
+        assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("PC-ANA-02");
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'asignacion'->>'precio_reposicion' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("3500.50");
+
+        // Se valida como al asignar
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"precioReposicion\":-1,\"fechaDevolucionEstimada\":\"2026-10-01\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.precioReposicion[0]").value("El precio de reposición debe estar entre 0 y 999999.99."))
+                .andExpect(jsonPath("$.errors.fechaDevolucionEstimada[0]").value("La devolución estimada no puede ser antes de la asignación."));
+
+        // Firmada, ya no se corrige el precio
+        mvc.perform(post(api + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"precioReposicion\":10}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("Solo se puede editar un acta que aún no se firma."));
+        assertThat(bd.queryForObject("SELECT precio_reposicion::text FROM asignaciones WHERE equipo_id = ?", String.class, laptop)).isEqualTo("3500.50");
     }
 
     @Test
@@ -260,10 +305,10 @@ class AsignacionYActaTest extends PruebaIntegracion {
                         "{\"motivoDevolucion\":\"AVERIA\",\"causaAveria\":\"ERROR_USUARIO\",\"costoReparacion\":150.5,\"estadoFisico\":\"DAÑADO\",\"accesorios\":[\"Cargador\"],\"notas\":\"Pantalla rota\"}"
                                 .getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.codigoActa").value("OSFDEV0001"));
+                .andExpect(jsonPath("$.codigoActa").value(DEVOLUCION_1));
 
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("INOPERATIVO");
-        var dev = bd.queryForMap("SELECT id, causa_averia, costo_reparacion, moneda_reparacion, estado_fisico_equipo, accesorios_devueltos::text AS acc FROM actas WHERE codigo_documento = 'OSFDEV0001'");
+        var dev = bd.queryForMap("SELECT id, causa_averia, costo_reparacion, moneda_reparacion, estado_fisico_equipo, accesorios_devueltos::text AS acc FROM actas WHERE codigo_documento = '" + DEVOLUCION_1 + "'");
         assertThat(dev.get("causa_averia")).isEqualTo("ERROR_USUARIO");
         assertThat(dev.get("moneda_reparacion")).isEqualTo("PEN");
         assertThat(dev.get("estado_fisico_equipo")).isEqualTo("DAÑADO");
@@ -282,7 +327,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
                         .content("{\"estadoFisico\":\"REGULAR\"}"))
                 .andExpect(status().isOk());
         var nueva = bd.queryForMap("SELECT codigo_documento, version, acta_anterior_id, estado_fisico_equipo FROM actas WHERE acta_anterior_id = ?", devolucion);
-        assertThat(nueva.get("codigo_documento")).isEqualTo("OSFDEV0002");
+        assertThat(nueva.get("codigo_documento")).isEqualTo(DEVOLUCION_2);
         assertThat(nueva.get("version")).isEqualTo(2);
         assertThat(nueva.get("estado_fisico_equipo")).isEqualTo("REGULAR");
 
@@ -298,14 +343,14 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"personaId\":%d,\"precio\":1000,\"cuotas\":3,\"mesInicio\":\"2026-11\"}".formatted(ana)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.codigo").value("OSFVEN0001"));
+                .andExpect(jsonPath("$.codigo").value(VENTA_1));
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("RESERVADO");
 
         // Reservado por una venta: no se asigna
         asignar(laptop, "").andExpect(jsonPath("$.errors.equipoId[0]")
                 .value("El equipo está reservado por una venta pendiente de firma: anúlala desde el acta si no se concretará."));
 
-        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFVEN0001'", Long.class);
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + VENTA_1 + "'", Long.class);
         mvc.perform(get("/api/inventario/actas/" + acta).header("Authorization", tokenAna))
                 .andExpect(jsonPath("$.precioEnLetras").value("MIL CON 00/100"))
                 .andExpect(jsonPath("$.cronograma[2].monto").value(333.34));
@@ -326,7 +371,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
                 .andExpect(status().isCreated());
 
         var acta = bd.queryForMap("SELECT moneda_venta, cronograma_venta::text AS cronograma, snapshot_datos::jsonb -> 'venta' ->> 'modalidad' AS modalidad, "
-                + "snapshot_datos::jsonb -> 'venta' ->> 'imei' AS imei FROM actas WHERE codigo_documento = 'OSFVEN0001'");
+                + "snapshot_datos::jsonb -> 'venta' ->> 'imei' AS imei FROM actas WHERE codigo_documento = '" + VENTA_1 + "'");
         assertThat(acta).containsEntry("moneda_venta", "USD").containsEntry("modalidad", "ABONO").containsEntry("imei", "356789012345678");
         assertThat(acta.get("cronograma")).isNull();
         assertThat(bd.queryForObject("SELECT moneda_reposicion FROM asignaciones WHERE equipo_id = ?", String.class, laptop)).isEqualTo("USD");
@@ -347,9 +392,9 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"personaId\":%d,\"precio\":1000,\"cuotas\":2}".formatted(ana)))
                 .andExpect(status().isCreated());
-        String primerPeriodo = bd.queryForObject("SELECT cronograma_venta::jsonb -> 0 ->> 'periodo' FROM actas WHERE codigo_documento = 'OSFVEN0001'", String.class);
+        String primerPeriodo = bd.queryForObject("SELECT cronograma_venta::jsonb -> 0 ->> 'periodo' FROM actas WHERE codigo_documento = '" + VENTA_1 + "'", String.class);
         assertThat(primerPeriodo).isEqualTo(pe.osf.nexus.inventario.ventas.Ventas.inicioAutomatico(java.time.LocalDate.now()).toString());
-        assertThat(bd.queryForObject("SELECT snapshot_datos::jsonb -> 'venta' ->> 'ciudad' FROM actas WHERE codigo_documento = 'OSFVEN0001'", String.class))
+        assertThat(bd.queryForObject("SELECT snapshot_datos::jsonb -> 'venta' ->> 'ciudad' FROM actas WHERE codigo_documento = '" + VENTA_1 + "'", String.class))
                 .isEqualTo("Lima");
     }
 
@@ -364,7 +409,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
     void anularUnaVentaDevuelveElEquipoADisponible() throws Exception {
         mvc.perform(post("/api/inventario/equipos/OSFLAP0001/vender").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"personaId\":%d,\"precio\":500,\"cuotas\":1,\"mesInicio\":\"2026-11\"}".formatted(ana)));
-        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = 'OSFVEN0001'", Long.class);
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + VENTA_1 + "'", Long.class);
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/anular-venta").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motivo\":\"El colaborador desistió\"}"))

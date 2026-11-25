@@ -233,7 +233,7 @@ const BANDEJAS: Record<string, { vista: string | null; estados: string[] }> = {
           class="w-full max-w-sm"
           [placeholder]="
             esTi()
-              ? 'Buscar por código (TK-12), título o solicitante…'
+              ? 'Buscar por código (TIC-12), título o solicitante…'
               : 'Buscar por código o título…'
           "
           [value]="listado.busqueda()"

@@ -215,7 +215,7 @@ public class PersonaController {
     public Pertenencias pertenencias(@PathVariable long id) {
         var equipos = bd.query("""
                 SELECT a.id, e.etiqueta, t.nombre AS tipo, TRIM(CONCAT(f.nombre, ' ', m.nombre)) AS modelo, a.fecha_asignacion, a.tipo_asignacion,
-                       (SELECT ac.estado_aprobacion FROM actas ac WHERE ac.asignacion_id = a.id AND ac.tipo_documento IN ('ENTREGA', 'VENTA')
+                       (SELECT ac.estado_aprobacion FROM actas ac WHERE ac.asignacion_id = a.id AND ac.deleted_at IS NULL AND ac.tipo_documento IN ('ENTREGA', 'VENTA')
                          ORDER BY ac.id DESC LIMIT 1) AS acta
                   FROM asignaciones a
                   JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL

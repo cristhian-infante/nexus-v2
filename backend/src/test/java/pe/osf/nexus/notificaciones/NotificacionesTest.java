@@ -30,7 +30,7 @@ class NotificacionesTest extends PruebaIntegracion {
         bd.update("UPDATE users SET estado = false WHERE email = 'prueba3@osf.pe'");
 
         var aviso = new Aviso("App\\Notifications\\TicketNotificacion",
-                Map.of("tipo", "respuesta", "titulo", "Nueva respuesta", "mensaje", "TI respondió en el ticket TK-00001.", "url", "/soporte/tickets/1"), null);
+                Map.of("tipo", "respuesta", "titulo", "Nueva respuesta", "mensaje", "TI respondió en el ticket TIC-00001.", "url", "/soporte/tickets/1"), null);
         notificaciones.enviar(aviso, List.of(id("prueba1@osf.pe"), id("prueba2@osf.pe"), id("prueba3@osf.pe"), id("prueba1@osf.pe")), id("prueba2@osf.pe"));
 
         var filas = bd.queryForList("SELECT type, notifiable_type, notifiable_id FROM notifications");
@@ -102,7 +102,7 @@ class NotificacionesTest extends PruebaIntegracion {
 
     @Test
     void laTarjetaDeTeamsOmiteLosDatosVacios() {
-        var tarjeta = Teams.tarjeta("Ticket sin asignar: TK-00001", "warning", "No enciende",
+        var tarjeta = Teams.tarjeta("Ticket sin asignar: TIC-00001", "warning", "No enciende",
                 new java.util.LinkedHashMap<>(Map.of("Categoría", "Hardware", "Sede", "")), "Ver ticket", "http://nexus/soporte/tickets/1");
 
         assertThat(tarjeta.toString()).contains("Hardware").doesNotContain("Sede").contains("Action.OpenUrl");

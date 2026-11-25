@@ -263,10 +263,12 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'soporte.solicitudes.atender',
         enlace: '/soporte/solicitudes',
         pasos: [
-          'En Solicitudes › "Por atender" abre una aprobada y pulsa "Tomarla yo" (o asígnala a un técnico).',
-          'En "Tareas de TI" marca cada cosa a medida que la haces (crear el correo, dar los accesos, entregar el equipo).',
-          'Si pidió equipos, pulsa "Asignar equipo": se abre la asignación con la persona ya puesta y queda vinculada a la solicitud.',
-          'Al marcar la última tarea, la solicitud se completa sola y se avisa a quien la pidió.',
+          'En Solicitudes › "Por atender" abre una aprobada y pulsa "Tomarla yo" (con el permiso Asignar, también puedes pasársela a otro técnico).',
+          'En "Atención de TI" marca cada cosa a medida que la haces (crear el correo, dar los accesos). Cualquiera de TI marca lo suyo y queda quién lo hizo.',
+          'En cada equipo pedido pulsa "Elegir laptop" (o el que sea): solo aparecen los de ese tipo; eliges uno y se asigna con su acta. "Cambiar" lo reemplaza mientras el acta no se firme.',
+          'Si el equipo está en otra sede o en camino, pulsa "Por llegar" y pon la fecha estimada; te lo recordamos si vence sin entregarlo.',
+          'Con algo listo y cosas pendientes, pulsa "Entregar lo listo": se avisa lo que ya tiene y se envían a firmar sus actas; queda Pendiente por completar.',
+          'Cuando todo esté hecho, pulsa "Completar solicitud". Si hay que corregir algo después, quien tiene el permiso Reabrir la reabre con su motivo.',
         ],
       },
       {
@@ -400,7 +402,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/actas',
         pasos: [
           'Entra a Lo mío › Mis actas; las que esperan tu firma están en Pendientes.',
-          'Pulsa "Revisar y firmar" y revisa el acta.',
+          'En el menú ⋯ del acta pulsa "Revisar y firmar" y revísala.',
           'Para aceptar, pulsa "Aprobar y firmar": lee los términos del acta hasta el final, marca "He leído y acepto" y pulsa "Aceptar y continuar".',
           'Dibuja tu firma y pulsa "Aprobar y firmar".',
           'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',

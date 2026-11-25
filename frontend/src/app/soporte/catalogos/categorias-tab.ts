@@ -14,7 +14,7 @@ import { ApiService } from '../../nucleo/api.service';
 import { API_CATALOGOS, Categoria, ICONOS_CATEGORIA, ICONOS_LUCIDE, OpcionesCatalogo, ejecutarAccion } from './catalogos-soporte.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
-/** Lo que el usuario elige al reportar. El tipo decide el prefijo (TK- o SA-) y quién lo atiende. */
+/** Lo que el usuario elige al reportar. El tipo decide el prefijo (TIC- o APP-) y quién lo atiende. */
 @Component({
   selector: 'nx-categorias-soporte',
   imports: [SelectorBuscable, FormsModule, NgIcon, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmDropdownMenuImports],
@@ -23,7 +23,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
     <div class="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between md:border-b md:px-4 md:py-3">
       <div>
         <h2 class="text-sm font-semibold">Categorías</h2>
-        <p class="text-xs text-muted-foreground">Lo que el usuario elige al reportar. El tipo decide el prefijo (TK- o SA-) y quién lo atiende.</p>
+        <p class="text-xs text-muted-foreground">Lo que el usuario elige al reportar. El tipo decide el prefijo (TIC- o APP-) y quién lo atiende.</p>
       </div>
       <button hlmBtn size="sm" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nueva categoría</span></button>
     </div>
@@ -57,7 +57,7 @@ import { SelectorBuscable } from '../../compartido/selector-buscable';
                 </div>
               </td>
               <td hlmTd>
-                <span hlmBadge variant="outline" class="font-mono text-[11px]">{{ c.grupo === 'apps' ? 'SA' : 'TK' }}</span>
+                <span hlmBadge variant="outline" class="font-mono text-[11px]">{{ c.grupo === 'apps' ? 'APP' : 'TIC' }}</span>
                 <span class="ml-1 text-xs text-muted-foreground">{{ c.grupoEtiqueta }}</span>
               </td>
               <td hlmTd class="hidden text-xs md:table-cell">{{ c.preguntaEtiqueta ?? '—' }}</td>

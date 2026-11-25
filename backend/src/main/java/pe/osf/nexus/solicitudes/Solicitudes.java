@@ -1,6 +1,7 @@
 package pe.osf.nexus.solicitudes;
 
 import pe.osf.nexus.comun.Marca;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,6 +19,9 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.HorarioLaboral;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones;
+import pe.osf.nexus.inventario.lineas.Lineas;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.rrhh.RrhhNoDisponible;
 import pe.osf.nexus.seguridad.sincronizacion.PersonasDesdeRrhh;
@@ -58,6 +62,9 @@ public class Solicitudes {
     private final JsonMapper json;
     private final OpcionesConfigurables opciones;
     private final PersonasDesdeRrhh personas;
+    private final EquiposPedidos equiposPedidos;
+    private final Asignaciones asignaciones;
+    private final Actas actas;
 
     // ── Lo que llega del formulario ────────────────────────────────────────────
 
@@ -371,13 +378,21 @@ public class Solicitudes {
         exigirAtender(s, actor);
 
         long tecnico = tecnicoId == null ? actor.id() : tecnicoId;
+        if (tecnico != actor.id() && !actor.asignar()) {
+            throw new AccessDeniedException("No tienes permiso para asignar solicitudes a otro técnico: tómala para ti.");
+        }
         if (tecnicoId != null && !notificaciones.conPermiso(Actor.ATENDER).contains(tecnicoId)) {
             throw new ErrorDeValidacion("tecnicoId", "Solo se puede asignar a un técnico activo de TI.");
         }
         String nombreTecnico = bd.queryForObject("SELECT name FROM users WHERE id = ?", String.class, tecnico);
+        // Ya la tiene esa persona: no cambia nada (antes se repetía "tomó la solicitud" en el historial y se volvía a avisar)
+        if (s.atendidoPor() != null && s.atendidoPor() == tecnico && s.estado().seTrabaja()) {
+            return;
+        }
 
         bd.update("""
-                UPDATE solicitudes SET estado = 'en_atencion', atendido_por = ?, en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())),
+                UPDATE solicitudes SET estado = CASE WHEN estado = 'pend_completar' THEN estado ELSE 'en_atencion' END, atendido_por = ?,
+                       en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())),
                        updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, tecnico, id);
@@ -391,48 +406,128 @@ public class Solicitudes {
         }
     }
 
-    /** El técnico que la tiene (o cualquiera de TI si nadie la tomó) la da por atendida. */
+    /**
+     * Completa la solicitud: todo tiene que estar hecho (lo que falte se entrega después con "Entregar lo listo"). Lo
+     * hecho que aún no se entregó se entrega ahora y se avisa a quien la pidió. Cualquiera de TI puede hacerlo.
+     */
     @Transactional
     public void completar(long id, String notas, Actor actor) {
-        if (notas != null && notas.length() > 5000) {
-            throw new ErrorDeValidacion("notas", "Las notas no deben ser mayores que 5000 caracteres.");
-        }
+        validarNotas(notas);
         Actual s = bloquear(id);
-        exigirAtender(s, actor);
-        if (s.atendidoPor() != null && s.atendidoPor() != actor.id()) {
-            throw new AccessDeniedException("La está atendiendo otro técnico.");
+        exigirTrabajo(s, actor);
+        List<String> faltan = bd.queryForList("SELECT titulo FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NULL ORDER BY orden, id",
+                String.class, id);
+        if (!faltan.isEmpty()) {
+            throw new ErrorDeValidacion("general", "Aún falta: " + String.join("; ", faltan) + ". Entrega lo listo y complétala cuando esté todo.");
         }
 
         exigirEquiposEntregados(id);
-        // Completarla a mano da por hechas las tareas que falten
-        bd.update("UPDATE solicitud_tareas SET hecha_por = ?, hecha_at = date_trunc('second', now()) WHERE solicitud_id = ? AND hecha_at IS NULL",
-                actor.id(), id);
-
-        cerrar(s, vacioANulo(notas), actor);
+        entregar(s, vacioANulo(notas), actor, true);
     }
 
     /**
-     * El técnico marca (o desmarca) una tarea de la atención. La de equipos pide antes registrar qué se entregó. Cuando
-     * quedan todas hechas, la solicitud se completa sola y se avisa a quien la pidió.
-     *
-     * @return true si con esta tarea se completó la solicitud
+     * "Entregar lo listo": lo hecho que aún no se entregó se entrega y se avisa (con las actas de sus equipos). Si ya no
+     * falta nada, la solicitud se completa; si falta algo, queda pendiente por completar.
      */
     @Transactional
-    public boolean marcarTarea(long id, long tareaId, boolean hecha, Actor actor) {
+    public void entregarLoListo(long id, String notas, Actor actor) {
+        validarNotas(notas);
         Actual s = bloquear(id);
-        if (!actor.atender() || s.estado() != EstadoSolicitud.EN_ATENCION) {
-            throw new AccessDeniedException("Las tareas se marcan mientras la solicitud está en atención.");
+        exigirTrabajo(s, actor);
+        boolean faltan = Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NULL)",
+                Boolean.class, id));
+        if (!faltan) {
+            exigirEquiposEntregados(id);
         }
-        if (s.atendidoPor() != null && s.atendidoPor() != actor.id()) {
-            throw new AccessDeniedException("La está atendiendo otro técnico.");
+
+        entregar(s, vacioANulo(notas), actor, !faltan);
+    }
+
+    private static void validarNotas(String notas) {
+        if (notas != null && notas.length() > 5000) {
+            throw new ErrorDeValidacion("notas", "Las notas no deben ser mayores que 5000 caracteres.");
         }
-        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, titulo, hecha_at FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
+    }
+
+    /** Entrega lo hecho que falta entregar: actas a firmar, historial y aviso con solo lo nuevo. */
+    private void entregar(Actual s, String notas, Actor actor, boolean completa) {
+        long id = s.id();
+        var nuevas = bd.queryForList("""
+                SELECT bloque, item, titulo FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NOT NULL AND entregada_at IS NULL ORDER BY orden, id
+                """, id);
+        if (nuevas.isEmpty() && !completa) {
+            throw new ErrorDeValidacion("general", "No hay nada nuevo que entregar: marca primero lo que ya está hecho.");
+        }
+        bd.update("UPDATE solicitud_tareas SET entregada_at = date_trunc('second', now()) WHERE solicitud_id = ? AND hecha_at IS NOT NULL AND entregada_at IS NULL",
+                id);
+        String entregado = String.join(", ", nuevas.stream().map(Solicitudes::nombreCorto).toList());
+
+        // Las actas de los equipos de esta entrega se envían a firmar ahora (al elegirlos no se avisó)
+        bd.queryForList("""
+                SELECT ac.id FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE a.solicitud_id = ? AND a.deleted_at IS NULL AND a.fecha_devolucion IS NULL
+                   AND ac.tipo_documento = 'ENTREGA' AND ac.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE'
+                 ORDER BY ac.id
+                """, Long.class, id).forEach(actas::avisarPorFirmarSiFalta);
+
+        if (completa) {
+            cerrar(s, notas != null ? notas : entregado.isEmpty() ? "Se hizo todo lo pedido." : "Se entregó: " + entregado + ".", actor, entregado);
+            return;
+        }
+
+        var pendientes = bd.queryForList("""
+                SELECT bloque, item, titulo, por_llegar_fecha FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NULL ORDER BY orden, id
+                """, id);
+        String falta = String.join(", ", pendientes.stream().map(t -> nombreCorto(t)
+                + (t.get("por_llegar_fecha") == null ? "" : " (llega aprox. el " + DIA.format(((java.sql.Date) t.get("por_llegar_fecha")).toLocalDate()) + ")"))
+                .toList());
+        bd.update("""
+                UPDATE solicitudes SET estado = 'pend_completar', atendido_por = COALESCE(atendido_por, ?),
+                       en_atencion_at = COALESCE(en_atencion_at, date_trunc('second', now())), updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, actor.id(), id);
+        registrar(id, actor.id(), "entrega_parcial", "Se entregó: " + entregado + ". Falta: " + falta + "." + (notas == null ? "" : "\n" + notas));
+        avisos.entregaParcial(contexto(s, null), actor, entregado, falta);
+    }
+
+    private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** Cómo se nombra lo de una tarea en los avisos: "cuenta de correo", "accesos a SIGA", "Laptop"... */
+    private static String nombreCorto(Map<String, Object> tarea) {
+        String titulo = (String) tarea.get("titulo");
+
+        return switch (String.valueOf(tarea.get("bloque"))) {
+            case "correo" -> "cuenta de correo";
+            case "siga" -> "accesos a SIGA";
+            case "sap" -> "acceso a SAP";
+            case "ia" -> titulo.replaceFirst("^Activar ", "");
+            case "equipo" -> titulo.replaceFirst("^Entregar ", "");
+            default -> titulo;
+        };
+    }
+
+    /**
+     * Cualquiera de TI marca (o desmarca) una tarea mientras se trabaja la solicitud; queda quién la hizo. La de equipos
+     * de antes pide registrar qué se entregó. Ya no completa la solicitud: eso se hace con "Completar solicitud". Lo ya
+     * entregado (y avisado) no vuelve a quedar pendiente.
+     */
+    @Transactional
+    public void marcarTarea(long id, long tareaId, boolean hecha, Actor actor) {
+        Actual s = bloquear(id);
+        exigirTrabajo(s, actor);
+        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, item, titulo, hecha_at, entregada_at FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
                 tareaId, id));
         if (tarea == null) {
             throw new NoEncontrado("La tarea no existe.");
         }
+        if ("equipo".equals(tarea.get("bloque")) && EquiposPedidos.conEquipo((String) tarea.get("item"))) {
+            throw new ErrorDeValidacion("general", "Esta tarea se marca sola al elegir su equipo.");
+        }
         if (hecha == (tarea.get("hecha_at") != null)) {
-            return false;
+            return;
+        }
+        if (!hecha && tarea.get("entregada_at") != null) {
+            throw new ErrorDeValidacion("general", "Ya se entregó y se avisó: no se puede volver a dejar pendiente.");
         }
         if (hecha && "equipo".equals(tarea.get("bloque"))) {
             exigirEquiposEntregados(id);
@@ -441,14 +536,65 @@ public class Solicitudes {
         bd.update("UPDATE solicitud_tareas SET hecha_por = ?, hecha_at = CASE WHEN ? THEN date_trunc('second', now()) END WHERE id = ?",
                 hecha ? actor.id() : null, hecha, tareaId);
         registrar(id, actor.id(), hecha ? "tarea_hecha" : "tarea_pendiente", (String) tarea.get("titulo"));
+    }
 
-        boolean faltan = Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM solicitud_tareas WHERE solicitud_id = ? AND hecha_at IS NULL)",
-                Boolean.class, id));
-        if (!hecha || faltan) {
+    /**
+     * El equipo de una tarea está por llegar (hay stock, pero en otra sede): queda con su fecha estimada para entregar
+     * lo demás. Sin fecha, deja de estar por llegar. Al llegar la fecha sin entregarlo, se le recuerda a quien lo marcó.
+     */
+    @Transactional
+    public void porLlegar(long id, long tareaId, LocalDate fecha, String nota, Actor actor) {
+        Actual s = bloquear(id);
+        exigirTrabajo(s, actor);
+        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, item, titulo, hecha_at FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
+                tareaId, id));
+        if (tarea == null) {
+            throw new NoEncontrado("La tarea no existe.");
+        }
+        if (!"equipo".equals(tarea.get("bloque")) || !EquiposPedidos.conEquipo((String) tarea.get("item"))) {
+            throw new ErrorDeValidacion("general", "Solo un equipo puede quedar por llegar.");
+        }
+        if (tarea.get("hecha_at") != null) {
+            throw new ErrorDeValidacion("general", "Esta tarea ya tiene su equipo.");
+        }
+        String texto = vacioANulo(nota);
+        if (fecha != null && fecha.isBefore(LocalDate.now())) {
+            throw new ErrorDeValidacion("fecha", "La fecha estimada no puede ser pasada.");
+        }
+        if (texto != null && texto.length() > 300) {
+            throw new ErrorDeValidacion("nota", "La nota no debe ser mayor que 300 caracteres.");
+        }
+
+        bd.update("""
+                UPDATE solicitud_tareas SET por_llegar_fecha = ?, por_llegar_nota = ?, por_llegar_por = ?, recordatorio_llegada_at = NULL WHERE id = ?
+                """, fecha, fecha == null ? null : texto, fecha == null ? null : actor.id(), tareaId);
+        String que = ((String) tarea.get("titulo")).replaceFirst("^Entregar ", "");
+        registrar(id, actor.id(), fecha == null ? "por_llegar_quitado" : "por_llegar",
+                fecha == null ? que : que + ": llega aprox. el " + DIA.format(fecha) + (texto == null ? "" : " (" + texto + ")"));
+    }
+
+    /**
+     * Le recuerda a quien marcó un equipo como por llegar que su fecha estimada ya llegó y aún no se entrega (una vez
+     * por fecha: si la cambia, se vuelve a recordar en la nueva).
+     *
+     * @return true si se envió el recordatorio
+     */
+    @Transactional
+    public boolean recordarLlegada(long tareaId) {
+        var tarea = Filas.primeraONula(bd.queryForList("""
+                SELECT t.solicitud_id, t.titulo, t.por_llegar_fecha, COALESCE(t.por_llegar_por, s.atendido_por) AS usuario
+                  FROM solicitud_tareas t JOIN solicitudes s ON s.id = t.solicitud_id
+                 WHERE t.id = ? AND t.hecha_at IS NULL AND t.por_llegar_fecha <= CURRENT_DATE
+                   AND (t.recordatorio_llegada_at IS NULL OR t.recordatorio_llegada_at < t.por_llegar_fecha)
+                   AND s.estado IN ('en_atencion', 'pend_completar')
+                """, tareaId));
+        if (tarea == null || tarea.get("usuario") == null) {
             return false;
         }
-        List<String> hechas = bd.queryForList("SELECT titulo FROM solicitud_tareas WHERE solicitud_id = ? ORDER BY orden", String.class, id);
-        cerrar(s, "Se hizo todo lo pedido: " + String.join("; ", hechas) + ".", actor);
+        Actual s = bloquear(((Number) tarea.get("solicitud_id")).longValue());
+        bd.update("UPDATE solicitud_tareas SET recordatorio_llegada_at = CURRENT_DATE WHERE id = ?", tareaId);
+        avisos.llegadaVencida(contexto(s, null), ((String) tarea.get("titulo")).replaceFirst("^Entregar ", ""),
+                DIA.format(((java.sql.Date) tarea.get("por_llegar_fecha")).toLocalDate()), ((Number) tarea.get("usuario")).longValue());
 
         return true;
     }
@@ -463,8 +609,8 @@ public class Solicitudes {
         }
     }
 
-    /** La da por atendida (a mano o al marcar la última tarea) y avisa a quien la pidió. */
-    private void cerrar(Actual s, String texto, Actor actor) {
+    /** La da por completada y avisa a quien la pidió lo que se entregó al final. */
+    private void cerrar(Actual s, String texto, Actor actor, String entregado) {
         long id = s.id();
         bd.update("""
                 UPDATE solicitudes SET estado = 'completada', atendido_por = COALESCE(atendido_por, ?),
@@ -474,7 +620,7 @@ public class Solicitudes {
                 """, actor.id(), texto, id);
         registrar(id, actor.id(), "completada", texto);
 
-        avisos.completada(contexto(s, null), actor);
+        avisos.completada(contexto(s, null), actor, entregado);
     }
 
     /**
@@ -503,14 +649,206 @@ public class Solicitudes {
         if (b.ia() != null) {
             tareas.put("ia", b.ia().items().isEmpty() ? "Activar las herramientas de IA" : "Activar " + String.join(", ", b.ia().items()));
         }
-        if (b.equipo() != null) {
-            tareas.put("equipo", b.equipo().items().isEmpty() ? "Entregar los equipos" : "Entregar " + String.join(", ", b.equipo().items()));
-        }
         int orden = 0;
         for (var tarea : tareas.entrySet()) {
-            String titulo = tarea.getValue().length() > 200 ? tarea.getValue().substring(0, 197) + "..." : tarea.getValue();
-            bd.update("INSERT INTO solicitud_tareas (solicitud_id, bloque, titulo, orden) VALUES (?, ?, ?, ?)", id, tarea.getKey(), titulo, ++orden);
+            insertarTarea(id, tarea.getKey(), null, tarea.getValue(), ++orden);
         }
+        // Equipos: una tarea por cada uno, para elegir con qué equipo del inventario se entrega
+        if (b.equipo() != null) {
+            var items = equiposPedidos.de(id);
+            if (items.isEmpty()) {
+                insertarTarea(id, "equipo", null, "Entregar los equipos", ++orden);
+            }
+            for (var item : items) {
+                insertarTarea(id, "equipo", item.clave(), "Entregar " + item.nombre(), ++orden);
+            }
+        }
+    }
+
+    private void insertarTarea(long id, String bloque, String item, String titulo, int orden) {
+        String corto = titulo.length() > 200 ? titulo.substring(0, 197) + "..." : titulo;
+        bd.update("INSERT INTO solicitud_tareas (solicitud_id, bloque, item, titulo, orden) VALUES (?, ?, ?, ?, ?)", id, bloque, item, corto, orden);
+    }
+
+    // ── Equipos de cada tarea ──────────────────────────────────────────────────
+
+    /**
+     * Lo que TI completa al elegir el equipo de una tarea ("Entregar Laptop"): el equipo, la persona que lo recibe (su
+     * ficha) y los datos de la entrega que van al acta.
+     */
+    public record EquipoDeTarea(Long equipoId, Long personaId, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
+                                String monedaReposicion, String condicionEquipo, String accesorios, String observaciones,
+                                Map<String, Boolean> checklist, List<Lineas.Pedido> lineas, Boolean confirmarDobleAsignacion) {
+    }
+
+    /**
+     * Elige (o cambia) el equipo con que se entrega lo pedido en una tarea: lo asigna a la persona con su acta de entrega,
+     * vinculado a la solicitud, y la tarea queda hecha. Solo equipos del tipo pedido (en "Laptop", laptops). Al cambiarlo,
+     * la entrega anterior se deshace si la persona aún no firmó su acta. La solicitud no se completa sola: así el
+     * equipo se puede cambiar hasta que TI la dé por completada.
+     */
+    @Transactional
+    public void elegirEquipo(long id, long tareaId, EquipoDeTarea datos, Actor actor) {
+        Actual s = bloquear(id);
+        exigirTrabajo(s, actor);
+        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, item, titulo, asignacion_id FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
+                tareaId, id));
+        if (tarea == null) {
+            throw new NoEncontrado("La tarea no existe.");
+        }
+        String item = (String) tarea.get("item");
+        if (!"equipo".equals(tarea.get("bloque")) || !EquiposPedidos.conEquipo(item)) {
+            throw new ErrorDeValidacion("general", "Esta tarea no lleva un equipo del inventario: márcala cuando esté hecha.");
+        }
+        if (datos.equipoId() == null) {
+            throw new ErrorDeValidacion("equipoId", "Elige el equipo.");
+        }
+        var tipo = equiposPedidos.tipoDe(item);
+        var equipo = Filas.primeraONula(bd.queryForList("SELECT etiqueta, tipo_activo_id FROM equipos WHERE id = ? AND deleted_at IS NULL", datos.equipoId()));
+        if (equipo == null) {
+            throw new ErrorDeValidacion("equipoId", "El equipo no existe.");
+        }
+        if (tipo != null && !Long.valueOf(tipo.id()).equals(equipo.get("tipo_activo_id") == null ? null : ((Number) equipo.get("tipo_activo_id")).longValue())) {
+            throw new ErrorDeValidacion("equipoId", "Para \"" + tarea.get("titulo") + "\" elige un equipo de tipo " + tipo.nombre() + ".");
+        }
+
+        // Cambiar: la entrega anterior se deshace (si aún no se firmó) antes de asignar la nueva
+        Long anterior = tarea.get("asignacion_id") == null ? null : ((Number) tarea.get("asignacion_id")).longValue();
+        String etiquetaAnterior = null;
+        if (anterior != null && Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM asignaciones WHERE id = ? AND deleted_at IS NULL AND fecha_devolucion IS NULL)", Boolean.class, anterior))) {
+            if (Objects.equals(datos.equipoId(), bd.queryForObject("SELECT equipo_id FROM asignaciones WHERE id = ?", Long.class, anterior))) {
+                throw new ErrorDeValidacion("equipoId", "Ese ya es el equipo de esta tarea: elige otro para cambiarlo.");
+            }
+            etiquetaAnterior = asignaciones.deshacerSinFirma(anterior, "Se cambió por " + equipo.get("etiqueta") + " en la solicitud "
+                    + OpcionesSolicitud.codigo(s.numero()) + ".");
+        }
+
+        var resultado = asignaciones.asignar(new Asignaciones.DatosAsignacion(datos.equipoId(), datos.personaId(), LocalDateTime.now().withNano(0), null,
+                "ASIGNACION_DIRECTA", datos.nombrePc(), datos.nombreUsuarioPc(), datos.precioReposicion(), datos.monedaReposicion(), datos.observaciones(),
+                datos.checklist(), datos.confirmarDobleAsignacion(), datos.lineas(), datos.condicionEquipo(), datos.accesorios(), id), List.of());
+
+        bd.update("""
+                UPDATE solicitud_tareas SET asignacion_id = ?, hecha_por = ?, hecha_at = date_trunc('second', now()), entregada_at = NULL,
+                       por_llegar_fecha = NULL, por_llegar_nota = NULL, por_llegar_por = NULL, recordatorio_llegada_at = NULL WHERE id = ?
+                """, resultado.asignacionId(), actor.id(), tareaId);
+        // La asignación dejó "vinculó una asignación" en el historial: se cuenta mejor como el equipo de esta tarea
+        bd.update("""
+                UPDATE solicitud_historial SET accion = ?, detalle = ?
+                 WHERE id = (SELECT MAX(id) FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'asignacion_vinculada')
+                """, etiquetaAnterior == null ? "equipo_elegido" : "equipo_cambiado",
+                tarea.get("titulo") + ": " + (etiquetaAnterior == null ? "" : etiquetaAnterior + " → ") + equipo.get("etiqueta")
+                        + " (acta " + resultado.codigoActa() + ")", id);
+    }
+
+    /**
+     * La tarea se hace con un equipo que la persona ya tiene asignado (se le entregó antes, o se desvinculó por error):
+     * la asignación queda vinculada a la solicitud y la tarea, hecha. Tiene que ser del tipo pedido y no ser de otra
+     * solicitud.
+     */
+    @Transactional
+    public void usarAsignacion(long id, long tareaId, long asignacionId, Actor actor) {
+        Actual s = bloquear(id);
+        exigirTrabajo(s, actor);
+        var tarea = Filas.primeraONula(bd.queryForList("SELECT bloque, item, titulo, asignacion_id FROM solicitud_tareas WHERE id = ? AND solicitud_id = ?",
+                tareaId, id));
+        if (tarea == null) {
+            throw new NoEncontrado("La tarea no existe.");
+        }
+        if (!"equipo".equals(tarea.get("bloque")) || !EquiposPedidos.conEquipo((String) tarea.get("item"))) {
+            throw new ErrorDeValidacion("general", "Esta tarea no lleva un equipo del inventario.");
+        }
+        if (tarea.get("asignacion_id") != null && Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM asignaciones WHERE id = ? AND deleted_at IS NULL AND solicitud_id = ?)", Boolean.class,
+                tarea.get("asignacion_id"), id))) {
+            throw new ErrorDeValidacion("general", "La tarea ya tiene su equipo: cámbialo desde la tarea.");
+        }
+        var asignacion = Filas.primeraONula(bd.queryForList("""
+                SELECT a.solicitud_id, e.etiqueta, e.tipo_activo_id
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                 WHERE a.id = ? AND a.deleted_at IS NULL AND a.fecha_devolucion IS NULL
+                """, asignacionId));
+        if (asignacion == null) {
+            throw new ErrorDeValidacion("general", "Esa asignación ya no está vigente.");
+        }
+        if (asignacion.get("solicitud_id") != null && ((Number) asignacion.get("solicitud_id")).longValue() != id) {
+            throw new ErrorDeValidacion("general", "Ese equipo se entregó por otra solicitud.");
+        }
+        var tipo = equiposPedidos.tipoDe((String) tarea.get("item"));
+        Long tipoEquipo = asignacion.get("tipo_activo_id") == null ? null : ((Number) asignacion.get("tipo_activo_id")).longValue();
+        if (tipo != null && !Long.valueOf(tipo.id()).equals(tipoEquipo)) {
+            throw new ErrorDeValidacion("general", "Para \"" + tarea.get("titulo") + "\" el equipo tiene que ser de tipo " + tipo.nombre() + ".");
+        }
+
+        bd.update("UPDATE asignaciones SET solicitud_id = ? WHERE id = ?", id, asignacionId);
+        bd.update("""
+                UPDATE solicitud_tareas SET asignacion_id = ?, hecha_por = ?, hecha_at = date_trunc('second', now()), entregada_at = NULL,
+                       por_llegar_fecha = NULL, por_llegar_nota = NULL, por_llegar_por = NULL, recordatorio_llegada_at = NULL WHERE id = ?
+                """, asignacionId, actor.id(), tareaId);
+        registrar(id, actor.id(), "equipo_elegido", tarea.get("titulo") + ": " + asignacion.get("etiqueta") + " (ya lo tenía asignado)");
+    }
+
+    /** La asignación pasa a ser el equipo de la tarea de equipos pendiente de su mismo tipo (o de una sin tipo, como "Otros"). */
+    private void ponerEnSuTarea(long id, long asignacionId, Actor actor) {
+        Long tipoEquipo = Filas.primeraONula(bd.query("SELECT e.tipo_activo_id FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id WHERE a.id = ?",
+                (r, n) -> r.getObject(1, Long.class), asignacionId));
+        Long elegida = null;
+        for (var tarea : bd.queryForList("""
+                SELECT id, item FROM solicitud_tareas
+                 WHERE solicitud_id = ? AND bloque = 'equipo' AND item IS NOT NULL AND asignacion_id IS NULL AND hecha_at IS NULL ORDER BY orden, id
+                """, id)) {
+            String item = (String) tarea.get("item");
+            if (!EquiposPedidos.conEquipo(item)) {
+                continue;
+            }
+            var tipo = equiposPedidos.tipoDe(item);
+            long tareaId = ((Number) tarea.get("id")).longValue();
+            if (tipo != null && Long.valueOf(tipo.id()).equals(tipoEquipo)) {
+                elegida = tareaId;
+                break;
+            }
+            if (tipo == null && elegida == null) {
+                elegida = tareaId;
+            }
+        }
+        if (elegida != null) {
+            bd.update("""
+                    UPDATE solicitud_tareas SET asignacion_id = ?, hecha_por = ?, hecha_at = date_trunc('second', now()), entregada_at = NULL,
+                           por_llegar_fecha = NULL, por_llegar_nota = NULL, por_llegar_por = NULL, recordatorio_llegada_at = NULL
+                     WHERE id = ?
+                    """, asignacionId, actor.id(), elegida);
+        }
+    }
+
+    // ── Reabrir ────────────────────────────────────────────────────────────────
+
+    /**
+     * Vuelve a abrir una solicitud completada para corregir lo entregado (cambiar un equipo, rehacer un acceso): queda
+     * otra vez en atención con el mismo técnico, y el motivo, en su historial. Solo con permiso para reabrir.
+     */
+    @Transactional
+    public void reabrir(long id, String motivo, Actor actor) {
+        String texto = vacioANulo(motivo);
+        if (texto == null || texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "Escribe por qué se reabre la solicitud.");
+        }
+        if (texto.length() > 1000) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 1000 caracteres.");
+        }
+        Actual s = bloquear(id);
+        if (!actor.reabrir()) {
+            throw new AccessDeniedException("No tienes permiso para reabrir solicitudes.");
+        }
+        if (s.estado() != EstadoSolicitud.COMPLETADA) {
+            throw new ErrorDeValidacion("general", "Solo se reabre una solicitud completada.");
+        }
+
+        bd.update("""
+                UPDATE solicitudes SET estado = 'en_atencion', atendido_por = COALESCE(atendido_por, ?), completada_at = NULL,
+                       reabierta_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, actor.id(), id);
+        registrar(id, actor.id(), "reabierta", texto);
     }
 
     // ── Recordatorios ─────────────────────────────────────────────────────────
@@ -589,6 +927,15 @@ public class Solicitudes {
         }
 
         bd.update("UPDATE asignaciones SET solicitud_id = ? WHERE id = ?", vincular ? id : null, asignacionId);
+        // Vinculada a mano: queda como el equipo de la tarea pendiente de su tipo (una laptop, en "Entregar Laptop")
+        if (vincular) {
+            ponerEnSuTarea(id, asignacionId, actor);
+        }
+        // Si era el equipo de una tarea, la tarea vuelve a quedar pendiente
+        if (!vincular) {
+            bd.update("UPDATE solicitud_tareas SET asignacion_id = NULL, hecha_por = NULL, hecha_at = NULL WHERE solicitud_id = ? AND asignacion_id = ?",
+                    id, asignacionId);
+        }
         registrar(id, actor.id(), vincular ? "asignacion_vinculada" : "asignacion_desvinculada", "Equipo " + asignacion[1]);
     }
 
@@ -835,6 +1182,13 @@ public class Solicitudes {
     }
 
     /** TI (atender) la toma, reasigna o completa cuando está aprobada o en atención. */
+    /** Las tareas las trabaja cualquiera de TI mientras la solicitud está en atención o pendiente por completar. */
+    private static void exigirTrabajo(Actual s, Actor actor) {
+        if (!actor.atender() || !s.estado().seTrabaja()) {
+            throw new AccessDeniedException("Las tareas se trabajan mientras la solicitud está en atención.");
+        }
+    }
+
     private static void exigirAtender(Actual s, Actor actor) {
         if (!actor.atender() || !s.estado().seAtiende()) {
             throw new AccessDeniedException("La solicitud no se puede atender en su estado actual.");

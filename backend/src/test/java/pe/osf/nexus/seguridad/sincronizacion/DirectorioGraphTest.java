@@ -206,14 +206,14 @@ class DirectorioGraphTest {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("Authorization", "Bearer token-graph"))
                 .andExpect(content().json("""
-                        {"message": {"subject": "[TK-00001] Ticket asignado",
+                        {"message": {"subject": "[TIC-00001] Ticket asignado",
                                      "body": {"contentType": "HTML", "content": "<p>Hola Ana,</p>"},
                                      "toRecipients": [{"emailAddress": {"address": "ana.paz@osf.pe", "name": "Ana Paz"}}]},
                          "saveToSentItems": false}
                         """))
                 .andRespond(withStatus(HttpStatus.ACCEPTED));
 
-        directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", "Ana Paz", "[TK-00001] Ticket asignado", "<p>Hola Ana,</p>");
+        directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", "Ana Paz", "[TIC-00001] Ticket asignado", "<p>Hola Ana,</p>");
 
         servidor.verify();
     }

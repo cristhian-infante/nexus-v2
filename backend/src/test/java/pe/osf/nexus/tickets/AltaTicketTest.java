@@ -14,17 +14,17 @@ import org.springframework.mock.web.MockMultipartFile;
 class AltaTicketTest extends BaseTickets {
 
     @Test
-    void numeraPorGrupoConPrefijoTkYSa() throws Exception {
+    void numeraPorGrupoConPrefijoTicYApp() throws Exception {
         String json = "{\"categoriaId\":%d,\"titulo\":\"No imprime\",\"descripcion\":\"La impresora no responde.\"}";
-        crear(reportante, json.formatted(hardware)).andExpect(status().isCreated()).andExpect(jsonPath("$.codigo").value("TK-00001"));
-        crear(reportante, json.formatted(hardware)).andExpect(jsonPath("$.codigo").value("TK-00002"));
-        crear(reportante, json.formatted(siga)).andExpect(jsonPath("$.codigo").value("SA-00001"));
-        crear(reportante, json.formatted(apps)).andExpect(jsonPath("$.codigo").value("SA-00002"));
+        crear(reportante, json.formatted(hardware)).andExpect(status().isCreated()).andExpect(jsonPath("$.codigo").value("TIC-00001"));
+        crear(reportante, json.formatted(hardware)).andExpect(jsonPath("$.codigo").value("TIC-00002"));
+        crear(reportante, json.formatted(siga)).andExpect(jsonPath("$.codigo").value("APP-00001"));
+        crear(reportante, json.formatted(apps)).andExpect(jsonPath("$.codigo").value("APP-00002"));
 
         long ultimo = bd.queryForObject("SELECT MAX(id) FROM tickets", Long.class);
         assertThat(bd.queryForObject("SELECT grupo FROM tickets WHERE id = ?", String.class, ultimo)).isEqualTo("apps");
         assertThat(bd.queryForObject("SELECT valor_nuevo FROM ticket_historial WHERE ticket_id = ? AND campo = 'creado'", String.class, ultimo))
-                .isEqualTo("SA-00002");
+                .isEqualTo("APP-00002");
     }
 
     @Test

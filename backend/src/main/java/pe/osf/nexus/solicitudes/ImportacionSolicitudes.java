@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>PENDIENTE espera a quien tiene su visto bueno en "Pending" (primer filtro o gerente). Si nadie lo tiene, o no se
  * reconoce a quién, queda en "Requiere atención" para que TI la redirija a los aprobadores de su área.</li>
  * </ul>
- * Se conserva el número de la lista (Solicitud Nro 3842 → RQ-03842): una solicitud cuyo número ya está en Nexus no se vuelve
+ * Se conserva el número de la lista (Solicitud Nro 3842 → SOL-03842): una solicitud cuyo número ya está en Nexus no se vuelve
  * a crear, así que la lista se puede volver a subir. No se avisa a nadie: son solicitudes que ya pasaron.
  */
 @Service

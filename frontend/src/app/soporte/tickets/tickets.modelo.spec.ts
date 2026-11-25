@@ -70,6 +70,8 @@ describe('tickets.modelo', () => {
     expect(iniciales(null)).toBe('?');
     expect(iconoCategoria('app-window')).toBe('lucideAppWindow');
     expect(iconoCategoria('desconocido')).toBe('lucideTag');
+    expect(esBusquedaPorNumero('TIC-00012')).toBe(true);
+    expect(esBusquedaPorNumero('app3')).toBe(true);
     expect(esBusquedaPorNumero('TK-00012')).toBe(true);
     expect(esBusquedaPorNumero('sa3')).toBe(true);
     expect(esBusquedaPorNumero('impresora')).toBe(false);

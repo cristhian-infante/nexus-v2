@@ -1,39 +1,93 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucidePrinter } from '@ng-icons/lucide';
+import {
+  lucideBan,
+  lucideEllipsis,
+  lucideEye,
+  lucidePencil,
+  lucidePrinter,
+  lucideTrash2,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ListadoServidor } from '../compartido/listado';
 import { Indicador, TonoIndicador } from '../compartido/indicador';
 import { OrdenColumna } from '../compartido/orden-columna';
 import { Paginacion } from '../compartido/paginacion';
-import { ApiService, Pagina } from '../nucleo/api.service';
+import { ApiService, ErrorApi, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { CONFIGURACION } from '../nucleo/configuracion';
 import { SesionService } from '../nucleo/sesion.service';
-import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA, TipoActa } from './actas.modelo';
+import {
+  ConteosActas,
+  ESTADOS_ACTA,
+  EstadoActa,
+  FilaActa,
+  TIPOS_ACTA,
+  TipoActa,
+  accionesDeActa,
+} from './actas.modelo';
 import { SelectorBuscable } from '../compartido/selector-buscable';
 import { VisorDocumento } from '../compartido/visor-documento';
+import { EditarActa } from './editar-acta';
 
 const API = '/api/inventario/actas/todas';
+const API_ACTAS = '/api/inventario/actas';
 
-/** Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. */
+/**
+ * Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. Desde
+ * las acciones de cada fila TI edita o elimina una que nadie firmó (pendiente o rechazada) y anula una firmada. Una
+ * pendiente se edita aquí mismo, en un modal; una rechazada se regenera en su ficha.
+ */
 @Component({
   selector: 'nx-todas-actas',
-  imports: [VisorDocumento, SelectorBuscable, RouterLink, DatePipe, HlmButtonImports, HlmInputImports, HlmTableImports, Indicador, Paginacion, OrdenColumna, NgIcon, HlmDropdownMenuImports],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePrinter })],
+  imports: [
+    EditarActa,
+    VisorDocumento,
+    SelectorBuscable,
+    RouterLink,
+    DatePipe,
+    FormsModule,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTableImports,
+    HlmTextareaImports,
+    Indicador,
+    Paginacion,
+    OrdenColumna,
+    NgIcon,
+    HlmDropdownMenuImports,
+  ],
+  providers: [
+    provideIcons({
+      lucideBan,
+      lucideEllipsis,
+      lucideEye,
+      lucidePencil,
+      lucidePrinter,
+      lucideTrash2,
+    }),
+  ],
   template: `
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Todas las actas</h1>
-        <p class="text-sm text-muted-foreground">Supervisa todas las actas de entrega, devolución y venta del sistema</p>
+        <p class="text-sm text-muted-foreground">
+          Supervisa todas las actas de entrega, devolución y venta del sistema
+        </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <!-- Cada tarjeta filtra la tabla por su estado; tocarla otra vez (o "Total") quita el filtro -->
         @for (tarjeta of tarjetas; track tarjeta.clave) {
           <button
@@ -41,7 +95,11 @@ const API = '/api/inventario/actas/todas';
             class="rounded-xl text-left"
             [attr.aria-pressed]="tarjeta.estado !== '' && estado() === tarjeta.estado"
             [title]="tarjeta.estado ? 'Ver solo las ' + tarjeta.nombre.toLowerCase() : 'Ver todas'"
-            (click)="filtrarEstado(tarjeta.estado !== '' && estado() !== tarjeta.estado ? tarjeta.estado : '')"
+            (click)="
+              filtrarEstado(
+                tarjeta.estado !== '' && estado() !== tarjeta.estado ? tarjeta.estado : ''
+              )
+            "
           >
             <nx-indicador
               [valor]="conteos()?.[tarjeta.clave]"
@@ -62,13 +120,23 @@ const API = '/api/inventario/actas/todas';
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />
-        <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Tipo" [value]="tipo()" (change)="filtrarTipo($any($event.target).value)">
+        <select
+          class="h-9 rounded-md border bg-background px-2 text-sm"
+          aria-label="Tipo"
+          [value]="tipo()"
+          (change)="filtrarTipo($any($event.target).value)"
+        >
           <option value="" [selected]="!tipo()">Todos los tipos</option>
           @for (t of listaTipos; track t[0]) {
             <option [value]="t[0]" [selected]="t[0] === tipo()">{{ t[1].nombre }}</option>
           }
         </select>
-        <select class="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Estado" [value]="estado()" (change)="filtrarEstado($any($event.target).value)">
+        <select
+          class="h-9 rounded-md border bg-background px-2 text-sm"
+          aria-label="Estado"
+          [value]="estado()"
+          (change)="filtrarEstado($any($event.target).value)"
+        >
           <option value="" [selected]="!estado()">Todos los estados</option>
           @for (e of listaEstados; track e[0]) {
             <option [value]="e[0]" [selected]="e[0] === estado()">{{ e[1].nombre }}</option>
@@ -96,13 +164,23 @@ const API = '/api/inventario/actas/todas';
             @for (acta of listado.filas(); track acta.id) {
               <tr hlmTr>
                 <td hlmTd>
-                  <a class="font-mono font-semibold hover:underline" [routerLink]="['/inventario/actas', acta.id]">{{ acta.codigo }}</a>
+                  <a
+                    class="font-mono font-semibold hover:underline"
+                    [routerLink]="['/inventario/actas', acta.id]"
+                    >{{ acta.codigo }}</a
+                  >
                   @if (acta.version > 1) {
-                    <span class="ml-1 rounded bg-muted px-1 font-mono text-xs text-muted-foreground">v{{ acta.version }}</span>
+                    <span class="ml-1 rounded bg-muted px-1 font-mono text-xs text-muted-foreground"
+                      >v{{ acta.version }}</span
+                    >
                   }
                 </td>
                 <td hlmTd>
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="tipos[acta.tipo].clase">{{ tipos[acta.tipo].nombre }}</span>
+                  <span
+                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                    [class]="tipos[acta.tipo].clase"
+                    >{{ tipos[acta.tipo].nombre }}</span
+                  >
                 </td>
                 <td hlmTd>
                   <div class="font-mono">{{ acta.etiqueta ?? '—' }}</div>
@@ -110,21 +188,79 @@ const API = '/api/inventario/actas/todas';
                 </td>
                 <td hlmTd>{{ acta.persona ?? '—' }}</td>
                 <td hlmTd>
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[acta.estado].clase">{{ estados[acta.estado].nombre }}</span>
+                  <span
+                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                    [class]="estados[acta.estado].clase"
+                    >{{ estados[acta.estado].nombre }}</span
+                  >
                   @if (acta.estado === 'APROBADO' && acta.aprobadaEn) {
-                    <div class="mt-1 text-xs text-muted-foreground">{{ acta.aprobadaEn | date: 'dd/MM/yyyy' }}</div>
+                    <div class="mt-1 text-xs text-muted-foreground">
+                      {{ acta.aprobadaEn | date: 'dd/MM/yyyy' }}
+                    </div>
                   }
                 </td>
                 <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd class="text-right">
-                  <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + acta.codigo" title="Acciones">
+                  <button
+                    hlmBtn
+                    size="icon-sm"
+                    variant="ghost"
+                    [hlmDropdownMenuTrigger]="acciones"
+                    align="end"
+                    [attr.aria-label]="'Acciones de ' + acta.codigo"
+                    title="Acciones"
+                  >
                     <ng-icon name="lucideEllipsis" />
                   </button>
                   <ng-template #acciones>
                     <hlm-dropdown-menu class="w-48">
-                      <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"><ng-icon name="lucideEye" />Ver</a>
+                      <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"
+                        ><ng-icon name="lucideEye" />Ver</a
+                      >
                       @if (puedePdf()) {
-                        <button hlmDropdownMenuItem (click)="documentoAbierto.set({ url: urlPdf(acta), titulo: 'Acta ' + acta.codigo })"><ng-icon name="lucidePrinter" />Ver PDF</button>
+                        <button
+                          hlmDropdownMenuItem
+                          (click)="
+                            documentoAbierto.set({
+                              url: urlPdf(acta),
+                              titulo: 'Acta ' + acta.codigo,
+                            })
+                          "
+                        >
+                          <ng-icon name="lucidePrinter" />Ver PDF
+                        </button>
+                      }
+                      @if (puedeEditar(acta)) {
+                        @if (acta.estado === 'PENDIENTE') {
+                          <button hlmDropdownMenuItem (click)="editar(acta)">
+                            <ng-icon name="lucidePencil" />Editar
+                          </button>
+                        } @else {
+                          <a
+                            hlmDropdownMenuItem
+                            [routerLink]="['/inventario/actas', acta.id]"
+                            [queryParams]="{ editar: 1 }"
+                            ><ng-icon name="lucidePencil" />Editar</a
+                          >
+                        }
+                      }
+                      @if (puedeEliminar(acta)) {
+                        <button
+                          hlmDropdownMenuItem
+                          class="text-destructive"
+                          (click)="abrir('eliminar', acta)"
+                        >
+                          <ng-icon name="lucideTrash2" />Eliminar
+                        </button>
+                      }
+                      @if (puedeAnular(acta)) {
+                        <button
+                          hlmDropdownMenuItem
+                          class="text-destructive"
+                          (click)="abrir('anular', acta)"
+                        >
+                          <ng-icon name="lucideBan" />Anular
+                        </button>
                       }
                     </hlm-dropdown-menu>
                   </ng-template>
@@ -132,15 +268,112 @@ const API = '/api/inventario/actas/todas';
               </tr>
             } @empty {
               <tr hlmTr>
-                <td hlmTd colspan="7" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">{{ listado.cargando() ? 'Cargando...' : 'No hay actas para mostrar.' }}</td>
+                <td
+                  hlmTd
+                  colspan="7"
+                  class="py-8 text-center text-muted-foreground"
+                  [attr.aria-busy]="listado.cargando()"
+                >
+                  {{ listado.cargando() ? 'Cargando...' : 'No hay actas para mostrar.' }}
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-      <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+      <nx-paginacion
+        [pagina]="listado.pagina()"
+        [ultimaPagina]="listado.ultimaPagina()"
+        [total]="listado.total()"
+        (cambiar)="listado.irA($event)"
+      />
     </div>
-    <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
+    <nx-visor-documento
+      [url]="documentoAbierto()?.url ?? null"
+      [titulo]="documentoAbierto()?.titulo ?? null"
+      (cerrar)="documentoAbierto.set(null)"
+    />
+
+    <!-- Editar una pendiente sin salir de la lista -->
+    <nx-editar-acta
+      [(abierto)]="editorAbierto"
+      [actaId]="actaEnEdicion()"
+      (guardado)="alGuardarEdicion()"
+    />
+
+    <!-- Eliminar (pendiente o rechazada) o anular (firmada), siempre con su motivo -->
+    <hlm-dialog [state]="accion() ? 'open' : 'closed'" (closed)="cerrar()">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+        @if (accion(); as pedido) {
+          <form class="space-y-4" (ngSubmit)="confirmar()">
+            <hlm-dialog-header>
+              @if (pedido.tipo === 'eliminar') {
+                <h3 hlmDialogTitle>Eliminar el acta {{ pedido.acta.codigo }}</h3>
+                <p hlmDialogDescription>
+                  El acta deja de estar en la lista y ya no se podrá firmar. La asignación sigue
+                  vigente, pero queda sin acta: podrás generarle otra.
+                </p>
+              } @else {
+                <h3 hlmDialogTitle>Anular el acta {{ pedido.acta.codigo }}</h3>
+                <p hlmDialogDescription>
+                  El acta está firmada y tiene valor legal: no se borra. Queda marcada como anulada,
+                  con su motivo, y sigue visible con su PDF.
+                </p>
+              }
+            </hlm-dialog-header>
+
+            <div class="space-y-1.5">
+              <label hlmLabel for="motivo-accion-acta">Motivo</label>
+              <textarea
+                hlmTextarea
+                id="motivo-accion-acta"
+                name="motivo"
+                rows="3"
+                maxlength="500"
+                class="w-full"
+                [placeholder]="
+                  pedido.tipo === 'eliminar'
+                    ? 'Se generó por error / datos equivocados…'
+                    : 'Se firmó con datos equivocados…'
+                "
+                [disabled]="guardando()"
+                [(ngModel)]="motivo"
+              ></textarea>
+              @if (errores()['motivo']) {
+                <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+              }
+              @if (errores()['general']) {
+                <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+              }
+            </div>
+
+            <hlm-dialog-footer>
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                [disabled]="guardando()"
+                (click)="cerrar()"
+              >
+                Cancelar
+              </button>
+              <button
+                hlmBtn
+                type="submit"
+                variant="destructive"
+                [disabled]="guardando() || motivo.trim().length < 5"
+              >
+                @if (pedido.tipo === 'eliminar') {
+                  {{ guardando() ? 'Eliminando...' : 'Eliminar acta' }}
+                } @else {
+                  {{ guardando() ? 'Anulando...' : 'Anular acta' }}
+                }
+              </button>
+            </hlm-dialog-footer>
+          </form>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class TodasActas implements OnInit {
@@ -155,11 +388,48 @@ export class TodasActas implements OnInit {
   protected readonly estados = ESTADOS_ACTA;
   protected readonly listaTipos = Object.entries(TIPOS_ACTA);
   protected readonly listaEstados = Object.entries(ESTADOS_ACTA);
-  protected readonly tarjetas: { clave: keyof ConteosActas; nombre: string; icono: string; tono: TonoIndicador; estado: EstadoActa | '' }[] = [
-    { clave: 'pendientes', nombre: 'Pendientes', icono: 'lucideClock', tono: 'aviso', estado: 'PENDIENTE' },
-    { clave: 'aprobadas', nombre: 'Aprobadas', icono: 'lucideCircleCheck', tono: 'exito', estado: 'APROBADO' },
-    { clave: 'porRevisar', nombre: 'En papel por revisar', icono: 'lucideTriangleAlert', tono: 'aviso', estado: 'EN_REVISION' },
-    { clave: 'rechazadas', nombre: 'Rechazadas', icono: 'lucideCircleX', tono: 'peligro', estado: 'RECHAZADO' },
+  protected readonly tarjetas: {
+    clave: keyof ConteosActas;
+    nombre: string;
+    icono: string;
+    tono: TonoIndicador;
+    estado: EstadoActa | '';
+  }[] = [
+    {
+      clave: 'pendientes',
+      nombre: 'Pendientes',
+      icono: 'lucideClock',
+      tono: 'aviso',
+      estado: 'PENDIENTE',
+    },
+    {
+      clave: 'aprobadas',
+      nombre: 'Aprobadas',
+      icono: 'lucideCircleCheck',
+      tono: 'exito',
+      estado: 'APROBADO',
+    },
+    {
+      clave: 'porRevisar',
+      nombre: 'En papel por revisar',
+      icono: 'lucideTriangleAlert',
+      tono: 'aviso',
+      estado: 'EN_REVISION',
+    },
+    {
+      clave: 'rechazadas',
+      nombre: 'Rechazadas',
+      icono: 'lucideCircleX',
+      tono: 'peligro',
+      estado: 'RECHAZADO',
+    },
+    {
+      clave: 'anuladas',
+      nombre: 'Anuladas',
+      icono: 'lucideBan',
+      tono: 'neutro',
+      estado: 'ANULADO',
+    },
     { clave: 'total', nombre: 'Total', icono: 'lucideFiles', tono: 'neutro', estado: '' },
   ];
 
@@ -167,21 +437,108 @@ export class TodasActas implements OnInit {
   readonly estado = signal<EstadoActa | ''>('');
   readonly conteos = signal<ConteosActas | null>(null);
   readonly listado = new ListadoServidor<FilaActa>((buscar, pagina, orden) =>
-    this.http.get<Pagina<FilaActa>>(API, { tipo: this.tipo(), estado: this.estado(), buscar, pagina, orden }),
+    this.http.get<Pagina<FilaActa>>(API, {
+      tipo: this.tipo(),
+      estado: this.estado(),
+      buscar,
+      pagina,
+      orden,
+    }),
   );
 
   /** ?estado=EN_REVISION (desde el dashboard): abre filtrada por ese estado */
   readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
+
+  /** El diálogo abierto: eliminar o anular esta acta */
+  readonly accion = signal<{ tipo: 'eliminar' | 'anular'; acta: FilaActa } | null>(null);
+  readonly guardando = signal(false);
+  readonly errores = signal<Record<string, string>>({});
+  motivo = '';
+
+  /** El acta pendiente que se edita en el modal, sin ir a su ficha */
+  readonly actaEnEdicion = signal<number | null>(null);
+  readonly editorAbierto = signal(false);
 
   ngOnInit(): void {
     if (this.estadoPedido()) {
       this.estado.set(this.estadoPedido() as EstadoActa);
     }
     this.listado.cargar(1).catch(avisos.error);
+    this.cargarConteos();
+  }
+
+  private cargarConteos(): void {
     this.http
       .get<ConteosActas>(`${API}/conteos`)
       .then((conteos) => this.conteos.set(conteos))
       .catch(avisos.error);
+  }
+
+  /** Pendiente: se corrige en un modal aquí mismo; rechazada: se corrige y se reenvía (en la página del acta) */
+  puedeEditar(acta: FilaActa): boolean {
+    return accionesDeActa(acta).editar && this.sesion.puede('inventario.actas.regenerar');
+  }
+
+  /** Nadie la firmó (pendiente o rechazada): se elimina con su motivo */
+  puedeEliminar(acta: FilaActa): boolean {
+    return accionesDeActa(acta).eliminar && this.sesion.puede('inventario.actas.eliminar');
+  }
+
+  /** Firmada: no se borra, se anula con su motivo */
+  puedeAnular(acta: FilaActa): boolean {
+    return accionesDeActa(acta).anular && this.sesion.puede('inventario.actas.anular');
+  }
+
+  /** Abre el editor de una pendiente aquí mismo */
+  editar(acta: FilaActa): void {
+    this.actaEnEdicion.set(acta.id);
+    this.editorAbierto.set(true);
+  }
+
+  /** Guardada la edición: la fila refleja lo corregido */
+  alGuardarEdicion(): void {
+    this.listado.cargar(this.listado.pagina()).catch(avisos.error);
+  }
+
+  abrir(tipo: 'eliminar' | 'anular', acta: FilaActa): void {
+    this.motivo = '';
+    this.errores.set({});
+    this.accion.set({ tipo, acta });
+  }
+
+  cerrar(): void {
+    if (!this.guardando()) {
+      this.accion.set(null);
+    }
+  }
+
+  /** Elimina o anula; los errores 422 quedan en el diálogo y, si sale bien, se recargan la lista y los contadores */
+  async confirmar(): Promise<void> {
+    const pedido = this.accion();
+    if (!pedido) {
+      return;
+    }
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      await this.http.post(`${API_ACTAS}/${pedido.acta.id}/${pedido.tipo}`, {
+        motivo: this.motivo.trim(),
+      });
+      this.guardando.set(false);
+      this.accion.set(null);
+      avisos.exito(
+        pedido.tipo === 'eliminar'
+          ? `Acta ${pedido.acta.codigo} eliminada. La asignación quedó sin acta.`
+          : `Acta ${pedido.acta.codigo} anulada. Sigue visible con su motivo.`,
+      );
+      this.listado.cargar(this.listado.pagina()).catch(avisos.error);
+      this.cargarConteos();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
   }
 
   /** Imprimir el acta en PDF (como en la ficha) */

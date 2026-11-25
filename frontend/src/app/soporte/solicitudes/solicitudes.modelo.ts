@@ -8,7 +8,7 @@ export interface Opcion {
   etiqueta: string;
 }
 
-export type EstadoSolicitud = 'requiere_atencion' | 'pend_filtro' | 'pend_jefe' | 'pend_gerencia' | 'aprobada' | 'en_atencion' | 'completada' | 'rechazada' | 'cancelada';
+export type EstadoSolicitud = 'requiere_atencion' | 'pend_filtro' | 'pend_jefe' | 'pend_gerencia' | 'aprobada' | 'en_atencion' | 'pend_completar' | 'completada' | 'rechazada' | 'cancelada';
 /** Las bandejas (VISTAS de SolicitudConsultas): las de TI son esperan, sin_aprobador, ti, en_atencion y todas */
 export type Vista = 'mias' | 'por_aprobar' | 'completadas' | 'esperan' | 'sin_aprobador' | 'ti' | 'en_atencion' | 'todas';
 export type Bloque = 'correo' | 'siga' | 'sap' | 'ia' | 'equipo';
@@ -46,6 +46,43 @@ export interface TareaSolicitud {
   hecha: boolean;
   hechaPor: string | null;
   hechaEn: string | null;
+  /** Clave de lo pedido (laptop, pc, celular...); null en las tareas de antes */
+  item: string | null;
+  /** Se hace eligiendo un equipo del inventario (se marca sola) */
+  conEquipo: boolean;
+  /** El tipo de activo que se ofrece al elegir (null = cualquiera) */
+  tipoActivoId: number | null;
+  tipoEquipo: string | null;
+  /** El equipo elegido y su acta de entrega */
+  asignacionId: number | null;
+  equipo: string | null;
+  equipoDescripcion: string | null;
+  actaId: number | null;
+  actaCodigo: string | null;
+  actaEstado: string | null;
+  /** Ya se entregó (y se avisó a quien la pidió) */
+  entregada: boolean;
+  /** El equipo está por llegar (en otra sede o en camino): su fecha estimada y nota */
+  porLlegarFecha: string | null;
+  porLlegarNota: string | null;
+}
+
+/** Cómo se nombra lo de una tarea en pocas palabras: "cuenta de correo", "accesos a SIGA", "Laptop"... */
+export function nombreCorto(tarea: Pick<TareaSolicitud, 'bloque' | 'titulo'>): string {
+  switch (tarea.bloque) {
+    case 'correo':
+      return 'cuenta de correo';
+    case 'siga':
+      return 'accesos a SIGA';
+    case 'sap':
+      return 'acceso a SAP';
+    case 'ia':
+      return tarea.titulo.replace(/^Activar /, '');
+    case 'equipo':
+      return tarea.titulo.replace(/^Entregar /, '');
+    default:
+      return tarea.titulo;
+  }
 }
 
 export interface Bandeja {
@@ -113,7 +150,7 @@ export interface DetalleSolicitud extends Omit<FilaSolicitud, 'puedoAprobar'> {
   pideEquipos: boolean;
   asignaciones: { id: number; equipo: string | null; fecha: string | null; actaId: number | null }[];
   historial: HistorialSolicitud[];
-  puede: { aprobar: boolean; cancelar: boolean; atender: boolean; completar: boolean; redirigir: boolean };
+  puede: { aprobar: boolean; cancelar: boolean; atender: boolean; completar: boolean; redirigir: boolean; reabrir: boolean; asignar: boolean };
   tecnicos: { id: number; nombre: string }[];
   asignacionesDisponibles: { id: number; equipo: string | null; fecha: string | null }[];
   /** Áreas activas para enviarla a sus aprobadores (solo si requiere atención y quien la ve es de TI) */
@@ -211,6 +248,10 @@ export const ESTILOS_ESTADO: Record<EstadoSolicitud, { insignia: string; punto: 
     insignia: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
     punto: 'bg-indigo-500',
   },
+  pend_completar: {
+    insignia: 'border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300',
+    punto: 'bg-teal-500',
+  },
   completada: {
     insignia: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
     punto: 'bg-emerald-500',
@@ -254,6 +295,12 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   recordatorio: 'envió un recordatorio',
   tarea_hecha: 'marcó como hecho',
   tarea_pendiente: 'volvió a dejar pendiente',
+  entrega_parcial: 'entregó una parte',
+  por_llegar: 'marcó un equipo por llegar',
+  por_llegar_quitado: 'quitó el "por llegar" de un equipo',
+  equipo_elegido: 'eligió el equipo',
+  equipo_cambiado: 'cambió el equipo',
+  reabierta: 'reabrió la solicitud',
 };
 
 /** Iniciales para el avatar de una persona ("Ana Ruiz" → "AR") */
@@ -285,6 +332,7 @@ export function pasosAvance(s: Pick<FilaSolicitud, 'estado' | 'filtro' | 'jefe' 
     pend_gerencia: 'Gerencia',
     aprobada: 'TI',
     en_atencion: 'TI',
+    pend_completar: 'TI',
   };
   if (!posicion[s.estado] && s.estado !== 'completada') {
     return [];
@@ -313,6 +361,8 @@ export function textoAvance(s: Pick<FilaSolicitud, 'estado' | 'aprobadorActual' 
       return { quien: null, texto: 'Aprobada · falta que TI la tome' };
     case 'en_atencion':
       return { quien: null, texto: s.tecnico ? `En atención con ${s.tecnico}` : 'En atención' };
+    case 'pend_completar':
+      return { quien: null, texto: 'Entregada en parte · falta completar' };
     case 'completada':
       return { quien: null, texto: s.tecnico ? `Atendida por ${s.tecnico}` : 'Atendida' };
     case 'requiere_atencion':

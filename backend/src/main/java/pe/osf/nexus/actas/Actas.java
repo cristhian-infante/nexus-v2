@@ -1,6 +1,8 @@
 package pe.osf.nexus.actas;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -18,6 +20,7 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.asignaciones.Asignaciones;
 import pe.osf.nexus.inventario.ventas.CierreDeVenta;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
@@ -27,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Ciclo de vida de las actas (ActaService de v1): se crean al asignar, devolver o vender; el
  * beneficiario las aprueba con su firma o las rechaza; TI regenera una rechazada como nueva versión.
- * PENDIENTE → APROBADO | RECHAZADO, sin más transiciones.
+ * PENDIENTE → APROBADO | RECHAZADO; TI elimina una pendiente o rechazada y anula una aprobada (APROBADO → ANULADO).
  */
 @Service
 @RequiredArgsConstructor
@@ -41,6 +44,8 @@ public class Actas {
     /** Firmada en papel por la persona, esperando que TI revise el PDF */
     public static final String EN_REVISION = "EN_REVISION";
     public static final String RECHAZADO = "RECHAZADO";
+    /** Firmada y luego anulada por TI con su motivo: no se borra, sigue visible con su PDF */
+    public static final String ANULADO = "ANULADO";
 
     /** type de la notificación (en la campana, como las de v1) */
     private static final String CLASE_AVISO = "App\\Notifications\\ActaNotificacion";
@@ -76,10 +81,45 @@ public class Actas {
     /** Acta de ENTREGA al asignar; del checklist solo se guardan los ítems que admite el tipo de equipo. */
     @Transactional
     public long crearEntrega(long asignacionId, Map<String, Boolean> checklist, String observacionesAdmin) {
+        return crearEntrega(asignacionId, checklist, observacionesAdmin, true);
+    }
+
+    /**
+     * @param avisar false = el aviso "Tienes un acta por firmar" se envía después, con {@link #avisarPorFirmarSiFalta}
+     *               (las entregas de una solicitud se avisan al completarla, no mientras TI elige los equipos)
+     */
+    @Transactional
+    public long crearEntrega(long asignacionId, Map<String, Boolean> checklist, String observacionesAdmin, boolean avisar) {
         sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
         var checklistFinal = ChecklistEntrega.deCategoria(categoriaDelEquipo(asignacionId), checklist);
 
-        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin, Map.of(), true);
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin, Map.of(),
+                avisar);
+    }
+
+    /**
+     * Envía "Tienes un acta por firmar" de un acta pendiente que aún no se avisó (una entrega de una solicitud, al
+     * completarla). Si ya se avisó o ya no espera firma, no hace nada.
+     *
+     * @return true si se envió el aviso
+     */
+    @Transactional
+    public boolean avisarPorFirmarSiFalta(long actaId) {
+        boolean pendiente = Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM actas WHERE id = ? AND deleted_at IS NULL AND estado_aprobacion = 'PENDIENTE')", Boolean.class, actaId));
+        boolean avisada = Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM notifications WHERE type = ? AND data::json->>'tipo' = 'por_firmar' AND data::json->>'url' = ?)
+                """, Boolean.class, CLASE_AVISO, Notificaciones.enlace(frontendUrl, "/inventario/actas/" + actaId)));
+        if (!pendiente || avisada) {
+            return false;
+        }
+        var aviso = datosDelAviso(actaId);
+        String creador = Filas.primeraONula(bd.queryForList("SELECT firma_ti_nombre FROM actas WHERE id = ?", String.class, actaId));
+        avisar(aviso, "por_firmar", "Tienes un acta por firmar", "clipboard-list",
+                (creador == null ? "TI" : creador) + " generó el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ". Revísala y fírmala.",
+                null, "Revisar y firmar", aviso.beneficiarios(), null);
+
+        return true;
     }
 
     /**
@@ -501,6 +541,76 @@ public class Actas {
                 "Revisar y firmar", aviso.beneficiarios(), usuario);
     }
 
+    /**
+     * Elimina un acta que nadie firmó (pendiente o rechazada): se oculta (deleted_at) con su motivo y quién la eliminó.
+     * La asignación o devolución sigue vigente, sin acta. Los avisos "tienes un acta por firmar" que la persona no
+     * había leído dejan de figurar como pendientes. Una venta pendiente no se elimina: se anula (devuelve el equipo).
+     */
+    @Transactional
+    public void eliminar(long actaId, String motivo) {
+        var acta = buscar(actaId);
+        if (!PENDIENTE.equals(acta.estado()) && !RECHAZADO.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", APROBADO.equals(acta.estado())
+                    ? "Un acta firmada no se elimina: tiene valor legal. Anúlala con su motivo."
+                    : "Solo se elimina un acta pendiente de firma o rechazada.");
+        }
+        if (VENTA.equals(acta.tipo()) && PENDIENTE.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", "Una venta pendiente no se elimina: anula la venta para que el equipo vuelva a estar disponible.");
+        }
+        String texto = motivoObligatorio(motivo, "Escribe por qué se elimina el acta.");
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE actas SET deleted_at = date_trunc('second', now()), eliminado_por = ?, motivo_eliminacion = ?,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, texto, usuario, actaId);
+
+        // El aviso llevaba al acta, que ya no existe: deja de figurar sin leer en la campana
+        bd.update("""
+                UPDATE notifications SET read_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
+                 WHERE type = ? AND read_at IS NULL AND data::json->>'tipo' = 'por_firmar' AND data::json->>'url' = ?
+                """, CLASE_AVISO, Notificaciones.enlace(frontendUrl, "/inventario/actas/" + actaId));
+    }
+
+    /**
+     * Anula un acta firmada (aprobada): tiene valor legal, así que no se borra; queda ANULADO con el motivo, quién y
+     * cuándo, y sigue visible con su PDF. Una venta firmada no se anula aquí: el equipo ya se vendió.
+     */
+    @Transactional
+    public void anular(long actaId, String motivo) {
+        var acta = buscar(actaId);
+        if (!APROBADO.equals(acta.estado())) {
+            throw new ErrorDeValidacion("general", PENDIENTE.equals(acta.estado()) || RECHAZADO.equals(acta.estado())
+                    ? "Solo se anula un acta firmada. Una pendiente o rechazada se elimina."
+                    : "Solo se anula un acta firmada.");
+        }
+        if (VENTA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Un acta de venta firmada no se anula: el equipo ya se vendió.");
+        }
+        String texto = motivoObligatorio(motivo, "Escribe por qué se anula el acta.");
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'ANULADO', motivo_anulacion = ?, anulado_por = ?, fecha_anulacion = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, texto, usuario, usuario, actaId);
+    }
+
+    /** El motivo de eliminar o anular: de 5 a 500 caracteres */
+    private static String motivoObligatorio(String motivo, String mensaje) {
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", mensaje);
+        }
+        if (texto.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        return texto;
+    }
+
     private static List<Long> nulaComoVacia(Long usuario) {
         return usuario == null ? List.of() : List.of(usuario);
     }
@@ -514,9 +624,27 @@ public class Actas {
                 """, motivo, usuario, usuario, actaId);
     }
 
-    /** Cambios que se pueden corregir al regenerar un acta rechazada o al editar una pendiente. */
+    /**
+     * Cambios que se pueden corregir al regenerar un acta rechazada o al editar una pendiente; los null
+     * quedan como estaban. Los datos de la entrega (de {@code fechaAsignacion} en adelante) son los que se
+     * capturan al asignar y solo se corrigen al editar un acta de entrega pendiente; en los textos, uno vacío los borra.
+     */
     public record Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
-                             List<String> accesorios) {
+                             List<String> accesorios, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
+                             String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, String condicionEquipo,
+                             String accesoriosEntregados, String nombrePc, String nombreUsuarioPc) {
+
+        /** Solo los datos propios del acta (sin tocar los de la entrega). */
+        public Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
+                          List<String> accesorios) {
+            this(checklist, observacionesAdmin, motivoDevolucion, estadoFisico, accesorios, null, null, null, null, null, null, null, null, null);
+        }
+    }
+
+    /** Lo que se capturó al asignar y todavía se puede corregir en el acta de entrega pendiente. */
+    public record DatosEntrega(LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada, String tipoAsignacion,
+                               BigDecimal precioReposicion, String monedaReposicion, String condicionEquipo, String accesorios,
+                               String nombrePc, String nombreUsuarioPc, boolean esComputo) {
     }
 
     /** Nueva versión de un acta rechazada (no de una venta): código nuevo, snapshot nuevo, version + 1. */
@@ -571,6 +699,9 @@ public class Actas {
             bd.update("UPDATE actas SET observaciones_admin = ? WHERE id = ?", observaciones.isEmpty() ? null : observaciones, actaId);
         }
 
+        if (ENTREGA.equals(acta.tipo())) {
+            corregirEntrega(acta.asignacionId(), cambios, usuario);
+        }
         if (ENTREGA.equals(acta.tipo()) && cambios.checklist() != null) {
             var checklist = ChecklistEntrega.deCategoria(categoriaDelEquipo(acta.asignacionId()), cambios.checklist());
             bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", json.writeValueAsString(checklist), actaId);
@@ -591,6 +722,104 @@ public class Actas {
         bd.update("""
                 UPDATE actas SET snapshot_datos = CAST(? AS json), actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?
                 """, json.writeValueAsString(snapshots.construir(acta.asignacionId())), usuario, actaId);
+    }
+
+    /** Los datos de la entrega del acta, para precargar el editor (solo un acta de entrega que aún se puede editar). */
+    public DatosEntrega datosEntrega(long actaId) {
+        var acta = editable(actaId);
+        if (!ENTREGA.equals(acta.tipo())) {
+            throw new ErrorDeValidacion("general", "Solo un acta de entrega tiene datos de la entrega.");
+        }
+
+        return bd.queryForObject("""
+                SELECT a.fecha_asignacion, a.fecha_devolucion_estimada, a.tipo_asignacion, a.precio_reposicion, a.moneda_reposicion,
+                       a.condicion_equipo, a.accesorios, e.nombre_pc, e.nombre_usuario_pc, COALESCE(t.categoria, 'COMPUTO') = 'COMPUTO' AS computo
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE a.id = ?
+                """, (r, n) -> new DatosEntrega(r.getTimestamp(1).toLocalDateTime(),
+                r.getTimestamp(2) == null ? null : r.getTimestamp(2).toLocalDateTime().toLocalDate(), r.getString(3), r.getBigDecimal(4),
+                r.getString(5), r.getString(6), r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10)), acta.asignacionId());
+    }
+
+    /**
+     * Corrige en la asignación y el equipo lo que se capturó al asignar (precio, fechas, tipo, condición,
+     * accesorios y, en equipos de cómputo, el nombre y el usuario del PC), con las mismas reglas que al
+     * asignar. Los cambios quedan en la auditoría de asignaciones y equipos.
+     */
+    private void corregirEntrega(long asignacionId, Correccion cambios, Long usuario) {
+        var actual = bd.queryForMap("""
+                SELECT a.equipo_id, a.fecha_asignacion, a.fecha_devolucion, a.fecha_devolucion_estimada, COALESCE(t.categoria, 'COMPUTO') AS categoria
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                 WHERE a.id = ? FOR UPDATE OF a
+                """, asignacionId);
+        var errores = new LinkedHashMap<String, String>();
+        LocalDateTime fechaAsignacion = cambios.fechaAsignacion() != null ? cambios.fechaAsignacion().withNano(0)
+                : ((Timestamp) actual.get("fecha_asignacion")).toLocalDateTime();
+        var devuelta = (Timestamp) actual.get("fecha_devolucion");
+        if (cambios.fechaAsignacion() != null && devuelta != null && fechaAsignacion.isAfter(devuelta.toLocalDateTime())) {
+            errores.put("fechaAsignacion", "La asignación no puede ser después de su devolución.");
+        }
+        var estimadaActual = (Timestamp) actual.get("fecha_devolucion_estimada");
+        LocalDate estimada = cambios.fechaDevolucionEstimada() != null ? cambios.fechaDevolucionEstimada()
+                : estimadaActual == null ? null : estimadaActual.toLocalDateTime().toLocalDate();
+        if (estimada != null && estimada.isBefore(fechaAsignacion.toLocalDate())) {
+            errores.put("fechaDevolucionEstimada", "La devolución estimada no puede ser antes de la asignación.");
+        }
+        String tipo = vacioANulo(cambios.tipoAsignacion());
+        if (tipo != null && !Asignaciones.TIPOS.contains(tipo)) {
+            errores.put("tipoAsignacion", "El tipo de asignación no es válido.");
+        }
+        if (cambios.precioReposicion() != null
+                && (cambios.precioReposicion().signum() < 0 || cambios.precioReposicion().compareTo(new BigDecimal("999999.99")) > 0)) {
+            errores.put("precioReposicion", "El precio de reposición debe estar entre 0 y 999999.99.");
+        }
+        String moneda = vacioANulo(cambios.monedaReposicion());
+        if (moneda != null && !Asignaciones.MONEDAS.contains(moneda)) {
+            errores.put("monedaReposicion", "La moneda debe ser PEN o USD.");
+        }
+        String condicion = vacioANulo(cambios.condicionEquipo());
+        if (condicion != null && !Asignaciones.CONDICIONES.contains(condicion)) {
+            errores.put("condicionEquipo", "La condición del equipo debe ser NUEVO o USADO.");
+        }
+        if (cambios.accesoriosEntregados() != null && cambios.accesoriosEntregados().trim().length() > 500) {
+            errores.put("accesoriosEntregados", "Los accesorios no deben ser mayores que 500 caracteres.");
+        }
+        if (cambios.nombrePc() != null && cambios.nombrePc().trim().length() > 255) {
+            errores.put("nombrePc", "El nombre del PC no debe ser mayor que 255 caracteres.");
+        }
+        if (cambios.nombreUsuarioPc() != null && cambios.nombreUsuarioPc().trim().length() > 255) {
+            errores.put("nombreUsuarioPc", "El usuario del PC no debe ser mayor que 255 caracteres.");
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+
+        bd.update("""
+                UPDATE asignaciones SET fecha_asignacion = ?, fecha_devolucion_estimada = ?,
+                       tipo_asignacion = COALESCE(?, tipo_asignacion), motivo_asignacion = COALESCE(?, motivo_asignacion),
+                       precio_reposicion = COALESCE(?, precio_reposicion), moneda_reposicion = COALESCE(?, moneda_reposicion),
+                       condicion_equipo = COALESCE(?, condicion_equipo),
+                       accesorios = CASE WHEN ? THEN ? ELSE accesorios END,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, fechaAsignacion, estimada == null ? null : estimada.atStartOfDay(), tipo, tipo, cambios.precioReposicion(), moneda, condicion,
+                cambios.accesoriosEntregados() != null, vacioANulo(cambios.accesoriosEntregados()), usuario, asignacionId);
+
+        // El nombre y el usuario del PC solo son de los equipos de cómputo, como al asignar
+        if ("COMPUTO".equals(actual.get("categoria")) && (cambios.nombrePc() != null || cambios.nombreUsuarioPc() != null)) {
+            bd.update("""
+                    UPDATE equipos SET nombre_pc = CASE WHEN ? THEN ? ELSE nombre_pc END,
+                           nombre_usuario_pc = CASE WHEN ? THEN ? ELSE nombre_usuario_pc END,
+                           actualizado_por = ?, updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, cambios.nombrePc() != null, vacioANulo(cambios.nombrePc()), cambios.nombreUsuarioPc() != null,
+                    vacioANulo(cambios.nombreUsuarioPc()), usuario, actual.get("equipo_id"));
+        }
+    }
+
+    /** El texto sin espacios a los lados, o null si queda vacío */
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     /**
@@ -689,9 +918,5 @@ public class Actas {
     @SuppressWarnings("unchecked")
     private List<String> leerLista(Object texto) {
         return texto == null ? List.of() : ((List<Object>) json.readValue(texto.toString(), List.class)).stream().map(String::valueOf).toList();
-    }
-
-    private static String vacioANulo(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 }

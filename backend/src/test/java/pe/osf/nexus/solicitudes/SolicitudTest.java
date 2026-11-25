@@ -52,7 +52,7 @@ class SolicitudTest extends PruebaIntegracion {
         solicitante = usuarioCon("soporte.solicitudes.crear");
         jefe = usuarioCon("soporte.solicitudes.crear");
         gerente = usuarioCon("soporte.solicitudes.crear");
-        ti = usuarioCon("soporte.solicitudes.crear", "soporte.solicitudes.ver-todas", "soporte.solicitudes.atender");
+        ti = usuarioCon("soporte.solicitudes.crear", "soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "soporte.solicitudes.asignar");
         tecnico = usuarioCon("soporte.solicitudes.atender");
         extrano = usuarioCon("soporte.solicitudes.crear");
         idSolicitante = id(1);
@@ -93,6 +93,12 @@ class SolicitudTest extends PruebaIntegracion {
         return bd.queryForObject("SELECT MAX(id) FROM solicitudes", Long.class);
     }
 
+    /** Da por hechas sus tareas (como lo haría TI) y la completa. */
+    private ResultActions completarConTodo(String token, long solicitud, String cuerpo) throws Exception {
+        bd.update("UPDATE solicitud_tareas SET hecha_at = now() WHERE solicitud_id = ? AND hecha_at IS NULL", solicitud);
+        return accion(token, solicitud, "completar", cuerpo);
+    }
+
     private ResultActions accion(String token, long solicitud, String accion, String cuerpo) throws Exception {
         return mvc.perform(post(API + "/" + solicitud + "/" + accion).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
     }
@@ -128,9 +134,9 @@ class SolicitudTest extends PruebaIntegracion {
 
         pedir(solicitante, PARA_MI_CORREO)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.codigo").value("RQ-00042"))
+                .andExpect(jsonPath("$.codigo").value("SOL-00042"))
                 .andExpect(jsonPath("$.autoaprobada").value(false))
-                .andExpect(jsonPath("$.mensaje").value("Solicitud RQ-00042 enviada para aprobación."));
+                .andExpect(jsonPath("$.mensaje").value("Solicitud SOL-00042 enviada para aprobación."));
 
         var s = bd.queryForMap("SELECT * FROM solicitudes WHERE numero = 42");
         assertThat(s.get("estado")).isEqualTo("pend_gerencia");
@@ -155,7 +161,7 @@ class SolicitudTest extends PruebaIntegracion {
         assertThat(avisosDe(idSolicitante)).containsExactlyInAnyOrder("enviada");
         assertThat(avisosDe(idGerente)).containsExactlyInAnyOrder("por_aprobar");
         assertThat(avisosDe(idJefe)).isEmpty();
-        assertThat(avisos().stream().filter(a -> "por_aprobar".equals(a.get("tipo"))).findFirst().orElseThrow().get("mensaje")).isEqualTo("Ana Ruiz pide accesos o equipos para Ana Ruiz (RQ-00042). Revísala para aprobarla o rechazarla.");
+        assertThat(avisos().stream().filter(a -> "por_aprobar".equals(a.get("tipo"))).findFirst().orElseThrow().get("mensaje")).isEqualTo("Ana Ruiz pide accesos o equipos para Ana Ruiz (SOL-00042). Revísala para aprobarla o rechazarla.");
         assertThat((String) avisos().getFirst().get("url")).endsWith("/soporte/solicitudes/" + s.get("id"));
     }
 
@@ -207,7 +213,7 @@ class SolicitudTest extends PruebaIntegracion {
 
         pedir(gerente, PARA_MI_CORREO)
                 .andExpect(jsonPath("$.autoaprobada").value(true))
-                .andExpect(jsonPath("$.mensaje").value("Solicitud RQ-00001 registrada y aprobada: pasó directo a TI."));
+                .andExpect(jsonPath("$.mensaje").value("Solicitud SOL-00001 registrada y aprobada: pasó directo a TI."));
 
         var s = bd.queryForMap("SELECT estado, autoaprobada, aprobada_gerente_at, jefe_id FROM solicitudes");
         assertThat(s.get("estado")).isEqualTo("aprobada");
@@ -326,7 +332,7 @@ class SolicitudTest extends PruebaIntegracion {
         pedir(solicitante, cuerpoDelFormulario("para_mi", SIN_DATOS_DE_PERSONA, area, bloques))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.codigo").value("RQ-00001"));
+                .andExpect(jsonPath("$.codigo").value("SOL-00001"));
 
         var s = bd.queryForMap("SELECT id, estado, area_id, persona_nombre, contacto FROM solicitudes");
         assertThat(s.get("estado")).isEqualTo("pend_gerencia");
@@ -542,14 +548,14 @@ class SolicitudTest extends PruebaIntegracion {
         importar(configurador, filas).andExpect(jsonPath("$.creadas").value(0)).andExpect(jsonPath("$.omitidas").value(4));
 
         // Lista desactualizada: se borran solo las importadas (con sus avisos) y se vuelve a importar limpia
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%RQ-03842%'", Long.class)).isPositive();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%SOL-03842%'", Long.class)).isPositive();
         long hechaEnNexus = crear(solicitante, PARA_MI_CORREO);
         mvc.perform(get(API + "/importadas").header("Authorization", solicitante)).andExpect(status().isForbidden());
         mvc.perform(get(API + "/importadas").header("Authorization", configurador)).andExpect(jsonPath("$.solicitudes").value(4));
         mvc.perform(post(API + "/importadas/borrar").header("Authorization", solicitante)).andExpect(status().isForbidden());
         mvc.perform(post(API + "/importadas/borrar").header("Authorization", configurador)).andExpect(jsonPath("$.solicitudes").value(4));
         assertThat(bd.queryForList("SELECT id FROM solicitudes", Long.class)).containsExactly(hechaEnNexus);
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%RQ-03842%'", Long.class)).isZero();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%SOL-03842%'", Long.class)).isZero();
         importar(configurador, filas).andExpect(jsonPath("$.creadas").value(4)).andExpect(jsonPath("$.omitidas").value(0));
     }
 
@@ -592,7 +598,7 @@ class SolicitudTest extends PruebaIntegracion {
     }
 
     @Test
-    void tiLaTomaOLaAsignaYSoloElResponsableLaCompleta() throws Exception {
+    void tiLaTomaOLaAsignaYCualquieraDeTiTrabajaSusTareas() throws Exception {
         long pendiente = crear(solicitante, PARA_MI_CORREO);
         accion(ti, pendiente, "tomar", "{}").andExpect(status().isForbidden());
 
@@ -605,18 +611,31 @@ class SolicitudTest extends PruebaIntegracion {
         accion(ti, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}")
                 .andExpect(jsonPath("$.estado").value("en_atencion"))
                 .andExpect(jsonPath("$.tecnico").value("Tito Técnico"))
-                .andExpect(jsonPath("$.puede.completar").value(false))
+                .andExpect(jsonPath("$.puede.completar").value(true))
                 .andExpect(jsonPath("$.historial[2].detalle").value("Asignada a Tito Técnico"));
         assertThat(avisosDe(idSolicitante)).contains("en_atencion");
         assertThat(avisosDe(idTecnico)).containsExactlyInAnyOrder("para_ti", "asignada");
+        // Sin el permiso de asignar, cada uno la toma para sí: no se la pasa a otro
+        mvc.perform(get(API + "/" + id).header("Authorization", tecnico))
+                .andExpect(jsonPath("$.puede.asignar").value(false))
+                .andExpect(jsonPath("$.puede.atender").value(true));
+        accion(tecnico, id, "tomar", "{\"tecnicoId\":" + idTi + "}").andExpect(status().isForbidden());
+        // Asignarla otra vez a quien ya la atiende no repite la entrada en el historial
+        long pasos = bd.queryForObject("SELECT COUNT(*) FROM solicitud_historial WHERE solicitud_id = ?", Long.class, id);
+        accion(ti, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}").andExpect(jsonPath("$.tecnico").value("Tito Técnico"));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_historial WHERE solicitud_id = ?", Long.class, id)).isEqualTo(pasos);
         String enAtencion = bd.queryForObject("SELECT en_atencion_at::text FROM solicitudes WHERE id = ?", String.class, id);
 
-        // Otro de TI no la completa mientras la tiene el técnico; la retoma y conserva la primera fecha
-        accion(ti, id, "completar", "{}").andExpect(status().isForbidden());
+        // Otro de TI también trabaja sus tareas, pero no se completa con algo pendiente; la retoma y conserva la primera fecha
+        accion(ti, id, "completar", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("Aún falta: Crear la cuenta de correo")));
         accion(ti, id, "tomar", "{}").andExpect(jsonPath("$.puede.completar").value(true));
         assertThat(bd.queryForObject("SELECT en_atencion_at::text FROM solicitudes WHERE id = ?", String.class, id)).isEqualTo(enAtencion);
         assertThat(avisosDe(idTi)).containsExactlyInAnyOrder("para_ti");
 
+        long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
+        accion(tecnico, id, "tareas/" + tarea, "{\"hecha\":true}").andExpect(jsonPath("$.tareas[0].hechaPor").value("Tito Técnico"));
         accion(ti, id, "completar", "{\"notas\":\"Cuenta creada\"}")
                 .andExpect(jsonPath("$.estado").value("completada"))
                 .andExpect(jsonPath("$.notasAtencion").value("Cuenta creada"))
@@ -658,11 +677,12 @@ class SolicitudTest extends PruebaIntegracion {
                 INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', now()) RETURNING id
                 """, Long.class, equipo, persona);
         long otraSolicitud = aprobada(PARA_MI_LAPTOP);
+        accion(ti, id, "tomar", "{}").andExpect(status().isOk());
+        accion(ti, otraSolicitud, "tomar", "{}").andExpect(status().isOk());
 
         accion(ti, id, "completar", "{}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.equipos[0]").value(
-                        "Registra qué equipos se entregaron antes de completar: asígnalos desde la solicitud o vincula una asignación de la persona."));
+                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("Aún falta: Entregar Laptop")));
 
         mvc.perform(get(API + "/" + id).header("Authorization", ti))
                 .andExpect(jsonPath("$.pideEquipos").value(true))
@@ -674,6 +694,8 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(post(API + "/" + id + "/asignaciones/" + asignacion).header("Authorization", solicitante)).andExpect(status().isForbidden());
         mvc.perform(post(API + "/" + id + "/asignaciones/" + asignacion).header("Authorization", ti))
                 .andExpect(jsonPath("$.asignaciones[0].equipo").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.tareas[0].equipo").value("OSFLAP0001"))
+                .andExpect(jsonPath("$.tareas[0].hecha").value(true))
                 .andExpect(jsonPath("$.asignacionesDisponibles", hasSize(0)));
         assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial WHERE accion = 'asignacion_vinculada'", String.class)).isEqualTo("Equipo OSFLAP0001");
 
@@ -697,7 +719,7 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Tareas de la atención ──────────────────────────────────────────────────
 
     @Test
-    void alTomarlaSeArmaUnaTareaPorCadaCosaPedidaYConLaUltimaSeCompletaSola() throws Exception {
+    void alTomarlaSeArmaUnaTareaPorCadaCosaPedidaYCualquieraDeTiLasMarca() throws Exception {
         long id = aprobada(PARA_MI_CORREO);
         mvc.perform(get(API + "/" + id).header("Authorization", ti)).andExpect(jsonPath("$.tareas", hasSize(0)));
 
@@ -708,14 +730,19 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.tareas[0].hecha").value(false));
         long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
 
-        // Solo el responsable la marca
-        accion(tecnico, id, "tareas/" + tarea, "{\"hecha\":true}").andExpect(status().isForbidden());
-        accion(ti, id, "tareas/" + tarea, "{\"hecha\":true}")
-                .andExpect(jsonPath("$.estado").value("completada"))
+        // Cualquiera de TI la marca (queda quién); marcar la última no la completa: eso es "Completar solicitud"
+        accion(solicitante, id, "tareas/" + tarea, "{\"hecha\":true}").andExpect(status().isForbidden());
+        accion(tecnico, id, "tareas/" + tarea, "{\"hecha\":true}")
+                .andExpect(jsonPath("$.estado").value("en_atencion"))
                 .andExpect(jsonPath("$.tareas[0].hecha").value(true))
-                .andExpect(jsonPath("$.tareas[0].hechaPor").value("Usuario de prueba 4"))
-                .andExpect(jsonPath("$.notasAtencion").value(org.hamcrest.Matchers.startsWith("Se hizo todo lo pedido: Crear la cuenta de correo")));
+                .andExpect(jsonPath("$.tareas[0].hechaPor").value("Tito Técnico"));
+        accion(ti, id, "completar", "{}")
+                .andExpect(jsonPath("$.estado").value("completada"))
+                .andExpect(jsonPath("$.tareas[0].entregada").value(true))
+                .andExpect(jsonPath("$.notasAtencion").value("Se entregó: cuenta de correo."));
         assertThat(avisosDe(idSolicitante)).contains("completada");
+        assertThat(avisos()).filteredOn(a -> "completada".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("mensaje")).endsWith("Ya está listo: cuenta de correo."));
         // Completada, ya no se marca nada; la lista no se repite
         accion(ti, id, "tareas/" + tarea, "{\"hecha\":false}").andExpect(status().isForbidden());
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitud_tareas WHERE solicitud_id = ?", Integer.class, id)).isEqualTo(1);
@@ -724,20 +751,240 @@ class SolicitudTest extends PruebaIntegracion {
     @Test
     void laTareaDeEquiposPideLaAsignacionYCompletarAManoMarcaLasQueFalten() throws Exception {
         long id = aprobada(PARA_MI_LAPTOP);
-        accion(ti, id, "tomar", "{}").andExpect(jsonPath("$.tareas[0].titulo").value(org.hamcrest.Matchers.startsWith("Entregar ")));
+        accion(ti, id, "tomar", "{}")
+                .andExpect(jsonPath("$.tareas[0].titulo").value("Entregar Laptop"))
+                .andExpect(jsonPath("$.tareas[0].conEquipo").value(true));
         long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
 
+        // Se marca sola al elegir su equipo; completar a mano sigue pidiendo saber con qué equipos se atendió
         accion(ti, id, "tareas/" + tarea, "{\"hecha\":true}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.equipos[0]").exists());
+                .andExpect(jsonPath("$.errors.general[0]").value("Esta tarea se marca sola al elegir su equipo."));
+        accion(ti, id, "completar", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").exists());
 
         long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
         long equipo = bd.queryForObject("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0009', 'ASIGNADO') RETURNING id", Long.class);
-        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, solicitud_id, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', ?, now())",
-                equipo, persona, id);
+        long asignacion = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, created_at) VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', now()) RETURNING id
+                """, Long.class, equipo, persona);
+        mvc.perform(post(API + "/" + id + "/asignaciones/" + asignacion).header("Authorization", ti)).andExpect(status().isOk());
         accion(ti, id, "completar", "{\"notas\":\"Entregada\"}")
                 .andExpect(jsonPath("$.estado").value("completada"))
                 .andExpect(jsonPath("$.tareas[0].hecha").value(true));
+    }
+
+    private ResultActions elegirEquipo(String token, long solicitud, long tarea, long equipo) throws Exception {
+        long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
+        return accion(token, solicitud, "tareas/" + tarea + "/equipo", "{\"equipoId\":" + equipo + ",\"personaId\":" + persona + ",\"precioReposicion\":1500}");
+    }
+
+    @Test
+    void cadaEquipoPedidoEsUnaTareaQueSeHaceEligiendoUnEquipoDeSuTipoYSePuedeCambiar() throws Exception {
+        String atiende = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "inventario.asignaciones.asignar");
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Smartphone', 'SMA', 'MOVIL') RETURNING id", Long.class);
+        long laptop1 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0101', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long laptop2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0102', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFCEL0101', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
+        long id = aprobada("""
+                {"paraQuien":"para_mi","canalNotificacion":"correo","equipo":{"equipos":["laptop"],"telefonia":"linea_y_equipo"}}
+                """);
+        accion(atiende, id, "tomar", "{}").andExpect(status().isOk());
+        mvc.perform(get(API + "/" + id).header("Authorization", atiende))
+                .andExpect(jsonPath("$.tareas", hasSize(2)))
+                .andExpect(jsonPath("$.tareas[0].titulo").value("Entregar Laptop"))
+                .andExpect(jsonPath("$.tareas[0].tipoActivoId").value(tipoLaptop))
+                .andExpect(jsonPath("$.tareas[1].titulo").value("Entregar Línea móvil + celular"))
+                .andExpect(jsonPath("$.tareas[1].tipoEquipo").value("Smartphone"));
+        long tareaLaptop = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ? AND item = 'laptop'", Long.class, id);
+
+        // Un celular no sirve para la laptop; sin permiso de inventario, tampoco se elige
+        elegirEquipo(atiende, id, tareaLaptop, celular)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("Para \"Entregar Laptop\" elige un equipo de tipo Laptop."));
+        elegirEquipo(ti, id, tareaLaptop, laptop1).andExpect(status().isForbidden());
+
+        elegirEquipo(atiende, id, tareaLaptop, laptop1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("en_atencion"))
+                .andExpect(jsonPath("$.tareas[0].hecha").value(true))
+                .andExpect(jsonPath("$.tareas[0].equipo").value("OSFLAP0101"))
+                .andExpect(jsonPath("$.tareas[0].actaEstado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.asignaciones", hasSize(1)));
+        long primera = bd.queryForObject("SELECT asignacion_id FROM solicitud_tareas WHERE id = ?", Long.class, tareaLaptop);
+
+        // Cambiarla: la entrega sin firmar se deshace y el equipo vuelve a estar disponible
+        elegirEquipo(atiende, id, tareaLaptop, laptop1)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.equipoId[0]").value("Ese ya es el equipo de esta tarea: elige otro para cambiarlo."));
+        elegirEquipo(atiende, id, tareaLaptop, laptop2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tareas[0].equipo").value("OSFLAP0102"))
+                .andExpect(jsonPath("$.asignaciones", hasSize(1)));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop1)).isEqualTo("DISPONIBLE");
+        assertThat(bd.queryForObject("SELECT deleted_at IS NOT NULL FROM asignaciones WHERE id = ?", Boolean.class, primera)).isTrue();
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas WHERE asignacion_id = ? AND deleted_at IS NULL", Integer.class, primera)).isZero();
+        assertThat(bd.queryForList("SELECT accion FROM solicitud_historial WHERE solicitud_id = ? AND accion LIKE 'equipo_%' ORDER BY id", String.class, id))
+                .containsExactly("equipo_elegido", "equipo_cambiado");
+
+        // Firmada, ya no se cambia: hay que devolverla
+        bd.update("UPDATE actas SET estado_aprobacion = 'APROBADO' WHERE asignacion_id = (SELECT asignacion_id FROM solicitud_tareas WHERE id = ?)", tareaLaptop);
+        elegirEquipo(atiende, id, tareaLaptop, laptop1)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("La persona ya firmó el acta de OSFLAP0102")));
+    }
+
+    @Test
+    void siLaPersonaYaTieneUnEquipoDelTipoLaTareaSePuedeHacerConEse() throws Exception {
+        String atiende = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "inventario.asignaciones.asignar");
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long suya = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0201', 'ASIGNADO', ?) RETURNING id", Long.class, tipoLaptop);
+        long otra = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0202', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long persona = bd.queryForObject("SELECT persona_id FROM users WHERE id = ?", Long.class, idSolicitante);
+        long yaTiene = bd.queryForObject("""
+                INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion, tipo_asignacion, created_at)
+                VALUES (?, ?, now(), 'ASIGNACION_DIRECTA', now()) RETURNING id
+                """, Long.class, suya, persona);
+        long id = aprobada(PARA_MI_LAPTOP);
+        accion(atiende, id, "tomar", "{}").andExpect(status().isOk());
+        long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
+
+        // Ya tiene una laptop: el 422 trae cuál, para decidir
+        elegirEquipo(atiende, id, tarea, otra)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.asignacionActiva.id").value(yaTiene))
+                .andExpect(jsonPath("$.asignacionActiva.equipoEtiqueta").value("OSFLAP0201"));
+
+        accion(atiende, id, "tareas/" + tarea + "/asignaciones/" + yaTiene, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tareas[0].hecha").value(true))
+                .andExpect(jsonPath("$.tareas[0].equipo").value("OSFLAP0201"))
+                .andExpect(jsonPath("$.asignaciones", hasSize(1)));
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, otra)).isEqualTo("DISPONIBLE");
+
+        // Desvincularla deja la tarea pendiente otra vez
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(API + "/" + id + "/asignaciones/" + yaTiene)
+                        .header("Authorization", atiende))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tareas[0].hecha").value(false))
+                .andExpect(jsonPath("$.tareas[0].equipo").doesNotExist());
+    }
+
+    @Test
+    void elActaDeLosEquiposDeUnaSolicitudSeAvisaAlCompletarlaYNoAlElegirlos() throws Exception {
+        String atiende = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "inventario.asignaciones.asignar");
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long laptop1 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0301', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long laptop2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0302', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long id = aprobada(PARA_MI_LAPTOP);
+        accion(atiende, id, "tomar", "{}").andExpect(status().isOk());
+        long tarea = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ?", Long.class, id);
+        String porFirmar = "SELECT COUNT(*) FROM notifications WHERE type = 'App\\Notifications\\ActaNotificacion' AND data::json->>'tipo' = 'por_firmar'";
+
+        // Elegir y cambiar el equipo no avisa a nadie todavía
+        elegirEquipo(atiende, id, tarea, laptop1).andExpect(status().isOk());
+        elegirEquipo(atiende, id, tarea, laptop2).andExpect(status().isOk());
+        assertThat(bd.queryForObject(porFirmar, Integer.class)).isZero();
+
+        // Al completarla llega el aviso del acta que quedó (una sola vez, aunque se reabra y se vuelva a completar)
+        accion(atiende, id, "completar", "{}").andExpect(jsonPath("$.estado").value("completada"));
+        assertThat(bd.queryForObject(porFirmar, Integer.class)).isEqualTo(1);
+        assertThat(bd.queryForObject(porFirmar + " AND data::json->>'mensaje' LIKE '%OSFLAP0302%'", Integer.class)).isEqualTo(1);
+        bd.update("UPDATE solicitudes SET estado = 'en_atencion' WHERE id = ?", id);
+        accion(atiende, id, "completar", "{}").andExpect(jsonPath("$.estado").value("completada"));
+        assertThat(bd.queryForObject(porFirmar, Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void seEntregaPorPartesConUnEquipoPorLlegarYCompletaQuienEntregaLoUltimo() throws Exception {
+        String cristhian = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "inventario.asignaciones.asignar");
+        long idCristhian = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
+        long tipoLaptop = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long tipoCelular = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('Smartphone', 'SMA', 'MOVIL') RETURNING id", Long.class);
+        long laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0401', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
+        long celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFCEL0401', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
+        long id = aprobada("""
+                {"paraQuien":"para_mi","canalNotificacion":"correo","correo":{"tipo":"personal"},
+                 "equipo":{"equipos":["laptop"],"telefonia":"linea_y_equipo"}}
+                """);
+        accion(cristhian, id, "tomar", "{}").andExpect(status().isOk());
+        long correo = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ? AND bloque = 'correo'", Long.class, id);
+        long tareaLaptop = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ? AND item = 'laptop'", Long.class, id);
+        long tareaCelular = bd.queryForObject("SELECT id FROM solicitud_tareas WHERE solicitud_id = ? AND item = 'celular'", Long.class, id);
+        String porFirmar = "SELECT COUNT(*) FROM notifications WHERE type = 'App\\Notifications\\ActaNotificacion' AND data::json->>'tipo' = 'por_firmar'";
+        String llegada = java.time.LocalDate.now().plusDays(7).toString();
+
+        // Cristhian: la laptop y el correo; el celular está en otra sede
+        accion(cristhian, id, "entregar", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("No hay nada nuevo que entregar: marca primero lo que ya está hecho."));
+        elegirEquipo(cristhian, id, tareaLaptop, laptop).andExpect(status().isOk());
+        accion(cristhian, id, "tareas/" + correo, "{\"hecha\":true}").andExpect(status().isOk());
+        accion(cristhian, id, "tareas/" + tareaCelular + "/por-llegar", "{\"fecha\":\"2020-01-01\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.fecha[0]").value("La fecha estimada no puede ser pasada."));
+        accion(cristhian, id, "tareas/" + tareaCelular + "/por-llegar", "{\"fecha\":\"" + llegada + "\",\"nota\":\"Viene de Paita\"}")
+                .andExpect(jsonPath("$.tareas[2].porLlegarFecha").value(llegada))
+                .andExpect(jsonPath("$.tareas[2].porLlegarNota").value("Viene de Paita"));
+        accion(cristhian, id, "completar", "{}").andExpect(status().isUnprocessableContent());
+
+        accion(cristhian, id, "entregar", "{}")
+                .andExpect(jsonPath("$.estado").value("pend_completar"))
+                .andExpect(jsonPath("$.tareas[0].entregada").value(true))
+                .andExpect(jsonPath("$.tareas[2].entregada").value(false));
+        assertThat(bd.queryForObject(porFirmar, Integer.class)).isEqualTo(1);
+        assertThat(avisos()).filteredOn(a -> "entrega_parcial".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("mensaje")).contains("Ya está listo: cuenta de correo, Laptop.")
+                        .contains("Falta: Línea móvil + celular (llega aprox. el "));
+        // Lo entregado ya no vuelve a quedar pendiente
+        accion(cristhian, id, "tareas/" + correo, "{\"hecha\":false}").andExpect(status().isUnprocessableContent());
+
+        // Llega la fecha sin entregarlo: se le recuerda a quien lo marcó, una vez
+        bd.update("UPDATE solicitud_tareas SET por_llegar_fecha = CURRENT_DATE WHERE id = ?", tareaCelular);
+        assertThat(tareas.recordarLlegadas()).isEqualTo(1);
+        assertThat(tareas.recordarLlegadas()).isZero();
+        assertThat(avisosDe(idCristhian)).contains("llegada_vencida");
+
+        // Llega el celular: otro de TI lo entrega y, como ya no falta nada, la completa avisando solo lo nuevo
+        elegirEquipo(ti, id, tareaCelular, celular).andExpect(status().isForbidden());
+        String otro = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "inventario.asignaciones.asignar");
+        elegirEquipo(otro, id, tareaCelular, celular)
+                .andExpect(jsonPath("$.tareas[2].porLlegarFecha").doesNotExist())
+                .andExpect(jsonPath("$.puede.completar").value(true));
+        accion(otro, id, "completar", "{}").andExpect(jsonPath("$.estado").value("completada"));
+        assertThat(bd.queryForObject(porFirmar, Integer.class)).isEqualTo(2);
+        assertThat(avisos()).filteredOn(a -> "completada".equals(a.get("tipo"))).singleElement()
+                .satisfies(a -> assertThat((String) a.get("mensaje")).endsWith("Ya está listo: Línea móvil + celular."));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    TareasSolicitudes tareas;
+
+    @Test
+    void unaCompletadaSoloLaReabreQuienTienePermisoYConMotivo() throws Exception {
+        String reabre = usuarioCon("soporte.solicitudes.ver-todas", "soporte.solicitudes.atender", "soporte.solicitudes.reabrir");
+        long id = aprobada(PARA_MI_CORREO);
+        accion(ti, id, "tomar", "{}");
+        completarConTodo(ti, id, "{}")
+                .andExpect(jsonPath("$.estado").value("completada"))
+                .andExpect(jsonPath("$.puede.reabrir").value(false));
+
+        accion(ti, id, "reabrir", "{\"motivo\":\"Se entregó la laptop equivocada\"}").andExpect(status().isForbidden());
+        mvc.perform(get(API + "/" + id).header("Authorization", reabre)).andExpect(jsonPath("$.puede.reabrir").value(true));
+        accion(reabre, id, "reabrir", "{\"motivo\":\"no\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo[0]").value("Escribe por qué se reabre la solicitud."));
+        accion(reabre, id, "reabrir", "{\"motivo\":\"Se entregó la laptop equivocada\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("en_atencion"))
+                .andExpect(jsonPath("$.tecnico").value("Usuario de prueba 4"))
+                .andExpect(jsonPath("$.puede.reabrir").value(false));
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'reabierta'", String.class, id))
+                .isEqualTo("Se entregó la laptop equivocada");
+        // Ya abierta, no se vuelve a reabrir
+        accion(reabre, id, "reabrir", "{\"motivo\":\"Otra vez por si acaso\"}").andExpect(status().isUnprocessableContent());
     }
 
     // ── Recordatorios al aprobador ─────────────────────────────────────────────
@@ -788,7 +1035,7 @@ class SolicitudTest extends PruebaIntegracion {
         accion(ti, enAtencion, "tomar", "{}").andExpect(status().isOk());
         long completada = aprobada(PARA_MI_CORREO);
         accion(ti, completada, "tomar", "{}").andExpect(status().isOk());
-        accion(ti, completada, "completar", "{}").andExpect(status().isOk());
+        completarConTodo(ti, completada, "{}").andExpect(status().isOk());
         bd.update("INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, created_at) VALUES (900, ?, 'Importada', 'requiere_atencion', now())", idSolicitante);
 
         mvc.perform(get(API).header("Authorization", ti))
@@ -848,7 +1095,7 @@ class SolicitudTest extends PruebaIntegracion {
         mvc.perform(get(API + "/" + id).header("Authorization", extrano)).andExpect(status().isForbidden());
         mvc.perform(get(API + "/" + id).header("Authorization", gerente)).andExpect(status().isOk());
         mvc.perform(get(API + "/" + id).header("Authorization", ti))
-                .andExpect(jsonPath("$.codigo").value("RQ-00001"))
+                .andExpect(jsonPath("$.codigo").value("SOL-00001"))
                 .andExpect(jsonPath("$.bloques.correo.tipo").value("Personal"))
                 .andExpect(jsonPath("$.bloques.correo.licencias[1]").value("Microsoft Visio"))
                 .andExpect(jsonPath("$.bloques.siga").doesNotExist())
@@ -875,8 +1122,8 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.solicitudes.total").value(0));
         mvc.perform(get(API).param("vista", "esperan").header("Authorization", extrano)).andExpect(jsonPath("$.vista").value("mias"));
 
-        // Búsqueda por número (RQ-00001, rq1, 1), por persona y filtro de estados
-        for (String texto : List.of("RQ-00001", "rq1", "1", "ana")) {
+        // Búsqueda por número (SOL-00001, sol1, el antiguo RQ-00001, rq1, 1), por persona y filtro de estados
+        for (String texto : List.of("SOL-00001", "sol1", "RQ-00001", "rq1", "1", "ana")) {
             mvc.perform(get(API).param("vista", "todas").param("busqueda", texto).header("Authorization", ti))
                     .andExpect(jsonPath("$.solicitudes.total").value(1));
         }

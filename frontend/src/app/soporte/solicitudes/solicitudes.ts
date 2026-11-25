@@ -227,7 +227,7 @@ const SIN_SOLICITUDES: Record<Vista, string> = {
         <input
           hlmInput
           class="w-full sm:max-w-md"
-          placeholder="Buscar por código (RQ-12), persona o quién la pidió..."
+          placeholder="Buscar por código (SOL-12), persona o quién la pidió..."
           [value]="listado.busqueda()"
           (input)="listado.buscar($any($event.target).value)"
         />

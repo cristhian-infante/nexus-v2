@@ -224,6 +224,7 @@ export class EquipoDetalle implements OnInit {
     RECHAZADO: 'Rechazada',
     SIN_FIRMA: 'Cerrada sin firma',
     EN_REVISION: 'En papel · por revisar',
+    ANULADO: 'Anulada',
   } as const;
 
   async ngOnInit(): Promise<void> {

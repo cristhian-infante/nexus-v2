@@ -43,6 +43,10 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     titulo: 'No hay actas cerradas sin firma',
     descripcion: 'Las que TI cerró sin tu firma aparecerán aquí con su motivo.',
   },
+  ANULADO: {
+    titulo: 'No hay actas anuladas',
+    descripcion: 'Las actas firmadas que TI anule aparecerán aquí con su motivo.',
+  },
 };
 
 /** "Mis actas": las actas de los equipos asignados al usuario, por estado (15 por página). */
@@ -183,13 +187,7 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                     >
                   </td>
                   <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
-                  <td hlmTd class="space-x-1 text-right whitespace-nowrap">
-                    <!-- Firmar es lo que el colaborador viene a hacer: queda a la vista, además del menú -->
-                    @if (acta.estado === 'PENDIENTE') {
-                      <a hlmBtn size="sm" [routerLink]="['/inventario/actas', acta.id]"
-                        >Revisar y firmar</a
-                      >
-                    }
+                  <td hlmTd class="text-right">
                     <button
                       hlmBtn
                       size="icon-sm"
@@ -204,7 +202,10 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                     <ng-template #acciones>
                       <hlm-dropdown-menu class="w-48">
                         @if (acta.estado === 'PENDIENTE') {
-                          <!-- Firmar ya está a la vista: aquí, la otra forma, imprimirla, firmarla y subirla -->
+                          <a hlmDropdownMenuItem [routerLink]="['/inventario/actas', acta.id]"
+                            ><ng-icon name="lucideSignature" />Revisar y firmar</a
+                          >
+                          <!-- La otra forma: imprimirla, firmarla a mano y subirla -->
                           @if (acta.tipo !== 'VENTA') {
                             <a
                               hlmDropdownMenuItem

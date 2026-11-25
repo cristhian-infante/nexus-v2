@@ -14,6 +14,8 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.calidad.CalidadDatos;
 import pe.osf.nexus.organizacion.UnionDePersonas;
+import pe.osf.nexus.solicitudes.OpcionesSolicitud;
+import pe.osf.nexus.tickets.GrupoTicket;
 
 /**
  * Datos del dashboard (DashboardController + DashboardService + PanelResumen de v1): estadísticas de
@@ -35,10 +37,11 @@ public class Panel {
     private static final Map<String, String> ESTADOS_TICKET = Map.of("nuevo", "En espera", "en_progreso", "En atención",
             "esperando_usuario", "Esperando usuario", "resuelto", "Resuelto", "cerrado", "Cerrado");
     private static final Map<String, String> PRIORIDADES = Map.of("baja", "Baja", "media", "Media", "alta", "Alta", "critica", "Crítica");
-    private static final Map<String, String> ESTADOS_SOLICITUD = Map.of("requiere_atencion", "Requiere atención",
-            "pend_filtro", "Pendiente del primer filtro",
-            "pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
-            "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "completada", "Completada", "rechazada", "Rechazada", "cancelada", "Cancelada");
+    /** Cómo se lee el estado de una solicitud ("En atención (TI)"); uno desconocido, tal cual. */
+    private static String etiquetaEstado(String estado) {
+        var conocido = pe.osf.nexus.solicitudes.EstadoSolicitud.de(estado);
+        return conocido == null ? estado : conocido.etiqueta();
+    }
 
     private final NamedParameterJdbcTemplate bd;
 
@@ -167,7 +170,7 @@ public class Panel {
         mios.put("ticketsEsperandoRespuesta", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'esperando_usuario'", p));
         mios.put("ticketsPorConfirmar", contar("SELECT COUNT(*) FROM tickets WHERE creador_id = :usuario AND estado = 'resuelto'", p));
         mios.put("solicitudesEnCurso", contar("""
-                SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia', 'aprobada', 'en_atencion')
+                SELECT COUNT(*) FROM solicitudes WHERE solicitante_id = :usuario AND estado IN ('pend_filtro', 'pend_jefe', 'pend_gerencia', 'aprobada', 'en_atencion', 'pend_completar')
                 """, p));
         mios.put("solicitudesPorAprobar", contar("""
                 SELECT COUNT(*) FROM solicitudes WHERE (estado = 'pend_filtro' AND filtro_id = :usuario) OR (estado = 'pend_jefe' AND jefe_id = :usuario)
@@ -194,8 +197,8 @@ public class Panel {
         mios.put("solicitudes", bd.query("""
                 SELECT id, numero, persona_nombre, estado, created_at FROM solicitudes WHERE solicitante_id = :usuario
                  ORDER BY created_at DESC, id DESC LIMIT :limite
-                """, p.addValue("limite", RECIENTES), (r, n) -> new SolicitudResumida(r.getLong(1), "RQ-%05d".formatted(r.getInt(2)), r.getString(3),
-                r.getString(4), ESTADOS_SOLICITUD.getOrDefault(r.getString(4), r.getString(4)), fecha(r.getTimestamp(5)))));
+                """, p.addValue("limite", RECIENTES), (r, n) -> new SolicitudResumida(r.getLong(1), OpcionesSolicitud.codigo(r.getInt(2)), r.getString(3),
+                r.getString(4), etiquetaEstado(r.getString(4)), fecha(r.getTimestamp(5)))));
 
         return mios;
     }
@@ -284,7 +287,7 @@ public class Panel {
         var p = new MapSqlParameterSource();
 
         return Map.of("porAtender", contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'aprobada'", p),
-                "enAtencion", contar("SELECT COUNT(*) FROM solicitudes WHERE estado = 'en_atencion'", p));
+                "enAtencion", contar("SELECT COUNT(*) FROM solicitudes WHERE estado IN ('en_atencion', 'pend_completar')", p));
     }
 
     private Map<String, Object> licencias() {
@@ -321,7 +324,7 @@ public class Panel {
                   FROM tickets t LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
                  WHERE %s ORDER BY %s LIMIT %d
                 """.formatted(donde, orden, RECIENTES), p, (r, n) -> new TicketResumido(r.getLong(1),
-                "%s-%05d".formatted("apps".equals(r.getString(2)) ? "SA" : "TK", r.getInt(3)), r.getString(4), r.getString(5),
+                GrupoTicket.de(r.getString(2)).codigo(r.getInt(3)), r.getString(4), r.getString(5),
                 ESTADOS_TICKET.getOrDefault(r.getString(5), r.getString(5)), r.getString(6), PRIORIDADES.getOrDefault(r.getString(6), r.getString(6)),
                 r.getString(7), r.getString(8), fecha(r.getTimestamp(9)), fecha(r.getTimestamp(10))));
     }

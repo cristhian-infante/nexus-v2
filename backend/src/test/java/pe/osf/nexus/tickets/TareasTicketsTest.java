@@ -73,7 +73,7 @@ class TareasTicketsTest extends BaseTickets {
         bd.update("UPDATE tickets SET asignado_id = ?, vence_resolucion_at = now() - interval '1 hour' WHERE id IN (?, ?)", id(tecnico1), vencido, pausado);
         bd.update("UPDATE tickets SET estado = 'esperando_usuario', pausado_desde = now() WHERE id = ?", pausado);
 
-        assertThat(tareas.avisarVencidos()).containsExactly("TK-00001");
+        assertThat(tareas.avisarVencidos()).containsExactly("TIC-00001");
         assertThat(bd.queryForObject("SELECT aviso_vencimiento_at IS NOT NULL FROM tickets WHERE id = ?", Boolean.class, vencido)).isTrue();
         assertThat(avisos(tecnico1, "vencido")).isEqualTo(1);
         assertThat(avisos(jefe, "vencido")).isEqualTo(1);
@@ -82,7 +82,7 @@ class TareasTicketsTest extends BaseTickets {
         assertThat(tareas.avisarVencidos()).isEmpty();
         // Un plazo nuevo (se corrió y volvió a vencer) se avisa de nuevo
         bd.update("UPDATE tickets SET aviso_vencimiento_at = NULL WHERE id = ?", vencido);
-        assertThat(tareas.avisarVencidos()).containsExactly("TK-00001");
+        assertThat(tareas.avisarVencidos()).containsExactly("TIC-00001");
     }
 
     @Test
@@ -99,14 +99,14 @@ class TareasTicketsTest extends BaseTickets {
 
         // Simular no cambia nada
         var simulado = tareas.cerrarResueltos(true);
-        assertThat(simulado.recordatorios()).containsExactly("TK-00001");
-        assertThat(simulado.cierres()).containsExactly("TK-00003");
+        assertThat(simulado.recordatorios()).containsExactly("TIC-00001");
+        assertThat(simulado.cierres()).containsExactly("TIC-00003");
         assertThat(estado(recordado)).isEqualTo("resuelto");
 
         var resultado = tareas.cerrarResueltos(false);
         // El viejo sin aviso no se cierra de golpe: primero se le recuerda
-        assertThat(resultado.recordatorios()).containsExactly("TK-00001");
-        assertThat(resultado.cierres()).containsExactly("TK-00003");
+        assertThat(resultado.recordatorios()).containsExactly("TIC-00001");
+        assertThat(resultado.cierres()).containsExactly("TIC-00003");
         assertThat(estado(viejo)).isEqualTo("resuelto");
         assertThat(bd.queryForObject("SELECT valor_nuevo FROM ticket_historial WHERE ticket_id = ? AND campo = 'recordatorio'", String.class, viejo))
                 .isEqualTo("Se pidió confirmar la solución");

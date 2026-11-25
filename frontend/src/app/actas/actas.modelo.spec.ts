@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fechaLarga, formatoMoneda, periodoTexto, textoSnapshot, unir } from './actas.modelo';
+import { accionesDeActa, fechaLarga, formatoMoneda, periodoTexto, textoSnapshot, unir } from './actas.modelo';
 
 describe('actas.modelo', () => {
   it('formatea montos en soles y dólares con miles y dos decimales', () => {
@@ -28,5 +28,20 @@ describe('actas.modelo', () => {
     expect(textoSnapshot(16)).toBe('16');
     expect(textoSnapshot('')).toBeNull();
     expect(unir([{ nombre: 'Lenovo' }, null, 'T14'])).toBe('Lenovo T14');
+  });
+});
+
+describe('accionesDeActa', () => {
+  it('una pendiente o rechazada se edita y se elimina; una firmada solo se anula', () => {
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'PENDIENTE' })).toEqual({ editar: true, eliminar: true, anular: false });
+    expect(accionesDeActa({ tipo: 'DEVOLUCION', estado: 'RECHAZADO' })).toEqual({ editar: true, eliminar: true, anular: false });
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: true });
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'ANULADO' })).toEqual({ editar: false, eliminar: false, anular: false });
+  });
+
+  it('una venta no se edita; pendiente se anula como venta y firmada no se anula', () => {
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'PENDIENTE' })).toEqual({ editar: false, eliminar: false, anular: false });
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'RECHAZADO' })).toEqual({ editar: false, eliminar: true, anular: false });
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: false });
   });
 });

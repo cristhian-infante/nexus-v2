@@ -15,6 +15,8 @@ public enum EstadoSolicitud {
     PEND_GERENCIA("pend_gerencia", "Pendiente de gerencia"),
     APROBADA("aprobada", "Aprobada"),
     EN_ATENCION("en_atencion", "En atención (TI)"),
+    /** Ya se entregó una parte (y se avisó); falta lo demás, por ejemplo un equipo que está por llegar */
+    PEND_COMPLETAR("pend_completar", "Pendiente por completar"),
     COMPLETADA("completada", "Completada"),
     RECHAZADA("rechazada", "Rechazada"),
     CANCELADA("cancelada", "Cancelada");
@@ -42,7 +44,12 @@ public enum EstadoSolicitud {
 
     /** TI puede tomarla, reasignarla o completarla. */
     public boolean seAtiende() {
-        return this == APROBADA || this == EN_ATENCION;
+        return this == APROBADA || this == EN_ATENCION || this == PEND_COMPLETAR;
+    }
+
+    /** TI trabaja sus tareas: en atención o con una parte ya entregada. */
+    public boolean seTrabaja() {
+        return this == EN_ATENCION || this == PEND_COMPLETAR;
     }
 
     /** Ya terminó su recorrido. */

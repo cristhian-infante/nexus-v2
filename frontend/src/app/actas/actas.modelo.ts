@@ -3,7 +3,9 @@
 export type TipoActa = 'ENTREGA' | 'DEVOLUCION' | 'VENTA';
 /** SIN_FIRMA: TI la cerró sin firma (la persona se fue de la empresa, o se generó por error) */
 /** EN_REVISION: la persona la subió firmada en papel y TI revisa el PDF */
-export type EstadoActa = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'SIN_FIRMA' | 'EN_REVISION';
+/** ANULADO: estaba firmada y TI la anuló con su motivo (no se borra: sigue visible con su PDF) */
+export type EstadoActa =
+  'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'SIN_FIRMA' | 'EN_REVISION' | 'ANULADO';
 
 export interface FilaActa {
   id: number;
@@ -27,6 +29,8 @@ export interface ConteosActas {
   total: number;
   /** Subidas firmadas en papel por la persona, esperando la revisión de TI */
   porRevisar?: number;
+  /** Firmadas y luego anuladas por TI */
+  anuladas?: number;
 }
 
 /** Los 17 ítems de la hoja oficial, en su orden (ChecklistEntrega del backend) */
@@ -125,6 +129,10 @@ export interface DetalleActa {
   imagenEquipo: string | null;
   /** La persona del acta sigue en la empresa (activa): si no, nadie la va a firmar */
   beneficiarioActivo?: boolean;
+  /** Anulada: el motivo, cuándo y quién la anuló */
+  motivoAnulacion?: string | null;
+  fechaAnulacion?: string | null;
+  anuladoPor?: string | null;
 }
 
 export const TIPOS_ACTA: Record<TipoActa, { nombre: string; clase: string }> = {
@@ -155,12 +163,37 @@ export const ESTADOS_ACTA: Record<EstadoActa, { nombre: string; clase: string }>
     nombre: 'Rechazado',
     clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
   },
-  EN_REVISION: { nombre: 'Por revisar', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
+  EN_REVISION: {
+    nombre: 'Por revisar',
+    clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+  },
   SIN_FIRMA: {
     nombre: 'Cerrada sin firma',
     clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
   },
+  ANULADO: {
+    nombre: 'Anulada',
+    clase: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  },
 };
+
+/** Lo que TI puede hacer con un acta desde "Todas las actas", según su estado (un acta firmada tiene valor legal) */
+export function accionesDeActa(acta: { tipo: TipoActa; estado: EstadoActa }): {
+  editar: boolean;
+  eliminar: boolean;
+  anular: boolean;
+} {
+  const sinFirmar = acta.estado === 'PENDIENTE' || acta.estado === 'RECHAZADO';
+
+  return {
+    // Pendiente: se corrige; rechazada: se corrige y se reenvía como nueva versión. La venta no se edita.
+    editar: sinFirmar && acta.tipo !== 'VENTA',
+    // Una venta pendiente no se elimina: se anula la venta (devuelve el equipo)
+    eliminar: sinFirmar && !(acta.tipo === 'VENTA' && acta.estado === 'PENDIENTE'),
+    // Una venta firmada no se anula: el equipo ya se vendió
+    anular: acta.estado === 'APROBADO' && acta.tipo !== 'VENTA',
+  };
+}
 
 export const ETIQUETAS_CHECKLIST: Record<ClaveChecklist, string> = {
   usuario_admin: 'Usuario administrador',

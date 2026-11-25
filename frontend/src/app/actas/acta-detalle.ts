@@ -1,5 +1,15 @@
-import { DatePipe } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -32,6 +42,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
@@ -62,11 +73,19 @@ import { SelectorBuscable } from '../compartido/selector-buscable';
 import { iniciales } from '../compartido/iniciales';
 import { haceCuanto } from '../diseno/campana';
 import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
-import { FotoElegida, FotosConCategoria } from '../compartido/fotos-con-categoria';
 import { VisorDocumento } from '../compartido/visor-documento';
 import { Ver } from '../compartido/vista-rapida/ver.directive';
+import { EditarActa } from './editar-acta';
 
-type Dialogo = 'aprobar' | 'rechazar' | 'regenerar' | 'editar' | 'anular' | 'sin-firma' | 'reabrir' | 'papel' | 'no-aceptar';
+type Dialogo =
+  | 'aprobar'
+  | 'rechazar'
+  | 'regenerar'
+  | 'anular'
+  | 'sin-firma'
+  | 'reabrir'
+  | 'papel'
+  | 'no-aceptar';
 
 interface Dato {
   etiqueta: string;
@@ -97,7 +116,23 @@ const API = '/api/inventario/actas';
 /** Ficha de un acta (como show.tsx de v1): datos, checklist, devolución o venta, firmas y acciones. */
 @Component({
   selector: 'nx-acta-detalle',
-  imports: [VisorDocumento, SelectorBuscable, FotosConCategoria, RouterLink, Ver, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmTextareaImports],
+  imports: [
+    VisorDocumento,
+    SelectorBuscable,
+    EditarActa,
+    RouterLink,
+    Ver,
+    DatePipe,
+    NgTemplateOutlet,
+    FormsModule,
+    NgIcon,
+    FirmaCanvas,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+  ],
   providers: [
     provideIcons({
       lucideBan,
@@ -184,31 +219,46 @@ export class ActaDetalle {
   estadoFisico = 'BUENO';
   accesorios = '';
 
-  /** Al editar un acta pendiente: fotos nuevas y las existentes que se quitarán al guardar */
-  readonly fotosNuevas = signal<FotoElegida[]>([]);
-  readonly fotosQuitadas = signal<number[]>([]);
+  /** El editor de un acta pendiente (datos y fotos, sin generar otra versión) */
+  readonly editorAbierto = signal(false);
 
   readonly ampliada = signal<{ id: number; categoria: string; notas: string | null } | null>(null);
 
   // ── Permisos y acciones visibles
-  readonly puedeFirmar = computed(() => this.acta()?.estado === 'PENDIENTE' && this.acta()!.esBeneficiario);
+  readonly puedeFirmar = computed(
+    () => this.acta()?.estado === 'PENDIENTE' && this.acta()!.esBeneficiario,
+  );
   readonly puedeRegenerar = computed(() => {
     const acta = this.acta();
-    return acta?.estado === 'RECHAZADO' && acta.tipo !== 'VENTA' && this.sesion.puede('inventario.actas.regenerar');
+    return (
+      acta?.estado === 'RECHAZADO' &&
+      acta.tipo !== 'VENTA' &&
+      this.sesion.puede('inventario.actas.regenerar')
+    );
   });
   /** Mientras nadie la firme, TI corrige el acta (datos y fotos) sin generar otra versión */
   readonly puedeEditar = computed(() => {
     const acta = this.acta();
-    return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && this.sesion.puede('inventario.actas.regenerar');
+    return (
+      acta?.estado === 'PENDIENTE' &&
+      acta.tipo !== 'VENTA' &&
+      this.sesion.puede('inventario.actas.regenerar')
+    );
   });
   /** Una pendiente que nadie va a firmar (la persona se fue, o se generó por error): TI la cierra sin firma */
   readonly puedeCerrarSinFirma = computed(() => this.puedeEditar());
   /** La persona la subió firmada en papel: TI mira el PDF y la acepta o no */
-  readonly puedeRevisarPapel = computed(() => this.acta()?.estado === 'EN_REVISION' && this.sesion.puede('inventario.actas.regenerar'));
+  readonly puedeRevisarPapel = computed(
+    () => this.acta()?.estado === 'EN_REVISION' && this.sesion.puede('inventario.actas.regenerar'),
+  );
   /** La imprimió y la firmó a mano: la sube la propia persona o TI */
   readonly puedeSubirFirmada = computed(() => {
     const acta = this.acta();
-    return acta?.estado === 'PENDIENTE' && acta.tipo !== 'VENTA' && (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar'));
+    return (
+      acta?.estado === 'PENDIENTE' &&
+      acta.tipo !== 'VENTA' &&
+      (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar'))
+    );
   });
   /** TI de actas: la que sube en papel queda aprobada directo y puede cambiar el PDF de una ya aprobada */
   readonly esTi = computed(() => this.sesion.puede('inventario.actas.regenerar'));
@@ -221,15 +271,24 @@ export class ActaDetalle {
     if (!acta?.firmadaEnPapel || acta.tipo === 'VENTA') {
       return false;
     }
-    return (acta.estado === 'EN_REVISION' && (acta.esBeneficiario || this.esTi())) || (acta.estado === 'APROBADO' && this.esTi());
+    return (
+      (acta.estado === 'EN_REVISION' && (acta.esBeneficiario || this.esTi())) ||
+      (acta.estado === 'APROBADO' && this.esTi())
+    );
   });
   /** El diálogo de subir el acta en papel cambia el PDF que ya tiene */
   readonly cambiandoPapel = computed(() => this.acta()?.estado !== 'PENDIENTE');
   /** Una cerrada sin firma por error se reabre: vuelve a esperar la firma */
-  readonly puedeReabrir = computed(() => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'));
+  readonly puedeReabrir = computed(
+    () => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'),
+  );
   readonly puedeAnularVenta = computed(() => {
     const acta = this.acta();
-    return acta?.tipo === 'VENTA' && acta.estado === 'PENDIENTE' && this.sesion.puede('inventario.equipos.vender');
+    return (
+      acta?.tipo === 'VENTA' &&
+      acta.estado === 'PENDIENTE' &&
+      this.sesion.puede('inventario.equipos.vender')
+    );
   });
   readonly puedePdf = computed(() => this.sesion.puede('inventario.actas.descargar-pdf'));
   readonly puedeVerTodas = computed(() => this.sesion.puede('inventario.actas.ver-todas'));
@@ -237,7 +296,11 @@ export class ActaDetalle {
   // ── Datos del snapshot
   readonly equipo = computed<Dato[]>(() => {
     const e = this.acta()?.snapshot?.equipo ?? {};
-    const almacenamiento = e['ssd_gb'] ? `${e['ssd_gb']} GB SSD` : e['disco_duro_gb'] ? unir([`${e['disco_duro_gb']} GB`, e['tipo_disco_duro']]) : null;
+    const almacenamiento = e['ssd_gb']
+      ? `${e['ssd_gb']} GB SSD`
+      : e['disco_duro_gb']
+        ? unir([`${e['disco_duro_gb']} GB`, e['tipo_disco_duro']])
+        : null;
     const datos: Dato[] = [
       { etiqueta: 'Etiqueta', valor: textoSnapshot(e['etiqueta']), mono: true },
       { etiqueta: 'Tipo', valor: textoSnapshot(e['tipo_activo'] ?? e['tipo']) },
@@ -267,7 +330,12 @@ export class ActaDetalle {
       { etiqueta: 'Correo', valor: textoSnapshot(p['correo']) },
       { etiqueta: 'Cargo', valor: textoSnapshot(p['cargo']) },
       { etiqueta: 'Ubicación', valor: ubicacion || null },
-      { etiqueta: 'Empresa', valor: empresa?.razon_social ? `${empresa.razon_social}${empresa.ruc ? ' · RUC ' + empresa.ruc : ''}` : null },
+      {
+        etiqueta: 'Empresa',
+        valor: empresa?.razon_social
+          ? `${empresa.razon_social}${empresa.ruc ? ' · RUC ' + empresa.ruc : ''}`
+          : null,
+      },
       { etiqueta: 'Sede', valor: snapshot?.sede?.nombre ?? 'No asignada' },
     ];
 
@@ -284,9 +352,22 @@ export class ActaDetalle {
     const equipo = snapshot?.equipo ?? {};
     const persona = snapshot?.persona ?? {};
     const hechos: Hecho[] = [
-      { etiqueta: 'Equipo', valor: textoSnapshot(equipo['etiqueta']) ?? '—', detalle: unir([equipo['fabricante'], equipo['modelo']]) || 'Sin marca / modelo registrado', mono: true },
-      { etiqueta: 'Beneficiario', valor: unir([persona['nombres'], persona['apellidos']]) || '—', detalle: textoSnapshot(persona['correo']) ?? undefined },
-      { etiqueta: 'Empresa', valor: snapshot?.empresa?.razon_social ?? '—', detalle: snapshot?.empresa?.ruc ? `RUC ${snapshot.empresa.ruc}` : undefined },
+      {
+        etiqueta: 'Equipo',
+        valor: textoSnapshot(equipo['etiqueta']) ?? '—',
+        detalle: unir([equipo['fabricante'], equipo['modelo']]) || 'Sin marca / modelo registrado',
+        mono: true,
+      },
+      {
+        etiqueta: 'Beneficiario',
+        valor: unir([persona['nombres'], persona['apellidos']]) || '—',
+        detalle: textoSnapshot(persona['correo']) ?? undefined,
+      },
+      {
+        etiqueta: 'Empresa',
+        valor: snapshot?.empresa?.razon_social ?? '—',
+        detalle: snapshot?.empresa?.ruc ? `RUC ${snapshot.empresa.ruc}` : undefined,
+      },
     ];
 
     if (acta.tipo === 'VENTA') {
@@ -294,11 +375,12 @@ export class ActaDetalle {
       hechos.push({
         etiqueta: 'Precio de venta',
         valor: formatoMoneda(acta.precioVenta, acta.monedaVenta ?? 'PEN'),
-        detalle: acta.snapshot?.venta?.modalidad === 'ABONO'
-          ? 'Abono en cuenta'
-          : cuotas
-            ? `En ${cuotas} ${cuotas === 1 ? 'cuota' : 'cuotas'} por planilla`
-            : undefined,
+        detalle:
+          acta.snapshot?.venta?.modalidad === 'ABONO'
+            ? 'Abono en cuenta'
+            : cuotas
+              ? `En ${cuotas} ${cuotas === 1 ? 'cuota' : 'cuotas'} por planilla`
+              : undefined,
         aviso: true,
       });
     } else if (acta.tipo === 'DEVOLUCION') {
@@ -312,8 +394,13 @@ export class ActaDetalle {
       } else {
         hechos.push({
           etiqueta: 'Motivo de devolución',
-          valor: acta.motivoDevolucion ? (MOTIVOS_DEVOLUCION[acta.motivoDevolucion] ?? acta.motivoDevolucion) : '—',
-          detalle: acta.causaAveria === 'FALLA_EQUIPO' ? 'Falla del equipo · sin costo para el colaborador' : undefined,
+          valor: acta.motivoDevolucion
+            ? (MOTIVOS_DEVOLUCION[acta.motivoDevolucion] ?? acta.motivoDevolucion)
+            : '—',
+          detalle:
+            acta.causaAveria === 'FALLA_EQUIPO'
+              ? 'Falla del equipo · sin costo para el colaborador'
+              : undefined,
         });
       }
     } else if (snapshot?.valor_penalidad) {
@@ -345,20 +432,32 @@ export class ActaDetalle {
     };
   });
   readonly especificaciones = computed(() =>
-    this.equipo().filter((dato) => !['Etiqueta', 'Tipo', 'Marca / Modelo', 'Número de serie'].includes(dato.etiqueta)),
+    this.equipo().filter(
+      (dato) => !['Etiqueta', 'Tipo', 'Marca / Modelo', 'Número de serie'].includes(dato.etiqueta),
+    ),
   );
   readonly beneficiario = computed(() => {
     const p = this.acta()?.snapshot?.persona ?? {};
 
-    return { nombre: unir([p['nombres'], p['apellidos']]) || '—', cargo: textoSnapshot(p['cargo']) };
+    return {
+      nombre: unir([p['nombres'], p['apellidos']]) || '—',
+      cargo: textoSnapshot(p['cargo']),
+    };
   });
-  readonly datosBeneficiario = computed(() => this.persona().filter((dato) => !['Nombre completo', 'Cargo'].includes(dato.etiqueta)));
+  readonly datosBeneficiario = computed(() =>
+    this.persona().filter((dato) => !['Nombre completo', 'Cargo'].includes(dato.etiqueta)),
+  );
 
   /** El monto que importa del acta (penalidad, precio de venta o de reparación), si tiene */
   readonly montoClave = computed(() => this.hechos().find((hecho) => hecho.aviso) ?? null);
 
   /** Franja de estado: qué pasa con el acta y qué toca hacer, según quién la mira */
-  readonly estadoActual = computed<{ tono: 'aviso' | 'info' | 'exito' | 'peligro'; icono: string; titulo: string; texto: string } | null>(() => {
+  readonly estadoActual = computed<{
+    tono: 'aviso' | 'info' | 'exito' | 'peligro';
+    icono: string;
+    titulo: string;
+    texto: string;
+  } | null>(() => {
     const acta = this.acta();
     if (!acta) {
       return null;
@@ -371,6 +470,14 @@ export class ActaDetalle {
         texto: acta.firmadaEnPapel
           ? 'Firmada en papel: el PDF escaneado queda como respaldo.'
           : 'Firma digital registrada con la huella del documento para auditoría.',
+      };
+    }
+    if (acta.estado === 'ANULADO') {
+      return {
+        tono: 'info',
+        icono: 'lucideBan',
+        titulo: `Anulada${acta.anuladoPor ? ' por ' + acta.anuladoPor : ''}${acta.fechaAnulacion ? ' el ' + fechaLarga(acta.fechaAnulacion) : ''}`,
+        texto: `${acta.motivoAnulacion ? 'Motivo: ' + acta.motivoAnulacion + '. ' : ''}Estaba firmada${acta.aprobadoPor ? ' por ' + acta.aprobadoPor : ''}; ya no tiene efecto, pero se conserva con su PDF.`,
       };
     }
     if (acta.estado === 'SIN_FIRMA') {
@@ -391,7 +498,10 @@ export class ActaDetalle {
           : 'La persona subió el acta firmada a mano. Abre el PDF y revisa que sea esta acta y que esté firmada.',
       };
     }
-    if (acta.estado === 'PENDIENTE' && acta.motivoRechazo?.startsWith('No se aceptó el acta en papel')) {
+    if (
+      acta.estado === 'PENDIENTE' &&
+      acta.motivoRechazo?.startsWith('No se aceptó el acta en papel')
+    ) {
       return {
         tono: 'peligro',
         icono: 'lucideCircleX',
@@ -404,7 +514,9 @@ export class ActaDetalle {
         tono: 'peligro',
         icono: 'lucideCircleX',
         titulo: `Rechazada${acta.rechazadoPor ? ' por ' + acta.rechazadoPor : ''}`,
-        texto: acta.motivoRechazo ? `Motivo: ${acta.motivoRechazo}` : 'El beneficiario rechazó el acta.',
+        texto: acta.motivoRechazo
+          ? `Motivo: ${acta.motivoRechazo}`
+          : 'El beneficiario rechazó el acta.',
       };
     }
     if (acta.esBeneficiario) {
@@ -415,7 +527,9 @@ export class ActaDetalle {
         titulo: 'Esta acta espera tu firma',
         texto:
           'Revisa el equipo y tus datos. Al firmar aceptas los términos del acta' +
-          (monto && acta.tipo === 'ENTREGA' ? `, incluida la penalidad de ${monto.valor} por pérdida o daño.` : '.'),
+          (monto && acta.tipo === 'ENTREGA'
+            ? `, incluida la penalidad de ${monto.valor} por pérdida o daño.`
+            : '.'),
       };
     }
 
@@ -441,7 +555,9 @@ export class ActaDetalle {
 
   /** Venta pagada por abono en cuenta (sin cuotas ni autorización de descuento) */
   readonly esAbono = computed(() => this.acta()?.snapshot?.venta?.modalidad === 'ABONO');
-  readonly totalCronograma = computed(() => (this.acta()?.cronograma ?? []).reduce((total, cuota) => total + Number(cuota.monto), 0));
+  readonly totalCronograma = computed(() =>
+    (this.acta()?.cronograma ?? []).reduce((total, cuota) => total + Number(cuota.monto), 0),
+  );
 
   /** Línea de tiempo (ActaTimeline de v1) */
   readonly pasos = computed<Paso[]>(() => {
@@ -449,10 +565,17 @@ export class ActaDetalle {
     if (!acta) {
       return [];
     }
-    const pasos: Paso[] = [{ etiqueta: 'Creada', fecha: acta.creadaEn, quien: acta.creadaPor, estado: 'hecho' }];
+    const pasos: Paso[] = [
+      { etiqueta: 'Creada', fecha: acta.creadaEn, quien: acta.creadaPor, estado: 'hecho' },
+    ];
 
     if (acta.estado === 'PENDIENTE') {
-      pasos.push({ etiqueta: 'Pendiente de firma', fecha: null, texto: 'Esperando al beneficiario', estado: 'actual' });
+      pasos.push({
+        etiqueta: 'Pendiente de firma',
+        fecha: null,
+        texto: 'Esperando al beneficiario',
+        estado: 'actual',
+      });
       pasos.push({ etiqueta: 'Aprobada', fecha: null, estado: 'pendiente' });
     } else if (acta.estado === 'APROBADO') {
       pasos.push({
@@ -464,12 +587,49 @@ export class ActaDetalle {
         estado: 'hecho',
       });
     } else if (acta.estado === 'EN_REVISION') {
-      pasos.push({ etiqueta: 'Subida firmada en papel', fecha: acta.fechaAprobacion, quien: acta.aprobadoPor, estado: 'hecho' });
-      pasos.push({ etiqueta: 'Revisión de TI', fecha: null, texto: 'TI revisa el PDF', estado: 'actual' });
+      pasos.push({
+        etiqueta: 'Subida firmada en papel',
+        fecha: acta.fechaAprobacion,
+        quien: acta.aprobadoPor,
+        estado: 'hecho',
+      });
+      pasos.push({
+        etiqueta: 'Revisión de TI',
+        fecha: null,
+        texto: 'TI revisa el PDF',
+        estado: 'actual',
+      });
+    } else if (acta.estado === 'ANULADO') {
+      pasos.push({
+        etiqueta: 'Aprobada',
+        fecha: acta.fechaAprobacion,
+        quien: acta.aprobadoPor,
+        hash: acta.hash,
+        estado: 'hecho',
+      });
+      pasos.push({
+        etiqueta: 'Anulada',
+        fecha: acta.fechaAnulacion ?? null,
+        quien: acta.anuladoPor,
+        motivo: acta.motivoAnulacion,
+        estado: 'rechazado',
+      });
     } else if (acta.estado === 'SIN_FIRMA') {
-      pasos.push({ etiqueta: 'Cerrada sin firma', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'hecho' });
+      pasos.push({
+        etiqueta: 'Cerrada sin firma',
+        fecha: acta.fechaRechazo,
+        quien: acta.rechazadoPor,
+        motivo: acta.motivoRechazo,
+        estado: 'hecho',
+      });
     } else {
-      pasos.push({ etiqueta: 'Rechazada', fecha: acta.fechaRechazo, quien: acta.rechazadoPor, motivo: acta.motivoRechazo, estado: 'rechazado' });
+      pasos.push({
+        etiqueta: 'Rechazada',
+        fecha: acta.fechaRechazo,
+        quien: acta.rechazadoPor,
+        motivo: acta.motivoRechazo,
+        estado: 'rechazado',
+      });
     }
 
     return pasos;
@@ -530,11 +690,11 @@ export class ActaDetalle {
       }
     }
 
-    if (dialogo === 'regenerar' || dialogo === 'editar') {
-      this.fotosNuevas.set([]);
-      this.fotosQuitadas.set([]);
+    if (dialogo === 'regenerar') {
       const checklist = acta.checklist ?? {};
-      this.checklistEditado.set(Object.fromEntries(clavesDe(checklist).map((clave) => [clave, !!checklist[clave]])));
+      this.checklistEditado.set(
+        Object.fromEntries(clavesDe(checklist).map((clave) => [clave, !!checklist[clave]])),
+      );
       this.observacionesAdmin = acta.observacionesAdmin ?? '';
       this.motivoDevolucion = acta.motivoDevolucion ?? '';
       this.estadoFisico = acta.estadoFisico ?? 'BUENO';
@@ -572,14 +732,22 @@ export class ActaDetalle {
 
   async rechazar(): Promise<void> {
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/rechazar`, { motivo: this.motivo.trim() }));
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/rechazar`, {
+          motivo: this.motivo.trim(),
+        }),
+      );
       avisos.exito('Acta rechazada.');
     });
   }
 
   async aceptarPapel(): Promise<void> {
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, { aceptar: true }));
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, {
+          aceptar: true,
+        }),
+      );
       avisos.exito('Acta en papel aceptada: quedó aprobada.');
     });
   }
@@ -587,9 +755,14 @@ export class ActaDetalle {
   async noAceptarPapel(): Promise<void> {
     await this.enviar(async () => {
       this.acta.set(
-        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, { aceptar: false, motivo: this.motivo.trim() }),
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/revision-papel`, {
+          aceptar: false,
+          motivo: this.motivo.trim(),
+        }),
       );
-      avisos.exito('No se aceptó: el acta vuelve a esperar la firma y la persona recibió el motivo.');
+      avisos.exito(
+        'No se aceptó: el acta vuelve a esperar la firma y la persona recibió el motivo.',
+      );
     });
   }
 
@@ -615,8 +788,13 @@ export class ActaDetalle {
       const acta = await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/${ruta}`, datos);
       this.acta.set(acta);
       this.archivoFirmado.set(null);
-      const queda = acta.estado === 'EN_REVISION' ? 'queda por revisar: TI verá que sea el acta y que esté firmada.' : 'quedó aprobada.';
-      avisos.exito(cambiando ? `PDF cambiado: ${queda}` : `Acta firmada en papel registrada: ${queda}`);
+      const queda =
+        acta.estado === 'EN_REVISION'
+          ? 'queda por revisar: TI verá que sea el acta y que esté firmada.'
+          : 'quedó aprobada.';
+      avisos.exito(
+        cambiando ? `PDF cambiado: ${queda}` : `Acta firmada en papel registrada: ${queda}`,
+      );
     });
   }
 
@@ -629,22 +807,33 @@ export class ActaDetalle {
 
   async cerrarSinFirma(): Promise<void> {
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/cerrar-sin-firma`, { motivo: this.motivo.trim() }));
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/cerrar-sin-firma`, {
+          motivo: this.motivo.trim(),
+        }),
+      );
       avisos.exito('Acta cerrada sin firma: ya no espera la firma de nadie.');
     });
   }
 
   async anularVenta(): Promise<void> {
     await this.enviar(async () => {
-      this.acta.set(await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/anular-venta`, { motivo: this.motivo.trim() }));
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/anular-venta`, {
+          motivo: this.motivo.trim(),
+        }),
+      );
       avisos.exito('Venta anulada. El equipo vuelve a estar disponible.');
     });
   }
 
-  /** Lo corregido en el diálogo de regenerar o editar, como lo espera la API */
+  /** Lo corregido en el diálogo de regenerar, como lo espera la API */
   private correccion(): Record<string, unknown> {
     return this.acta()!.tipo === 'ENTREGA'
-      ? { checklist: this.checklistEditado(), observacionesAdmin: this.observacionesAdmin.trim() }
+      ? {
+          checklist: this.checklistEditado(),
+          observacionesAdmin: this.observacionesAdmin.trim(),
+        }
       : {
           observacionesAdmin: this.observacionesAdmin.trim(),
           motivoDevolucion: this.motivoDevolucion || null,
@@ -664,34 +853,6 @@ export class ActaDetalle {
       const { id } = await this.http.post<{ id: number }>(`${API}/${acta.id}/regenerar`, cuerpo);
       avisos.exito('Se generó una nueva versión del acta.');
       this.router.navigate(['/inventario/actas', id]);
-    });
-  }
-
-  alternarQuitada(evidenciaId: number): void {
-    this.fotosQuitadas.update((ids) => (ids.includes(evidenciaId) ? ids.filter((id) => id !== evidenciaId) : [...ids, evidenciaId]));
-  }
-
-  /** Guarda los datos corregidos, quita las fotos marcadas y sube las nuevas; el acta sigue pendiente de firma */
-  async editar(): Promise<void> {
-    const acta = this.acta()!;
-    const cuerpo = this.correccion();
-
-    await this.enviar(async () => {
-      await this.http.put<DetalleActa>(`${API}/${acta.id}`, cuerpo);
-      for (const id of this.fotosQuitadas()) {
-        await this.http.delete(`${API}/${acta.id}/evidencias/${id}`);
-      }
-      for (const foto of this.fotosNuevas()) {
-        const datos = new FormData();
-        datos.append('archivo', foto.archivo);
-        datos.append('categoria', foto.categoria);
-        datos.append('notas', foto.nota);
-        await this.http.post(`${API}/${acta.id}/evidencias`, datos);
-      }
-      this.acta.set(await this.http.get<DetalleActa>(`${API}/${acta.id}`));
-      this.fotosNuevas.set([]);
-      this.fotosQuitadas.set([]);
-      avisos.exito('Acta actualizada. Sigue pendiente de firma.');
     });
   }
 
@@ -731,12 +892,19 @@ export class ActaDetalle {
     this.acta.set(null);
     this.error.set(null);
     this.dialogo.set(null);
+    this.editorAbierto.set(false);
     try {
       this.acta.set(await this.http.get<DetalleActa>(`${API}/${encodeURIComponent(id)}`));
       this.terminos.set(null);
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
-        this.abrir('editar');
-      } else if (this.abrirSubida() === '1' && (this.puedeSubirFirmada() || this.puedeCambiarPapel())) {
+        this.editorAbierto.set(true);
+      } else if (this.abrirEditor() === '1' && this.puedeRegenerar()) {
+        // Rechazada: se corrige y se reenvía a firmar como nueva versión
+        this.abrir('regenerar');
+      } else if (
+        this.abrirSubida() === '1' &&
+        (this.puedeSubirFirmada() || this.puedeCambiarPapel())
+      ) {
         this.abrir('papel');
       }
     } catch (error) {

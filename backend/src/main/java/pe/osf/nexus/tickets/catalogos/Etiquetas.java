@@ -3,6 +3,7 @@ package pe.osf.nexus.tickets.catalogos;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import pe.osf.nexus.tickets.GrupoTicket;
 
 /**
  * Valores y etiquetas de los enums de la mesa de ayuda en v1 (GrupoTicket, PreguntaCategoria,
@@ -32,8 +33,8 @@ public final class Etiquetas {
     public static final Map<String, String> ESTADOS_SOLICITUD = mapa("requiere_atencion", "Requiere atención",
             "pend_filtro", "Pendiente del primer filtro",
             "pend_jefe", "Pendiente del jefe", "pend_gerencia", "Pendiente de gerencia",
-            "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "completada", "Completada", "rechazada", "Rechazada",
-            "cancelada", "Cancelada");
+            "aprobada", "Aprobada", "en_atencion", "En atención (TI)", "pend_completar", "Pendiente por completar", "completada", "Completada",
+            "rechazada", "Rechazada", "cancelada", "Cancelada");
 
     /** Íconos de lucide que puede tener una categoría (TicketCategoria::ICONOS) */
     public static final List<String> ICONOS = List.of("laptop", "monitor", "printer", "smartphone", "phone", "wifi", "globe", "mail",
@@ -46,14 +47,14 @@ public final class Etiquetas {
         return valores.entrySet().stream().map(e -> new Opcion(e.getKey(), e.getValue())).toList();
     }
 
-    /** "TK" para soporte y "SA" para apps, como GrupoTicket::prefijo() */
+    /** "TIC" para soporte y "APP" para apps (GrupoTicket::prefijo) */
     public static String prefijo(String grupo) {
-        return "apps".equals(grupo) ? "SA" : "TK";
+        return GrupoTicket.de(grupo).prefijo();
     }
 
-    /** Código del ticket: TK-00012 */
+    /** Código del ticket: TIC-00012 */
     public static String codigoTicket(String grupo, int numero) {
-        return "%s-%05d".formatted(prefijo(grupo), numero);
+        return GrupoTicket.de(grupo).codigo(numero);
     }
 
     private static Map<String, String> mapa(String... claveValor) {

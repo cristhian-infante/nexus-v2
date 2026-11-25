@@ -38,7 +38,7 @@ import { VistaRapidaService } from '../compartido/vista-rapida/vista-rapida.serv
 /** Un resultado de GET /api/buscar */
 export interface ResultadoBusqueda {
   tipo: string;
-  /** TK-00012, RQ-00003, OSFCMP0001… (o null) */
+  /** TIC-00012, SOL-00003, ENT-2026-0001… (o null) */
   codigo: string | null;
   titulo: string;
   subtitulo: string | null;
@@ -241,7 +241,7 @@ const ICONOS: Record<string, string> = {
  * Búsqueda global (paleta de comandos): el botón de la barra superior y Ctrl+K / Cmd+K abren una
  * ventana para encontrar un equipo, persona, ticket, solicitud, acta, asignación, mantenimiento,
  * compra o licencia. El servidor solo devuelve lo que el usuario puede ver; un código exacto
- * (OSFLAP0001, TK-00012, MNT-2026-00001…) llega primero y queda seleccionado.
+ * (OSFLAP0001, TIC-00012, MNT-2026-00001…) llega primero y queda seleccionado.
  */
 @Component({
   selector: 'nx-buscador-global',
@@ -319,7 +319,7 @@ const ICONOS: Record<string, string> = {
             <div class="px-3 py-8 text-center text-sm text-muted-foreground">
               <p class="font-medium text-foreground">Busca en todo {{ app }}</p>
               <p class="mt-1">
-                Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TK-, RQ-, código de acta,
+                Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TIC-, APP-, SOL-, código de acta,
                 PRG- o MNT-; n.° de documento.
               </p>
               <p class="mt-2">

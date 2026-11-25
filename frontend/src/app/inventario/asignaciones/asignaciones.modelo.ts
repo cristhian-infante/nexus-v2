@@ -74,6 +74,7 @@ export const ESTADOS_ACTA: Record<string, { nombre: string; clase: string }> = {
   RECHAZADO: { nombre: 'Rechazada', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
   EN_REVISION: { nombre: 'En papel · por revisar', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
   SIN_FIRMA: { nombre: 'Cerrada sin firma', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+  ANULADO: { nombre: 'Anulada', clase: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
 };
 
 /** Para enviar "datos" como parte JSON de un multipart */

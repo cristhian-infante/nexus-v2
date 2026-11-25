@@ -62,7 +62,7 @@ class ChatTeamsTest {
         servidor.expect(requestTo(FLUJO)).andExpect(header("Authorization", "Bearer token-clasico")).andRespond(withStatus(HttpStatus.ACCEPTED));
 
         var chat = new ChatTeams(FLUJO, "recurso-nuevo/.default, recurso-clasico/.default", proveedor, constructor.build());
-        chat.enviar("ana@osf.pe", "Recibimos tu ticket", "Registramos tu ticket TK-00001.", "Ver ticket", "https://nexus.osf.pe/soporte/tickets/1");
+        chat.enviar("ana@osf.pe", "Recibimos tu ticket", "Registramos tu ticket TIC-00001.", "Ver ticket", "https://nexus.osf.pe/soporte/tickets/1");
         chat.enviar("ana@osf.pe", "Nueva respuesta", "Jorge respondió.", "Ver ticket", "https://nexus.osf.pe/soporte/tickets/1");
 
         servidor.verify();

@@ -528,9 +528,9 @@ export function revisarArchivos(archivos: File[], limites: LimitesAdjuntos): str
   return null;
 }
 
-/** "TK-00012", "SA-3" o "12": la búsqueda es por número (el servidor la interpreta igual). */
+/** "TIC-00012", "APP-3" (o los antiguos TK-/SA-) o "12": la búsqueda es por número (el servidor la interpreta igual). */
 export function esBusquedaPorNumero(texto: string): boolean {
-  return /^(?:(tk|sa)-?)?0*(\d+)$/i.test(texto.trim());
+  return /^(?:(tic|app|tk|sa)-?)?0*(\d+)$/i.test(texto.trim());
 }
 
 /** Para enviar "datos" como parte JSON de un multipart */

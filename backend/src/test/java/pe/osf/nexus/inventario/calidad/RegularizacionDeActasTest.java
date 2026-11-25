@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.Year;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -23,6 +24,9 @@ class RegularizacionDeActasTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/calidad-datos/sin-acta";
     private static final byte[] PDF = "%PDF-1.4\n% acta firmada en papel\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+
+    /** Código que genera el sistema para la primera acta de entrega del año */
+    private static final String ENTREGA_1 = "ENT-" + Year.now() + "-0001";
 
     String ti;
     long laptop;
@@ -91,7 +95,7 @@ class RegularizacionDeActasTest extends PruebaIntegracion {
     void generaElActaParaFirmarActualizandoLaAsignacionYNoLaDuplica() throws Exception {
         generar(asignacionLaptop, "{\"tipoAsignacion\":\"PRESTAMO_TEMPORAL\",\"precioReposicion\":850.50,\"monedaReposicion\":\"USD\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.codigo").value("OSFCMP0001"));
+                .andExpect(jsonPath("$.codigo").value(ENTREGA_1));
 
         var asignacion = bd.queryForMap("SELECT tipo_asignacion, motivo_asignacion, precio_reposicion, moneda_reposicion FROM asignaciones WHERE id = ?",
                 asignacionLaptop);
@@ -145,7 +149,7 @@ class RegularizacionDeActasTest extends PruebaIntegracion {
         assertThat(fila.get("aprobado_por")).isNotNull();
         assertThat(fila.get("hash_documento")).isEqualTo("%064x".formatted(new java.math.BigInteger(1,
                 java.security.MessageDigest.getInstance("SHA-256").digest(PDF))));
-        assertThat((String) fila.get("url_pdf")).startsWith("actas/OSFCMP0001_").endsWith(".pdf");
+        assertThat((String) fila.get("url_pdf")).startsWith("actas/" + ENTREGA_1 + "_").endsWith(".pdf");
         assertThat((String) fila.get("observaciones_admin")).startsWith("Acta firmada en papel; PDF escaneado subido por Usuario de prueba 1");
         assertThat(fila.get("precio")).isEqualTo("1200.00");
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM firmas WHERE acta_id = ?", Integer.class, acta)).isZero();

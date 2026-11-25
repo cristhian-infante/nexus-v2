@@ -40,8 +40,11 @@ public class ActaConsultas {
                            LocalDateTime creadaEn, LocalDateTime aprobadaEn, String aprobadaPor, String rechazadaPor) {
     }
 
-    /** @param porRevisar firmadas en papel por la persona, esperando que TI revise el PDF */
-    public record Conteos(long pendientes, long aprobadas, long rechazadas, long total, long porRevisar) {
+    /**
+     * @param porRevisar firmadas en papel por la persona, esperando que TI revise el PDF
+     * @param anuladas   firmadas y luego anuladas por TI
+     */
+    public record Conteos(long pendientes, long aprobadas, long rechazadas, long total, long porRevisar, long anuladas) {
     }
 
     public record Firma(long id, String tipo, String firmante, LocalDateTime firmadoEn) {
@@ -60,7 +63,8 @@ public class ActaConsultas {
                           String monedaReparacion, BigDecimal precioVenta, String monedaVenta, Object cronograma, String precioEnLetras,
                           String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
                           List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
-                          boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo, boolean beneficiarioActivo) {
+                          boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo, boolean beneficiarioActivo,
+                          String motivoAnulacion, LocalDateTime fechaAnulacion, String anuladoPor) {
     }
 
     private static final String COLUMNAS_FILA = """
@@ -104,7 +108,7 @@ public class ActaConsultas {
 
     public Conteos conteosMias(Lector lector) {
         if (lector.personaId() == null) {
-            return new Conteos(0, 0, 0, 0, 0);
+            return new Conteos(0, 0, 0, 0, 0, 0);
         }
 
         return conteos(" AND a.persona_id = :persona", new MapSqlParameterSource("persona", lector.personaId()));
@@ -149,6 +153,7 @@ public class ActaConsultas {
                        COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'APROBADO') AS aprobadas,
                        COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'RECHAZADO') AS rechazadas,
                        COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'EN_REVISION') AS por_revisar,
+                       COUNT(*) FILTER (WHERE ac.estado_aprobacion = 'ANULADO') AS anuladas,
                        COUNT(*) AS total
                   FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
                  WHERE ac.deleted_at IS NULL
@@ -156,7 +161,7 @@ public class ActaConsultas {
 
         return new Conteos(((Number) fila.get("pendientes")).longValue(), ((Number) fila.get("aprobadas")).longValue(),
                 ((Number) fila.get("rechazadas")).longValue(), ((Number) fila.get("total")).longValue(),
-                ((Number) fila.get("por_revisar")).longValue());
+                ((Number) fila.get("por_revisar")).longValue(), ((Number) fila.get("anuladas")).longValue());
     }
 
     /** La ficha completa; 403 si el lector no puede verla. */
@@ -167,7 +172,7 @@ public class ActaConsultas {
                        ac.accesorios_devueltos::text AS accesorios, ac.cronograma_venta::text AS cronograma,
                        a.persona_id, a.entregado_por AS entregado_por_id, a.recibido_por AS recibido_por_id,
                        ua.name AS aprobado_por_nombre, ur.name AS rechazado_por_nombre, uc.name AS creado_por_nombre,
-                       ue.name AS entregado_por_nombre, urc.name AS recibido_por_nombre,
+                       ue.name AS entregado_por_nombre, urc.name AS recibido_por_nombre, uan.name AS anulado_por_nombre,
                        ant.codigo_documento AS anterior_codigo, ant.version AS anterior_version
                   FROM actas ac
                   JOIN asignaciones a ON a.id = ac.asignacion_id
@@ -176,6 +181,7 @@ public class ActaConsultas {
                   LEFT JOIN users uc ON uc.id = ac.creado_por
                   LEFT JOIN users ue ON ue.id = a.entregado_por
                   LEFT JOIN users urc ON urc.id = a.recibido_por
+                  LEFT JOIN users uan ON uan.id = ac.anulado_por
                   LEFT JOIN actas ant ON ant.id = ac.acta_anterior_id
                  WHERE ac.id = :id AND ac.deleted_at IS NULL
                 """, parametros);
@@ -231,7 +237,8 @@ public class ActaConsultas {
                 // Si la persona ya no está en la empresa, nadie va a firmar: la pantalla lo avisa antes de reabrir
                 a.get("persona_id") != null && Boolean.TRUE.equals(bd.getJdbcTemplate().queryForObject(
                         "SELECT estado FROM personas WHERE id = ? AND deleted_at IS NULL UNION ALL SELECT false LIMIT 1", Boolean.class,
-                        numero(a.get("persona_id")))));
+                        numero(a.get("persona_id")))),
+                (String) a.get("motivo_anulacion"), fecha(a.get("fecha_anulacion")), (String) a.get("anulado_por_nombre"));
     }
 
     /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */

@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.solicitudes.OpcionesConfigurables;
+import pe.osf.nexus.solicitudes.OpcionesSolicitud;
 import pe.osf.nexus.tickets.catalogos.Etiquetas;
 import pe.osf.nexus.tickets.reportes.ReporteSoporte.Kpis;
 import pe.osf.nexus.tickets.reportes.ReporteSoporte.Reporte;
@@ -165,7 +166,7 @@ public class ExcelReporteSoporte {
             }
             String estado = r.getString("estado");
 
-            return fila("RQ-%05d".formatted(r.getInt("numero")), r.getString("persona_nombre"), r.getString("area"),
+            return fila(OpcionesSolicitud.codigo(r.getInt("numero")), r.getString("persona_nombre"), r.getString("area"),
                     Etiquetas.ESTADOS_SOLICITUD.getOrDefault(estado, estado), r.getString("solicitante"),
                     partes.isEmpty() ? "Sin detalle" : String.join("; ", partes), texto(ReporteSoporte.fecha(r, "created_at")),
                     texto(ReporteSoporte.fecha(r, "aprobada_gerente_at")), texto(ReporteSoporte.fecha(r, "completada_at")), r.getString("tecnico"));

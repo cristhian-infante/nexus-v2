@@ -24,7 +24,9 @@ import pe.osf.nexus.notificaciones.Notificaciones.Correo;
  * | rechazada         | quien la pidió                                           |
  * | en atención       | quien la pidió; y el técnico si se la asignó otro        |
  * | reasignada        | el técnico que la tenía (ya no está a su cargo)          |
- * | completada        | quien la pidió                                           |
+ * | entrega parcial   | quien la pidió: lo que se entregó y lo que falta         |
+ * | completada        | quien la pidió (solo lo que se entregó al final)         |
+ * | por llegar vence  | quien marcó el equipo como por llegar                    |
  * | cancelada         | nadie                                                    |
  * | sin respuesta     | el aprobador de turno, cada día de oficina (hasta 3);    |
  * |                   | con el último, también TI                                |
@@ -52,6 +54,8 @@ public class SolicitudAvisos {
             Map.entry("asignada", new Tipo("Te asignaron una solicitud", "user-check", true)),
             Map.entry("reasignada", new Tipo("Ya no tienes esta solicitud", "user-minus", true)),
             Map.entry("completada", new Tipo("Tu solicitud fue completada", "party-popper", true)),
+            Map.entry("entrega_parcial", new Tipo("Ya tienes parte de tu solicitud", "package-check", true)),
+            Map.entry("llegada_vencida", new Tipo("Equipo por llegar sin entregar", "alarm-clock", true)),
             Map.entry("recordatorio_aprobacion", new Tipo("Tienes una solicitud por aprobar", "alarm-clock", true)),
             Map.entry("sin_aprobar", new Tipo("Solicitud sin aprobar", "triangle-alert", true)));
 
@@ -127,8 +131,24 @@ public class SolicitudAvisos {
         avisar(List.of(anteriorId), s, "reasignada", actor.nombre(), actor.id(), tecnicoNuevo);
     }
 
-    public void completada(Contexto s, Actor actor) {
-        avisar(listaDe(s.solicitanteId()), s, "completada", actor.nombre(), actor.id());
+    /** @param entregado lo que se entregó al completarla (lo de antes ya se avisó en sus entregas); vacío = nada nuevo */
+    public void completada(Contexto s, Actor actor, String entregado) {
+        String mensaje = entregado == null || entregado.isBlank() ? mensaje("completada", s, actor.nombre())
+                : "TI completó tu solicitud " + s.codigo() + ". Ya está listo: " + entregado + ".";
+        enviar(listaDe(s.solicitanteId()), s, "completada", mensaje, actor.id(), false);
+    }
+
+    /** Se entregó una parte: lo que ya tiene y lo que falta (con la fecha estimada de lo que está por llegar). */
+    public void entregaParcial(Contexto s, Actor actor, String entregado, String falta) {
+        enviar(listaDe(s.solicitanteId()), s, "entrega_parcial",
+                "Avanzamos con tu solicitud " + s.codigo() + " para " + s.persona() + ". Ya está listo: " + entregado + ". Falta: " + falta + ".",
+                actor.id(), false);
+    }
+
+    /** Llegó la fecha estimada de un equipo por llegar y aún no se entrega: a quien lo marcó. */
+    public void llegadaVencida(Contexto s, String equipo, String fecha, long usuarioId) {
+        enviar(List.of(usuarioId), s, "llegada_vencida", "En la solicitud " + s.codigo() + " para " + s.persona() + ", " + equipo
+                + " debía llegar el " + fecha + " y aún no se entrega. Entrégalo o cambia la fecha estimada.", null, false);
     }
 
     /**
@@ -158,10 +178,14 @@ public class SolicitudAvisos {
 
     /** @param acuse a quien acaba de pedirla: campana y correo, sin aviso en pantalla (ver Notificaciones.enviarAcuse) */
     private void avisar(Collection<Long> destinatarios, Contexto s, String tipo, String quien, Long excluir, String tecnicoNuevo, boolean acuse) {
-        Tipo datosTipo = TIPOS.get(tipo);
         String mensaje = "reasignada".equals(tipo)
                 ? (quien == null ? "TI" : quien) + " pasó la solicitud " + s.codigo() + " a " + tecnicoNuevo + ". Ya no está a tu cargo."
                 : mensaje(tipo, s, quien == null ? "TI" : quien);
+        enviar(destinatarios, s, tipo, mensaje, excluir, acuse);
+    }
+
+    private void enviar(Collection<Long> destinatarios, Contexto s, String tipo, String mensaje, Long excluir, boolean acuse) {
+        Tipo datosTipo = TIPOS.get(tipo);
         String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id() + (PIDEN_APROBAR.contains(tipo) ? "?accion=aprobar" : ""));
 
         var datos = new LinkedHashMap<String, Object>();
