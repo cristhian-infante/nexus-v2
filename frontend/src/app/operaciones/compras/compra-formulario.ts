@@ -8,13 +8,14 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { navegacion } from '../../nucleo/conservar-listados';
+import { SesionService } from '../../nucleo/sesion.service';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_COMPRAS, simboloMoneda } from './compras';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { VisorDocumento, nombreDeDocumento } from '../../compartido/visor-documento';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX } from '@ng-icons/lucide';
+import { lucideCopyPlus, lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX } from '@ng-icons/lucide';
 
 /** Los PDF subidos a ORVEX se enlazan así (los demás documentos son enlaces de otros sitios) */
 const RUTA_PDF_SUBIDO = '/api/operaciones/compras/archivos/';
@@ -43,6 +44,36 @@ interface EquipoComprable {
   numeroSerie: string | null;
   empresaId: number | null;
   modeloId: number | null;
+}
+
+/**
+ * Lo escrito en la compra mientras se crean sus equipos con "Crear varios" (se guarda en la pestaña y se recupera
+ * al volver). Va por compra: "nueva" o su id.
+ */
+export function claveCompraEnCurso(id: string | null | undefined): string {
+  return `nexus.compra-en-curso.${id || 'nueva'}`;
+}
+
+/** Las etiquetas que vienen en ?agregar=ETQ1,ETQ2 (sin vacías ni repetidas) */
+export function etiquetasParaAgregar(agregar: string | null | undefined): string[] {
+  return [...new Set((agregar ?? '').split(',').map((etiqueta) => etiqueta.trim()).filter((etiqueta) => etiqueta))];
+}
+
+interface CompraEnCurso {
+  numeroDocumento: string;
+  fechaCompra: string;
+  proveedor: string;
+  proveedorContacto: string;
+  proveedorTelefono: string;
+  tipoCompra: string;
+  moneda: string;
+  subtotal: number | null;
+  modoIgv: 'porcentaje' | 'monto';
+  porcentajeIgv: number | null;
+  igvMonto: number | null;
+  condicionesGarantia: string;
+  documentos: string[];
+  items: ItemCompra[];
 }
 
 /** IGV del Perú (porcentaje por defecto de una compra nueva) */
@@ -92,16 +123,21 @@ export function campoDePrecio(tipo: string, moneda: string): CampoPrecio {
     HlmTableImports,
     HlmTextareaImports,
   ],
-  providers: [provideIcons({ lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX })],
+  providers: [provideIcons({ lucideCopyPlus, lucideEye, lucideFileText, lucideLink, lucideUpload, lucideX })],
   templateUrl: './compra-formulario.html',
 })
 export class CompraFormulario implements OnInit {
   /** Con id es edición (/operaciones/compras/:id/editar) */
   readonly id = input<string>();
+  /** De vuelta de "Crear varios": las etiquetas de los equipos creados (?agregar=ETQ1,ETQ2); vacío si se canceló */
+  readonly creadosEnLote = input<string | undefined>(undefined, { alias: 'agregar' });
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly sesion = inject(SesionService);
+  /** "Crear equipos nuevos" lleva a "Crear varios" (necesita permiso para crear equipos) */
+  readonly puedeCrearEquipos = computed(() => this.sesion.puede('inventario.equipos.crear'));
   protected readonly simbolo = simboloMoneda;
   protected readonly tipos = [
     { valor: 'COMPRA', nombre: 'Compra' },
@@ -225,8 +261,86 @@ export class CompraFormulario implements OnInit {
       if (this.id()) {
         await this.cargar();
       }
+      if (this.creadosEnLote() !== undefined) {
+        this.recuperarCompraEnCurso();
+        await this.agregarCreados(etiquetasParaAgregar(this.creadosEnLote()));
+        // Sin el parámetro: al recargar no se vuelve a intentar
+        this.router.navigate([], { queryParams: { agregar: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      }
     } catch (error) {
       avisos.error(error);
+    }
+  }
+
+  /** Guarda lo escrito y va a "Crear varios"; al terminar, vuelve aquí con los equipos creados ya agregados */
+  crearEquiposNuevos(): void {
+    const enCurso: CompraEnCurso = {
+      numeroDocumento: this.numeroDocumento,
+      fechaCompra: this.fechaCompra,
+      proveedor: this.proveedor,
+      proveedorContacto: this.proveedorContacto,
+      proveedorTelefono: this.proveedorTelefono,
+      tipoCompra: this.tipoCompra(),
+      moneda: this.moneda(),
+      subtotal: this.subtotal(),
+      modoIgv: this.modoIgv(),
+      porcentajeIgv: this.porcentajeIgv(),
+      igvMonto: this.igvMonto(),
+      condicionesGarantia: this.condicionesGarantia,
+      documentos: this.documentos(),
+      items: this.items(),
+    };
+    try {
+      sessionStorage.setItem(claveCompraEnCurso(this.id()), JSON.stringify(enCurso));
+    } catch {
+      // Sin almacenamiento: al volver solo se agregan los equipos
+    }
+    this.router.navigate(['/inventario/equipos/lote'], { queryParams: { compra: this.id() || 'nueva' } });
+  }
+
+  /** Lo que se había escrito antes de ir a "Crear varios" (una sola vez: luego se borra) */
+  private recuperarCompraEnCurso(): void {
+    const clave = claveCompraEnCurso(this.id());
+    let enCurso: CompraEnCurso | null = null;
+    try {
+      enCurso = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as CompraEnCurso | null;
+      sessionStorage.removeItem(clave);
+    } catch {
+      return;
+    }
+    if (!enCurso) {
+      return;
+    }
+    this.numeroDocumento = enCurso.numeroDocumento;
+    this.fechaCompra = enCurso.fechaCompra;
+    this.proveedor = enCurso.proveedor;
+    this.proveedorContacto = enCurso.proveedorContacto;
+    this.proveedorTelefono = enCurso.proveedorTelefono;
+    this.tipoCompra.set(enCurso.tipoCompra);
+    this.moneda.set(enCurso.moneda);
+    this.subtotal.set(enCurso.subtotal);
+    this.modoIgv.set(enCurso.modoIgv);
+    this.porcentajeIgv.set(enCurso.porcentajeIgv);
+    this.igvMonto.set(enCurso.igvMonto);
+    this.condicionesGarantia = enCurso.condicionesGarantia;
+    this.documentos.set(enCurso.documentos.length ? enCurso.documentos : ['']);
+    this.items.set(enCurso.items);
+  }
+
+  /** Agrega los equipos recién creados (los que ya estaban en la lista no se repiten) */
+  private async agregarCreados(etiquetas: string[]): Promise<void> {
+    if (etiquetas.length === 0) {
+      return;
+    }
+    const encontrados = await this.http.get<EquipoComprable[]>(`${API_COMPRAS}/equipos`, { etiquetas: etiquetas.join(','), compraId: this.id() ?? null });
+    const yaEstan = new Set(this.items().map((item) => item.equipoId));
+    const nuevos = encontrados.filter((equipo) => !yaEstan.has(equipo.id));
+    nuevos.forEach((equipo) => this.agregar(equipo));
+    if (nuevos.length > 0) {
+      avisos.exito(`Se ${nuevos.length === 1 ? 'agregó 1 equipo' : 'agregaron ' + nuevos.length + ' equipos'} a la compra: completa sus precios.`);
+    }
+    if (encontrados.length < etiquetas.length) {
+      avisos.error('Algunos equipos no se agregaron porque ya están en otra compra.');
     }
   }
 

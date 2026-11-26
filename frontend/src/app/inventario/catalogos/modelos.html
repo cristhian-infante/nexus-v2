@@ -112,13 +112,14 @@
 </div>
 
 <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-2xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]">
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
         <h3 hlmDialogTitle>{{ titulo() }}</h3>
       </hlm-dialog-header>
 
-      <div class="grid gap-4 md:grid-cols-2">
+      <!-- A lo ancho, en tres columnas: la ficha y la foto a la vista, sin bajar -->
+      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div class="space-y-1.5">
           <label hlmLabel for="fabricante">Fabricante</label>
           <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">

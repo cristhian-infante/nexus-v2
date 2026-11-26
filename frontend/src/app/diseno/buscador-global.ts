@@ -91,8 +91,9 @@ export function moverSeleccion(actual: number, paso: number, total: number): num
 export function esAtajoDeBusqueda(
   evento: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>,
 ): boolean {
+  // El autocompletado del navegador y algunos lectores de códigos disparan keydown sin "key"
   return (
-    evento.key.toLowerCase() === 'k' &&
+    evento.key?.toLowerCase() === 'k' &&
     (evento.ctrlKey || evento.metaKey) &&
     !evento.altKey &&
     !evento.shiftKey
@@ -319,8 +320,8 @@ const ICONOS: Record<string, string> = {
             <div class="px-3 py-8 text-center text-sm text-muted-foreground">
               <p class="font-medium text-foreground">Busca en todo {{ app }}</p>
               <p class="mt-1">
-                Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TIC-, APP-, SOL-, código de acta,
-                PRG- o MNT-; n.° de documento.
+                Etiqueta, serie, nombre de PC o MAC; nombre, DNI o correo; TIC-, APP-, SOL-, código
+                de acta, PRG- o MNT-; n.° de documento.
               </p>
               <p class="mt-2">
                 También acciones: escribe «asignar», «nuevo ticket» o «duplicadas».

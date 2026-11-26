@@ -19,7 +19,7 @@ import { VisorDocumento } from '../compartido/visor-documento';
   imports: [VisorDocumento, DatePipe, HlmBadgeImports, HlmButtonImports, HlmDialogImports, HlmInputImports],
   template: `
     <hlm-dialog [state]="licencia() ? 'open' : 'closed'" (closed)="cerrado.emit()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         @if (licencia(); as l) {
           <hlm-dialog-header>
             <h3 hlmDialogTitle>{{ l.software }}</h3>
@@ -30,6 +30,9 @@ import { VisorDocumento } from '../compartido/visor-documento';
             </p>
           </hlm-dialog-header>
 
+          <!-- A lo ancho: a la izquierda los puestos y los datos, a la derecha los equipos que la usan (todo a la vista, sin bajar) -->
+          <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+          <div class="space-y-4">
           <!-- Ocupación de puestos: barra con la cifra al lado (nunca solo color) -->
           <div class="rounded-xl bg-muted/50 p-4">
             <div class="mb-2 flex items-baseline justify-between gap-2 text-sm">
@@ -69,6 +72,7 @@ import { VisorDocumento } from '../compartido/visor-documento';
               <div class="col-span-full"><dt class="text-xs text-muted-foreground">Observaciones</dt><dd class="whitespace-pre-line">{{ l.observaciones }}</dd></div>
             }
           </dl>
+          </div>
 
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
@@ -136,6 +140,7 @@ import { VisorDocumento } from '../compartido/visor-documento';
                 <p class="p-3 text-center text-xs text-muted-foreground">{{ equipos() === null ? 'Cargando...' : 'Ningún equipo usa esta licencia.' }}</p>
               }
             </div>
+          </div>
           </div>
 
           <hlm-dialog-footer>

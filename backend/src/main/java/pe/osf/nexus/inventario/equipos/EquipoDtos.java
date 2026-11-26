@@ -26,6 +26,38 @@ public final class EquipoDtos {
     public record CambioDeEstado(String estado, String motivo) {
     }
 
+    /**
+     * "Crear varios": lo común a todos los equipos del lote (se elige una vez) y lo propio de cada uno. Los
+     * datos de red y de uso (IP, nombre de PC, VPN, accesos remotos) se llenan después, equipo por equipo.
+     */
+    public record Lote(Long tipoActivoId, Long fabricanteId, Long modeloId, Long empresaId, Long sedeId, String color, String dominio,
+                       Boolean osLicenciado, String notasCondicion, Long sistemaOperativoId, List<Long> aplicaciones,
+                       List<EquipoDelLote> equipos) {
+
+        /** Los datos de un equipo del lote, como si se creara solo */
+        Datos datosDe(EquipoDelLote equipo) {
+            return new Datos(tipoActivoId, fabricanteId, modeloId, empresaId, sedeId, equipo.numeroSerie(), color, null, equipo.macWifi(),
+                    equipo.macEthernet(), null, null, dominio, osLicenciado, null, null, notasCondicion, sistemaOperativoId, aplicaciones,
+                    null, equipo.imei2());
+        }
+    }
+
+    /** Lo propio de cada equipo del lote: su serie (el IMEI en un celular), sus MAC y el segundo IMEI */
+    public record EquipoDelLote(String numeroSerie, String macWifi, String macEthernet, String imei2) {
+    }
+
+    /** Las etiquetas de los equipos creados, en el orden de las filas del lote */
+    public record LoteCreado(List<String> etiquetas) {
+    }
+
+    /** Series (o IMEI) a comprobar antes de crear un lote */
+    public record Series(List<String> series) {
+    }
+
+    /** De las series pedidas, las que ya tiene algún equipo (también en la papelera), tal como se pidieron */
+    public record SeriesRegistradas(List<String> registradas) {
+    }
+
     public record Referencia(Long id, String nombre) {
     }
 

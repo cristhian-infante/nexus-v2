@@ -3,7 +3,25 @@ import { Component, OnInit, computed, effect, inject, input, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideBox, lucideCamera, lucideInfo, lucideNetwork, lucideSave, lucideScreenShare, lucideTag, lucideTriangleAlert, lucideWrench } from '@ng-icons/lucide';
+import {
+  lucideArrowLeft,
+  lucideBox,
+  lucideCamera,
+  lucideCircleCheck,
+  lucideCopyPlus,
+  lucideEye,
+  lucideFilePlus,
+  lucideInfo,
+  lucideLayers,
+  lucideList,
+  lucideNetwork,
+  lucideSave,
+  lucideScreenShare,
+  lucideTag,
+  lucideTriangleAlert,
+  lucideWrench,
+} from '@ng-icons/lucide';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -24,8 +42,39 @@ const API = '/api/inventario/equipos';
  */
 @Component({
   selector: 'nx-equipo-formulario',
-  imports: [SelectorBuscable, FormsModule, RouterLink, KeyValuePipe, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
-  providers: [provideIcons({ lucideArrowLeft, lucideBox, lucideCamera, lucideInfo, lucideNetwork, lucideSave, lucideScreenShare, lucideTag, lucideTriangleAlert, lucideWrench })],
+  imports: [
+    SelectorBuscable,
+    FormsModule,
+    RouterLink,
+    KeyValuePipe,
+    NgIcon,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+    FotosConCategoria,
+  ],
+  providers: [
+    provideIcons({
+      lucideArrowLeft,
+      lucideBox,
+      lucideCamera,
+      lucideCircleCheck,
+      lucideCopyPlus,
+      lucideEye,
+      lucideFilePlus,
+      lucideInfo,
+      lucideLayers,
+      lucideList,
+      lucideNetwork,
+      lucideSave,
+      lucideScreenShare,
+      lucideTag,
+      lucideTriangleAlert,
+      lucideWrench,
+    }),
+  ],
   templateUrl: './equipo-formulario.html',
 })
 export class EquipoFormulario implements OnInit {
@@ -41,6 +90,10 @@ export class EquipoFormulario implements OnInit {
   readonly siguienteEtiqueta = signal<SiguienteEtiqueta | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
+  /** El equipo que se acaba de crear: abre la ventana de "¿y ahora?" (crear otro igual, desde cero, verlo…) */
+  readonly creado = signal<string | null>(null);
+  /** Cuántos se crearon seguidos desde que se entró (para el mensaje de la ventana) */
+  readonly creadosSeguidos = signal(0);
 
   // Campos
   readonly empresaId = signal<number | null>(null);
@@ -99,17 +152,77 @@ export class EquipoFormulario implements OnInit {
       const empresaId = this.empresaId();
       const tipoActivoId = this.tipoActivoId();
 
-      if (!this.editando() && empresaId && tipoActivoId) {
-        untracked(() =>
-          this.http
-            .get<SiguienteEtiqueta>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId })
-            .then((s) => this.siguienteEtiqueta.set(s))
-            .catch(() => this.siguienteEtiqueta.set(null)),
-        );
-      } else {
-        untracked(() => this.siguienteEtiqueta.set(null));
-      }
+      untracked(() => this.cargarSiguienteEtiqueta(empresaId, tipoActivoId));
     });
+  }
+
+  /** La etiqueta que tendrá el equipo (al crear, con empresa y tipo elegidos) */
+  private cargarSiguienteEtiqueta(empresaId: number | null, tipoActivoId: number | null): void {
+    if (!this.editando() && empresaId && tipoActivoId) {
+      this.http
+        .get<SiguienteEtiqueta>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId })
+        .then((s) => this.siguienteEtiqueta.set(s))
+        .catch(() => this.siguienteEtiqueta.set(null));
+    } else {
+      this.siguienteEtiqueta.set(null);
+    }
+  }
+
+  // ── Después de crear
+
+  /**
+   * Otro del mismo modelo: queda todo lo común (empresa, sede, modelo, color, sistema, aplicaciones, dominio) y se
+   * vacía lo que es de cada equipo (serie, IMEI, MAC, IP, nombre del PC, accesos remotos, notas y fotos).
+   */
+  crearOtroIgual(): void {
+    this.numeroSerie.set('');
+    this.imei2.set('');
+    this.ip.set('');
+    this.macWifi.set('');
+    this.macEthernet.set('');
+    this.nombrePc.set('');
+    this.nombreUsuarioPc.set('');
+    this.notasCondicion.set('');
+    this.accesos.set({});
+    this.fotos.set([]);
+    this.prepararOtro();
+  }
+
+  /** Otro distinto: el formulario vacío */
+  crearDesdeCero(): void {
+    this.empresaId.set(null);
+    this.sedeId.set(null);
+    this.fabricanteId.set(null);
+    this.tipoActivoId.set(null);
+    this.modeloId.set(null);
+    this.color.set('');
+    this.dominio.set('');
+    this.sistemaOperativoId.set(null);
+    this.osLicenciado.set(false);
+    this.aplicaciones.set(new Set());
+    this.vpn.set('');
+    this.ultimoMantenimiento.set('');
+    this.crearOtroIgual();
+  }
+
+  private prepararOtro(): void {
+    this.errores.set({});
+    this.creado.set(null);
+    // La etiqueta siguiente cambió (la anterior ya se usó), aunque la empresa y el tipo sean los mismos
+    this.cargarSiguienteEtiqueta(this.empresaId(), this.tipoActivoId());
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => document.getElementById('serie')?.focus(), 250);
+  }
+
+  verCreado(): void {
+    const etiqueta = this.creado();
+    this.creado.set(null);
+    this.router.navigate(['/inventario/equipos', etiqueta]);
+  }
+
+  irALaLista(): void {
+    this.creado.set(null);
+    this.router.navigate(['/inventario/equipos']);
   }
 
   async ngOnInit(): Promise<void> {
@@ -266,10 +379,14 @@ export class EquipoFormulario implements OnInit {
         : await this.http.post<DetalleEquipo>(API, datos);
 
       avisos.exito(this.editando() ? 'Equipo actualizado exitosamente.' : `Equipo ${guardado.etiqueta} creado exitosamente.`);
-      if (!this.editando()) {
+      if (this.editando()) {
+        this.router.navigate(['/inventario/equipos', guardado.etiqueta]);
+      } else {
         await this.subirFotos(guardado.etiqueta);
+        // ¿Y ahora? Otro igual, otro desde cero, verlo o volver a la lista
+        this.creadosSeguidos.update((n) => n + 1);
+        this.creado.set(guardado.etiqueta);
       }
-      this.router.navigate(['/inventario/equipos', guardado.etiqueta]);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.estado === 422) {

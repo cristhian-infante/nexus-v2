@@ -714,6 +714,16 @@ export class ActaDetalle {
     this.checklistEditado.update((checklist) => ({ ...checklist, [clave]: !checklist[clave] }));
   }
 
+  /** Cuántos ítems del checklist editado están marcados, y si ya están todos */
+  readonly marcadosChecklist = computed(() => this.clavesChecklist().filter((clave) => this.checklistEditado()[clave]).length);
+  readonly todoMarcadoChecklist = computed(() => this.clavesChecklist().length > 0 && this.marcadosChecklist() === this.clavesChecklist().length);
+
+  /** Marca (o desmarca) de una vez todo lo que admite el equipo */
+  marcarTodoChecklist(): void {
+    const valor = !this.todoMarcadoChecklist();
+    this.checklistEditado.set(Object.fromEntries(this.clavesChecklist().map((clave) => [clave, valor])));
+  }
+
   async aprobar(): Promise<void> {
     if (!this.firma()) {
       return;

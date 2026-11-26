@@ -132,7 +132,19 @@
 </div>
 
 <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+  <!-- La aplicación trae su ficha: el diálogo va a lo ancho y en dos columnas. El sistema operativo tiene pocos campos y queda angosto -->
+  @if (esAplicacion) {
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
+      <ng-container *ngTemplateOutlet="formularioSoftware" />
+    </hlm-dialog-content>
+  } @else {
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <ng-container *ngTemplateOutlet="formularioSoftware" />
+    </hlm-dialog-content>
+  }
+</hlm-dialog>
+
+<ng-template #formularioSoftware>
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
         <h3 hlmDialogTitle>{{ titulo() }}</h3>
@@ -141,6 +153,8 @@
         }
       </hlm-dialog-header>
 
+      <div class="grid gap-4" [class.lg:grid-cols-2]="esAplicacion" [class.lg:items-start]="esAplicacion">
+      <div class="space-y-4">
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label hlmLabel for="nombre">Nombre</label>
@@ -232,7 +246,10 @@
             }
           </div>
         </div>
+      }
+      </div>
 
+      @if (esAplicacion) {
         <fieldset class="space-y-3 rounded-md border p-3">
           <legend class="px-1 text-sm font-semibold">Ficha de la aplicación</legend>
           <div class="grid gap-3 sm:grid-cols-3">
@@ -299,11 +316,11 @@
           </div>
         </fieldset>
       }
+      </div>
 
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
         <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
       </hlm-dialog-footer>
     </form>
-  </hlm-dialog-content>
-</hlm-dialog>
+</ng-template>

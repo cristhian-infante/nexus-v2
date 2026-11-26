@@ -23,7 +23,7 @@ import { nombreApp } from '../../nucleo/marca';
   imports: [DatePipe, FormsModule, RouterLink, BuscarPersona, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         <form class="space-y-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
             @if (informe(); as i) {
@@ -108,6 +108,9 @@ import { nombreApp } from '../../nucleo/marca';
                 @if (error('detalleRevision')) { <p class="text-sm text-destructive">{{ error('detalleRevision') }}</p> }
               </div>
             } @else {
+            <!-- A lo ancho: a la izquierda los datos del informe, a la derecha la revisión y la firma (todo a la vista, sin bajar) -->
+            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <div class="space-y-3">
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="space-y-1.5">
                 <label hlmLabel for="bajaSucursal">Sucursal</label>
@@ -136,6 +139,8 @@ import { nombreApp } from '../../nucleo/marca';
               <input hlmInput id="bajaRelacion" name="relacionSolicitud" class="w-full" [(ngModel)]="relacionSolicitud" />
               @if (error('relacionSolicitud')) { <p class="text-sm text-destructive">{{ error('relacionSolicitud') }}</p> }
             </div>
+            </div>
+            <div class="space-y-3">
             <div class="space-y-1.5">
               <label hlmLabel for="bajaDetalle">Detalle de la revisión del equipo</label>
               <textarea hlmTextarea id="bajaDetalle" name="detalleRevision" rows="3" class="w-full" [(ngModel)]="detalleRevision"
@@ -154,6 +159,8 @@ import { nombreApp } from '../../nucleo/marca';
               <p class="text-xs text-muted-foreground">Escribe su DNI: le llegará el aviso para revisar y firmar el informe en {{ app }}.</p>
               <nx-buscar-persona [(elegida)]="firmante" idEntrada="bajaFirmante" />
               @if (error('firmantePersonaId')) { <p class="text-sm text-destructive">{{ error('firmantePersonaId') }}</p> }
+            </div>
+            </div>
             </div>
             }
 

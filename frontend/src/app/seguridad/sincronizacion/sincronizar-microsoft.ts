@@ -23,7 +23,7 @@ import {
   imports: [HlmButtonImports, HlmDialogImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrar()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Sincronizar con Microsoft</h3>
           <p hlmDialogDescription>
@@ -80,7 +80,7 @@ import {
               </p>
             }
             @if (cambiosVisibles().length > 0) {
-              <div class="max-h-80 overflow-y-auto rounded-lg border">
+              <div class="max-h-80 overflow-y-auto rounded-lg border lg:max-h-[50vh]">
                 <table class="w-full text-sm">
                   <thead class="sticky top-0 bg-muted text-xs text-muted-foreground">
                     <tr>

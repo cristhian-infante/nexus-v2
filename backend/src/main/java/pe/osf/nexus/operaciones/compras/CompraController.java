@@ -101,12 +101,20 @@ public class CompraController {
                 (r, n) -> new Empresa(r.getLong(1), r.getString(2)));
     }
 
-    /** Equipos que no están en otra compra vigente (salvo la que se edita), por etiqueta, serie o modelo. */
+    /**
+     * Equipos que no están en otra compra vigente (salvo la que se edita), por etiqueta, serie o modelo. Con
+     * {@code etiquetas} (los que se acaban de crear con "Crear varios"), justo esos, sin el límite de 30.
+     */
     @GetMapping("/equipos")
     @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar')")
-    public List<EquipoComprable> equipos(@RequestParam(required = false) String buscar, @RequestParam(required = false) Long compraId) {
+    public List<EquipoComprable> equipos(@RequestParam(required = false) String buscar, @RequestParam(required = false) Long compraId,
+                                         @RequestParam(required = false) List<String> etiquetas) {
         String texto = buscar == null ? "" : buscar.trim();
-        var p = new MapSqlParameterSource("patron", "%" + texto + "%").addValue("compra", compraId);
+        List<String> pedidas = etiquetas == null ? List.of() : etiquetas.stream().map(String::trim).filter(e -> !e.isEmpty()).distinct().limit(500).toList();
+        var p = new MapSqlParameterSource("patron", "%" + texto + "%").addValue("compra", compraId).addValue("etiquetas", pedidas);
+        String filtro = pedidas.isEmpty()
+                ? "(e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR m.nombre ILIKE :patron)"
+                : "e.etiqueta IN (:etiquetas)";
 
         return bd.query("""
                 SELECT e.id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre, ' (', t.nombre, ')')), '()') AS descripcion,
@@ -116,11 +124,11 @@ public class CompraController {
                   LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
                  WHERE e.deleted_at IS NULL
-                   AND (e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR m.nombre ILIKE :patron)
+                   AND %s
                    AND NOT EXISTS (SELECT 1 FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
                                     WHERE ci.equipo_id = e.id AND c.deleted_at IS NULL AND (CAST(:compra AS bigint) IS NULL OR c.id <> :compra))
-                 ORDER BY e.etiqueta LIMIT 30
-                """, p, (r, n) -> new EquipoComprable(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getObject(5, Long.class),
+                 ORDER BY e.etiqueta LIMIT %d
+                """.formatted(filtro, pedidas.isEmpty() ? 30 : 500), p, (r, n) -> new EquipoComprable(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getObject(5, Long.class),
                 r.getObject(6, Long.class)));
     }
 

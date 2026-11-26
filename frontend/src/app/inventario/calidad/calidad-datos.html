@@ -932,7 +932,7 @@
 
 <!-- Unir de una vez los duplicados evidentes: cada uno pasa todo lo suyo a la persona correcta y se elimina -->
 <hlm-dialog [state]="evidentes() ? 'open' : 'closed'" (closed)="cerrarEvidentes()">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
     <hlm-dialog-header>
       <h3 hlmDialogTitle>Unir los duplicados evidentes</h3>
       <p hlmDialogDescription>
@@ -943,10 +943,11 @@
 
     @if (evidentes(); as pares) {
       @if (pares.length) {
-        <ul class="divide-y rounded-lg border">
+        <!-- A lo ancho, en dos columnas: más pares a la vista sin bajar -->
+        <ul class="grid gap-2 lg:grid-cols-2">
           @for (par of pares; track par.duplicada.id) {
-            <li>
-              <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+            <li class="rounded-lg border">
+              <label class="flex h-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted/40">
                 <input type="checkbox" class="size-4 shrink-0 accent-primary" [checked]="elegidosEvidentes().has(par.duplicada.id)" (change)="alternarEvidente(par.duplicada.id)" />
                 <span class="grid min-w-0 flex-1 gap-1 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
                   <span class="min-w-0">

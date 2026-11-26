@@ -88,4 +88,8 @@ describe('esAtajoDeBusqueda', () => {
     expect(esAtajoDeBusqueda(tecla('k', { ctrlKey: true, shiftKey: true }))).toBe(false);
     expect(esAtajoDeBusqueda(tecla('j', { ctrlKey: true }))).toBe(false);
   });
+
+  it('no falla con el keydown sin tecla del autocompletado', () => {
+    expect(esAtajoDeBusqueda(tecla(undefined as unknown as string, { ctrlKey: true }))).toBe(false);
+  });
 });

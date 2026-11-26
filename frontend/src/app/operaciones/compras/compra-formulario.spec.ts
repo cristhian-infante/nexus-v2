@@ -1,4 +1,4 @@
-import { porcentajeRedondo, redondear, sumarPrecios } from './compra-formulario';
+import { claveCompraEnCurso, etiquetasParaAgregar, porcentajeRedondo, redondear, sumarPrecios } from './compra-formulario';
 
 describe('IGV de una compra', () => {
   it('reconoce un IGV guardado que es un porcentaje entero del subtotal', () => {
@@ -28,5 +28,17 @@ describe('Suma de los precios de los equipos', () => {
 
   it('los precios vacíos no suman', () => {
     expect(sumarPrecios([10.5, null, 0.25])).toBe(10.75);
+  });
+});
+
+describe('Volver de "Crear varios" con los equipos creados', () => {
+  it('toma las etiquetas de ?agregar sin vacías ni repetidas', () => {
+    expect(etiquetasParaAgregar('OSFLAP0001, OSFLAP0002,,OSFLAP0001')).toEqual(['OSFLAP0001', 'OSFLAP0002']);
+    expect(etiquetasParaAgregar('')).toEqual([]);
+  });
+
+  it('lo escrito se guarda aparte para una compra nueva y para cada compra en edición', () => {
+    expect(claveCompraEnCurso(undefined)).toBe('nexus.compra-en-curso.nueva');
+    expect(claveCompraEnCurso('15')).toBe('nexus.compra-en-curso.15');
   });
 });

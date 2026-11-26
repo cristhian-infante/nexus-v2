@@ -280,6 +280,31 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Crear varios equipos a la vez: los datos comunes una vez y las series pegadas de Excel, con la pistola lectora o escaneadas con la cámara (verde al leer, rojo si no lee; eliges la cámara, como DroidCam). Se crean todos juntos y pasan directo a su compra.',
+        icono: 'lucideBox',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/lote',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
+        texto: 'Al crear un equipo, «Crear otro igual» deja todo puesto menos la serie, las MAC y el IMEI; también «Crear otro desde cero» o «Crear varios a la vez».',
+        icono: 'lucideBox',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/nuevo',
+        desde: '3.0.10',
+      },
+      {
+        texto: 'Las ventanas con mucha información (editar acta, elegir equipo de una tarea, dar de baja, vender, usuario, persona, línea, licencias…) son más anchas y en dos columnas: todo a la vista sin bajar. Los checklists tienen «Marcar todo».',
+        icono: 'lucideLayoutGrid',
+        desde: '3.0.10',
+      },
+      {
+        texto: 'Tipo de documento en una lista (DNI, CARNÉ EXT., PASAPORTE, RUC), igual que viene de RR.HH.',
+        icono: 'lucideUserRound',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Compras: los precios de los equipos son sin IGV (como en la orden de compra) y cuadran con el subtotal; en «Aplicar en bloque» eliges a qué modelo ponerle precio y garantía, y una compra sin subtotal toma la suma de sus equipos en un clic.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.crear',

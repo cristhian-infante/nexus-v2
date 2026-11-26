@@ -150,4 +150,16 @@ class CompraTest extends PruebaIntegracion {
         mvc.perform(get(API).param("orden", "-total").header("Authorization", ti))
                 .andExpect(jsonPath("$.datos[0].numeroDocumento").value("F001-1"));
     }
+
+    @Test
+    void traeJustoLosEquiposPedidosPorEtiquetaQueNoEstanEnOtraCompra() throws Exception {
+        bd.queryForObject("INSERT INTO equipos (etiqueta) VALUES ('OSFLAP0003') RETURNING id", Long.class);
+        crear(compra("F001-9", "COMPRA", "PEN", "3000", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":2500}".formatted(laptop, empresa)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get(API + "/equipos").param("etiquetas", "OSFLAP0001,OSFLAP0002,OSFLAP0003").header("Authorization", ti))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].etiqueta").value("OSFLAP0002"))
+                .andExpect(jsonPath("$[1].etiqueta").value("OSFLAP0003"));
+    }
 }

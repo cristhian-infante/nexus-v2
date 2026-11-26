@@ -311,6 +311,19 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Al elegir la empresa y el tipo verás la etiqueta que tendrá y la última usada. Si sale un aviso, a la empresa o al tipo le falta su abreviatura: agrégala en Empresas o Tipos de activo.',
           'Los datos de red dependen del tipo: una computadora pide MAC WiFi, dominio y sistema operativo; un celular, una impresora o un módem no tienen dominio ni acceso remoto y sus datos de red son opcionales.',
           'Si quieres, agrega las fotos del registro inicial y pulsa "Crear equipo": se le asigna su etiqueta.',
+          'En la ventana que sale, "Crear otro igual" deja todo puesto menos la serie, las MAC y el IMEI, para seguir con el siguiente.',
+        ],
+      },
+      {
+        titulo: 'Registrar muchos equipos de una vez (una compra)',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos/lote',
+        pasos: [
+          'En Inventario › Equipos pulsa "Crear varios" (o, en una compra, "Crear equipos nuevos").',
+          'Elige una sola vez lo común: empresa, sede, fabricante, tipo, modelo, color, sistema y aplicaciones.',
+          'Llena la serie de cada equipo: pega las columnas copiadas de Excel, usa la pistola lectora o pulsa "Escanear con la cámara" (si tienes varias cámaras, como DroidCam, elígela arriba a la derecha: queda recordada).',
+          'El recuadro se pone verde al leer un código y rojo si no lee nada: acércalo hasta que se vea nítido.',
+          'Revisa las etiquetas y lo marcado en rojo (series repetidas o ya registradas) y pulsa "Crear". Al terminar puedes registrar la compra con esos equipos.',
         ],
       },
       {

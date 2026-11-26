@@ -99,6 +99,14 @@ export class EditarActa {
 
   readonly checklistEditado = signal<Checklist>({});
   readonly clavesChecklist = computed(() => clavesDe(this.acta()?.checklist));
+  readonly marcadosChecklist = computed(() => this.clavesChecklist().filter((clave) => this.checklistEditado()[clave]).length);
+  readonly todoMarcadoChecklist = computed(() => this.clavesChecklist().length > 0 && this.marcadosChecklist() === this.clavesChecklist().length);
+
+  /** Marca (o desmarca) de una vez todo lo que admite el equipo */
+  marcarTodoChecklist(): void {
+    const valor = !this.todoMarcadoChecklist();
+    this.checklistEditado.set(Object.fromEntries(this.clavesChecklist().map((clave) => [clave, valor])));
+  }
   observacionesAdmin = '';
   motivoDevolucion = '';
   estadoFisico = 'BUENO';

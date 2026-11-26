@@ -586,7 +586,7 @@ export class ElegirUsuario {
 
     <!-- Actualizar áreas: primero se revisa lo que cambiaría y luego se aplica -->
     <hlm-dialog [state]="vistaPrevia() ? 'open' : 'closed'" (closed)="aplicando() || vistaPrevia.set(null)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         @if (vistaPrevia(); as v) {
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Actualizar áreas desde RR.HH.</h3>
@@ -598,12 +598,11 @@ export class ElegirUsuario {
           @if (!hayCambios(v)) {
             <p class="rounded-lg border bg-muted/40 p-4 text-sm">Las áreas, sus gerentes y sus jefes ya están al día.</p>
           }
-          @if (v.areasNuevas.length) {
-            <section class="space-y-1.5">
-              <h4 class="text-sm font-semibold">Áreas nuevas ({{ v.areasNuevas.length }})</h4>
-              <p class="text-sm text-muted-foreground">{{ v.areasNuevas.join(', ') }}</p>
-            </section>
-          }
+          <!-- A lo ancho: a la izquierda los aprobadores que cambian, a la derecha las áreas nuevas y los gerentes sin usuario (todo a la vista, sin bajar) -->
+          <div
+            class="grid gap-4 lg:items-start"
+            [class.lg:grid-cols-2]="v.cambios.length > 0 && (v.areasNuevas.length > 0 || v.gerentesSinUsuario.length > 0)"
+          >
           @if (v.cambios.length) {
             <section class="space-y-1.5">
               <h4 class="text-sm font-semibold">Aprobadores ({{ v.cambios.length }})</h4>
@@ -623,6 +622,14 @@ export class ElegirUsuario {
               </ul>
             </section>
           }
+          @if (v.areasNuevas.length || v.gerentesSinUsuario.length) {
+          <div class="space-y-4">
+          @if (v.areasNuevas.length) {
+            <section class="space-y-1.5">
+              <h4 class="text-sm font-semibold">Áreas nuevas ({{ v.areasNuevas.length }})</h4>
+              <p class="text-sm text-muted-foreground">{{ v.areasNuevas.join(', ') }}</p>
+            </section>
+          }
           @if (v.gerentesSinUsuario.length) {
             <section class="space-y-1.5">
               <h4 class="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400">
@@ -636,6 +643,9 @@ export class ElegirUsuario {
               </ul>
             </section>
           }
+          </div>
+          }
+          </div>
 
           <hlm-dialog-footer>
             <button hlmBtn type="button" variant="outline" [disabled]="aplicando()" (click)="vistaPrevia.set(null)">

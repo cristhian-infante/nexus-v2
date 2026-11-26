@@ -102,13 +102,16 @@ export function precioEnTexto(monto: number, moneda: Moneda): string {
   imports: [DecimalPipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94dvh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         <form class="space-y-5" (ngSubmit)="vender()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Vender {{ etiqueta() }}</h3>
             <p hlmDialogDescription>El equipo queda reservado hasta que el comprador firme el formato de venta.</p>
           </hlm-dialog-header>
 
+          <!-- A lo ancho: a la izquierda el comprador y el precio, a la derecha los datos del equipo (todo a la vista, sin bajar) -->
+          <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
+          <div class="space-y-5">
           <!-- Modalidad de pago -->
           <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Modalidad de pago">
             @for (m of modalidades; track m.valor) {
@@ -206,7 +209,9 @@ export function precioEnTexto(monto: number, moneda: Moneda): string {
               </table>
             </div>
           }
+          </div>
 
+          <div class="space-y-5">
           <!-- Datos del equipo que pide el formato y no están en su ficha -->
           <fieldset class="space-y-3 rounded-xl border p-3">
             <legend class="px-1 text-xs font-semibold text-muted-foreground">Datos del equipo en el formato</legend>
@@ -237,6 +242,8 @@ export function precioEnTexto(monto: number, moneda: Moneda): string {
           <div class="space-y-1.5">
             <label hlmLabel for="observacionesVenta">Observaciones (opcional)</label>
             <textarea hlmTextarea id="observacionesVenta" name="observaciones" rows="2" maxlength="2000" class="w-full" [(ngModel)]="observaciones"></textarea>
+          </div>
+          </div>
           </div>
           @if (errores()['equipo']) { <p class="text-sm text-destructive">{{ errores()['equipo'] }}</p> }
 

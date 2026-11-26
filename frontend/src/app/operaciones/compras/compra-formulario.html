@@ -186,8 +186,9 @@
             </p>
           }
         </div>
-        <!-- Agregar equipos: buscar y elegir -->
-        <div class="relative w-full sm:max-w-sm">
+        <!-- Agregar equipos: buscar y elegir, o crearlos de una vez -->
+        <div class="flex w-full flex-col gap-2 sm:max-w-xl sm:flex-row sm:items-center">
+        <div class="relative w-full">
           <input hlmInput class="w-full" placeholder="Agregar equipo: etiqueta, serie o modelo..." [value]="textoBusqueda()" (input)="buscarEquipos($any($event.target).value)" />
           @if (encontrados().length > 0) {
             <ul class="absolute inset-x-0 top-full z-20 mt-1 max-h-64 divide-y overflow-auto rounded-lg border bg-popover shadow-lg">
@@ -204,6 +205,12 @@
               }
             </ul>
           }
+        </div>
+        @if (puedeCrearEquipos()) {
+          <button hlmBtn type="button" variant="outline" class="shrink-0" title="Registra los equipos de esta compra de una vez y vuelve con ellos agregados" (click)="crearEquiposNuevos()">
+            <ng-icon name="lucideCopyPlus" />Crear equipos nuevos
+          </button>
+        }
         </div>
       </div>
 

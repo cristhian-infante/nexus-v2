@@ -830,7 +830,7 @@
 
   <!-- Regenerar (acta rechazada: nueva versión) -->
   <hlm-dialog [state]="dialogo() === 'regenerar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
-    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]">
       <form class="space-y-4" (ngSubmit)="regenerar()">
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Regenerar acta</h3>
@@ -847,6 +847,8 @@
         }
 
         @if (a.tipo === 'ENTREGA') {
+          <!-- A lo ancho: a la izquierda las observaciones, a la derecha el checklist (todo a la vista, sin bajar) -->
+          <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
           <!-- Entrega: las observaciones que salen en el acta -->
           <section class="space-y-3 rounded-lg border p-4">
             <h4 class="font-semibold">Entrega</h4>
@@ -855,8 +857,14 @@
 
           @if (clavesChecklist().length) {
             <section class="space-y-3 rounded-lg border p-4">
-              <h4 class="font-semibold">Checklist de configuración</h4>
-              <div class="grid gap-2 sm:grid-cols-2">
+              <div class="flex items-center gap-2">
+                <h4 class="font-semibold">Checklist de configuración</h4>
+                <span class="text-xs text-muted-foreground tabular-nums">{{ marcadosChecklist() }} de {{ clavesChecklist().length }}</span>
+                <button type="button" class="ml-auto text-xs font-medium text-primary hover:underline disabled:opacity-50" [disabled]="guardando()" (click)="marcarTodoChecklist()">
+                  {{ todoMarcadoChecklist() ? 'Desmarcar todo' : 'Marcar todo' }}
+                </button>
+              </div>
+              <div class="grid gap-x-3 gap-y-1.5 sm:grid-cols-2">
                 @for (clave of clavesChecklist(); track clave) {
                   <label class="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
@@ -866,6 +874,7 @@
               </div>
             </section>
           }
+          </div>
         } @else {
           <section class="space-y-3 rounded-lg border p-4">
             <h4 class="font-semibold">Devolución</h4>

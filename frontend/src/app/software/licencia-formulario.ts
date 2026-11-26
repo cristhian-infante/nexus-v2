@@ -35,13 +35,15 @@ interface DatosLicencia {
   imports: [SelectorBuscable, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="cerrado.emit()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
         <form class="space-y-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>{{ licencia() ? 'Editar licencia' : 'Nueva licencia' }}</h3>
             <p hlmDialogDescription>Una licencia es una compra o contrato: una clave con cierta cantidad de puestos.</p>
           </hlm-dialog-header>
 
+          <!-- A lo ancho: a la izquierda la licencia y su clave, a la derecha la compra y sus fechas (todo a la vista, sin bajar) -->
+          <div class="grid gap-x-6 gap-y-3 lg:grid-cols-2 lg:items-start">
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="space-y-1.5 sm:col-span-2">
               <label hlmLabel for="software">Software</label>
@@ -85,6 +87,8 @@ interface DatosLicencia {
               </div>
               @if (error('clave')) { <p class="text-sm text-destructive">{{ error('clave') }}</p> }
             </div>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
             <div class="space-y-1.5">
               <label hlmLabel for="proveedor">Proveedor</label>
               <input hlmInput id="proveedor" name="proveedor" class="w-full" maxlength="150" [ngModel]="datos().proveedor" (ngModelChange)="cambiar('proveedor', $event)" />
@@ -129,6 +133,7 @@ interface DatosLicencia {
               <textarea hlmTextarea id="observaciones" name="observaciones" rows="2" class="w-full" maxlength="2000" [ngModel]="datos().observaciones" (ngModelChange)="cambiar('observaciones', $event)"></textarea>
               @if (error('observaciones')) { <p class="text-sm text-destructive">{{ error('observaciones') }}</p> }
             </div>
+          </div>
           </div>
 
           <hlm-dialog-footer>

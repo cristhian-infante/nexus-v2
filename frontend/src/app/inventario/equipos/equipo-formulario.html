@@ -283,3 +283,50 @@
     </button>
   </div>
 </form>
+
+<!-- Recién creado: seguir creando sin volver a empezar (cerrar la ventana es como "Crear otro igual") -->
+<hlm-dialog [state]="creado() ? 'open' : 'closed'" (closed)="creado() && crearOtroIgual()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    @if (creado(); as etiquetaCreada) {
+      <hlm-dialog-header>
+        <div class="mx-auto mb-1 grid size-12 place-items-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+          <ng-icon name="lucideCircleCheck" size="26" />
+        </div>
+        <h3 hlmDialogTitle class="text-center">Equipo <span class="font-mono">{{ etiquetaCreada }}</span> creado</h3>
+        <p hlmDialogDescription class="text-center">
+          @if (creadosSeguidos() > 1) {
+            Llevas {{ creadosSeguidos() }} creados seguidos.
+          }
+          ¿Qué hacemos ahora?
+        </p>
+      </hlm-dialog-header>
+      <div class="grid gap-2">
+        <button hlmBtn type="button" class="h-auto justify-start py-2.5 text-left" (click)="crearOtroIgual()">
+          <ng-icon name="lucideCopyPlus" class="mr-2 shrink-0" size="18" />
+          <span>
+            <span class="block font-semibold">Crear otro igual</span>
+            <span class="block text-xs font-normal opacity-85">Mismo modelo y datos; solo cambias la serie, las MAC y el IMEI</span>
+          </span>
+        </button>
+        <button hlmBtn type="button" variant="outline" class="h-auto justify-start py-2.5 text-left" (click)="crearDesdeCero()">
+          <ng-icon name="lucideFilePlus" class="mr-2 shrink-0" size="18" />
+          <span>
+            <span class="block font-medium">Crear otro desde cero</span>
+            <span class="block text-xs font-normal text-muted-foreground">El formulario vacío, para otro modelo</span>
+          </span>
+        </button>
+        <a hlmBtn variant="outline" class="h-auto justify-start py-2.5 text-left" routerLink="/inventario/equipos/lote" (click)="creado.set(null)">
+          <ng-icon name="lucideLayers" class="mr-2 shrink-0" size="18" />
+          <span>
+            <span class="block font-medium">Crear varios a la vez</span>
+            <span class="block text-xs font-normal text-muted-foreground">Pega o escanea las series de toda una compra</span>
+          </span>
+        </a>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button hlmBtn type="button" variant="ghost" (click)="verCreado()"><ng-icon name="lucideEye" class="mr-1.5" /> Ver el equipo</button>
+          <button hlmBtn type="button" variant="ghost" (click)="irALaLista()"><ng-icon name="lucideList" class="mr-1.5" /> Ir a la lista</button>
+        </div>
+      </div>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

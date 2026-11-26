@@ -96,7 +96,7 @@
 </div>
 
 <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]">
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
         <h3 hlmDialogTitle>Editar persona</h3>
@@ -109,7 +109,8 @@
             Tiene usuario: la sincronización con RR.HH. puede volver a escribir su nombre, documento, empresa, sede, cargo y área si allá tienen otro dato.
           </p>
         }
-        <div class="grid gap-4 sm:grid-cols-2">
+        <!-- A lo ancho, en cuatro columnas: todo el formulario a la vista, sin bajar -->
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div class="space-y-1.5">
             <label hlmLabel for="personaNombres">Nombres</label>
             <input hlmInput id="personaNombres" name="nombres" class="w-full" [ngModel]="d.nombres" (ngModelChange)="poner('nombres', $event)" />
@@ -125,7 +126,7 @@
             <select id="personaTipoDocumento" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('tipoDocumento', $any($event.target).value || null)">
               <option value="" [selected]="!d.tipoDocumento">Sin tipo</option>
               @for (tipo of tiposDocumento; track tipo) {
-                <option [value]="tipo" [selected]="tipo === d.tipoDocumento">{{ tipo }}</option>
+                <option [value]="tipo" [selected]="tipo === d.tipoDocumento">{{ nombresTipoDocumento[tipo] }}</option>
               }
               @if (d.tipoDocumento && !tiposDocumento.includes(d.tipoDocumento)) {
                 <option [value]="d.tipoDocumento" selected>{{ d.tipoDocumento }}</option>
@@ -178,7 +179,7 @@
             @if (error('departamento')) { <p class="text-sm text-destructive">{{ error('departamento') }}</p> }
           </div>
           @if (puede('asignar-usuario')) {
-            <div class="space-y-1.5 sm:col-span-2">
+            <div class="space-y-1.5 sm:col-span-2 lg:col-span-4">
               <label hlmLabel for="personaUsuario">Usuario de {{ app }}</label>
               <select id="personaUsuario" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('usuarioId', $any($event.target).value ? +$any($event.target).value : null)">
                 <option value="" [selected]="!d.usuarioId">Sin usuario</option>

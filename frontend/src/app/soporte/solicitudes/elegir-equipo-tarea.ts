@@ -55,7 +55,7 @@ interface AsignacionActiva {
     <hlm-dialog [state]="tarea() ? 'open' : 'closed'" (closed)="cerrar()">
       <hlm-dialog-content
         *hlmDialogPortal="let ctx"
-        class="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+        class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]"
       >
         @if (tarea(); as t) {
           <form class="space-y-4" (ngSubmit)="guardar()">
@@ -88,6 +88,9 @@ interface AsignacionActiva {
               </div>
             }
 
+            <!-- A lo ancho: a la izquierda quién recibe y el equipo, a la derecha la entrega, la línea y el checklist (todo a la vista, sin bajar) -->
+            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <div class="space-y-4">
             <!-- Persona -->
             <div class="space-y-1.5">
               <span hlmLabel>Recibe</span>
@@ -113,7 +116,7 @@ interface AsignacionActiva {
                 (ngModelChange)="filtro.set($event)"
               />
               <div
-                class="max-h-56 overflow-y-auto rounded-md border"
+                class="max-h-56 overflow-y-auto rounded-md border lg:max-h-[50vh]"
                 role="listbox"
                 aria-label="Equipos disponibles"
               >
@@ -159,7 +162,9 @@ interface AsignacionActiva {
                 <p class="text-sm text-destructive">{{ error('equipoId') }}</p>
               }
             </div>
+            </div>
 
+            <div class="space-y-4">
             @if (elegido(); as e) {
               <!-- Datos de la entrega -->
               <div class="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
@@ -313,7 +318,13 @@ interface AsignacionActiva {
               <p class="text-xs text-muted-foreground">
                 Las fotos de la entrega se agregan después desde el acta, mientras no se firme.
               </p>
+            } @else {
+              <p class="hidden rounded-lg border border-dashed px-3 py-10 text-center text-sm text-muted-foreground lg:block">
+                Elige un equipo para completar los datos de la entrega.
+              </p>
             }
+            </div>
+            </div>
 
             @if (errorSuelto(); as mensaje) {
               <p class="text-sm text-destructive">{{ mensaje }}</p>

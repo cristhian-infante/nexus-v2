@@ -148,12 +148,15 @@
 
 <!-- Registrar / editar -->
 <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="editando.set(null)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
         <h3 hlmDialogTitle>{{ editando() === 'nueva' ? 'Nueva línea' : 'Editar línea' }}</h3>
       </hlm-dialog-header>
 
+      <!-- A lo ancho: a la izquierda la línea y su plan, a la derecha el contrato, el chip y lo demás (todo a la vista, sin bajar) -->
+      <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <div class="space-y-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label hlmLabel for="numero">Número</label>
@@ -211,7 +214,9 @@
         </label>
         @if (error('aplicaDescuento')) { <p class="text-sm text-destructive">{{ error('aplicaDescuento') }}</p> }
       }
+      </div>
 
+      <div class="space-y-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label hlmLabel for="contrato">Contrato (opcional)</label>
@@ -261,6 +266,8 @@
       <div class="space-y-1.5">
         <label hlmLabel for="observaciones">Observaciones (opcional)</label>
         <textarea hlmTextarea id="observaciones" name="observaciones" rows="2" class="w-full" [(ngModel)]="observaciones"></textarea>
+      </div>
+      </div>
       </div>
 
       <hlm-dialog-footer>

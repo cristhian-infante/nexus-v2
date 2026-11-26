@@ -1,6 +1,6 @@
 <!-- Editar un acta pendiente: la misma acta, con sus fotos -->
 <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">
     @if (acta(); as a) {
       <form class="space-y-4" (ngSubmit)="guardar()">
         <hlm-dialog-header>
@@ -18,6 +18,9 @@
           </div>
         }
 
+        <!-- A lo ancho: a la izquierda los datos, a la derecha el checklist y las fotos (todo a la vista, sin bajar) -->
+        <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <div class="space-y-4">
         @if (a.tipo === 'ENTREGA') {
           @if (datosEntrega(); as d) {
             <!-- Equipo: lo que se capturó del equipo al asignar -->
@@ -110,19 +113,6 @@
             <ng-container *ngTemplateOutlet="campoObservaciones" />
           </section>
 
-          @if (clavesChecklist().length) {
-            <section class="space-y-3 rounded-lg border p-4">
-              <h4 class="font-semibold">Checklist de configuración</h4>
-              <div class="grid gap-2 sm:grid-cols-2">
-                @for (clave of clavesChecklist(); track clave) {
-                  <label class="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
-                    {{ etiquetasChecklist[clave] }}
-                  </label>
-                }
-              </div>
-            </section>
-          }
         } @else {
           <section class="space-y-3 rounded-lg border p-4">
             <h4 class="font-semibold">Devolución</h4>
@@ -171,6 +161,29 @@
           </section>
         }
 
+        </div>
+
+        <div class="space-y-4">
+        @if (a.tipo === 'ENTREGA' && clavesChecklist().length) {
+          <section class="space-y-3 rounded-lg border p-4">
+            <div class="flex items-center gap-2">
+              <h4 class="font-semibold">Checklist de configuración</h4>
+              <span class="text-xs text-muted-foreground tabular-nums">{{ marcadosChecklist() }} de {{ clavesChecklist().length }}</span>
+              <button type="button" class="ml-auto text-xs font-medium text-primary hover:underline disabled:opacity-50" [disabled]="guardando()" (click)="marcarTodoChecklist()">
+                {{ todoMarcadoChecklist() ? 'Desmarcar todo' : 'Marcar todo' }}
+              </button>
+            </div>
+            <div class="grid gap-x-3 gap-y-1.5 sm:grid-cols-2">
+              @for (clave of clavesChecklist(); track clave) {
+                <label class="flex cursor-pointer items-center gap-2 text-sm">
+                  <input type="checkbox" class="accent-primary" [checked]="checklistEditado()[clave]" [disabled]="guardando()" (change)="alternarChecklist(clave)" />
+                  {{ etiquetasChecklist[clave] }}
+                </label>
+              }
+            </div>
+          </section>
+        }
+
         <ng-template #campoObservaciones>
           <div class="space-y-1.5">
             <label hlmLabel for="editar-observaciones-admin">Observaciones del administrador</label>
@@ -178,7 +191,7 @@
               hlmTextarea
               id="editar-observaciones-admin"
               name="observacionesAdmin"
-              rows="3"
+              rows="2"
               maxlength="1000"
               class="w-full"
               placeholder="Ej: Se corrigió: mouse nuevo, cargador incluido..."
@@ -194,7 +207,7 @@
         <section class="space-y-3 rounded-lg border p-4">
           <h4 class="font-semibold">Fotos</h4>
           @if (a.evidencias.length > 0) {
-            <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
               @for (ev of a.evidencias; track ev.id) {
                 <div class="relative aspect-square overflow-hidden rounded-md border bg-muted" [class.opacity-40]="fotosQuitadas().includes(ev.id)">
                   <img [src]="urlEvidencia(ev.id)" [alt]="categorias[ev.categoria] ?? ev.categoria" loading="lazy" class="h-full w-full object-cover" />
@@ -215,6 +228,8 @@
           }
           <nx-fotos-con-categoria [(fotos)]="fotosNuevas" [existentes]="a.evidencias.length - fotosQuitadas().length" [errorServidor]="errores()['archivo']" />
         </section>
+        </div>
+        </div>
 
         @if (errores()['general']) {
           <p class="text-sm text-destructive">{{ errores()['general'] }}</p>

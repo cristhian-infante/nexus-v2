@@ -23,6 +23,13 @@ const migradas: Routes = [
     title: 'Nuevo equipo · Nexus',
   },
   {
+    path: 'inventario/equipos/lote',
+    loadComponent: () => import('./inventario/equipos/crear-lote').then((m) => m.CrearLote),
+    canActivate: [conPermiso],
+    data: { permiso: 'inventario.equipos.crear' },
+    title: 'Crear varios equipos · Nexus',
+  },
+  {
     path: 'inventario/equipos/revision-mac',
     loadComponent: () => import('./inventario/calidad/revision-mac').then((m) => m.RevisionMac),
     canActivate: [conPermiso],

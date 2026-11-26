@@ -1,0 +1,852 @@
+import {
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeft,
+  lucideCircleCheck,
+  lucideClipboardPaste,
+  lucideInfo,
+  lucidePlus,
+  lucideScanLine,
+  lucideShoppingCart,
+  lucideTag,
+  lucideTrash2,
+  lucideTriangleAlert,
+} from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { PasosFormulario } from '../../compartido/pasos-formulario';
+import { ApiService, ErrorApi } from '../../nucleo/api.service';
+import { avisos } from '../../nucleo/avisos';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { EscanerCodigos } from '../../compartido/escaner-codigos';
+import { SesionService } from '../../nucleo/sesion.service';
+import {
+  CampoDeRed,
+  DATOS_POR_CATEGORIA,
+  OpcionesEquipo,
+  SiguienteEtiqueta,
+  formatearMac,
+} from './equipos.modelo';
+
+const API = '/api/inventario/equipos';
+
+/** Equipos que se pueden crear de una vez (EquipoService.MAXIMO_POR_LOTE) */
+export const MAXIMO_POR_LOTE = 200;
+
+/** Lo propio de cada equipo del lote */
+export type CampoDeCada = 'numeroSerie' | 'imei2' | 'macWifi' | 'macEthernet';
+
+export type FilaLote = Record<CampoDeCada, string>;
+
+/** Una columna de la tabla del paso 2 (las que pide la categoría del tipo de activo) */
+export interface ColumnaLote {
+  campo: CampoDeCada;
+  titulo: string;
+  obligatoria: boolean;
+  mac: boolean;
+  ejemplo: string;
+}
+
+export function filaVacia(): FilaLote {
+  return { numeroSerie: '', imei2: '', macWifi: '', macEthernet: '' };
+}
+
+/** Una fila sin nada escrito (se descarta al pasar a revisar) */
+export function estaVacia(fila: FilaLote): boolean {
+  return Object.values(fila).every((valor) => !valor.trim());
+}
+
+/** Una MAC sin separadores y en mayúsculas (como Mac.normalizar del backend) */
+export function normalizarMac(mac: string): string {
+  return mac.replace(/[^0-9a-f]/gi, '').toUpperCase();
+}
+
+/** Encabezados que se suelen copiar con las columnas de Excel ("N° de serie", "IMEI", "MAC WiFi"…): se saltan */
+function esEncabezado(celdas: string[]): boolean {
+  return celdas.some((celda) =>
+    /^(n[°º.o]?\s*(de\s*)?)?(serie|series|imei\s*\d?|mac(\s*(wi-?fi|ethernet|lan))?)$/i.test(
+      celda.trim(),
+    ),
+  );
+}
+
+/**
+ * Lo copiado de Excel: una fila por línea y las columnas separadas por tabulador. Se quitan las líneas vacías del
+ * final (Excel deja un salto de línea) y una fila de encabezados al inicio.
+ */
+export function leerPegado(texto: string): string[][] {
+  const filas = texto
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((linea) => linea.split('\t').map((celda) => celda.trim()));
+  while (filas.length > 0 && filas[filas.length - 1].every((celda) => !celda)) {
+    filas.pop();
+  }
+  if (filas.length > 0 && esEncabezado(filas[0])) {
+    filas.shift();
+  }
+
+  return filas;
+}
+
+/**
+ * Pone lo pegado en la tabla desde la fila y la columna donde se pegó (como Excel), creando las filas que falten.
+ * Las MAC quedan con el formato AA:BB:CC:DD:EE:FF.
+ */
+export function pegarEnFilas(
+  filas: FilaLote[],
+  pegado: string[][],
+  desdeFila: number,
+  columnas: CampoDeCada[],
+  desdeColumna: number,
+): FilaLote[] {
+  const resultado = filas.map((fila) => ({ ...fila }));
+  pegado.forEach((celdas, j) => {
+    const indice = desdeFila + j;
+    while (resultado.length <= indice) {
+      resultado.push(filaVacia());
+    }
+    celdas.forEach((valor, k) => {
+      const campo = columnas[desdeColumna + k];
+      if (campo) {
+        resultado[indice][campo] =
+          campo === 'macWifi' || campo === 'macEthernet' ? formatearMac(valor) : valor;
+      }
+    });
+  });
+
+  return resultado;
+}
+
+/**
+ * Las etiquetas que tendrán los equipos del lote, desde la siguiente (OSFLAP0124 → OSFLAP0124, OSFLAP0125…), con
+ * el mismo formato que el backend (al menos 4 dígitos). Vacío si no hay una etiqueta de partida.
+ */
+export function etiquetasDelLote(primera: string | null | undefined, cantidad: number): string[] {
+  const partes = primera?.match(/^(.*?)(\d+)$/);
+  if (!partes) {
+    return [];
+  }
+  const [, prefijo, numero] = partes;
+
+  return Array.from(
+    { length: cantidad },
+    (_, i) => prefijo + String(Number(numero) + i).padStart(4, '0'),
+  );
+}
+
+/**
+ * Qué está mal en cada fila, antes de crear: lo obligatorio vacío, MAC o IMEI 2 mal escritos, series/IMEI/MAC
+ * repetidos dentro del lote y series ya registradas en el inventario.
+ *
+ * @param registradas series (en mayúsculas) que ya tiene algún equipo
+ */
+export function problemasDelLote(
+  filas: FilaLote[],
+  columnas: ColumnaLote[],
+  registradas: Set<string>,
+  movil: boolean,
+): Partial<Record<CampoDeCada, string>>[] {
+  const problemas = filas.map(() => ({}) as Partial<Record<CampoDeCada, string>>);
+  // Valor → dónde aparece (las series y los IMEI se comparan entre sí, las MAC entre sí)
+  const apariciones = new Map<string, { fila: number; campo: CampoDeCada }[]>();
+
+  filas.forEach((fila, i) => {
+    for (const columna of columnas) {
+      const valor = fila[columna.campo].trim();
+      if (!valor) {
+        if (columna.obligatoria) {
+          problemas[i][columna.campo] =
+            columna.campo === 'numeroSerie'
+              ? movil
+                ? 'Falta el IMEI.'
+                : 'Falta el número de serie.'
+              : `Falta la ${columna.titulo}.`;
+        }
+        continue;
+      }
+      if (columna.mac && normalizarMac(valor).length !== 12) {
+        problemas[i][columna.campo] = 'La MAC debe tener 12 caracteres hexadecimales.';
+        continue;
+      }
+      if (columna.campo === 'imei2' && !/^\d{15}$/.test(valor)) {
+        problemas[i][columna.campo] = 'El IMEI 2 tiene 15 dígitos.';
+        continue;
+      }
+      const clave = columna.mac ? 'MAC:' + normalizarMac(valor) : 'SERIE:' + valor.toUpperCase();
+      apariciones.set(clave, [
+        ...(apariciones.get(clave) ?? []),
+        { fila: i, campo: columna.campo },
+      ]);
+      if (!columna.mac && registradas.has(valor.toUpperCase())) {
+        problemas[i][columna.campo] = movil
+          ? 'Ese IMEI ya está registrado en el inventario.'
+          : 'Ya está registrada en el inventario.';
+      }
+    }
+  });
+
+  for (const lugares of apariciones.values()) {
+    if (lugares.length < 2) {
+      continue;
+    }
+    const enFilas = [...new Set(lugares.map((l) => l.fila + 1))];
+    for (const { fila, campo } of lugares) {
+      problemas[fila][campo] ??=
+        enFilas.length === 1
+          ? 'Se repite en esta misma fila.'
+          : `Repetido en el lote (filas ${enFilas.join(', ')}).`;
+    }
+  }
+
+  return problemas;
+}
+
+/**
+ * "Crear varios": los equipos de una compra en tres pasos. 1) Lo común, una sola vez (empresa, sede, modelo,
+ * color, sistema...). 2) Lo de cada equipo en una tabla que se llena pegando columnas de Excel, escaneando (el
+ * lector manda Enter y se salta a la fila siguiente) o a mano. 3) Revisar las etiquetas y los problemas, y crear
+ * todos en una sola transacción. Con ?compra=nueva o ?compra={id} se llegó desde una compra y se vuelve a ella.
+ */
+@Component({
+  selector: 'nx-crear-lote',
+  imports: [
+    SelectorBuscable,
+    EscanerCodigos,
+    FormsModule,
+    RouterLink,
+    NgIcon,
+    PasosFormulario,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+  ],
+  providers: [
+    provideIcons({
+      lucideArrowLeft,
+      lucideCircleCheck,
+      lucideClipboardPaste,
+      lucideInfo,
+      lucidePlus,
+      lucideScanLine,
+      lucideShoppingCart,
+      lucideTag,
+      lucideTrash2,
+      lucideTriangleAlert,
+    }),
+  ],
+  templateUrl: './crear-lote.html',
+})
+export class CrearLote implements OnInit {
+  /** De la URL: "nueva" o el id de la compra que se estaba llenando; al terminar se vuelve a ella */
+  readonly compra = input<string>();
+
+  private readonly http = inject(ApiService);
+  private readonly router = inject(Router);
+  private readonly sesion = inject(SesionService);
+
+  protected readonly nombresPasos = ['Datos comunes', 'Series de cada equipo', 'Revisar y crear'];
+  protected readonly maximo = MAXIMO_POR_LOTE;
+
+  readonly paso = signal(1);
+  readonly opciones = signal<OpcionesEquipo | null>(null);
+  readonly siguienteEtiqueta = signal<SiguienteEtiqueta | null>(null);
+  /** Errores del paso 1 y los que responde el servidor (los de cada fila: equipos.3.numeroSerie) */
+  readonly errores = signal<Record<string, string>>({});
+  readonly guardando = signal(false);
+  readonly comprobando = signal(false);
+  /** Las etiquetas creadas: abre la ventana del final */
+  readonly creadas = signal<string[] | null>(null);
+
+  // Lo común
+  readonly empresaId = signal<number | null>(null);
+  readonly sedeId = signal<number | null>(null);
+  readonly fabricanteId = signal<number | null>(null);
+  readonly tipoActivoId = signal<number | null>(null);
+  readonly modeloId = signal<number | null>(null);
+  readonly color = signal('');
+  readonly dominio = signal('');
+  readonly sistemaOperativoId = signal<number | null>(null);
+  readonly osLicenciado = signal(false);
+  readonly aplicaciones = signal<Set<number>>(new Set());
+  readonly notasCondicion = signal('');
+
+  // Lo de cada equipo
+  readonly filas = signal<FilaLote[]>([filaVacia()]);
+  readonly textoPegado = signal('');
+  /** Series del lote que ya tiene algún equipo (en mayúsculas), comprobadas al pasar a revisar */
+  readonly registradas = signal<Set<string>>(new Set());
+
+  /** Cascada del formulario individual: fabricante → tipos que fabrica → modelos de ese fabricante y tipo */
+  readonly tiposDelFabricante = computed(() => {
+    const opciones = this.opciones();
+    const fabricante = opciones?.fabricantes.find((f) => f.id === this.fabricanteId());
+
+    return fabricante
+      ? (opciones?.tiposActivo ?? []).filter((t) => fabricante.tipoActivoIds.includes(t.id))
+      : [];
+  });
+  readonly modelosDisponibles = computed(() =>
+    (this.opciones()?.modelos ?? []).filter(
+      (m) => m.fabricanteId === this.fabricanteId() && m.tipoActivoId === this.tipoActivoId(),
+    ),
+  );
+
+  /** Sin tipo se piden los datos de una computadora (como el backend) */
+  readonly categoria = computed(
+    () =>
+      this.opciones()?.tiposActivo.find((t) => t.id === this.tipoActivoId())?.categoria ??
+      'COMPUTO',
+  );
+  readonly datosDeLaCategoria = computed(() => DATOS_POR_CATEGORIA[this.categoria()]);
+  /** Dominio, MAC WiFi y sistema operativo solo son obligatorios en una computadora */
+  readonly esComputadora = computed(() => this.categoria() === 'COMPUTO');
+  readonly esMovil = computed(() => this.categoria() === 'MOVIL');
+
+  lleva(campo: CampoDeRed): boolean {
+    return this.datosDeLaCategoria().campos.includes(campo);
+  }
+
+  readonly columnas = computed<ColumnaLote[]>(() => {
+    const movil = this.esMovil();
+    const columnas: ColumnaLote[] = [
+      {
+        campo: 'numeroSerie',
+        titulo: movil ? 'IMEI 1' : 'N° de serie',
+        obligatoria: true,
+        mac: false,
+        ejemplo: movil ? '15 dígitos' : 'PF3ABC12',
+      },
+    ];
+    if (movil) {
+      columnas.push({
+        campo: 'imei2',
+        titulo: 'IMEI 2',
+        obligatoria: false,
+        mac: false,
+        ejemplo: 'Si es doble SIM',
+      });
+    }
+    if (this.lleva('macWifi')) {
+      columnas.push({
+        campo: 'macWifi',
+        titulo: 'MAC WiFi',
+        obligatoria: this.esComputadora(),
+        mac: true,
+        ejemplo: 'AA:BB:CC:DD:EE:FF',
+      });
+    }
+    if (this.lleva('macEthernet')) {
+      columnas.push({
+        campo: 'macEthernet',
+        titulo: 'MAC Ethernet',
+        obligatoria: false,
+        mac: true,
+        ejemplo: 'AA:BB:CC:DD:EE:FF',
+      });
+    }
+
+    return columnas;
+  });
+
+  readonly problemas = computed(() => {
+    const problemas = problemasDelLote(
+      this.filas(),
+      this.columnas(),
+      this.registradas(),
+      this.esMovil(),
+    );
+    // Lo que respondió el servidor, si no se ve ya otro problema en esa celda
+    const errores = this.errores();
+    problemas.forEach((deLaFila, i) => {
+      for (const columna of this.columnas()) {
+        deLaFila[columna.campo] ??= errores[`equipos.${i}.${columna.campo}`];
+        if (!deLaFila[columna.campo]) {
+          delete deLaFila[columna.campo];
+        }
+      }
+    });
+
+    return problemas;
+  });
+  tieneProblemas(fila: number): boolean {
+    return Object.keys(this.problemas()[fila] ?? {}).length > 0;
+  }
+
+  readonly filasConProblemas = computed(
+    () => this.problemas().filter((p) => Object.keys(p).length > 0).length,
+  );
+  /** Errores del servidor que no son de una fila (lo común): se corrigen en el paso 1 */
+  readonly erroresComunes = computed(() =>
+    Object.entries(this.errores()).filter(([campo]) => !campo.startsWith('equipos.')),
+  );
+
+  readonly etiquetas = computed(() =>
+    etiquetasDelLote(this.siguienteEtiqueta()?.etiqueta, this.filas().length),
+  );
+
+  readonly nombreDe = {
+    empresa: () => this.opciones()?.empresas.find((e) => e.id === this.empresaId())?.nombre ?? '—',
+    sede: () => this.opciones()?.sedes.find((s) => s.id === this.sedeId())?.nombre ?? '—',
+    modelo: () => {
+      const fabricante =
+        this.opciones()?.fabricantes.find((f) => f.id === this.fabricanteId())?.nombre ?? '';
+      const tipo =
+        this.opciones()?.tiposActivo.find((t) => t.id === this.tipoActivoId())?.nombre ?? '';
+      const modelo = this.opciones()?.modelos.find((m) => m.id === this.modeloId())?.nombre ?? '';
+      return `${tipo} ${fabricante} ${modelo}`.trim() || '—';
+    },
+    sistema: () =>
+      this.opciones()?.sistemasOperativos.find((s) => s.id === this.sistemaOperativoId())?.nombre ??
+      null,
+    aplicaciones: () =>
+      (this.opciones()?.aplicaciones ?? [])
+        .filter((a) => this.aplicaciones().has(a.id))
+        .map((a) => a.nombre)
+        .join(', '),
+  };
+
+  /** Desde una compra en edición se vuelve a ella; si no, se registra una compra nueva */
+  readonly compraEnEdicion = computed(() => {
+    const compra = this.compra();
+    return compra && compra !== 'nueva' ? compra : null;
+  });
+  readonly puedeRegistrarCompra = computed(() =>
+    this.sesion.puede(
+      this.compraEnEdicion() ? 'operaciones.compras.editar' : 'operaciones.compras.crear',
+    ),
+  );
+
+  constructor() {
+    // Vista previa de la primera etiqueta cuando hay empresa y tipo
+    effect(() => {
+      this.empresaId();
+      this.tipoActivoId();
+      untracked(() => this.actualizarSiguienteEtiqueta());
+    });
+  }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.opciones.set(await this.http.get<OpcionesEquipo>(`${API}/opciones`));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  private actualizarSiguienteEtiqueta(): void {
+    const empresaId = this.empresaId();
+    const tipoActivoId = this.tipoActivoId();
+    if (!empresaId || !tipoActivoId) {
+      this.siguienteEtiqueta.set(null);
+      return;
+    }
+    this.http
+      .get<SiguienteEtiqueta>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId })
+      .then((s) => this.siguienteEtiqueta.set(s))
+      .catch(() => this.siguienteEtiqueta.set(null));
+  }
+
+  // ── Paso 1: lo común
+
+  elegirFabricante(valor: string): void {
+    this.fabricanteId.set(valor ? Number(valor) : null);
+    this.tipoActivoId.set(null);
+    this.modeloId.set(null);
+  }
+
+  /** Al cambiar de tipo, lo que la nueva categoría no lleva se limpia (como el formulario individual) */
+  elegirTipo(valor: string): void {
+    this.tipoActivoId.set(valor ? Number(valor) : null);
+    this.modeloId.set(null);
+    if (!this.lleva('dominio')) {
+      this.dominio.set('');
+    }
+    if (!this.lleva('sistemaOperativo')) {
+      this.sistemaOperativoId.set(null);
+      this.osLicenciado.set(false);
+    }
+    if (!this.lleva('aplicaciones')) {
+      this.aplicaciones.set(new Set());
+    }
+    const campos = this.columnas().map((c) => c.campo);
+    this.filas.update((filas) =>
+      filas.map((fila) => ({
+        numeroSerie: fila.numeroSerie,
+        imei2: campos.includes('imei2') ? fila.imei2 : '',
+        macWifi: campos.includes('macWifi') ? fila.macWifi : '',
+        macEthernet: campos.includes('macEthernet') ? fila.macEthernet : '',
+      })),
+    );
+  }
+
+  alternarAplicacion(id: number): void {
+    this.aplicaciones.update((actuales) => {
+      const nuevas = new Set(actuales);
+      nuevas.has(id) ? nuevas.delete(id) : nuevas.add(id);
+      return nuevas;
+    });
+  }
+
+  error(campo: string): string | undefined {
+    return this.errores()[campo];
+  }
+
+  /** Lo obligatorio del paso 1, con las mismas reglas del alta individual */
+  private erroresDelPaso1(): Record<string, string> {
+    const errores: Record<string, string> = {};
+    const requeridos: [string, unknown, string][] = [
+      ['empresaId', this.empresaId(), 'Elige la empresa.'],
+      ['sedeId', this.sedeId(), 'Elige la sede.'],
+      ['fabricanteId', this.fabricanteId(), 'Elige el fabricante.'],
+      ['tipoActivoId', this.tipoActivoId(), 'Elige el tipo de activo.'],
+      ['modeloId', this.modeloId(), 'Elige el modelo.'],
+      ['color', this.color().trim(), 'Escribe el color.'],
+    ];
+    if (this.esComputadora()) {
+      requeridos.push(
+        ['dominio', this.dominio().trim(), 'Escribe el dominio.'],
+        ['sistemaOperativoId', this.sistemaOperativoId(), 'Elige el sistema operativo.'],
+      );
+    }
+    for (const [campo, valor, mensaje] of requeridos) {
+      if (!valor) {
+        errores[campo] = mensaje;
+      }
+    }
+
+    return errores;
+  }
+
+  // ── Paso 2: lo de cada equipo
+
+  idCelda(fila: number, columna: number): string {
+    return `lote-celda-${fila}-${columna}`;
+  }
+
+  private enfocar(fila: number, columna: number): void {
+    setTimeout(() => {
+      const celda = document.getElementById(this.idCelda(fila, columna)) as HTMLInputElement | null;
+      celda?.focus();
+      celda?.select();
+    });
+  }
+
+  cambiarCelda(
+    indice: number,
+    campo: CampoDeCada,
+    valor: string,
+    entrada?: HTMLInputElement,
+  ): void {
+    const limpio = campo === 'macWifi' || campo === 'macEthernet' ? formatearMac(valor) : valor;
+    if (entrada && entrada.value !== limpio) {
+      entrada.value = limpio;
+    }
+    this.filas.update((filas) =>
+      filas.map((fila, i) => (i === indice ? { ...fila, [campo]: limpio } : fila)),
+    );
+    this.quitarError(`equipos.${indice}.${campo}`);
+  }
+
+  private quitarError(clave: string): void {
+    if (clave in this.errores()) {
+      this.errores.update(({ [clave]: _, ...resto }) => resto);
+    }
+  }
+
+  // ── Escanear con la cámara: cada código leído va a la columna elegida, en la siguiente fila vacía
+
+  readonly escaneando = signal(false);
+  /** La columna donde caen las lecturas (por defecto, la de la celda donde estaba el cursor) */
+  readonly columnaEscaneo = signal(0);
+  /** La celda donde está el cursor: desde su fila se buscan las vacías */
+  private celdaActiva = { fila: 0, columna: 0 };
+
+  alEnfocarCelda(fila: number, columna: number): void {
+    this.celdaActiva = { fila, columna };
+  }
+
+  abrirCamara(): void {
+    const columna = Math.min(this.celdaActiva.columna, this.columnas().length - 1);
+    this.columnaEscaneo.set(Math.max(0, columna));
+    this.escaneando.set(true);
+  }
+
+  /** Lo leído va a la primera fila vacía de esa columna, desde donde estaba el cursor; si no hay, se agrega una */
+  escaneado(texto: string): void {
+    const columna = this.columnas()[this.columnaEscaneo()];
+    if (!columna) {
+      return;
+    }
+    const filas = this.filas();
+    let indice = filas.findIndex((fila, i) => i >= this.celdaActiva.fila && !fila[columna.campo].trim());
+    if (indice < 0) {
+      indice = filas.findIndex((fila) => !fila[columna.campo].trim());
+    }
+    if (indice < 0) {
+      if (filas.length >= MAXIMO_POR_LOTE) {
+        avisos.error(`Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`);
+        return;
+      }
+      this.filas.update((actuales) => [...actuales, filaVacia()]);
+      indice = filas.length;
+    }
+    this.cambiarCelda(indice, columna.campo, texto);
+    this.celdaActiva = { fila: indice + 1, columna: this.columnaEscaneo() };
+  }
+
+  /** Enter (lo manda el lector de códigos al final de cada lectura): a la misma columna de la fila siguiente */
+  siguienteFila(evento: Event, fila: number, columna: number): void {
+    evento.preventDefault();
+    if (fila === this.filas().length - 1) {
+      if (this.filas().length >= MAXIMO_POR_LOTE) {
+        avisos.error(`Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`);
+        return;
+      }
+      this.filas.update((filas) => [...filas, filaVacia()]);
+    }
+    this.enfocar(fila + 1, columna);
+  }
+
+  /** Pegar varias celdas de Excel en una celda llena la tabla desde ahí; un solo valor se pega como siempre */
+  pegarEnCelda(evento: ClipboardEvent, fila: number, columna: number): void {
+    const texto = evento.clipboardData?.getData('text/plain') ?? '';
+    if (!/[\t\n]/.test(texto.replace(/[\r\n]+$/, ''))) {
+      return;
+    }
+    evento.preventDefault();
+    this.pegar(leerPegado(texto), fila, columna);
+  }
+
+  /** El área "Pegar desde Excel": reemplaza la tabla con lo pegado */
+  armarDesdeTexto(): void {
+    const pegado = leerPegado(this.textoPegado());
+    if (pegado.length === 0) {
+      avisos.error('Pega primero las columnas copiadas de Excel.');
+      return;
+    }
+    this.filas.set([]);
+    this.pegar(pegado, 0, 0);
+    this.textoPegado.set('');
+  }
+
+  private pegar(pegado: string[][], fila: number, columna: number): void {
+    let filas = pegarEnFilas(
+      this.filas(),
+      pegado,
+      fila,
+      this.columnas().map((c) => c.campo),
+      columna,
+    );
+    if (filas.length > MAXIMO_POR_LOTE) {
+      avisos.error(
+        `Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez: se tomaron las primeras ${MAXIMO_POR_LOTE} filas.`,
+      );
+      filas = filas.slice(0, MAXIMO_POR_LOTE);
+    }
+    this.filas.set(filas.length ? filas : [filaVacia()]);
+    this.limpiarErroresDeFilas();
+    avisos.exito(`Se pegaron ${pegado.length} ${pegado.length === 1 ? 'fila' : 'filas'}.`);
+  }
+
+  agregarFila(): void {
+    if (this.filas().length >= MAXIMO_POR_LOTE) {
+      avisos.error(`Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`);
+      return;
+    }
+    this.filas.update((filas) => [...filas, filaVacia()]);
+    this.enfocar(this.filas().length - 1, 0);
+  }
+
+  quitarFila(indice: number): void {
+    this.filas.update((filas) => {
+      const quedan = filas.filter((_, i) => i !== indice);
+      return quedan.length ? quedan : [filaVacia()];
+    });
+    this.limpiarErroresDeFilas();
+  }
+
+  /** Al cambiar las filas de lugar, los errores del servidor por fila ya no corresponden */
+  private limpiarErroresDeFilas(): void {
+    this.errores.update((errores) =>
+      Object.fromEntries(
+        Object.entries(errores).filter(([campo]) => !campo.startsWith('equipos.')),
+      ),
+    );
+  }
+
+  // ── Navegación entre pasos
+
+  async siguiente(): Promise<void> {
+    if (this.paso() === 1) {
+      const errores = this.erroresDelPaso1();
+      this.errores.set(errores);
+      if (Object.keys(errores).length > 0) {
+        avisos.error('Completa los datos marcados.');
+        return;
+      }
+      if (this.siguienteEtiqueta()?.aviso) {
+        avisos.error(this.siguienteEtiqueta()!.aviso!);
+        return;
+      }
+      this.irAPaso(2);
+      this.enfocar(0, 0);
+      return;
+    }
+
+    if (this.paso() === 2) {
+      const llenas = this.filas().filter((fila) => !estaVacia(fila));
+      if (llenas.length === 0) {
+        avisos.error(
+          this.esMovil()
+            ? 'Escribe, pega o escanea al menos un IMEI.'
+            : 'Escribe, pega o escanea al menos un número de serie.',
+        );
+        return;
+      }
+      if (llenas.length !== this.filas().length) {
+        this.filas.set(llenas);
+        this.limpiarErroresDeFilas();
+      }
+      await this.comprobarSeries();
+      this.actualizarSiguienteEtiqueta();
+      this.irAPaso(3);
+    }
+  }
+
+  irAPaso(paso: number): void {
+    this.paso.set(paso);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Marca las series que ya tiene algún equipo (el backend lo vuelve a validar al crear) */
+  private async comprobarSeries(): Promise<void> {
+    const series = this.filas()
+      .flatMap((fila) => [fila.numeroSerie.trim(), fila.imei2.trim()])
+      .filter((serie) => serie);
+    this.comprobando.set(true);
+    try {
+      const { registradas } = await this.http.post<{ registradas: string[] }>(
+        `${API}/series-registradas`,
+        { series },
+      );
+      this.registradas.set(new Set(registradas.map((serie) => serie.trim().toUpperCase())));
+    } catch {
+      // Sin la comprobación se sigue: al crear, el servidor la hace igual
+      this.registradas.set(new Set());
+    } finally {
+      this.comprobando.set(false);
+    }
+  }
+
+  // ── Paso 3: crear
+
+  async crear(): Promise<void> {
+    if (this.filasConProblemas() > 0) {
+      avisos.error('Corrige las filas marcadas en rojo antes de crear.');
+      return;
+    }
+    this.guardando.set(true);
+    const datos = {
+      empresaId: this.empresaId(),
+      sedeId: this.sedeId(),
+      fabricanteId: this.fabricanteId(),
+      tipoActivoId: this.tipoActivoId(),
+      modeloId: this.modeloId(),
+      color: this.color(),
+      dominio: this.lleva('dominio') ? this.dominio() : '',
+      sistemaOperativoId: this.lleva('sistemaOperativo') ? this.sistemaOperativoId() : null,
+      osLicenciado: this.lleva('sistemaOperativo') && this.osLicenciado(),
+      aplicaciones: this.lleva('aplicaciones') ? [...this.aplicaciones()] : [],
+      notasCondicion: this.notasCondicion(),
+      equipos: this.filas().map((fila) => ({
+        numeroSerie: fila.numeroSerie.trim(),
+        imei2: this.esMovil() ? fila.imei2.trim() : '',
+        macWifi: this.lleva('macWifi') ? fila.macWifi : '',
+        macEthernet: this.lleva('macEthernet') ? fila.macEthernet : '',
+      })),
+    };
+
+    try {
+      const { etiquetas } = await this.http.post<{ etiquetas: string[] }>(`${API}/lote`, datos);
+      this.errores.set({});
+      this.creadas.set(etiquetas);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      if (errorApi.estado === 422) {
+        this.errores.set(errorApi.errores);
+        avisos.error('No se creó ningún equipo: corrige lo marcado y vuelve a intentarlo.');
+      } else {
+        avisos.error(errorApi);
+      }
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  /** "OSFLAP0124 … OSFLAP0173" (o la única) */
+  rango(etiquetas: string[]): string {
+    return etiquetas.length === 1
+      ? etiquetas[0]
+      : `${etiquetas[0]} … ${etiquetas[etiquetas.length - 1]}`;
+  }
+
+  // ── Al terminar
+
+  /** A la compra (nueva o la que se editaba) con estos equipos ya agregados */
+  registrarCompra(): void {
+    const agregar = (this.creadas() ?? []).join(',');
+    const compra = this.compraEnEdicion();
+    this.router.navigate(
+      compra ? ['/operaciones/compras', compra, 'editar'] : ['/operaciones/compras/nueva'],
+      { queryParams: { agregar } },
+    );
+  }
+
+  /** Uno: su ficha. Varios: el listado con su modelo y empresa */
+  verEquipos(): void {
+    const etiquetas = this.creadas() ?? [];
+    if (etiquetas.length === 1) {
+      this.router.navigate(['/inventario/equipos', etiquetas[0]]);
+      return;
+    }
+    this.router.navigate(['/inventario/equipos'], {
+      queryParams: { modeloId: this.modeloId(), empresaId: this.empresaId() },
+    });
+  }
+
+  /** Otro lote con los mismos datos comunes (se pueden cambiar en el paso 1) */
+  crearOtroLote(): void {
+    this.creadas.set(null);
+    this.filas.set([filaVacia()]);
+    this.registradas.set(new Set());
+    this.errores.set({});
+    this.actualizarSiguienteEtiqueta();
+    this.irAPaso(1);
+  }
+
+  /** De vuelta a la compra sin agregar nada (su borrador se recupera) */
+  volverALaCompra(): void {
+    const compra = this.compraEnEdicion();
+    this.router.navigate(
+      compra ? ['/operaciones/compras', compra, 'editar'] : ['/operaciones/compras/nueva'],
+      { queryParams: { agregar: '' } },
+    );
+  }
+}

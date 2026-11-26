@@ -135,16 +135,111 @@ public class EquipoService {
         // Dos altas a la vez del mismo prefijo esperan su turno: no se repite la etiqueta
         equipos.bloquearPrefijo(prefijo);
 
+        return detalle(insertar(datos, referencias, formatoEtiqueta(prefijo, equipos.mayorNumeroDeEtiqueta(prefijo) + 1)));
+    }
+
+    /** Equipos que se pueden crear de una vez con "Crear varios" */
+    public static final int MAXIMO_POR_LOTE = 200;
+
+    /** Lo de cada equipo del lote: sus errores van por fila (equipos.3.numeroSerie); los demás, una sola vez */
+    private static final java.util.Set<String> CAMPOS_DE_CADA_EQUIPO = java.util.Set.of("numeroSerie", "macWifi", "macEthernet", "imei2");
+
+    /**
+     * "Crear varios": cada equipo del lote pasa por las mismas reglas que el alta individual y toma la etiqueta
+     * siguiente, en el orden de las filas. Además, las series, IMEI y MAC no se repiten dentro del lote. Se crean
+     * todos o ninguno: con un error en cualquier fila no se crea nada y se responden todos los errores.
+     */
+    @Transactional
+    public List<String> crearLote(EquipoDtos.Lote lote) {
+        List<EquipoDtos.EquipoDelLote> filas = lote.equipos() == null ? List.of() : lote.equipos();
+        if (filas.isEmpty()) {
+            throw new ErrorDeValidacion("equipos", "Agrega al menos un equipo.");
+        }
+        if (filas.size() > MAXIMO_POR_LOTE) {
+            throw new ErrorDeValidacion("equipos", "Se pueden crear hasta " + MAXIMO_POR_LOTE + " equipos a la vez; divide la compra en varios lotes.");
+        }
+
+        var errores = new LinkedHashMap<String, String>();
+        var datosDeCada = new ArrayList<Datos>();
+        var referenciasDeCada = new ArrayList<Referencias>();
+        // Serie, IMEI o MAC ya vista en el lote → la fila donde apareció primero
+        var seriesDelLote = new java.util.HashMap<String, Integer>();
+        var macsDelLote = new java.util.HashMap<String, Integer>();
+
+        for (int i = 0; i < filas.size(); i++) {
+            var fila = filas.get(i) == null ? new EquipoDtos.EquipoDelLote(null, null, null, null) : filas.get(i);
+            var datos = lote.datosDe(fila);
+            var deLaFila = new LinkedHashMap<String, String>();
+            var referencias = validar(datos, null, true, deLaFila);
+            datosDeCada.add(datos);
+            referenciasDeCada.add(referencias);
+
+            final int indice = i;
+            deLaFila.forEach((campo, mensaje) ->
+                    errores.putIfAbsent(CAMPOS_DE_CADA_EQUIPO.contains(campo) ? "equipos." + indice + "." + campo : campo, mensaje));
+
+            boolean movil = referencias.tipo() != null && "MOVIL".equals(referencias.tipo().getCategoria());
+            repetidoEnElLote(texto(fila.numeroSerie()), "numeroSerie", i, seriesDelLote, deLaFila, errores, movil ? "Ese IMEI" : "Esa serie");
+            repetidoEnElLote(movil ? texto(fila.imei2()) : null, "imei2", i, seriesDelLote, deLaFila, errores, "Ese IMEI");
+            repetidoEnElLote(texto(fila.macWifi()) == null ? null : Mac.normalizar(fila.macWifi()), "macWifi", i, macsDelLote, deLaFila, errores, "Esa MAC");
+            repetidoEnElLote(texto(fila.macEthernet()) == null ? null : Mac.normalizar(fila.macEthernet()), "macEthernet", i, macsDelLote, deLaFila, errores,
+                    "Esa MAC");
+        }
+        lanzarSiHay(errores);
+
+        var comunes = referenciasDeCada.getFirst();
+        String prefijo = prefijo(comunes.empresa(), comunes.tipo());
+        if (prefijo == null) {
+            throw new ErrorDeValidacion("empresaId", faltaAbreviatura(comunes.empresa(), comunes.tipo()));
+        }
+
+        // Un solo turno para todo el lote: las etiquetas quedan seguidas
+        equipos.bloquearPrefijo(prefijo);
+        int mayor = equipos.mayorNumeroDeEtiqueta(prefijo);
+        var etiquetas = new ArrayList<String>();
+        for (int i = 0; i < datosDeCada.size(); i++) {
+            etiquetas.add(insertar(datosDeCada.get(i), referenciasDeCada.get(i), formatoEtiqueta(prefijo, mayor + 1 + i)).getEtiqueta());
+        }
+
+        return etiquetas;
+    }
+
+    /** Marca la fila si su valor ya apareció en una fila anterior del lote (sin pisar otro error de ese campo) */
+    private static void repetidoEnElLote(String valor, String campo, int fila, Map<String, Integer> vistos, Map<String, String> erroresDeLaFila,
+                                         Map<String, String> errores, String nombre) {
+        if (valor == null || erroresDeLaFila.containsKey(campo)) {
+            return;
+        }
+        Integer anterior = vistos.putIfAbsent(valor.toUpperCase(java.util.Locale.ROOT), fila);
+        if (anterior != null) {
+            errores.putIfAbsent("equipos." + fila + "." + campo, nombre + " ya está en la fila " + (anterior + 1) + " del lote.");
+        }
+    }
+
+    /** De las series (o IMEI) pedidas, las que ya tiene algún equipo, para marcarlas antes de crear un lote */
+    @Transactional(readOnly = true)
+    public List<String> seriesRegistradas(List<String> series) {
+        if (series == null) {
+            return List.of();
+        }
+        if (series.size() > MAXIMO_POR_LOTE * 2) {
+            throw new ErrorDeValidacion("series", "Se pueden comprobar hasta " + MAXIMO_POR_LOTE * 2 + " series a la vez.");
+        }
+
+        return series.stream().filter(s -> texto(s) != null).distinct().filter(s -> equipos.serieEnUso(s.trim(), null)).toList();
+    }
+
+    /** Guarda el equipo nuevo (DISPONIBLE) con su software; el software toma una licencia libre, si hay (como v1) */
+    private Equipo insertar(Datos datos, Referencias referencias, String etiqueta) {
         var equipo = new Equipo();
-        equipo.setEtiqueta(formatoEtiqueta(prefijo, equipos.mayorNumeroDeEtiqueta(prefijo) + 1));
+        equipo.setEtiqueta(etiqueta);
         equipo.setEstado(EstadoEquipo.DISPONIBLE);
         aplicar(equipo, datos, referencias);
         equipos.save(equipo);
         sincronizarSoftware(equipo.getId(), datos);
-        // Como v1: el software instalado toma una licencia libre, si hay
         licencias.asignarAEquipo(equipo.getId());
 
-        return detalle(equipo);
+        return equipo;
     }
 
     @Transactional

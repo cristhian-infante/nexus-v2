@@ -247,6 +247,21 @@ public class EquipoController {
         return servicio.crear(datos);
     }
 
+    /** "Crear varios": todos los equipos de una compra con los mismos datos y su propia serie; todos o ninguno */
+    @PostMapping("/lote")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventario.equipos.crear')")
+    public EquipoDtos.LoteCreado crearLote(@RequestBody EquipoDtos.Lote lote) {
+        return new EquipoDtos.LoteCreado(servicio.crearLote(lote));
+    }
+
+    /** De las series (o IMEI) del lote que se está armando, las que ya están registradas (se marcan antes de crear) */
+    @PostMapping("/series-registradas")
+    @PreAuthorize("hasAuthority('inventario.equipos.crear')")
+    public EquipoDtos.SeriesRegistradas seriesRegistradas(@RequestBody EquipoDtos.Series pedido) {
+        return new EquipoDtos.SeriesRegistradas(servicio.seriesRegistradas(pedido.series()));
+    }
+
     @PutMapping("/{etiqueta}")
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
     public Detalle actualizar(@PathVariable String etiqueta, @RequestBody Datos datos) {

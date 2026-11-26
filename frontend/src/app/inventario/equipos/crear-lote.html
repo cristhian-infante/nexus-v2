@@ -1,0 +1,358 @@
+<div class="flex flex-col gap-6 pb-4">
+  <div>
+    @if (compra()) {
+      <button type="button" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden" (click)="volverALaCompra()"><ng-icon name="lucideArrowLeft" size="14" />Volver a la compra</button>
+    } @else {
+      <a routerLink="/inventario/equipos" class="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><ng-icon name="lucideArrowLeft" size="14" />Volver</a>
+    }
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">Crear varios equipos</h1>
+    <p class="text-sm text-muted-foreground">
+      Para los equipos de una compra: los datos comunes se eligen una vez y de cada equipo solo se pide su serie (y sus MAC, si las lleva). Hasta {{ maximo }} por lote.
+    </p>
+  </div>
+
+  <nx-pasos-formulario [pasos]="nombresPasos" [actual]="paso()" (elegir)="irAPaso($event)" />
+
+  <!-- Paso 1: lo común -->
+  @if (paso() === 1) {
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
+      <div class="mb-4 rounded-lg border border-dashed p-3">
+        @if (siguienteEtiqueta(); as s) {
+          @if (s.etiqueta) {
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span class="flex items-center gap-2 text-sm text-muted-foreground"><ng-icon name="lucideTag" />El primero será</span>
+              <span class="font-mono text-lg font-semibold text-emerald-700 dark:text-emerald-400">{{ s.etiqueta }}</span>
+              <span class="text-sm text-muted-foreground">y los demás siguen la numeración.</span>
+            </div>
+          } @else if (s.aviso) {
+            <p class="flex gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <ng-icon name="lucideTriangleAlert" class="mt-0.5 shrink-0" />
+              <span>{{ s.aviso }} Agrégala en <a routerLink="/inventario/empresas" class="font-medium underline">Empresas</a> o <a routerLink="/inventario/tipo-activos" class="font-medium underline">Tipos de activo</a>.</span>
+            </p>
+          }
+        } @else {
+          <p class="flex items-center gap-2 text-sm text-muted-foreground"><ng-icon name="lucideTag" />Elige la empresa y el tipo de activo para ver la etiqueta del primero.</p>
+        }
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-3">
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-empresa">Empresa <span class="text-destructive">*</span></label>
+          <select id="lote-empresa" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="empresaId() ?? ''" (change)="empresaId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="">Seleccionar...</option>
+            @for (empresa of opciones()?.empresas ?? []; track empresa.id) {
+              <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nombre }}</option>
+            }
+          </select>
+          @if (error('empresaId')) { <p class="text-sm text-destructive">{{ error('empresaId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-sede">Sede <span class="text-destructive">*</span></label>
+          <select id="lote-sede" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sedeId() ?? ''" (change)="sedeId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="">Seleccionar...</option>
+            @for (sede of opciones()?.sedes ?? []; track sede.id) {
+              <option [value]="sede.id" [selected]="sede.id === sedeId()">{{ sede.nombre }}</option>
+            }
+          </select>
+          @if (error('sedeId')) { <p class="text-sm text-destructive">{{ error('sedeId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-fabricante">Fabricante <span class="text-destructive">*</span></label>
+          <select id="lote-fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
+            <option value="">Seleccionar...</option>
+            @for (fabricante of opciones()?.fabricantes ?? []; track fabricante.id) {
+              <option [value]="fabricante.id" [selected]="fabricante.id === fabricanteId()">{{ fabricante.nombre }}</option>
+            }
+          </select>
+          @if (error('fabricanteId')) { <p class="text-sm text-destructive">{{ error('fabricanteId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-tipo">Tipo de activo <span class="text-destructive">*</span></label>
+          <select id="lote-tipo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!fabricanteId()" [value]="tipoActivoId() ?? ''" (change)="elegirTipo($any($event.target).value)">
+            <option value="">{{ fabricanteId() ? 'Seleccionar...' : 'Primero el fabricante' }}</option>
+            @for (tipo of tiposDelFabricante(); track tipo.id) {
+              <option [value]="tipo.id" [selected]="tipo.id === tipoActivoId()">{{ tipo.nombre }}</option>
+            }
+          </select>
+          @if (error('tipoActivoId')) { <p class="text-sm text-destructive">{{ error('tipoActivoId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-modelo">Modelo <span class="text-destructive">*</span></label>
+          <select id="lote-modelo" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50" [disabled]="!tipoActivoId()" [value]="modeloId() ?? ''" (change)="modeloId.set($any($event.target).value ? +$any($event.target).value : null)">
+            <option value="">{{ tipoActivoId() ? 'Seleccionar...' : 'Primero el tipo' }}</option>
+            @for (modelo of modelosDisponibles(); track modelo.id) {
+              <option [value]="modelo.id" [selected]="modelo.id === modeloId()">{{ modelo.nombre }}</option>
+            }
+          </select>
+          @if (error('modeloId')) { <p class="text-sm text-destructive">{{ error('modeloId') }}</p> }
+        </div>
+
+        <div class="space-y-1.5">
+          <label hlmLabel for="lote-color">Color <span class="text-destructive">*</span></label>
+          <input hlmInput id="lote-color" class="w-full" [value]="color()" (input)="color.set($any($event.target).value)" />
+          @if (error('color')) { <p class="text-sm text-destructive">{{ error('color') }}</p> }
+        </div>
+
+        @if (lleva('dominio')) {
+          <div class="space-y-1.5">
+            <label hlmLabel for="lote-dominio">Dominio @if (esComputadora()) { <span class="text-destructive">*</span> }</label>
+            <input hlmInput id="lote-dominio" class="w-full" [value]="dominio()" (input)="dominio.set($any($event.target).value)" />
+            @if (error('dominio')) { <p class="text-sm text-destructive">{{ error('dominio') }}</p> }
+          </div>
+        }
+
+        @if (lleva('sistemaOperativo')) {
+          <div class="space-y-1.5">
+            <label hlmLabel for="lote-so">Sistema operativo @if (esComputadora()) { <span class="text-destructive">*</span> }</label>
+            <select id="lote-so" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="sistemaOperativoId() ?? ''" (change)="sistemaOperativoId.set($any($event.target).value ? +$any($event.target).value : null)">
+              <option value="">Seleccionar...</option>
+              @for (so of opciones()?.sistemasOperativos ?? []; track so.id) {
+                <option [value]="so.id" [selected]="so.id === sistemaOperativoId()">{{ so.nombre }}</option>
+              }
+            </select>
+            @if (error('sistemaOperativoId')) { <p class="text-sm text-destructive">{{ error('sistemaOperativoId') }}</p> }
+            <label class="mt-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" class="size-4 accent-primary" [checked]="osLicenciado()" (change)="osLicenciado.set(!osLicenciado())" />
+              Sistema operativo licenciado
+            </label>
+          </div>
+        }
+
+        @if (lleva('aplicaciones')) {
+          <div class="space-y-1.5 md:col-span-2">
+            <span hlmLabel>Aplicaciones instaladas</span>
+            <div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto rounded-md border p-2">
+              @for (aplicacion of opciones()?.aplicaciones ?? []; track aplicacion.id) {
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="checkbox" class="size-4 accent-primary" [checked]="aplicaciones().has(aplicacion.id)" (change)="alternarAplicacion(aplicacion.id)" />
+                  {{ aplicacion.nombre }}{{ aplicacion.esAntivirus ? ' · antivirus' : '' }}
+                </label>
+              }
+            </div>
+            <p class="text-xs text-muted-foreground">Incluye aquí el antivirus de los equipos.</p>
+            @if (error('aplicaciones')) { <p class="text-sm text-destructive">{{ error('aplicaciones') }}</p> }
+          </div>
+        }
+
+        <div class="space-y-1.5 md:col-span-3">
+          <label hlmLabel for="lote-notas">Notas de condición</label>
+          <textarea hlmTextarea id="lote-notas" rows="2" class="w-full" [value]="notasCondicion()" (input)="notasCondicion.set($any($event.target).value)"></textarea>
+        </div>
+      </div>
+      @if (datosDeLaCategoria().nota) {
+        <p class="mt-4 flex items-start gap-1.5 text-sm text-muted-foreground"><ng-icon name="lucideInfo" class="mt-0.5 shrink-0" />{{ datosDeLaCategoria().nota }}</p>
+      }
+      <p class="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
+        <ng-icon name="lucideInfo" class="mt-0.5 shrink-0" />La IP, el nombre del PC, la VPN y los accesos remotos se llenan después en cada equipo, al configurarlo.
+      </p>
+    </section>
+  }
+
+  <!-- Paso 2: lo de cada equipo -->
+  @if (paso() === 2) {
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
+      <div class="mb-4 grid gap-3 text-sm text-muted-foreground md:grid-cols-3">
+        <p class="flex items-start gap-2"><ng-icon name="lucideClipboardPaste" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">Pegar:</strong> copia las columnas en Excel y pégalas en la primera celda (o abajo, en "Pegar desde Excel"). La tabla se arma sola.</span></p>
+        <p class="flex items-start gap-2"><ng-icon name="lucideScanLine" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">Escanear:</strong> con la pistola lectora, o con la cámara del celular o la laptop ("Escanear con la cámara"). Cada lectura pasa sola a la fila siguiente.</span></p>
+        <p class="flex items-start gap-2"><ng-icon name="lucideInfo" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">A mano:</strong> Enter baja a la fila siguiente; las filas vacías no se crean.</span></p>
+      </div>
+
+      <div class="overflow-x-auto rounded-lg border">
+        <table class="w-full text-sm">
+          <thead class="bg-muted/50 text-left text-xs text-muted-foreground">
+            <tr>
+              <th class="w-10 px-2 py-2 text-right font-medium">#</th>
+              @for (columna of columnas(); track columna.campo) {
+                <th class="px-2 py-2 font-medium">{{ columna.titulo }} @if (columna.obligatoria) { <span class="text-destructive">*</span> }</th>
+              }
+              <th class="w-10"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filas(); track $index; let i = $index) {
+              <tr class="border-t">
+                <td class="px-2 py-1 text-right font-mono text-xs text-muted-foreground">{{ i + 1 }}</td>
+                @for (columna of columnas(); track columna.campo; let c = $index) {
+                  <td class="px-1 py-1 align-top">
+                    <input
+                      #celda
+                      hlmInput
+                      class="h-8 w-full min-w-36 font-mono"
+                      autocomplete="off"
+                      [id]="idCelda(i, c)"
+                      [class.border-destructive]="!!errores()['equipos.' + i + '.' + columna.campo]"
+                      [attr.aria-label]="columna.titulo + ' del equipo ' + (i + 1)"
+                      [attr.maxlength]="columna.mac ? 17 : columna.campo === 'imei2' ? 15 : null"
+                      [attr.inputmode]="esMovil() && !columna.mac ? 'numeric' : null"
+                      [placeholder]="i === 0 ? columna.ejemplo : ''"
+                      [value]="fila[columna.campo]"
+                      (input)="cambiarCelda(i, columna.campo, celda.value, celda)"
+                      (focus)="alEnfocarCelda(i, c)"
+                      (keydown.enter)="siguienteFila($event, i, c)"
+                      (paste)="pegarEnCelda($event, i, c)"
+                    />
+                    @if (errores()['equipos.' + i + '.' + columna.campo]; as mensaje) {
+                      <p class="mt-0.5 text-xs text-destructive">{{ mensaje }}</p>
+                    }
+                  </td>
+                }
+                <td class="px-1 py-1 align-top">
+                  <button hlmBtn type="button" variant="ghost" size="icon" class="size-8" [attr.aria-label]="'Quitar la fila ' + (i + 1)" title="Quitar fila" (click)="quitarFila(i)"><ng-icon name="lucideTrash2" /></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button hlmBtn type="button" variant="outline" size="sm" (click)="agregarFila()"><ng-icon name="lucidePlus" />Agregar fila</button>
+          <button hlmBtn type="button" size="sm" (click)="abrirCamara()"><ng-icon name="lucideScanLine" />Escanear con la cámara</button>
+          @if (columnas().length > 1) {
+            <label class="flex items-center gap-1.5 text-sm text-muted-foreground">
+              en
+              <select class="h-8 rounded-md border bg-background px-2 text-sm text-foreground" aria-label="Columna donde van las lecturas"
+                      [value]="columnaEscaneo()" (change)="columnaEscaneo.set(+$any($event.target).value)">
+                @for (columna of columnas(); track columna.campo; let c = $index) {
+                  <option [value]="c" [selected]="c === columnaEscaneo()">{{ columna.titulo }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <span class="text-sm text-muted-foreground">{{ filas().length }} {{ filas().length === 1 ? 'fila' : 'filas' }}</span>
+      </div>
+
+      <details class="mt-4 rounded-lg border p-3">
+        <summary class="cursor-pointer text-sm font-medium">Pegar desde Excel</summary>
+        <p class="mt-2 text-xs text-muted-foreground">
+          Columnas en este orden: {{ columnas().map((c) => c.titulo).join(' · ') }}. Reemplaza lo que hay en la tabla. Si copias también la fila de títulos, se salta.
+        </p>
+        <textarea hlmTextarea rows="5" class="mt-2 w-full font-mono text-xs" placeholder="Pega aquí (Ctrl+V)" [value]="textoPegado()" (input)="textoPegado.set($any($event.target).value)"></textarea>
+        <button hlmBtn type="button" size="sm" class="mt-2" (click)="armarDesdeTexto()"><ng-icon name="lucideClipboardPaste" />Armar la tabla</button>
+      </details>
+    </section>
+  }
+
+  <!-- Paso 3: revisar y crear -->
+  @if (paso() === 3) {
+    <section class="rounded-xl border bg-card p-5 shadow-xs">
+      <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div><dt class="text-xs text-muted-foreground">Equipo</dt><dd class="font-medium">{{ nombreDe.modelo() }}</dd></div>
+        <div><dt class="text-xs text-muted-foreground">Empresa y sede</dt><dd class="font-medium">{{ nombreDe.empresa() }} · {{ nombreDe.sede() }}</dd></div>
+        <div><dt class="text-xs text-muted-foreground">Color</dt><dd class="font-medium">{{ color() }}</dd></div>
+        @if (nombreDe.sistema(); as sistema) {
+          <div><dt class="text-xs text-muted-foreground">Sistema</dt><dd class="font-medium">{{ sistema }}{{ osLicenciado() ? ' (licenciado)' : '' }}</dd></div>
+        }
+        @if (nombreDe.aplicaciones()) {
+          <div class="sm:col-span-2"><dt class="text-xs text-muted-foreground">Aplicaciones</dt><dd>{{ nombreDe.aplicaciones() }}</dd></div>
+        }
+        @if (dominio()) {
+          <div><dt class="text-xs text-muted-foreground">Dominio</dt><dd>{{ dominio() }}</dd></div>
+        }
+      </dl>
+      <button hlmBtn type="button" variant="ghost" size="sm" class="mt-2" (click)="irAPaso(1)">Cambiar datos comunes</button>
+    </section>
+
+    @if (erroresComunes().length > 0) {
+      <div class="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+        @for (entrada of erroresComunes(); track entrada[0]) {
+          <p>{{ entrada[1] }}</p>
+        }
+        <button hlmBtn type="button" variant="outline" size="sm" class="mt-2" (click)="irAPaso(1)">Corregir en el paso 1</button>
+      </div>
+    }
+
+    <section class="rounded-xl border bg-card shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+        <h2 class="font-semibold">{{ filas().length }} {{ filas().length === 1 ? 'equipo' : 'equipos' }}</h2>
+        @if (comprobando()) {
+          <span class="text-sm text-muted-foreground">Comprobando las series...</span>
+        } @else if (filasConProblemas() > 0) {
+          <span class="flex items-center gap-1.5 text-sm text-destructive"><ng-icon name="lucideTriangleAlert" />{{ filasConProblemas() }} {{ filasConProblemas() === 1 ? 'fila con problemas' : 'filas con problemas' }}: corrígelas en el paso 2</span>
+        } @else {
+          <span class="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400"><ng-icon name="lucideCircleCheck" />Todo listo para crear</span>
+        }
+      </div>
+      @if (!etiquetas().length) {
+        <p class="px-5 pt-3 text-xs text-muted-foreground">No se pudo calcular la vista previa de las etiquetas: se generan al crear.</p>
+      }
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left text-xs text-muted-foreground">
+            <tr>
+              <th class="w-10 px-3 py-2 text-right font-medium">#</th>
+              <th class="px-3 py-2 font-medium">Etiqueta (vista previa)</th>
+              @for (columna of columnas(); track columna.campo) {
+                <th class="px-3 py-2 font-medium">{{ columna.titulo }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filas(); track $index; let i = $index) {
+              <tr class="border-t" [class.bg-destructive/5]="tieneProblemas(i)">
+                <td class="px-3 py-2 text-right font-mono text-xs text-muted-foreground">{{ i + 1 }}</td>
+                <td class="px-3 py-2 font-mono font-semibold">{{ etiquetas()[i] ?? '—' }}</td>
+                @for (columna of columnas(); track columna.campo) {
+                  <td class="px-3 py-2 align-top">
+                    <span class="font-mono" [class.text-destructive]="!!problemas()[i][columna.campo]">{{ fila[columna.campo] || '—' }}</span>
+                    @if (problemas()[i][columna.campo]; as problema) {
+                      <p class="text-xs text-destructive">{{ problema }}</p>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- Barra de pasos: siempre a la vista -->
+  <div class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 md:bottom-0 -mx-4 flex items-center justify-between gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+    <div>
+      @if (paso() > 1) {
+        <button hlmBtn type="button" variant="outline" (click)="irAPaso(paso() - 1)">Atrás</button>
+      } @else if (compra()) {
+        <button hlmBtn type="button" variant="outline" (click)="volverALaCompra()">Cancelar</button>
+      } @else {
+        <a hlmBtn variant="outline" routerLink="/inventario/equipos">Cancelar</a>
+      }
+    </div>
+    @if (paso() < 3) {
+      <button hlmBtn type="button" [disabled]="comprobando()" (click)="siguiente()">{{ comprobando() ? 'Comprobando...' : 'Siguiente' }}</button>
+    } @else {
+      <button hlmBtn type="button" [disabled]="guardando() || comprobando() || filasConProblemas() > 0" (click)="crear()">
+        {{ guardando() ? 'Creando...' : 'Crear ' + filas().length + (filas().length === 1 ? ' equipo' : ' equipos') }}
+      </button>
+    }
+  </div>
+</div>
+
+<!-- Al terminar -->
+<hlm-dialog [state]="creadas() ? 'open' : 'closed'" (closed)="creadas() && crearOtroLote()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle class="flex items-center gap-2"><ng-icon name="lucideCircleCheck" class="text-emerald-600" />Equipos creados</h3>
+      @if (creadas(); as etiquetas) {
+        <p hlmDialogDescription>
+          Se {{ etiquetas.length === 1 ? 'creó 1 equipo' : 'crearon ' + etiquetas.length + ' equipos' }} (<span class="font-mono">{{ rango(etiquetas) }}</span>), disponibles para asignar.
+        </p>
+      }
+    </hlm-dialog-header>
+    <div class="flex flex-col gap-2">
+      @if (puedeRegistrarCompra()) {
+        <button hlmBtn type="button" (click)="registrarCompra()"><ng-icon name="lucideShoppingCart" />{{ compraEnEdicion() ? 'Volver a la compra con estos equipos' : 'Registrar la compra con estos equipos' }}</button>
+      }
+      <button hlmBtn type="button" variant="outline" (click)="verEquipos()">Ver los equipos</button>
+      <button hlmBtn type="button" variant="ghost" (click)="crearOtroLote()">Crear otro lote</button>
+    </div>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<nx-escaner-codigos [(abierto)]="escaneando" [titulo]="'Escanear: ' + (columnas()[columnaEscaneo()]?.titulo ?? 'serie')" (leido)="escaneado($event)" />

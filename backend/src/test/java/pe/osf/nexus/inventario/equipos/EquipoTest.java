@@ -399,4 +399,55 @@ class EquipoTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
     }
+
+    private String lote(String filas) {
+        return """
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"color":"Negro","dominio":"osf.local",
+                 "sistemaOperativoId":%d,"aplicaciones":[%d],"equipos":[%s]}
+                """.formatted(laptop, lenovo, e14, empresa, sede, windows, sophos, filas);
+    }
+
+    private ResultActions crearLote(String json) throws Exception {
+        return mvc.perform(post(API + "/lote").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void crearVariosCreaElLoteConEtiquetasSeguidasYElSoftware() throws Exception {
+        crear(datosEquipo("PREVIA", "AABBCCDDEE00", "")).andExpect(status().isCreated());
+
+        crearLote(lote("""
+                {"numeroSerie":"L1","macWifi":"aa-bb-cc-dd-ee-01"},{"numeroSerie":"L2","macWifi":"AABBCCDDEE02"},
+                {"numeroSerie":"L3","macWifi":"AABBCCDDEE03","macEthernet":"AABBCCDDEE04"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etiquetas.length()").value(3))
+                .andExpect(jsonPath("$.etiquetas[0]").value("OSFLAP0002"))
+                .andExpect(jsonPath("$.etiquetas[2]").value("OSFLAP0004"));
+
+        mvc.perform(get(API + "/OSFLAP0004").header("Authorization", ti))
+                .andExpect(jsonPath("$.numeroSerie").value("L3"))
+                .andExpect(jsonPath("$.macWifi").value("AA:BB:CC:DD:EE:03"))
+                .andExpect(jsonPath("$.estado").value("DISPONIBLE"))
+                .andExpect(jsonPath("$.sistemaOperativo.nombre").value("Windows 11 Pro"));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipo_software WHERE software_id = ?", Long.class, sophos)).isEqualTo(4);
+    }
+
+    @Test
+    void crearVariosNoCreaNingunoSiUnaSerieSeRepiteEnElLoteOYaEstaRegistrada() throws Exception {
+        crear(datosEquipo("YA-REGISTRADA", "AABBCCDDEE00", "")).andExpect(status().isCreated());
+
+        crearLote(lote("""
+                {"numeroSerie":"L1","macWifi":"AABBCCDDEE01"},{"numeroSerie":"l1","macWifi":"AABBCCDDEE02"},
+                {"numeroSerie":"ya-registrada","macWifi":"AABBCCDDEE03"},{"numeroSerie":"L4"}"""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['equipos.1.numeroSerie'][0]").value("Esa serie ya está en la fila 1 del lote."))
+                .andExpect(jsonPath("$.errors['equipos.2.numeroSerie'][0]").value("El valor del campo número de serie ya está en uso."))
+                .andExpect(jsonPath("$.errors['equipos.3.macWifi'][0]").value("El campo MAC WiFi es obligatorio."));
+
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipos", Long.class)).isEqualTo(1);
+
+        mvc.perform(post(API + "/series-registradas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"series\":[\"ya-registrada\",\"NUEVA\"]}"))
+                .andExpect(jsonPath("$.registradas.length()").value(1))
+                .andExpect(jsonPath("$.registradas[0]").value("ya-registrada"));
+    }
 }

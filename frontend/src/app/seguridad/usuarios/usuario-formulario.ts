@@ -9,6 +9,7 @@ import { avisos } from '../../nucleo/avisos';
 import { API_USUARIOS, DatosUsuario, DetalleUsuario, OpcionesUsuario, datosDesde } from './usuarios.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { nombreApp } from '../../nucleo/marca';
+import { NOMBRES_TIPO_DOCUMENTO, TIPOS_DOCUMENTO } from '../../inventario/catalogos/personas';
 
 /**
  * Diálogo Nuevo/Editar usuario (como v1), en tres secciones: acceso, persona y roles. No pide
@@ -20,14 +21,16 @@ import { nombreApp } from '../../nucleo/marca';
   imports: [SelectorBuscable, FormsModule, HlmDialogImports, HlmButtonImports, HlmInputImports, HlmLabelImports],
   template: `
     <hlm-dialog [state]="usuario() ? 'open' : 'closed'" (closed)="cerrado.emit()">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex max-h-[90vh] flex-col sm:max-w-2xl">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex max-h-[94vh] w-[calc(100vw-1.5rem)] flex-col sm:max-w-[min(80rem,calc(100vw-4rem))]">
         <form class="flex min-h-0 flex-col gap-4" (ngSubmit)="guardar()">
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Editar usuario</h3>
             <p hlmDialogDescription>El usuario entra con su cuenta de Microsoft (el mismo correo); no tiene contraseña en {{ app }}.</p>
           </hlm-dialog-header>
 
-          <div class="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
+          <!-- A lo ancho: a la izquierda el acceso y la persona, a la derecha los roles (todo a la vista, sin bajar) -->
+          <div class="grid min-h-0 flex-1 gap-6 overflow-y-auto pr-1 lg:grid-cols-2 lg:items-start">
+            <div class="space-y-6">
             <section class="space-y-3">
               <h4 class="text-sm font-semibold">Acceso</h4>
               <div class="grid gap-3 sm:grid-cols-2">
@@ -60,7 +63,16 @@ import { nombreApp } from '../../nucleo/marca';
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class="space-y-1.5">
                   <label hlmLabel for="tipoDocumento">Tipo de documento</label>
-                  <input hlmInput id="tipoDocumento" name="tipoDocumento" class="w-full" [(ngModel)]="datos.tipoDocumento" placeholder="DNI" />
+                  <select id="tipoDocumento" name="tipoDocumento" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [(ngModel)]="datos.tipoDocumento">
+                    <option [ngValue]="null">Sin tipo</option>
+                    @for (tipo of tiposDocumento; track tipo) {
+                      <option [ngValue]="tipo">{{ nombresTipoDocumento[tipo] }}</option>
+                    }
+                    @if (datos.tipoDocumento && !tiposDocumento.includes(datos.tipoDocumento)) {
+                      <!-- Lo que se escribió a mano antes: se ve tal cual hasta que se elija uno de la lista -->
+                      <option [ngValue]="datos.tipoDocumento">{{ datos.tipoDocumento }}</option>
+                    }
+                  </select>
                   @if (errores()['tipoDocumento']) {
                     <p class="text-sm text-destructive">{{ errores()['tipoDocumento'] }}</p>
                   }
@@ -136,13 +148,14 @@ import { nombreApp } from '../../nucleo/marca';
                 </div>
               </div>
             </section>
+            </div>
 
             <section class="space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <h4 class="text-sm font-semibold">Roles</h4>
                 <input hlmInput class="h-8 w-full max-w-48" name="buscarRol" placeholder="Buscar rol..." [ngModel]="buscarRol()" (ngModelChange)="buscarRol.set($event)" />
               </div>
-              <div class="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-md border p-3 sm:grid-cols-2">
+              <div class="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-md border p-3 sm:grid-cols-2 lg:max-h-[60vh]">
                 @for (rol of rolesVisibles(); track rol.id) {
                   <label class="flex items-center gap-2 text-sm" [class.opacity-50]="!rol.asignable" [title]="rol.asignable ? '' : 'Tiene permisos que tú no tienes'">
                     <input type="checkbox" class="size-4 accent-primary" [checked]="tieneRol(rol.id)" [disabled]="!rol.asignable" (change)="alternarRol(rol.id)" />
@@ -170,6 +183,8 @@ import { nombreApp } from '../../nucleo/marca';
 export class UsuarioFormulario {
   /** El nombre del sistema (APP_NOMBRE) */
   protected readonly app = nombreApp();
+  protected readonly tiposDocumento = TIPOS_DOCUMENTO;
+  protected readonly nombresTipoDocumento = NOMBRES_TIPO_DOCUMENTO;
   private readonly http = inject(ApiService);
 
   /** null cerrado o el usuario que se edita (no hay alta manual: se crean al entrar con Microsoft) */

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -86,6 +86,7 @@ const VACIO: DatosSoftware = {
     SelectorBuscable,
     FormsModule,
     DatePipe,
+    NgTemplateOutlet,
     HlmTableImports,
     HlmButtonImports,
     HlmBadgeImports,

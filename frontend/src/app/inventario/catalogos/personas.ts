@@ -98,7 +98,16 @@ interface ResumenUnion {
   sugeridas: PersonaParaUnir[];
 }
 
-export const TIPOS_DOCUMENTO = ['DNI', 'CE', 'PASAPORTE', 'RUC'];
+/** Los tipos de documento, tal como los manda RR.HH. (así coinciden al sincronizar) */
+export const TIPOS_DOCUMENTO = ['DNI', 'CARNÉ EXT.', 'PASAPORTE', 'RUC'];
+
+/** Cómo se lee cada tipo en los selectores: igual que se guarda */
+export const NOMBRES_TIPO_DOCUMENTO: Record<string, string> = {
+  DNI: 'DNI',
+  'CARNÉ EXT.': 'CARNÉ EXT.',
+  PASAPORTE: 'PASAPORTE',
+  RUC: 'RUC',
+};
 
 const API = '/api/organizacion/personas';
 
@@ -152,6 +161,7 @@ export class Personas implements OnInit {
   );
 
   protected readonly tiposDocumento = TIPOS_DOCUMENTO;
+  protected readonly nombresTipoDocumento = NOMBRES_TIPO_DOCUMENTO;
   /** La persona que se edita (su fila) y sus datos */
   readonly editando = signal<PersonaFila | null>(null);
   readonly datos = signal<DatosPersona | null>(null);
