@@ -69,7 +69,11 @@ public class EquipoConsultas {
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
                              LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia, String ubicacion,
-                             boolean fijo) {
+                             boolean fijo, EstadoMotivo motivoEstado) {
+    }
+
+    /** Por qué está en su estado: el último cambio a ese estado, con su motivo, quién y cuándo (null si no hay) */
+    public record EstadoMotivo(String motivo, String por, LocalDateTime desde) {
     }
 
     /**
@@ -381,6 +385,12 @@ public class EquipoConsultas {
                        em.razon_social AS empresa, s.nombre AS sede, ub.nombre AS ubicacion, COALESCE(t.fijo, false) AS fijo,
                        NULLIF(TRIM(CONCAT(actual.nombres, ' ', actual.apellidos)), '') AS asignado_a,
                        actual.numero_documento AS asignado_dni, actual.fecha_asignacion AS asignado_desde, actual.id AS asignacion_id,
+                       (SELECT h.motivo FROM equipo_estado_historial h WHERE h.equipo_id = e.id AND h.estado_nuevo = e.estado
+                         ORDER BY h.fecha_cambio DESC, h.id DESC LIMIT 1) AS motivo_estado,
+                       (SELECT u.name FROM equipo_estado_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                         WHERE h.equipo_id = e.id AND h.estado_nuevo = e.estado ORDER BY h.fecha_cambio DESC, h.id DESC LIMIT 1) AS estado_por,
+                       (SELECT h.fecha_cambio FROM equipo_estado_historial h WHERE h.equipo_id = e.id AND h.estado_nuevo = e.estado
+                         ORDER BY h.fecha_cambio DESC, h.id DESC LIMIT 1) AS estado_desde,
                 """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado, " + EN_GARANTIA + " AS en_garantia ";
     }
 
@@ -391,7 +401,16 @@ public class EquipoConsultas {
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
                 r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"), r.getString("ubicacion"),
-                r.getBoolean("fijo"));
+                r.getBoolean("fijo"), motivoEstado(r));
+    }
+
+    private static EstadoMotivo motivoEstado(java.sql.ResultSet r) throws java.sql.SQLException {
+        var desde = r.getTimestamp("estado_desde");
+        if (desde == null && r.getString("motivo_estado") == null) {
+            return null;
+        }
+
+        return new EstadoMotivo(r.getString("motivo_estado"), r.getString("estado_por"), desde == null ? null : desde.toLocalDateTime());
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {

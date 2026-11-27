@@ -34,6 +34,8 @@ export interface FilaEquipo {
   /** Alquilado: por su compra (alquiler) o porque su empresa no pertenece al holding */
   alquilado: boolean;
   /** Tiene un caso de garantía abierto (está con el proveedor): no se abre otro */
+  /** Por qué está en su estado (el último cambio a ese estado): se ve al pasar el mouse por el ícono de su estado */
+  motivoEstado: { motivo: string | null; por: string | null; desde: string | null } | null;
   enGarantia: boolean;
   /** El lugar dentro de la sede (equipos fijos: impresoras, PCs…) */
   ubicacion: string | null;

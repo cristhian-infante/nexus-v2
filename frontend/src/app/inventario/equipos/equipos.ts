@@ -33,6 +33,7 @@ import {
   lucideWrench,
   lucideShieldCheck,
   lucideUserPlus,
+  lucideInfo,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -129,11 +130,25 @@ const API = '/api/inventario/equipos';
       lucideWrench,
       lucideShieldCheck,
       lucideUserPlus,
+      lucideInfo,
     }),
   ],
   templateUrl: './equipos.html',
 })
 export class Equipos implements OnInit {
+  /** "Reservado: Para el ingreso de Ana Ruiz · por Cristhian Infante el 25/11/2026" */
+  textoMotivo(estado: string, m: { motivo: string | null; por: string | null; desde: string | null }): string {
+    const nombre = (this.estados as Record<string, { nombre: string }>)[estado]?.nombre ?? estado;
+    const cuando = m.desde ? new Date(m.desde).toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
+    const quien = [m.por ? 'por ' + m.por : null, cuando ? 'el ' + cuando : null].filter(Boolean).join(' ');
+    return `${nombre}: ${m.motivo?.trim() || 'sin motivo registrado'}${quien ? ' · ' + quien : ''}`;
+  }
+
+  /** En una pantalla táctil no hay "pasar el mouse": al tocar el ícono se muestra el motivo */
+  avisarMotivo(estado: string, m: { motivo: string | null; por: string | null; desde: string | null }): void {
+    avisos.info(this.textoMotivo(estado, m));
+  }
+
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);

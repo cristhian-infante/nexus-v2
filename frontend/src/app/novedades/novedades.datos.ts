@@ -288,6 +288,12 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'En la lista de Equipos, junto a un estado que no es «Asignado» (Reservado, En reparación, Inoperativo…) hay un ícono: al pasar el mouse dice por qué está así, quién lo puso y cuándo.',
+        icono: 'lucideTags',
+        enlace: '/inventario/equipos',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Al asignar o devolver un equipo desde Equipos (la lista o su ficha), al terminar te quedas en Equipos y no te lleva a Asignaciones.',
         icono: 'lucideMoveRight',
         permiso: 'inventario.asignaciones.asignar',

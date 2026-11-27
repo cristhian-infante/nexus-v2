@@ -206,8 +206,22 @@
                 </div>
               </td>
               <td hlmTd>
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[equipo.estado].clase">
-                  {{ estados[equipo.estado].nombre }}
+                <span class="inline-flex items-center gap-1">
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" [class]="estados[equipo.estado].clase">
+                    {{ estados[equipo.estado].nombre }}
+                  </span>
+                  <!-- Fuera de "asignado": por qué está así, al pasar el mouse (o al tocarlo) -->
+                  @if (equipo.estado !== 'ASIGNADO' && equipo.motivoEstado; as m) {
+                    <button
+                      type="button"
+                      class="grid size-6 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      [title]="textoMotivo(equipo.estado, m)"
+                      [attr.aria-label]="textoMotivo(equipo.estado, m)"
+                      (click)="$event.stopPropagation(); avisarMotivo(equipo.estado, m)"
+                    >
+                      <ng-icon name="lucideInfo" size="15" />
+                    </button>
+                  }
                 </span>
               </td>
               <td hlmTd class="text-right">
