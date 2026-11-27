@@ -288,6 +288,13 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Al asignar o devolver un equipo desde Equipos (la lista o su ficha), al terminar te quedas en Equipos y no te lleva a Asignaciones.',
+        icono: 'lucideMoveRight',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/equipos',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Si al crear un equipo elegiste mal la empresa o el tipo, al corregirlos en «Editar» también se corrige su etiqueta (si aún no tiene asignaciones ni actas). Luego reimprime su QR.',
         icono: 'lucideTags',
         permiso: 'inventario.equipos.editar',

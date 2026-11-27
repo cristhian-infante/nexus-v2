@@ -9,6 +9,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FotoElegida, FotosConCategoria, agregarFotos } from '../../compartido/fotos-con-categoria';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { navegacion } from '../../nucleo/conservar-listados';
 import { ESTADOS_FISICOS, MOTIVOS_DEVOLUCION, ahoraLocal, parteJson } from './asignaciones.modelo';
 import { numeroLegible } from '../lineas/lineas.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
@@ -23,7 +24,7 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
   template: `
     <div class="flex flex-col gap-4">
       <div>
-        <a [routerLink]="['/inventario/asignaciones', id()]" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Asignación</span></a>
+        <a [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()" class="cursor-pointer inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>{{ volverA ? volverATexto : 'Asignación' }}</span></a>
         <h1 class="mt-1 text-2xl font-bold tracking-tight">Registrar devolución</h1>
         <p class="text-sm text-muted-foreground">
           {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
@@ -116,7 +117,7 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           <p class="text-sm text-destructive">{{ error('general') }}</p>
         }
         <div class="flex justify-end gap-2">
-          <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', id()]">Cancelar</a>
+          <a hlmBtn variant="outline" class="cursor-pointer" [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()">Cancelar</a>
           <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Registrar devolución' }}</button>
         </div>
       </form>
@@ -128,6 +129,18 @@ export class Devolver implements OnInit {
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
+  /**
+   * Si se llegó desde Equipos (la lista o la ficha del equipo), al terminar o cancelar se vuelve ahí, no a
+   * Asignaciones: se queda donde estaba trabajando.
+   */
+  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos') ? navegacion.desde : null;
+  protected readonly volverATexto = this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
+
+  irAVolver(): void {
+    if (this.volverA) {
+      this.router.navigateByUrl(this.volverA);
+    }
+  }
 
   protected readonly motivos = MOTIVOS_DEVOLUCION;
   protected readonly estadosFisicos = ESTADOS_FISICOS;
@@ -199,7 +212,11 @@ export class Devolver implements OnInit {
     try {
       const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(`/api/inventario/asignaciones/${this.id()}/devolver`, envio);
       avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
-      this.router.navigate(['/inventario/asignaciones', this.id()]);
+      if (this.volverA) {
+        this.router.navigateByUrl(this.volverA);
+      } else {
+        this.router.navigate(['/inventario/asignaciones', this.id()]);
+      }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);

@@ -22,6 +22,7 @@ import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { navegacion } from '../../nucleo/conservar-listados';
 import {
   CONDICIONES_EQUIPO,
   Checklist,
@@ -119,6 +120,18 @@ export class Asignar implements OnInit, OnDestroy {
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
+  /**
+   * Si se llegó desde Equipos (la lista o la ficha del equipo), al terminar o cancelar se vuelve ahí, no a
+   * Asignaciones: se queda donde estaba trabajando.
+   */
+  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos') ? navegacion.desde : null;
+  protected readonly volverATexto = this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
+
+  irAVolver(): void {
+    if (this.volverA) {
+      this.router.navigateByUrl(this.volverA);
+    }
+  }
   private readonly sesion = inject(SesionService);
 
   // ── Pasos y borrador
@@ -441,13 +454,15 @@ export class Asignar implements OnInit, OnDestroy {
             ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.`
             : ''),
       );
-      // Desde una solicitud se vuelve a ella para seguir atendiéndola
+      // Desde una solicitud se vuelve a ella para seguir atendiéndola; desde Equipos, a Equipos
       const solicitud = this.desdeSolicitud();
-      this.router.navigate(
-        solicitud
-          ? ['/soporte/solicitudes', solicitud.id]
-          : ['/inventario/asignaciones', resultado.asignacionId],
-      );
+      if (solicitud) {
+        this.router.navigate(['/soporte/solicitudes', solicitud.id]);
+      } else if (this.volverA) {
+        this.router.navigateByUrl(this.volverA);
+      } else {
+        this.router.navigate(['/inventario/asignaciones', resultado.asignacionId]);
+      }
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       if (errorApi.errores['tieneAsignacionActiva']) {
