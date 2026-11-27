@@ -22,7 +22,8 @@
         <button hlmBtn variant="outline" class="max-md:hidden" title="Escanear el QR de un equipo" (click)="escaneando.set(true)"><ng-icon name="lucideScanLine" /><span class="hidden xl:inline">Escanear QR</span></button>
       }
       @if (puede('crear') && !verPapelera()) {
-        <a hlmBtn variant="outline" class="max-md:hidden" routerLink="/inventario/equipos/lote" title="Crear los equipos de una compra de una vez"><ng-icon name="lucideCopyPlus" /><span>Crear varios</span></a>
+        <!-- En el celular, redondo como los demás: ahí se escanean las series con la cámara trasera -->
+        <a hlmBtn variant="outline" class="max-md:size-10 max-md:rounded-full max-md:border-0 max-md:bg-muted/60 max-md:shadow-none" routerLink="/inventario/equipos/lote" title="Crear varios equipos de una vez" aria-label="Crear varios equipos de una vez"><ng-icon name="lucideCopyPlus" /><span class="max-md:hidden">Crear varios</span></a>
         <a hlmBtn class="nx-fab" routerLink="/inventario/equipos/nuevo"><ng-icon name="lucidePlus" /><span>Nuevo equipo</span></a>
       }
     </div>
