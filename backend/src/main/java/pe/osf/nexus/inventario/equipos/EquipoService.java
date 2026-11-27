@@ -244,12 +244,26 @@ public class EquipoService {
 
     @Transactional
     public Detalle actualizar(String etiqueta, Datos datos) {
+        return actualizar(etiqueta, datos, false);
+    }
+
+    /**
+     * @param corregirEtiqueta si se cambió la empresa o el tipo, la etiqueta pasa a la que les corresponde (la siguiente
+     *                         de su prefijo). Solo en un equipo sin asignaciones ni actas (un error recién cometido): si
+     *                         ya tiene historial, su etiqueta está en actas firmadas y no se cambia.
+     */
+    @Transactional
+    public Detalle actualizar(String etiqueta, Datos datos, boolean corregirEtiqueta) {
         var equipo = buscar(etiqueta);
         var errores = new LinkedHashMap<String, String>();
         var referencias = validar(datos, equipo.getId(), false, errores);
         lanzarSiHay(errores);
 
+        String nueva = corregirEtiqueta ? etiquetaCorregida(equipo.getId(), etiqueta, referencias) : null;
         aplicar(equipo, datos, referencias);
+        if (nueva != null) {
+            equipo.setEtiqueta(nueva);
+        }
         equipos.flush();
         consultas.quitarUbicacionDeOtraSede(equipo.getId());
         sincronizarSoftware(equipo.getId(), datos);
@@ -257,6 +271,27 @@ public class EquipoService {
         licencias.asignarAEquipo(equipo.getId());
 
         return detalle(equipo);
+    }
+
+    /** La etiqueta que le corresponde por su empresa y su tipo, o null si ya es de ese prefijo */
+    private String etiquetaCorregida(long equipoId, String actual, Referencias referencias) {
+        String prefijo = prefijo(referencias.empresa(), referencias.tipo());
+        if (prefijo == null) {
+            throw new ErrorDeValidacion("etiqueta", faltaAbreviatura(referencias.empresa(), referencias.tipo()));
+        }
+        if (actual.matches(java.util.regex.Pattern.quote(prefijo) + "\\d+")) {
+            return null;
+        }
+        boolean conHistorial = Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM asignaciones WHERE equipo_id = ?)
+                """, Boolean.class, equipoId));
+        if (conHistorial) {
+            throw new ErrorDeValidacion("etiqueta", "La etiqueta " + actual + " no se corrige: el equipo ya tiene asignaciones o actas, y su etiqueta figura en ellas.");
+        }
+        // Dos altas o correcciones a la vez del mismo prefijo esperan su turno: no se repite la etiqueta
+        equipos.bloquearPrefijo(prefijo);
+
+        return formatoEtiqueta(prefijo, equipos.mayorNumeroDeEtiqueta(prefijo) + 1);
     }
 
     /**

@@ -210,6 +210,35 @@ class EquipoTest extends PruebaIntegracion {
     }
 
     @Test
+    void alCambiarLaEmpresaSeCorrigeLaEtiquetaSoloSiNoTieneHistorial() throws Exception {
+        long otra = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('CORPORACION DIB', 'DIB') RETURNING id", Long.class);
+        crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
+        String conOtra = datosEquipo("S1", "AABBCCDDEE01", "").replace("\"empresaId\":" + empresa, "\"empresaId\":" + otra);
+
+        // Sin pedirlo, la etiqueta queda igual
+        mvc.perform(put(API + "/OSFLAP0001").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(conOtra))
+                .andExpect(jsonPath("$.etiqueta").value("OSFLAP0001"));
+        // Pidiéndolo, pasa a la siguiente de su prefijo
+        mvc.perform(put(API + "/OSFLAP0001?corregirEtiqueta=true").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(conOtra))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etiqueta").value("DIBLAP0001"));
+        // Ya es de su prefijo: no cambia
+        mvc.perform(put(API + "/DIBLAP0001?corregirEtiqueta=true").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(conOtra))
+                .andExpect(jsonPath("$.etiqueta").value("DIBLAP0001"));
+
+        // Con una asignación, no se corrige (el número que quedó libre lo toma el siguiente de OSF)
+        crear(datosEquipo("S2", "AABBCCDDEE02", "")).andExpect(jsonPath("$.etiqueta").value("OSFLAP0001"));
+        long id = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        long persona = bd.queryForObject("INSERT INTO personas (nombres) VALUES ('Ana') RETURNING id", Long.class);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", id, persona);
+        mvc.perform(put(API + "/OSFLAP0001?corregirEtiqueta=true").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content(datosEquipo("S2", "AABBCCDDEE02", "").replace("\"empresaId\":" + empresa, "\"empresaId\":" + otra)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.etiqueta[0]").value(org.hamcrest.Matchers.startsWith("La etiqueta OSFLAP0001 no se corrige")));
+        assertThat(bd.queryForObject("SELECT etiqueta FROM equipos WHERE id = ?", String.class, id)).isEqualTo("OSFLAP0001");
+    }
+
+    @Test
     void laPapeleraFuncionaYNoSeEliminaUnEquipoAsignado() throws Exception {
         crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
         long id = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);

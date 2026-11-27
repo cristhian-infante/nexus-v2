@@ -90,6 +90,39 @@ export class EquipoFormulario implements OnInit {
   readonly siguienteEtiqueta = signal<SiguienteEtiqueta | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
+  // ── Al editar: si se cambió la empresa o el tipo, la etiqueta ya no les corresponde y se puede corregir
+
+  /** Se marca solo al cambiar empresa o tipo; se puede desmarcar para dejar la etiqueta como está */
+  readonly corregirEtiqueta = signal(true);
+  /** La etiqueta que tendría (la siguiente de su prefijo) */
+  readonly etiquetaCorregida = signal<SiguienteEtiqueta | null>(null);
+  readonly cambioDeEtiqueta = computed(() => {
+    const e = this.equipo();
+    return (
+      this.editando() &&
+      !!e &&
+      !!this.empresaId() &&
+      !!this.tipoActivoId() &&
+      (this.empresaId() !== (e.empresa?.id ?? null) || this.tipoActivoId() !== (e.tipoActivo?.id ?? null))
+    );
+  });
+
+  /** Al editar con otra empresa o tipo: la etiqueta que le correspondería */
+  private readonly vistaPreviaCorreccion = effect(() => {
+    const cambio = this.cambioDeEtiqueta();
+    const empresaId = this.empresaId();
+    const tipoActivoId = this.tipoActivoId();
+    untracked(() => {
+      this.etiquetaCorregida.set(null);
+      if (cambio && empresaId && tipoActivoId) {
+        this.http
+          .get<SiguienteEtiqueta>(`${API}/siguiente-etiqueta`, { empresaId, tipoActivoId })
+          .then((s) => this.etiquetaCorregida.set(s))
+          .catch(() => this.etiquetaCorregida.set(null));
+      }
+    });
+  });
+
   /** El equipo que se acaba de crear: abre la ventana de "¿y ahora?" (crear otro igual, desde cero, verlo…) */
   readonly creado = signal<string | null>(null);
   /** Cuántos se crearon seguidos desde que se entró (para el mensaje de la ventana) */
@@ -375,10 +408,19 @@ export class EquipoFormulario implements OnInit {
 
     try {
       const guardado = this.editando()
-        ? await this.http.put<DetalleEquipo>(`${API}/${encodeURIComponent(this.etiqueta()!)}`, datos)
+        ? await this.http.put<DetalleEquipo>(
+            `${API}/${encodeURIComponent(this.etiqueta()!)}${this.cambioDeEtiqueta() && this.corregirEtiqueta() ? '?corregirEtiqueta=true' : ''}`,
+            datos,
+          )
         : await this.http.post<DetalleEquipo>(API, datos);
 
-      avisos.exito(this.editando() ? 'Equipo actualizado exitosamente.' : `Equipo ${guardado.etiqueta} creado exitosamente.`);
+      avisos.exito(
+        this.editando()
+          ? guardado.etiqueta !== this.etiqueta()
+            ? `Equipo actualizado: su etiqueta ahora es ${guardado.etiqueta}. Reimprime su QR.`
+            : 'Equipo actualizado exitosamente.'
+          : `Equipo ${guardado.etiqueta} creado exitosamente.`,
+      );
       if (this.editando()) {
         this.router.navigate(['/inventario/equipos', guardado.etiqueta]);
       } else {

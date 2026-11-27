@@ -264,8 +264,9 @@ public class EquipoController {
 
     @PutMapping("/{etiqueta}")
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
-    public Detalle actualizar(@PathVariable String etiqueta, @RequestBody Datos datos) {
-        return servicio.actualizar(etiqueta, datos);
+    public Detalle actualizar(@PathVariable String etiqueta, @RequestBody Datos datos,
+                              @RequestParam(defaultValue = "false") boolean corregirEtiqueta) {
+        return servicio.actualizar(etiqueta, datos, corregirEtiqueta);
     }
 
     /** Los programas de acceso remoto: nombre (clave → nombre) e ícono de los que tienen, para la ficha del equipo */

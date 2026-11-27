@@ -288,6 +288,13 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
+        texto: 'Si al crear un equipo elegiste mal la empresa o el tipo, al corregirlos en «Editar» también se corrige su etiqueta (si aún no tiene asignaciones ni actas). Luego reimprime su QR.',
+        icono: 'lucideTags',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/equipos',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Al crear un equipo, «Crear otro igual» deja todo puesto menos la serie, las MAC y el IMEI; también «Crear otro desde cero» o «Crear varios a la vez».',
         icono: 'lucideBox',
         permiso: 'inventario.equipos.crear',
