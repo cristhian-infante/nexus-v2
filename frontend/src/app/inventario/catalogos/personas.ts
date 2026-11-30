@@ -8,6 +8,7 @@ import {
   lucideEllipsis,
   lucideMerge,
   lucidePencil,
+  lucidePlus,
   lucidePower,
   lucideUserCog,
 } from '@ng-icons/lucide';
@@ -76,6 +77,22 @@ interface DatosPersona {
   usuarioId?: number | null;
 }
 
+/** Lo que RR.HH. (Planillas) tiene de un documento: empresa, sede y cargo con su id si ya existen */
+interface DeRrhh {
+  encontrado: boolean;
+  tipoDocumento: string | null;
+  nombres: string | null;
+  apellidos: string | null;
+  correo: string | null;
+  empresaId: number | null;
+  empresa: string | null;
+  sedeId: number | null;
+  sede: string | null;
+  cargoId: number | null;
+  cargo: string | null;
+  departamento: string | null;
+}
+
 /** Una persona en la ventana de unir: con qué se reconoce, si tiene usuario y cuántos equipos tiene ahora */
 export interface PersonaParaUnir {
   id: number;
@@ -134,7 +151,7 @@ const API = '/api/organizacion/personas';
     NgIcon,
   ],
   providers: [
-    provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePower, lucideUserCog }),
+    provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePlus, lucidePower, lucideUserCog }),
   ],
   templateUrl: './personas.html',
 })
@@ -168,6 +185,11 @@ export class Personas implements OnInit {
   readonly opciones = signal<OpcionesPersona | null>(null);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
+  /** Registrando una persona nueva (la misma ventana que editar) */
+  readonly creando = signal(false);
+  /** Lo que dijo RR.HH. del documento escrito: null mientras no se consulta */
+  readonly avisoRrhh = signal<string | null>(null);
+  private documentoConsultado: string | null = null;
   /** Los usuarios que se le pueden vincular (sin persona, o el suyo) y el que tenía al abrir */
   readonly usuariosElegibles = signal<Opcion[]>([]);
   private usuarioOriginal: number | null = null;
@@ -277,6 +299,69 @@ export class Personas implements OnInit {
     }
   }
 
+  /** Nueva persona: quien no llega por Microsoft ni por RR.HH. (un practicante, un externo) */
+  async nueva(): Promise<void> {
+    this.errores.set({});
+    this.avisoRrhh.set(null);
+    this.documentoConsultado = null;
+    this.editando.set(null);
+    this.datos.set({
+      tipoDocumento: 'DNI',
+      numeroDocumento: null,
+      nombres: '',
+      apellidos: null,
+      correo: null,
+      empresaId: null,
+      sedeId: null,
+      cargoId: null,
+      departamento: null,
+    });
+    this.creando.set(true);
+    try {
+      this.opciones.set(this.opciones() ?? (await this.http.get<OpcionesPersona>(`${API}/opciones`)));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Al salir del número de documento (al crear): si RR.HH. lo tiene, llena lo que esté vacío */
+  async completarDesdeRrhh(): Promise<void> {
+    const documento = this.datos()?.numeroDocumento?.trim();
+    if (!this.creando() || !documento || documento.length < 8 || documento === this.documentoConsultado) {
+      return;
+    }
+    this.documentoConsultado = documento;
+    this.avisoRrhh.set('Buscando en RR.HH....');
+    try {
+      const r = await this.http.get<DeRrhh>(`${API}/rrhh/${encodeURIComponent(documento)}`);
+      if (!r.encontrado) {
+        this.avisoRrhh.set('RR.HH. no tiene un trabajador activo con ese documento: llena los datos a mano.');
+        return;
+      }
+      this.datos.update((d) =>
+        d
+          ? {
+              ...d,
+              tipoDocumento: r.tipoDocumento ?? d.tipoDocumento,
+              nombres: d.nombres?.trim() ? d.nombres : (r.nombres ?? ''),
+              apellidos: d.apellidos?.trim() ? d.apellidos : r.apellidos,
+              correo: d.correo?.trim() ? d.correo : r.correo,
+              empresaId: d.empresaId ?? r.empresaId,
+              sedeId: d.sedeId ?? r.sedeId,
+              cargoId: d.cargoId ?? r.cargoId,
+              departamento: d.departamento?.trim() ? d.departamento : r.departamento,
+            }
+          : d,
+      );
+      const nuevos = [r.empresaId ? null : r.empresa, r.sedeId ? null : r.sede, r.cargoId ? null : r.cargo].filter(Boolean);
+      this.avisoRrhh.set(
+        'Datos traídos de RR.HH.' + (nuevos.length ? ` Al guardar se agrega: ${nuevos.join(', ')}.` : ''),
+      );
+    } catch {
+      this.avisoRrhh.set(null);
+    }
+  }
+
   /** Cambia un campo del formulario */
   poner<K extends keyof DatosPersona>(campo: K, valor: DatosPersona[K]): void {
     this.datos.update((d) => (d ? { ...d, [campo]: valor } : d));
@@ -285,12 +370,17 @@ export class Personas implements OnInit {
   cerrar(): void {
     if (!this.guardando()) {
       this.editando.set(null);
+      this.creando.set(false);
     }
   }
 
   async guardar(): Promise<void> {
     const fila = this.editando();
     const datos = this.datos();
+    if (this.creando() && datos) {
+      await this.crear(datos);
+      return;
+    }
     if (!fila || !datos) {
       return;
     }
@@ -306,6 +396,22 @@ export class Personas implements OnInit {
       avisos.exito(mensaje);
       this.editando.set(null);
       await this.listado.cargar();
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private async crear(datos: DatosPersona): Promise<void> {
+    this.guardando.set(true);
+    this.errores.set({});
+    try {
+      const { mensaje } = await this.http.post<{ id: number; mensaje: string }>(API, datos);
+      avisos.exito(mensaje);
+      this.creando.set(false);
+      await this.listado.cargar(1);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
       errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);

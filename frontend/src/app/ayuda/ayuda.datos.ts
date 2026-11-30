@@ -662,6 +662,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Registrar una persona nueva',
+        permiso: 'organizacion.personas.crear',
+        enlace: '/inventario/personas',
+        pasos: [
+          'Las personas con cuenta de Microsoft llegan solas con la sincronización. Esto es para quien no la tiene: un practicante, un externo al que le prestas un equipo.',
+          'Entra a Registro maestro › Personas y pulsa "Nueva persona".',
+          'Escribe el número de documento y pasa al siguiente campo: si RR.HH. lo tiene en Planillas, se llenan nombre, empresa, sede, cargo y área. Si ya existe alguien con ese documento, te avisa: búscalo en la lista.',
+          'Completa lo que falte y pulsa Guardar. Queda activa y ya la puedes elegir al asignar.',
+        ],
+      },
+      {
         titulo: 'Corregir los datos de una persona',
         permiso: 'organizacion.personas.editar',
         enlace: '/inventario/personas',

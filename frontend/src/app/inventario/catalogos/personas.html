@@ -1,7 +1,16 @@
 <div class="flex flex-col gap-4">
-  <div>
-    <h1 class="text-2xl font-bold tracking-tight">Personas</h1>
-    <p class="text-sm text-muted-foreground">Quiénes reciben equipos y líneas. Solo las activas se pueden elegir al asignar; su estado sigue al de su usuario.</p>
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Personas</h1>
+      <p class="text-sm text-muted-foreground">Quiénes reciben equipos y líneas. Solo las activas se pueden elegir al asignar; su estado sigue al de su usuario.</p>
+    </div>
+    @if (puede('crear')) {
+      <!-- Para quien no llega por Microsoft ni por RR.HH. (un practicante, un externo al que se le presta un equipo) -->
+      <button hlmBtn class="shrink-0" (click)="nueva()">
+        <ng-icon name="lucidePlus" size="16" />
+        Nueva persona
+      </button>
+    }
   </div>
 
   <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -95,12 +104,18 @@
   <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
 </div>
 
-<hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
+<hlm-dialog [state]="editando() || creando() ? 'open' : 'closed'" (closed)="cerrar()">
   <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]">
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
-        <h3 hlmDialogTitle>Editar persona</h3>
-        <p hlmDialogDescription>{{ editando()?.nombre }}</p>
+        <h3 hlmDialogTitle>{{ creando() ? 'Nueva persona' : 'Editar persona' }}</h3>
+        <p hlmDialogDescription>
+          @if (creando()) {
+            Para quien no llega por Microsoft ni por RR.HH. Escribe el documento: si está en Planillas, se llenan sus datos.
+          } @else {
+            {{ editando()?.nombre }}
+          }
+        </p>
       </hlm-dialog-header>
 
       @if (datos(); as d) {
@@ -135,8 +150,17 @@
           </div>
           <div class="space-y-1.5">
             <label hlmLabel for="personaDocumento">Número de documento</label>
-            <input hlmInput id="personaDocumento" name="numeroDocumento" class="w-full" [ngModel]="d.numeroDocumento" (ngModelChange)="poner('numeroDocumento', $event)" />
+            <input
+              hlmInput
+              id="personaDocumento"
+              name="numeroDocumento"
+              class="w-full"
+              [ngModel]="d.numeroDocumento"
+              (ngModelChange)="poner('numeroDocumento', $event)"
+              (blur)="completarDesdeRrhh()"
+            />
             @if (error('numeroDocumento')) { <p class="text-sm text-destructive">{{ error('numeroDocumento') }}</p> }
+            @if (creando() && avisoRrhh()) { <p class="text-xs text-muted-foreground">{{ avisoRrhh() }}</p> }
           </div>
           <div class="space-y-1.5 sm:col-span-2">
             <label hlmLabel for="personaCorreo">Correo</label>
@@ -178,7 +202,7 @@
             <input hlmInput id="personaArea" name="departamento" class="w-full" placeholder="ADMINISTRACION" [ngModel]="d.departamento" (ngModelChange)="poner('departamento', $event)" />
             @if (error('departamento')) { <p class="text-sm text-destructive">{{ error('departamento') }}</p> }
           </div>
-          @if (puede('asignar-usuario')) {
+          @if (puede('asignar-usuario') && !creando()) {
             <div class="space-y-1.5 sm:col-span-2 lg:col-span-4">
               <label hlmLabel for="personaUsuario">Usuario de {{ app }}</label>
               <select id="personaUsuario" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" (change)="poner('usuarioId', $any($event.target).value ? +$any($event.target).value : null)">

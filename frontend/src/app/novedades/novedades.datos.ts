@@ -162,6 +162,14 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Nueva persona: registra en Personas a quien no llega por Microsoft ni por RR.HH. (un practicante, un externo al que le prestas un equipo). Al escribir el DNI, si está en Planillas se llenan sus datos.',
+        icono: 'lucideUserRound',
+        permiso: 'organizacion.personas.crear',
+        enlace: '/inventario/personas',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Eliminar o anular un acta desde Todas las actas: la pendiente o rechazada se elimina con su motivo; la firmada se anula y queda visible con su PDF.',
         icono: 'lucideFileX',
         permiso: 'inventario.actas.eliminar',

@@ -2,6 +2,7 @@ package pe.osf.nexus.organizacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -111,5 +112,35 @@ class PersonaEditarTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.equipos[0].etiqueta").value("OSFLAP0001"))
                 .andExpect(jsonPath("$.lineas.length()").value(0))
                 .andExpect(jsonPath("$.historial").value(2));
+    }
+
+    @Test
+    void tiRegistraAManoUnaPersonaQueNoLlegaPorMicrosoftNiRrhh() throws Exception {
+        String ti = usuarioCon("organizacion.personas.ver", "organizacion.personas.crear");
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Planta Paita') RETURNING id", Long.class);
+        bd.update("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Beto', 'Paz', '11223344')");
+
+        mvc.perform(get(API + "/opciones").header("Authorization", ti)).andExpect(status().isOk());
+        // Sin RR.HH. configurado no hay qué completar
+        mvc.perform(get(API + "/rrhh/77889900").header("Authorization", ti)).andExpect(jsonPath("$.encontrado").value(false));
+
+        // El nombre es obligatorio y el documento no se repite
+        mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombres\":\" \",\"numeroDocumento\":\"11223344\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errors.nombres").exists())
+                .andExpect(jsonPath("$.errors.numeroDocumento[0]").value("Ya existe una persona con ese documento: búscala en la lista."));
+
+        mvc.perform(post(API).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"tipoDocumento":"DNI","numeroDocumento":"77889900","nombres":"Carla","apellidos":"Practicante Ruiz","sedeId":%d}
+                        """.formatted(sede)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Persona creada."));
+        assertThat(bd.queryForObject("SELECT CONCAT(nombres, '|', apellidos, '|', estado, '|', sede_id) FROM personas WHERE numero_documento = '77889900'",
+                String.class)).isEqualTo("Carla|Practicante Ruiz|t|" + sede);
+
+        // Sin el permiso de crear, no
+        mvc.perform(post(API).header("Authorization", usuarioCon("organizacion.personas.ver")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nombres\":\"Otra\"}")).andExpect(status().isForbidden());
     }
 }

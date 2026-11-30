@@ -25,6 +25,10 @@ import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.rrhh.ClienteRrhh;
+import pe.osf.nexus.rrhh.RrhhNoDisponible;
+import pe.osf.nexus.rrhh.Trabajador;
+import pe.osf.nexus.seguridad.sincronizacion.PersonasDesdeRrhh;
 
 /**
  * Personas (Registro maestro): quiénes reciben equipos y líneas. Solo las activas se pueden elegir al asignar, vender o
@@ -51,6 +55,8 @@ public class PersonaController {
     private final NamedParameterJdbcTemplate consultas;
     private final FichasDePersona fichas;
     private final UnionDePersonas union;
+    private final ClienteRrhh rrhh;
+    private final PersonasDesdeRrhh personasRrhh;
 
     public record PersonaEncontrada(long id, String nombre, String tipoDocumento, String numeroDocumento, String correo, String empresa,
                                     String sede, String cargo) {
@@ -281,7 +287,7 @@ public class PersonaController {
 
     /** Empresas, sedes y cargos para el formulario de edición */
     @GetMapping("/opciones")
-    @PreAuthorize("hasAuthority('organizacion.personas.editar')")
+    @PreAuthorize("hasAnyAuthority('organizacion.personas.editar', 'organizacion.personas.crear')")
     public Opciones opciones() {
         return new Opciones(opciones("SELECT id, razon_social FROM empresas WHERE deleted_at IS NULL ORDER BY razon_social"),
                 opciones("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre"),
@@ -315,6 +321,96 @@ public class PersonaController {
         if (Filas.primeraONula(bd.queryForList("SELECT id FROM personas WHERE id = ? AND deleted_at IS NULL", Long.class, id)) == null) {
             throw new NoEncontrado("La persona no existe.");
         }
+        validar(datos, id);
+
+        bd.update("""
+
+                UPDATE personas SET tipo_documento = ?, numero_documento = ?, nombres = ?, apellidos = ?, correo = ?, empresa_id = ?, sede_id = ?,
+                       cargo_id = ?, departamento = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, limpio(datos.tipoDocumento()), limpio(datos.numeroDocumento()), limpio(datos.nombres()), limpio(datos.apellidos()),
+                limpio(datos.correo()), datos.empresaId(), datos.sedeId(), datos.cargoId(), limpio(datos.departamento()), UsuarioActual.id(), id);
+
+        return Map.of("mensaje", "Datos de la persona guardados.");
+    }
+
+    /**
+     * Registra a mano a quien no llega por Microsoft ni por RR.HH. (un practicante, un externo al que se le presta un
+     * equipo). Queda activa y sin usuario. Si su documento está en Planillas, RR.HH. completa y corrige sus datos (como
+     * en la sincronización); si RR.HH. no responde, se guarda con lo escrito.
+     */
+    @PostMapping
+    @PreAuthorize("hasAuthority('organizacion.personas.crear')")
+    @Transactional
+    public Map<String, Object> crear(@RequestBody DatosPersona datos) {
+        validar(datos, null);
+        Long actor = UsuarioActual.id();
+        long id = bd.queryForObject("""
+                INSERT INTO personas (tipo_documento, numero_documento, nombres, apellidos, correo, empresa_id, sede_id, cargo_id, departamento,
+                                      estado, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                RETURNING id
+                """, Long.class, limpio(datos.tipoDocumento()), limpio(datos.numeroDocumento()), limpio(datos.nombres()), limpio(datos.apellidos()),
+                limpio(datos.correo()), datos.empresaId(), datos.sedeId(), datos.cargoId(), limpio(datos.departamento()), actor, actor);
+
+        boolean deRrhh = false;
+        if (limpio(datos.numeroDocumento()) != null) {
+            try {
+                deRrhh = personasRrhh.actualizarDesdeRrhh(id);
+            } catch (RrhhNoDisponible e) {
+                // Sin RR.HH. se queda con lo escrito
+            }
+        }
+
+        return Map.of("id", id, "mensaje", deRrhh ? "Persona creada; RR.HH. completó sus datos." : "Persona creada.");
+    }
+
+    /**
+     * Lo que RR.HH. (Planillas) tiene de ese documento, para llenar el formulario de una persona nueva. La empresa, la
+     * sede y el cargo van con su id si ya existen; si no, solo su nombre (se crean al guardar). {@code encontrado} es
+     * false si no está o RR.HH. no responde.
+     */
+    @GetMapping("/rrhh/{documento}")
+    @PreAuthorize("hasAuthority('organizacion.personas.crear')")
+    public DeRrhh deRrhh(@PathVariable String documento) {
+        Trabajador t = null;
+        if (rrhh.configurado()) {
+            try {
+                t = rrhh.obtenerActivo(documento.trim()).orElse(null);
+            } catch (RrhhNoDisponible e) {
+                t = null;
+            }
+        }
+        if (t == null) {
+            return new DeRrhh(false, null, null, null, null, null, null, null, null, null, null, null);
+        }
+
+        return new DeRrhh(true, t.tipoDocumento(), t.nombres(), t.apellidos().isEmpty() ? null : t.apellidos(), limpio(t.correo()),
+                idPorNombre("SELECT id FROM empresas WHERE deleted_at IS NULL AND (lower(razon_social) = lower(?) OR lower(abreviatura) = lower(?))",
+                        t.sucursal()), limpio(t.sucursal()),
+                idPorNombre("SELECT id FROM sedes WHERE deleted_at IS NULL AND lower(nombre) = lower(?)", t.sede()), limpio(t.sede()),
+                idPorNombre("SELECT id FROM cargos WHERE deleted_at IS NULL AND lower(nombre) = lower(?)", t.cargo()), limpio(t.cargo()),
+                limpio(t.area()));
+    }
+
+    /** Lo que RR.HH. dice de un documento; los ids son null si ese nombre aún no existe en el sistema */
+    public record DeRrhh(boolean encontrado, String tipoDocumento, String nombres, String apellidos, String correo, Long empresaId,
+                         String empresa, Long sedeId, String sede, Long cargoId, String cargo, String departamento) {
+    }
+
+    private Long idPorNombre(String sql, String nombre) {
+        String buscado = limpio(nombre);
+        if (buscado == null) {
+            return null;
+        }
+        int marcadores = sql.length() - sql.replace("?", "").length();
+        Object[] parametros = java.util.Collections.nCopies(marcadores, (Object) buscado.replaceAll("\\s+", " ")).toArray();
+
+        return Filas.primeraONula(bd.queryForList(sql + " ORDER BY id", Long.class, parametros));
+    }
+
+    /** Las reglas de crear y editar; {@code exceptoId}: la persona que se edita (null al crear) */
+    private void validar(DatosPersona datos, Long exceptoId) {
         var errores = new LinkedHashMap<String, String>();
         String nombres = limpio(datos.nombres());
         String documento = limpio(datos.numeroDocumento());
@@ -329,9 +425,11 @@ public class PersonaController {
         if (correo != null && !correo.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
             errores.put("correo", "El correo no es válido.");
         }
-        if (documento != null && Boolean.TRUE.equals(bd.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM personas WHERE numero_documento = ? AND id <> ? AND deleted_at IS NULL)", Boolean.class, documento, id))) {
-            errores.put("numeroDocumento", "Ya hay otra persona con ese documento.");
+        if (documento != null && Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM personas WHERE numero_documento = ? AND (CAST(? AS bigint) IS NULL OR id <> ?) AND deleted_at IS NULL)
+                """, Boolean.class, documento, exceptoId, exceptoId))) {
+            errores.put("numeroDocumento", exceptoId == null ? "Ya existe una persona con ese documento: búscala en la lista."
+                    : "Ya hay otra persona con ese documento.");
         }
         existe(errores, "empresaId", "empresas", datos.empresaId());
         existe(errores, "sedeId", "sedes", datos.sedeId());
@@ -339,16 +437,6 @@ public class PersonaController {
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);
         }
-
-        bd.update("""
-
-                UPDATE personas SET tipo_documento = ?, numero_documento = ?, nombres = ?, apellidos = ?, correo = ?, empresa_id = ?, sede_id = ?,
-                       cargo_id = ?, departamento = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
-                 WHERE id = ?
-                """, limpio(datos.tipoDocumento()), documento, nombres, limpio(datos.apellidos()), correo, datos.empresaId(), datos.sedeId(),
-                datos.cargoId(), limpio(datos.departamento()), UsuarioActual.id(), id);
-
-        return Map.of("mensaje", "Datos de la persona guardados.");
     }
 
     private List<Opcion> opciones(String sql) {
