@@ -307,7 +307,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/equipos/nuevo',
         pasos: [
           'Entra a Inventario › Equipos y pulsa "Nuevo equipo".',
-          'En Información básica llena los campos marcados con *: Empresa, Sede, Fabricante, Tipo de activo, Modelo, N° de serie y Color. Un celular o tablet pide su IMEI en vez del número de serie, y el IMEI 2 si es de doble SIM (15 dígitos).',
+          'En Información básica llena los campos marcados con *: Empresa, Sede, Fabricante, Tipo de activo, Modelo, N° de serie y Color. Un celular o tablet pide su IMEI en vez del número de serie, y el IMEI 2 si es de doble SIM (15 dígitos). Si el equipo no tiene la serie a la vista, escribe N/A o «No visible»: se guarda sin serie.',
           'Al elegir la empresa y el tipo verás la etiqueta que tendrá y la última usada. Si sale un aviso, a la empresa o al tipo le falta su abreviatura: agrégala en Empresas o Tipos de activo.',
           'Los datos de red dependen del tipo: una computadora pide MAC WiFi, dominio y sistema operativo; un celular, una impresora o un módem no tienen dominio ni acceso remoto y sus datos de red son opcionales.',
           'Si quieres, agrega las fotos del registro inicial y pulsa "Crear equipo": se le asigna su etiqueta.',
