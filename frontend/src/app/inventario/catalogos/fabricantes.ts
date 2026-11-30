@@ -29,11 +29,28 @@ export interface Fabricante {
 /** Fabricantes y los tipos de activo que fabrican (filtran los tipos en equipos y modelos). */
 @Component({
   selector: 'nx-fabricantes',
-  imports: [FormsModule, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmDialogImports, HlmInputImports, HlmLabelImports, Paginacion, PapeleraCatalogo, OrdenColumna, NgIcon, HlmDropdownMenuImports],
+  imports: [
+    FormsModule,
+    DatePipe,
+    HlmTableImports,
+    HlmButtonImports,
+    HlmBadgeImports,
+    HlmDialogImports,
+    HlmInputImports,
+    HlmLabelImports,
+    Paginacion,
+    PapeleraCatalogo,
+    OrdenColumna,
+    NgIcon,
+    HlmDropdownMenuImports,
+  ],
   providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePower, lucideTrash2 })],
   templateUrl: './fabricantes.html',
 })
-export class Fabricantes extends PantallaCatalogo<Fabricante, { nombre: string; tipoActivos: number[] }> implements OnInit {
+export class Fabricantes
+  extends PantallaCatalogo<Fabricante, { nombre: string; tipoActivos: number[] }>
+  implements OnInit
+{
   protected readonly api = '/api/inventario/fabricantes';
   protected readonly permisos = 'inventario.fabricantes';
   protected readonly singular = 'fabricante';
@@ -44,7 +61,9 @@ export class Fabricantes extends PantallaCatalogo<Fabricante, { nombre: string; 
 
   override ngOnInit(): void {
     super.ngOnInit();
-    this.http.get<TipoActivo[]>('/api/inventario/tipo-activos/activos').then((tipos) => this.tiposDisponibles.set(tipos));
+    this.http
+      .get<TipoActivo[]>('/api/inventario/tipo-activos/activos')
+      .then((tipos) => this.tiposDisponibles.set(tipos));
   }
 
   alternarTipo(id: number): void {
