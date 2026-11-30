@@ -51,7 +51,7 @@ interface DatosModelo {
   tipoActivoId: number | null;
   fabricanteId: number | null;
   nombre: string;
-  cpu: string;
+  cpu: string | null;
   ramGb: number | null;
   discoDuroGb: number | null;
   tipoDiscoDuro: string | null;
@@ -126,6 +126,13 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   readonly tiposDelFabricante = computed(
     () => this.fabricantes().find((f) => f.id === this.fabricanteId())?.tipoActivos ?? [],
   );
+
+  /** Qué especificaciones lleva el tipo elegido: todas en cómputo; CPU, RAM y almacenamiento en un celular; ninguna en un UPS, monitor o módem */
+  readonly categoria = computed(
+    () => this.tiposDelFabricante().find((t) => t.id === this.tipoActivoId())?.categoria ?? null,
+  );
+  readonly esComputo = computed(() => this.categoria() === 'COMPUTO');
+  readonly esMovil = computed(() => this.categoria() === 'MOVIL');
 
   override ngOnInit(): void {
     super.ngOnInit();
@@ -234,17 +241,20 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   }
 
   protected datosDelFormulario(): DatosModelo {
+    // Solo lo que el tipo muestra: lo escrito antes de cambiar de tipo no se guarda
+    const computo = this.esComputo();
+    const conBasicos = computo || this.esMovil();
     return {
       fabricanteId: this.fabricanteId(),
       tipoActivoId: this.tipoActivoId(),
       nombre: this.nombre(),
-      cpu: this.cpu(),
-      ramGb: this.ramGb(),
-      discoDuroGb: this.discoDuroGb(),
-      tipoDiscoDuro: this.tipoDiscoDuro() || null,
-      ssdGb: this.ssdGb(),
-      gpu: this.gpu() || null,
-      motherboard: this.motherboard() || null,
+      cpu: conBasicos ? this.cpu() || null : null,
+      ramGb: conBasicos ? this.ramGb() : null,
+      discoDuroGb: conBasicos ? this.discoDuroGb() : null,
+      tipoDiscoDuro: computo ? this.tipoDiscoDuro() || null : null,
+      ssdGb: computo ? this.ssdGb() : null,
+      gpu: computo ? this.gpu() || null : null,
+      motherboard: computo ? this.motherboard() || null : null,
     };
   }
 }

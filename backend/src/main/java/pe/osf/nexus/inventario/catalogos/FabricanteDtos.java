@@ -23,7 +23,8 @@ public final class FabricanteDtos {
             Boolean estado) {
     }
 
-    public record TipoAsociado(Long id, String nombre) {
+    /** categoria: COMPUTO, MOVIL, CONECTIVIDAD o PERIFERICO (decide qué especificaciones lleva el modelo) */
+    public record TipoAsociado(Long id, String nombre, String categoria) {
     }
 
     public record Fila(Long id, String nombre, boolean estado, List<TipoAsociado> tipoActivos,

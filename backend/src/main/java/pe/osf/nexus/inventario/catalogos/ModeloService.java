@@ -183,13 +183,21 @@ public class ModeloService {
         modelo.setTipoActivo(tipo);
         modelo.setFabricante(fabricante);
         modelo.setNombre(datos.nombre().trim());
-        modelo.setCpu(datos.cpu().trim());
-        modelo.setRamGb(datos.ramGb());
-        modelo.setDiscoDuroGb(datos.discoDuroGb());
-        modelo.setTipoDiscoDuro(vacioANulo(datos.tipoDiscoDuro()));
-        modelo.setSsdGb(datos.ssdGb());
-        modelo.setGpu(vacioANulo(datos.gpu()));
-        modelo.setMotherboard(vacioANulo(datos.motherboard()));
+        // Las especificaciones dependen del tipo: un UPS, un monitor o un módem no tienen CPU ni RAM; un celular solo
+        // CPU, RAM y almacenamiento (va en disco duro)
+        boolean computo = "COMPUTO".equals(tipo.getCategoria());
+        boolean movil = "MOVIL".equals(tipo.getCategoria());
+        String cpu = vacioANulo(datos.cpu());
+        if (computo && cpu == null) {
+            throw new ErrorDeValidacion("cpu", "El campo cpu es obligatorio.");
+        }
+        modelo.setCpu(computo || movil ? cpu : null);
+        modelo.setRamGb(computo || movil ? datos.ramGb() : null);
+        modelo.setDiscoDuroGb(computo || movil ? datos.discoDuroGb() : null);
+        modelo.setTipoDiscoDuro(computo ? vacioANulo(datos.tipoDiscoDuro()) : null);
+        modelo.setSsdGb(computo ? datos.ssdGb() : null);
+        modelo.setGpu(computo ? vacioANulo(datos.gpu()) : null);
+        modelo.setMotherboard(computo ? vacioANulo(datos.motherboard()) : null);
         if (datos.estado() != null) {
             modelo.setEstado(datos.estado());
         }

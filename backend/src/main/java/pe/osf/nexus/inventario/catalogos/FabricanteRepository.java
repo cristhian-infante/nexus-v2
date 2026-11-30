@@ -25,7 +25,7 @@ public interface FabricanteRepository extends JpaRepository<Fabricante, Long> {
 
     /** Tipos de activo de cada fabricante (pares fabricante_id, tipo_activo_id, nombre del tipo) */
     @Query(nativeQuery = true, value = """
-            SELECT ft.fabricante_id AS fabricanteId, t.id AS tipoActivoId, t.nombre AS tipoActivo
+            SELECT ft.fabricante_id AS fabricanteId, t.id AS tipoActivoId, t.nombre AS tipoActivo, t.categoria AS categoria
               FROM fabricante_tipo_activo ft JOIN tipo_activos t ON t.id = ft.tipo_activo_id AND t.deleted_at IS NULL
              WHERE ft.deleted_at IS NULL AND ft.fabricante_id IN (:fabricantes)
              ORDER BY t.nombre
@@ -51,6 +51,8 @@ public interface FabricanteRepository extends JpaRepository<Fabricante, Long> {
         Long getTipoActivoId();
 
         String getTipoActivo();
+
+        String getCategoria();
     }
 
     interface EnPapelera {

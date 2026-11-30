@@ -172,4 +172,27 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         bd.update("DELETE FROM evidencias WHERE id = ?", evidencia);
         mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti)).andExpect(jsonPath("$.imagen").doesNotExist());
     }
+
+    @Test
+    void unModeloSinCpuNiRamComoUnUpsSeGuardaSinEspecificaciones() throws Exception {
+        long ups = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura, categoria) VALUES ('UPS', 'UPS', 'PERIFERICO') RETURNING id",
+                Long.class);
+        long cdp = crearFabricante("{\"nombre\":\"CDP\",\"tipoActivos\":[" + ups + "," + laptop + "]}");
+
+        mvc.perform(get("/api/inventario/fabricantes/activos").header("Authorization", admin))
+                .andExpect(jsonPath("$[0].tipoActivos[?(@.nombre == 'UPS')].categoria").value("PERIFERICO"));
+
+        // Lo que llegue de CPU o RAM no se guarda en un UPS
+        mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipoActivoId\":" + ups + ",\"fabricanteId\":" + cdp + ",\"nombre\":\"B-SMART706I\",\"cpu\":\"N/A\",\"ramGb\":4}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cpu").doesNotExist())
+                .andExpect(jsonPath("$.ramGb").doesNotExist());
+
+        // Una laptop sí pide su CPU
+        mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipoActivoId\":" + laptop + ",\"fabricanteId\":" + cdp + ",\"nombre\":\"X1\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.cpu[0]").value("El campo cpu es obligatorio."));
+    }
 }

@@ -162,7 +162,7 @@ public class FabricanteService {
 
         return fabricantes.tiposDe(fabricanteIds).stream().collect(Collectors.groupingBy(
                 FabricanteRepository.TipoDeFabricante::getFabricanteId,
-                Collectors.mapping(t -> new TipoAsociado(t.getTipoActivoId(), t.getTipoActivo()), Collectors.toList())));
+                Collectors.mapping(t -> new TipoAsociado(t.getTipoActivoId(), t.getTipoActivo(), t.getCategoria()), Collectors.toList())));
     }
 
     private static Fila fila(Fabricante f, Map<Long, List<TipoAsociado>> tiposPorFabricante) {

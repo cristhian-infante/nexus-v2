@@ -129,13 +129,15 @@ export const VERSIONES: VersionNovedades[] = [
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
       {
-        texto: 'Vista rápida: el equipo, la persona, el acta, la asignación, la línea, el ticket, la solicitud o el mantenimiento se abren en un modal encima de donde estás, sin perder tu lugar. Desde ahí abres otro (Atrás vuelve) o la ficha completa; Ctrl + clic la abre en otra pestaña.',
+        texto:
+          'Vista rápida: el equipo, la persona, el acta, la asignación, la línea, el ticket, la solicitud o el mantenimiento se abren en un modal encima de donde estás, sin perder tu lugar. Desde ahí abres otro (Atrás vuelve) o la ficha completa; Ctrl + clic la abre en otra pestaña.',
         icono: 'lucideLayoutGrid',
         destacado: true,
         desde: '3.0.10',
       },
       {
-        texto: 'Solicitudes de equipos, tarea por tarea: cada equipo pedido es su propia tarea («Entregar Laptop», «Entregar Línea móvil + celular») y al elegirlo solo aparecen los de ese tipo. Se asigna en un modal sin salir de la solicitud, con su acta, y se puede cambiar mientras no se firme.',
+        texto:
+          'Solicitudes de equipos, tarea por tarea: cada equipo pedido es su propia tarea («Entregar Laptop», «Entregar Línea móvil + celular») y al elegirlo solo aparecen los de ese tipo. Se asigna en un modal sin salir de la solicitud, con su acta, y se puede cambiar mientras no se firme.',
         icono: 'lucideClipboardPen',
         permiso: 'soporte.solicitudes.atender',
         enlace: '/soporte/solicitudes',
@@ -143,104 +145,120 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
-        texto: 'Entregas por partes: «Entregar lo listo» avisa lo que ya está hecho y la solicitud queda Pendiente por completar; un equipo que viene de otra sede se marca «Por llegar» con su fecha estimada (y se recuerda si vence). Quien entrega lo último la completa, y el aviso dice solo lo nuevo.',
+        texto:
+          'Entregas por partes: «Entregar lo listo» avisa lo que ya está hecho y la solicitud queda Pendiente por completar; un equipo que viene de otra sede se marca «Por llegar» con su fecha estimada (y se recuerda si vence). Quien entrega lo último la completa, y el aviso dice solo lo nuevo.',
         icono: 'lucideMoveRight',
         permiso: 'soporte.solicitudes.atender',
         enlace: '/soporte/solicitudes',
         desde: '3.0.10',
       },
       {
-        texto: 'Reabrir una solicitud completada, con su motivo, para corregir lo entregado (permiso Reabrir).',
+        texto:
+          'Reabrir una solicitud completada, con su motivo, para corregir lo entregado (permiso Reabrir).',
         icono: 'lucideUndo2',
         permiso: 'soporte.solicitudes.reabrir',
         enlace: '/soporte/solicitudes',
         desde: '3.0.10',
       },
       {
-        texto: 'Eliminar o anular un acta desde Todas las actas: la pendiente o rechazada se elimina con su motivo; la firmada se anula y queda visible con su PDF.',
+        texto:
+          'Eliminar o anular un acta desde Todas las actas: la pendiente o rechazada se elimina con su motivo; la firmada se anula y queda visible con su PDF.',
         icono: 'lucideFileX',
         permiso: 'inventario.actas.eliminar',
         enlace: '/inventario/actas',
         desde: '3.0.10',
       },
       {
-        texto: 'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
+        texto:
+          'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',
       },
       {
-        texto: 'Acceso remoto en un clic: en la ficha del equipo, el código de AnyDesk o RustDesk abre el programa y se conecta; al lado, Copiar.',
+        texto:
+          'Acceso remoto en un clic: en la ficha del equipo, el código de AnyDesk o RustDesk abre el programa y se conecta; al lado, Copiar.',
         icono: 'lucideScreenShare',
         permiso: 'inventario.equipos.ver-detalle',
         enlace: '/inventario/equipos',
         desde: '3.0.9',
       },
       {
-        texto: 'Celulares con IMEI: al registrar un celular o tablet se pide su IMEI en vez del número de serie, y un IMEI 2 si es de doble SIM.',
+        texto:
+          'Celulares con IMEI: al registrar un celular o tablet se pide su IMEI en vez del número de serie, y un IMEI 2 si es de doble SIM.',
         icono: 'lucideSmartphone',
         permiso: 'inventario.equipos.crear',
         enlace: '/inventario/equipos/nuevo',
         desde: '3.0.9',
       },
       {
-        texto: 'Tu firma de correo, en tu dashboard: con el diseño de tu empresa, tu cargo y la dirección de tu sede al día. La descargas y la pones en Outlook.',
+        texto:
+          'Tu firma de correo, en tu dashboard: con el diseño de tu empresa, tu cargo y la dirección de tu sede al día. La descargas y la pones en Outlook.',
         icono: 'lucideMail',
         enlace: '/',
         destacado: true,
       },
       {
-        texto: 'Firmas de correo para TI: sube el fondo de cada empresa (hecho en Illustrator), sus fuentes, y acomoda encima el nombre, el cargo, el correo, la dirección y el teléfono.',
+        texto:
+          'Firmas de correo para TI: sube el fondo de cada empresa (hecho en Illustrator), sus fuentes, y acomoda encima el nombre, el cargo, el correo, la dirección y el teléfono.',
         icono: 'lucideMail',
         permiso: 'operaciones.firmas-correo.gestionar',
         enlace: '/operaciones/firmas-correo',
       },
       {
-        texto: 'Transferir un equipo de una persona a otra en un paso: se registran la devolución y la entrega, cada una con su acta.',
+        texto:
+          'Transferir un equipo de una persona a otra en un paso: se registran la devolución y la entrega, cada una con su acta.',
         icono: 'lucideMoveRight',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/equipos',
         destacado: true,
       },
       {
-        texto: 'Ubicación de los equipos fijos (impresoras, PCs…): en Equipos › ⋯ › Cambiar ubicación eliges la sede y el lugar (Oficina de Administración, Almacén…) y si está en uso ahí. Los lugares de cada sede están en Sedes › ⋯ › Ubicaciones.',
+        texto:
+          'Ubicación de los equipos fijos (impresoras, PCs…): en Equipos › ⋯ › Cambiar ubicación eliges la sede y el lugar (Oficina de Administración, Almacén…) y si está en uso ahí. Los lugares de cada sede están en Sedes › ⋯ › Ubicaciones.',
         icono: 'lucideMapPin',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/equipos',
         destacado: true,
       },
       {
-        texto: 'Subir el acta firmada a mano en PDF (en el acta o en Mis actas › ⋯). TI la revisa y la acepta; si se subió otro archivo, Cambiar PDF firmado lo reemplaza.',
+        texto:
+          'Subir el acta firmada a mano en PDF (en el acta o en Mis actas › ⋯). TI la revisa y la acepta; si se subió otro archivo, Cambiar PDF firmado lo reemplaza.',
         icono: 'lucideFileText',
         enlace: '/inventario/actas',
         destacado: true,
       },
       {
-        texto: 'Unir los evidentes: en Calidad de datos › Personas duplicadas, une de una vez a cada persona sin usuario con la que se llama igual.',
+        texto:
+          'Unir los evidentes: en Calidad de datos › Personas duplicadas, une de una vez a cada persona sin usuario con la que se llama igual.',
         icono: 'lucideMerge',
         permiso: 'organizacion.personas.eliminar',
         enlace: '/inventario/calidad-datos',
         destacado: true,
       },
       {
-        texto: 'Corregir una asignación mal registrada (persona o fecha) mientras su acta no esté firmada, y cerrar sin firma un acta que nadie firmará.',
+        texto:
+          'Corregir una asignación mal registrada (persona o fecha) mientras su acta no esté firmada, y cerrar sin firma un acta que nadie firmará.',
         icono: 'lucidePencil',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/calidad-datos',
       },
       {
-        texto: 'La ficha de cada persona muestra sus equipos y líneas con sus acciones: asignar, transferir, devolver y corregir.',
+        texto:
+          'La ficha de cada persona muestra sus equipos y líneas con sus acciones: asignar, transferir, devolver y corregir.',
         icono: 'lucideBadgeCheck',
         permiso: 'organizacion.personas.ver',
         enlace: '/inventario/personas',
       },
       {
-        texto: 'Calidad de datos avisa quién dejó la empresa con equipos, quién entró sin equipo y qué equipos fijos no tienen lugar.',
+        texto:
+          'Calidad de datos avisa quién dejó la empresa con equipos, quién entró sin equipo y qué equipos fijos no tienen lugar.',
         icono: 'lucideBellRing',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',
       },
       {
-        texto: 'Para TI y gerencia, el dashboard muestra cómo atiende la mesa de ayuda: tiempos, tickets a tiempo y tendencia de 6 meses.',
+        texto:
+          'Para TI y gerencia, el dashboard muestra cómo atiende la mesa de ayuda: tiempos, tickets a tiempo y tendencia de 6 meses.',
         icono: 'lucideLayoutDashboard',
         permiso: 'dashboard.ver-inventario-global',
         enlace: '/',
@@ -248,46 +266,53 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
-        texto: 'Equipos sin serie a la vista: escribe N/A, S/N o «No visible» y se guarda sin serie, sin chocar con otros. Y un modelo puede llamarse igual en otro fabricante o tipo («Otro» de NETCOM y «Otro» de TP-Link).',
+        texto:
+          'Equipos sin serie a la vista: escribe N/A, S/N o «No visible» y se guarda sin serie, sin chocar con otros. Un modelo puede llamarse igual en otro fabricante o tipo («Otro» de NETCOM y «Otro» de TP-Link), y solo pide lo que su tipo tiene: CPU, RAM y discos en cómputo; CPU, RAM y almacenamiento en un celular; nada de eso en un UPS, monitor o módem.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.crear',
         enlace: '/inventario/equipos',
         desde: '3.0.10',
       },
       {
-        texto: 'Calidad de datos más corta y sin salir de la página: las tarjetas de arriba muestran un tema a la vez; corriges la serie repetida y agregas los accesos remotos (uno o varios programas) en un modal, y en Fijos sin ubicación ves qué equipo es cada nota. Ingresos sin equipo usa la fecha de ingreso de RR.HH.',
+        texto:
+          'Calidad de datos más corta y sin salir de la página: las tarjetas de arriba muestran un tema a la vez; corriges la serie repetida y agregas los accesos remotos (uno o varios programas) en un modal, y en Fijos sin ubicación ves qué equipo es cada nota. Ingresos sin equipo usa la fecha de ingreso de RR.HH.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',
         desde: '3.0.10',
       },
       {
-        texto: 'Códigos que no se confunden con las etiquetas: actas ENT-2026-0001, DEV-… y VEN-…; tickets TIC-… y APP-…; solicitudes SOL-00001. Se buscan también por el código de antes.',
+        texto:
+          'Códigos que no se confunden con las etiquetas: actas ENT-2026-0001, DEV-… y VEN-…; tickets TIC-… y APP-…; solicitudes SOL-00001. Se buscan también por el código de antes.',
         icono: 'lucideTags',
         desde: '3.0.10',
       },
       {
-        texto: 'La página de la solicitud, reordenada: el trabajo de TI al centro con cada equipo y su acta, la persona y lo pedido a la derecha, y la actividad sin repeticiones. El acta de los equipos se envía al entregar, no mientras se eligen.',
+        texto:
+          'La página de la solicitud, reordenada: el trabajo de TI al centro con cada equipo y su acta, la persona y lo pedido a la derecha, y la actividad sin repeticiones. El acta de los equipos se envía al entregar, no mientras se eligen.',
         icono: 'lucideLayoutDashboard',
         enlace: '/soporte/solicitudes',
         desde: '3.0.10',
       },
       {
-        texto: 'Editar un acta pendiente corrige también el precio de reposición, la condición, la fecha, el tipo, los accesorios y el nombre del PC, y se abre en un modal desde Todas las actas sin entrar a la ficha.',
+        texto:
+          'Editar un acta pendiente corrige también el precio de reposición, la condición, la fecha, el tipo, los accesorios y el nombre del PC, y se abre en un modal desde Todas las actas sin entrar a la ficha.',
         icono: 'lucidePencil',
         permiso: 'inventario.actas.regenerar',
         enlace: '/inventario/actas',
         desde: '3.0.10',
       },
       {
-        texto: 'Asignar una solicitud a otro técnico es un permiso aparte (Asignar); con solo Atender, cada uno la toma para sí. Y ya no se puede asignar dos veces a quien ya la atiende.',
+        texto:
+          'Asignar una solicitud a otro técnico es un permiso aparte (Asignar); con solo Atender, cada uno la toma para sí. Y ya no se puede asignar dos veces a quien ya la atiende.',
         icono: 'lucideShieldCheck',
         permiso: 'soporte.solicitudes.atender',
         enlace: '/soporte/solicitudes',
         desde: '3.0.10',
       },
       {
-        texto: 'Crear varios equipos a la vez: los datos comunes una vez y las series pegadas de Excel, con la pistola lectora o escaneadas con la cámara (verde al leer, rojo si no lee; eliges la cámara, como DroidCam). Se crean todos juntos y pasan directo a su compra.',
+        texto:
+          'Crear varios equipos a la vez: los datos comunes una vez y las series pegadas de Excel, con la pistola lectora o escaneadas con la cámara (verde al leer, rojo si no lee; eliges la cámara, como DroidCam). Se crean todos juntos y pasan directo a su compra.',
         icono: 'lucideBox',
         permiso: 'inventario.equipos.crear',
         enlace: '/inventario/equipos/lote',
@@ -295,58 +320,67 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
-        texto: 'En la lista de Equipos, junto a un estado que no es «Asignado» (Reservado, En reparación, Inoperativo…) hay un ícono: al pasar el mouse dice por qué está así, quién lo puso y cuándo.',
+        texto:
+          'En la lista de Equipos, junto a un estado que no es «Asignado» (Reservado, En reparación, Inoperativo…) hay un ícono: al pasar el mouse dice por qué está así, quién lo puso y cuándo.',
         icono: 'lucideTags',
         enlace: '/inventario/equipos',
         desde: '3.0.10',
       },
       {
-        texto: 'Al asignar o devolver un equipo desde Equipos (la lista o su ficha), al terminar te quedas en Equipos y no te lleva a Asignaciones.',
+        texto:
+          'Al asignar o devolver un equipo desde Equipos (la lista o su ficha), al terminar te quedas en Equipos y no te lleva a Asignaciones.',
         icono: 'lucideMoveRight',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/equipos',
         desde: '3.0.10',
       },
       {
-        texto: 'Si al crear un equipo elegiste mal la empresa o el tipo, al corregirlos en «Editar» también se corrige su etiqueta (si aún no tiene asignaciones ni actas). Luego reimprime su QR.',
+        texto:
+          'Si al crear un equipo elegiste mal la empresa o el tipo, al corregirlos en «Editar» también se corrige su etiqueta (si aún no tiene asignaciones ni actas). Luego reimprime su QR.',
         icono: 'lucideTags',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/equipos',
         desde: '3.0.10',
       },
       {
-        texto: 'Al crear un equipo, «Crear otro igual» deja todo puesto menos la serie, las MAC y el IMEI; también «Crear otro desde cero» o «Crear varios a la vez».',
+        texto:
+          'Al crear un equipo, «Crear otro igual» deja todo puesto menos la serie, las MAC y el IMEI; también «Crear otro desde cero» o «Crear varios a la vez».',
         icono: 'lucideBox',
         permiso: 'inventario.equipos.crear',
         enlace: '/inventario/equipos/nuevo',
         desde: '3.0.10',
       },
       {
-        texto: 'Las ventanas con mucha información (editar acta, elegir equipo de una tarea, dar de baja, vender, usuario, persona, línea, licencias…) son más anchas y en dos columnas: todo a la vista sin bajar. Los checklists tienen «Marcar todo».',
+        texto:
+          'Las ventanas con mucha información (editar acta, elegir equipo de una tarea, dar de baja, vender, usuario, persona, línea, licencias…) son más anchas y en dos columnas: todo a la vista sin bajar. Los checklists tienen «Marcar todo».',
         icono: 'lucideLayoutGrid',
         desde: '3.0.10',
       },
       {
-        texto: 'Tipo de documento en una lista (DNI, CARNÉ EXT., PASAPORTE, RUC), igual que viene de RR.HH.',
+        texto:
+          'Tipo de documento en una lista (DNI, CARNÉ EXT., PASAPORTE, RUC), igual que viene de RR.HH.',
         icono: 'lucideUserRound',
         desde: '3.0.10',
       },
       {
-        texto: 'Compras: los precios de los equipos son sin IGV (como en la orden de compra) y cuadran con el subtotal; en «Aplicar en bloque» eliges a qué modelo ponerle precio y garantía, y una compra sin subtotal toma la suma de sus equipos en un clic.',
+        texto:
+          'Compras: los precios de los equipos son sin IGV (como en la orden de compra) y cuadran con el subtotal; en «Aplicar en bloque» eliges a qué modelo ponerle precio y garantía, y una compra sin subtotal toma la suma de sus equipos en un clic.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.crear',
         enlace: '/operaciones/compras',
         desde: '3.0.10',
       },
       {
-        texto: 'Documentos de la compra: además del enlace, sube el PDF de la orden o la factura, y mira cualquiera de los dos antes de guardar.',
+        texto:
+          'Documentos de la compra: además del enlace, sube el PDF de la orden o la factura, y mira cualquiera de los dos antes de guardar.',
         icono: 'lucideFileText',
         permiso: 'operaciones.compras.crear',
         enlace: '/operaciones/compras',
         desde: '3.0.10',
       },
       {
-        texto: 'La ficha de la compra, renovada: el proveedor arriba, el total con su IGV, hasta cuándo dura la garantía (vigente, por vencer o vencida) y dónde está hoy cada equipo: a quién está asignado, disponible o en garantía.',
+        texto:
+          'La ficha de la compra, renovada: el proveedor arriba, el total con su IGV, hasta cuándo dura la garantía (vigente, por vencer o vencida) y dónde está hoy cada equipo: a quién está asignado, disponible o en garantía.',
         icono: 'lucideLayoutDashboard',
         permiso: 'operaciones.compras.ver-detalles',
         enlace: '/operaciones/compras',
@@ -359,34 +393,39 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.10',
       },
       {
-        texto: 'Firma de correo de cada persona: en su ficha de usuario, «Firma de correo» muestra cómo le sale y, si algo está mal, se corrige solo su firma sin tocar la plantilla de la empresa ni RR.HH.',
+        texto:
+          'Firma de correo de cada persona: en su ficha de usuario, «Firma de correo» muestra cómo le sale y, si algo está mal, se corrige solo su firma sin tocar la plantilla de la empresa ni RR.HH.',
         icono: 'lucideMail',
         permiso: 'operaciones.firmas-correo.gestionar',
         enlace: '/seguridad/usuarios',
         desde: '3.0.10',
       },
       {
-        texto: 'Dar de baja sin firma: al dar de baja eliges si lleva el informe técnico que firma el gerente o solo el motivo y el porqué (robo, siniestro, devuelto al proveedor…), sin que nadie firme.',
+        texto:
+          'Dar de baja sin firma: al dar de baja eliges si lleva el informe técnico que firma el gerente o solo el motivo y el porqué (robo, siniestro, devuelto al proveedor…), sin que nadie firme.',
         icono: 'lucideFileX',
         permiso: 'inventario.equipos.dar-baja',
         enlace: '/inventario/bajas',
         desde: '3.0.10',
       },
       {
-        texto: 'En el ticket, el código de AnyDesk o RustDesk de la conexión remota abre el programa y se conecta.',
+        texto:
+          'En el ticket, el código de AnyDesk o RustDesk de la conexión remota abre el programa y se conecta.',
         icono: 'lucideScreenShare',
         enlace: '/soporte/tickets',
         desde: '3.0.10',
       },
       {
-        texto: 'Ingresos sin equipo: marca a quien no lleva equipo (un operario) con su motivo y deja de salir; las marcadas se ven y se quitan abajo.',
+        texto:
+          'Ingresos sin equipo: marca a quien no lleva equipo (un operario) con su motivo y deja de salir; las marcadas se ven y se quitan abajo.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',
         desde: '3.0.9',
       },
       {
-        texto: 'Equipos fijos sin ubicación: marca sus notas, pulsa Ubicar equipos y elige una ubicación de la sede o créala ahí mismo.',
+        texto:
+          'Equipos fijos sin ubicación: marca sus notas, pulsa Ubicar equipos y elige una ubicación de la sede o créala ahí mismo.',
         icono: 'lucideMapPin',
         permiso: 'inventario.equipos.editar',
         enlace: '/inventario/calidad-datos',
@@ -400,83 +439,98 @@ export const VERSIONES: VersionNovedades[] = [
         desde: '3.0.9',
       },
       {
-        texto: 'Las Configuraciones de la ficha del equipo son las mismas del checklist del acta de entrega y toman lo marcado en su última acta.',
+        texto:
+          'Las Configuraciones de la ficha del equipo son las mismas del checklist del acta de entrega y toman lo marcado en su última acta.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.ver-detalle',
         enlace: '/inventario/equipos',
       },
       {
-        texto: 'La auditoría dice qué se hizo en una frase («Ubicación: Almacén (PIURA)», «Cargó imagen») y muestra nombres en vez de números o rutas de archivos.',
+        texto:
+          'La auditoría dice qué se hizo en una frase («Ubicación: Almacén (PIURA)», «Cargó imagen») y muestra nombres en vez de números o rutas de archivos.',
         icono: 'lucideHistory',
         permiso: 'seguridad.auditoria.ver',
         enlace: '/seguridad/auditoria',
       },
       {
-        texto: 'Firma manual: elige la empresa, toma su plantilla, escribe o corrige los datos y descárgala (para quien aún no está en ORVEX).',
+        texto:
+          'Firma manual: elige la empresa, toma su plantilla, escribe o corrige los datos y descárgala (para quien aún no está en ORVEX).',
         icono: 'lucideMail',
         permiso: 'operaciones.firmas-correo.gestionar',
         enlace: '/operaciones/firmas-correo/manual',
       },
       {
-        texto: 'La ficha del equipo muestra solo la acción que toca (Asignar, Transferir, Devolver) y lo demás en Más acciones. Desde la tabla también se cambia el estado y se vende, sin entrar al equipo.',
+        texto:
+          'La ficha del equipo muestra solo la acción que toca (Asignar, Transferir, Devolver) y lo demás en Más acciones. Desde la tabla también se cambia el estado y se vende, sin entrar al equipo.',
         icono: 'lucideLayoutGrid',
         permiso: 'inventario.equipos.ver-detalle',
         enlace: '/inventario/equipos',
       },
       {
-        texto: 'Un equipo disponible que ya no funciona se marca Inoperativo con la falla en el motivo; si TI lo arregla, vuelve a Disponible.',
+        texto:
+          'Un equipo disponible que ya no funciona se marca Inoperativo con la falla en el motivo; si TI lo arregla, vuelve a Disponible.',
         icono: 'lucideWrench',
         permiso: 'inventario.equipos.cambiar-estado',
       },
       {
-        texto: 'El celular muestra en su ficha el número de su línea con el logo del operador (se sube en Operadores); el logo también sale en Líneas.',
+        texto:
+          'El celular muestra en su ficha el número de su línea con el logo del operador (se sube en Operadores); el logo también sale en Líneas.',
         icono: 'lucideSmartphone',
         permiso: 'inventario.equipos.ver-detalle',
       },
       {
-        texto: 'Tickets: un ticket queda En espera hasta que su técnico pulsa Atender (recién ahí pasa a En atención). Nuevas tarjetas: Por resolver y En espera.',
+        texto:
+          'Tickets: un ticket queda En espera hasta que su técnico pulsa Atender (recién ahí pasa a En atención). Nuevas tarjetas: Por resolver y En espera.',
         icono: 'lucideHeadset',
         enlace: '/soporte/tickets',
       },
       {
-        texto: 'Imprimir etiquetas por rango: escribe desde qué etiqueta hasta cuál (PLXCMP0012 a PLXCMP0024) y desmarca las que no quieras.',
+        texto:
+          'Imprimir etiquetas por rango: escribe desde qué etiqueta hasta cuál (PLXCMP0012 a PLXCMP0024) y desmarca las que no quieras.',
         icono: 'lucideTags',
         permiso: 'inventario.equipos.ver-detalle',
         enlace: '/inventario/equipos',
       },
       {
-        texto: 'Los programas de acceso remoto llevan su ícono y las aplicaciones su imagen, al crearlas o editarlas.',
+        texto:
+          'Los programas de acceso remoto llevan su ícono y las aplicaciones su imagen, al crearlas o editarlas.',
         icono: 'lucideImage',
         permiso: 'inventario.equipos.editar',
       },
       {
-        texto: 'El caso de garantía guarda el formato del proveedor en PDF: se adjunta al cerrarlo o después, aunque ya esté cerrado.',
+        texto:
+          'El caso de garantía guarda el formato del proveedor en PDF: se adjunta al cerrarlo o después, aunque ya esté cerrado.',
         icono: 'lucideShieldCheck',
         permiso: 'inventario.equipos.cambiar-estado',
         enlace: '/inventario/garantias',
       },
       {
-        texto: 'Nuevo nombre y logo, también en la app instalada: si el navegador te pide revisar la actualización, pulsa Actualizar.',
+        texto:
+          'Nuevo nombre y logo, también en la app instalada: si el navegador te pide revisar la actualización, pulsa Actualizar.',
         icono: 'lucideSparkles',
         destacado: true,
       },
       {
-        texto: 'El dashboard te dice "Lo que tienes que hacer": actas por firmar, solicitudes por aprobar y tickets que esperan tu respuesta.',
+        texto:
+          'El dashboard te dice "Lo que tienes que hacer": actas por firmar, solicitudes por aprobar y tickets que esperan tu respuesta.',
         icono: 'lucideLayoutDashboard',
         enlace: '/',
       },
       {
-        texto: 'El buscador (Ctrl+K) también hace cosas: escribe «asignar» o «nuevo ticket» y te lleva directo.',
+        texto:
+          'El buscador (Ctrl+K) también hace cosas: escribe «asignar» o «nuevo ticket» y te lleva directo.',
         icono: 'lucideSearch',
       },
       {
-        texto: 'En Personas, ⋯ › Asignar usuario; la empresa, la sede y el cargo se buscan escribiendo.',
+        texto:
+          'En Personas, ⋯ › Asignar usuario; la empresa, la sede y el cargo se buscan escribiendo.',
         icono: 'lucidePencil',
         permiso: 'organizacion.personas.editar',
         enlace: '/inventario/personas',
       },
       {
-        texto: 'Al sincronizar con Microsoft se corrige el DNI de quien ya estaba con otro, y los duplicados se reconocen aunque el nombre esté en otro orden o sin tildes.',
+        texto:
+          'Al sincronizar con Microsoft se corrige el DNI de quien ya estaba con otro, y los duplicados se reconocen aunque el nombre esté en otro orden o sin tildes.',
         icono: 'lucideShieldCheck',
         permiso: 'organizacion.personas.ver',
       },

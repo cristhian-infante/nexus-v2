@@ -1,8 +1,12 @@
 <div class="flex flex-col gap-4">
   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">{{ verPapelera() ? 'Papelera de modelos' : 'Modelos' }}</h1>
-      <p class="text-sm text-muted-foreground">Modelos de cada fabricante con sus especificaciones técnicas.</p>
+      <h1 class="text-2xl font-bold tracking-tight">
+        {{ verPapelera() ? 'Papelera de modelos' : 'Modelos' }}
+      </h1>
+      <p class="text-sm text-muted-foreground">
+        Modelos de cada fabricante con sus especificaciones técnicas.
+      </p>
     </div>
     <div class="flex gap-2">
       @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
@@ -11,7 +15,21 @@
         </button>
       }
       @if (puede('crear') && !verPapelera()) {
-        <button hlmBtn class="nx-fab" (click)="abrir(null)"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Nuevo modelo</span></button>
+        <button hlmBtn class="nx-fab" (click)="abrir(null)">
+          <svg
+            class="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14" />
+            <path d="M12 5v14" /></svg
+          ><span>Nuevo modelo</span>
+        </button>
       }
     </div>
   </div>
@@ -52,32 +70,63 @@
               <td hlmTd class="font-medium">
                 <span class="flex items-center gap-2.5">
                   @if (modelo.tieneImagen) {
-                    <img [src]="urlImagen(modelo)" alt="" class="size-9 shrink-0 rounded-md border bg-white object-contain" loading="lazy" />
+                    <img
+                      [src]="urlImagen(modelo)"
+                      alt=""
+                      class="size-9 shrink-0 rounded-md border bg-white object-contain"
+                      loading="lazy"
+                    />
                   } @else {
-                    <span class="grid size-9 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground" title="Sin foto"><ng-icon name="lucideImage" size="16" /></span>
+                    <span
+                      class="grid size-9 shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground"
+                      title="Sin foto"
+                      ><ng-icon name="lucideImage" size="16"
+                    /></span>
                   }
                   {{ modelo.nombre }}
                 </span>
               </td>
               <td hlmTd>
-                <span hlmBadge [variant]="modelo.estado ? 'default' : 'secondary'">{{ modelo.estado ? 'Activo' : 'Inactivo' }}</span>
+                <span hlmBadge [variant]="modelo.estado ? 'default' : 'secondary'">{{
+                  modelo.estado ? 'Activo' : 'Inactivo'
+                }}</span>
               </td>
               <td hlmTd class="text-right" (click)="$event.stopPropagation()">
-                <button hlmBtn size="icon-sm" variant="ghost" [hlmDropdownMenuTrigger]="acciones" align="end" [attr.aria-label]="'Acciones de ' + modelo.nombre" title="Acciones">
+                <button
+                  hlmBtn
+                  size="icon-sm"
+                  variant="ghost"
+                  [hlmDropdownMenuTrigger]="acciones"
+                  align="end"
+                  [attr.aria-label]="'Acciones de ' + modelo.nombre"
+                  title="Acciones"
+                >
                   <ng-icon name="lucideEllipsis" />
                 </button>
                 <ng-template #acciones>
                   <hlm-dropdown-menu class="w-48">
-                    <button hlmDropdownMenuItem (click)="alternarDetalle(modelo.id)"><ng-icon name="lucideEye" />{{ expandido() === modelo.id ? 'Ocultar especificaciones' : 'Ver especificaciones' }}</button>
+                    <button hlmDropdownMenuItem (click)="alternarDetalle(modelo.id)">
+                      <ng-icon name="lucideEye" />{{
+                        expandido() === modelo.id
+                          ? 'Ocultar especificaciones'
+                          : 'Ver especificaciones'
+                      }}
+                    </button>
                     @if (puede('editar')) {
-                      <button hlmDropdownMenuItem (click)="abrir(modelo)"><ng-icon name="lucidePencil" />Editar</button>
+                      <button hlmDropdownMenuItem (click)="abrir(modelo)">
+                        <ng-icon name="lucidePencil" />Editar
+                      </button>
                     }
                     @if (puede('cambiar-estado')) {
-                      <button hlmDropdownMenuItem (click)="cambiarEstado(modelo)"><ng-icon name="lucidePower" />{{ modelo.estado ? 'Desactivar' : 'Activar' }}</button>
+                      <button hlmDropdownMenuItem (click)="cambiarEstado(modelo)">
+                        <ng-icon name="lucidePower" />{{ modelo.estado ? 'Desactivar' : 'Activar' }}
+                      </button>
                     }
                     @if (puede('eliminar')) {
                       <hlm-dropdown-menu-separator />
-                      <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(modelo)"><ng-icon name="lucideTrash2" />Eliminar</button>
+                      <button hlmDropdownMenuItem variant="destructive" (click)="eliminar(modelo)">
+                        <ng-icon name="lucideTrash2" />Eliminar
+                      </button>
                     }
                   </hlm-dropdown-menu>
                 </ng-template>
@@ -87,19 +136,45 @@
               <tr hlmTr class="bg-muted/40">
                 <td hlmTd colspan="5">
                   <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
-                    <div><dt class="text-xs text-muted-foreground">CPU</dt><dd>{{ modelo.cpu ?? '—' }}</dd></div>
-                    <div><dt class="text-xs text-muted-foreground">RAM</dt><dd>{{ modelo.ramGb ? modelo.ramGb + ' GB' : '—' }}</dd></div>
-                    <div><dt class="text-xs text-muted-foreground">Disco duro</dt><dd>{{ modelo.discoDuroGb ? modelo.discoDuroGb + ' GB' : '—' }} {{ modelo.tipoDiscoDuro ?? '' }}</dd></div>
-                    <div><dt class="text-xs text-muted-foreground">SSD</dt><dd>{{ modelo.ssdGb ? modelo.ssdGb + ' GB' : '—' }}</dd></div>
-                    <div><dt class="text-xs text-muted-foreground">GPU</dt><dd>{{ modelo.gpu ?? '—' }}</dd></div>
-                    <div><dt class="text-xs text-muted-foreground">Motherboard</dt><dd>{{ modelo.motherboard ?? '—' }}</dd></div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">CPU</dt>
+                      <dd>{{ modelo.cpu ?? '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">RAM</dt>
+                      <dd>{{ modelo.ramGb ? modelo.ramGb + ' GB' : '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">Disco duro</dt>
+                      <dd>
+                        {{ modelo.discoDuroGb ? modelo.discoDuroGb + ' GB' : '—' }}
+                        {{ modelo.tipoDiscoDuro ?? '' }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">SSD</dt>
+                      <dd>{{ modelo.ssdGb ? modelo.ssdGb + ' GB' : '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">GPU</dt>
+                      <dd>{{ modelo.gpu ?? '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs text-muted-foreground">Motherboard</dt>
+                      <dd>{{ modelo.motherboard ?? '—' }}</dd>
+                    </div>
                   </dl>
                 </td>
               </tr>
             }
           } @empty {
             <tr hlmTr>
-              <td hlmTd colspan="5" class="py-8 text-center text-muted-foreground" [attr.aria-busy]="listado.cargando()">
+              <td
+                hlmTd
+                colspan="5"
+                class="py-8 text-center text-muted-foreground"
+                [attr.aria-busy]="listado.cargando()"
+              >
                 {{ listado.cargando() ? 'Cargando...' : 'No se encontraron modelos.' }}
               </td>
             </tr>
@@ -107,12 +182,20 @@
         </tbody>
       </table>
     </div>
-    <nx-paginacion [pagina]="listado.pagina()" [ultimaPagina]="listado.ultimaPagina()" [total]="listado.total()" (cambiar)="listado.irA($event)" />
+    <nx-paginacion
+      [pagina]="listado.pagina()"
+      [ultimaPagina]="listado.ultimaPagina()"
+      [total]="listado.total()"
+      (cambiar)="listado.irA($event)"
+    />
   }
 </div>
 
 <hlm-dialog [state]="editando() ? 'open' : 'closed'" (closed)="cerrar()">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]">
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(64rem,calc(100vw-4rem))]"
+  >
     <form class="space-y-4" (ngSubmit)="guardar()">
       <hlm-dialog-header>
         <h3 hlmDialogTitle>{{ titulo() }}</h3>
@@ -122,10 +205,17 @@
       <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div class="space-y-1.5">
           <label hlmLabel for="fabricante">Fabricante</label>
-          <select id="fabricante" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="fabricanteId() ?? ''" (change)="elegirFabricante($any($event.target).value)">
+          <select
+            id="fabricante"
+            class="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+            [value]="fabricanteId() ?? ''"
+            (change)="elegirFabricante($any($event.target).value)"
+          >
             <option value="" [selected]="!fabricanteId()">Seleccionar fabricante...</option>
             @for (fabricante of fabricantes(); track fabricante.id) {
-              <option [value]="fabricante.id" [selected]="fabricante.id === fabricanteId()">{{ fabricante.nombre }}</option>
+              <option [value]="fabricante.id" [selected]="fabricante.id === fabricanteId()">
+                {{ fabricante.nombre }}
+              </option>
             }
           </select>
           @if (error('fabricanteId')) {
@@ -140,11 +230,17 @@
             class="h-9 w-full rounded-md border bg-transparent px-3 text-sm disabled:opacity-50"
             [disabled]="!fabricanteId()"
             [value]="tipoActivoId() ?? ''"
-            (change)="tipoActivoId.set($any($event.target).value ? +$any($event.target).value : null)"
+            (change)="
+              tipoActivoId.set($any($event.target).value ? +$any($event.target).value : null)
+            "
           >
-            <option value="" [selected]="!tipoActivoId()">{{ fabricanteId() ? 'Seleccionar tipo...' : 'Primero elige el fabricante' }}</option>
+            <option value="" [selected]="!tipoActivoId()">
+              {{ fabricanteId() ? 'Seleccionar tipo...' : 'Primero elige el fabricante' }}
+            </option>
             @for (tipo of tiposDelFabricante(); track tipo.id) {
-              <option [value]="tipo.id" [selected]="tipo.id === tipoActivoId()">{{ tipo.nombre }}</option>
+              <option [value]="tipo.id" [selected]="tipo.id === tipoActivoId()">
+                {{ tipo.nombre }}
+              </option>
             }
           </select>
           @if (error('tipoActivoId')) {
@@ -154,63 +250,131 @@
 
         <div class="space-y-1.5">
           <label hlmLabel for="nombre">Nombre</label>
-          <input hlmInput id="nombre" name="nombre" class="w-full" [(ngModel)]="nombre" placeholder="ThinkPad E14" />
+          <input
+            hlmInput
+            id="nombre"
+            name="nombre"
+            class="w-full"
+            [(ngModel)]="nombre"
+            placeholder="ThinkPad E14"
+          />
           @if (error('nombre')) {
             <p class="text-sm text-destructive">{{ error('nombre') }}</p>
           }
         </div>
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="cpu">CPU</label>
-          <input hlmInput id="cpu" name="cpu" class="w-full" [(ngModel)]="cpu" placeholder="Intel Core i5-1235U" />
-          @if (error('cpu')) {
-            <p class="text-sm text-destructive">{{ error('cpu') }}</p>
-          }
-        </div>
-
-        <div class="space-y-1.5">
-          <label hlmLabel for="ram">RAM (GB)</label>
-          <input hlmInput id="ram" name="ram" type="number" min="0" max="255" class="w-full" [(ngModel)]="ramGb" />
-          @if (error('ramGb')) {
-            <p class="text-sm text-destructive">{{ error('ramGb') }}</p>
-          }
-        </div>
-
-        <div class="space-y-1.5">
-          <label hlmLabel for="ssd">SSD (GB)</label>
-          <input hlmInput id="ssd" name="ssd" type="number" min="0" class="w-full" [(ngModel)]="ssdGb" />
-          @if (error('ssdGb')) {
-            <p class="text-sm text-destructive">{{ error('ssdGb') }}</p>
-          }
-        </div>
-
-        <div class="space-y-1.5">
-          <label hlmLabel for="disco">Disco duro (GB)</label>
-          <input hlmInput id="disco" name="disco" type="number" min="0" class="w-full" [(ngModel)]="discoDuroGb" />
-          @if (error('discoDuroGb')) {
-            <p class="text-sm text-destructive">{{ error('discoDuroGb') }}</p>
-          }
-        </div>
-
-        <div class="space-y-1.5">
-          <label hlmLabel for="tipoDisco">Tipo de disco</label>
-          <select id="tipoDisco" class="h-9 w-full rounded-md border bg-transparent px-3 text-sm" [value]="tipoDiscoDuro()" (change)="tipoDiscoDuro.set($any($event.target).value)">
-            <option value="" [selected]="!tipoDiscoDuro()">Sin especificar</option>
-            @for (tipo of tiposDeDisco; track tipo) {
-              <option [value]="tipo" [selected]="tipo === tipoDiscoDuro()">{{ tipo }}</option>
+        <!-- Las especificaciones dependen del tipo: un UPS, un monitor o un módem no tienen; un celular, CPU, RAM y almacenamiento -->
+        @if (esComputo() || esMovil()) {
+          <div class="space-y-1.5">
+            <label hlmLabel for="cpu"
+              >CPU
+              @if (esMovil()) {
+                <span class="text-muted-foreground">(opcional)</span>
+              }
+            </label>
+            <input
+              hlmInput
+              id="cpu"
+              name="cpu"
+              class="w-full"
+              [(ngModel)]="cpu"
+              placeholder="Intel Core i5-1235U"
+            />
+            @if (error('cpu')) {
+              <p class="text-sm text-destructive">{{ error('cpu') }}</p>
             }
-          </select>
-        </div>
+          </div>
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="gpu">GPU</label>
-          <input hlmInput id="gpu" name="gpu" class="w-full" [(ngModel)]="gpu" />
-        </div>
+          <div class="space-y-1.5">
+            <label hlmLabel for="ram">RAM (GB)</label>
+            <input
+              hlmInput
+              id="ram"
+              name="ram"
+              type="number"
+              min="0"
+              max="255"
+              class="w-full"
+              [(ngModel)]="ramGb"
+            />
+            @if (error('ramGb')) {
+              <p class="text-sm text-destructive">{{ error('ramGb') }}</p>
+            }
+          </div>
 
-        <div class="space-y-1.5">
-          <label hlmLabel for="motherboard">Motherboard</label>
-          <input hlmInput id="motherboard" name="motherboard" class="w-full" [(ngModel)]="motherboard" />
-        </div>
+          @if (esComputo()) {
+            <div class="space-y-1.5">
+              <label hlmLabel for="ssd">SSD (GB)</label>
+              <input
+                hlmInput
+                id="ssd"
+                name="ssd"
+                type="number"
+                min="0"
+                class="w-full"
+                [(ngModel)]="ssdGb"
+              />
+              @if (error('ssdGb')) {
+                <p class="text-sm text-destructive">{{ error('ssdGb') }}</p>
+              }
+            </div>
+          }
+
+          <div class="space-y-1.5">
+            <label hlmLabel for="disco">{{
+              esMovil() ? 'Almacenamiento (GB)' : 'Disco duro (GB)'
+            }}</label>
+            <input
+              hlmInput
+              id="disco"
+              name="disco"
+              type="number"
+              min="0"
+              class="w-full"
+              [(ngModel)]="discoDuroGb"
+            />
+            @if (error('discoDuroGb')) {
+              <p class="text-sm text-destructive">{{ error('discoDuroGb') }}</p>
+            }
+          </div>
+
+          @if (esComputo()) {
+            <div class="space-y-1.5">
+              <label hlmLabel for="tipoDisco">Tipo de disco</label>
+              <select
+                id="tipoDisco"
+                class="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+                [value]="tipoDiscoDuro()"
+                (change)="tipoDiscoDuro.set($any($event.target).value)"
+              >
+                <option value="" [selected]="!tipoDiscoDuro()">Sin especificar</option>
+                @for (tipo of tiposDeDisco; track tipo) {
+                  <option [value]="tipo" [selected]="tipo === tipoDiscoDuro()">{{ tipo }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label hlmLabel for="gpu">GPU</label>
+              <input hlmInput id="gpu" name="gpu" class="w-full" [(ngModel)]="gpu" />
+            </div>
+
+            <div class="space-y-1.5">
+              <label hlmLabel for="motherboard">Motherboard</label>
+              <input
+                hlmInput
+                id="motherboard"
+                name="motherboard"
+                class="w-full"
+                [(ngModel)]="motherboard"
+              />
+            </div>
+          }
+        } @else if (tipoActivoId()) {
+          <p class="text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
+            Este tipo de activo no lleva CPU, RAM ni disco.
+          </p>
+        }
       </div>
 
       <!-- Foto del modelo: se guarda al momento; la ficha de sus equipos sin foto propia la muestra -->
@@ -219,44 +383,107 @@
         @if (modeloEditado(); as m) {
           <div class="flex items-center gap-4">
             @if (m.tieneImagen) {
-              <img [src]="urlImagen(m)" alt="Foto del modelo" class="size-24 rounded-lg border bg-white object-contain" />
+              <img
+                [src]="urlImagen(m)"
+                alt="Foto del modelo"
+                class="size-24 rounded-lg border bg-white object-contain"
+              />
             } @else {
-              <span class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="28" /></span>
+              <span
+                class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"
+                ><ng-icon name="lucideImage" size="28"
+              /></span>
             }
             <div class="flex flex-col gap-2">
-              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="subiendoImagen()" (click)="selectorFoto.click()">
-                <ng-icon name="lucideImagePlus" />{{ subiendoImagen() ? 'Subiendo...' : m.tieneImagen ? 'Cambiar foto' : 'Subir foto' }}
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                [disabled]="subiendoImagen()"
+                (click)="selectorFoto.click()"
+              >
+                <ng-icon name="lucideImagePlus" />{{
+                  subiendoImagen() ? 'Subiendo...' : m.tieneImagen ? 'Cambiar foto' : 'Subir foto'
+                }}
               </button>
-              <input #selectorFoto type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="subirImagen($event)" />
+              <input
+                #selectorFoto
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="hidden"
+                (change)="subirImagen($event)"
+              />
               <nx-tomar-foto [deshabilitado]="subiendoImagen()" (foto)="guardarImagen($event)" />
               @if (m.tieneImagen) {
-                <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" [disabled]="subiendoImagen()" (click)="quitarImagen()">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="text-destructive hover:text-destructive"
+                  [disabled]="subiendoImagen()"
+                  (click)="quitarImagen()"
+                >
                   <ng-icon name="lucideTrash2" />Quitar foto
                 </button>
               }
-              <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 5 MB. Se guarda al momento.</p>
+              <p class="text-xs text-muted-foreground">
+                JPG, PNG o WEBP de hasta 5 MB. Se guarda al momento.
+              </p>
             </div>
           </div>
         } @else {
           <!-- Al crear: se elige ahora y se sube al guardar el modelo -->
           <div class="flex items-center gap-4">
             @if (vistaPrevia(); as url) {
-              <img [src]="url" alt="Foto del modelo" class="size-24 rounded-lg border bg-white object-contain" />
+              <img
+                [src]="url"
+                alt="Foto del modelo"
+                class="size-24 rounded-lg border bg-white object-contain"
+              />
             } @else {
-              <span class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"><ng-icon name="lucideImage" size="28" /></span>
+              <span
+                class="grid size-24 place-items-center rounded-lg border border-dashed text-muted-foreground"
+                ><ng-icon name="lucideImage" size="28"
+              /></span>
             }
             <div class="flex flex-col gap-2">
-              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="guardando()" (click)="selectorFotoNueva.click()">
-                <ng-icon name="lucideImagePlus" />{{ fotoPendiente() ? 'Cambiar foto' : 'Elegir foto' }}
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                [disabled]="guardando()"
+                (click)="selectorFotoNueva.click()"
+              >
+                <ng-icon name="lucideImagePlus" />{{
+                  fotoPendiente() ? 'Cambiar foto' : 'Elegir foto'
+                }}
               </button>
-              <input #selectorFotoNueva type="file" accept="image/jpeg,image/png,image/webp" class="hidden" (change)="subirImagen($event)" />
+              <input
+                #selectorFotoNueva
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="hidden"
+                (change)="subirImagen($event)"
+              />
               <nx-tomar-foto [deshabilitado]="guardando()" (foto)="elegirFotoPendiente($event)" />
               @if (fotoPendiente()) {
-                <button hlmBtn type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" (click)="elegirFotoPendiente(null)">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="text-destructive hover:text-destructive"
+                  (click)="elegirFotoPendiente(null)"
+                >
                   <ng-icon name="lucideTrash2" />Quitar foto
                 </button>
               }
-              <p class="text-xs text-muted-foreground">JPG, PNG o WEBP de hasta 5 MB. Se guarda con el modelo.</p>
+              <p class="text-xs text-muted-foreground">
+                JPG, PNG o WEBP de hasta 5 MB. Se guarda con el modelo.
+              </p>
             </div>
           </div>
         }
@@ -264,7 +491,9 @@
 
       <hlm-dialog-footer>
         <button hlmBtn type="button" variant="outline" (click)="cerrar()">Cancelar</button>
-        <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+        <button hlmBtn type="submit" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Guardar' }}
+        </button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>

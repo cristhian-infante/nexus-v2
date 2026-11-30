@@ -20,7 +20,8 @@ export interface Fabricante {
   id: number;
   nombre: string;
   estado: boolean;
-  tipoActivos: { id: number; nombre: string }[];
+  /** categoria: COMPUTO, MOVIL, CONECTIVIDAD o PERIFERICO (decide qué especificaciones lleva el modelo) */
+  tipoActivos: { id: number; nombre: string; categoria?: string }[];
   creadoEn: string;
   actualizadoEn: string;
 }

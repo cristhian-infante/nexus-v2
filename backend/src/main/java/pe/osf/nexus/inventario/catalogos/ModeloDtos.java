@@ -25,7 +25,6 @@ public final class ModeloDtos {
             @NotBlank(message = "El campo nombre es obligatorio.")
             @Size(max = 150, message = "El campo nombre no debe ser mayor que 150 caracteres.")
             String nombre,
-            @NotBlank(message = "El campo cpu es obligatorio.")
             @Size(max = 255, message = "El campo cpu no debe ser mayor que 255 caracteres.")
             String cpu,
             @Min(value = 0, message = "El campo ram gb debe ser al menos 0.")
