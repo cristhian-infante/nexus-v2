@@ -239,6 +239,15 @@ class EquipoTest extends PruebaIntegracion {
     }
 
     @Test
+    void variosEquiposSinSerieVisibleNoCuentanComoRepetidos() throws Exception {
+        crear(datosEquipo("N/A", "AABBCCDDEE01", "")).andExpect(status().isCreated()).andExpect(jsonPath("$.numeroSerie").doesNotExist());
+        crear(datosEquipo("n/a", "AABBCCDDEE02", "")).andExpect(status().isCreated());
+        crear(datosEquipo("No visible", "AABBCCDDEE03", "")).andExpect(status().isCreated());
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE04", "")).andExpect(status().isCreated());
+        crear(datosEquipo("PF3ABC12", "AABBCCDDEE05", "")).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void laPapeleraFuncionaYNoSeEliminaUnEquipoAsignado() throws Exception {
         crear(datosEquipo("S1", "AABBCCDDEE01", "")).andExpect(status().isCreated());
         long id = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);

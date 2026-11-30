@@ -141,6 +141,20 @@ public class EquipoService {
     /** Equipos que se pueden crear de una vez con "Crear varios" */
     public static final int MAXIMO_POR_LOTE = 200;
 
+    /** Lo que se escribe cuando el equipo no tiene serie a la vista (sin tildes, espacios ni signos, en mayúsculas) */
+    private static final java.util.Set<String> SIN_SERIE = java.util.Set.of("NA", "SN", "SINSERIE", "NOVISIBLE", "NOTIENE", "NINGUNO", "NINGUNA",
+            "SINNUMERO", "NOLEGIBLE", "0", "");
+
+    /** ¿Es "N/A", "S/N", "Sin serie", "No visible"…? Esos equipos no tienen serie: no cuentan como repetidos */
+    static boolean sinSerie(String serie) {
+        if (serie == null) {
+            return false;
+        }
+        String limpio = java.text.Normalizer.normalize(serie, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
+                .toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        return SIN_SERIE.contains(limpio);
+    }
+
     /** Lo de cada equipo del lote: sus errores van por fila (equipos.3.numeroSerie); los demás, una sola vez */
     private static final java.util.Set<String> CAMPOS_DE_CADA_EQUIPO = java.util.Set.of("numeroSerie", "macWifi", "macEthernet", "imei2");
 
@@ -179,7 +193,8 @@ public class EquipoService {
                     errores.putIfAbsent(CAMPOS_DE_CADA_EQUIPO.contains(campo) ? "equipos." + indice + "." + campo : campo, mensaje));
 
             boolean movil = referencias.tipo() != null && "MOVIL".equals(referencias.tipo().getCategoria());
-            repetidoEnElLote(texto(fila.numeroSerie()), "numeroSerie", i, seriesDelLote, deLaFila, errores, movil ? "Ese IMEI" : "Esa serie");
+            String serieDeLaFila = texto(fila.numeroSerie());
+            repetidoEnElLote(sinSerie(serieDeLaFila) ? null : serieDeLaFila, "numeroSerie", i, seriesDelLote, deLaFila, errores, movil ? "Ese IMEI" : "Esa serie");
             repetidoEnElLote(movil ? texto(fila.imei2()) : null, "imei2", i, seriesDelLote, deLaFila, errores, "Ese IMEI");
             repetidoEnElLote(texto(fila.macWifi()) == null ? null : Mac.normalizar(fila.macWifi()), "macWifi", i, macsDelLote, deLaFila, errores, "Esa MAC");
             repetidoEnElLote(texto(fila.macEthernet()) == null ? null : Mac.normalizar(fila.macEthernet()), "macEthernet", i, macsDelLote, deLaFila, errores,
@@ -458,7 +473,7 @@ public class EquipoService {
         String serie = texto(datos.numeroSerie());
         if (serie == null && alCrear) {
             errores.put("numeroSerie", movil ? "El campo IMEI es obligatorio." : "El campo número de serie es obligatorio.");
-        } else if (serie != null && equipos.serieEnUso(serie, equipoId)) {
+        } else if (serie != null && !sinSerie(serie) && equipos.serieEnUso(serie, equipoId)) {
             errores.put("numeroSerie", movil ? "Ese IMEI ya está registrado en otro equipo." : "El valor del campo número de serie ya está en uso.");
         }
         String imei2 = movil ? texto(datos.imei2()) : null;
@@ -576,7 +591,8 @@ public class EquipoService {
         equipo.setModelo(referencias.modelo());
         equipo.setEmpresa(referencias.empresa());
         equipo.setSede(referencias.sede());
-        equipo.setNumeroSerie(texto(datos.numeroSerie()));
+        // "N/A", "S/N", "NO VISIBLE"…: no tiene serie a la vista; se guarda vacía (no se repite con otros sin serie)
+        equipo.setNumeroSerie(sinSerie(texto(datos.numeroSerie())) ? null : texto(datos.numeroSerie()));
         // Solo un celular o tablet tiene un segundo IMEI
         equipo.setImei2(referencias.tipo() != null && "MOVIL".equals(referencias.tipo().getCategoria()) ? texto(datos.imei2()) : null);
         equipo.setColor(texto(datos.color()));

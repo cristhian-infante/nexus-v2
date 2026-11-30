@@ -24,12 +24,17 @@ public interface ModeloRepository extends JpaRepository<Modelo, Long> {
     @EntityGraph(attributePaths = {"fabricante", "tipoActivo"})
     List<Modelo> findByEstadoTrueOrderByNombre();
 
-    /** ¿Otro modelo (también en la papelera) ya usa ese nombre? Sin distinguir mayúsculas. */
+    /**
+     * ¿Otro modelo (también en la papelera) del mismo fabricante y tipo ya usa ese nombre? Sin distinguir mayúsculas.
+     * El mismo nombre puede repetirse en otro fabricante o tipo ("Otro" de NETCOM y "Otro" de TP-Link).
+     */
     @Query(nativeQuery = true, value = """
             SELECT EXISTS (SELECT 1 FROM modelos
-                            WHERE LOWER(nombre) = LOWER(:nombre) AND (CAST(:exceptoId AS bigint) IS NULL OR id <> :exceptoId))
+                            WHERE LOWER(TRIM(nombre)) = LOWER(:nombre) AND fabricante_id = :fabricanteId AND tipo_activo_id = :tipoActivoId
+                              AND (CAST(:exceptoId AS bigint) IS NULL OR id <> :exceptoId))
             """)
-    boolean nombreEnUso(@Param("nombre") String nombre, @Param("exceptoId") Long exceptoId);
+    boolean nombreEnUso(@Param("nombre") String nombre, @Param("fabricanteId") Long fabricanteId, @Param("tipoActivoId") Long tipoActivoId,
+                        @Param("exceptoId") Long exceptoId);
 
     /** ¿El fabricante tiene asociado ese tipo de activo? (fabricante_tipo_activo) */
     @Query(nativeQuery = true, value = """

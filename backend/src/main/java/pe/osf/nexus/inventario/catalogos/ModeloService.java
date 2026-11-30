@@ -163,9 +163,11 @@ public class ModeloService {
     }
 
     private void aplicar(Modelo modelo, Datos datos, Long exceptoId) {
-        // v1 solo validaba el nombre único al crear: aquí también al editar (sin contar al propio modelo)
-        if (modelos.nombreEnUso(datos.nombre().trim(), exceptoId)) {
-            throw new ErrorDeValidacion("nombre", "El valor del campo nombre ya está en uso.");
+        // Único dentro de su fabricante y tipo (al crear y al editar, sin contar al propio modelo): "Otro" puede existir
+        // en varios fabricantes
+        if (datos.fabricanteId() != null && datos.tipoActivoId() != null
+                && modelos.nombreEnUso(datos.nombre().trim(), datos.fabricanteId(), datos.tipoActivoId(), exceptoId)) {
+            throw new ErrorDeValidacion("nombre", "Ya existe un modelo con ese nombre para este fabricante y tipo de activo.");
         }
 
         var tipo = tipos.findById(datos.tipoActivoId())

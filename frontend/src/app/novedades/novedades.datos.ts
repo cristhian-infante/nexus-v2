@@ -248,6 +248,13 @@ export const VERSIONES: VersionNovedades[] = [
     ],
     mejorado: [
       {
+        texto: 'Equipos sin serie a la vista: escribe N/A, S/N o «No visible» y se guarda sin serie, sin chocar con otros. Y un modelo puede llamarse igual en otro fabricante o tipo («Otro» de NETCOM y «Otro» de TP-Link).',
+        icono: 'lucideCircleCheck',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos',
+        desde: '3.0.10',
+      },
+      {
         texto: 'Calidad de datos más corta y sin salir de la página: las tarjetas de arriba muestran un tema a la vez; corriges la serie repetida y agregas los accesos remotos (uno o varios programas) en un modal, y en Fijos sin ubicación ves qué equipo es cada nota. Ingresos sin equipo usa la fecha de ingreso de RR.HH.',
         icono: 'lucideCircleCheck',
         permiso: 'inventario.equipos.editar',

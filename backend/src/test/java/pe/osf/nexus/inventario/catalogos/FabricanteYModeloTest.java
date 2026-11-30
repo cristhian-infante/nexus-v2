@@ -98,11 +98,17 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         mvc.perform(put("/api/inventario/modelos/" + e15).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                         .content(modelo.formatted("e14")))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.nombre[0]").value("El valor del campo nombre ya está en uso."));
+                .andExpect(jsonPath("$.errors.nombre[0]").value("Ya existe un modelo con ese nombre para este fabricante y tipo de activo."));
 
         // Guardarlo con su propio nombre sí se puede
         mvc.perform(put("/api/inventario/modelos/" + e15).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                 .content(modelo.formatted("E15"))).andExpect(status().isOk());
+
+        // El mismo nombre en otro fabricante sí se puede ("Otro" de NETCOM y "Otro" de TP-Link)
+        long dell = crearFabricante("{\"nombre\":\"Dell\",\"tipoActivos\":[" + laptop + "]}");
+        mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tipoActivoId\":" + laptop + ",\"fabricanteId\":" + dell + ",\"nombre\":\"E14\",\"cpu\":\"Core i5\"}"))
+                .andExpect(status().isCreated());
     }
 
     @Test
