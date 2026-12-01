@@ -33,15 +33,15 @@ describe('actas.modelo', () => {
 
 describe('accionesDeActa', () => {
   it('una pendiente o rechazada se edita y se elimina; una firmada solo se anula', () => {
-    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'PENDIENTE' })).toEqual({ editar: true, eliminar: true, anular: false });
-    expect(accionesDeActa({ tipo: 'DEVOLUCION', estado: 'RECHAZADO' })).toEqual({ editar: true, eliminar: true, anular: false });
-    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: true });
-    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'ANULADO' })).toEqual({ editar: false, eliminar: false, anular: false });
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'PENDIENTE' })).toEqual({ editar: true, eliminar: true, anular: false, cerrarSinFirma: true });
+    expect(accionesDeActa({ tipo: 'DEVOLUCION', estado: 'RECHAZADO' })).toEqual({ editar: true, eliminar: true, anular: false, cerrarSinFirma: false });
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: true, cerrarSinFirma: false });
+    expect(accionesDeActa({ tipo: 'ENTREGA', estado: 'ANULADO' })).toEqual({ editar: false, eliminar: false, anular: false, cerrarSinFirma: false });
   });
 
   it('una venta no se edita; pendiente se anula como venta y firmada no se anula', () => {
-    expect(accionesDeActa({ tipo: 'VENTA', estado: 'PENDIENTE' })).toEqual({ editar: false, eliminar: false, anular: false });
-    expect(accionesDeActa({ tipo: 'VENTA', estado: 'RECHAZADO' })).toEqual({ editar: false, eliminar: true, anular: false });
-    expect(accionesDeActa({ tipo: 'VENTA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: false });
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'PENDIENTE' })).toEqual({ editar: false, eliminar: false, anular: false, cerrarSinFirma: false });
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'RECHAZADO' })).toEqual({ editar: false, eliminar: true, anular: false, cerrarSinFirma: false });
+    expect(accionesDeActa({ tipo: 'VENTA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: false, cerrarSinFirma: false });
   });
 });

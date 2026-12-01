@@ -178,6 +178,14 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Cerrar sin firma desde Todas las actas: la pendiente que nadie va a firmar se cierra desde las acciones de la fila, sin entrar a su ficha. Y al volver de la ficha de un acta, la tabla sigue en la misma página, con sus filtros y búsqueda.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas/todas',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',

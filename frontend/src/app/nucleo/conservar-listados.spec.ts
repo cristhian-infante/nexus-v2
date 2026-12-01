@@ -52,4 +52,16 @@ describe('ConservarListados', () => {
     expect(destruido).toBe(true);
     expect(estrategia.retrieve(ruta('inventario/equipos'))).toBeNull();
   });
+
+  it('un listado cuyo detalle no cuelga de su URL se reengancha al volver desde volverDesde', () => {
+    const todas = ruta('inventario/actas/todas');
+    (todas.data as Record<string, unknown>)['volverDesde'] = '/inventario/actas/';
+    estrategia.store(todas, handle());
+
+    navegacion.desde = '/inventario/actas/15';
+    expect(estrategia.shouldAttach(todas)).toBe(true);
+
+    navegacion.desde = '/inventario/actas';
+    expect(estrategia.shouldAttach(todas)).toBe(false);
+  });
 });

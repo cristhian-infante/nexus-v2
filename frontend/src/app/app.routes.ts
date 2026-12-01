@@ -375,7 +375,7 @@ const migradas: Routes = [
     path: 'inventario/actas/todas',
     loadComponent: () => import('./actas/todas-actas').then((m) => m.TodasActas),
     canActivate: [conPermiso],
-    data: { conservar: true, permiso: 'inventario.actas.ver-todas' },
+    data: { conservar: true, volverDesde: '/inventario/actas/', permiso: 'inventario.actas.ver-todas' },
     title: 'Todas las actas · Nexus',
   },
   {

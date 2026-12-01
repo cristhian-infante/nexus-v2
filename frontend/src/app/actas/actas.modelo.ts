@@ -182,6 +182,7 @@ export function accionesDeActa(acta: { tipo: TipoActa; estado: EstadoActa }): {
   editar: boolean;
   eliminar: boolean;
   anular: boolean;
+  cerrarSinFirma: boolean;
 } {
   const sinFirmar = acta.estado === 'PENDIENTE' || acta.estado === 'RECHAZADO';
 
@@ -192,6 +193,8 @@ export function accionesDeActa(acta: { tipo: TipoActa; estado: EstadoActa }): {
     eliminar: sinFirmar && !(acta.tipo === 'VENTA' && acta.estado === 'PENDIENTE'),
     // Una venta firmada no se anula: el equipo ya se vendió
     anular: acta.estado === 'APROBADO' && acta.tipo !== 'VENTA',
+    // Pendiente que nadie va a firmar (la persona se fue, o se generó por error); la venta se anula, no se cierra
+    cerrarSinFirma: acta.estado === 'PENDIENTE' && acta.tipo !== 'VENTA',
   };
 }
 

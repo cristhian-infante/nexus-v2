@@ -24,6 +24,8 @@ interface Guardado {
  * un registro y volver. Las rutas lo piden con data: { conservar: true }. Se vuelve al listado
  * guardado con el botón Atrás o desde una pantalla que cuelga de él (p. ej. de
  * inventario/equipos/OSFLAP0001 a inventario/equipos); entrar desde el menú lo abre de cero.
+ * Si su detalle no cuelga de su URL (Todas las actas está en inventario/actas/todas y cada acta en
+ * inventario/actas/15), la ruta dice de dónde se vuelve con data: { volverDesde: '/inventario/actas/' }.
  */
 export class ConservarListados extends BaseRouteReuseStrategy {
   private readonly guardados = new Map<string, Guardado>();
@@ -50,6 +52,10 @@ export class ConservarListados extends BaseRouteReuseStrategy {
     const camino = clave.split('?')[0];
     const desde = navegacion.desde.split(/[?#]/)[0];
     if (navegacion.disparador === 'popstate' || desde.startsWith(camino + '/')) {
+      return true;
+    }
+    const volverDesde = ruta.data['volverDesde'] as string | undefined;
+    if (volverDesde && desde.startsWith(volverDesde) && desde !== camino) {
       return true;
     }
 

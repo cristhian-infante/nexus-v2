@@ -7,6 +7,7 @@ import {
   lucideBan,
   lucideEllipsis,
   lucideEye,
+  lucideFileX,
   lucidePencil,
   lucidePrinter,
   lucideTrash2,
@@ -42,6 +43,9 @@ import { EditarActa } from './editar-acta';
 const API = '/api/inventario/actas/todas';
 const API_ACTAS = '/api/inventario/actas';
 
+/** Lo que se hace desde las acciones de la fila pidiendo un motivo */
+type AccionConMotivo = 'eliminar' | 'anular' | 'sin-firma';
+
 /**
  * Todas las actas del sistema (inventario.actas.ver-todas): estadísticas, filtros y búsqueda; 20 por página. Desde
  * las acciones de cada fila TI edita o elimina una que nadie firmó (pendiente o rechazada) y anula una firmada. Una
@@ -73,6 +77,7 @@ const API_ACTAS = '/api/inventario/actas';
       lucideBan,
       lucideEllipsis,
       lucideEye,
+      lucideFileX,
       lucidePencil,
       lucidePrinter,
       lucideTrash2,
@@ -244,6 +249,11 @@ const API_ACTAS = '/api/inventario/actas';
                           >
                         }
                       }
+                      @if (puedeCerrarSinFirma(acta)) {
+                        <button hlmDropdownMenuItem (click)="abrir('sin-firma', acta)">
+                          <ng-icon name="lucideFileX" />Cerrar sin firma
+                        </button>
+                      }
                       @if (puedeEliminar(acta)) {
                         <button
                           hlmDropdownMenuItem
@@ -313,6 +323,12 @@ const API_ACTAS = '/api/inventario/actas';
                   El acta deja de estar en la lista y ya no se podrá firmar. La asignación sigue
                   vigente, pero queda sin acta: podrás generarle otra.
                 </p>
+              } @else if (pedido.tipo === 'sin-firma') {
+                <h3 hlmDialogTitle>Cerrar sin firma el acta {{ pedido.acta.codigo }}</h3>
+                <p hlmDialogDescription>
+                  Deja de esperar la firma y queda en el historial con su motivo. La asignación o
+                  devolución que registra no cambia.
+                </p>
               } @else {
                 <h3 hlmDialogTitle>Anular el acta {{ pedido.acta.codigo }}</h3>
                 <p hlmDialogDescription>
@@ -334,7 +350,9 @@ const API_ACTAS = '/api/inventario/actas';
                 [placeholder]="
                   pedido.tipo === 'eliminar'
                     ? 'Se generó por error / datos equivocados…'
-                    : 'Se firmó con datos equivocados…'
+                    : pedido.tipo === 'sin-firma'
+                      ? 'Ya no está en la empresa / se generó por error…'
+                      : 'Se firmó con datos equivocados…'
                 "
                 [disabled]="guardando()"
                 [(ngModel)]="motivo"
@@ -360,11 +378,13 @@ const API_ACTAS = '/api/inventario/actas';
               <button
                 hlmBtn
                 type="submit"
-                variant="destructive"
+                [variant]="pedido.tipo === 'sin-firma' ? 'default' : 'destructive'"
                 [disabled]="guardando() || motivo.trim().length < 5"
               >
                 @if (pedido.tipo === 'eliminar') {
                   {{ guardando() ? 'Eliminando...' : 'Eliminar acta' }}
+                } @else if (pedido.tipo === 'sin-firma') {
+                  {{ guardando() ? 'Cerrando...' : 'Cerrar sin firma' }}
                 } @else {
                   {{ guardando() ? 'Anulando...' : 'Anular acta' }}
                 }
@@ -449,8 +469,8 @@ export class TodasActas implements OnInit {
   /** ?estado=EN_REVISION (desde el dashboard): abre filtrada por ese estado */
   readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });
 
-  /** El diálogo abierto: eliminar o anular esta acta */
-  readonly accion = signal<{ tipo: 'eliminar' | 'anular'; acta: FilaActa } | null>(null);
+  /** El diálogo abierto: eliminar, anular o cerrar sin firma esta acta */
+  readonly accion = signal<{ tipo: AccionConMotivo; acta: FilaActa } | null>(null);
   readonly guardando = signal(false);
   readonly errores = signal<Record<string, string>>({});
   motivo = '';
@@ -465,6 +485,18 @@ export class TodasActas implements OnInit {
     }
     this.listado.cargar(1).catch(avisos.error);
     this.cargarConteos();
+  }
+
+  /**
+   * Al volver de la ficha de un acta (firmada, cerrada o corregida allí): la tabla sigue en su página, filtros y
+   * búsqueda, y solo se actualizan sus filas y los contadores.
+   */
+  alVolver(): Promise<void> {
+    this.cargarConteos();
+
+    return this.listado.refrescar().catch((error) => {
+      avisos.error(error);
+    });
   }
 
   private cargarConteos(): void {
@@ -489,6 +521,11 @@ export class TodasActas implements OnInit {
     return accionesDeActa(acta).anular && this.sesion.puede('inventario.actas.anular');
   }
 
+  /** Pendiente que nadie va a firmar: se cierra sin firma con su motivo, sin entrar a su ficha */
+  puedeCerrarSinFirma(acta: FilaActa): boolean {
+    return accionesDeActa(acta).cerrarSinFirma && this.sesion.puede('inventario.actas.regenerar');
+  }
+
   /** Abre el editor de una pendiente aquí mismo */
   editar(acta: FilaActa): void {
     this.actaEnEdicion.set(acta.id);
@@ -500,7 +537,7 @@ export class TodasActas implements OnInit {
     this.listado.cargar(this.listado.pagina()).catch(avisos.error);
   }
 
-  abrir(tipo: 'eliminar' | 'anular', acta: FilaActa): void {
+  abrir(tipo: AccionConMotivo, acta: FilaActa): void {
     this.motivo = '';
     this.errores.set({});
     this.accion.set({ tipo, acta });
@@ -512,7 +549,7 @@ export class TodasActas implements OnInit {
     }
   }
 
-  /** Elimina o anula; los errores 422 quedan en el diálogo y, si sale bien, se recargan la lista y los contadores */
+  /** Elimina, anula o cierra sin firma; los errores 422 quedan en el diálogo y, si sale bien, se recargan la lista y los contadores */
   async confirmar(): Promise<void> {
     const pedido = this.accion();
     if (!pedido) {
@@ -521,7 +558,8 @@ export class TodasActas implements OnInit {
     this.guardando.set(true);
     this.errores.set({});
     try {
-      await this.http.post(`${API_ACTAS}/${pedido.acta.id}/${pedido.tipo}`, {
+      const ruta = pedido.tipo === 'sin-firma' ? 'cerrar-sin-firma' : pedido.tipo;
+      await this.http.post(`${API_ACTAS}/${pedido.acta.id}/${ruta}`, {
         motivo: this.motivo.trim(),
       });
       this.guardando.set(false);
@@ -529,7 +567,9 @@ export class TodasActas implements OnInit {
       avisos.exito(
         pedido.tipo === 'eliminar'
           ? `Acta ${pedido.acta.codigo} eliminada. La asignación quedó sin acta.`
-          : `Acta ${pedido.acta.codigo} anulada. Sigue visible con su motivo.`,
+          : pedido.tipo === 'sin-firma'
+            ? `Acta ${pedido.acta.codigo} cerrada sin firma: ya no espera la firma de nadie.`
+            : `Acta ${pedido.acta.codigo} anulada. Sigue visible con su motivo.`,
       );
       this.listado.cargar(this.listado.pagina()).catch(avisos.error);
       this.cargarConteos();
