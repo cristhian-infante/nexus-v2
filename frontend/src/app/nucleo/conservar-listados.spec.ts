@@ -4,7 +4,11 @@ import { ConservarListados, navegacion } from './conservar-listados';
 /** Una ruta de prueba con su URL ("inventario/equipos") y si pide conservarse */
 function ruta(camino: string, conservar = true): ActivatedRouteSnapshot {
   const url = camino.split('/').map((parte) => new UrlSegment(parte, {}));
-  const snapshot = { url, data: conservar ? { conservar: true } : {}, queryParams: {} } as unknown as ActivatedRouteSnapshot;
+  const snapshot = {
+    url,
+    data: conservar ? { conservar: true } : {},
+    queryParams: {},
+  } as unknown as ActivatedRouteSnapshot;
   Object.defineProperty(snapshot, 'pathFromRoot', { value: [snapshot] });
 
   return snapshot;
@@ -13,7 +17,8 @@ function ruta(camino: string, conservar = true): ActivatedRouteSnapshot {
 describe('ConservarListados', () => {
   let estrategia: ConservarListados;
   let destruido: boolean;
-  const handle = (): DetachedRouteHandle => ({ componentRef: { destroy: () => (destruido = true) } }) as unknown as DetachedRouteHandle;
+  const handle = (): DetachedRouteHandle =>
+    ({ componentRef: { destroy: () => (destruido = true) } }) as unknown as DetachedRouteHandle;
 
   beforeEach(() => {
     estrategia = new ConservarListados();
