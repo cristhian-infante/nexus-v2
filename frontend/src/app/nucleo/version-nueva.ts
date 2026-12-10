@@ -13,7 +13,9 @@ const ESPERA_MS = 30_000;
 export function esPantallaDeOtraVersion(error: unknown): boolean {
   const mensaje = error instanceof Error ? error.message : String(error ?? '');
 
-  return /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i.test(mensaje);
+  return /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i.test(
+    mensaje,
+  );
 }
 
 /**
@@ -33,7 +35,10 @@ export function recargarSiEsOtraVersion(
     return false;
   }
   try {
-    const previa = JSON.parse(almacen?.getItem(CLAVE) ?? 'null') as { url: string; en: number } | null;
+    const previa = JSON.parse(almacen?.getItem(CLAVE) ?? 'null') as {
+      url: string;
+      en: number;
+    } | null;
     if (previa && previa.url === evento.url && ahora - previa.en < ESPERA_MS) {
       return false;
     }
