@@ -39,9 +39,11 @@ import {
   lucideTablet,
   lucideTv,
   lucideX,
+  lucideEllipsis,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
@@ -73,13 +75,17 @@ import { SelectorBuscable } from '../compartido/selector-buscable';
 import { iniciales } from '../compartido/iniciales';
 import { haceCuanto } from '../diseno/campana';
 import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
+
+/** El botón de firmar cuando el informe técnico de la avería lo detiene */
+const TEXTO_FIRMAR_CON_INFORME = {
+  FALTA: 'Firmar acta · falta el informe',
+  VALIDAR: 'Firmar acta · primero el informe',
+  CORREGIR: 'Firmar acta · informe en corrección',
+} as const;
 import { VisorDocumento } from '../compartido/visor-documento';
 import { Ver } from '../compartido/vista-rapida/ver.directive';
 import { EditarActa } from './editar-acta';
-import {
-  InformeGuardado,
-  VALIDACIONES_INFORME,
-} from '../inventario/asignaciones/informe-tecnico';
+import { InformeGuardado, VALIDACIONES_INFORME } from '../inventario/asignaciones/informe-tecnico';
 
 type Dialogo =
   | 'aprobar'
@@ -135,12 +141,14 @@ const API = '/api/inventario/actas';
     FirmaCanvas,
     HlmButtonImports,
     HlmDialogImports,
+    HlmDropdownMenuImports,
     HlmInputImports,
     HlmLabelImports,
     HlmTextareaImports,
   ],
   providers: [
     provideIcons({
+      lucideEllipsis,
       lucideBan,
       lucideUpload,
       lucideRotateCcw,
@@ -237,13 +245,30 @@ export class ActaDetalle {
 
   // ── Informe técnico de la devolución por avería: el usuario lo valida y firma antes que el acta
   /** falta: se devolvió por avería y TI aún no hace el informe (el acta lo espera) */
-  readonly informeTecnico = signal<{ informe: InformeGuardado | null; esUsuario: boolean; falta: boolean } | null>(null);
+  readonly informeTecnico = signal<{
+    informe: InformeGuardado | null;
+    esUsuario: boolean;
+    falta: boolean;
+  } | null>(null);
   protected readonly validacionesInforme = VALIDACIONES_INFORME;
-  /** No firma el acta mientras falta el informe, espera su validación o lo rechazó */
-  readonly informeBloquea = computed(() => {
+  /**
+   * Lo que el acta espera del informe técnico (null: nada): que TI lo haga, que el usuario lo valide o que TI corrija
+   * el que rechazó. Mientras tanto no se aprueba por ninguna vía (ni firmada aquí ni subida en papel).
+   */
+  readonly informeEspera = computed<'FALTA' | 'VALIDAR' | 'CORREGIR' | null>(() => {
     const vista = this.informeTecnico();
+    if (vista?.falta) {
+      return 'FALTA';
+    }
     const validacion = vista?.informe?.validacion;
-    return this.puedeFirmar() && (!!vista?.falta || validacion === 'PENDIENTE' || validacion === 'RECHAZADO');
+    return validacion === 'PENDIENTE' ? 'VALIDAR' : validacion === 'RECHAZADO' ? 'CORREGIR' : null;
+  });
+  /** No firma el acta mientras falta el informe, espera su validación o lo rechazó */
+  readonly informeBloquea = computed(() => this.puedeFirmar() && this.informeEspera() !== null);
+  /** El botón de firmar dice por qué no se puede (en celular no hay tooltip) */
+  readonly textoFirmar = computed(() => {
+    const espera = this.informeEspera();
+    return espera ? TEXTO_FIRMAR_CON_INFORME[espera] : 'Aprobar y firmar';
   });
 
   verInformeTecnico(): void {
@@ -267,7 +292,9 @@ export class ActaDetalle {
     }
     await this.enviar(async () => {
       this.informeTecnico.set(
-        await this.http.post(`${API}/${this.acta()!.id}/informe-tecnico/validar`, { firma: this.firma() }),
+        await this.http.post(`${API}/${this.acta()!.id}/informe-tecnico/validar`, {
+          firma: this.firma(),
+        }),
       );
       avisos.exito('Informe técnico firmado. Ya puedes firmar el acta.');
     });
@@ -312,11 +339,21 @@ export class ActaDetalle {
     return (
       acta?.estado === 'PENDIENTE' &&
       acta.tipo !== 'VENTA' &&
-      (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar'))
+      (acta.esBeneficiario || this.sesion.puede('inventario.actas.regenerar')) &&
+      this.informeEspera() === null
     );
   });
   /** TI de actas: la que sube en papel queda aprobada directo y puede cambiar el PDF de una ya aprobada */
   readonly esTi = computed(() => this.sesion.puede('inventario.actas.regenerar'));
+  /** Las de administración (editar, cerrar, reabrir…) van en "Más acciones": no compiten con firmar o rechazar */
+  readonly hayAccionesTi = computed(
+    () =>
+      (this.puedeCambiarPapel() && this.esTi()) ||
+      this.puedeAnularVenta() ||
+      this.puedeEditar() ||
+      this.puedeReabrir() ||
+      this.puedeCerrarSinFirma(),
+  );
   /**
    * Se subió el PDF equivocado: mientras está por revisar lo cambia quien la subió o TI; ya aprobada, solo TI (con
    * motivo). Las firmadas en el sistema no se tocan.
@@ -770,13 +807,21 @@ export class ActaDetalle {
   }
 
   /** Cuántos ítems del checklist editado están marcados, y si ya están todos */
-  readonly marcadosChecklist = computed(() => this.clavesChecklist().filter((clave) => this.checklistEditado()[clave]).length);
-  readonly todoMarcadoChecklist = computed(() => this.clavesChecklist().length > 0 && this.marcadosChecklist() === this.clavesChecklist().length);
+  readonly marcadosChecklist = computed(
+    () => this.clavesChecklist().filter((clave) => this.checklistEditado()[clave]).length,
+  );
+  readonly todoMarcadoChecklist = computed(
+    () =>
+      this.clavesChecklist().length > 0 &&
+      this.marcadosChecklist() === this.clavesChecklist().length,
+  );
 
   /** Marca (o desmarca) de una vez todo lo que admite el equipo */
   marcarTodoChecklist(): void {
     const valor = !this.todoMarcadoChecklist();
-    this.checklistEditado.set(Object.fromEntries(this.clavesChecklist().map((clave) => [clave, valor])));
+    this.checklistEditado.set(
+      Object.fromEntries(this.clavesChecklist().map((clave) => [clave, valor])),
+    );
   }
 
   async aprobar(): Promise<void> {
@@ -964,7 +1009,8 @@ export class ActaDetalle {
       this.terminos.set(null);
       this.informeTecnico.set(null);
       if (acta.tipo === 'DEVOLUCION') {
-        void this.cargarInformeTecnico(acta.id);
+        // Antes de decidir qué se puede hacer: sin el informe (o sin validarlo) no se firma ni se sube en papel
+        await this.cargarInformeTecnico(acta.id);
       }
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
         this.editorAbierto.set(true);

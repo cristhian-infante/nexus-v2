@@ -152,6 +152,10 @@ class InformeTecnicoTest extends PruebaIntegracion {
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.informe[0]").value("Primero revisa y firma el informe técnico de esta devolución."));
+        // Ni se salta subiendo el acta firmada en papel
+        mvc.perform(multipart(actas + "/firmada-en-papel").file(new MockMultipartFile("archivo", "acta.pdf", "application/pdf", PDF))
+                        .header("Authorization", usuario))
+                .andExpect(jsonPath("$.errors.informe[0]").value(org.hamcrest.Matchers.startsWith("El usuario aún no valida el informe técnico")));
 
         // Lo rechaza: TI recibe el aviso y el acta sigue sin poder firmarse
         mvc.perform(post(actas + "/informe-tecnico/rechazar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON)
@@ -200,6 +204,13 @@ class InformeTecnicoTest extends PruebaIntegracion {
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.informe[0]").value(InformesTecnicos.FALTA_INFORME));
+        // Tampoco se salta subiéndola firmada en papel (ni la persona ni TI)
+        for (String quien : new String[] {usuario, usuarioCon("inventario.actas.ver-todas", "inventario.actas.regenerar")}) {
+            mvc.perform(multipart(actas + "/firmada-en-papel").file(new MockMultipartFile("archivo", "acta.pdf", "application/pdf", PDF))
+                            .header("Authorization", quien))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.errors.informe[0]").value(org.hamcrest.Matchers.startsWith("Esta devolución por avería aún no tiene informe técnico")));
+        }
         assertThat(calidad.resumen().devolucionesSinInforme()).extracting(d -> d.asignacionId()).containsExactly(asignacion);
 
         // Recién devuelto no se recuerda; a los 2 días, a quien recibió la devolución, y no otra vez el mismo día

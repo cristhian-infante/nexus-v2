@@ -30,7 +30,8 @@
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 max-md:hidden dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
             <ng-icon name="lucideX" />Rechazar
           </button>
-          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" [disabled]="informeBloquea()" [title]="informeTecnico()?.falta ? 'TI aún está preparando el informe técnico' : informeBloquea() ? 'Primero valida y firma el informe técnico' : ''" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+          <!-- Si el informe técnico lo detiene, el propio botón dice por qué (el detalle, en el aviso de abajo) -->
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" [disabled]="informeBloquea()" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />{{ textoFirmar() }}</button>
         }
         @if (puedeRevisarPapel()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('no-aceptar')">
@@ -45,31 +46,48 @@
             <ng-icon name="lucideUpload" />Subir acta firmada
           </button>
         }
-        @if (puedeCambiarPapel()) {
-          <button hlmBtn variant="outline" (click)="abrir('papel')" title="Si se subió otro archivo por error, súbelo de nuevo">
+        @if (puedeCambiarPapel() && !esTi()) {
+          <!-- La persona que la subió, mientras TI no la revisa -->
+          <button hlmBtn variant="outline" (click)="abrir('papel')" title="Si subiste otro archivo por error, súbelo de nuevo">
             <ng-icon name="lucideUpload" />Cambiar PDF firmado
-          </button>
-        }
-        @if (puedeAnularVenta()) {
-          <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('anular')">
-            <ng-icon name="lucideBan" />Anular venta
-          </button>
-        }
-        @if (puedeEditar()) {
-          <button hlmBtn variant="outline" (click)="editorAbierto.set(true)"><ng-icon name="lucidePencil" />Editar acta</button>
-        }
-        @if (puedeReabrir()) {
-          <button hlmBtn variant="outline" (click)="abrir('reabrir')" title="Si se cerró sin firma por error: vuelve a esperar la firma">
-            <ng-icon name="lucideRotateCcw" />Reabrir acta
-          </button>
-        }
-        @if (puedeCerrarSinFirma()) {
-          <button hlmBtn variant="outline" (click)="abrir('sin-firma')" title="Para cuando nadie la va a firmar: la persona ya no está en la empresa, o se generó por error">
-            <ng-icon name="lucideBan" />Cerrar sin firma
           </button>
         }
         @if (puedeRegenerar()) {
           <button hlmBtn class="bg-amber-600 text-white hover:bg-amber-700" (click)="abrir('regenerar')"><ng-icon name="lucideRefreshCw" />Regenerar acta</button>
+        }
+        <!-- Administración: aparte, para no competir con lo que el usuario tiene que hacer -->
+        @if (hayAccionesTi()) {
+          <button hlmBtn variant="outline" [hlmDropdownMenuTrigger]="accionesTi" align="end" aria-label="Más acciones para administrar el acta">
+            <ng-icon name="lucideEllipsis" />Más acciones
+          </button>
+          <ng-template #accionesTi>
+            <hlm-dropdown-menu class="w-56">
+              <span hlmDropdownMenuLabel>Administrar el acta</span>
+              @if (puedeEditar()) {
+                <button hlmDropdownMenuItem (click)="editorAbierto.set(true)"><ng-icon name="lucidePencil" />Editar acta</button>
+              }
+              @if (puedeCambiarPapel() && esTi()) {
+                <button hlmDropdownMenuItem (click)="abrir('papel')" title="Si se subió otro archivo por error, súbelo de nuevo">
+                  <ng-icon name="lucideUpload" />Cambiar PDF firmado
+                </button>
+              }
+              @if (puedeReabrir()) {
+                <button hlmDropdownMenuItem (click)="abrir('reabrir')" title="Si se cerró sin firma por error: vuelve a esperar la firma">
+                  <ng-icon name="lucideRotateCcw" />Reabrir acta
+                </button>
+              }
+              @if (puedeCerrarSinFirma()) {
+                <button hlmDropdownMenuItem (click)="abrir('sin-firma')" title="Para cuando nadie la va a firmar: la persona ya no está en la empresa, o se generó por error">
+                  <ng-icon name="lucideBan" />Cerrar sin firma
+                </button>
+              }
+              @if (puedeAnularVenta()) {
+                <button hlmDropdownMenuItem class="text-red-600 focus:text-red-700" (click)="abrir('anular')">
+                  <ng-icon name="lucideBan" />Anular venta
+                </button>
+              }
+            </hlm-dropdown-menu>
+          </ng-template>
         }
       </div>
     </div>
@@ -498,7 +516,7 @@
   @if (puedeFirmar()) {
     <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-background/95 p-3 backdrop-blur md:hidden">
       <button hlmBtn variant="outline" class="flex-1 border-red-200 text-red-600 dark:border-red-900" (click)="abrir('rechazar')"><ng-icon name="lucideX" />Rechazar</button>
-      <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="informeBloquea()" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+      <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="informeBloquea()" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />{{ textoFirmar() }}</button>
     </div>
   }
 

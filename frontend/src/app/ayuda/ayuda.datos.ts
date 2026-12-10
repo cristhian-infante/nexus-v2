@@ -431,7 +431,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Imprime el acta, fírmala a mano y escanéala en PDF (sirve una app de escáner del celular).',
           'Abre el acta (o en Mis actas, ⋯ › Subir acta firmada), elige el PDF y la fecha en que se firmó.',
           'Si la subes tú, queda Por revisar hasta que TI vea que es el acta y que está firmada. Si la sube TI, queda aprobada.',
-          '¿Subiste otro archivo por error? Pulsa Cambiar PDF firmado y elige el correcto. Ya aprobada, solo TI la cambia, con su motivo.',
+          '¿Subiste otro archivo por error? Pulsa Cambiar PDF firmado y elige el correcto. Ya aprobada, solo TI la cambia, con su motivo (en "Más acciones", junto a Editar, Cerrar sin firma y Reabrir).',
+          'En una devolución por avería, el acta no se sube firmada hasta que tenga su informe técnico y el usuario lo haya validado (o TI suba el informe firmado en PDF).',
         ],
       },
       {

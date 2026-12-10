@@ -268,22 +268,7 @@ public class Actas {
     @Transactional
     public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaTerminos, String ip, String agente) {
         var acta = paraFirmar(actaId);
-        // Devolución por avería: espera el informe técnico de TI y, si es redactado, que el usuario lo valide y firme (dos firmas)
-        if (DEVOLUCION.equals(acta.tipo())) {
-            if (Boolean.TRUE.equals(bd.queryForObject("""
-                    SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
-                      FROM asignaciones a WHERE a.id = ?
-                    """, Boolean.class, acta.asignacionId()))) {
-                throw new ErrorDeValidacion("informe", pe.osf.nexus.inventario.asignaciones.InformesTecnicos.FALTA_INFORME);
-            }
-            String validacion = Filas.primeraONula(bd.query("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ? AND validacion <> 'VALIDADO'",
-                    (r, n) -> r.getString(1), acta.asignacionId()));
-            if (validacion != null) {
-                throw new ErrorDeValidacion("informe", "RECHAZADO".equals(validacion)
-                        ? "Rechazaste el informe técnico: podrás firmar el acta cuando TI lo corrija y lo valides."
-                        : "Primero revisa y firma el informe técnico de esta devolución.");
-            }
-        }
+        exigirInformeTecnico(acta, false);
         // Quien firma acepta antes los términos del acta (se le muestran para leerlos antes de firmar)
         if (!aceptaTerminos) {
             throw new ErrorDeValidacion("aceptaTerminos", "Lee y acepta los términos del acta antes de firmar.");
@@ -343,6 +328,7 @@ public class Actas {
         if (!PENDIENTE.equals(acta.estado()) || VENTA.equals(acta.tipo())) {
             throw new ErrorDeValidacion("general", "Solo se sube firmada un acta de entrega o devolución que espera su firma.");
         }
+        exigirInformeTecnico(acta, true);
 
         Long usuario = UsuarioActual.id();
         String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
@@ -855,6 +841,36 @@ public class Actas {
     }
 
     // ── Consultas de apoyo ─────────────────────────────────────────────────────
+
+    /**
+     * Devolución por avería: el acta no se aprueba (firmada en Nexus o en papel) sin el informe técnico de TI y, si es
+     * redactado, sin que el usuario lo haya validado con su firma (son dos firmas). Una sola regla para todas las vías.
+     */
+    private void exigirInformeTecnico(ActaResumida acta, boolean enPapel) {
+        if (!DEVOLUCION.equals(acta.tipo())) {
+            return;
+        }
+        if (Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+                  FROM asignaciones a WHERE a.id = ?
+                """, Boolean.class, acta.asignacionId()))) {
+            throw new ErrorDeValidacion("informe", enPapel
+                    ? "Esta devolución por avería aún no tiene informe técnico: agrégalo desde la asignación antes de subir el acta firmada."
+                    : pe.osf.nexus.inventario.asignaciones.InformesTecnicos.FALTA_INFORME);
+        }
+        String validacion = Filas.primeraONula(bd.query("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ? AND validacion <> 'VALIDADO'",
+                (r, n) -> r.getString(1), acta.asignacionId()));
+        if (validacion == null) {
+            return;
+        }
+        if (enPapel) {
+            throw new ErrorDeValidacion("informe", "El usuario aún no valida el informe técnico: que lo firme desde su acta, o sube el informe "
+                    + "firmado en papel como PDF, y recién sube el acta firmada.");
+        }
+        throw new ErrorDeValidacion("informe", "RECHAZADO".equals(validacion)
+                ? "Rechazaste el informe técnico: podrás firmar el acta cuando TI lo corrija y lo valides."
+                : "Primero revisa y firma el informe técnico de esta devolución.");
+    }
 
     public record ActaResumida(long id, String codigo, String tipo, String estado, long asignacionId, Long personaId) {
     }
