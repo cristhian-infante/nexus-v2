@@ -255,7 +255,11 @@ export class CalidadDatos implements OnInit {
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
       { id: 'sin-persona', titulo: 'Asignados sin persona', total: datos.totalAsignadosSinPersona },
-      { id: 'sin-informe', titulo: 'Averías sin informe', total: datos.totalDevolucionesSinInforme },
+      {
+        id: 'sin-informe',
+        titulo: 'Averías sin informe',
+        total: datos.totalDevolucionesSinInforme,
+      },
       { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
       { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
     ];
@@ -821,14 +825,18 @@ export class CalidadDatos implements OnInit {
     const lista = this.datos()?.devolucionesSinInforme ?? [];
 
     return texto
-      ? lista.filter((a) => `${a.etiqueta} ${a.persona ?? ''}`.toLocaleLowerCase('es').includes(texto))
+      ? lista.filter((a) =>
+          `${a.etiqueta} ${a.persona ?? ''}`.toLocaleLowerCase('es').includes(texto),
+        )
       : lista;
   });
 
   /** La sección que se eligió en las tarjetas (null: aún no se eligió) */
   readonly seccionElegida = signal<string | null>(null);
   /** La que se ve: la elegida o, al entrar, la primera que tiene algo por corregir */
-  readonly seccionVista = computed(() => this.seccionElegida() ?? this.resumen().find((t) => t.total > 0)?.id ?? 'macs');
+  readonly seccionVista = computed(
+    () => this.seccionElegida() ?? this.resumen().find((t) => t.total > 0)?.id ?? 'macs',
+  );
 
   /** Las tarjetas son pestañas: se ve una sección a la vez */
   irA(id: string): void {

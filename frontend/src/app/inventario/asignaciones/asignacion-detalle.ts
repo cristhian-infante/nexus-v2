@@ -89,7 +89,8 @@ interface DetalleAsignacion {
 @Component({
   selector: 'nx-asignacion-detalle',
   imports: [
-    RouterLink, Ver,
+    RouterLink,
+    Ver,
     DatePipe,
     DecimalPipe,
     NgIcon,
@@ -238,7 +239,8 @@ interface DetalleAsignacion {
                 @if (a.equipo.etiqueta && !a.equipo.enPapelera) {
                   <a
                     class="font-mono text-base font-semibold hover:text-primary hover:underline"
-                    nxVer="equipo" [nxVerId]="a.equipo.etiqueta"
+                    nxVer="equipo"
+                    [nxVerId]="a.equipo.etiqueta"
                     >{{ a.equipo.etiqueta }}</a
                   >
                 } @else {
@@ -367,7 +369,8 @@ interface DetalleAsignacion {
                     <dd class="text-right">
                       <a
                         class="font-medium tabular-nums hover:underline"
-                        nxVer="linea" [nxVerId]="linea.id"
+                        nxVer="linea"
+                        [nxVerId]="linea.id"
                         >{{ legible(linea.numero) }}</a
                       >
                       <span class="block text-xs text-muted-foreground"
@@ -406,7 +409,8 @@ interface DetalleAsignacion {
                 <li>
                   <a
                     class="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/30 hover:bg-muted/40"
-                    nxVer="acta" [nxVerId]="acta.id"
+                    nxVer="acta"
+                    [nxVerId]="acta.id"
                   >
                     <span
                       class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
@@ -444,40 +448,74 @@ interface DetalleAsignacion {
                   <ng-icon name="lucideFileText" class="text-muted-foreground" />Informe técnico
                 </h2>
                 @if (v.informe; as i) {
-                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                  >
                     <p class="text-sm">
-                      <span class="font-medium">{{ i.origen === 'SUBIDO' ? 'PDF subido' : 'Redactado en el sistema' }}</span>
+                      <span class="font-medium">{{
+                        i.origen === 'SUBIDO' ? 'PDF subido' : 'Redactado en el sistema'
+                      }}</span>
                       <span class="block text-xs text-muted-foreground">
-                        {{ i.fecha | date: 'dd/MM/yyyy' }}{{ i.encargado ? ' · ' + i.encargado : '' }}
+                        {{ i.fecha | date: 'dd/MM/yyyy'
+                        }}{{ i.encargado ? ' · ' + i.encargado : '' }}
                       </span>
                       @if (i.validacion) {
-                        <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium" [class]="validaciones[i.validacion].clase">
+                        <span
+                          class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium"
+                          [class]="validaciones[i.validacion].clase"
+                        >
                           {{ validaciones[i.validacion].nombre }}
                         </span>
                       }
                     </p>
                     <div class="flex gap-2">
-                      <button hlmBtn type="button" size="sm" variant="outline" (click)="verInforme(a.equipo.etiqueta)">
+                      <button
+                        hlmBtn
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        (click)="verInforme(a.equipo.etiqueta)"
+                      >
                         <ng-icon name="lucidePrinter" />Ver PDF
                       </button>
                       @if (sesion.puede('inventario.asignaciones.devolver')) {
-                        <button hlmBtn type="button" size="sm" variant="ghost" (click)="editandoInforme.set(true)">Reemplazar</button>
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          (click)="editandoInforme.set(true)"
+                        >
+                          Reemplazar
+                        </button>
                       }
                     </div>
                   </div>
                   @if (i.validacion === 'RECHAZADO') {
-                    <p class="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                      <span class="font-medium">El usuario lo rechazó:</span> {{ i.motivoRechazo }}<br />
-                      <span class="text-xs">Corrígelo con Reemplazar: se le envía de nuevo para que lo valide y recién podrá firmar el acta.</span>
+                    <p
+                      class="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
+                    >
+                      <span class="font-medium">El usuario lo rechazó:</span> {{ i.motivoRechazo
+                      }}<br />
+                      <span class="text-xs"
+                        >Corrígelo con Reemplazar: se le envía de nuevo para que lo valide y recién
+                        podrá firmar el acta.</span
+                      >
                     </p>
                   } @else if (i.validacion === 'PENDIENTE') {
-                    <p class="mt-2 text-xs text-muted-foreground">El usuario lo valida y lo firma desde su acta de devolución antes de firmarla.</p>
+                    <p class="mt-2 text-xs text-muted-foreground">
+                      El usuario lo valida y lo firma desde su acta de devolución antes de firmarla.
+                    </p>
                   }
                 } @else {
                   <div class="flex flex-wrap items-center justify-between gap-3">
-                    <p class="text-sm text-muted-foreground">Se devolvió por avería y aún no tiene informe técnico.</p>
+                    <p class="text-sm text-muted-foreground">
+                      Se devolvió por avería y aún no tiene informe técnico.
+                    </p>
                     @if (sesion.puede('inventario.asignaciones.devolver')) {
-                      <button hlmBtn type="button" size="sm" (click)="editandoInforme.set(true)">Agregar informe técnico</button>
+                      <button hlmBtn type="button" size="sm" (click)="editandoInforme.set(true)">
+                        Agregar informe técnico
+                      </button>
                     }
                   </div>
                 }
@@ -490,7 +528,11 @@ interface DetalleAsignacion {
               </section>
             }
           }
-          <nx-visor-documento [url]="documento()?.url ?? null" [titulo]="documento()?.titulo ?? null" (cerrar)="documento.set(null)" />
+          <nx-visor-documento
+            [url]="documento()?.url ?? null"
+            [titulo]="documento()?.titulo ?? null"
+            (cerrar)="documento.set(null)"
+          />
         </div>
       </div>
     } @else {
@@ -530,7 +572,9 @@ export class AsignacionDetalle implements OnInit {
 
   async cargarInforme(): Promise<void> {
     try {
-      const vista = await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`);
+      const vista = await this.http.get<VistaInforme>(
+        `/api/inventario/asignaciones/${this.id()}/informe-tecnico`,
+      );
       this.informe.set(vista);
       if (
         this.abrirInforme() === 'agregar' &&
@@ -572,7 +616,9 @@ export class AsignacionDetalle implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const asignacion = await this.http.get<DetalleAsignacion>(`/api/inventario/asignaciones/${this.id()}`);
+      const asignacion = await this.http.get<DetalleAsignacion>(
+        `/api/inventario/asignaciones/${this.id()}`,
+      );
       this.asignacion.set(asignacion);
       if (asignacion.fechaDevolucion && asignacion.motivoDevolucion === 'AVERIA') {
         void this.cargarInforme();

@@ -280,7 +280,9 @@ const ACCESORIOS = [
           <button
             hlmBtn
             type="submit"
-            [disabled]="guardando() || (motivo === 'AVERIA' && modoInforme() === 'SUBIR' && !archivoInforme())"
+            [disabled]="
+              guardando() || (motivo === 'AVERIA' && modoInforme() === 'SUBIR' && !archivoInforme())
+            "
           >
             {{ guardando() ? 'Guardando...' : 'Registrar devolución' }}
           </button>
@@ -356,7 +358,9 @@ export class Devolver implements OnInit {
     }
     // El encabezado del informe técnico (usuario, DNI, marca, modelo, serie y características)
     try {
-      const vista = await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`);
+      const vista = await this.http.get<VistaInforme>(
+        `/api/inventario/asignaciones/${this.id()}/informe-tecnico`,
+      );
       this.cabeceraInforme.set(vista.cabecera);
       this.datosInforme.set(informeVacio(vista.cabecera));
     } catch {
@@ -414,7 +418,10 @@ export class Devolver implements OnInit {
         avisos.exitoConAccion(
           `Devolución registrada. El acta ${resultado.codigoActa} se podrá firmar cuando agregues el informe técnico.`,
           'Hacer informe',
-          () => this.router.navigate(['/inventario/asignaciones', this.id()], { queryParams: { informe: 'agregar' } }),
+          () =>
+            this.router.navigate(['/inventario/asignaciones', this.id()], {
+              queryParams: { informe: 'agregar' },
+            }),
         );
       } else {
         avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);

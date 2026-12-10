@@ -243,7 +243,11 @@ export class EquipoDetalle implements OnInit {
   } as const;
 
   /** Se devolvió por avería y TI aún no hace su informe técnico (el acta de devolución lo espera) */
-  informePendiente(a: { hasta: string | null; motivoDevolucion: string | null; informeOrigen?: string | null }): boolean {
+  informePendiente(a: {
+    hasta: string | null;
+    motivoDevolucion: string | null;
+    informeOrigen?: string | null;
+  }): boolean {
     return !!a.hasta && a.motivoDevolucion === 'AVERIA' && !a.informeOrigen;
   }
 
