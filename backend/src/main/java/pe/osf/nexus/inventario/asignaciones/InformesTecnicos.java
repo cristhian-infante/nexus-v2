@@ -15,22 +15,31 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
+import pe.osf.nexus.actas.Actas;
 import pe.osf.nexus.actas.FirmanteTi;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.notificaciones.Notificaciones;
+import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
+import pe.osf.nexus.notificaciones.Notificaciones.Correo;
 import pe.osf.nexus.software.Software;
 
 /**
  * Informe técnico (formato OSFC-TI-FT-01) de un equipo devuelto por avería: se redacta en Nexus (el PDF se arma con
  * el formato) o se sube el que TI ya tiene hecho. Va con la devolución o se agrega (o reemplaza) después.
+ * <p>
+ * El redactado lo valida y firma el usuario desde su acta de devolución (PENDIENTE → VALIDADO), y hasta entonces no
+ * puede firmar el acta: son dos firmas. Si lo rechaza (RECHAZADO), TI lo corrige y al guardarlo vuelve a PENDIENTE.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +47,10 @@ public class InformesTecnicos {
 
     public static final String REDACTADO = "REDACTADO";
     public static final String SUBIDO = "SUBIDO";
+    public static final String PENDIENTE = "PENDIENTE";
+    public static final String VALIDADO = "VALIDADO";
+    public static final String RECHAZADO = "RECHAZADO";
+    private static final String CLASE_AVISO = "App\\Notifications\\ActaNotificacion";
     private static final long MAXIMO_BYTES_PDF = 10L * 1024 * 1024;
 
     /** Lo que marca el formato en "¿Qué actividades realizaba…?" y "¿Qué programas…?" (el código y cómo sale) */
@@ -49,6 +62,10 @@ public class InformesTecnicos {
     private final JdbcTemplate bd;
     private final Archivos archivos;
     private final FirmanteTi firmantes;
+    private final Notificaciones notificaciones;
+
+    @Value("${nexus.frontend-url}")
+    private String frontendUrl;
 
     /** Lo que se escribe del informe; características vacías = las del modelo del equipo */
     public record DatosInformeTecnico(LocalDate fecha, String caracteristicas, String resumen, String descripcion, List<String> actividades,
@@ -61,8 +78,16 @@ public class InformesTecnicos {
                            String caracteristicas) {
     }
 
-    /** El informe guardado; {@code datos} solo si se redactó en Nexus */
-    public record InformeTecnico(long id, String origen, LocalDate fecha, String encargado, LocalDateTime actualizado, DatosInformeTecnico datos) {
+    /**
+     * El informe guardado; {@code datos} solo si se redactó en Nexus. {@code validacion}: PENDIENTE, VALIDADO o
+     * RECHAZADO por el usuario (nula si se subió el PDF).
+     */
+    public record InformeTecnico(long id, String origen, LocalDate fecha, String encargado, LocalDateTime actualizado, DatosInformeTecnico datos,
+                                 String validacion, String motivoRechazo, LocalDateTime rechazadoEn, LocalDateTime validadoEn) {
+    }
+
+    /** El informe visto desde el acta de devolución: lo que hay y si quien mira lo valida (es el usuario) */
+    public record DelActa(InformeTecnico informe, boolean esUsuario) {
     }
 
     /**
@@ -91,7 +116,8 @@ public class InformesTecnicos {
     public InformeTecnico informe(long asignacionId) {
         return bd.query("""
                 SELECT id, origen, fecha, encargado_nombre, COALESCE(updated_at, created_at) AS actualizado, caracteristicas, resumen, descripcion,
-                       actividades, actividades_otro, programas, programas_otro, software_reciente, ultimo_uso_fecha, ultimo_uso_hora
+                       actividades, actividades_otro, programas, programas_otro, software_reciente, ultimo_uso_fecha, ultimo_uso_hora,
+                       validacion, motivo_rechazo, rechazado_en, validado_en
                   FROM informes_tecnicos WHERE asignacion_id = ?
                 """, (r, n) -> new InformeTecnico(r.getLong("id"), r.getString("origen"), r.getDate("fecha").toLocalDate(),
                 r.getString("encargado_nombre"), r.getTimestamp("actualizado") == null ? null : r.getTimestamp("actualizado").toLocalDateTime(),
@@ -99,7 +125,9 @@ public class InformesTecnicos {
                         r.getString("resumen"), r.getString("descripcion"), lista(r.getString("actividades")), r.getString("actividades_otro"),
                         lista(r.getString("programas")), r.getString("programas_otro"), r.getString("software_reciente"),
                         r.getDate("ultimo_uso_fecha") == null ? null : r.getDate("ultimo_uso_fecha").toLocalDate(),
-                        r.getTime("ultimo_uso_hora") == null ? null : r.getTime("ultimo_uso_hora").toLocalTime()) : null),
+                        r.getTime("ultimo_uso_hora") == null ? null : r.getTime("ultimo_uso_hora").toLocalTime()) : null,
+                r.getString("validacion"), r.getString("motivo_rechazo"), fechaHora(r.getTimestamp("rechazado_en")),
+                fechaHora(r.getTimestamp("validado_en"))),
                 asignacionId).stream().findFirst().orElse(null);
     }
 
@@ -171,6 +199,9 @@ public class InformesTecnicos {
             throw new ErrorDeValidacion(errores);
         }
         guardar(asignacionId, preparado);
+        if (preparado.datos() != null) {
+            avisarAlUsuario(asignacionId);
+        }
     }
 
     /** Guarda el informe (lo crea o reemplaza el que tenía); el PDF que tenía se borra al confirmar */
@@ -186,15 +217,17 @@ public class InformesTecnicos {
             archivos.guardar(ruta, preparado.pdf());
         }
         // El redactado no tiene archivo (ruta nula)
-        String anterior = bd.query("SELECT ruta_archivo FROM informes_tecnicos WHERE asignacion_id = ? AND ruta_archivo IS NOT NULL",
-                (r, n) -> r.getString(1), asignacionId).stream().findFirst().orElse(null);
+        // Al reemplazarlo vuelve a esperar la validación del usuario: su firma del informe anterior ya no vale
+        List<String> anteriores = bd.query("SELECT ruta_archivo, firma_usuario_ruta FROM informes_tecnicos WHERE asignacion_id = ?",
+                (r, n) -> Arrays.asList(r.getString(1), r.getString(2)), asignacionId).stream().flatMap(List::stream)
+                .filter(java.util.Objects::nonNull).toList();
         bd.update("DELETE FROM informes_tecnicos WHERE asignacion_id = ?", asignacionId);
         bd.update("""
                 INSERT INTO informes_tecnicos (asignacion_id, equipo_id, origen, fecha, ruta_archivo, usuario_nombre, usuario_documento, marca, modelo,
                                                serie, caracteristicas, resumen, descripcion, actividades, actividades_otro, programas, programas_otro,
                                                software_reciente, ultimo_uso_fecha, ultimo_uso_hora, encargado_id, encargado_nombre,
-                                               encargado_firma_ruta, created_at, updated_at, creado_por, actualizado_por)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()), ?, ?)
+                                               encargado_firma_ruta, validacion, created_at, updated_at, creado_por, actualizado_por)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()), ?, ?)
                 """, asignacionId, equipoId, d == null ? SUBIDO : REDACTADO, d == null || d.fecha() == null ? LocalDate.now() : d.fecha(), ruta,
                 c.usuarioNombre(), c.usuarioDocumento(), c.marca(), c.modelo(), c.serie(),
                 d == null || vacioANulo(d.caracteristicas()) == null ? c.caracteristicas() : d.caracteristicas().trim(),
@@ -203,10 +236,144 @@ public class InformesTecnicos {
                 d == null ? null : unir(d.programas()), d == null ? null : vacioANulo(d.programasOtro()),
                 d == null ? null : vacioANulo(d.softwareReciente()), d == null ? null : d.ultimoUsoFecha(),
                 d == null || d.ultimoUsoHora() == null ? null : Time.valueOf(d.ultimoUsoHora().withSecond(0).withNano(0)),
-                usuario, encargado.nombre(), encargado.rutaFirma(), usuario, usuario);
-        if (anterior != null) {
-            borrarAlConfirmar(anterior);
+                usuario, encargado.nombre(), encargado.rutaFirma(), d == null ? null : PENDIENTE, usuario, usuario);
+        anteriores.forEach(this::borrarAlConfirmar);
+    }
+
+    // ── Validación del usuario ─────────────────────────────────────────────────
+
+    /** El informe de la asignación del acta (si es de devolución y lo tiene) */
+    public DelActa delActa(long actaId) {
+        Map<String, Object> acta = actaDeDevolucion(actaId);
+        if (acta == null) {
+            return new DelActa(null, false);
         }
+
+        return new DelActa(informe(((Number) acta.get("asignacion_id")).longValue()), esElUsuario(acta));
+    }
+
+    /** El usuario lo leyó y lo firma: queda validado y ya puede firmar su acta de devolución */
+    @Transactional
+    public void validar(long actaId, String firmaBase64) {
+        long asignacionId = paraElUsuario(actaId);
+        byte[] imagen = Actas.decodificarFirma(firmaBase64);
+        boolean esPng = (imagen[0] & 0xFF) == 0x89;
+        String ruta = "firmas/informe-tecnico-%d_%s.%s".formatted(asignacionId,
+                LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")), esPng ? "png" : "jpg");
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE informes_tecnicos SET validacion = 'VALIDADO', validado_en = date_trunc('second', now()), validado_por = ?, firma_usuario_ruta = ?,
+                       motivo_rechazo = NULL, rechazado_en = NULL, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE asignacion_id = ?
+                """, usuario, ruta, usuario, asignacionId);
+        archivos.guardar(ruta, imagen);
+    }
+
+    /** El usuario no está de acuerdo: TI lo corrige y se lo vuelve a enviar; mientras tanto no firma el acta */
+    @Transactional
+    public void rechazar(long actaId, String motivo) {
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 10) {
+            throw new ErrorDeValidacion("motivo", "Cuéntale a TI en qué no estás de acuerdo (al menos 10 caracteres).");
+        }
+        if (texto.length() > 1000) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 1000 caracteres.");
+        }
+        long asignacionId = paraElUsuario(actaId);
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE informes_tecnicos SET validacion = 'RECHAZADO', motivo_rechazo = ?, rechazado_en = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE asignacion_id = ?
+                """, texto, usuario, asignacionId);
+
+        Map<String, Object> f = bd.queryForMap("""
+                SELECT i.encargado_id, e.etiqueta, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS usuario
+                  FROM informes_tecnicos i JOIN asignaciones a ON a.id = i.asignacion_id JOIN equipos e ON e.id = a.equipo_id
+                  LEFT JOIN personas p ON p.id = a.persona_id
+                 WHERE i.asignacion_id = ?
+                """, asignacionId);
+        if (f.get("encargado_id") instanceof Number encargado) {
+            String quien = f.get("usuario") == null ? "El usuario" : f.get("usuario").toString();
+            avisar(actaId, "rechazada", "Informe técnico rechazado", "circle-x",
+                    quien + " rechazó el informe técnico del equipo " + f.get("etiqueta") + ". Corrígelo desde la asignación y se le enviará de nuevo.",
+                    texto, List.of(encargado.longValue()));
+        }
+    }
+
+    /** TI agregó o corrigió el informe redactado: el usuario lo revisa y firma desde su acta de devolución */
+    private void avisarAlUsuario(long asignacionId) {
+        Map<String, Object> f = Filas.primeraONula(bd.queryForList("""
+                SELECT ac.id AS acta_id, a.persona_id, e.etiqueta
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                  JOIN actas ac ON ac.asignacion_id = a.id AND ac.tipo_documento = 'DEVOLUCION' AND ac.deleted_at IS NULL
+                 WHERE a.id = ? AND a.persona_id IS NOT NULL
+                 ORDER BY ac.id DESC LIMIT 1
+                """, asignacionId));
+        if (f == null) {
+            return;
+        }
+        List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class,
+                ((Number) f.get("persona_id")).longValue());
+        avisar(((Number) f.get("acta_id")).longValue(), "pendiente", "Informe técnico por firmar", "file-text",
+                "TI te envió el informe técnico del equipo " + f.get("etiqueta") + ". Revísalo y fírmalo (o recházalo) desde tu acta de devolución.",
+                null, usuarios);
+    }
+
+    private void avisar(long actaId, String tipo, String titulo, String icono, String mensaje, String detalle, List<Long> usuarios) {
+        if (usuarios.isEmpty()) {
+            return;
+        }
+        String url = Notificaciones.enlace(frontendUrl, "/inventario/actas/" + actaId);
+        var datos = new LinkedHashMap<String, Object>();
+        datos.put("tipo", tipo);
+        datos.put("titulo", titulo);
+        datos.put("mensaje", mensaje);
+        datos.put("icono", icono);
+        datos.put("url", url);
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, detalle, "Ver el acta", url, null)), usuarios,
+                UsuarioActual.id());
+    }
+
+    /** Solo el usuario de la devolución valida o rechaza, y solo un informe redactado que espera su validación */
+    private long paraElUsuario(long actaId) {
+        Map<String, Object> acta = actaDeDevolucion(actaId);
+        if (acta == null) {
+            throw new NoEncontrado("Esta acta no tiene informe técnico.");
+        }
+        if (!esElUsuario(acta)) {
+            throw new org.springframework.security.access.AccessDeniedException("Solo el usuario del equipo valida su informe técnico.");
+        }
+        long asignacionId = ((Number) acta.get("asignacion_id")).longValue();
+        Map<String, Object> informe = Filas.primeraONula(bd.queryForList("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ?",
+                asignacionId));
+        if (informe == null || informe.get("validacion") == null) {
+            throw new NoEncontrado("Esta acta no tiene un informe técnico por validar.");
+        }
+        Object validacion = informe.get("validacion");
+        if (!PENDIENTE.equals(validacion)) {
+            throw new ErrorDeValidacion("general", RECHAZADO.equals(validacion)
+                    ? "Ya rechazaste este informe: TI lo corregirá y te lo enviará de nuevo." : "Este informe técnico ya está validado.");
+        }
+
+        return asignacionId;
+    }
+
+    private Map<String, Object> actaDeDevolucion(long actaId) {
+        return Filas.primeraONula(bd.queryForList("""
+                SELECT ac.asignacion_id, a.persona_id FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                 WHERE ac.id = ? AND ac.deleted_at IS NULL AND ac.tipo_documento = 'DEVOLUCION'
+                """, actaId));
+    }
+
+    private boolean esElUsuario(Map<String, Object> acta) {
+        Long persona = Filas.primeraONula(bd.query("SELECT persona_id FROM users WHERE id = ?", (r, n) -> r.getObject(1, Long.class),
+                UsuarioActual.id()));
+        return persona != null && acta.get("persona_id") instanceof Number p && persona == p.longValue();
+    }
+
+    private static LocalDateTime fechaHora(java.sql.Timestamp marca) {
+        return marca == null ? null : marca.toLocalDateTime();
     }
 
     /** El PDF del informe: el subido tal cual, o null si se redactó (lo arma {@link InformeTecnicoPdf}) */
@@ -237,13 +404,10 @@ public class InformesTecnicos {
         return fila;
     }
 
-    /** La firma del usuario en el acta de devolución de la asignación, si ya la firmó */
+    /** La firma con que el usuario validó el informe, si ya lo validó */
     public String firmaDelUsuario(long asignacionId) {
-        return bd.query("""
-                SELECT f.ruta_imagen_firma FROM firmas f JOIN actas a ON a.id = f.acta_id
-                 WHERE a.asignacion_id = ? AND a.tipo_documento = 'DEVOLUCION' AND f.tipo_firma = 'DEVOLUCION' AND f.deleted_at IS NULL
-                 ORDER BY f.firmado_en DESC LIMIT 1
-                """, (r, n) -> r.getString(1), asignacionId).stream().findFirst().orElse(null);
+        return bd.query("SELECT firma_usuario_ruta FROM informes_tecnicos WHERE asignacion_id = ? AND validacion = 'VALIDADO'",
+                (r, n) -> r.getString(1), asignacionId).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
     /** Usuario, documento, marca, modelo, serie y características (CPU / RAM, disco / sistema operativo) */

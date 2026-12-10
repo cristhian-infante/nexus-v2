@@ -35,7 +35,7 @@ import { ESTADOS, EstadoEquipo, iconoDelTipo } from '../equipos/equipos.modelo';
 import { ESTADOS_ACTA, MOTIVOS_DEVOLUCION, TIPOS_ASIGNACION } from './asignaciones.modelo';
 import { numeroLegible } from '../lineas/lineas.modelo';
 import { CorregirAsignacion, TransferirAsignacion } from './transferir-y-corregir';
-import { InformeTecnicoDialogo, VistaInforme } from './informe-tecnico';
+import { InformeTecnicoDialogo, VALIDACIONES_INFORME, VistaInforme } from './informe-tecnico';
 import { VisorDocumento } from '../../compartido/visor-documento';
 
 interface DetalleAsignacion {
@@ -450,6 +450,11 @@ interface DetalleAsignacion {
                       <span class="block text-xs text-muted-foreground">
                         {{ i.fecha | date: 'dd/MM/yyyy' }}{{ i.encargado ? ' · ' + i.encargado : '' }}
                       </span>
+                      @if (i.validacion) {
+                        <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium" [class]="validaciones[i.validacion].clase">
+                          {{ validaciones[i.validacion].nombre }}
+                        </span>
+                      }
                     </p>
                     <div class="flex gap-2">
                       <button hlmBtn type="button" size="sm" variant="outline" (click)="verInforme(a.equipo.etiqueta)">
@@ -460,6 +465,14 @@ interface DetalleAsignacion {
                       }
                     </div>
                   </div>
+                  @if (i.validacion === 'RECHAZADO') {
+                    <p class="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                      <span class="font-medium">El usuario lo rechazó:</span> {{ i.motivoRechazo }}<br />
+                      <span class="text-xs">Corrígelo con Reemplazar: se le envía de nuevo para que lo valide y recién podrá firmar el acta.</span>
+                    </p>
+                  } @else if (i.validacion === 'PENDIENTE') {
+                    <p class="mt-2 text-xs text-muted-foreground">El usuario lo valida y lo firma desde su acta de devolución antes de firmarla.</p>
+                  }
                 } @else {
                   <div class="flex flex-wrap items-center justify-between gap-3">
                     <p class="text-sm text-muted-foreground">Se devolvió por avería y aún no tiene informe técnico.</p>
@@ -507,6 +520,7 @@ export class AsignacionDetalle implements OnInit {
   readonly corrigiendo = signal(false);
   /** El informe técnico de la devolución por avería (null si no aplica o no se pudo ver) */
   readonly informe = signal<VistaInforme | null>(null);
+  protected readonly validaciones = VALIDACIONES_INFORME;
   readonly editandoInforme = signal(false);
   readonly documento = signal<{ url: string; titulo: string } | null>(null);
   private readonly router = inject(Router);

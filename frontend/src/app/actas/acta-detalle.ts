@@ -76,6 +76,10 @@ import { iconoDelTipo } from '../inventario/equipos/equipos.modelo';
 import { VisorDocumento } from '../compartido/visor-documento';
 import { Ver } from '../compartido/vista-rapida/ver.directive';
 import { EditarActa } from './editar-acta';
+import {
+  InformeGuardado,
+  VALIDACIONES_INFORME,
+} from '../inventario/asignaciones/informe-tecnico';
 
 type Dialogo =
   | 'aprobar'
@@ -85,7 +89,9 @@ type Dialogo =
   | 'sin-firma'
   | 'reabrir'
   | 'papel'
-  | 'no-aceptar';
+  | 'no-aceptar'
+  | 'informe-firmar'
+  | 'informe-rechazar';
 
 interface Dato {
   etiqueta: string;
@@ -228,6 +234,53 @@ export class ActaDetalle {
   readonly puedeFirmar = computed(
     () => this.acta()?.estado === 'PENDIENTE' && this.acta()!.esBeneficiario,
   );
+
+  // ── Informe técnico de la devolución por avería: el usuario lo valida y firma antes que el acta
+  readonly informeTecnico = signal<{ informe: InformeGuardado | null; esUsuario: boolean } | null>(null);
+  protected readonly validacionesInforme = VALIDACIONES_INFORME;
+  /** No firma el acta mientras el informe espera su validación o lo rechazó */
+  readonly informeBloquea = computed(() => {
+    const validacion = this.informeTecnico()?.informe?.validacion;
+    return this.puedeFirmar() && (validacion === 'PENDIENTE' || validacion === 'RECHAZADO');
+  });
+
+  verInformeTecnico(): void {
+    this.documentoAbierto.set({
+      url: `${API}/${this.acta()!.id}/informe-tecnico/pdf?v=${Date.now()}`,
+      titulo: 'Informe técnico',
+    });
+  }
+
+  private async cargarInformeTecnico(id: number): Promise<void> {
+    try {
+      this.informeTecnico.set(await this.http.get(`${API}/${id}/informe-tecnico`));
+    } catch {
+      this.informeTecnico.set(null);
+    }
+  }
+
+  async validarInforme(): Promise<void> {
+    if (!this.firma()) {
+      return;
+    }
+    await this.enviar(async () => {
+      this.informeTecnico.set(
+        await this.http.post(`${API}/${this.acta()!.id}/informe-tecnico/validar`, { firma: this.firma() }),
+      );
+      avisos.exito('Informe técnico firmado. Ya puedes firmar el acta.');
+    });
+  }
+
+  async rechazarInforme(): Promise<void> {
+    await this.enviar(async () => {
+      this.informeTecnico.set(
+        await this.http.post(`${API}/${this.acta()!.id}/informe-tecnico/rechazar`, {
+          motivo: this.motivo.trim(),
+        }),
+      );
+      avisos.exito('Informe técnico rechazado. TI lo corregirá y te llegará de nuevo.');
+    });
+  }
   readonly puedeRegenerar = computed(() => {
     const acta = this.acta();
     return (
@@ -904,8 +957,13 @@ export class ActaDetalle {
     this.dialogo.set(null);
     this.editorAbierto.set(false);
     try {
-      this.acta.set(await this.http.get<DetalleActa>(`${API}/${encodeURIComponent(id)}`));
+      const acta = await this.http.get<DetalleActa>(`${API}/${encodeURIComponent(id)}`);
+      this.acta.set(acta);
       this.terminos.set(null);
+      this.informeTecnico.set(null);
+      if (acta.tipo === 'DEVOLUCION') {
+        void this.cargarInformeTecnico(acta.id);
+      }
       if (this.abrirEditor() === '1' && this.puedeEditar()) {
         this.editorAbierto.set(true);
       } else if (this.abrirEditor() === '1' && this.puedeRegenerar()) {

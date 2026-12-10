@@ -30,7 +30,7 @@
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 max-md:hidden dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
             <ng-icon name="lucideX" />Rechazar
           </button>
-          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" [disabled]="informeBloquea()" [title]="informeBloquea() ? 'Primero valida y firma el informe técnico' : ''" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
         @if (puedeRevisarPapel()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('no-aceptar')">
@@ -73,6 +73,49 @@
         }
       </div>
     </div>
+
+    <!-- Devolución por avería: el informe técnico, que el usuario valida y firma antes que el acta (dos firmas) -->
+    @if (informeTecnico()?.informe; as it) {
+      <section class="rounded-xl border bg-card p-4 shadow-xs" [class.border-amber-300]="informeBloquea()" [class.dark:border-amber-800]="informeBloquea()">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="flex flex-wrap items-center gap-2 font-semibold">
+              <ng-icon name="lucideFileText" class="text-muted-foreground" />Informe técnico
+              @if (it.validacion) {
+                <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="validacionesInforme[it.validacion].clase">{{ validacionesInforme[it.validacion].nombre }}</span>
+              }
+            </h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              @if (informeTecnico()!.esUsuario && it.validacion === 'PENDIENTE') {
+                TI diagnosticó la falla del equipo. Léelo y, si estás de acuerdo, fírmalo; después podrás firmar el acta. Si no, recházalo y TI lo corregirá.
+              } @else if (informeTecnico()!.esUsuario && it.validacion === 'RECHAZADO') {
+                Lo rechazaste: TI lo corregirá y te llegará de nuevo para validarlo. Hasta entonces no puedes firmar el acta.
+              } @else if (it.validacion === 'VALIDADO') {
+                Validado y firmado{{ it.validadoEn ? ' el ' + (it.validadoEn | date: 'dd/MM/yyyy HH:mm') : '' }}.
+              } @else {
+                Diagnóstico de TI{{ it.encargado ? ' (' + it.encargado + ')' : '' }} del {{ it.fecha | date: 'dd/MM/yyyy' }}.
+              }
+            </p>
+            @if (it.validacion === 'RECHAZADO' && it.motivoRechazo) {
+              <p class="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                <span class="font-medium">Motivo del rechazo:</span> {{ it.motivoRechazo }}
+              </p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button hlmBtn type="button" variant="outline" (click)="verInformeTecnico()"><ng-icon name="lucidePrinter" />Ver informe</button>
+            @if (informeTecnico()!.esUsuario && it.validacion === 'PENDIENTE') {
+              <button hlmBtn type="button" variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('informe-rechazar')">
+                <ng-icon name="lucideX" />Rechazar informe
+              </button>
+              <button hlmBtn type="button" class="bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('informe-firmar')">
+                <ng-icon name="lucideSignature" />Validar y firmar informe
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    }
 
     <!-- Versiones -->
     @if (a.anterior; as anterior) {
@@ -439,7 +482,7 @@
   @if (puedeFirmar()) {
     <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-background/95 p-3 backdrop-blur md:hidden">
       <button hlmBtn variant="outline" class="flex-1 border-red-200 text-red-600 dark:border-red-900" (click)="abrir('rechazar')"><ng-icon name="lucideX" />Rechazar</button>
-      <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+      <button hlmBtn class="flex-[2] bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="informeBloquea()" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
     </div>
   }
 
@@ -602,6 +645,76 @@
           <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
           <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
             {{ guardando() ? 'Rechazando...' : 'Rechazar acta' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Validar y firmar el informe técnico -->
+  <hlm-dialog [state]="dialogo() === 'informe-firmar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <form class="space-y-4" (ngSubmit)="validarInforme()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Validar y firmar el informe técnico</h3>
+          <p hlmDialogDescription>
+            Con tu firma confirmas que leíste el
+            <button type="button" class="font-medium text-primary underline underline-offset-2" (click)="verInformeTecnico()">informe técnico</button>
+            del equipo y estás de acuerdo con el diagnóstico. Tu firma sale en el informe; el acta la firmas después.
+          </p>
+        </hlm-dialog-header>
+        <nx-firma-canvas [deshabilitado]="guardando()" (cambio)="firma.set($event)" />
+        @if (errores()['firma']) {
+          <p class="text-sm text-destructive">{{ errores()['firma'] }}</p>
+        }
+        @if (errores()['general']) {
+          <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" class="bg-emerald-600 text-white hover:bg-emerald-700" [disabled]="guardando() || !firma()">
+            {{ guardando() ? 'Firmando...' : 'Firmar informe' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Rechazar el informe técnico -->
+  <hlm-dialog [state]="dialogo() === 'informe-rechazar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+      <form class="space-y-4" (ngSubmit)="rechazarInforme()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle class="text-red-600">Rechazar el informe técnico</h3>
+          <p hlmDialogDescription>
+            Cuéntale a TI en qué no estás de acuerdo. Lo corregirá y te llegará de nuevo; hasta entonces no podrás firmar el acta.
+          </p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="motivo-informe">Motivo</label>
+          <textarea
+            hlmTextarea
+            id="motivo-informe"
+            name="motivoInforme"
+            rows="5"
+            maxlength="1000"
+            class="w-full"
+            placeholder="Ej: el equipo no se mojó, ya fallaba desde antes..."
+            [disabled]="guardando()"
+            [(ngModel)]="motivo"
+          ></textarea>
+          <p class="text-xs text-muted-foreground">Mínimo 10 caracteres ({{ motivo.trim().length }}/1000).</p>
+          @if (errores()['motivo']) {
+            <p class="text-sm text-destructive">{{ errores()['motivo'] }}</p>
+          }
+          @if (errores()['general']) {
+            <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          <button hlmBtn type="submit" variant="destructive" [disabled]="guardando() || motivo.trim().length < 10">
+            {{ guardando() ? 'Rechazando...' : 'Rechazar informe' }}
           </button>
         </hlm-dialog-footer>
       </form>

@@ -130,6 +130,9 @@ export interface DetalleEquipo {
     hasta: string | null;
     tipo: string | null;
     motivoDevolucion: string | null;
+    /** El informe técnico de la devolución por avería (null si no tiene) */
+    informeOrigen?: 'REDACTADO' | 'SUBIDO' | null;
+    informeValidacion?: 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO' | null;
     actas: {
       id: number;
       codigo: string;

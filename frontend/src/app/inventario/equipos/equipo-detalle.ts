@@ -236,6 +236,16 @@ export class EquipoDetalle implements OnInit {
     EN_REVISION: 'En papel · por revisar',
     ANULADO: 'Anulada',
   } as const;
+  protected readonly validacionInforme = {
+    PENDIENTE: 'Por validar del usuario',
+    VALIDADO: 'Validado por el usuario',
+    RECHAZADO: 'Rechazado por el usuario',
+  } as const;
+
+  /** Marca de tiempo para no ver un PDF de informe ya reemplazado */
+  ahora(): number {
+    return Date.now();
+  }
 
   async ngOnInit(): Promise<void> {
     const pedida = this.pestanas.find((p) => p.id === this.pestanaPedida());

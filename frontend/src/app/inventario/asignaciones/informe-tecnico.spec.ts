@@ -3,7 +3,12 @@ import { agregarInforme, informeVacio } from './informe-tecnico';
 describe('informe técnico', () => {
   it('redactado va como JSON, con lo vacío en null', async () => {
     const envio = new FormData();
-    const datos = { ...informeVacio(), descripcion: 'No carga', actividades: ['TRABAJO'], ultimoUsoHora: '17:30' };
+    const datos = {
+      ...informeVacio(),
+      descripcion: 'No carga',
+      actividades: ['TRABAJO'],
+      ultimoUsoHora: '17:30',
+    };
 
     agregarInforme(envio, 'REDACTAR', datos, null);
 

@@ -3,13 +3,16 @@ package pe.osf.nexus.inventario.asignaciones;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import pe.osf.nexus.soporte.PruebaIntegracion;
@@ -21,8 +24,12 @@ class InformeTecnicoTest extends PruebaIntegracion {
     private static final byte[] PDF = "%PDF-1.4 informe".getBytes(StandardCharsets.US_ASCII);
     private static final String AVERIA = "{\"motivoDevolucion\":\"AVERIA\",\"causaAveria\":\"FALLA_EQUIPO\",\"estadoFisico\":\"DAÑADO\"}";
 
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+    private static final String FIRMA = "{\"firma\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(PNG) + "\",\"aceptaTerminos\":true}";
+
     String ti;
     long asignacion;
+    long persona;
 
     @BeforeEach
     void datos() {
@@ -36,7 +43,7 @@ class InformeTecnicoTest extends PruebaIntegracion {
                 INSERT INTO equipos (etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, numero_serie) VALUES ('OSFLAP0001', 'ASIGNADO', ?, ?, ?, 'PF3JVDAB')
                 RETURNING id
                 """, Long.class, tipo, marca, modelo);
-        long persona = bd.queryForObject("""
+        persona = bd.queryForObject("""
                 INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('Mauro', 'Valencia', '75153479', 'DNI') RETURNING id
                 """, Long.class);
         asignacion = bd.queryForObject("""
@@ -121,5 +128,58 @@ class InformeTecnicoTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM informes_tecnicos WHERE asignacion_id = ?", Integer.class, asignacion)).isEqualTo(1);
         mvc.perform(get(API + "/" + asignacion + "/informe-tecnico/pdf").header("Authorization", ti))
                 .andExpect(content().bytes(PDF));
+    }
+
+    @Test
+    void elUsuarioValidaYFirmaElInformeAntesQueElActaYSiLoRechazaTiLoCorrige() throws Exception {
+        devolver(AVERIA, informe("{\"descripcion\":\"El equipo no carga: daño en el puerto de carga.\"}")).andExpect(status().isOk());
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Long.class, asignacion);
+        String usuario = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", persona);
+        String actas = "/api/inventario/actas/" + acta;
+
+        // Lo ve en su acta, pendiente; TI no lo valida por él
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario))
+                .andExpect(jsonPath("$.informe.validacion").value("PENDIENTE"))
+                .andExpect(jsonPath("$.esUsuario").value(true));
+        mvc.perform(get(actas + "/informe-tecnico/pdf").header("Authorization", usuario))
+                .andExpect(content().contentType("application/pdf"));
+        mvc.perform(post(actas + "/informe-tecnico/validar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isForbidden());
+
+        // Sin validar el informe no firma el acta
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.informe[0]").value("Primero revisa y firma el informe técnico de esta devolución."));
+
+        // Lo rechaza: TI recibe el aviso y el acta sigue sin poder firmarse
+        mvc.perform(post(actas + "/informe-tecnico/rechazar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"El equipo no se mojó, ya fallaba antes.\"}"))
+                .andExpect(jsonPath("$.informe.validacion").value("RECHAZADO"))
+                .andExpect(jsonPath("$.informe.motivoRechazo").value("El equipo no se mojó, ya fallaba antes."));
+        assertThat(bd.queryForObject("""
+                SELECT data::json->>'titulo' FROM notifications n JOIN users u ON u.id = n.notifiable_id WHERE u.email = 'prueba1@osf.pe'
+                """, String.class)).isEqualTo("Informe técnico rechazado");
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(jsonPath("$.errors.informe[0]").value("Rechazaste el informe técnico: podrás firmar el acta cuando TI lo corrija y lo valides."));
+
+        // TI lo corrige: vuelve a esperar su validación y le llega el aviso
+        mvc.perform(multipart(API + "/" + asignacion + "/informe-tecnico")
+                        .file(informe("{\"descripcion\":\"El equipo no carga: falla de la placa, no por humedad.\"}")).header("Authorization", ti))
+                .andExpect(jsonPath("$.informe.validacion").value("PENDIENTE"));
+        assertThat(bd.queryForObject("""
+                SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba2@osf.pe' AND data::json->>'titulo' = 'Informe técnico por firmar'
+                """, Integer.class)).isEqualTo(1);
+
+        // Lo valida con su firma (sale en el PDF del informe) y recién firma el acta: dos firmas
+        mvc.perform(post(actas + "/informe-tecnico/validar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(jsonPath("$.informe.validacion").value("VALIDADO"));
+        assertThat(bd.queryForObject("SELECT firma_usuario_ruta FROM informes_tecnicos WHERE asignacion_id = ?", String.class, asignacion))
+                .startsWith("firmas/informe-tecnico-" + asignacion + "_");
+        mvc.perform(post(actas + "/informe-tecnico/validar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(jsonPath("$.errors.general[0]").value("Este informe técnico ya está validado."));
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isOk());
     }
 }

@@ -338,8 +338,22 @@
                   @if (a.motivoDevolucion) {
                     <p class="mt-1 text-sm text-muted-foreground">"{{ a.motivoDevolucion }}"</p>
                   }
-                  @if (a.actas.length) {
+                  @if (a.actas.length || a.informeOrigen) {
                     <div class="mt-2 flex flex-wrap gap-2">
+                      @if (a.informeOrigen) {
+                        <span class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
+                          <ng-icon name="lucideFileText" size="13" class="text-muted-foreground" />
+                          <span class="font-medium">Informe técnico</span>
+                          <span class="text-muted-foreground">· {{ a.informeOrigen === 'SUBIDO' ? 'PDF subido' : 'Redactado' }}{{ a.informeValidacion ? ' · ' + validacionInforme[a.informeValidacion] : '' }}</span>
+                          @if (sesion.puede('inventario.asignaciones.ver')) {
+                            <button type="button" class="ml-1 inline-flex items-center gap-1 text-primary hover:underline"
+                              (click)="documentoAbierto.set({ url: '/api/inventario/asignaciones/' + a.id + '/informe-tecnico/pdf?v=' + ahora(), titulo: 'Informe técnico ' + e.etiqueta })"
+                              title="Abrir el PDF del informe técnico">
+                              <ng-icon name="lucideDownload" size="13" />PDF
+                            </button>
+                          }
+                        </span>
+                      }
                       @for (acta of a.actas; track acta.id) {
                         <span class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
                           <ng-icon name="lucideFileText" size="13" class="text-muted-foreground" />

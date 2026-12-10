@@ -419,6 +419,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Para aceptar, pulsa "Aprobar y firmar": lee los términos del acta hasta el final, marca "He leído y acepto" y pulsa "Aceptar y continuar".',
           'Dibuja tu firma y pulsa "Aprobar y firmar".',
           'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
+          'Si es la devolución de un equipo con avería y tiene informe técnico, primero pulsa "Ver informe" y luego "Validar y firmar informe" (o "Rechazar informe" con el motivo); recién después se firma el acta: son dos firmas.',
         ],
       },
       {
@@ -459,7 +460,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'Abre la asignación devuelta por avería: abajo está la sección Informe técnico.',
           'Pulsa "Agregar informe técnico" (o Reemplazar) y redáctalo o sube su PDF.',
-          'Pulsa "Ver PDF" para verlo, descargarlo o imprimirlo: sale con tu firma registrada y la del usuario cuando firme el acta de devolución.',
+          'El usuario lo valida y firma desde su acta de devolución antes de firmarla. Si lo rechaza, te llega el aviso: corrígelo con Reemplazar y se le envía de nuevo.',
+          'Pulsa "Ver PDF" para verlo, descargarlo o imprimirlo: sale con tu firma registrada y la del usuario cuando lo valida.',
         ],
       },
     ],

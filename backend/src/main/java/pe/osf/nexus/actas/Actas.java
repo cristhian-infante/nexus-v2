@@ -268,6 +268,16 @@ public class Actas {
     @Transactional
     public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaTerminos, String ip, String agente) {
         var acta = paraFirmar(actaId);
+        // Devolución por avería con informe técnico redactado: primero lo valida y lo firma (son dos firmas)
+        if (DEVOLUCION.equals(acta.tipo())) {
+            String validacion = Filas.primeraONula(bd.query("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ? AND validacion <> 'VALIDADO'",
+                    (r, n) -> r.getString(1), acta.asignacionId()));
+            if (validacion != null) {
+                throw new ErrorDeValidacion("informe", "RECHAZADO".equals(validacion)
+                        ? "Rechazaste el informe técnico: podrás firmar el acta cuando TI lo corrija y lo valides."
+                        : "Primero revisa y firma el informe técnico de esta devolución.");
+            }
+        }
         // Quien firma acepta antes los términos del acta (se le muestran para leerlos antes de firmar)
         if (!aceptaTerminos) {
             throw new ErrorDeValidacion("aceptaTerminos", "Lee y acepta los términos del acta antes de firmar.");

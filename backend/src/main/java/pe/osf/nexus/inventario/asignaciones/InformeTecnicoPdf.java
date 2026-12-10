@@ -22,7 +22,7 @@ import pe.osf.nexus.comun.Archivos;
  * PDF del informe técnico redactado en Nexus, con el formato OSFC-TI-FT-01 (INFORME TÉCNICO, versión 01): encabezado
  * con logo en cada página; usuario y equipo; resumen ejecutivo; descripción del problema; uso de la PC (actividades y
  * programas marcados con X, y "otro"); software reciente; último día de uso; y las firmas del encargado del
- * diagnóstico (su firma registrada) y del usuario (la de su acta de devolución, cuando la firma).
+ * diagnóstico (su firma registrada) y del usuario (con la que lo validó desde su acta de devolución).
  */
 @Component
 public class InformeTecnicoPdf {

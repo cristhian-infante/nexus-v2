@@ -130,7 +130,7 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
-          'Informe técnico en las devoluciones por avería: al devolver, redáctalo con el formato OSFC-TI-FT-01 (problema y diagnóstico, uso de la PC, último día de uso) o sube su PDF. También se agrega o reemplaza después desde la asignación, y su PDF sale con la firma de TI y la del usuario.',
+          'Informe técnico en las devoluciones por avería: al devolver, redáctalo con el formato OSFC-TI-FT-01 (problema y diagnóstico, uso de la PC, último día de uso) o sube su PDF. También se agrega o reemplaza después desde la asignación. El usuario lo ve en su acta de devolución y lo valida con su firma antes de firmar el acta (dos firmas); si lo rechaza, TI lo corrige y se le envía de nuevo.',
         icono: 'lucideFileCheck',
         permiso: 'inventario.asignaciones.devolver',
         enlace: '/inventario/asignaciones',

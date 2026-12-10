@@ -36,6 +36,8 @@ import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.asignaciones.InformeTecnicoPdf;
+import pe.osf.nexus.inventario.asignaciones.InformesTecnicos;
 import pe.osf.nexus.inventario.evidencias.Evidencias;
 
 /**
@@ -53,6 +55,12 @@ public class ActaController {
     private final ActaPdf pdf;
     private final ArchivosPrivados archivosPrivados;
     private final Evidencias evidencias;
+    private final InformesTecnicos informesTecnicos;
+    private final InformeTecnicoPdf informeTecnicoPdf;
+
+    /** La firma con que el usuario valida el informe técnico de su devolución */
+    public record ValidacionInforme(String firma) {
+    }
 
     /** aceptaTerminos: quien firma leyó los términos del acta y los aceptó */
     public record Aprobacion(String firma, String observaciones, Boolean aceptaTerminos) {
@@ -140,6 +148,45 @@ public class ActaController {
                 pedido.getHeader("User-Agent"));
 
         return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /**
+     * El informe técnico de la devolución por avería (si lo tiene): el usuario lo lee, lo valida con su firma o lo
+     * rechaza antes de firmar el acta. Lo ve quien puede ver el acta.
+     */
+    @GetMapping("/{id}/informe-tecnico")
+    public InformesTecnicos.DelActa informeTecnico(@PathVariable long id, Authentication autenticacion) {
+        consultas.detalle(id, lector(autenticacion));
+
+        return informesTecnicos.delActa(id);
+    }
+
+    @GetMapping("/{id}/informe-tecnico/pdf")
+    public ResponseEntity<byte[]> informeTecnicoPdf(@PathVariable long id, Authentication autenticacion) {
+        var acta = consultas.detalle(id, lector(autenticacion));
+        if (informesTecnicos.delActa(id).informe() == null) {
+            throw new pe.osf.nexus.comun.NoEncontrado("Esta acta no tiene informe técnico.");
+        }
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", ContentDisposition.inline().filename("informe-tecnico-" + acta.codigo() + ".pdf").build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(informeTecnicoPdf.de(acta.asignacionId()));
+    }
+
+    @PostMapping("/{id}/informe-tecnico/validar")
+    public InformesTecnicos.DelActa validarInformeTecnico(@PathVariable long id, @RequestBody ValidacionInforme validacion) {
+        informesTecnicos.validar(id, validacion.firma());
+
+        return informesTecnicos.delActa(id);
+    }
+
+    @PostMapping("/{id}/informe-tecnico/rechazar")
+    public InformesTecnicos.DelActa rechazarInformeTecnico(@PathVariable long id, @RequestBody Rechazo rechazo) {
+        informesTecnicos.rechazar(id, rechazo.motivo());
+
+        return informesTecnicos.delActa(id);
     }
 
     @PostMapping("/{id}/rechazar")

@@ -36,18 +36,43 @@ export interface CabeceraInforme {
   caracteristicas: string | null;
 }
 
+/** El redactado lo valida y firma el usuario desde su acta de devolución; el subido no (validacion null) */
+export type ValidacionInforme = 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO';
+
+export interface InformeGuardado {
+  id: number;
+  origen: 'REDACTADO' | 'SUBIDO';
+  fecha: string;
+  encargado: string | null;
+  actualizado: string | null;
+  datos: Partial<Record<keyof DatosInforme, unknown>> | null;
+  validacion: ValidacionInforme | null;
+  motivoRechazo: string | null;
+  rechazadoEn: string | null;
+  validadoEn: string | null;
+}
+
 export interface VistaInforme {
   cabecera: CabeceraInforme;
-  informe: {
-    id: number;
-    origen: 'REDACTADO' | 'SUBIDO';
-    fecha: string;
-    encargado: string | null;
-    actualizado: string | null;
-    datos: Partial<Record<keyof DatosInforme, unknown>> | null;
-  } | null;
+  informe: InformeGuardado | null;
   puedeAgregar: boolean;
 }
+
+/** Cómo se muestra la validación del usuario */
+export const VALIDACIONES_INFORME: Record<ValidacionInforme, { nombre: string; clase: string }> = {
+  PENDIENTE: {
+    nombre: 'Por validar del usuario',
+    clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  VALIDADO: {
+    nombre: 'Validado por el usuario',
+    clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  RECHAZADO: {
+    nombre: 'Rechazado por el usuario',
+    clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+  },
+};
 
 export const ACTIVIDADES_INFORME = [
   { codigo: 'TRABAJO', nombre: 'Trabajo/Oficina' },
@@ -107,7 +132,12 @@ export function informeDesde(vista: VistaInforme): DatosInforme {
 }
 
 /** Pone el informe en el envío: "informe" (JSON) si se redactó o "informePdf" si se sube */
-export function agregarInforme(envio: FormData, modo: ModoInforme, datos: DatosInforme, archivo: File | null): void {
+export function agregarInforme(
+  envio: FormData,
+  modo: ModoInforme,
+  datos: DatosInforme,
+  archivo: File | null,
+): void {
   if (modo === 'SUBIR' && archivo) {
     envio.append('informePdf', archivo);
   } else if (modo === 'REDACTAR') {
@@ -140,14 +170,22 @@ export function agregarInforme(envio: FormData, modo: ModoInforme, datos: DatosI
   imports: [FormsModule, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <div class="space-y-3">
-      <div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1 text-sm" role="radiogroup" aria-label="Informe técnico">
+      <div
+        class="flex flex-wrap gap-1 rounded-lg bg-muted p-1 text-sm"
+        role="radiogroup"
+        aria-label="Informe técnico"
+      >
         @for (opcion of opciones(); track opcion.valor) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="modo() === opcion.valor"
             class="flex-1 rounded-md px-3 py-1.5 font-medium transition"
-            [class]="modo() === opcion.valor ? 'bg-background shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+            [class]="
+              modo() === opcion.valor
+                ? 'bg-background shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            "
             (click)="modo.set(opcion.valor)"
           >
             {{ opcion.nombre }}
@@ -178,29 +216,69 @@ export function agregarInforme(envio: FormData, modo: ModoInforme, datos: DatosI
       @if (modo() === 'REDACTAR') {
         @if (cabecera(); as c) {
           <dl class="grid gap-x-4 gap-y-1 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
-            <div class="sm:col-span-2"><dt class="inline text-muted-foreground">Usuario: </dt><dd class="inline font-medium">{{ c.usuarioNombre ?? '—' }}</dd></div>
-            <div><dt class="inline text-muted-foreground">DNI: </dt><dd class="inline font-medium">{{ c.usuarioDocumento ?? '—' }}</dd></div>
-            <div><dt class="inline text-muted-foreground">Marca: </dt><dd class="inline font-medium">{{ c.marca ?? '—' }}</dd></div>
-            <div><dt class="inline text-muted-foreground">Modelo: </dt><dd class="inline font-medium">{{ c.modelo ?? '—' }}</dd></div>
-            <div><dt class="inline text-muted-foreground">Serie: </dt><dd class="inline font-medium">{{ c.serie ?? '—' }}</dd></div>
+            <div class="sm:col-span-2">
+              <dt class="inline text-muted-foreground">Usuario:</dt>
+              <dd class="inline font-medium">{{ c.usuarioNombre ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="inline text-muted-foreground">DNI:</dt>
+              <dd class="inline font-medium">{{ c.usuarioDocumento ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="inline text-muted-foreground">Marca:</dt>
+              <dd class="inline font-medium">{{ c.marca ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="inline text-muted-foreground">Modelo:</dt>
+              <dd class="inline font-medium">{{ c.modelo ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="inline text-muted-foreground">Serie:</dt>
+              <dd class="inline font-medium">{{ c.serie ?? '—' }}</dd>
+            </div>
           </dl>
         }
         <div class="grid gap-3 sm:grid-cols-[10rem_1fr]">
           <div class="space-y-1.5">
             <label hlmLabel for="informe-fecha">Fecha del informe</label>
-            <input hlmInput id="informe-fecha" name="informeFecha" type="date" class="w-full" [(ngModel)]="datos().fecha" />
+            <input
+              hlmInput
+              id="informe-fecha"
+              name="informeFecha"
+              type="date"
+              class="w-full"
+              [(ngModel)]="datos().fecha"
+            />
           </div>
           <div class="space-y-1.5">
             <label hlmLabel for="informe-caracteristicas">Características</label>
-            <input hlmInput id="informe-caracteristicas" name="informeCaracteristicas" class="w-full" maxlength="500" placeholder="Procesador / RAM y disco / sistema operativo" [(ngModel)]="datos().caracteristicas" />
+            <input
+              hlmInput
+              id="informe-caracteristicas"
+              name="informeCaracteristicas"
+              class="w-full"
+              maxlength="500"
+              placeholder="Procesador / RAM y disco / sistema operativo"
+              [(ngModel)]="datos().caracteristicas"
+            />
           </div>
         </div>
         <div class="space-y-1.5">
           <label hlmLabel for="informe-resumen">Resumen ejecutivo</label>
-          <textarea hlmTextarea id="informe-resumen" name="informeResumen" rows="2" maxlength="2000" class="w-full" [(ngModel)]="datos().resumen"></textarea>
+          <textarea
+            hlmTextarea
+            id="informe-resumen"
+            name="informeResumen"
+            rows="2"
+            maxlength="2000"
+            class="w-full"
+            [(ngModel)]="datos().resumen"
+          ></textarea>
         </div>
         <div class="space-y-1.5">
-          <label hlmLabel for="informe-descripcion">Descripción del problema y diagnóstico de TI</label>
+          <label hlmLabel for="informe-descripcion"
+            >Descripción del problema y diagnóstico de TI</label
+          >
           <textarea
             hlmTextarea
             id="informe-descripcion"
@@ -217,45 +295,105 @@ export function agregarInforme(envio: FormData, modo: ModoInforme, datos: DatosI
         </div>
 
         <fieldset class="space-y-1.5">
-          <legend class="text-sm font-medium">¿Qué actividades realizaba cuando se produjo el problema?</legend>
+          <legend class="text-sm font-medium">
+            ¿Qué actividades realizaba cuando se produjo el problema?
+          </legend>
           <div class="flex flex-wrap gap-2">
             @for (a of actividades; track a.codigo) {
-              <label class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted">
-                <input type="checkbox" class="accent-primary" [checked]="datos().actividades.includes(a.codigo)" (change)="alternar('actividades', a.codigo)" /> {{ a.nombre }}
+              <label
+                class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  class="accent-primary"
+                  [checked]="datos().actividades.includes(a.codigo)"
+                  (change)="alternar('actividades', a.codigo)"
+                />
+                {{ a.nombre }}
               </label>
             }
           </div>
-          <input hlmInput name="informeActividadesOtro" class="w-full" maxlength="500" placeholder="Otro (especifique)" [(ngModel)]="datos().actividadesOtro" />
+          <input
+            hlmInput
+            name="informeActividadesOtro"
+            class="w-full"
+            maxlength="500"
+            placeholder="Otro (especifique)"
+            [(ngModel)]="datos().actividadesOtro"
+          />
         </fieldset>
 
         <fieldset class="space-y-1.5">
-          <legend class="text-sm font-medium">¿Qué programas o aplicaciones estaba utilizando?</legend>
+          <legend class="text-sm font-medium">
+            ¿Qué programas o aplicaciones estaba utilizando?
+          </legend>
           <div class="flex flex-wrap gap-2">
             @for (p of programas; track p.codigo) {
-              <label class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted">
-                <input type="checkbox" class="accent-primary" [checked]="datos().programas.includes(p.codigo)" (change)="alternar('programas', p.codigo)" /> {{ p.nombre }}
+              <label
+                class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  class="accent-primary"
+                  [checked]="datos().programas.includes(p.codigo)"
+                  (change)="alternar('programas', p.codigo)"
+                />
+                {{ p.nombre }}
               </label>
             }
           </div>
-          <input hlmInput name="informeProgramasOtro" class="w-full" maxlength="500" placeholder="Otro (especifique)" [(ngModel)]="datos().programasOtro" />
+          <input
+            hlmInput
+            name="informeProgramasOtro"
+            class="w-full"
+            maxlength="500"
+            placeholder="Otro (especifique)"
+            [(ngModel)]="datos().programasOtro"
+          />
         </fieldset>
 
         <div class="space-y-1.5">
-          <label hlmLabel for="informe-software">¿Realizó alguna actualización o instalación de software recientemente?</label>
-          <textarea hlmTextarea id="informe-software" name="informeSoftware" rows="2" maxlength="1000" class="w-full" [(ngModel)]="datos().softwareReciente"></textarea>
+          <label hlmLabel for="informe-software"
+            >¿Realizó alguna actualización o instalación de software recientemente?</label
+          >
+          <textarea
+            hlmTextarea
+            id="informe-software"
+            name="informeSoftware"
+            rows="2"
+            maxlength="1000"
+            class="w-full"
+            [(ngModel)]="datos().softwareReciente"
+          ></textarea>
         </div>
         <div class="space-y-1.5">
           <span hlmLabel>Último día en que usó el equipo sin problemas</span>
           <div class="flex flex-wrap gap-2">
-            <input hlmInput name="informeUltimoUsoFecha" type="date" aria-label="Fecha" class="w-44" [max]="hoy" [(ngModel)]="datos().ultimoUsoFecha" />
-            <input hlmInput name="informeUltimoUsoHora" type="time" aria-label="Hora" class="w-32" [(ngModel)]="datos().ultimoUsoHora" />
+            <input
+              hlmInput
+              name="informeUltimoUsoFecha"
+              type="date"
+              aria-label="Fecha"
+              class="w-44"
+              [max]="hoy"
+              [(ngModel)]="datos().ultimoUsoFecha"
+            />
+            <input
+              hlmInput
+              name="informeUltimoUsoHora"
+              type="time"
+              aria-label="Hora"
+              class="w-32"
+              [(ngModel)]="datos().ultimoUsoHora"
+            />
           </div>
           @if (error('informeUltimoUso')) {
             <p class="text-sm text-destructive">{{ error('informeUltimoUso') }}</p>
           }
         </div>
         <p class="text-xs text-muted-foreground">
-          El PDF sale con el formato OSFC-TI-FT-01, tu firma registrada como encargado del diagnóstico y la del usuario cuando firme el acta de devolución.
+          El PDF sale con el formato OSFC-TI-FT-01, tu firma registrada como encargado del
+          diagnóstico y la del usuario cuando firme el acta de devolución.
         </p>
       }
     </div>
@@ -289,7 +427,9 @@ export class InformeTecnicoCampos {
 
   alternar(lista: 'actividades' | 'programas', codigo: string): void {
     const d = this.datos();
-    d[lista] = d[lista].includes(codigo) ? d[lista].filter((c) => c !== codigo) : [...d[lista], codigo];
+    d[lista] = d[lista].includes(codigo)
+      ? d[lista].filter((c) => c !== codigo)
+      : [...d[lista], codigo];
   }
 }
 
@@ -299,12 +439,28 @@ export class InformeTecnicoCampos {
   imports: [InformeTecnicoCampos, HlmDialogImports, HlmButtonImports],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="abierta.set(false)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+      >
         <hlm-dialog-header>
-          <h3 hlmDialogTitle>{{ vista()?.informe ? 'Reemplazar' : 'Agregar' }} informe técnico{{ etiqueta() ? ' de ' + etiqueta() : '' }}</h3>
-          <p hlmDialogDescription>Redáctalo con el formato OSFC-TI-FT-01 o sube el PDF que ya tienes.</p>
+          <h3 hlmDialogTitle>
+            {{ vista()?.informe ? 'Reemplazar' : 'Agregar' }} informe técnico{{
+              etiqueta() ? ' de ' + etiqueta() : ''
+            }}
+          </h3>
+          <p hlmDialogDescription>
+            Redáctalo con el formato OSFC-TI-FT-01 o sube el PDF que ya tienes.
+          </p>
         </hlm-dialog-header>
         @if (vista(); as v) {
+          @if (v.informe?.validacion === 'RECHAZADO') {
+            <p
+              class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
+            >
+              <span class="font-medium">El usuario lo rechazó:</span> {{ v.informe?.motivoRechazo }}
+            </p>
+          }
           <nx-informe-tecnico-campos
             [(modo)]="modo"
             [(datos)]="datos"
@@ -317,8 +473,15 @@ export class InformeTecnicoCampos {
           <p class="py-10 text-center text-sm text-muted-foreground">Cargando...</p>
         }
         <hlm-dialog-footer>
-          <button hlmBtn type="button" variant="outline" (click)="abierta.set(false)">Cancelar</button>
-          <button hlmBtn type="button" [disabled]="guardando() || !vista() || (modo() === 'SUBIR' && !archivo())" (click)="guardar()">
+          <button hlmBtn type="button" variant="outline" (click)="abierta.set(false)">
+            Cancelar
+          </button>
+          <button
+            hlmBtn
+            type="button"
+            [disabled]="guardando() || !vista() || (modo() === 'SUBIR' && !archivo())"
+            (click)="guardar()"
+          >
             {{ guardando() ? 'Guardando...' : 'Guardar informe' }}
           </button>
         </hlm-dialog-footer>
@@ -353,7 +516,9 @@ export class InformeTecnicoDialogo {
     this.errores.set({});
     this.archivo.set(null);
     try {
-      const vista = await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.asignacionId()}/informe-tecnico`);
+      const vista = await this.http.get<VistaInforme>(
+        `/api/inventario/asignaciones/${this.asignacionId()}/informe-tecnico`,
+      );
       this.datos.set(informeDesde(vista));
       this.modo.set(vista.informe?.origen === 'SUBIDO' ? 'SUBIR' : 'REDACTAR');
       this.vista.set(vista);
@@ -368,7 +533,10 @@ export class InformeTecnicoDialogo {
     const envio = new FormData();
     agregarInforme(envio, this.modo(), this.datos(), this.archivo());
     try {
-      await this.http.post(`/api/inventario/asignaciones/${this.asignacionId()}/informe-tecnico`, envio);
+      await this.http.post(
+        `/api/inventario/asignaciones/${this.asignacionId()}/informe-tecnico`,
+        envio,
+      );
       avisos.exito('Informe técnico guardado.');
       this.abierta.set(false);
       this.hecho.emit();
