@@ -2,8 +2,18 @@ import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import localeEsPe from '@angular/common/locales/es-PE';
 import { ApplicationConfig, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { NavigationStart, RouteReuseStrategy, Router, TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  NavigationError,
+  NavigationStart,
+  RouteReuseStrategy,
+  Router,
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+  withNavigationErrorHandler,
+} from '@angular/router';
 import { routes } from './app.routes';
+import { recargarSiEsOtraVersion } from './nucleo/version-nueva';
 import { CONFIGURACION, ConfiguracionNexus } from './nucleo/configuracion';
 import { ConservarListados, navegacion } from './nucleo/conservar-listados';
 import { TituloConMarca } from './nucleo/marca';
@@ -15,7 +25,14 @@ export function crearConfiguracionApp(configuracion: ConfiguracionNexus): Applic
   return {
     providers: [
       provideBrowserGlobalErrorListeners(),
-      provideRouter(routes, withComponentInputBinding()),
+      // Si se publicó una versión nueva con la pestaña abierta, la pantalla pedida ya no existe: se recarga con la nueva
+      provideRouter(
+        routes,
+        withComponentInputBinding(),
+        withNavigationErrorHandler((error: NavigationError) => {
+          recargarSiEsOtraVersion(error);
+        }),
+      ),
       // Los listados quedan tal cual al entrar a un registro y volver (data: { conservar: true })
       { provide: RouteReuseStrategy, useClass: ConservarListados },
       // Los títulos dicen "· Nexus": se muestran con el nombre configurado (APP_NOMBRE)

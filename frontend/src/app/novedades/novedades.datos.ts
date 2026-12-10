@@ -186,6 +186,12 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Al publicarse una versión nueva con Nexus abierto, los menús ya no se quedan sin responder: la pantalla se recarga sola con la versión nueva.',
+        icono: 'lucideBug',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',
