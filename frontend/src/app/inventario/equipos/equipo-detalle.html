@@ -57,7 +57,8 @@
             </button>
           }
           @if (e.asignacionActual && sesion.puede('inventario.asignaciones.devolver')) {
-            <a hlmBtn variant="outline" [routerLink]="['/inventario/asignaciones', e.asignacionActual.id, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+            <button hlmBtn variant="outline" type="button" (click)="devolviendo.set(true)"><ng-icon name="lucideUndo2" />Devolver</button>
+            <nx-devolver-en-modal [(abierta)]="devolviendo" [asignacionId]="e.asignacionActual.id" [etiqueta]="e.etiqueta" (hecho)="cargarEquipo()" />
           }
           @if (e.asignacionActual?.persona && sesion.puede('inventario.asignaciones.devolver') && sesion.puede('inventario.asignaciones.asignar')) {
             <button hlmBtn type="button" (click)="transfiriendo.set(true)"><ng-icon name="lucideArrowRightLeft" />Transferir</button>
@@ -66,7 +67,8 @@
             <button hlmBtn type="button" (click)="poniendoACargo.set(true)"><ng-icon name="lucideUserPlus" />Poner a cargo</button>
           }
           @if (!e.asignacionActual && (e.estado === 'DISPONIBLE' || e.estado === 'RESERVADO' || e.estado === 'ASIGNADO') && sesion.puede('inventario.asignaciones.asignar')) {
-            <a hlmBtn [routerLink]="['/inventario/asignaciones/nueva']" [queryParams]="{ equipo: e.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
+            <button hlmBtn type="button" (click)="asignando.set(true)"><ng-icon name="lucideUserPlus" />Asignar</button>
+            <nx-asignar-en-modal [(abierta)]="asignando" [etiqueta]="e.etiqueta" (hecho)="cargarEquipo()" />
           }
           <button hlmBtn variant="outline" [hlmDropdownMenuTrigger]="masAcciones" align="end">
             Más acciones <ng-icon name="lucideChevronDown" />

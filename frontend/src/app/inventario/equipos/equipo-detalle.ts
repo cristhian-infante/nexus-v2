@@ -68,6 +68,8 @@ import { SoporteEquipo } from './soporte-equipo';
 import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
+import { AsignarEnModal } from '../asignaciones/asignar-en-modal';
+import { DevolverEnModal } from '../asignaciones/devolver-en-modal';
 import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
 import {
   DetalleEquipo,
@@ -89,6 +91,8 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
 @Component({
   selector: 'nx-equipo-detalle',
   imports: [
+    AsignarEnModal,
+    DevolverEnModal,
     EnlaceRemotoPipe, VisorDocumento,
     RouterLink, Ver,
     DatePipe,
@@ -185,6 +189,10 @@ export class EquipoDetalle implements OnInit {
   readonly noEncontrado = signal(false);
   /** Ventanas de transferir el equipo a otra persona y de ponerlo a cargo (si está asignado sin persona) */
   readonly transfiriendo = signal(false);
+  /** Asignar en un modal, sin salir de la ficha */
+  readonly asignando = signal(false);
+  /** Registrar la devolución en un modal, sin salir de la ficha */
+  readonly devolviendo = signal(false);
   readonly poniendoACargo = signal(false);
 
   readonly cambiandoEstado = signal(false);

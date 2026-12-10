@@ -130,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Asignar y Devolver desde Equipos en una ventana: en la lista (menú "⋯" de la fila) o en la ficha del equipo, el formulario se abre encima, sin ir a Asignaciones. Al terminar la lista se actualiza y conserva tus filtros, búsqueda y página.',
+        icono: 'lucideUndo2',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/equipos',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Vista rápida: el equipo, la persona, el acta, la asignación, la línea, el ticket, la solicitud o el mantenimiento se abren en un modal encima de donde estás, sin perder tu lugar. Desde ahí abres otro (Atrás vuelve) o la ficha completa; Ctrl + clic la abre en otra pestaña.',
         icono: 'lucideLayoutGrid',
         destacado: true,

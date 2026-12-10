@@ -1,6 +1,6 @@
 import { EscanerQr } from '../../compartido/escaner-qr';
 import { DatePipe, KeyValuePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
@@ -110,6 +110,15 @@ export class Asignar implements OnInit, OnDestroy {
   readonly personaPedida = input<string | undefined>(undefined, { alias: 'persona' });
   readonly personaId = input<string>();
   readonly tipo = input<string>();
+  /**
+   * Dentro de un modal (desde la lista o la ficha de Equipos): sin encabezado ni borrador, y al terminar o cancelar
+   * avisa a quien lo abrió en vez de cambiar de pantalla.
+   */
+  readonly enModal = input(false);
+  /** Se asignó (en modal): el id de la asignación */
+  readonly asignado = output<number>();
+  /** Se canceló (en modal) */
+  readonly cancelado = output<void>();
   /** La solicitud de la que se viene (código y lo que pide) */
   readonly desdeSolicitud = signal<{
     id: number;
@@ -213,7 +222,7 @@ export class Asignar implements OnInit, OnDestroy {
         this.tipoAsignacion = 'CAMBIO_EQUIPO';
       }
       // Desde una solicitud o un reemplazo se llega con todo puesto: el borrador es para la asignación que se arma a mano
-      if (!this.desdeSolicitud() && !this.personaId()) {
+      if (!this.desdeSolicitud() && !this.personaId() && !this.enModal()) {
         this.borradorPendiente.set(leerBorrador<DatosBorrador>(this.clave));
       }
     } catch (error) {
@@ -342,7 +351,7 @@ export class Asignar implements OnInit, OnDestroy {
   }
 
   private guardarBorradorAhora(): void {
-    if (this.asignada || this.borradorPendiente() || this.desdeSolicitud()) {
+    if (this.asignada || this.borradorPendiente() || this.desdeSolicitud() || this.enModal()) {
       return;
     }
     if (!this.equipoId() && !this.persona() && this.paso() === 1) {
@@ -454,9 +463,12 @@ export class Asignar implements OnInit, OnDestroy {
             ? ` Vinculada a la solicitud N° ${resultado.solicitudVinculada}.`
             : ''),
       );
-      // Desde una solicitud se vuelve a ella para seguir atendiéndola; desde Equipos, a Equipos
+      // En un modal se queda en la pantalla que lo abrió; desde una solicitud se vuelve a ella para seguir
+      // atendiéndola; desde Equipos, a Equipos
       const solicitud = this.desdeSolicitud();
-      if (solicitud) {
+      if (this.enModal()) {
+        this.asignado.emit(resultado.asignacionId);
+      } else if (solicitud) {
         this.router.navigate(['/soporte/solicitudes', solicitud.id]);
       } else if (this.volverA) {
         this.router.navigateByUrl(this.volverA);

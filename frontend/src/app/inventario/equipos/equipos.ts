@@ -40,6 +40,8 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConfirmacionService } from '../../compartido/confirmacion';
+import { AsignarEnModal } from '../asignaciones/asignar-en-modal';
+import { DevolverEnModal } from '../asignaciones/devolver-en-modal';
 import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
 import { FiltroMultiple, OpcionFiltro } from '../../compartido/filtro-multiple';
 import { PanelFiltros } from '../../compartido/panel-filtros';
@@ -83,6 +85,8 @@ const API = '/api/inventario/equipos';
     RouterLink,
     DatePipe,
     NgIcon,
+    AsignarEnModal,
+    DevolverEnModal,
     TransferirAsignacion,
     CorregirAsignacion,
     CambiarUbicacion,
@@ -258,6 +262,10 @@ export class Equipos implements OnInit {
   readonly escaneando = signal(false);
   /** El equipo que se transfiere a otra persona desde el listado */
   readonly transfiriendo = signal<FilaEquipo | null>(null);
+  /** El equipo que se asigna en el modal, sin salir de la lista */
+  readonly asignando = signal<FilaEquipo | null>(null);
+  /** El equipo cuya devolución se registra en el modal, sin salir de la lista */
+  readonly devolviendo = signal<FilaEquipo | null>(null);
   /** El equipo asignado sin persona (vino así de la lista de Microsoft) al que se le pone quién lo tiene */
   readonly poniendoACargo = signal<FilaEquipo | null>(null);
   /** El equipo fijo al que se le cambia la sede o el lugar desde el listado */

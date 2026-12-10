@@ -400,7 +400,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/asignaciones/nueva',
         pasos: [
-          'Entra a Operaciones › Asignaciones y pulsa "Asignar equipo" (o "Asignar" en la ficha del equipo).',
+          'Entra a Operaciones › Asignaciones y pulsa "Asignar equipo". Desde Equipos (en el "⋯" de la fila o en la ficha) pulsa "Asignar": se abre en una ventana, sin salir de la lista ni perder tus filtros.',
           'Paso 1: busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre, y pulsa Siguiente.',
           'Si es un celular, tablet o módem, en Línea elige su número: viene propuesta la que ya tiene el equipo; si la tiene otra persona, solo se asigna forzando, con un motivo.',
           'Paso 2: indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
@@ -445,7 +445,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Registrar una devolución',
         permiso: 'inventario.asignaciones.devolver',
         pasos: [
-          'Pulsa Devolver en la ficha del equipo o en el botón "⋯" de la asignación.',
+          'Pulsa Devolver en la ficha del equipo, en el "⋯" de la fila en Equipos o en el de la asignación. Desde Equipos se abre en una ventana: la lista se queda con sus filtros.',
           'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
           'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
           'Si el equipo tenía línea, deja marcado "Devolver también la línea" o desmárcalo si la persona se queda con su número.',

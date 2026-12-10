@@ -244,13 +244,13 @@
                       >
                     }
                     @if (sePuedeAsignar(equipo) && puedeEn('inventario.asignaciones.asignar')) {
-                      <a hlmDropdownMenuItem routerLink="/inventario/asignaciones/nueva" [queryParams]="{ equipo: equipo.etiqueta }"><ng-icon name="lucideUserPlus" />Asignar</a>
+                      <button hlmDropdownMenuItem (click)="asignando.set(equipo)"><ng-icon name="lucideUserPlus" />Asignar</button>
                     }
                     @if (equipo.asignacionId && !equipo.asignadoA && puedeEn('inventario.asignaciones.asignar')) {
                       <button hlmDropdownMenuItem (click)="poniendoACargo.set(equipo)"><ng-icon name="lucideUserPlus" />Poner a cargo de una persona</button>
                     }
                     @if (equipo.asignacionId && puedeEn('inventario.asignaciones.devolver')) {
-                      <a hlmDropdownMenuItem [routerLink]="['/inventario/asignaciones', equipo.asignacionId, 'devolver']"><ng-icon name="lucideUndo2" />Devolver</a>
+                      <button hlmDropdownMenuItem (click)="devolviendo.set(equipo)"><ng-icon name="lucideUndo2" />Devolver</button>
                     }
                     @if (equipo.asignacionId && equipo.asignadoA && puedeEn('inventario.asignaciones.devolver') && puedeEn('inventario.asignaciones.asignar')) {
                       <button hlmDropdownMenuItem (click)="transfiriendo.set(equipo)"><ng-icon name="lucideArrowRightLeft" />Transferir a otra persona</button>
@@ -328,6 +328,25 @@
 }
 @if (ubicando(); as u) {
   <nx-cambiar-ubicacion [abierta]="true" (abiertaChange)="!$event && ubicando.set(null)" [etiqueta]="u.etiqueta" (guardado)="ubicando.set(null); listado.cargar()" />
+}
+@if (asignando(); as a) {
+  <!-- Asignar sin salir de la lista: la tabla sigue en su página y filtros -->
+  <nx-asignar-en-modal
+    [abierta]="true"
+    (abiertaChange)="!$event && asignando.set(null)"
+    [etiqueta]="a.etiqueta"
+    (hecho)="asignando.set(null); listado.refrescar()"
+  />
+}
+@if (devolviendo(); as d) {
+  <!-- Devolver sin salir de la lista: la tabla sigue en su página y filtros -->
+  <nx-devolver-en-modal
+    [abierta]="true"
+    (abiertaChange)="!$event && devolviendo.set(null)"
+    [asignacionId]="d.asignacionId!"
+    [etiqueta]="d.etiqueta"
+    (hecho)="devolviendo.set(null); listado.refrescar()"
+  />
 }
 @if (transfiriendo(); as t) {
   <nx-transferir-asignacion

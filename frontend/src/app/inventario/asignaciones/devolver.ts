@@ -1,5 +1,5 @@
 import { KeyValuePipe } from '@angular/common';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -23,6 +23,11 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
   imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
   template: `
     <div class="flex flex-col gap-4">
+      @if (enModal()) {
+        <p class="text-sm text-muted-foreground">
+          {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
+        </p>
+      } @else {
       <div>
         <a [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()" class="cursor-pointer inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>{{ volverA ? volverATexto : 'Asignación' }}</span></a>
         <h1 class="mt-1 text-2xl font-bold tracking-tight">Registrar devolución</h1>
@@ -30,8 +35,9 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
         </p>
       </div>
+      }
 
-      <form class="space-y-4 rounded-xl border bg-card p-5 shadow-xs" (ngSubmit)="guardar()">
+      <form class="space-y-4" [class]="enModal() ? '' : 'rounded-xl border bg-card p-5 shadow-xs'" (ngSubmit)="guardar()">
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label hlmLabel for="fecha">Fecha de devolución</label>
@@ -117,7 +123,11 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           <p class="text-sm text-destructive">{{ error('general') }}</p>
         }
         <div class="flex justify-end gap-2">
-          <a hlmBtn variant="outline" class="cursor-pointer" [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()">Cancelar</a>
+          @if (enModal()) {
+            <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cancelado.emit()">Cancelar</button>
+          } @else {
+            <a hlmBtn variant="outline" class="cursor-pointer" [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()">Cancelar</a>
+          }
           <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Registrar devolución' }}</button>
         </div>
       </form>
@@ -126,6 +136,12 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
 })
 export class Devolver implements OnInit {
   readonly id = input.required<string>();
+  /** Dentro de un modal (desde Equipos): al terminar o cancelar avisa a quien lo abrió en vez de cambiar de pantalla */
+  readonly enModal = input(false);
+  /** Se registró la devolución (en modal) */
+  readonly hecho = output<void>();
+  /** Se canceló (en modal) */
+  readonly cancelado = output<void>();
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
@@ -212,7 +228,9 @@ export class Devolver implements OnInit {
     try {
       const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(`/api/inventario/asignaciones/${this.id()}/devolver`, envio);
       avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
-      if (this.volverA) {
+      if (this.enModal()) {
+        this.hecho.emit();
+      } else if (this.volverA) {
         this.router.navigateByUrl(this.volverA);
       } else {
         this.router.navigate(['/inventario/asignaciones', this.id()]);
