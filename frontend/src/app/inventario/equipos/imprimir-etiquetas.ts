@@ -19,6 +19,7 @@ import {
   imprimirEtiquetas,
   tamanoGuardado,
 } from './etiquetas';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Etiquetas por pedido al buscar un rango (para no armar direcciones demasiado largas) */
 const POR_PEDIDO = 100;
@@ -40,7 +41,7 @@ interface EmpresaEtiqueta {
  */
 @Component({
   selector: 'nx-imprimir-etiquetas',
-  imports: [FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
+  imports: [SelectorBuscable, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-4xl">

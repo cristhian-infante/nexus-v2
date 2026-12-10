@@ -12,6 +12,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { BorradorBaja, DetalleInformeBaja, ESTADOS_INFORME_BAJA, MOTIVOS_BAJA_SIN_FIRMA } from './bajas.modelo';
 import { nombreApp } from '../../nucleo/marca';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /**
  * Dar de baja un equipo con su informe técnico (formato OSFC-TI-FT-03): los datos vienen propuestos (sede, último
@@ -20,7 +21,7 @@ import { nombreApp } from '../../nucleo/marca';
  */
 @Component({
   selector: 'nx-dar-de-baja',
-  imports: [DatePipe, FormsModule, RouterLink, BuscarPersona, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, DatePipe, FormsModule, RouterLink, BuscarPersona, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">

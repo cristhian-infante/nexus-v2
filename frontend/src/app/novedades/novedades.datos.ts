@@ -192,6 +192,12 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Todas las listas desplegables con el mismo diseño y, cuando son largas (técnicos, sedes, empresas, motivos, meses), con buscador: escribe y filtra en vez de bajar buscando. Ahora también en mantenimientos, dar de baja, vender, editar acta, etiquetas, calidad de datos y firmas de correo.',
+        icono: 'lucideSearch',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',

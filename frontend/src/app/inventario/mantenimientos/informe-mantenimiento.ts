@@ -43,6 +43,7 @@ import {
 } from './mantenimientos.modelo';
 import { VisorDocumento } from '../../compartido/visor-documento';
 import { TomarFoto } from '../../compartido/tomar-foto';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 type Dialogo = 'firmar' | 'rechazar' | 'subir';
 
@@ -71,7 +72,7 @@ interface FotoPendiente {
  */
 @Component({
   selector: 'nx-informe-mantenimiento',
-  imports: [TomarFoto, VisorDocumento, RouterLink, Ver, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  imports: [SelectorBuscable, TomarFoto, VisorDocumento, RouterLink, Ver, DatePipe, FormsModule, NgIcon, FirmaCanvas, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
   providers: [
     provideIcons({ lucideCamera, lucideCheck, lucideCloudOff, lucidePrinter, lucideRefreshCw, lucideSave, lucideSend, lucideSignature, lucideWrench, lucideX }),
   ],

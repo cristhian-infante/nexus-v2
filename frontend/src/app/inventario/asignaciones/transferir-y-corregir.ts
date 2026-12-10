@@ -7,6 +7,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const API = '/api/inventario/asignaciones';
 
@@ -24,6 +25,7 @@ export function ahoraLocal(): string {
 @Component({
   selector: 'nx-transferir-asignacion',
   imports: [
+    SelectorBuscable,
     FormsModule,
     HlmButtonImports,
     HlmDialogImports,

@@ -34,6 +34,7 @@ import {
   CONDICIONES_EQUIPO,
   TIPOS_ASIGNACION,
 } from '../inventario/asignaciones/asignaciones.modelo';
+import { SelectorBuscable } from '../compartido/selector-buscable';
 
 /** Lo que se capturó al asignar y se corrige en un acta de entrega pendiente (GET /actas/{id}/datos-entrega) */
 interface DatosEntrega {
@@ -59,6 +60,7 @@ const API = '/api/inventario/actas';
 @Component({
   selector: 'nx-editar-acta',
   imports: [
+    SelectorBuscable,
     FotosConCategoria,
     NgTemplateOutlet,
     FormsModule,

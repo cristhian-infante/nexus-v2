@@ -24,6 +24,7 @@ import {
   ajustarAlRango,
   programacionCerrada,
 } from './mantenimientos.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Un equipo elegido para la programación, con su fecha */
 interface EquipoElegido {
@@ -50,7 +51,7 @@ function descripcionDe(equipo: FilaEquipo): string | null {
 /** Alta y edición de una programación de mantenimiento: datos, mensaje a los usuarios y equipos con su fecha. */
 @Component({
   selector: 'nx-mantenimiento-formulario',
-  imports: [FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
+  imports: [SelectorBuscable, FormsModule, RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTableImports, HlmTextareaImports, Paginacion],
   providers: [provideIcons({ lucideListPlus, lucidePlus, lucideX })],
   templateUrl: './mantenimiento-formulario.html',
 })

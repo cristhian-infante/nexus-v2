@@ -27,6 +27,7 @@ import { LineaElegida } from '../../inventario/lineas/lineas.modelo';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { API_SOLICITUDES, DetalleSolicitud, TareaSolicitud } from './solicitudes.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 interface AsignacionActiva {
   id: number;
@@ -42,6 +43,7 @@ interface AsignacionActiva {
 @Component({
   selector: 'nx-elegir-equipo-tarea',
   imports: [
+    SelectorBuscable,
     FormsModule,
     HlmButtonImports,
     HlmDialogImports,

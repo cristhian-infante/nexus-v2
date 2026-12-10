@@ -41,6 +41,7 @@ import {
 } from './sin-acta.modelo';
 import { nombreApp } from '../../nucleo/marca';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Una nota de equipos fijos que parece un lugar, con cuántos equipos la tienen en esa sede */
 interface SugerenciaUbicacion {
@@ -164,6 +165,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
 @Component({
   selector: 'nx-calidad-datos',
   imports: [
+    SelectorBuscable,
     Ver,
     RouterLink,
     DatePipe,

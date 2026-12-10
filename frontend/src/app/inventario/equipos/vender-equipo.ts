@@ -10,6 +10,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -99,7 +100,7 @@ export function precioEnTexto(monto: number, moneda: Moneda): string {
  */
 @Component({
   selector: 'nx-vender-equipo',
-  imports: [DecimalPipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona],
+  imports: [SelectorBuscable, DecimalPipe, FormsModule, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, BuscarPersona],
   template: `
     <hlm-dialog [state]="abierto() ? 'open' : 'closed'" (closed)="abierto.set(false)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[94dvh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-[min(80rem,calc(100vw-4rem))]">

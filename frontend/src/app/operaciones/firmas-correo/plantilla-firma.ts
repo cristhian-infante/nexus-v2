@@ -44,6 +44,7 @@ import {
   nombreDelArchivo,
   precargarIconos,
 } from './firma-correo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 const API = '/api/operaciones/firmas-correo';
 
@@ -66,6 +67,7 @@ const ICONO_INICIAL: Partial<Record<TipoCampo, IconoFirma>> = {
 @Component({
   selector: 'nx-plantilla-firma',
   imports: [
+    SelectorBuscable,
     FormsModule,
     RouterLink,
     NgIcon,

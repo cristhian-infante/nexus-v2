@@ -14,11 +14,12 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { SesionService } from '../../nucleo/sesion.service';
 import { CancelarProgramacion } from './cancelar-programacion';
 import { API_MANTENIMIENTOS, ESTADOS_PROGRAMACION, EstadoProgramacion, FilaProgramacion, TIPOS_MANTENIMIENTO, porcentaje, programacionCerrada } from './mantenimientos.modelo';
+import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Programaciones de mantenimiento: búsqueda, filtro de estado, avance de cada una y sus acciones. */
 @Component({
   selector: 'nx-mantenimientos',
-  imports: [RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, CancelarProgramacion],
+  imports: [SelectorBuscable, RouterLink, DatePipe, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmInputImports, HlmTableImports, Paginacion, OrdenColumna, CancelarProgramacion],
   providers: [provideIcons({ lucideBan, lucideEllipsis, lucideEye, lucidePencil, lucidePlus })],
   template: `
     <div class="flex flex-col gap-4">
