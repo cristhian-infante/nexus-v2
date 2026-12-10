@@ -21,6 +21,7 @@ import { CONFIGURACION } from '../nucleo/configuracion';
 import { SesionService } from '../nucleo/sesion.service';
 import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA } from './actas.modelo';
 import { VisorDocumento } from '../compartido/visor-documento';
+import { conservarEnUrl } from '../compartido/listado-en-url';
 
 const API = '/api/inventario/actas';
 
@@ -298,6 +299,11 @@ export class MisActas implements OnInit {
   readonly listado = new ListadoServidor<FilaActa>((_busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaActa>>(API, { estado: this.estado(), pagina, orden }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { estado: this.estado });
+  }
 
   ngOnInit(): void {
     this.listado.cargar(1).catch(avisos.error);

@@ -14,6 +14,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 export interface FilaCompra {
   id: number;
@@ -149,6 +150,11 @@ export class Compras implements OnInit {
   readonly listado = new ListadoServidor<FilaCompra>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaCompra>>(API_COMPRAS, { busqueda, pagina, orden }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+  }
   readonly papelera = new ListadoServidor<FilaCompra>((busqueda, pagina) => this.http.get<Pagina<FilaCompra>>(`${API_COMPRAS}/papelera`, { busqueda, pagina }));
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);

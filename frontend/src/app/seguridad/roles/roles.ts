@@ -19,6 +19,7 @@ import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { GrupoPermisos, Permiso, SubgrupoPermisos, construirArbol, estadoDe, filtrarArbol, idsDe } from './matriz-permisos';
 import { nombreApp } from '../../nucleo/marca';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 export interface FilaRol {
   id: number;
@@ -227,6 +228,11 @@ export class Roles implements OnInit {
   }
 
   readonly listado = new ListadoServidor<FilaRol>((busqueda, pagina, orden) => this.http.get<Pagina<FilaRol>>(API, { busqueda, pagina, orden }));
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+  }
 
   readonly editando = signal<FilaRol | 'nuevo' | null>(null);
   readonly nombre = signal('');

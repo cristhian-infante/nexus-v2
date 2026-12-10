@@ -21,6 +21,7 @@ import { avisos } from '../../nucleo/avisos';
 import { CONFIGURACION } from '../../nucleo/configuracion';
 import { SesionService } from '../../nucleo/sesion.service';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 export interface FilaFirma {
   id: number;
@@ -332,6 +333,11 @@ export class FirmasUsuarios implements OnInit {
   readonly listado = new ListadoServidor<FilaFirma>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaFirma>>(API, { busqueda, pagina, orden, activo: this.activo() }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { activo: this.activo });
+  }
   readonly papelera = new ListadoServidor<FilaPapeleraFirma>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraFirma>>(`${API}/papelera`, { busqueda, pagina }),
   );

@@ -42,6 +42,7 @@ import {
   MOTIVOS_DEVOLUCION_LINEA,
   numeroLegible,
 } from './lineas.modelo';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 /**
  * Líneas móviles: quién tiene cada una, en qué equipo está su chip, su plan y su contrato. Se registran aquí y se
@@ -130,6 +131,11 @@ export class Lineas implements OnInit {
       estado: this.filtroEstado() || undefined,
     }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { estado: this.filtroEstado });
+  }
 
   protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
 

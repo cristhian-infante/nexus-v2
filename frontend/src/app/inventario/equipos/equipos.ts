@@ -1,7 +1,7 @@
 import { EscanerQr } from '../../compartido/escaner-qr';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBox,
@@ -63,6 +63,7 @@ import { CambiarUbicacion } from './cambiar-ubicacion';
 import { VenderEquipo } from './vender-equipo';
 import { CambiarEstado } from './cambiar-estado';
 import { DarDeBaja } from '../bajas/dar-de-baja';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 interface FilaPapeleraEquipo {
   id: number;
@@ -368,6 +369,17 @@ export class Equipos implements OnInit {
   }
 
   constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, {
+      tipoActivoId: this.tipos,
+      fabricanteId: this.fabricantesElegidos,
+      modeloId: this.modelosElegidos,
+      empresaId: this.empresas,
+      sedeId: this.sedes,
+      estado: this.estadosElegidos,
+      modalidad: this.modalidades,
+    });
+
     // Cualquier cambio de filtro vuelve a la página 1
     effect(() => {
       this.tipos();
@@ -395,10 +407,7 @@ export class Equipos implements OnInit {
     });
   }
 
-  private readonly ruta = inject(ActivatedRoute);
-
   ngOnInit(): void {
-    this.filtrosDeLaUrl();
     this.http
       .get<OpcionesEquipo>(`${API}/opciones`, { incluirInactivos: true })
       .then((opciones) => this.opciones.set(opciones));
@@ -407,24 +416,6 @@ export class Equipos implements OnInit {
       this.http
         .get<{ total: number }>(`${API}/revision-mac/total`)
         .then(({ total }) => this.macPorCorregir.set(total));
-    }
-  }
-
-  /** Filtros que llegan en la URL (p. ej. "Ver los equipos" al terminar "Crear varios": ?modeloId=3&empresaId=1) */
-  private filtrosDeLaUrl(): void {
-    const parametros = this.ruta.snapshot.queryParamMap;
-    const lista = (nombre: string): string[] => (parametros.get(nombre) ?? '').split(',').map((v) => v.trim()).filter((v) => v);
-    const filtros: [string, WritableSignal<string[]>][] = [
-      ['tipoActivoId', this.tipos],
-      ['fabricanteId', this.fabricantesElegidos],
-      ['modeloId', this.modelosElegidos],
-      ['empresaId', this.empresas],
-      ['sedeId', this.sedes],
-    ];
-    for (const [nombre, filtro] of filtros) {
-      if (lista(nombre).length > 0) {
-        filtro.set(lista(nombre));
-      }
     }
   }
 

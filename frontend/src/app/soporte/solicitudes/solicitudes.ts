@@ -50,6 +50,7 @@ import {
   textoEspera,
 } from './solicitudes.modelo';
 import { conMarca } from '../../nucleo/marca';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 interface Tarjeta {
   clave: Vista;
@@ -650,6 +651,9 @@ export class Solicitudes {
   private pedidoActual = 0;
 
   constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+
     // Al cambiar de bandeja (?vista=) se vuelve a la página 1
     effect(() => {
       this.vista();

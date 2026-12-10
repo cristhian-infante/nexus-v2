@@ -39,6 +39,7 @@ import {
 import { SelectorBuscable } from '../compartido/selector-buscable';
 import { VisorDocumento } from '../compartido/visor-documento';
 import { EditarActa } from './editar-acta';
+import { conservarEnUrl } from '../compartido/listado-en-url';
 
 const API = '/api/inventario/actas/todas';
 const API_ACTAS = '/api/inventario/actas';
@@ -465,6 +466,11 @@ export class TodasActas implements OnInit {
       orden,
     }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { tipo: this.tipo, estado: this.estado });
+  }
 
   /** ?estado=EN_REVISION (desde el dashboard): abre filtrada por ese estado */
   readonly estadoPedido = input<string | undefined>(undefined, { alias: 'estado' });

@@ -18,6 +18,7 @@ import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { API_VACACIONES, CLASES_ESTADO, ESTADOS_VACACION, FilaVacacion, resumenPeriodo } from './vacaciones.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 /** Vacaciones del personal de TI (index de v1): búsqueda, filtro de estado y registro. */
 @Component({
@@ -186,6 +187,9 @@ export class Vacaciones implements OnInit {
   readonly periodo = computed(() => resumenPeriodo(this.inicio(), this.fin()));
 
   constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { estado: this.estados });
+
     effect(() => {
       this.estados();
       untracked(() => this.listado.cargar(1));

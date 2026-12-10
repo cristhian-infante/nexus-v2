@@ -55,6 +55,7 @@ import {
   haceCuanto,
 } from './tickets.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 interface TarjetaBandeja {
   clave: string;
@@ -596,6 +597,9 @@ export class Tickets implements OnInit, OnDestroy {
   private temporizador?: ReturnType<typeof setInterval>;
 
   constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+
     // Cualquier cambio de filtro o bandeja vuelve a la página 1
     effect(() => {
       this.estados();

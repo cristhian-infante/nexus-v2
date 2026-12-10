@@ -35,6 +35,7 @@ import {
   etiquetaDe,
 } from './software.modelo';
 import { SelectorBuscable } from '../compartido/selector-buscable';
+import { conservarEnUrl } from '../compartido/listado-en-url';
 
 /** Lo que se envía al guardar */
 interface DatosSoftware {
@@ -124,6 +125,11 @@ export class CatalogoSoftware implements OnInit {
   readonly etiqueta = etiquetaDe;
 
   readonly listado = new ListadoServidor<FilaSoftware>((busqueda, pagina, orden) => this.http.get<Pagina<FilaSoftware>>(this.api, { busqueda, pagina, orden }));
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+  }
   readonly papelera = new ListadoServidor<FilaPapelera>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapelera>>(`${this.api}/papelera`, { busqueda, pagina }),
   );

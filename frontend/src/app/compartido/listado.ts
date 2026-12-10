@@ -25,17 +25,30 @@ export class ListadoServidor<T> {
   private espera?: ReturnType<typeof setTimeout>;
   private pedidoActual = 0;
   /** Ya trajo datos alguna vez (refrescar no despierta listados que la pantalla no usó, como la papelera) */
-  private cargado = false;
+  readonly yaCargo = signal(false);
   /** Las filas en pantalla vienen de varias páginas seguidas (desde la 1 hasta "pagina") */
   private acumulado = false;
+  /** La página que pide la URL (?pagina=3): la primera carga va a ella en vez de a la 1 */
+  private paginaPendiente: number | null = null;
 
   constructor(private readonly traer: (busqueda: string, pagina: number, orden: string) => Promise<Pagina<T>>) {}
+
+  /** La primera carga abre esta página (la que traía el enlace) aunque la pantalla pida la 1 */
+  restaurarPagina(pagina: number): void {
+    this.paginaPendiente = pagina;
+  }
 
   /**
    * @param enSilencio sin indicador de carga (al volver de un detalle: la tabla no parpadea)
    * @param agregar    suma las filas debajo de las que ya hay (cargar más) en vez de reemplazarlas
    */
   async cargar(pagina = this.pagina(), enSilencio = false, agregar = false): Promise<void> {
+    if (this.paginaPendiente !== null) {
+      if (!this.yaCargo() && pagina === 1 && !agregar) {
+        pagina = this.paginaPendiente;
+      }
+      this.paginaPendiente = null;
+    }
     const pedido = ++this.pedidoActual;
     if (!enSilencio) {
       this.cargando.set(true);
@@ -54,7 +67,7 @@ export class ListadoServidor<T> {
       this.pagina.set(resultado.pagina);
       this.ultimaPagina.set(resultado.ultimaPagina);
       this.total.set(resultado.total);
-      this.cargado = true;
+      this.yaCargo.set(true);
     } finally {
       if (pedido === this.pedidoActual) {
         this.cargando.set(false);
@@ -81,7 +94,7 @@ export class ListadoServidor<T> {
    * el celular se cargaron varias páginas, las vuelve a traer todas (así no se pierde lo que se veía).
    */
   async refrescar(): Promise<void> {
-    if (!this.cargado) {
+    if (!this.yaCargo()) {
       return;
     }
     if (this.acumulado && this.pagina() > 1) {

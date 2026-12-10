@@ -27,6 +27,7 @@ import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { nombreApp } from '../../nucleo/marca';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 export interface PersonaFila {
   id: number;
@@ -176,6 +177,11 @@ export class Personas implements OnInit {
       estado: this.filtroEstado() || undefined,
     }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { estado: this.filtroEstado });
+  }
 
   protected readonly tiposDocumento = TIPOS_DOCUMENTO;
   protected readonly nombresTipoDocumento = NOMBRES_TIPO_DOCUMENTO;

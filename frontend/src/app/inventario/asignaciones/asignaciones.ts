@@ -16,6 +16,7 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { ESTADOS_ACTA, FilaAsignacion, TIPOS_ASIGNACION } from './asignaciones.modelo';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 interface FilaPapelera {
   id: number;
@@ -194,6 +195,11 @@ export class Asignaciones implements OnInit {
   readonly listado = new ListadoServidor<FilaAsignacion>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaAsignacion>>(API, { busqueda, pagina, orden }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+  }
   readonly papelera = new ListadoServidor<FilaPapelera>((busqueda, pagina) => this.http.get<Pagina<FilaPapelera>>(`${API}/papelera`, { busqueda, pagina }));
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);

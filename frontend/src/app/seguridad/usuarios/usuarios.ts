@@ -19,6 +19,7 @@ import { SesionService } from '../../nucleo/sesion.service';
 import { UsuarioFormulario } from './usuario-formulario';
 import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from './usuarios.modelo';
 import { nombreApp } from '../../nucleo/marca';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 /**
  * Usuarios (como v1): tabla de 10 con búsqueda por nombre o correo, activar/desactivar, eliminar
@@ -187,6 +188,11 @@ export class Usuarios implements OnInit {
   readonly listado = new ListadoServidor<FilaUsuario>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaUsuario>>(API_USUARIOS, { busqueda, pagina, orden }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado);
+  }
   readonly papelera = new ListadoServidor<FilaPapeleraUsuario>((busqueda, pagina) =>
     this.http.get<Pagina<FilaPapeleraUsuario>>(`${API_USUARIOS}/papelera`, { busqueda, pagina }),
   );

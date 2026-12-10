@@ -14,6 +14,13 @@ export const navegacion = {
   desplazamientoPendiente: null as number | null,
 };
 
+/**
+ * Parámetros de la URL que solo guardan cómo se mira un listado (búsqueda, página, orden y filtros, ver
+ * conservarEnUrl): no hacen otra pantalla, así que no cuentan para reconocer la guardada. Así el enlace
+ * "Volver" (sin parámetros) encuentra la tabla tal como se dejó.
+ */
+export const PARAMETROS_DE_LISTADO = new Set<string>(['busqueda', 'pagina', 'orden']);
+
 interface Guardado {
   handle: DetachedRouteHandle;
   desplazamiento: number;
@@ -79,7 +86,11 @@ export class ConservarListados extends BaseRouteReuseStrategy {
   /** La URL de la ruta ("/inventario/equipos?vista=x"): cada vista con parámetros se guarda aparte. */
   private static clave(ruta: ActivatedRouteSnapshot): string {
     const camino = ruta.pathFromRoot.flatMap((r) => r.url.map((segmento) => segmento.path)).join('/');
-    const parametros = new URLSearchParams(Object.entries(ruta.queryParams).map(([clave, valor]) => [clave, String(valor)])).toString();
+    const parametros = new URLSearchParams(
+      Object.entries(ruta.queryParams)
+        .filter(([clave]) => !PARAMETROS_DE_LISTADO.has(clave))
+        .map(([clave, valor]) => [clave, String(valor)]),
+    ).toString();
 
     return '/' + camino + (parametros ? '?' + parametros : '');
   }

@@ -15,6 +15,7 @@ import { SesionService } from '../../nucleo/sesion.service';
 import { CancelarProgramacion } from './cancelar-programacion';
 import { API_MANTENIMIENTOS, ESTADOS_PROGRAMACION, EstadoProgramacion, FilaProgramacion, TIPOS_MANTENIMIENTO, porcentaje, programacionCerrada } from './mantenimientos.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 /** Programaciones de mantenimiento: búsqueda, filtro de estado, avance de cada una y sus acciones. */
 @Component({
@@ -142,6 +143,11 @@ export class Mantenimientos implements OnInit {
   readonly listado = new ListadoServidor<FilaProgramacion>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaProgramacion>>(API_MANTENIMIENTOS, { busqueda, estado: this.estado(), pagina, orden }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { estado: this.estado });
+  }
 
   ngOnInit(): void {
     this.listado.cargar(1);

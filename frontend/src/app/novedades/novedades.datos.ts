@@ -198,6 +198,13 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Las tablas recuerdan cómo las dejaste: la búsqueda, la página, el orden y los filtros quedan en la dirección. Al recargar, abrir el enlace en otra pestaña o compartirlo con un compañero, se ve exactamente lo mismo.',
+        icono: 'lucideFilter',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',

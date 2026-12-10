@@ -35,6 +35,7 @@ import {
   valoresConocidos,
 } from './software.modelo';
 import { Indicador, TonoIndicador } from '../compartido/indicador';
+import { conservarEnUrl } from '../compartido/listado-en-url';
 
 /** Tarjetas de arriba: licencias activas por vigencia */
 const RESUMEN: { vigencia: Vigencia; etiqueta: string; icono: string; tono: TonoIndicador }[] = [
@@ -285,6 +286,11 @@ export class Licencias implements OnInit {
       tipoSoftware: this.tiposSoftware().join(','),
     }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { tipoLicencia: this.tiposLicencia, vigencia: this.vigencias, tipoSoftware: this.tiposSoftware });
+  }
   readonly papelera = new ListadoServidor<FilaLicencia>((busqueda, pagina) => this.http.get<Pagina<FilaLicencia>>(`${API_LICENCIAS}/papelera`, { busqueda, pagina }));
   readonly verPapelera = signal(false);
   readonly enPapelera = signal(0);

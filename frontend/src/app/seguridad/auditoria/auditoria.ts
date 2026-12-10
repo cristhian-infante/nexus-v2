@@ -16,6 +16,7 @@ import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { ACCIONES, MovimientoAuditoria, OpcionesAuditoria } from './auditoria.modelo';
 import { ListaCambios } from './lista-cambios';
+import { conservarEnUrl } from '../../compartido/listado-en-url';
 
 const API = '/api/auditoria';
 
@@ -185,6 +186,11 @@ export class Auditoria implements OnInit {
       orden,
     }),
   );
+
+  constructor() {
+    // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
+    conservarEnUrl(this.listado, { tabla: this.tabla, usuarioId: this.usuario, desde: this.desde, hasta: this.hasta });
+  }
 
   async ngOnInit(): Promise<void> {
     this.listado.cargar(1);

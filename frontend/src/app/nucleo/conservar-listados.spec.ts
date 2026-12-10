@@ -58,6 +58,17 @@ describe('ConservarListados', () => {
     expect(estrategia.retrieve(ruta('inventario/equipos'))).toBeNull();
   });
 
+  it('la búsqueda y la página en la URL no hacen otra pantalla: "Volver" sin parámetros la encuentra', () => {
+    const conFiltros = ruta('inventario/equipos');
+    (conFiltros as unknown as { queryParams: Record<string, string> }).queryParams = { busqueda: 'hp', pagina: '3' };
+    const guardado = handle();
+    estrategia.store(conFiltros, guardado);
+    navegacion.desde = '/inventario/equipos/OSFLAP0001';
+
+    expect(estrategia.shouldAttach(ruta('inventario/equipos'))).toBe(true);
+    expect(estrategia.retrieve(ruta('inventario/equipos'))).toBe(guardado);
+  });
+
   it('un listado cuyo detalle no cuelga de su URL se reengancha al volver desde volverDesde', () => {
     const todas = ruta('inventario/actas/todas');
     (todas.data as Record<string, unknown>)['volverDesde'] = '/inventario/actas/';
