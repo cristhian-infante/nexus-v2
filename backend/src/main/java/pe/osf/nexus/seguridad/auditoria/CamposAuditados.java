@@ -36,6 +36,7 @@ final class CamposAuditados {
         tablas.put("empresas", "Empresa");
         tablas.put("sedes", "Sede");
         tablas.put("informes_baja", "Informe de baja");
+        tablas.put("informes_tecnicos", "Informe técnico");
         tablas.put("lineas", "Línea");
         tablas.put("asignaciones_lineas", "Asignación de línea");
         tablas.put("operadores", "Operador");

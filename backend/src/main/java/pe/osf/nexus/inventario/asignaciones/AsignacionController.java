@@ -49,6 +49,8 @@ public class AsignacionController {
     private final Asignaciones asignaciones;
     private final AsignacionConsultas consultas;
     private final JdbcTemplate bd;
+    private final InformesTecnicos informesTecnicos;
+    private final InformeTecnicoPdf informeTecnicoPdf;
 
     /** Equipo que se puede asignar, con el checklist sugerido para el acta: solo los ítems que admite su tipo. */
     /**
@@ -157,8 +159,38 @@ public class AsignacionController {
                               @RequestPart DatosDevolucionEquipo datos,
                               @RequestPart(required = false) List<MultipartFile> fotos,
                               @RequestParam(required = false) List<String> categorias,
-                              @RequestParam(required = false) List<String> notas) {
-        return asignaciones.devolver(id, datos, fotos(fotos, categorias, notas));
+                              @RequestParam(required = false) List<String> notas,
+                              @RequestPart(required = false) InformesTecnicos.DatosInformeTecnico informe,
+                              @RequestPart(required = false) MultipartFile informePdf) {
+        return asignaciones.devolver(id, datos, fotos(fotos, categorias, notas), informe, informePdf);
+    }
+
+    /** El informe técnico de la devolución (si tiene), el encabezado que llevará y si se le puede agregar */
+    @GetMapping("/{id}/informe-tecnico")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
+    public InformesTecnicos.Vista informeTecnico(@PathVariable long id) {
+        return informesTecnicos.vista(id);
+    }
+
+    /** Agrega o reemplaza el informe técnico de una devolución por avería: redactado o su PDF */
+    @PostMapping(path = "/{id}/informe-tecnico", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.asignaciones.devolver')")
+    public InformesTecnicos.Vista guardarInformeTecnico(@PathVariable long id,
+                                                       @RequestPart(required = false) InformesTecnicos.DatosInformeTecnico informe,
+                                                       @RequestPart(required = false) MultipartFile informePdf) {
+        informesTecnicos.agregar(id, informe, informePdf);
+        return informesTecnicos.vista(id);
+    }
+
+    /** El PDF del informe técnico: el subido o el redactado con el formato OSFC-TI-FT-01 */
+    @GetMapping("/{id}/informe-tecnico/pdf")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")
+    public org.springframework.http.ResponseEntity<byte[]> informeTecnicoPdf(@PathVariable long id) {
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", org.springframework.http.ContentDisposition.inline()
+                        .filename("informe-tecnico-" + id + ".pdf").build().toString())
+                .body(informeTecnicoPdf.de(id));
     }
 
     /** Pasa el equipo a otra persona en un paso: la devolución de quien lo tenía y la entrega a la nueva, cada una con su acta */

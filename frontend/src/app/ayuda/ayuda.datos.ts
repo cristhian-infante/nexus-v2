@@ -449,7 +449,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
           'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
           'Si el equipo tenía línea, deja marcado "Devolver también la línea" o desmárcalo si la persona se queda con su número.',
+          'Si es por Avería, en Informe técnico elige Redactar (el formato OSFC-TI-FT-01: problema y diagnóstico, uso de la PC, último día de uso) o Subir PDF; o Después.',
           'Pulsa "Registrar devolución": se crea el acta de devolución y el equipo queda disponible (o inoperativo por avería).',
+        ],
+      },
+      {
+        titulo: 'Agregar o ver el informe técnico de una avería',
+        permiso: 'inventario.asignaciones.devolver',
+        pasos: [
+          'Abre la asignación devuelta por avería: abajo está la sección Informe técnico.',
+          'Pulsa "Agregar informe técnico" (o Reemplazar) y redáctalo o sube su PDF.',
+          'Pulsa "Ver PDF" para verlo, descargarlo o imprimirlo: sale con tu firma registrada y la del usuario cuando firme el acta de devolución.',
         ],
       },
     ],

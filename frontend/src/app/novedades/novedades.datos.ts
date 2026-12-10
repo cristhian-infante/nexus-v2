@@ -130,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Informe técnico en las devoluciones por avería: al devolver, redáctalo con el formato OSFC-TI-FT-01 (problema y diagnóstico, uso de la PC, último día de uso) o sube su PDF. También se agrega o reemplaza después desde la asignación, y su PDF sale con la firma de TI y la del usuario.',
+        icono: 'lucideFileCheck',
+        permiso: 'inventario.asignaciones.devolver',
+        enlace: '/inventario/asignaciones',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Asignar y Devolver desde Equipos en una ventana: en la lista (menú "⋯" de la fila) o en la ficha del equipo, el formulario se abre encima, sin ir a Asignaciones. Al terminar la lista se actualiza y conserva tus filtros, búsqueda y página.',
         icono: 'lucideUndo2',
         permiso: 'inventario.asignaciones.asignar',

@@ -47,6 +47,7 @@ public class Asignaciones {
     private final EstadoDelEquipo estados;
     private final Archivos archivos;
     private final Lineas lineas;
+    private final InformesTecnicos informesTecnicos;
 
     public record DatosAsignacion(Long equipoId, Long personaId, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
                                   String tipoAsignacion, String nombrePc, String nombreUsuarioPc, BigDecimal precioReposicion,
@@ -274,6 +275,15 @@ public class Asignaciones {
     /** Cierra la asignación, crea el acta de DEVOLUCIÓN y libera el equipo (INOPERATIVO si fue avería). */
     @Transactional
     public Resultado devolver(long asignacionId, DatosDevolucionEquipo datos, List<FotoDeActa> fotos) {
+        return devolver(asignacionId, datos, fotos, null, null);
+    }
+
+    /**
+     * Igual, con el informe técnico de una devolución por avería: redactado ({@code informe}) o su PDF ({@code informePdf}).
+     */
+    @Transactional
+    public Resultado devolver(long asignacionId, DatosDevolucionEquipo datos, List<FotoDeActa> fotos,
+                              InformesTecnicos.DatosInformeTecnico informe, org.springframework.web.multipart.MultipartFile informePdf) {
         var asignacion = bd.query("""
                 SELECT a.id, a.equipo_id, e.etiqueta, a.fecha_devolucion IS NOT NULL AS devuelta, a.observaciones, a.tipo_asignacion
                   FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
@@ -314,6 +324,10 @@ public class Asignaciones {
             errores.put("notas", "Las notas no deben ser mayores que 1000 caracteres.");
         }
         evidencias.validarFotos(fotos, errores);
+        var informeTecnico = informesTecnicos.validar(informe, informePdf, errores);
+        if (informeTecnico != null && !averia) {
+            errores.put("informe", "El informe técnico va en las devoluciones por avería.");
+        }
         lanzarSiHay(errores);
 
         Long usuario = UsuarioActual.id();
@@ -330,6 +344,9 @@ public class Asignaciones {
         long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), causa,
                 cobra ? datos.costoReparacion() : null, monedaReparacion), notas);
         evidencias.guardarDeActa((Long) asignacion[1], (String) asignacion[2], asignacionId, actaId, "DEVOLUCION", fotos);
+        if (informeTecnico != null) {
+            informesTecnicos.guardar(asignacionId, informeTecnico);
+        }
         estados.cambiar((Long) asignacion[1], averia ? "INOPERATIVO" : "DISPONIBLE", "Devuelto · acta " + codigoDe(actaId));
         // Quien lo devuelve ya no está en la empresa (o no tiene persona): nadie va a firmar, el acta se cierra sin firma
         if (!Boolean.TRUE.equals(bd.queryForObject("""
@@ -527,7 +544,8 @@ public class Asignaciones {
             throw new ErrorDeValidacion("general", "Primero envía la asignación a la papelera.");
         }
 
-        List<String> rutas = bd.queryForList("SELECT ruta_archivo FROM evidencias WHERE asignacion_id = ? AND ruta_archivo IS NOT NULL", String.class, asignacionId);
+        List<String> rutas = new java.util.ArrayList<>(bd.queryForList("SELECT ruta_archivo FROM evidencias WHERE asignacion_id = ? AND ruta_archivo IS NOT NULL", String.class, asignacionId));
+        rutas.addAll(bd.queryForList("SELECT ruta_archivo FROM informes_tecnicos WHERE asignacion_id = ? AND ruta_archivo IS NOT NULL", String.class, asignacionId));
         bd.update("DELETE FROM evidencias WHERE asignacion_id = ?", asignacionId);
         bd.update("DELETE FROM asignaciones WHERE id = ?", asignacionId);
         rutas.forEach(archivos::borrar);

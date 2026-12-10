@@ -13,6 +13,15 @@ import { navegacion } from '../../nucleo/conservar-listados';
 import { ESTADOS_FISICOS, MOTIVOS_DEVOLUCION, ahoraLocal, parteJson } from './asignaciones.modelo';
 import { numeroLegible } from '../lineas/lineas.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
+import {
+  CabeceraInforme,
+  DatosInforme,
+  InformeTecnicoCampos,
+  ModoInforme,
+  VistaInforme,
+  agregarInforme,
+  informeVacio,
+} from './informe-tecnico';
 
 /** Accesorios que se pueden marcar al devolver (v1 no los pedía y quedaban vacíos) */
 const ACCESORIOS = [
@@ -39,6 +48,7 @@ const ACCESORIOS = [
     HlmLabelImports,
     HlmTextareaImports,
     FotosConCategoria,
+    InformeTecnicoCampos,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -229,6 +239,20 @@ const ACCESORIOS = [
           <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
         </div>
 
+        <!-- Por avería: el informe técnico (OSFC-TI-FT-01), redactado aquí o su PDF; o se agrega después -->
+        @if (motivo === 'AVERIA') {
+          <section class="space-y-2 rounded-lg border p-3">
+            <h3 class="text-sm font-semibold">Informe técnico</h3>
+            <nx-informe-tecnico-campos
+              [(modo)]="modoInforme"
+              [(datos)]="datosInforme"
+              [(archivo)]="archivoInforme"
+              [cabecera]="cabeceraInforme()"
+              [errores]="errores()"
+            />
+          </section>
+        }
+
         @if (error('general')) {
           <p class="text-sm text-destructive">{{ error('general') }}</p>
         }
@@ -253,7 +277,11 @@ const ACCESORIOS = [
               >Cancelar</a
             >
           }
-          <button hlmBtn type="submit" [disabled]="guardando()">
+          <button
+            hlmBtn
+            type="submit"
+            [disabled]="guardando() || (motivo === 'AVERIA' && modoInforme() === 'SUBIR' && !archivoInforme())"
+          >
             {{ guardando() ? 'Guardando...' : 'Registrar devolución' }}
           </button>
         </div>
@@ -301,6 +329,11 @@ export class Devolver implements OnInit {
   readonly fotos = signal<FotoElegida[]>([]);
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
+  /** El informe técnico de la avería: después, redactado o su PDF */
+  readonly modoInforme = signal<ModoInforme>('NINGUNO');
+  readonly datosInforme = signal<DatosInforme>(informeVacio());
+  readonly archivoInforme = signal<File | null>(null);
+  readonly cabeceraInforme = signal<CabeceraInforme | null>(null);
   fecha = ahoraLocal();
   motivo = 'OTRO';
   causa = '';
@@ -320,6 +353,14 @@ export class Devolver implements OnInit {
       this.resumen.set(`${a.equipo.etiqueta ?? 'Equipo'} de ${a.persona.nombre ?? 'la persona'}`);
     } catch (error) {
       avisos.error(error);
+    }
+    // El encabezado del informe técnico (usuario, DNI, marca, modelo, serie y características)
+    try {
+      const vista = await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`);
+      this.cabeceraInforme.set(vista.cabecera);
+      this.datosInforme.set(informeVacio(vista.cabecera));
+    } catch {
+      // Sin encabezado igual se puede redactar
     }
   }
 
@@ -359,6 +400,9 @@ export class Devolver implements OnInit {
       }),
     );
     agregarFotos(envio, this.fotos());
+    if (this.motivo === 'AVERIA') {
+      agregarInforme(envio, this.modoInforme(), this.datosInforme(), this.archivoInforme());
+    }
 
     try {
       const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(

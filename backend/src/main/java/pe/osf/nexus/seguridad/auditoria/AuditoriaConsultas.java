@@ -95,6 +95,10 @@ public class AuditoriaConsultas {
             Map.entry("sedes", "SELECT id, nombre, '/inventario/sedes' FROM sedes WHERE id IN (:ids)"),
             Map.entry("operadores", "SELECT id, nombre, '/inventario/operadores' FROM operadores WHERE id IN (:ids)"),
             Map.entry("informes_baja", "SELECT id, codigo, '/inventario/bajas/' || id FROM informes_baja WHERE id IN (:ids)"),
+            Map.entry("informes_tecnicos", """
+                    SELECT i.id, 'Informe técnico · ' || e.etiqueta, '/inventario/asignaciones/' || i.asignacion_id
+                      FROM informes_tecnicos i JOIN equipos e ON e.id = i.equipo_id WHERE i.id IN (:ids)
+                    """),
             Map.entry("planes_linea", """
                     SELECT p.id, o.nombre || ' · ' || p.nombre, '/inventario/planes-linea'
                       FROM planes_linea p JOIN operadores o ON o.id = p.operador_id WHERE p.id IN (:ids)"""),

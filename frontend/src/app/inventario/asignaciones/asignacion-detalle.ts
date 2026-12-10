@@ -35,6 +35,8 @@ import { ESTADOS, EstadoEquipo, iconoDelTipo } from '../equipos/equipos.modelo';
 import { ESTADOS_ACTA, MOTIVOS_DEVOLUCION, TIPOS_ASIGNACION } from './asignaciones.modelo';
 import { numeroLegible } from '../lineas/lineas.modelo';
 import { CorregirAsignacion, TransferirAsignacion } from './transferir-y-corregir';
+import { InformeTecnicoDialogo, VistaInforme } from './informe-tecnico';
+import { VisorDocumento } from '../../compartido/visor-documento';
 
 interface DetalleAsignacion {
   id: number;
@@ -94,6 +96,8 @@ interface DetalleAsignacion {
     HlmButtonImports,
     TransferirAsignacion,
     CorregirAsignacion,
+    InformeTecnicoDialogo,
+    VisorDocumento,
   ],
   providers: [
     provideIcons({
@@ -431,6 +435,49 @@ interface DetalleAsignacion {
               }
             </ul>
           </section>
+
+          <!-- Devuelto por avería: su informe técnico (OSFC-TI-FT-01) -->
+          @if (informe(); as v) {
+            @if (v.puedeAgregar) {
+              <section class="rounded-xl border bg-card p-5 shadow-xs">
+                <h2 class="mb-4 flex items-center gap-2 font-semibold">
+                  <ng-icon name="lucideFileText" class="text-muted-foreground" />Informe técnico
+                </h2>
+                @if (v.informe; as i) {
+                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                    <p class="text-sm">
+                      <span class="font-medium">{{ i.origen === 'SUBIDO' ? 'PDF subido' : 'Redactado en el sistema' }}</span>
+                      <span class="block text-xs text-muted-foreground">
+                        {{ i.fecha | date: 'dd/MM/yyyy' }}{{ i.encargado ? ' · ' + i.encargado : '' }}
+                      </span>
+                    </p>
+                    <div class="flex gap-2">
+                      <button hlmBtn type="button" size="sm" variant="outline" (click)="verInforme(a.equipo.etiqueta)">
+                        <ng-icon name="lucidePrinter" />Ver PDF
+                      </button>
+                      @if (sesion.puede('inventario.asignaciones.devolver')) {
+                        <button hlmBtn type="button" size="sm" variant="ghost" (click)="editandoInforme.set(true)">Reemplazar</button>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-sm text-muted-foreground">Se devolvió por avería y aún no tiene informe técnico.</p>
+                    @if (sesion.puede('inventario.asignaciones.devolver')) {
+                      <button hlmBtn type="button" size="sm" (click)="editandoInforme.set(true)">Agregar informe técnico</button>
+                    }
+                  </div>
+                }
+                <nx-informe-tecnico-dialogo
+                  [(abierta)]="editandoInforme"
+                  [asignacionId]="a.id"
+                  [etiqueta]="a.equipo.etiqueta"
+                  (hecho)="cargarInforme()"
+                />
+              </section>
+            }
+          }
+          <nx-visor-documento [url]="documento()?.url ?? null" [titulo]="documento()?.titulo ?? null" (cerrar)="documento.set(null)" />
         </div>
       </div>
     } @else {
@@ -458,7 +505,27 @@ export class AsignacionDetalle implements OnInit {
   readonly noEncontrada = signal(false);
   readonly transfiriendo = signal(false);
   readonly corrigiendo = signal(false);
+  /** El informe técnico de la devolución por avería (null si no aplica o no se pudo ver) */
+  readonly informe = signal<VistaInforme | null>(null);
+  readonly editandoInforme = signal(false);
+  readonly documento = signal<{ url: string; titulo: string } | null>(null);
   private readonly router = inject(Router);
+
+  async cargarInforme(): Promise<void> {
+    try {
+      this.informe.set(await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`));
+    } catch {
+      this.informe.set(null);
+    }
+  }
+
+  verInforme(etiqueta: string | null): void {
+    // La marca de tiempo evita ver el PDF anterior si se acaba de reemplazar
+    this.documento.set({
+      url: `/api/inventario/asignaciones/${this.id()}/informe-tecnico/pdf?v=${Date.now()}`,
+      titulo: 'Informe técnico' + (etiqueta ? ' ' + etiqueta : ''),
+    });
+  }
 
   /** Con un acta firmada ya no se corrige (se transfiere) */
   tieneActaFirmada(a: DetalleAsignacion): boolean {
@@ -477,9 +544,11 @@ export class AsignacionDetalle implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      this.asignacion.set(
-        await this.http.get<DetalleAsignacion>(`/api/inventario/asignaciones/${this.id()}`),
-      );
+      const asignacion = await this.http.get<DetalleAsignacion>(`/api/inventario/asignaciones/${this.id()}`);
+      this.asignacion.set(asignacion);
+      if (asignacion.fechaDevolucion && asignacion.motivoDevolucion === 'AVERIA') {
+        void this.cargarInforme();
+      }
     } catch (error) {
       ErrorApi.desde(error).estado === 404 ? this.noEncontrada.set(true) : avisos.error(error);
     }
