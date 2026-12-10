@@ -449,6 +449,55 @@
       }
     </section>
 
+    <!-- Devueltos por avería sin informe técnico: su acta de devolución no se firma hasta que TI lo haga -->
+    <section id="sin-informe" [class.hidden]="seccionVista() !== 'sin-informe'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Devoluciones por avería sin informe técnico',
+            descripcion: 'El usuario no puede firmar su acta de devolución hasta que TI redacte o suba el informe técnico. Los que esperan hace más tiempo van primero.',
+            total: d.totalDevolucionesSinInforme,
+          }
+        "
+      />
+      @if (d.devolucionesSinInforme.length > 0) {
+        <div class="border-b px-4 py-2.5">
+          <input
+            hlmInput
+            type="search"
+            class="w-full sm:max-w-xs"
+            placeholder="Buscar por etiqueta o persona"
+            aria-label="Buscar devoluciones sin informe técnico"
+            [value]="buscarSinInforme()"
+            (input)="buscarSinInforme.set($any($event.target).value)"
+          />
+        </div>
+        <ul class="divide-y">
+          @for (a of sinInformeFiltradas(); track a.asignacionId) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0">
+                <span class="font-mono font-medium">{{ a.etiqueta }}</span>
+                <span class="text-xs text-muted-foreground">
+                  {{ a.persona ? ' · ' + a.persona : '' }} · devuelto el {{ a.devuelto | date: 'dd/MM/yyyy' }}{{ a.recibidoPor ? ' · recibió ' + a.recibidoPor : '' }}
+                </span>
+              </span>
+              <a [routerLink]="['/inventario/asignaciones', a.asignacionId]" [queryParams]="{ informe: 'agregar' }" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                Hacer informe <ng-icon name="lucideChevronRight" size="14" />
+              </a>
+            </li>
+          } @empty {
+            <li class="px-4 py-6 text-center text-sm text-muted-foreground">Ninguna coincide con la búsqueda.</li>
+          }
+        </ul>
+        @if (d.totalDevolucionesSinInforme > d.devolucionesSinInforme.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.devolucionesSinInforme.length }} de {{ d.totalDevolucionesSinInforme }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
     <!-- Personas duplicadas: la misma persona con dos DNI (la lista de Microsoft trajo uno errado) -->
     <section id="personas" [class.hidden]="seccionVista() !== 'personas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container

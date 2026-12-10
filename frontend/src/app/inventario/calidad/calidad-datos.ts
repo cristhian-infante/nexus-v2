@@ -127,6 +127,15 @@ interface ResumenCalidad {
   totalIngresosSinEquipo: number;
   /** Cuántos marcó TI como que no llevan equipo (operarios…) */
   totalNoRequierenEquipo: number;
+  /** Devueltos por avería sin informe técnico: su acta no se firma hasta que TI lo haga (los más antiguos primero; hasta 30) */
+  devolucionesSinInforme: {
+    asignacionId: number;
+    etiqueta: string;
+    persona: string | null;
+    devuelto: string;
+    recibidoPor: string | null;
+  }[];
+  totalDevolucionesSinInforme: number;
 }
 
 /** Alguien marcado como que no lleva equipo */
@@ -246,6 +255,7 @@ export class CalidadDatos implements OnInit {
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
       { id: 'sin-persona', titulo: 'Asignados sin persona', total: datos.totalAsignadosSinPersona },
+      { id: 'sin-informe', titulo: 'Averías sin informe', total: datos.totalDevolucionesSinInforme },
       { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
       { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
     ];
@@ -803,6 +813,17 @@ export class CalidadDatos implements OnInit {
       avisos.error(error);
     }
   }
+
+  /** Búsqueda (en pantalla) de las devoluciones por avería sin informe técnico, por etiqueta o persona */
+  readonly buscarSinInforme = signal('');
+  readonly sinInformeFiltradas = computed(() => {
+    const texto = this.buscarSinInforme().trim().toLocaleLowerCase('es');
+    const lista = this.datos()?.devolucionesSinInforme ?? [];
+
+    return texto
+      ? lista.filter((a) => `${a.etiqueta} ${a.persona ?? ''}`.toLocaleLowerCase('es').includes(texto))
+      : lista;
+  });
 
   /** La sección que se eligió en las tarjetas (null: aún no se eligió) */
   readonly seccionElegida = signal<string | null>(null);

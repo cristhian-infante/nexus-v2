@@ -139,6 +139,14 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Avería con el informe técnico para después: el acta de devolución espera hasta que TI lo agregue (el usuario ve "Informe técnico en preparación" y le llega el aviso cuando está listo). Al registrar la devolución, el aviso trae "Hacer informe"; los pendientes salen en Calidad de datos › Averías sin informe y en el historial del equipo, y a los 2 días llega un recordatorio a quien recibió el equipo.',
+        icono: 'lucideBellRing',
+        permiso: 'inventario.asignaciones.devolver',
+        enlace: '/inventario/calidad-datos',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Asignar y Devolver desde Equipos en una ventana: en la lista (menú "⋯" de la fila) o en la ficha del equipo, el formulario se abre encima, sin ir a Asignaciones. Al terminar la lista se actualiza y conserva tus filtros, búsqueda y página.',
         icono: 'lucideUndo2',
         permiso: 'inventario.asignaciones.asignar',

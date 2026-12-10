@@ -338,8 +338,18 @@
                   @if (a.motivoDevolucion) {
                     <p class="mt-1 text-sm text-muted-foreground">"{{ a.motivoDevolucion }}"</p>
                   }
-                  @if (a.actas.length || a.informeOrigen) {
+                  @if (a.actas.length || a.informeOrigen || informePendiente(a)) {
                     <div class="mt-2 flex flex-wrap gap-2">
+                      @if (informePendiente(a)) {
+                        <span class="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                          <ng-icon name="lucideFileText" size="13" />
+                          <span class="font-medium">Informe técnico pendiente</span>
+                          @if (sesion.puede('inventario.asignaciones.devolver')) {
+                            <a class="ml-1 font-medium underline-offset-2 hover:underline" [routerLink]="['/inventario/asignaciones', a.id]" [queryParams]="{ informe: 'agregar' }"
+                              title="Redactar o subir el informe técnico de esta devolución">Agregar</a>
+                          }
+                        </span>
+                      }
                       @if (a.informeOrigen) {
                         <span class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
                           <ng-icon name="lucideFileText" size="13" class="text-muted-foreground" />

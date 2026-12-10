@@ -83,6 +83,14 @@ public class CalidadDatos {
     }
 
     /**
+     * Un equipo devuelto por avería sin informe técnico: su acta de devolución no se firma hasta que TI lo haga.
+     *
+     * @param recibidoPor quien registró la devolución
+     */
+    public record DevolucionSinInforme(long asignacionId, String etiqueta, String persona, LocalDateTime devuelto, String recibidoPor) {
+    }
+
+    /**
      * Alguien que dejó la empresa y aún tiene equipos: su persona está inactiva (la sincronización con Microsoft
      * desactivó su cuenta, o TI la desactivó) y tiene asignaciones vigentes. Hay que recuperarlos.
      */
@@ -109,7 +117,8 @@ public class CalidadDatos {
                           List<PersonaDuplicada> personasDuplicadas, long totalPersonasDuplicadas,
                           List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona,
                           List<CesadoConEquipos> cesadosConEquipos, long totalCesadosConEquipos,
-                          List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo) {
+                          List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo,
+                          List<DevolucionSinInforme> devolucionesSinInforme, long totalDevolucionesSinInforme) {
     }
 
     /** Alguien que TI marcó como que no lleva equipo (un operario): ya no sale en "Ingresos sin equipo" */
@@ -123,7 +132,28 @@ public class CalidadDatos {
                 bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
                 asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
                 cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
-                contar("p.id", NO_REQUIEREN_EQUIPO));
+                contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME));
+    }
+
+    /** Devueltos por avería que aún no tienen informe técnico */
+    public static final String DEVOLUCIONES_SIN_INFORME = """
+            FROM asignaciones a
+            JOIN equipos e ON e.id = a.equipo_id
+            LEFT JOIN personas p ON p.id = a.persona_id
+            LEFT JOIN users u ON u.id = a.recibido_por
+            LEFT JOIN personas pu ON pu.id = u.persona_id
+           WHERE a.deleted_at IS NULL AND a.fecha_devolucion IS NOT NULL AND a.motivo_devolucion = 'AVERIA'
+             AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+            """;
+
+    /** Los que esperan hace más tiempo primero */
+    public List<DevolucionSinInforme> devolucionesSinInforme() {
+        return bd.query("""
+                SELECT a.id, e.etiqueta, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, a.fecha_devolucion,
+                       COALESCE(NULLIF(TRIM(CONCAT(pu.nombres, ' ', pu.apellidos)), ''), u.name) AS recibido_por
+                """ + DEVOLUCIONES_SIN_INFORME + " ORDER BY a.fecha_devolucion, a.id LIMIT " + LISTADOS,
+                (r, n) -> new DevolucionSinInforme(r.getLong("id"), r.getString("etiqueta"), r.getString("persona"),
+                        r.getTimestamp("fecha_devolucion").toLocalDateTime(), r.getString("recibido_por")));
     }
 
     /** Modelos sin foto que tienen al menos un equipo en el inventario */

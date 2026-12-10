@@ -420,6 +420,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Dibuja tu firma y pulsa "Aprobar y firmar".',
           'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
           'Si es la devolución de un equipo con avería y tiene informe técnico, primero pulsa "Ver informe" y luego "Validar y firmar informe" (o "Rechazar informe" con el motivo); recién después se firma el acta: son dos firmas.',
+          'Si dice "Informe técnico en preparación", TI aún no lo hace: te llega un aviso cuando esté listo y recién entonces podrás firmar el acta.',
         ],
       },
       {
@@ -450,7 +451,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
           'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
           'Si el equipo tenía línea, deja marcado "Devolver también la línea" o desmárcalo si la persona se queda con su número.',
-          'Si es por Avería, en Informe técnico elige Redactar (el formato OSFC-TI-FT-01: problema y diagnóstico, uso de la PC, último día de uso) o Subir PDF; o Después.',
+          'Si es por Avería, en Informe técnico elige Redactar (el formato OSFC-TI-FT-01: problema y diagnóstico, uso de la PC, último día de uso) o Subir PDF; o Después. Con Después, el usuario no firma el acta hasta que lo agregues: el aviso trae el botón "Hacer informe".',
           'Pulsa "Registrar devolución": se crea el acta de devolución y el equipo queda disponible (o inoperativo por avería).',
         ],
       },
@@ -458,7 +459,9 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Agregar o ver el informe técnico de una avería',
         permiso: 'inventario.asignaciones.devolver',
         pasos: [
-          'Abre la asignación devuelta por avería: abajo está la sección Informe técnico.',
+          'Los que faltan están en Calidad de datos › Averías sin informe y en la ficha del equipo (Historial: "Informe técnico pendiente"). Pulsa "Hacer informe" o "Agregar" y se abre directo.',
+          'Si pasan 2 días sin informe, a quien registró la devolución le llega un recordatorio (y otro cada 2 días mientras falte).',
+          'O abre la asignación devuelta por avería: abajo está la sección Informe técnico.',
           'Pulsa "Agregar informe técnico" (o Reemplazar) y redáctalo o sube su PDF.',
           'El usuario lo valida y firma desde su acta de devolución antes de firmarla. Si lo rechaza, te llega el aviso: corrígelo con Reemplazar y se le envía de nuevo.',
           'Pulsa "Ver PDF" para verlo, descargarlo o imprimirlo: sale con tu firma registrada y la del usuario cuando lo valida.',

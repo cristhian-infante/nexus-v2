@@ -268,8 +268,14 @@ public class Actas {
     @Transactional
     public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaTerminos, String ip, String agente) {
         var acta = paraFirmar(actaId);
-        // Devolución por avería con informe técnico redactado: primero lo valida y lo firma (son dos firmas)
+        // Devolución por avería: espera el informe técnico de TI y, si es redactado, que el usuario lo valide y firme (dos firmas)
         if (DEVOLUCION.equals(acta.tipo())) {
+            if (Boolean.TRUE.equals(bd.queryForObject("""
+                    SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+                      FROM asignaciones a WHERE a.id = ?
+                    """, Boolean.class, acta.asignacionId()))) {
+                throw new ErrorDeValidacion("informe", pe.osf.nexus.inventario.asignaciones.InformesTecnicos.FALTA_INFORME);
+            }
             String validacion = Filas.primeraONula(bd.query("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ? AND validacion <> 'VALIDADO'",
                     (r, n) -> r.getString(1), acta.asignacionId()));
             if (validacion != null) {

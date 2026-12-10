@@ -524,10 +524,24 @@ export class AsignacionDetalle implements OnInit {
   readonly editandoInforme = signal(false);
   readonly documento = signal<{ url: string; titulo: string } | null>(null);
   private readonly router = inject(Router);
+  /** ?informe=agregar (desde el aviso de la devolución, el equipo o Calidad de datos): abre el informe para hacerlo */
+  readonly abrirInforme = input<string | undefined>(undefined, { alias: 'informe' });
+  private informeAbierto = false;
 
   async cargarInforme(): Promise<void> {
     try {
-      this.informe.set(await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`));
+      const vista = await this.http.get<VistaInforme>(`/api/inventario/asignaciones/${this.id()}/informe-tecnico`);
+      this.informe.set(vista);
+      if (
+        this.abrirInforme() === 'agregar' &&
+        !this.informeAbierto &&
+        vista.puedeAgregar &&
+        !vista.informe &&
+        this.sesion.puede('inventario.asignaciones.devolver')
+      ) {
+        this.informeAbierto = true;
+        this.editandoInforme.set(true);
+      }
     } catch {
       this.informe.set(null);
     }

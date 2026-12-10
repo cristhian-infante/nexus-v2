@@ -50,6 +50,7 @@ public class InformesTecnicos {
     public static final String PENDIENTE = "PENDIENTE";
     public static final String VALIDADO = "VALIDADO";
     public static final String RECHAZADO = "RECHAZADO";
+    private static final String AVERIA = "AVERIA";
     private static final String CLASE_AVISO = "App\\Notifications\\ActaNotificacion";
     private static final long MAXIMO_BYTES_PDF = 10L * 1024 * 1024;
 
@@ -86,9 +87,15 @@ public class InformesTecnicos {
                                  String validacion, String motivoRechazo, LocalDateTime rechazadoEn, LocalDateTime validadoEn) {
     }
 
-    /** El informe visto desde el acta de devolución: lo que hay y si quien mira lo valida (es el usuario) */
-    public record DelActa(InformeTecnico informe, boolean esUsuario) {
+    /**
+     * El informe visto desde el acta de devolución: lo que hay, si quien mira lo valida (es el usuario) y si falta (se
+     * devolvió por avería y TI aún no lo hace: hasta entonces el acta no se firma).
+     */
+    public record DelActa(InformeTecnico informe, boolean esUsuario, boolean falta) {
     }
+
+    /** Mensaje para quien intenta firmar el acta de una avería cuyo informe TI aún no hace */
+    public static final String FALTA_INFORME = "TI aún está preparando el informe técnico de este equipo: podrás firmar el acta cuando te lo envíe.";
 
     /**
      * Para el formulario: el encabezado que llevará, el informe que ya tiene y si se le puede agregar (la asignación se
@@ -198,9 +205,11 @@ public class InformesTecnicos {
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);
         }
+        boolean faltaba = falta(asignacionId);
         guardar(asignacionId, preparado);
-        if (preparado.datos() != null) {
-            avisarAlUsuario(asignacionId);
+        // El redactado lo valida el usuario; el PDF subido no, pero si su acta lo esperaba, ya puede firmarla
+        if (preparado.datos() != null || faltaba) {
+            avisarAlUsuario(asignacionId, preparado.datos() != null);
         }
     }
 
@@ -246,10 +255,19 @@ public class InformesTecnicos {
     public DelActa delActa(long actaId) {
         Map<String, Object> acta = actaDeDevolucion(actaId);
         if (acta == null) {
-            return new DelActa(null, false);
+            return new DelActa(null, false, false);
         }
+        InformeTecnico informe = informe(((Number) acta.get("asignacion_id")).longValue());
 
-        return new DelActa(informe(((Number) acta.get("asignacion_id")).longValue()), esElUsuario(acta));
+        return new DelActa(informe, esElUsuario(acta), informe == null && AVERIA.equals(acta.get("motivo_devolucion")));
+    }
+
+    /** Se devolvió por avería y aún no tiene informe técnico: el acta de devolución espera a que TI lo haga */
+    public boolean falta(long asignacionId) {
+        return Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+                  FROM asignaciones a WHERE a.id = ?
+                """, Boolean.class, asignacionId));
     }
 
     /** El usuario lo leyó y lo firma: queda validado y ya puede firmar su acta de devolución */
@@ -301,23 +319,32 @@ public class InformesTecnicos {
         }
     }
 
-    /** TI agregó o corrigió el informe redactado: el usuario lo revisa y firma desde su acta de devolución */
-    private void avisarAlUsuario(long asignacionId) {
+    /**
+     * TI agregó o corrigió el informe: el redactado, el usuario lo revisa y firma desde su acta de devolución; el PDF
+     * subido no se valida, solo se le avisa que su acta (si sigue por firmar) ya se puede firmar.
+     */
+    private void avisarAlUsuario(long asignacionId, boolean redactado) {
         Map<String, Object> f = Filas.primeraONula(bd.queryForList("""
-                SELECT ac.id AS acta_id, a.persona_id, e.etiqueta
+                SELECT ac.id AS acta_id, a.persona_id, e.etiqueta, ac.estado_aprobacion
                   FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
                   JOIN actas ac ON ac.asignacion_id = a.id AND ac.tipo_documento = 'DEVOLUCION' AND ac.deleted_at IS NULL
                  WHERE a.id = ? AND a.persona_id IS NOT NULL
                  ORDER BY ac.id DESC LIMIT 1
                 """, asignacionId));
-        if (f == null) {
+        if (f == null || !redactado && !PENDIENTE.equals(f.get("estado_aprobacion"))) {
             return;
         }
         List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class,
                 ((Number) f.get("persona_id")).longValue());
-        avisar(((Number) f.get("acta_id")).longValue(), "pendiente", "Informe técnico por firmar", "file-text",
-                "TI te envió el informe técnico del equipo " + f.get("etiqueta") + ". Revísalo y fírmalo (o recházalo) desde tu acta de devolución.",
-                null, usuarios);
+        long actaId = ((Number) f.get("acta_id")).longValue();
+        if (redactado) {
+            avisar(actaId, "pendiente", "Informe técnico por firmar", "file-text",
+                    "TI te envió el informe técnico del equipo " + f.get("etiqueta") + ". Revísalo y fírmalo (o recházalo) desde tu acta de devolución.",
+                    null, usuarios);
+        } else {
+            avisar(actaId, "pendiente", "Acta de devolución lista para firmar", "file-text",
+                    "TI adjuntó el informe técnico del equipo " + f.get("etiqueta") + ". Ya puedes firmar tu acta de devolución.", null, usuarios);
+        }
     }
 
     private void avisar(long actaId, String tipo, String titulo, String icono, String mensaje, String detalle, List<Long> usuarios) {
@@ -361,7 +388,7 @@ public class InformesTecnicos {
 
     private Map<String, Object> actaDeDevolucion(long actaId) {
         return Filas.primeraONula(bd.queryForList("""
-                SELECT ac.asignacion_id, a.persona_id FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
+                SELECT ac.asignacion_id, a.persona_id, a.motivo_devolucion FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
                  WHERE ac.id = ? AND ac.deleted_at IS NULL AND ac.tipo_documento = 'DEVOLUCION'
                 """, actaId));
     }

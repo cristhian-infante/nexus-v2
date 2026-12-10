@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
@@ -179,6 +180,49 @@ class InformeTecnicoTest extends PruebaIntegracion {
                 .startsWith("firmas/informe-tecnico-" + asignacion + "_");
         mvc.perform(post(actas + "/informe-tecnico/validar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(jsonPath("$.errors.general[0]").value("Este informe técnico ya está validado."));
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void conElInformeParaDespuesElActaEsperaYSeLeRecuerdaATi(@Autowired RecordatoriosInformeTecnico recordatorios,
+                                                            @Autowired pe.osf.nexus.inventario.calidad.CalidadDatos calidad) throws Exception {
+        devolver(AVERIA).andExpect(status().isOk());
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Long.class, asignacion);
+        String usuario = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", persona);
+        String actas = "/api/inventario/actas/" + acta;
+
+        // Sin informe el acta no se firma: lo ve en preparación, y en Calidad de datos sale por hacer
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario))
+                .andExpect(jsonPath("$.falta").value(true))
+                .andExpect(jsonPath("$.informe").isEmpty());
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.informe[0]").value(InformesTecnicos.FALTA_INFORME));
+        assertThat(calidad.resumen().devolucionesSinInforme()).extracting(d -> d.asignacionId()).containsExactly(asignacion);
+
+        // Recién devuelto no se recuerda; a los 2 días, a quien recibió la devolución, y no otra vez el mismo día
+        var ahora = java.time.LocalDateTime.now();
+        assertThat(recordatorios.recordar(ahora)).isZero();
+        assertThat(recordatorios.recordar(ahora.plusDays(2).plusMinutes(1))).isEqualTo(1);
+        assertThat(recordatorios.recordar(ahora.plusDays(2).plusHours(3))).isZero();
+        assertThat(bd.queryForObject("""
+                SELECT data::json->>'url' FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba1@osf.pe' AND data::json->>'titulo' = 'Informe técnico pendiente'
+                """, String.class)).endsWith("/inventario/asignaciones/" + asignacion + "?informe=agregar");
+        assertThat(recordatorios.recordar(ahora.plusDays(4).plusMinutes(2))).isEqualTo(1);
+
+        // TI sube el PDF: no se valida, al usuario le avisa que ya puede firmar, y deja de recordarse
+        mvc.perform(multipart(API + "/" + asignacion + "/informe-tecnico")
+                        .file(new MockMultipartFile("informePdf", "informe.pdf", "application/pdf", PDF)).header("Authorization", ti))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("""
+                SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba2@osf.pe' AND data::json->>'titulo' = 'Acta de devolución lista para firmar'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(recordatorios.recordar(ahora.plusDays(10))).isZero();
+        assertThat(calidad.resumen().totalDevolucionesSinInforme()).isZero();
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isOk());
     }

@@ -236,12 +236,14 @@ export class ActaDetalle {
   );
 
   // ── Informe técnico de la devolución por avería: el usuario lo valida y firma antes que el acta
-  readonly informeTecnico = signal<{ informe: InformeGuardado | null; esUsuario: boolean } | null>(null);
+  /** falta: se devolvió por avería y TI aún no hace el informe (el acta lo espera) */
+  readonly informeTecnico = signal<{ informe: InformeGuardado | null; esUsuario: boolean; falta: boolean } | null>(null);
   protected readonly validacionesInforme = VALIDACIONES_INFORME;
-  /** No firma el acta mientras el informe espera su validación o lo rechazó */
+  /** No firma el acta mientras falta el informe, espera su validación o lo rechazó */
   readonly informeBloquea = computed(() => {
-    const validacion = this.informeTecnico()?.informe?.validacion;
-    return this.puedeFirmar() && (validacion === 'PENDIENTE' || validacion === 'RECHAZADO');
+    const vista = this.informeTecnico();
+    const validacion = vista?.informe?.validacion;
+    return this.puedeFirmar() && (!!vista?.falta || validacion === 'PENDIENTE' || validacion === 'RECHAZADO');
   });
 
   verInformeTecnico(): void {

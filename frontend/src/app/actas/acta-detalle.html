@@ -30,7 +30,7 @@
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 max-md:hidden dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('rechazar')">
             <ng-icon name="lucideX" />Rechazar
           </button>
-          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" [disabled]="informeBloquea()" [title]="informeBloquea() ? 'Primero valida y firma el informe técnico' : ''" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
+          <button hlmBtn class="bg-emerald-600 text-white hover:bg-emerald-700 max-md:hidden" [disabled]="informeBloquea()" [title]="informeTecnico()?.falta ? 'TI aún está preparando el informe técnico' : informeBloquea() ? 'Primero valida y firma el informe técnico' : ''" (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar y firmar</button>
         }
         @if (puedeRevisarPapel()) {
           <button hlmBtn variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('no-aceptar')">
@@ -73,6 +73,22 @@
         }
       </div>
     </div>
+
+    <!-- Devolución por avería sin informe técnico todavía: el acta espera a que TI lo haga -->
+    @if (informeTecnico()?.falta) {
+      <section class="rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-xs dark:border-amber-800 dark:bg-amber-950/40">
+        <h2 class="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200">
+          <ng-icon name="lucideFileText" />Informe técnico en preparación
+        </h2>
+        <p class="mt-1 text-sm text-amber-800 dark:text-amber-300">
+          @if (informeTecnico()!.esUsuario) {
+            El equipo se devolvió por avería y TI está preparando su informe técnico. Te avisaremos cuando esté listo: recién entonces podrás firmar esta acta.
+          } @else {
+            Se devolvió por avería y aún no tiene informe técnico: el usuario no podrá firmar el acta hasta que TI lo agregue desde la asignación.
+          }
+        </p>
+      </section>
+    }
 
     <!-- Devolución por avería: el informe técnico, que el usuario valida y firma antes que el acta (dos firmas) -->
     @if (informeTecnico()?.informe; as it) {

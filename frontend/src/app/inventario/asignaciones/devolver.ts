@@ -409,7 +409,16 @@ export class Devolver implements OnInit {
         `/api/inventario/asignaciones/${this.id()}/devolver`,
         envio,
       );
-      avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
+      if (this.motivo === 'AVERIA' && this.modoInforme() === 'NINGUNO') {
+        // El acta espera el informe técnico: se ofrece hacerlo ya, sin buscar la asignación
+        avisos.exitoConAccion(
+          `Devolución registrada. El acta ${resultado.codigoActa} se podrá firmar cuando agregues el informe técnico.`,
+          'Hacer informe',
+          () => this.router.navigate(['/inventario/asignaciones', this.id()], { queryParams: { informe: 'agregar' } }),
+        );
+      } else {
+        avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
+      }
       if (this.enModal()) {
         this.hecho.emit();
       } else if (this.volverA) {
