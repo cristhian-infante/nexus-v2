@@ -343,7 +343,10 @@ public class Usuarios {
         bd.update("""
                 UPDATE personas SET tipo_documento = :tipo, numero_documento = :documento, nombres = :nombres, apellidos = :apellidos,
                        correo = :correo, empresa_id = :empresa, sede_id = :sede, cargo_id = :cargo, departamento = :departamento,
-                       ciudad = :ciudad, pais = :pais, actualizado_por = :actor, updated_at = date_trunc('second', now())
+                       ciudad = :ciudad, pais = :pais, actualizado_por = :actor, updated_at = date_trunc('second', now()),
+                       -- La sede cambiada a mano se queda (RR.HH. no la pisa); sin sede, vuelve a mandar RR.HH.
+                       sede_fijada = CASE WHEN CAST(:sede AS bigint) IS NULL THEN false
+                                          WHEN sede_id IS DISTINCT FROM CAST(:sede AS bigint) THEN true ELSE sede_fijada END
                  WHERE id = :id
                 """, p);
 

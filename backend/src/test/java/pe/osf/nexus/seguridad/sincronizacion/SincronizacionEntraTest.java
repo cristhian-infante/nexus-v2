@@ -484,4 +484,27 @@ class SincronizacionEntraTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.forzable").value(true))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Se desactivarían 6 de 6")));
     }
+
+    @Test
+    void laSedeQueTiEligeAManoNoLaPisaRrhhAlVolverALaFicha() throws Exception {
+        String ti = usuarioCon("organizacion.personas.ver", "organizacion.personas.editar");
+        long callao = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('PLANTA CALLAO') RETURNING id", Long.class);
+        long ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento) VALUES ('ANA', 'RUIZ', '74279341', 'DNI') RETURNING id",
+                Long.class);
+        when(rrhh.obtenerActivo("74279341")).thenReturn(Optional.of(trabajador("74279341", "ANA", "RUIZ", "PAZ", "ASISTENTE")));
+        String editar = "{\"nombres\":\"ANA\",\"apellidos\":\"RUIZ\",\"tipoDocumento\":\"DNI\",\"numeroDocumento\":\"74279341\",\"sedeId\":%s}";
+
+        // RR.HH. la tiene en SEDE SUR; TI la cambia a PLANTA CALLAO y al volver a la ficha se queda
+        mvc.perform(get("/api/organizacion/personas/" + ana + "/ficha").header("Authorization", ti)).andExpect(jsonPath("$.sede").value("SEDE SUR"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/organizacion/personas/" + ana)
+                        .header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(editar.formatted(callao)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/organizacion/personas/" + ana + "/ficha").header("Authorization", ti)).andExpect(jsonPath("$.sede").value("PLANTA CALLAO"));
+
+        // Sin sede, vuelve a mandar RR.HH.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/organizacion/personas/" + ana)
+                        .header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(editar.formatted("null")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/organizacion/personas/" + ana + "/ficha").header("Authorization", ti)).andExpect(jsonPath("$.sede").value("SEDE SUR"));
+    }
 }

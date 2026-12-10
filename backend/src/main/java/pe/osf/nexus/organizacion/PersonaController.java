@@ -326,10 +326,14 @@ public class PersonaController {
         bd.update("""
 
                 UPDATE personas SET tipo_documento = ?, numero_documento = ?, nombres = ?, apellidos = ?, correo = ?, empresa_id = ?, sede_id = ?,
-                       cargo_id = ?, departamento = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                       cargo_id = ?, departamento = ?, actualizado_por = ?, updated_at = date_trunc('second', now()),
+                       -- La sede cambiada a mano se queda (RR.HH. no la pisa); sin sede, vuelve a mandar RR.HH.
+                       sede_fijada = CASE WHEN CAST(? AS bigint) IS NULL THEN false WHEN sede_id IS DISTINCT FROM CAST(? AS bigint) THEN true
+                                          ELSE sede_fijada END
                  WHERE id = ?
                 """, limpio(datos.tipoDocumento()), limpio(datos.numeroDocumento()), limpio(datos.nombres()), limpio(datos.apellidos()),
-                limpio(datos.correo()), datos.empresaId(), datos.sedeId(), datos.cargoId(), limpio(datos.departamento()), UsuarioActual.id(), id);
+                limpio(datos.correo()), datos.empresaId(), datos.sedeId(), datos.cargoId(), limpio(datos.departamento()), UsuarioActual.id(),
+                datos.sedeId(), datos.sedeId(), id);
 
         return Map.of("mensaje", "Datos de la persona guardados.");
     }

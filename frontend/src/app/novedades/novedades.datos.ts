@@ -586,6 +586,16 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'organizacion.personas.ver',
       },
     ],
+    corregido: [
+      {
+        desde: '3.0.10',
+        texto:
+          'Al cambiar la sede de un usuario o de una persona decía "actualizado" pero volvía la de antes: RR.HH. la reemplazaba al abrir la ficha. Ahora la sede que eliges se queda; si la dejas en "Sin sede", vuelve a tomar la de RR.HH.',
+        icono: 'lucideMapPin',
+        permiso: 'seguridad.usuarios.editar',
+        enlace: '/seguridad/usuarios',
+      },
+    ],
   },
   {
     version: '2.9',

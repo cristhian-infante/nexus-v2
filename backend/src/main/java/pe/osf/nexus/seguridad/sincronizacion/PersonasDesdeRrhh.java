@@ -88,7 +88,8 @@ public class PersonasDesdeRrhh {
 
     /**
      * Actualiza la persona ya vinculada con lo que hoy dice RR.HH. (nombres, tipo de documento, cargo,
-     * sede y área): RR.HH. manda sobre lo que vino de Microsoft. Un dato vacío en RR.HH. no borra el que hay.
+     * sede y área): RR.HH. manda sobre lo que vino de Microsoft. Un dato vacío en RR.HH. no borra el que hay, y la
+     * sede que TI eligió a mano (sede_fijada) no se toca.
      *
      * @return true si cambió algún dato
      * @throws RrhhNoDisponible si RR.HH. falla
@@ -117,14 +118,15 @@ public class PersonasDesdeRrhh {
         return bd.update("""
                 UPDATE personas
                    SET nombres = COALESCE(?, nombres), apellidos = COALESCE(?, apellidos), tipo_documento = COALESCE(?, tipo_documento),
-                       cargo_id = COALESCE(?, cargo_id), sede_id = COALESCE(?, sede_id), departamento = COALESCE(?, departamento),
+                       cargo_id = COALESCE(?, cargo_id), sede_id = CASE WHEN sede_fijada THEN sede_id ELSE COALESCE(?, sede_id) END,
+                       departamento = COALESCE(?, departamento),
                        supervisor_documento = ?, supervisor_nombre = ?, gerente_documento = ?, gerente_nombre = ?,
                        empresa_id = COALESCE(?, empresa_id), fecha_ingreso = COALESCE(?, fecha_ingreso), direccion = COALESCE(?, direccion),
                        estado = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                    AND (nombres IS DISTINCT FROM COALESCE(?, nombres) OR apellidos IS DISTINCT FROM COALESCE(?, apellidos)
                         OR tipo_documento IS DISTINCT FROM COALESCE(?, tipo_documento) OR cargo_id IS DISTINCT FROM COALESCE(?, cargo_id)
-                        OR sede_id IS DISTINCT FROM COALESCE(?, sede_id) OR departamento IS DISTINCT FROM COALESCE(?, departamento)
+                        OR sede_id IS DISTINCT FROM CASE WHEN sede_fijada THEN sede_id ELSE COALESCE(?, sede_id) END OR departamento IS DISTINCT FROM COALESCE(?, departamento)
                         OR supervisor_documento IS DISTINCT FROM ? OR supervisor_nombre IS DISTINCT FROM ?
                         OR gerente_documento IS DISTINCT FROM ? OR gerente_nombre IS DISTINCT FROM ?
                         OR empresa_id IS DISTINCT FROM COALESCE(?, empresa_id) OR fecha_ingreso IS DISTINCT FROM COALESCE(?, fecha_ingreso)

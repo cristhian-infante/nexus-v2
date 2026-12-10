@@ -121,6 +121,7 @@ import { NOMBRES_TIPO_DOCUMENTO, TIPOS_DOCUMENTO } from '../../inventario/catalo
                   @if (errores()['sedeId']) {
                     <p class="text-sm text-destructive">{{ errores()['sedeId'] }}</p>
                   }
+                  <p class="text-xs text-muted-foreground">La que elijas se queda aunque RR.HH. diga otra; "Sin sede" vuelve a tomar la de RR.HH.</p>
                 </div>
                 <div class="space-y-1.5">
                   <label hlmLabel for="cargo">Cargo</label>
