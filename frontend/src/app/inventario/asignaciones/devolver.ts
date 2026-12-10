@@ -15,37 +15,92 @@ import { numeroLegible } from '../lineas/lineas.modelo';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 
 /** Accesorios que se pueden marcar al devolver (v1 no los pedía y quedaban vacíos) */
-const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Docking', 'Cable de red', 'Audífonos'];
+const ACCESORIOS = [
+  'Cargador',
+  'Mouse',
+  'Teclado',
+  'Mochila',
+  'Maletín',
+  'Docking',
+  'Cable de red',
+  'Audífonos',
+];
 
 /** Registrar la devolución (formulario de v1): crea el acta de devolución y libera el equipo. */
 @Component({
   selector: 'nx-devolver',
-  imports: [SelectorBuscable, KeyValuePipe, FormsModule, RouterLink, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports, FotosConCategoria],
+  imports: [
+    SelectorBuscable,
+    KeyValuePipe,
+    FormsModule,
+    RouterLink,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+    HlmTextareaImports,
+    FotosConCategoria,
+  ],
   template: `
     <div class="flex flex-col gap-4">
       @if (enModal()) {
         <p class="text-sm text-muted-foreground">
-          {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
+          {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo
+          si es por avería.
         </p>
       } @else {
-      <div>
-        <a [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()" class="cursor-pointer inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>{{ volverA ? volverATexto : 'Asignación' }}</span></a>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight">Registrar devolución</h1>
-        <p class="text-sm text-muted-foreground">
-          {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.
-        </p>
-      </div>
+        <div>
+          <a
+            [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]"
+            (click)="irAVolver()"
+            class="cursor-pointer inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden"
+            ><svg
+              class="size-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
+            <span>{{ volverA ? volverATexto : 'Asignación' }}</span></a
+          >
+          <h1 class="mt-1 text-2xl font-bold tracking-tight">Registrar devolución</h1>
+          <p class="text-sm text-muted-foreground">
+            {{ resumen() }}. Se crea el acta de devolución; el equipo queda disponible, o
+            inoperativo si es por avería.
+          </p>
+        </div>
       }
 
-      <form class="space-y-4" [class]="enModal() ? '' : 'rounded-xl border bg-card p-5 shadow-xs'" (ngSubmit)="guardar()">
+      <form
+        class="space-y-4"
+        [class]="enModal() ? '' : 'rounded-xl border bg-card p-5 shadow-xs'"
+        (ngSubmit)="guardar()"
+      >
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label hlmLabel for="fecha">Fecha de devolución</label>
-            <input hlmInput id="fecha" name="fecha" type="datetime-local" class="w-full" [(ngModel)]="fecha" />
+            <input
+              hlmInput
+              id="fecha"
+              name="fecha"
+              type="datetime-local"
+              class="w-full"
+              [(ngModel)]="fecha"
+            />
           </div>
           <div class="space-y-1.5">
             <label hlmLabel for="motivo">Motivo</label>
-            <select id="motivo" name="motivo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="motivo">
+            <select
+              id="motivo"
+              name="motivo"
+              class="h-9 w-full rounded-md border bg-background px-2 text-sm"
+              [(ngModel)]="motivo"
+            >
               @for (m of motivos | keyvalue; track m.key) {
                 <option [value]="m.key">{{ m.value }}</option>
               }
@@ -54,30 +109,57 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           @if (motivo === 'AVERIA') {
             <div class="space-y-1.5">
               <label hlmLabel for="causa">Causa de la avería</label>
-              <select id="causa" name="causa" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="causa">
+              <select
+                id="causa"
+                name="causa"
+                class="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                [(ngModel)]="causa"
+              >
                 <option value="">Elegir...</option>
                 <option value="FALLA_EQUIPO">Falla del equipo</option>
                 <option value="ERROR_USUARIO">Error del usuario</option>
               </select>
-              @if (error('causaAveria')) { <p class="text-sm text-destructive">{{ error('causaAveria') }}</p> }
+              @if (error('causaAveria')) {
+                <p class="text-sm text-destructive">{{ error('causaAveria') }}</p>
+              }
             </div>
             @if (causa === 'ERROR_USUARIO') {
               <div class="space-y-1.5">
                 <label hlmLabel for="costo">Costo de reparación</label>
                 <div class="flex gap-2">
-                  <select name="moneda" class="h-9 rounded-md border bg-background px-2 text-sm" [(ngModel)]="moneda">
+                  <select
+                    name="moneda"
+                    class="h-9 rounded-md border bg-background px-2 text-sm"
+                    [(ngModel)]="moneda"
+                  >
                     <option value="PEN">S/</option>
                     <option value="USD">US$</option>
                   </select>
-                  <input hlmInput id="costo" name="costo" type="number" min="0" step="0.01" class="w-full" [(ngModel)]="costo" />
+                  <input
+                    hlmInput
+                    id="costo"
+                    name="costo"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="w-full"
+                    [(ngModel)]="costo"
+                  />
                 </div>
-                @if (error('costoReparacion')) { <p class="text-sm text-destructive">{{ error('costoReparacion') }}</p> }
+                @if (error('costoReparacion')) {
+                  <p class="text-sm text-destructive">{{ error('costoReparacion') }}</p>
+                }
               </div>
             }
           }
           <div class="space-y-1.5">
             <label hlmLabel for="estadoFisico">Estado físico</label>
-            <select id="estadoFisico" name="estadoFisico" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [(ngModel)]="estadoFisico">
+            <select
+              id="estadoFisico"
+              name="estadoFisico"
+              class="h-9 w-full rounded-md border bg-background px-2 text-sm"
+              [(ngModel)]="estadoFisico"
+            >
               @for (e of estadosFisicos | keyvalue; track e.key) {
                 <option [value]="e.key">{{ e.value }}</option>
               }
@@ -89,21 +171,41 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
           <span hlmLabel>Accesorios devueltos</span>
           <div class="flex flex-wrap gap-2">
             @for (a of accesoriosPosibles; track a) {
-              <label class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted">
-                <input type="checkbox" class="accent-primary" [checked]="accesorios().includes(a)" (change)="alternar(a)" /> {{ a }}
+              <label
+                class="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  class="accent-primary"
+                  [checked]="accesorios().includes(a)"
+                  (change)="alternar(a)"
+                />
+                {{ a }}
               </label>
             }
           </div>
         </div>
 
         @if (lineas().length) {
-          <label class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
-            <input type="checkbox" class="mt-0.5 accent-primary" name="devolverLineas" [checked]="devolverLineas()" (change)="devolverLineas.set($any($event.target).checked)" />
+          <label
+            class="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"
+          >
+            <input
+              type="checkbox"
+              class="mt-0.5 accent-primary"
+              name="devolverLineas"
+              [checked]="devolverLineas()"
+              (change)="devolverLineas.set($any($event.target).checked)"
+            />
             <span>
               Devolver también {{ lineas().length === 1 ? 'la línea' : 'las líneas' }}
               <strong class="tabular-nums">{{ numeros() }}</strong>
               <span class="block text-xs text-muted-foreground">
-                {{ devolverLineas() ? 'Queda disponible, con el chip en el equipo.' : 'La persona se queda con su número (por ejemplo, cambia de celular): la línea sale del equipo y sigue a su nombre.' }}
+                {{
+                  devolverLineas()
+                    ? 'Queda disponible, con el chip en el equipo.'
+                    : 'La persona se queda con su número (por ejemplo, cambia de celular): la línea sale del equipo y sigue a su nombre.'
+                }}
               </span>
             </span>
           </label>
@@ -111,7 +213,15 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
 
         <div class="space-y-1.5">
           <label hlmLabel for="notas">Notas (salen en el acta)</label>
-          <textarea hlmTextarea id="notas" name="notas" rows="3" maxlength="1000" class="w-full" [(ngModel)]="notas"></textarea>
+          <textarea
+            hlmTextarea
+            id="notas"
+            name="notas"
+            rows="3"
+            maxlength="1000"
+            class="w-full"
+            [(ngModel)]="notas"
+          ></textarea>
         </div>
 
         <div class="space-y-1.5">
@@ -124,11 +234,28 @@ const ACCESORIOS = ['Cargador', 'Mouse', 'Teclado', 'Mochila', 'Maletín', 'Dock
         }
         <div class="flex justify-end gap-2">
           @if (enModal()) {
-            <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cancelado.emit()">Cancelar</button>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              [disabled]="guardando()"
+              (click)="cancelado.emit()"
+            >
+              Cancelar
+            </button>
           } @else {
-            <a hlmBtn variant="outline" class="cursor-pointer" [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]" (click)="irAVolver()">Cancelar</a>
+            <a
+              hlmBtn
+              variant="outline"
+              class="cursor-pointer"
+              [routerLink]="volverA ? null : ['/inventario/asignaciones', id()]"
+              (click)="irAVolver()"
+              >Cancelar</a
+            >
           }
-          <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Registrar devolución' }}</button>
+          <button hlmBtn type="submit" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Registrar devolución' }}
+          </button>
         </div>
       </form>
     </div>
@@ -149,8 +276,11 @@ export class Devolver implements OnInit {
    * Si se llegó desde Equipos (la lista o la ficha del equipo), al terminar o cancelar se vuelve ahí, no a
    * Asignaciones: se queda donde estaba trabajando.
    */
-  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos') ? navegacion.desde : null;
-  protected readonly volverATexto = this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
+  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos')
+    ? navegacion.desde
+    : null;
+  protected readonly volverATexto =
+    this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
 
   irAVolver(): void {
     if (this.volverA) {
@@ -194,11 +324,15 @@ export class Devolver implements OnInit {
   }
 
   numeros(): string {
-    return this.lineas().map((l) => numeroLegible(l.numero)).join(', ');
+    return this.lineas()
+      .map((l) => numeroLegible(l.numero))
+      .join(', ');
   }
 
   alternar(accesorio: string): void {
-    this.accesorios.update((lista) => (lista.includes(accesorio) ? lista.filter((a) => a !== accesorio) : [...lista, accesorio]));
+    this.accesorios.update((lista) =>
+      lista.includes(accesorio) ? lista.filter((a) => a !== accesorio) : [...lista, accesorio],
+    );
   }
 
   error(campo: string): string | undefined {
@@ -215,7 +349,8 @@ export class Devolver implements OnInit {
         fechaDevolucion: this.fecha ? `${this.fecha}:00` : null,
         motivoDevolucion: this.motivo,
         causaAveria: this.motivo === 'AVERIA' ? this.causa || null : null,
-        costoReparacion: this.motivo === 'AVERIA' && this.causa === 'ERROR_USUARIO' ? this.costo : null,
+        costoReparacion:
+          this.motivo === 'AVERIA' && this.causa === 'ERROR_USUARIO' ? this.costo : null,
         monedaReparacion: this.moneda,
         estadoFisico: this.estadoFisico,
         accesorios: this.accesorios(),
@@ -226,7 +361,10 @@ export class Devolver implements OnInit {
     agregarFotos(envio, this.fotos());
 
     try {
-      const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(`/api/inventario/asignaciones/${this.id()}/devolver`, envio);
+      const resultado = await this.http.post<{ actaId: number; codigoActa: string }>(
+        `/api/inventario/asignaciones/${this.id()}/devolver`,
+        envio,
+      );
       avisos.exito(`Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`);
       if (this.enModal()) {
         this.hecho.emit();

@@ -22,12 +22,17 @@ class Lista {
 
 describe('conservarEnUrl', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'inventario/lista', component: Lista }])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'inventario/lista', component: Lista }])],
+    });
   });
 
   it('el enlace abre la tabla con su búsqueda, página y filtros', async () => {
     const harness = await RouterTestingHarness.create();
-    const lista = await harness.navigateByUrl('/inventario/lista?busqueda=lenovo&pagina=3&orden=-fecha&sedeId=1,4&estado=', Lista);
+    const lista = await harness.navigateByUrl(
+      '/inventario/lista?busqueda=lenovo&pagina=3&orden=-fecha&sedeId=1,4&estado=',
+      Lista,
+    );
 
     expect(lista.listado.busqueda()).toBe('lenovo');
     expect(lista.listado.orden()).toBe('-fecha');

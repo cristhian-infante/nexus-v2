@@ -11,12 +11,20 @@ import { Devolver } from './devolver';
   imports: [Devolver, HlmDialogImports],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="abierta.set(false)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+      >
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Registrar devolución{{ etiqueta() ? ' de ' + etiqueta() : '' }}</h3>
         </hlm-dialog-header>
         @defer {
-          <nx-devolver [enModal]="true" [id]="'' + asignacionId()" (hecho)="alDevolver()" (cancelado)="abierta.set(false)" />
+          <nx-devolver
+            [enModal]="true"
+            [id]="'' + asignacionId()"
+            (hecho)="alDevolver()"
+            (cancelado)="abierta.set(false)"
+          />
         } @placeholder {
           <p class="py-10 text-center text-sm text-muted-foreground">Cargando...</p>
         }

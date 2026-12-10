@@ -18,11 +18,16 @@ export interface FiltroEnUrl {
  *
  * @param filtros nombre del parámetro → la señal del filtro (el nombre es el que usa la API, si se puede)
  */
-export function conservarEnUrl(listado: ListadoServidor<unknown>, filtros: Record<string, FiltroEnUrl> = {}): void {
+export function conservarEnUrl(
+  listado: ListadoServidor<unknown>,
+  filtros: Record<string, FiltroEnUrl> = {},
+): void {
   const router = inject(Router);
   const ruta = inject(ActivatedRoute);
   const parametros = ruta.snapshot.queryParamMap;
-  const camino = '/' + ruta.snapshot.pathFromRoot.flatMap((r) => r.url.map((segmento) => segmento.path)).join('/');
+  const camino =
+    '/' +
+    ruta.snapshot.pathFromRoot.flatMap((r) => r.url.map((segmento) => segmento.path)).join('/');
   const iniciales = new Map<string, string>();
 
   // Lo que trae el enlace
@@ -32,7 +37,14 @@ export function conservarEnUrl(listado: ListadoServidor<unknown>, filtros: Recor
     const valor = parametros.get(nombre);
     if (valor !== null) {
       const poner = filtro.set as (valor: string | string[]) => void;
-      poner(Array.isArray(filtro()) ? valor.split(',').map((v) => v.trim()).filter((v) => v) : valor);
+      poner(
+        Array.isArray(filtro())
+          ? valor
+              .split(',')
+              .map((v) => v.trim())
+              .filter((v) => v)
+          : valor,
+      );
     }
   }
   const busqueda = parametros.get('busqueda');
@@ -72,9 +84,16 @@ export function conservarEnUrl(listado: ListadoServidor<unknown>, filtros: Recor
     }
     const consulta = deseados();
     const actuales = router.parseUrl(router.url).queryParams;
-    const cambia = Object.entries(consulta).some(([nombre, valor]) => (valor ?? undefined) !== actuales[nombre]);
+    const cambia = Object.entries(consulta).some(
+      ([nombre, valor]) => (valor ?? undefined) !== actuales[nombre],
+    );
     if (cambia) {
-      void router.navigate([], { relativeTo: ruta, queryParams: consulta, queryParamsHandling: 'merge', replaceUrl: true });
+      void router.navigate([], {
+        relativeTo: ruta,
+        queryParams: consulta,
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
     }
   };
 

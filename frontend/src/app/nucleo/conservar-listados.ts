@@ -1,5 +1,9 @@
 import { ComponentRef } from '@angular/core';
-import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, DetachedRouteHandle } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  BaseRouteReuseStrategy,
+  DetachedRouteHandle,
+} from '@angular/router';
 
 /**
  * Lo último que se sabe de la navegación en curso (lo actualiza app.config con los eventos del
@@ -85,7 +89,9 @@ export class ConservarListados extends BaseRouteReuseStrategy {
 
   /** La URL de la ruta ("/inventario/equipos?vista=x"): cada vista con parámetros se guarda aparte. */
   private static clave(ruta: ActivatedRouteSnapshot): string {
-    const camino = ruta.pathFromRoot.flatMap((r) => r.url.map((segmento) => segmento.path)).join('/');
+    const camino = ruta.pathFromRoot
+      .flatMap((r) => r.url.map((segmento) => segmento.path))
+      .join('/');
     const parametros = new URLSearchParams(
       Object.entries(ruta.queryParams)
         .filter(([clave]) => !PARAMETROS_DE_LISTADO.has(clave))

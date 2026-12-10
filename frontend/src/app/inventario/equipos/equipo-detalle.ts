@@ -93,8 +93,10 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
   imports: [
     AsignarEnModal,
     DevolverEnModal,
-    EnlaceRemotoPipe, VisorDocumento,
-    RouterLink, Ver,
+    EnlaceRemotoPipe,
+    VisorDocumento,
+    RouterLink,
+    Ver,
     DatePipe,
     FormsModule,
     NgIcon,

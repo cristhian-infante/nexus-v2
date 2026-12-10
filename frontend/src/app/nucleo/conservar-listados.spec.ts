@@ -60,7 +60,10 @@ describe('ConservarListados', () => {
 
   it('la búsqueda y la página en la URL no hacen otra pantalla: "Volver" sin parámetros la encuentra', () => {
     const conFiltros = ruta('inventario/equipos');
-    (conFiltros as unknown as { queryParams: Record<string, string> }).queryParams = { busqueda: 'hp', pagina: '3' };
+    (conFiltros as unknown as { queryParams: Record<string, string> }).queryParams = {
+      busqueda: 'hp',
+      pagina: '3',
+    };
     const guardado = handle();
     estrategia.store(conFiltros, guardado);
     navegacion.desde = '/inventario/equipos/OSFLAP0001';

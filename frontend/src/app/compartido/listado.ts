@@ -3,7 +3,11 @@ import { Pagina } from '../nucleo/api.service';
 
 /** Pantalla de celular: ahí el listado crece al bajar en vez de cambiar de página (como una app) */
 export function enCelular(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 767px)').matches
+  );
 }
 
 /**
@@ -31,7 +35,9 @@ export class ListadoServidor<T> {
   /** La página que pide la URL (?pagina=3): la primera carga va a ella en vez de a la 1 */
   private paginaPendiente: number | null = null;
 
-  constructor(private readonly traer: (busqueda: string, pagina: number, orden: string) => Promise<Pagina<T>>) {}
+  constructor(
+    private readonly traer: (busqueda: string, pagina: number, orden: string) => Promise<Pagina<T>>,
+  ) {}
 
   /** La primera carga abre esta página (la que traía el enlace) aunque la pantalla pida la 1 */
   restaurarPagina(pagina: number): void {

@@ -142,15 +142,29 @@ const API = '/api/inventario/equipos';
 })
 export class Equipos implements OnInit {
   /** "Reservado: Para el ingreso de Ana Ruiz · por Cristhian Infante el 25/11/2026" */
-  textoMotivo(estado: string, m: { motivo: string | null; por: string | null; desde: string | null }): string {
+  textoMotivo(
+    estado: string,
+    m: { motivo: string | null; por: string | null; desde: string | null },
+  ): string {
     const nombre = (this.estados as Record<string, { nombre: string }>)[estado]?.nombre ?? estado;
-    const cuando = m.desde ? new Date(m.desde).toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
-    const quien = [m.por ? 'por ' + m.por : null, cuando ? 'el ' + cuando : null].filter(Boolean).join(' ');
+    const cuando = m.desde
+      ? new Date(m.desde).toLocaleDateString('es-PE', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })
+      : null;
+    const quien = [m.por ? 'por ' + m.por : null, cuando ? 'el ' + cuando : null]
+      .filter(Boolean)
+      .join(' ');
     return `${nombre}: ${m.motivo?.trim() || 'sin motivo registrado'}${quien ? ' · ' + quien : ''}`;
   }
 
   /** En una pantalla táctil no hay "pasar el mouse": al tocar el ícono se muestra el motivo */
-  avisarMotivo(estado: string, m: { motivo: string | null; por: string | null; desde: string | null }): void {
+  avisarMotivo(
+    estado: string,
+    m: { motivo: string | null; por: string | null; desde: string | null },
+  ): void {
     avisos.info(this.textoMotivo(estado, m));
   }
 

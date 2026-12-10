@@ -1,6 +1,15 @@
 import { EscanerQr } from '../../compartido/escaner-qr';
 import { DatePipe, KeyValuePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
@@ -85,7 +94,8 @@ interface Resultado {
     DatePipe,
     PasosFormulario,
     FormsModule,
-    RouterLink, Ver,
+    RouterLink,
+    Ver,
     HlmButtonImports,
     HlmDialogImports,
     HlmInputImports,
@@ -133,8 +143,11 @@ export class Asignar implements OnInit, OnDestroy {
    * Si se llegó desde Equipos (la lista o la ficha del equipo), al terminar o cancelar se vuelve ahí, no a
    * Asignaciones: se queda donde estaba trabajando.
    */
-  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos') ? navegacion.desde : null;
-  protected readonly volverATexto = this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
+  protected readonly volverA = navegacion.desde.startsWith('/inventario/equipos')
+    ? navegacion.desde
+    : null;
+  protected readonly volverATexto =
+    this.volverA?.split(/[?#]/)[0] === '/inventario/equipos' ? 'Equipos' : 'Equipo';
 
   irAVolver(): void {
     if (this.volverA) {
@@ -201,8 +214,15 @@ export class Asignar implements OnInit, OnDestroy {
   /** Nombre y usuario del PC y el checklist de configuración: solo en los equipos de cómputo */
   readonly esComputo = computed(() => (this.elegido()?.categoria ?? 'COMPUTO') === 'COMPUTO');
   /** Los ítems de la hoja que admite el tipo del equipo (cómputo 17, móvil 7, los demás ninguno) */
-  readonly items = computed(() => clavesDe(this.elegido()?.checklistSugerido).map((clave) => ({ clave, nombre: ETIQUETAS_CHECKLIST[clave] })));
-  readonly todosMarcados = computed(() => this.items().every((item) => this.checklist()[item.clave]));
+  readonly items = computed(() =>
+    clavesDe(this.elegido()?.checklistSugerido).map((clave) => ({
+      clave,
+      nombre: ETIQUETAS_CHECKLIST[clave],
+    })),
+  );
+  readonly todosMarcados = computed(() =>
+    this.items().every((item) => this.checklist()[item.clave]),
+  );
 
   async ngOnInit(): Promise<void> {
     if (this.solicitud()) {

@@ -11,14 +11,24 @@ import { Asignar } from './asignar';
   imports: [Asignar, HlmDialogImports],
   template: `
     <hlm-dialog [state]="abierta() ? 'open' : 'closed'" (closed)="abierta.set(false)">
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[92vh] overflow-y-auto sm:max-w-5xl"
+      >
         <hlm-dialog-header>
           <h3 hlmDialogTitle>Asignar {{ etiqueta() }}</h3>
-          <p hlmDialogDescription>Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".</p>
+          <p hlmDialogDescription>
+            Al guardar se crea el acta de entrega, que la persona firma desde "Mis actas".
+          </p>
         </hlm-dialog-header>
         <!-- El formulario se carga al abrir (no pesa en la lista) -->
         @defer {
-          <nx-asignar [enModal]="true" [equipo]="etiqueta()" (asignado)="alAsignar()" (cancelado)="abierta.set(false)" />
+          <nx-asignar
+            [enModal]="true"
+            [equipo]="etiqueta()"
+            (asignado)="alAsignar()"
+            (cancelado)="abierta.set(false)"
+          />
         } @placeholder {
           <p class="py-10 text-center text-sm text-muted-foreground">Cargando...</p>
         }

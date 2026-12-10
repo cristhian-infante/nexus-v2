@@ -106,7 +106,8 @@ export function ahoraLocal(): string {
               />
             </div>
             <p class="text-xs text-muted-foreground">
-              Va en el acta de entrega de la nueva persona. Viene el que tenía: confírmalo o actualízalo.
+              Va en el acta de entrega de la nueva persona. Viene el que tenía: confírmalo o
+              actualízalo.
             </p>
             @if (errores()['precioReposicion']) {
               <p class="text-sm text-destructive">{{ errores()['precioReposicion'] }}</p>
