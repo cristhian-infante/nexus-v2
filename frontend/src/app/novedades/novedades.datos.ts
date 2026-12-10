@@ -205,6 +205,13 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
+          'Transferir un equipo pide el precio de reposición: viene el que tenía, para confirmarlo o actualizarlo, y va en el acta de entrega de la nueva persona.',
+        icono: 'lucideMoveRight',
+        permiso: 'inventario.asignaciones.asignar',
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Tu foto de Microsoft (la de Outlook y Teams) sale en el menú y en las fichas de las personas; si no tienes, tus iniciales.',
         icono: 'lucideUserRound',
         desde: '3.0.9',

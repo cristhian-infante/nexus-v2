@@ -1,4 +1,4 @@
-import { Component, inject, input, model, output, signal } from '@angular/core';
+import { Component, effect, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -82,6 +82,37 @@ export function ahoraLocal(): string {
             </div>
           </div>
           <div class="space-y-1.5">
+            <label hlmLabel for="transferirPrecio">Precio de reposición</label>
+            <div class="flex gap-2">
+              <select
+                name="monedaReposicion"
+                aria-label="Moneda"
+                class="h-9 rounded-md border bg-transparent px-2 text-sm"
+                [(ngModel)]="monedaReposicion"
+              >
+                <option value="PEN">S/</option>
+                <option value="USD">US$</option>
+              </select>
+              <input
+                hlmInput
+                id="transferirPrecio"
+                name="precioReposicion"
+                type="number"
+                min="0"
+                step="0.01"
+                class="w-full"
+                placeholder="Lo que costaría reponerlo"
+                [(ngModel)]="precioReposicion"
+              />
+            </div>
+            <p class="text-xs text-muted-foreground">
+              Va en el acta de entrega de la nueva persona. Viene el que tenía: confírmalo o actualízalo.
+            </p>
+            @if (errores()['precioReposicion']) {
+              <p class="text-sm text-destructive">{{ errores()['precioReposicion'] }}</p>
+            }
+          </div>
+          <div class="space-y-1.5">
             <label hlmLabel for="transferirNotas">Observaciones (opcional)</label>
             <textarea
               hlmInput
@@ -99,8 +130,8 @@ export function ahoraLocal(): string {
             </p>
           }
           <p class="text-xs text-muted-foreground">
-            Sus líneas se quedan con quien las tenía. El nombre del PC, los accesorios y el precio
-            de reposición pasan tal cual.
+            Sus líneas se quedan con quien las tenía. El nombre del PC y los accesorios pasan tal
+            cual.
           </p>
 
           <hlm-dialog-footer>
@@ -138,6 +169,27 @@ export class TransferirAsignacion {
   fecha = ahoraLocal();
   estadoFisico = 'BUENO';
   observaciones = '';
+  precioReposicion: number | null = null;
+  monedaReposicion = 'PEN';
+
+  constructor() {
+    // Al abrir, el precio de reposición que tenía la asignación: se confirma o se actualiza
+    effect(() => {
+      if (!this.abierta()) {
+        return;
+      }
+      const id = this.asignacionId();
+      this.precioReposicion = null;
+      this.monedaReposicion = 'PEN';
+      void this.http
+        .get<{ precioReposicion: number | null; monedaReposicion: string | null }>(`${API}/${id}`)
+        .then((detalle) => {
+          this.precioReposicion = detalle.precioReposicion;
+          this.monedaReposicion = detalle.monedaReposicion ?? 'PEN';
+        })
+        .catch(() => undefined);
+    });
+  }
 
   cerrar(): void {
     if (!this.guardando()) {
@@ -160,6 +212,8 @@ export class TransferirAsignacion {
           fecha: this.fecha ? `${this.fecha}:00` : null,
           estadoFisico: this.estadoFisico,
           observaciones: this.observaciones || null,
+          precioReposicion: this.precioReposicion,
+          monedaReposicion: this.monedaReposicion,
         },
       );
       avisos.exito(

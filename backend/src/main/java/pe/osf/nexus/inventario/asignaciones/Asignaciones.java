@@ -346,9 +346,11 @@ public class Asignaciones {
     /**
      * Pasar el equipo de una persona a otra en un paso.
      *
-     * @param estadoFisico cómo lo entrega quien lo tenía (va en el acta de devolución)
+     * @param estadoFisico     cómo lo entrega quien lo tenía (va en el acta de devolución)
+     * @param precioReposicion el de la entrega a la nueva persona (va en su acta); si no viene, pasa el que tenía
      */
-    public record DatosTransferencia(Long personaId, LocalDateTime fecha, String estadoFisico, String observaciones, Map<String, Boolean> checklist) {
+    public record DatosTransferencia(Long personaId, LocalDateTime fecha, String estadoFisico, String observaciones, Map<String, Boolean> checklist,
+                                     BigDecimal precioReposicion, String monedaReposicion) {
     }
 
     public record ResultadoTransferencia(long asignacionId, String actaDevolucion, String actaEntrega) {
@@ -385,8 +387,12 @@ public class Asignaciones {
         Resultado devolucion = devolver(asignacionId, new DatosDevolucionEquipo(fecha, "OTRO", null, null, null, datos.estadoFisico(), null,
                 nota.length() > 1000 ? nota.substring(0, 1000) : nota, false), List.of());
         String tipo = "VENTA".equals(actual[2]) ? "ASIGNACION_DIRECTA" : (String) actual[2];
+        // El precio de reposición se confirma o se actualiza al entregar (el equipo pudo depreciarse); sin dato, pasa el que tenía
+        boolean precioNuevo = datos.precioReposicion() != null;
+        BigDecimal precio = precioNuevo ? datos.precioReposicion() : (BigDecimal) actual[3];
+        String moneda = precioNuevo && vacioANulo(datos.monedaReposicion()) != null ? datos.monedaReposicion() : (String) actual[4];
         Resultado entrega = asignar(new DatosAsignacion((Long) actual[0], datos.personaId(), fecha, null, tipo, (String) actual[6], (String) actual[7],
-                (BigDecimal) actual[3], (String) actual[4], vacioANulo(datos.observaciones()), datos.checklist(), true, null, "USADO",
+                precio, moneda, vacioANulo(datos.observaciones()), datos.checklist(), true, null, "USADO",
                 (String) actual[5], null), List.of());
 
         return new ResultadoTransferencia(entrega.asignacionId(), devolucion.codigoActa(), entrega.codigoActa());

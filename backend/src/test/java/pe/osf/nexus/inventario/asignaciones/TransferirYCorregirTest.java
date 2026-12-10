@@ -68,6 +68,35 @@ class TransferirYCorregirTest extends PruebaIntegracion {
     }
 
     @Test
+    void alTransferirSeConfirmaOActualizaElPrecioDeReposicion() throws Exception {
+        long deAna = asignarAAna();
+        bd.update("UPDATE asignaciones SET precio_reposicion = 1200, moneda_reposicion = 'USD' WHERE id = ?", deAna);
+
+        // Con precio: la entrega a Luis lleva el nuevo
+        mvc.perform(post(API + "/" + deAna + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + ",\"precioReposicion\":950.50,\"monedaReposicion\":\"PEN\"}"))
+                .andExpect(status().isOk());
+        long deLuis = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Long.class, laptop);
+        assertThat(bd.queryForObject("SELECT CONCAT(precio_reposicion, ' ', moneda_reposicion) FROM asignaciones WHERE id = ?", String.class, deLuis))
+                .isEqualTo("950.50 PEN");
+
+        // Sin precio: pasa el que tenía
+        mvc.perform(post(API + "/" + deLuis + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + ana + "}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("""
+                SELECT CONCAT(precio_reposicion, ' ', moneda_reposicion) FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL
+                """, String.class, laptop)).isEqualTo("950.50 PEN");
+
+        // Un precio fuera de rango no se acepta
+        long otraVez = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ? AND fecha_devolucion IS NULL", Long.class, laptop);
+        mvc.perform(post(API + "/" + otraVez + "/transferir").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personaId\":" + luis + ",\"precioReposicion\":-5}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.precioReposicion").exists());
+    }
+
+    @Test
     void laPersonaSubeSuActaImpresaYFirmadaAManoYQuedaAprobada() throws Exception {
         asignarAAna();
         long acta = bd.queryForObject("SELECT id FROM actas WHERE tipo_documento = 'ENTREGA'", Long.class);
