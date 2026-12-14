@@ -789,6 +789,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         enlace: '/inventario/modelos',
         pasos: [
           'Entra a Registro maestro › Modelos, pulsa ⋯ › Editar en el modelo y escribe su Precio de reposición con su moneda. Pulsa Guardar.',
+          'Para varios a la vez: en Calidad de datos › Modelos sin precio pulsa "Usar sugerido" (el promedio de sus últimas compras) o "Escribir precio"; o llena las columnas precio_reposicion y moneda_reposicion de la hoja modelos en la plantilla de carga.',
           'Desde ahí se propone al asignar cualquiera de sus equipos. Las asignaciones y actas ya hechas guardan su propio precio: cambiar el del modelo no las toca.',
           'Al año te llega un aviso y el modelo sale en Calidad de datos › Precios por revisar: pulsa "Actualizar precio" o, si no cambió, "Sigue vigente".',
         ],

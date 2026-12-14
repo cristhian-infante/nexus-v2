@@ -319,6 +319,32 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void elPrecioDeReposicionDeLosModelosSeCargaPorExcelYQuedaRevisadoHoy() throws Exception {
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long marca = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        long modelo = bd.queryForObject("INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre) VALUES (?, ?, 'ThinkPad E15') RETURNING id",
+                Long.class, tipo, marca);
+        var hojas = new LinkedHashMap<String, List<List<Object>>>();
+        hojas.put("modelos", List.of(List.of("id", "nombre", "precio_reposicion", "moneda_reposicion"), List.of(modelo, "ThinkPad E15", "3500", "usd")));
+
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.totalProblemas").value(0))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'precio_reposicion')].despues").value("3500"))
+                .andExpect(jsonPath("$.cambios[?(@.columna == 'moneda_reposicion')].despues").value("USD"));
+        enviar(API, libro(hojas)).andExpect(jsonPath("$.guardado").value(true));
+        assertThat(bd.queryForObject("""
+                SELECT CONCAT(precio_reposicion, ' ', moneda_reposicion, ' ', precio_actualizado_en > now() - interval '1 minute') FROM modelos WHERE id = ?
+                """, String.class, modelo)).isEqualTo("3500.00 USD t");
+
+        // El mismo precio escrito distinto no es un cambio; uno fuera de rango se rechaza
+        hojas.put("modelos", List.of(List.of("id", "nombre", "precio_reposicion", "moneda_reposicion"), List.of(modelo, "ThinkPad E15", "3500.00", "USD")));
+        enviar(API + "/revisar", libro(hojas)).andExpect(jsonPath("$.totalCambios").value(0));
+        hojas.put("modelos", List.of(List.of("id", "nombre", "precio_reposicion"), List.of(modelo, "ThinkPad E15", "-10")));
+        enviar(API + "/revisar", libro(hojas))
+                .andExpect(jsonPath("$.problemas[0].mensaje").value("El precio de reposición debe estar entre 0 y 999999.99."));
+    }
+
+    @Test
     void laPantallaSigueElAvanceHastaLaUltimaFilaYAlTerminarSeOlvida() throws Exception {
         String seguimiento = "3f2b8c1e-7d4a-4e5f-9a6b-1c2d3e4f5a6b";
         var hojas = new LinkedHashMap<String, List<List<Object>>>();

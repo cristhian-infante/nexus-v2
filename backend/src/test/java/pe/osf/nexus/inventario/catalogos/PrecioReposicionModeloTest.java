@@ -143,4 +143,29 @@ class PrecioReposicionModeloTest extends PruebaIntegracion {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.precioReposicion[0]").value("Escribe el precio de reposición."));
     }
+
+    @Test
+    void sinPrecioSeSugiereElPromedioDeSusUltimasComprasEnLaMonedaDeLaMasReciente() throws Exception {
+        long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);
+        long otra = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id) VALUES ('OSFLAP0002', 'DISPONIBLE', ?, ?, ?) RETURNING id",
+                Long.class, tipo, marca, modelo);
+        long vieja = bd.queryForObject("INSERT INTO compras (numero_documento, fecha_compra, proveedor) VALUES ('F001-1', '2023-01-10', 'P') RETURNING id", Long.class);
+        long nueva = bd.queryForObject("INSERT INTO compras (numero_documento, fecha_compra, proveedor) VALUES ('F001-2', '2026-06-10', 'P') RETURNING id", Long.class);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_dolares) VALUES (?, ?, ?, 900)", vieja, laptop, empresa);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles) VALUES (?, ?, ?, 4000)", nueva, laptop, empresa);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles) VALUES (?, ?, ?, 4501)", nueva, otra, empresa);
+
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalModelosSinPrecio").value(1))
+                .andExpect(jsonPath("$.modelosSinPrecio[0].nombre").value("ThinkPad E15"))
+                .andExpect(jsonPath("$.modelosSinPrecio[0].equipos").value(2))
+                .andExpect(jsonPath("$.modelosSinPrecio[0].sugerido").value(4250.5))
+                .andExpect(jsonPath("$.modelosSinPrecio[0].monedaSugerida").value("PEN"))
+                .andExpect(jsonPath("$.modelosSinPrecio[0].compras").value(2));
+
+        // Con el precio puesto ya no sale
+        ponerPrecio("4250.50", "PEN");
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.totalModelosSinPrecio").value(0));
+    }
 }

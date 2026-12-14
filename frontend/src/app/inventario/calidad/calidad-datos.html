@@ -525,7 +525,7 @@
               @if (puedeSubirFotos()) {
                 <span class="flex shrink-0 gap-2">
                   <button hlmBtn size="sm" variant="outline" [disabled]="corrigiendo()" (click)="confirmarPrecio(m)">Sigue vigente</button>
-                  <button hlmBtn size="sm" [disabled]="corrigiendo()" (click)="abrirPrecio(m)">Actualizar precio</button>
+                  <button hlmBtn size="sm" [disabled]="corrigiendo()" (click)="abrirPrecio({ modeloId: m.modeloId, nombre: m.nombre, precio: m.precio, moneda: m.moneda })">Actualizar precio</button>
                 </span>
               }
             </li>
@@ -537,11 +537,65 @@
       } @else {
         <ng-container *ngTemplateOutlet="sinProblemas" />
       }
-      @if (d.totalModelosSinPrecio > 0) {
-        <p class="border-t px-4 py-2 text-xs text-muted-foreground">
-          {{ d.totalModelosSinPrecio }} {{ d.totalModelosSinPrecio === 1 ? 'modelo con equipos no tiene' : 'modelos con equipos no tienen' }} precio de reposición: al asignarlos no se propone ninguno. Ponlo en
-          <a routerLink="/inventario/modelos" class="font-medium text-primary hover:underline">Modelos</a>.
-        </p>
+    </section>
+
+    <!-- Modelos con equipos sin precio de reposición: se sugiere el promedio de sus últimas compras -->
+    <section id="sin-precio" [class.hidden]="seccionVista() !== 'sin-precio'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Modelos sin precio de reposición',
+            descripcion: 'Al asignar sus equipos no se propone ningún precio. Se sugiere el promedio de sus últimas compras (sin IGV): úsalo o escribe otro. Los de más equipos van primero.',
+            total: d.totalModelosSinPrecio,
+          }
+        "
+      />
+      @if (d.modelosSinPrecio.length > 0) {
+        @if (puedeEditarModelos() && conSugerido().length > 1) {
+          <div class="flex flex-col gap-2 border-b px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs text-muted-foreground">{{ conSugerido().length }} de estos modelos tienen precio sugerido.</p>
+            <button hlmBtn size="sm" variant="outline" [disabled]="usandoSugeridos() || corrigiendo()" (click)="usarTodosLosSugeridos()">
+              {{ usandoSugeridos() ? 'Guardando...' : 'Usar los ' + conSugerido().length + ' sugeridos' }}
+            </button>
+          </div>
+        }
+        <ul class="divide-y">
+          @for (m of d.modelosSinPrecio; track m.modeloId) {
+            <li class="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <span class="min-w-0">
+                <span class="font-medium">{{ m.fabricante ? m.fabricante + ' ' : '' }}{{ m.nombre }}</span>
+                <span class="text-xs text-muted-foreground">
+                  · {{ m.equipos }} {{ m.equipos === 1 ? 'equipo' : 'equipos' }}
+                  @if (m.sugerido !== null) {
+                    · sugerido {{ m.monedaSugerida === 'USD' ? 'US$' : 'S/' }} {{ m.sugerido | number: '1.2-2' }}
+                    ({{ m.compras === 1 ? 'su última compra' : 'promedio de ' + m.compras + ' compras' }})
+                  } @else {
+                    · sin compras con precio
+                  }
+                </span>
+              </span>
+              @if (puedeEditarModelos()) {
+                <span class="flex shrink-0 gap-2">
+                  @if (m.sugerido !== null) {
+                    <button hlmBtn size="sm" variant="outline" [disabled]="corrigiendo() || usandoSugeridos()" (click)="usarSugerido(m)">Usar sugerido</button>
+                  }
+                  <button hlmBtn size="sm" [variant]="m.sugerido !== null ? 'ghost' : 'default'" [disabled]="corrigiendo() || usandoSugeridos()" (click)="abrirPrecioSinPrecio(m)">
+                    Escribir precio
+                  </button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+        @if (d.totalModelosSinPrecio > d.modelosSinPrecio.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">
+            Se muestran {{ d.modelosSinPrecio.length }} de {{ d.totalModelosSinPrecio }}. Para el resto, usa la plantilla de carga (hoja modelos) o
+            <a routerLink="/inventario/modelos" class="font-medium text-primary hover:underline">Modelos</a>.
+          </p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
       }
     </section>
 

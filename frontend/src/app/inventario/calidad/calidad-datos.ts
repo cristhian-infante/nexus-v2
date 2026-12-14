@@ -140,8 +140,30 @@ interface ResumenCalidad {
   /** Modelos cuyo precio de reposición se puso o confirmó hace un año o más (los más antiguos primero; hasta 30) */
   preciosPorRevisar: PrecioPorRevisar[];
   totalPreciosPorRevisar: number;
-  /** Modelos activos con equipos que no tienen precio de reposición */
+  /** Modelos activos con equipos sin precio de reposición, con el sugerido de sus compras (los de más equipos primero; hasta 30) */
+  modelosSinPrecio: ModeloSinPrecio[];
   totalModelosSinPrecio: number;
+}
+
+/** Un modelo con equipos y sin precio de reposición */
+interface ModeloSinPrecio {
+  modeloId: number;
+  nombre: string;
+  fabricante: string | null;
+  tipo: string | null;
+  equipos: number;
+  /** Promedio de sus últimas compras (sin IGV), en la moneda de la más reciente; null si no hay compras con precio */
+  sugerido: number | null;
+  monedaSugerida: 'PEN' | 'USD' | null;
+  compras: number;
+}
+
+/** El modelo cuyo precio se escribe en el diálogo */
+interface PrecioAEditar {
+  modeloId: number;
+  nombre: string;
+  precio: number | null;
+  moneda: 'PEN' | 'USD';
 }
 
 /** Un modelo con el precio de reposición por revisar */
@@ -243,6 +265,8 @@ export class CalidadDatos implements OnInit {
   readonly puedeEditarActas = computed(() => this.sesion.puede('inventario.actas.regenerar'));
   /** Subir la foto de un modelo o revisar su precio desde aquí: quien puede editar modelos */
   readonly puedeSubirFotos = computed(() => this.sesion.puede('inventario.modelos.editar'));
+  /** Poner o revisar el precio de reposición de un modelo */
+  readonly puedeEditarModelos = this.puedeSubirFotos;
   readonly puedeVerAreas = computed(() => this.sesion.puede('soporte.solicitudes.configurar'));
   readonly puedeUnirPersonas = computed(() => this.sesion.puede('organizacion.personas.eliminar'));
   /** Ubicar equipos fijos (impresoras, PCs…) a partir de lo que dicen sus notas */
@@ -278,6 +302,7 @@ export class CalidadDatos implements OnInit {
         titulo: 'Averías sin informe',
         total: datos.totalDevolucionesSinInforme,
       },
+      { id: 'sin-precio', titulo: 'Modelos sin precio', total: datos.totalModelosSinPrecio },
       { id: 'precios', titulo: 'Precios por revisar', total: datos.totalPreciosPorRevisar },
       { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
       { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
@@ -384,16 +409,79 @@ export class CalidadDatos implements OnInit {
 
   // ── Precio de reposición de un modelo (al año se pide revisarlo)
 
-  /** El modelo cuyo precio se actualiza (null: cerrado) */
-  readonly actualizandoPrecio = signal<PrecioPorRevisar | null>(null);
+  /** El modelo cuyo precio se escribe (null: cerrado) */
+  readonly actualizandoPrecio = signal<PrecioAEditar | null>(null);
   readonly nuevoPrecio = signal<number | null>(null);
   readonly nuevaMoneda = signal<'PEN' | 'USD'>('PEN');
 
-  abrirPrecio(modelo: PrecioPorRevisar): void {
+  abrirPrecio(modelo: PrecioAEditar): void {
     this.errorCorreccion.set(null);
     this.nuevoPrecio.set(modelo.precio);
     this.nuevaMoneda.set(modelo.moneda);
     this.actualizandoPrecio.set(modelo);
+  }
+
+  /** Escribir el precio de un modelo sin precio: viene puesto el sugerido, si hay */
+  abrirPrecioSinPrecio(modelo: ModeloSinPrecio): void {
+    this.abrirPrecio({
+      modeloId: modelo.modeloId,
+      nombre: modelo.nombre,
+      precio: modelo.sugerido,
+      moneda: modelo.monedaSugerida ?? 'PEN',
+    });
+  }
+
+  /** Usa el precio sugerido de sus compras */
+  async usarSugerido(modelo: ModeloSinPrecio): Promise<void> {
+    if (modelo.sugerido === null) {
+      return;
+    }
+    await this.corregir(async () => {
+      await this.http.patch(`/api/inventario/modelos/${modelo.modeloId}/precio`, {
+        precioReposicion: modelo.sugerido,
+        monedaReposicion: modelo.monedaSugerida ?? 'PEN',
+      });
+      avisos.exito(`Precio de ${modelo.nombre} guardado.`);
+    });
+    const error = this.errorCorreccion();
+    if (error) {
+      avisos.error(error);
+    }
+  }
+
+  /** Los de la lista que tienen precio sugerido */
+  readonly conSugerido = computed(() => (this.datos()?.modelosSinPrecio ?? []).filter((m) => m.sugerido !== null));
+  readonly usandoSugeridos = signal(false);
+
+  /** Usa el sugerido en todos los de la lista que lo tienen (uno por uno: si uno falla, sigue con el resto) */
+  async usarTodosLosSugeridos(): Promise<void> {
+    const modelos = this.conSugerido();
+    this.usandoSugeridos.set(true);
+    let guardados = 0;
+    const fallidos: string[] = [];
+    for (const modelo of modelos) {
+      try {
+        await this.http.patch(`/api/inventario/modelos/${modelo.modeloId}/precio`, {
+          precioReposicion: modelo.sugerido,
+          monedaReposicion: modelo.monedaSugerida ?? 'PEN',
+        });
+        guardados++;
+      } catch {
+        fallidos.push(modelo.nombre);
+      }
+    }
+    try {
+      this.datos.set(await this.http.get<ResumenCalidad>('/api/inventario/calidad-datos'));
+    } catch (error) {
+      avisos.error(error);
+    }
+    this.usandoSugeridos.set(false);
+    if (guardados) {
+      avisos.exito(`${guardados} ${guardados === 1 ? 'precio guardado' : 'precios guardados'}.`);
+    }
+    if (fallidos.length) {
+      avisos.error(`No se pudo guardar: ${fallidos.join(', ')}.`);
+    }
   }
 
   async guardarPrecio(): Promise<void> {

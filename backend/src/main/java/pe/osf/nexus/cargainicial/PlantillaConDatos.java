@@ -62,7 +62,9 @@ public class PlantillaConDatos {
     }
 
     /** Columnas que la plantilla base aún no trae: se agregan al final de su hoja */
-    private static final Map<String, List<String>> COLUMNAS_NUEVAS = Map.of("empresas", List.of("pertenece_holding"));
+    private static final Map<String, List<String>> COLUMNAS_NUEVAS = Map.of(
+            "empresas", List.of("pertenece_holding"),
+            "modelos", List.of("precio_reposicion", "moneda_reposicion"));
 
     /**
      * Columnas de autoría (las que la plantilla no traiga se agregan al final) de cada hoja cuya tabla las guarda: quién y cuándo creó y
@@ -104,7 +106,7 @@ public class PlantillaConDatos {
         CONSULTAS.put("fabricantes", "SELECT id, nombre, " + si("estado") + "estado FROM fabricantes WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("fabricante_tipo_activo", "SELECT id, fabricante_id, tipo_activo_id FROM fabricante_tipo_activo WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("modelos", "SELECT id, tipo_activo_id, fabricante_id, nombre, cpu, ram_gb, tipo_disco_duro, disco_duro_gb, ssd_gb, gpu, motherboard, "
-                + si("estado") + "estado FROM modelos WHERE deleted_at IS NULL ORDER BY id");
+                + si("estado") + "estado, precio_reposicion, moneda_reposicion FROM modelos WHERE deleted_at IS NULL ORDER BY id");
         CONSULTAS.put("equipos", "SELECT id, etiqueta, estado, tipo_activo_id, fabricante_id, modelo_id, empresa_id, sede_id, numero_serie, color, ip, mac_wifi, "
                 + "mac_ethernet, nombre_pc, nombre_usuario_pc, dominio, " + si("os_licenciado") + "os_licenciado, vpn, ultimo_mantenimiento, notas_condicion, "
                 + "motivo_baja FROM equipos WHERE deleted_at IS NULL ORDER BY id");

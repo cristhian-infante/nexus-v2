@@ -130,7 +130,7 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
-          'Precio de reposición en el modelo: ponlo una vez en Modelos y se propone solo al asignar cualquiera de sus equipos (se puede cambiar para esa entrega). Cada asignación y su acta guardan su propio precio, así que actualizar el del modelo no cambia ningún acta. Pasado un año se pide revisarlo: llega un aviso y sale en Calidad de datos › Precios por revisar, donde lo actualizas o confirmas que sigue vigente.',
+          'Precio de reposición en el modelo: ponlo una vez en Modelos y se propone solo al asignar cualquiera de sus equipos (se puede cambiar para esa entrega). Cada asignación y su acta guardan su propio precio, así que actualizar el del modelo no cambia ningún acta. Pasado un año se pide revisarlo: llega un aviso y sale en Calidad de datos › Precios por revisar, donde lo actualizas o confirmas que sigue vigente. Para empezar, Calidad de datos › Modelos sin precio sugiere el promedio de sus últimas compras (úsalo con un clic, o todos a la vez), o cárgalos en la hoja modelos de la plantilla de carga. Al generar un acta desde Calidad de datos también se propone el del modelo antes que el de compra.',
         icono: 'lucideTags',
         permiso: 'inventario.asignaciones.asignar',
         enlace: '/inventario/modelos',

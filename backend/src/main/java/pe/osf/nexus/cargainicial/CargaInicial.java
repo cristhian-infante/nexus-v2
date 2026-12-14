@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -447,17 +448,20 @@ public class CargaInicial {
             cargar("modelos", f -> {
                 Long fabricante = referencia("fabricante_id", "fabricantes", true);
                 String nombre = obligatorio("nombre", 150);
+                BigDecimal precio = precioReposicion();
+                String moneda = precio == null ? null : lista("moneda_reposicion", MONEDAS, "PEN");
                 Long existente = fabricante == null || nombre == null ? null
                         : buscar("SELECT id FROM modelos WHERE fabricante_id = ? AND lower(nombre) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
                         fabricante, nombre);
 
                 return registrar(existenteOInsertar(existente, () -> insertar("""
                         INSERT INTO modelos (tipo_activo_id, fabricante_id, nombre, cpu, ram_gb, tipo_disco_duro, disco_duro_gb, ssd_gb, gpu, motherboard,
-                                             estado, creado_por, actualizado_por, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                                             estado, precio_reposicion, moneda_reposicion, precio_actualizado_en, creado_por, actualizado_por, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN CAST(? AS numeric) IS NULL THEN NULL ELSE date_trunc('second', now()) END,
+                                ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
                         """, referencia("tipo_activo_id", "tipo_activos", true), fabricante, nombre, texto("cpu", 255), entero("ram_gb"),
                         texto("tipo_disco_duro", 255), entero("disco_duro_gb"), entero("ssd_gb"), texto("gpu", 255), texto("motherboard", 255),
-                        siNo("estado", true), actor, actor)));
+                        siNo("estado", true), precio, moneda, precio, actor, actor)));
             });
 
             cargar("equipos", f -> registrar(insertar("""
@@ -1049,6 +1053,10 @@ public class CargaInicial {
                 return List.of();
             }
 
+            if (hoja.equals("modelos") && (cambiadas.containsKey("precio_reposicion") || cambiadas.containsKey("moneda_reposicion"))) {
+                // Otro precio de reposición: queda revisado hoy (al año se pide revisarlo)
+                cambiadas.put("precio_actualizado_en", LocalDateTime.now().withNano(0));
+            }
             if (!cambiadas.isEmpty()) {
                 var valores = new ArrayList<>(cambiadas.values());
                 valores.add(actor);
@@ -1114,6 +1122,11 @@ public class CargaInicial {
                     conValor(valores, "gpu", () -> texto("gpu", 255));
                     conValor(valores, "motherboard", () -> texto("motherboard", 255));
                     conValor(valores, "estado", () -> siNo("estado", true));
+                    conValor(valores, "precio_reposicion", () -> precioReposicion());
+                    // La moneda va con un precio: sola no se guarda
+                    if (fila.valor("precio_reposicion") != null) {
+                        conValor(valores, "moneda_reposicion", () -> lista("moneda_reposicion", MONEDAS, "PEN"));
+                    }
                 }
                 case "equipos" -> {
                     // El estado va aparte (con su historial)
@@ -1384,6 +1397,20 @@ public class CargaInicial {
                 problema(columna, "\"" + valor + "\" no es un número entero.");
                 return null;
             }
+        }
+
+        /** El precio de reposición de un modelo: un monto de 0 a 999999.99, con dos decimales (3500 = 3500.00) */
+        private BigDecimal precioReposicion() {
+            BigDecimal precio = decimal("precio_reposicion");
+            if (precio == null) {
+                return null;
+            }
+            if (precio.signum() < 0 || precio.compareTo(new BigDecimal("999999.99")) > 0) {
+                problema("precio_reposicion", "El precio de reposición debe estar entre 0 y 999999.99.");
+                return null;
+            }
+
+            return precio.setScale(2, java.math.RoundingMode.HALF_UP);
         }
 
         private BigDecimal decimal(String columna) {

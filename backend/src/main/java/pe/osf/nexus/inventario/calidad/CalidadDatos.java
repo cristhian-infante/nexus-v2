@@ -98,6 +98,17 @@ public class CalidadDatos {
      * @param revisadoEn cuándo se puso o confirmó (null si vino sin fecha)
      * @param equipos    cuántos equipos del inventario son de ese modelo
      */
+    /**
+     * Un modelo activo con equipos y sin precio de reposición: al asignar sus equipos no se propone ninguno.
+     *
+     * @param sugerido el promedio de sus últimas compras (hasta {@link #COMPRAS_PARA_SUGERIR}, sin IGV, en la moneda de la
+     *                 más reciente), o null si ninguno de sus equipos tiene compra con precio
+     * @param compras  cuántas compras se promediaron
+     */
+    public record ModeloSinPrecio(long modeloId, String nombre, String fabricante, String tipo, long equipos, BigDecimal sugerido,
+                                  String monedaSugerida, int compras) {
+    }
+
     public record PrecioPorRevisar(long modeloId, String nombre, String fabricante, String tipo, BigDecimal precio, String moneda,
                                    LocalDateTime revisadoEn, long equipos) {
     }
@@ -131,7 +142,8 @@ public class CalidadDatos {
                           List<CesadoConEquipos> cesadosConEquipos, long totalCesadosConEquipos,
                           List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo,
                           List<DevolucionSinInforme> devolucionesSinInforme, long totalDevolucionesSinInforme,
-                          List<PrecioPorRevisar> preciosPorRevisar, long totalPreciosPorRevisar, long totalModelosSinPrecio) {
+                          List<PrecioPorRevisar> preciosPorRevisar, long totalPreciosPorRevisar, List<ModeloSinPrecio> modelosSinPrecio,
+                          long totalModelosSinPrecio) {
     }
 
     /** Alguien que TI marcó como que no lleva equipo (un operario): ya no sale en "Ingresos sin equipo" */
@@ -146,7 +158,7 @@ public class CalidadDatos {
                 asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
                 cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
                 contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME),
-                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), contar("m.id", MODELOS_SIN_PRECIO));
+                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), modelosSinPrecio(), contar("m.id", MODELOS_SIN_PRECIO));
     }
 
     /** Modelos activos con precio de reposición puesto o confirmado hace un año o más */
@@ -164,6 +176,42 @@ public class CalidadDatos {
             JOIN equipos e ON e.modelo_id = m.id AND e.deleted_at IS NULL
            WHERE m.deleted_at IS NULL AND m.estado AND m.precio_reposicion IS NULL
             """;
+
+    /** Cuántas compras recientes de sus equipos se promedian para sugerir el precio de un modelo */
+    public static final int COMPRAS_PARA_SUGERIR = 5;
+
+    /** Los de más equipos primero, con el precio sugerido de sus últimas compras */
+    public List<ModeloSinPrecio> modelosSinPrecio() {
+        return bd.query("""
+                SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo,
+                       (SELECT COUNT(*) FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL) AS equipos,
+                       sugerido.precio, sugerido.moneda, COALESCE(sugerido.compras, 0) AS compras
+                  FROM modelos m
+                  LEFT JOIN fabricantes f ON f.id = m.fabricante_id
+                  LEFT JOIN tipo_activos t ON t.id = m.tipo_activo_id
+                  LEFT JOIN LATERAL (
+                        SELECT ROUND(AVG(x.precio), 2) AS precio, x.moneda, COUNT(*) AS compras
+                          FROM (SELECT COALESCE(ci.precio_compra_soles, ci.precio_compra_dolares) AS precio,
+                                       CASE WHEN ci.precio_compra_soles IS NOT NULL THEN 'PEN' ELSE 'USD' END AS moneda,
+                                       c.fecha_compra, c.id AS compra_id
+                                  FROM equipos e2
+                                  JOIN compra_items ci ON ci.equipo_id = e2.id
+                                  JOIN compras c ON c.id = ci.compra_id AND c.deleted_at IS NULL
+                                 WHERE e2.modelo_id = m.id AND e2.deleted_at IS NULL
+                                   AND (ci.precio_compra_soles IS NOT NULL OR ci.precio_compra_dolares IS NOT NULL)
+                                 ORDER BY c.fecha_compra DESC NULLS LAST, c.id DESC
+                                 LIMIT :compras) x
+                         GROUP BY x.moneda
+                         ORDER BY MAX(x.fecha_compra) DESC NULLS LAST, MAX(x.compra_id) DESC
+                         LIMIT 1) sugerido ON true
+                 WHERE m.deleted_at IS NULL AND m.estado AND m.precio_reposicion IS NULL
+                   AND EXISTS (SELECT 1 FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL)
+                 ORDER BY equipos DESC, m.nombre
+                 LIMIT :limite
+                """, new MapSqlParameterSource("compras", COMPRAS_PARA_SUGERIR).addValue("limite", LISTADOS),
+                (r, n) -> new ModeloSinPrecio(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"),
+                        r.getLong("equipos"), r.getBigDecimal("precio"), r.getString("moneda"), r.getInt("compras")));
+    }
 
     /** Los revisados hace más tiempo primero */
     public List<PrecioPorRevisar> preciosPorRevisar() {
