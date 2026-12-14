@@ -131,7 +131,8 @@ public class CargaInicial {
             Map.entry("asignaciones_lineas", new Clave("asignaciones_lineas", List.of("linea_id", "CAST(fecha_asignacion AS date)"),
                     List.of("linea_id", "fecha_asignacion"))));
 
-    private static final Pattern CLAVE_REPETIDA = Pattern.compile("Key \\((.+?)\\)=\\((.*?)\\) already exists");
+    /** El detalle de PostgreSQL en inglés o en español (según lc_messages del servidor) */
+    private static final Pattern CLAVE_REPETIDA = Pattern.compile("(?:Key|Ya existe la llave) \\((.+?)\\)=\\((.*?)\\)");
     private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     public record Problema(String hoja, int fila, String columna, String mensaje) {
@@ -1562,14 +1563,14 @@ public class CargaInicial {
         return java.text.Normalizer.normalize(texto.trim(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
-    /** "Key (etiqueta)=(LAP-1) already exists" → "Ya hay otra fila con etiqueta = LAP-1." */
+    /** "Key (etiqueta)=(LAP-1) already exists" (o "Ya existe la llave (etiqueta)=(LAP-1).") → "Ya hay otra fila con etiqueta = LAP-1." */
     static String mensajeDeLaBase(DataAccessException e) {
         String detalle = e.getMostSpecificCause().getMessage() == null ? "" : e.getMostSpecificCause().getMessage();
         Matcher repetido = CLAVE_REPETIDA.matcher(detalle);
         if (repetido.find()) {
             return "Ya hay otra fila con " + repetido.group(1) + " = " + repetido.group(2) + ".";
         }
-        if (detalle.contains("value too long")) {
+        if (detalle.contains("value too long") || detalle.contains("demasiado largo")) {
             return "Un texto es más largo de lo que admite su columna.";
         }
 
