@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.catalogos.ModeloService;
 import pe.osf.nexus.software.Software;
 
 /**
@@ -91,6 +92,17 @@ public class CalidadDatos {
     }
 
     /**
+     * Un modelo activo cuyo precio de reposición se puso o confirmó hace un año o más: hay que revisarlo (se propone al
+     * asignar sus equipos). Cambiarlo solo afecta a las asignaciones que vengan.
+     *
+     * @param revisadoEn cuándo se puso o confirmó (null si vino sin fecha)
+     * @param equipos    cuántos equipos del inventario son de ese modelo
+     */
+    public record PrecioPorRevisar(long modeloId, String nombre, String fabricante, String tipo, BigDecimal precio, String moneda,
+                                   LocalDateTime revisadoEn, long equipos) {
+    }
+
+    /**
      * Alguien que dejó la empresa y aún tiene equipos: su persona está inactiva (la sincronización con Microsoft
      * desactivó su cuenta, o TI la desactivó) y tiene asignaciones vigentes. Hay que recuperarlos.
      */
@@ -118,7 +130,8 @@ public class CalidadDatos {
                           List<AsignadoSinPersona> asignadosSinPersona, long totalAsignadosSinPersona,
                           List<CesadoConEquipos> cesadosConEquipos, long totalCesadosConEquipos,
                           List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo,
-                          List<DevolucionSinInforme> devolucionesSinInforme, long totalDevolucionesSinInforme) {
+                          List<DevolucionSinInforme> devolucionesSinInforme, long totalDevolucionesSinInforme,
+                          List<PrecioPorRevisar> preciosPorRevisar, long totalPreciosPorRevisar, long totalModelosSinPrecio) {
     }
 
     /** Alguien que TI marcó como que no lleva equipo (un operario): ya no sale en "Ingresos sin equipo" */
@@ -132,7 +145,36 @@ public class CalidadDatos {
                 bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
                 asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
                 cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
-                contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME));
+                contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME),
+                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), contar("m.id", MODELOS_SIN_PRECIO));
+    }
+
+    /** Modelos activos con precio de reposición puesto o confirmado hace un año o más */
+    public static final String PRECIOS_POR_REVISAR = """
+            FROM modelos m
+            LEFT JOIN fabricantes f ON f.id = m.fabricante_id
+            LEFT JOIN tipo_activos t ON t.id = m.tipo_activo_id
+           WHERE m.deleted_at IS NULL AND m.estado AND m.precio_reposicion IS NOT NULL
+            """ + "  AND (m.precio_actualizado_en IS NULL OR m.precio_actualizado_en <= now() - make_interval(years => "
+            + ModeloService.ANIOS_PARA_REVISAR_PRECIO + "))\n";
+
+    /** Modelos activos sin precio de reposición que tienen equipos en el inventario (al asignarlos no se propone ninguno) */
+    private static final String MODELOS_SIN_PRECIO = """
+            FROM modelos m
+            JOIN equipos e ON e.modelo_id = m.id AND e.deleted_at IS NULL
+           WHERE m.deleted_at IS NULL AND m.estado AND m.precio_reposicion IS NULL
+            """;
+
+    /** Los revisados hace más tiempo primero */
+    public List<PrecioPorRevisar> preciosPorRevisar() {
+        return bd.query("""
+                SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo, m.precio_reposicion, m.moneda_reposicion, m.precio_actualizado_en,
+                       (SELECT COUNT(*) FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL) AS equipos
+                """ + PRECIOS_POR_REVISAR + " ORDER BY m.precio_actualizado_en NULLS FIRST, m.nombre LIMIT " + LISTADOS,
+                (r, n) -> new PrecioPorRevisar(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"),
+                        r.getBigDecimal("precio_reposicion"), r.getString("moneda_reposicion"),
+                        r.getTimestamp("precio_actualizado_en") == null ? null : r.getTimestamp("precio_actualizado_en").toLocalDateTime(),
+                        r.getLong("equipos")));
     }
 
     /** Devueltos por avería que aún no tienen informe técnico */

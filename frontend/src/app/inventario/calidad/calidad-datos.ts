@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -136,6 +136,23 @@ interface ResumenCalidad {
     recibidoPor: string | null;
   }[];
   totalDevolucionesSinInforme: number;
+  /** Modelos cuyo precio de reposición se puso o confirmó hace un año o más (los más antiguos primero; hasta 30) */
+  preciosPorRevisar: PrecioPorRevisar[];
+  totalPreciosPorRevisar: number;
+  /** Modelos activos con equipos que no tienen precio de reposición */
+  totalModelosSinPrecio: number;
+}
+
+/** Un modelo con el precio de reposición por revisar */
+interface PrecioPorRevisar {
+  modeloId: number;
+  nombre: string;
+  fabricante: string | null;
+  tipo: string | null;
+  precio: number;
+  moneda: 'PEN' | 'USD';
+  revisadoEn: string | null;
+  equipos: number;
 }
 
 /** Alguien marcado como que no lleva equipo */
@@ -223,7 +240,7 @@ export class CalidadDatos implements OnInit {
   readonly puedeVerActas = computed(() => this.sesion.puede('inventario.actas.ver-todas'));
   /** Un acta generada que aún no se firma se puede corregir y completar con fotos */
   readonly puedeEditarActas = computed(() => this.sesion.puede('inventario.actas.regenerar'));
-  /** Subir la foto de un modelo desde aquí: quien puede editar modelos */
+  /** Subir la foto de un modelo o revisar su precio desde aquí: quien puede editar modelos */
   readonly puedeSubirFotos = computed(() => this.sesion.puede('inventario.modelos.editar'));
   readonly puedeVerAreas = computed(() => this.sesion.puede('soporte.solicitudes.configurar'));
   readonly puedeUnirPersonas = computed(() => this.sesion.puede('organizacion.personas.eliminar'));
@@ -260,6 +277,7 @@ export class CalidadDatos implements OnInit {
         titulo: 'Averías sin informe',
         total: datos.totalDevolucionesSinInforme,
       },
+      { id: 'precios', titulo: 'Precios por revisar', total: datos.totalPreciosPorRevisar },
       { id: 'cesados', titulo: 'Cesados con equipos', total: datos.totalCesadosConEquipos },
       { id: 'ingresos', titulo: 'Ingresos sin equipo', total: datos.totalIngresosSinEquipo },
     ];
@@ -361,6 +379,47 @@ export class CalidadDatos implements OnInit {
       this.corrigiendoSerie.set(null);
       avisos.exito(`Serie de ${etiqueta} corregida.`);
     });
+  }
+
+  // ── Precio de reposición de un modelo (al año se pide revisarlo)
+
+  /** El modelo cuyo precio se actualiza (null: cerrado) */
+  readonly actualizandoPrecio = signal<PrecioPorRevisar | null>(null);
+  readonly nuevoPrecio = signal<number | null>(null);
+  readonly nuevaMoneda = signal<'PEN' | 'USD'>('PEN');
+
+  abrirPrecio(modelo: PrecioPorRevisar): void {
+    this.errorCorreccion.set(null);
+    this.nuevoPrecio.set(modelo.precio);
+    this.nuevaMoneda.set(modelo.moneda);
+    this.actualizandoPrecio.set(modelo);
+  }
+
+  async guardarPrecio(): Promise<void> {
+    const modelo = this.actualizandoPrecio();
+    if (!modelo) {
+      return;
+    }
+    await this.corregir(async () => {
+      await this.http.patch(`/api/inventario/modelos/${modelo.modeloId}/precio`, {
+        precioReposicion: this.nuevoPrecio(),
+        monedaReposicion: this.nuevaMoneda(),
+      });
+      this.actualizandoPrecio.set(null);
+      avisos.exito(`Precio de ${modelo.nombre} actualizado.`);
+    });
+  }
+
+  /** El precio sigue vigente: cuenta como revisado hoy */
+  async confirmarPrecio(modelo: PrecioPorRevisar): Promise<void> {
+    await this.corregir(async () => {
+      await this.http.patch(`/api/inventario/modelos/${modelo.modeloId}/precio-vigente`, {});
+      avisos.exito(`Precio de ${modelo.nombre} confirmado.`);
+    });
+    const error = this.errorCorreccion();
+    if (error) {
+      avisos.error(error);
+    }
   }
 
   async abrirAcceso(etiqueta: string): Promise<void> {
@@ -831,11 +890,17 @@ export class CalidadDatos implements OnInit {
       : lista;
   });
 
+  /** ?seccion=precios desde un aviso: entra en esa sección */
+  readonly seccion = input<string>();
   /** La sección que se eligió en las tarjetas (null: aún no se eligió) */
   readonly seccionElegida = signal<string | null>(null);
-  /** La que se ve: la elegida o, al entrar, la primera que tiene algo por corregir */
+  /** La que se ve: la elegida, la del enlace o, al entrar, la primera que tiene algo por corregir */
   readonly seccionVista = computed(
-    () => this.seccionElegida() ?? this.resumen().find((t) => t.total > 0)?.id ?? 'macs',
+    () =>
+      this.seccionElegida() ??
+      this.resumen().find((t) => t.id === this.seccion())?.id ??
+      this.resumen().find((t) => t.total > 0)?.id ??
+      'macs',
   );
 
   /** Las tarjetas son pestañas: se ve una sección a la vez */

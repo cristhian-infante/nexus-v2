@@ -58,6 +58,7 @@
             <th hlmTh nxOrden="tipo" [listado]="listado">Tipo</th>
             <th hlmTh nxOrden="fabricante" [listado]="listado">Fabricante</th>
             <th hlmTh nxOrden="nombre" [listado]="listado">Nombre</th>
+            <th hlmTh>Precio de reposición</th>
             <th hlmTh nxOrden="estado" [listado]="listado">Estado</th>
             <th hlmTh class="text-right">Acciones</th>
           </tr>
@@ -85,6 +86,25 @@
                   }
                   {{ modelo.nombre }}
                 </span>
+              </td>
+              <td hlmTd class="whitespace-nowrap">
+                @if (modelo.precioReposicion !== null) {
+                  {{ modelo.monedaReposicion === 'USD' ? 'US$' : 'S/' }}
+                  {{ modelo.precioReposicion | number: '1.2-2' }}
+                  @if (modelo.precioPorRevisar) {
+                    <span
+                      hlmBadge
+                      variant="outline"
+                      class="ml-1 border-amber-500/40 text-amber-700 dark:text-amber-400"
+                      [title]="
+                        'Revisado el ' + (modelo.precioActualizadoEn | date: 'dd/MM/yyyy') + ': pasó un año'
+                      "
+                      >Por revisar</span
+                    >
+                  }
+                } @else {
+                  <span class="text-muted-foreground">—</span>
+                }
               </td>
               <td hlmTd>
                 <span hlmBadge [variant]="modelo.estado ? 'default' : 'secondary'">{{
@@ -134,7 +154,7 @@
             </tr>
             @if (expandido() === modelo.id) {
               <tr hlmTr class="bg-muted/40">
-                <td hlmTd colspan="5">
+                <td hlmTd colspan="6">
                   <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
                     <div>
                       <dt class="text-xs text-muted-foreground">CPU</dt>
@@ -171,7 +191,7 @@
             <tr hlmTr>
               <td
                 hlmTd
-                colspan="5"
+                colspan="6"
                 class="py-8 text-center text-muted-foreground"
                 [attr.aria-busy]="listado.cargando()"
               >
@@ -375,6 +395,45 @@
             Este tipo de activo no lleva CPU, RAM ni disco.
           </p>
         }
+      </div>
+
+      <!-- Precio de reposición: se propone al asignar sus equipos; cada asignación guarda su copia -->
+      <div class="grid gap-4 border-t pt-4 md:grid-cols-2 lg:grid-cols-3">
+        <div class="space-y-1.5">
+          <label hlmLabel for="precioReposicion">Precio de reposición</label>
+          <div class="flex gap-2">
+            <select
+              name="monedaReposicion"
+              aria-label="Moneda del precio de reposición"
+              class="h-9 rounded-md border bg-background px-2 text-sm"
+              [value]="monedaReposicion()"
+              (change)="monedaReposicion.set($any($event.target).value)"
+            >
+              <option value="PEN" [selected]="monedaReposicion() === 'PEN'">S/</option>
+              <option value="USD" [selected]="monedaReposicion() === 'USD'">US$</option>
+            </select>
+            <input
+              hlmInput
+              id="precioReposicion"
+              name="precioReposicion"
+              type="number"
+              min="0"
+              step="0.01"
+              class="w-full"
+              [(ngModel)]="precioReposicion"
+            />
+          </div>
+          @if (error('precioReposicion')) {
+            <p class="text-sm text-destructive">{{ error('precioReposicion') }}</p>
+          }
+        </div>
+        <p class="self-end text-xs text-muted-foreground md:col-span-1 lg:col-span-2">
+          Se propone al asignar un equipo de este modelo. Cambiarlo no toca las asignaciones ni las
+          actas ya hechas. Al año se pide revisarlo.
+          @if (modeloEditado()?.precioActualizadoEn; as revisado) {
+            Revisado el {{ revisado | date: 'dd/MM/yyyy' }}.
+          }
+        </p>
       </div>
 
       <!-- Foto del modelo: se guarda al momento; la ficha de sus equipos sin foto propia la muestra -->

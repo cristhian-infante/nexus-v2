@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -45,6 +46,13 @@ export interface Modelo {
   /** Tiene foto: la muestran las fichas de sus equipos que no tienen foto propia */
   tieneImagen: boolean;
   actualizadoEn: string | null;
+  /** Precio de reposición que se propone al asignar sus equipos (cada asignación guarda su copia) */
+  precioReposicion: number | null;
+  monedaReposicion: 'PEN' | 'USD' | null;
+  /** Cuándo se puso o se confirmó el precio */
+  precioActualizadoEn: string | null;
+  /** Ya pasó un año: hay que revisarlo */
+  precioPorRevisar: boolean;
 }
 
 interface DatosModelo {
@@ -58,6 +66,8 @@ interface DatosModelo {
   ssdGb: number | null;
   gpu: string | null;
   motherboard: string | null;
+  precioReposicion: number | null;
+  monedaReposicion: string | null;
 }
 
 /** Tipos de disco que ofrece el formulario (como v1) */
@@ -69,6 +79,8 @@ export const TIPOS_DE_DISCO = ['SATA', 'SAS', 'NVMe', 'M.2'];
   imports: [
     TomarFoto,
     SelectorBuscable,
+    DatePipe,
+    DecimalPipe,
     FormsModule,
     HlmTableImports,
     HlmButtonImports,
@@ -114,6 +126,8 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
   readonly ssdGb = signal<number | null>(null);
   readonly gpu = signal('');
   readonly motherboard = signal('');
+  readonly precioReposicion = signal<number | null>(null);
+  readonly monedaReposicion = signal<'PEN' | 'USD'>('PEN');
   /** El modelo que se edita, con su foto al día (la foto se sube o se quita al momento, no al guardar) */
   readonly modeloEditado = signal<Modelo | null>(null);
   readonly subiendoImagen = signal(false);
@@ -163,6 +177,8 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
     this.ssdGb.set(fila?.ssdGb ?? null);
     this.gpu.set(fila?.gpu ?? '');
     this.motherboard.set(fila?.motherboard ?? '');
+    this.precioReposicion.set(fila?.precioReposicion ?? null);
+    this.monedaReposicion.set(fila?.monedaReposicion ?? 'PEN');
   }
 
   /** La foto del modelo (lleva la fecha del último cambio para que el navegador no muestre una vieja) */
@@ -255,6 +271,9 @@ export class Modelos extends PantallaCatalogo<Modelo, DatosModelo> implements On
       ssdGb: computo ? this.ssdGb() : null,
       gpu: computo ? this.gpu() || null : null,
       motherboard: computo ? this.motherboard() || null : null,
+      // Un campo de número vacío llega como null o '': sin precio
+      precioReposicion: typeof this.precioReposicion() === 'number' ? this.precioReposicion() : null,
+      monedaReposicion: this.monedaReposicion(),
     };
   }
 }

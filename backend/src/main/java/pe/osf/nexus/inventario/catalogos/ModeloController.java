@@ -71,6 +71,20 @@ public class ModeloController {
         return servicio.cambiarEstado(id);
     }
 
+    /** Otro precio de reposición: queda revisado hoy (vale para las asignaciones que vengan) */
+    @PatchMapping("/{id}/precio")
+    @PreAuthorize("hasAuthority('inventario.modelos.editar')")
+    public Fila actualizarPrecio(@PathVariable long id, @Valid @RequestBody ModeloDtos.Precio datos) {
+        return servicio.actualizarPrecio(id, datos.precioReposicion(), datos.monedaReposicion());
+    }
+
+    /** El precio de reposición sigue vigente: cuenta como revisado hoy */
+    @PatchMapping("/{id}/precio-vigente")
+    @PreAuthorize("hasAuthority('inventario.modelos.editar')")
+    public Fila confirmarPrecio(@PathVariable long id) {
+        return servicio.confirmarPrecio(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('inventario.modelos.eliminar')")

@@ -1,7 +1,9 @@
 package pe.osf.nexus.inventario.catalogos;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +30,9 @@ import pe.osf.nexus.inventario.catalogos.ModeloDtos.FilaPapelera;
 public class ModeloService {
 
     public static final int POR_PAGINA = 10;
+
+    /** Pasado este tiempo desde que se puso o confirmó, el precio de reposición de un modelo se pide revisar */
+    public static final int ANIOS_PARA_REVISAR_PRECIO = 1;
 
     private static final String TABLA = "modelos";
 
@@ -81,6 +86,36 @@ public class ModeloService {
         modelo.setEstado(!modelo.isEstado());
 
         return Fila.de(modelo);
+    }
+
+    /** El precio de reposición sigue vigente: cuenta como revisado hoy (sin cambiarlo). */
+    @Transactional
+    public Fila confirmarPrecio(long id) {
+        var modelo = buscar(id);
+        if (modelo.getPrecioReposicion() == null) {
+            throw new ErrorDeValidacion("precioReposicion", "Este modelo no tiene precio de reposición.");
+        }
+        modelo.setPrecioActualizadoEn(LocalDateTime.now().withNano(0));
+
+        return Fila.de(modelo);
+    }
+
+    /** Pone otro precio de reposición (desde Calidad de datos): queda revisado hoy aunque sea el mismo. */
+    @Transactional
+    public Fila actualizarPrecio(long id, BigDecimal precio, String moneda) {
+        if (precio == null) {
+            throw new ErrorDeValidacion("precioReposicion", "Escribe el precio de reposición.");
+        }
+        var modelo = buscar(id);
+        aplicarPrecio(modelo, precio, moneda);
+        modelo.setPrecioActualizadoEn(LocalDateTime.now().withNano(0));
+
+        return Fila.de(modelo);
+    }
+
+    /** ¿Hay que revisar el precio? Tiene uno y se puso o confirmó hace {@link #ANIOS_PARA_REVISAR_PRECIO} año o más. */
+    public static boolean precioPorRevisar(BigDecimal precio, LocalDateTime actualizadoEn, LocalDateTime ahora) {
+        return precio != null && (actualizadoEn == null || !actualizadoEn.isAfter(ahora.minusYears(ANIOS_PARA_REVISAR_PRECIO)));
     }
 
     @Transactional
@@ -200,6 +235,28 @@ public class ModeloService {
         modelo.setMotherboard(computo ? vacioANulo(datos.motherboard()) : null);
         if (datos.estado() != null) {
             modelo.setEstado(datos.estado());
+        }
+        aplicarPrecio(modelo, datos.precioReposicion(), datos.monedaReposicion());
+    }
+
+    /**
+     * El precio de reposición del modelo: si cambia (o la moneda), queda revisado hoy; sin precio no hay moneda ni fecha.
+     * Solo vale para las asignaciones que vengan: las hechas guardan su propio precio.
+     */
+    private static void aplicarPrecio(Modelo modelo, BigDecimal precio, String moneda) {
+        if (precio == null) {
+            modelo.setPrecioReposicion(null);
+            modelo.setMonedaReposicion(null);
+            modelo.setPrecioActualizadoEn(null);
+            return;
+        }
+        String monedaFinal = moneda == null || moneda.isBlank() ? "PEN" : moneda;
+        boolean cambio = modelo.getPrecioReposicion() == null || modelo.getPrecioReposicion().compareTo(precio) != 0
+                || !monedaFinal.equals(modelo.getMonedaReposicion());
+        if (cambio) {
+            modelo.setPrecioReposicion(precio);
+            modelo.setMonedaReposicion(monedaFinal);
+            modelo.setPrecioActualizadoEn(LocalDateTime.now().withNano(0));
         }
     }
 

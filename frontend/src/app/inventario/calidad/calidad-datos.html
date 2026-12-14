@@ -498,6 +498,53 @@
       }
     </section>
 
+    <!-- Precios de reposición por revisar: se pusieron o confirmaron hace un año o más -->
+    <section id="precios" [class.hidden]="seccionVista() !== 'precios'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Precios de reposición por revisar',
+            descripcion: 'El precio de reposición de cada modelo se propone al asignar sus equipos. Pasado un año, actualízalo o confirma que sigue vigente: las asignaciones y actas ya hechas no cambian.',
+            total: d.totalPreciosPorRevisar,
+          }
+        "
+      />
+      @if (d.preciosPorRevisar.length > 0) {
+        <ul class="divide-y">
+          @for (m of d.preciosPorRevisar; track m.modeloId) {
+            <li class="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <span class="min-w-0">
+                <span class="font-medium">{{ m.fabricante ? m.fabricante + ' ' : '' }}{{ m.nombre }}</span>
+                <span class="text-xs text-muted-foreground">
+                  · {{ m.moneda === 'USD' ? 'US$' : 'S/' }} {{ m.precio | number: '1.2-2' }}
+                  · {{ m.revisadoEn ? 'revisado el ' + (m.revisadoEn | date: 'dd/MM/yyyy') : 'sin fecha de revisión' }}
+                  · {{ m.equipos }} {{ m.equipos === 1 ? 'equipo' : 'equipos' }}
+                </span>
+              </span>
+              @if (puedeSubirFotos()) {
+                <span class="flex shrink-0 gap-2">
+                  <button hlmBtn size="sm" variant="outline" [disabled]="corrigiendo()" (click)="confirmarPrecio(m)">Sigue vigente</button>
+                  <button hlmBtn size="sm" [disabled]="corrigiendo()" (click)="abrirPrecio(m)">Actualizar precio</button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+        @if (d.totalPreciosPorRevisar > d.preciosPorRevisar.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.preciosPorRevisar.length }} de {{ d.totalPreciosPorRevisar }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+      @if (d.totalModelosSinPrecio > 0) {
+        <p class="border-t px-4 py-2 text-xs text-muted-foreground">
+          {{ d.totalModelosSinPrecio }} {{ d.totalModelosSinPrecio === 1 ? 'modelo con equipos no tiene' : 'modelos con equipos no tienen' }} precio de reposición: al asignarlos no se propone ninguno. Ponlo en
+          <a routerLink="/inventario/modelos" class="font-medium text-primary hover:underline">Modelos</a>.
+        </p>
+      }
+    </section>
+
     <!-- Personas duplicadas: la misma persona con dos DNI (la lista de Microsoft trajo uno errado) -->
     <section id="personas" [class.hidden]="seccionVista() !== 'personas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container
@@ -700,6 +747,50 @@
           </button>
         </hlm-dialog-footer>
       </div>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<!-- Actualizar el precio de reposición de un modelo (Precios por revisar) -->
+<hlm-dialog [state]="actualizandoPrecio() ? 'open' : 'closed'" (closed)="actualizandoPrecio.set(null)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    @if (actualizandoPrecio(); as m) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); guardarPrecio()">
+        <hlm-dialog-header>
+          <h3 hlmDialogTitle>Precio de reposición de {{ m.nombre }}</h3>
+          <p hlmDialogDescription>Se propone al asignar sus equipos desde hoy. Las asignaciones y actas ya hechas conservan su precio.</p>
+        </hlm-dialog-header>
+        <div class="space-y-1.5">
+          <label hlmLabel for="nuevo-precio">Precio de reposición</label>
+          <div class="flex gap-2">
+            <select
+              aria-label="Moneda"
+              class="h-9 rounded-md border bg-background px-2 text-sm"
+              (change)="nuevaMoneda.set($any($event.target).value)"
+            >
+              <option value="PEN" [selected]="nuevaMoneda() === 'PEN'">S/</option>
+              <option value="USD" [selected]="nuevaMoneda() === 'USD'">US$</option>
+            </select>
+            <input
+              hlmInput
+              id="nuevo-precio"
+              type="number"
+              min="0"
+              step="0.01"
+              class="w-full"
+              [value]="nuevoPrecio() ?? ''"
+              (input)="nuevoPrecio.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+            />
+          </div>
+          @if (errorCorreccion()) {
+            <p class="text-sm text-destructive">{{ errorCorreccion() }}</p>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn type="button" variant="outline" [disabled]="corrigiendo()" (click)="actualizandoPrecio.set(null)">Cancelar</button>
+          <button hlmBtn type="submit" [disabled]="corrigiendo() || nuevoPrecio() === null">{{ corrigiendo() ? 'Guardando...' : 'Guardar precio' }}</button>
+        </hlm-dialog-footer>
+      </form>
     }
   </hlm-dialog-content>
 </hlm-dialog>

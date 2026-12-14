@@ -130,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Precio de reposición en el modelo: ponlo una vez en Modelos y se propone solo al asignar cualquiera de sus equipos (se puede cambiar para esa entrega). Cada asignación y su acta guardan su propio precio, así que actualizar el del modelo no cambia ningún acta. Pasado un año se pide revisarlo: llega un aviso y sale en Calidad de datos › Precios por revisar, donde lo actualizas o confirmas que sigue vigente.',
+        icono: 'lucideTags',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/modelos',
+        destacado: true,
+        desde: '3.0.10',
+      },
+      {
+        texto:
           'Informe técnico en las devoluciones por avería: al devolver, redáctalo con el formato OSFC-TI-FT-01 (problema y diagnóstico, uso de la PC, último día de uso) o sube su PDF. También se agrega o reemplaza después desde la asignación. El usuario lo ve en su acta de devolución y lo valida con su firma antes de firmar el acta (dos firmas); si lo rechaza, TI lo corrige y se le envía de nuevo.',
         icono: 'lucideFileCheck',
         permiso: 'inventario.asignaciones.devolver',

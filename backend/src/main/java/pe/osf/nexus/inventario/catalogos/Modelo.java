@@ -9,6 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.SQLRestriction;
@@ -61,6 +63,20 @@ public class Modelo extends EntidadConPapelera {
     /** Foto del modelo en el disco de archivos (la muestra la ficha de sus equipos sin foto propia) */
     @Column(name = "ruta_imagen")
     private String rutaImagen;
+
+    /**
+     * Precio de reposición de referencia: se propone al asignar un equipo del modelo. La asignación guarda su copia,
+     * así que cambiarlo no toca asignaciones ni actas ya hechas.
+     */
+    @Column(name = "precio_reposicion")
+    private BigDecimal precioReposicion;
+
+    @Column(name = "moneda_reposicion")
+    private String monedaReposicion;
+
+    /** Cuándo se puso o se confirmó el precio: al año se pide revisarlo */
+    @Column(name = "precio_actualizado_en")
+    private LocalDateTime precioActualizadoEn;
 
     /** "Lenovo ThinkPad E14", como nombre_completo de v1 */
     public String getNombreCompleto() {

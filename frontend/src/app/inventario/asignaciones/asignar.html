@@ -149,6 +149,21 @@
             <input hlmInput id="precioReposicion" name="precioReposicion" type="number" min="0" step="0.01" class="w-full" [(ngModel)]="precioReposicion" />
           </div>
           @if (error('precioReposicion')) { <p class="text-sm text-destructive">{{ error('precioReposicion') }}</p> }
+          @if (precioPropuesto(); as propuesto) {
+            @if (esPrecioDelModelo() && propuesto.porRevisar) {
+              <p class="text-xs text-amber-700 dark:text-amber-400">
+                Es el precio del modelo, revisado el {{ propuesto.actualizadoEn | date: 'dd/MM/yyyy' }}: tiene más de un año. Confírmalo o corrígelo para esta entrega.
+              </p>
+            } @else if (esPrecioDelModelo()) {
+              <p class="text-xs text-muted-foreground">Precio del modelo, revisado el {{ propuesto.actualizadoEn | date: 'dd/MM/yyyy' }}.</p>
+            } @else {
+              <p class="text-xs text-muted-foreground">
+                El modelo tiene {{ propuesto.moneda === 'USD' ? 'US$' : 'S/' }} {{ propuesto.precio }}; esta entrega va con el precio que escribiste.
+              </p>
+            }
+          } @else if (elegido()) {
+            <p class="text-xs text-muted-foreground">El modelo de este equipo no tiene precio de reposición: escríbelo o ponlo en Modelos.</p>
+          }
         </div>
         @if (esComputo()) {
           <div class="space-y-1.5">

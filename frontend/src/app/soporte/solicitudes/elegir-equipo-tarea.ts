@@ -21,6 +21,9 @@ import {
   Checklist,
   CONDICIONES_EQUIPO,
   EquipoAsignable,
+  PrecioDelModelo,
+  esPrecioDelModelo,
+  precioAlElegirEquipo,
 } from '../../inventario/asignaciones/asignaciones.modelo';
 import { ElegirLineas } from '../../inventario/lineas/elegir-lineas';
 import { LineaElegida } from '../../inventario/lineas/lineas.modelo';
@@ -213,6 +216,12 @@ interface AsignacionActiva {
                   </div>
                   @if (error('precioReposicion')) {
                     <p class="text-sm text-destructive">{{ error('precioReposicion') }}</p>
+                  }
+                  @if (precioPorRevisar()) {
+                    <p class="text-xs text-amber-700 dark:text-amber-400">
+                      Es el precio del modelo y tiene más de un año: confírmalo o corrígelo para esta
+                      entrega.
+                    </p>
                   }
                 </div>
                 @if (esComputo()) {
@@ -430,6 +439,8 @@ export class ElegirEquipoTarea {
   nombreUsuarioPc = '';
   precioReposicion: number | null = null;
   monedaReposicion = 'PEN';
+  /** El precio que se propuso desde el modelo del equipo elegido */
+  readonly precioPropuesto = signal<PrecioDelModelo | null>(null);
   accesorios = '';
   observaciones = '';
 
@@ -477,6 +488,7 @@ export class ElegirEquipoTarea {
     this.nombreUsuarioPc = '';
     this.precioReposicion = null;
     this.monedaReposicion = 'PEN';
+    this.precioPropuesto.set(null);
     this.accesorios = '';
     this.observaciones = '';
     this.cargando.set(true);
@@ -509,6 +521,24 @@ export class ElegirEquipoTarea {
     this.condicion.set(equipo.nuevo ? 'NUEVO' : 'USADO');
     this.lineas.set([]);
     this.activa.set(null);
+    const precio = precioAlElegirEquipo(
+      { precio: this.precioReposicion, moneda: this.monedaReposicion },
+      this.precioPropuesto(),
+      equipo.precioModelo,
+    );
+    this.precioPropuesto.set(equipo.precioModelo);
+    this.precioReposicion = precio.precio;
+    this.monedaReposicion = precio.moneda;
+  }
+
+  /** El precio del modelo tiene más de un año y es el que va: se pide confirmarlo */
+  precioPorRevisar(): boolean {
+    const propuesto = this.precioPropuesto();
+    return (
+      propuesto !== null &&
+      propuesto.porRevisar &&
+      esPrecioDelModelo({ precio: this.precioReposicion, moneda: this.monedaReposicion }, propuesto)
+    );
   }
 
   marcar(clave: ClaveChecklist, valor: boolean): void {

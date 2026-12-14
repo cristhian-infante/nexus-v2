@@ -1,5 +1,7 @@
 package pe.osf.nexus.inventario.asignaciones;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.inventario.catalogos.ModeloService;
 import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.Detalle;
 import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.FilaAsignacion;
 import pe.osf.nexus.inventario.asignaciones.AsignacionConsultas.FilaPapelera;
@@ -55,11 +58,16 @@ public class AsignacionController {
     /** Equipo que se puede asignar, con el checklist sugerido para el acta: solo los ítems que admite su tipo. */
     /**
      * {@code categoria}: la de su tipo de activo (COMPUTO, MOVIL, CONECTIVIDAD, PERIFERICO), decide qué se pide al asignarlo;
-     * {@code admiteLinea}: móvil o conectividad, se ofrece una línea; {@code nuevo}: nunca se asignó (se sugiere "Nuevo")
+     * {@code admiteLinea}: móvil o conectividad, se ofrece una línea; {@code nuevo}: nunca se asignó (se sugiere "Nuevo");
+     * {@code precioModelo}: el precio de reposición de su modelo, que se propone al asignar (la asignación guarda su copia)
      */
     public record EquipoAsignable(long id, String etiqueta, String descripcion, String estado, Long tipoActivoId, String nombrePc,
                                   String nombreUsuarioPc, Map<String, Boolean> checklistSugerido, String categoria, boolean admiteLinea,
-                                  boolean nuevo) {
+                                  boolean nuevo, PrecioDelModelo precioModelo) {
+    }
+
+    /** Precio de reposición del modelo: cuándo se revisó y si ya pasó el año para revisarlo */
+    public record PrecioDelModelo(BigDecimal precio, String moneda, LocalDateTime actualizadoEn, boolean porRevisar) {
     }
 
     @GetMapping
@@ -89,6 +97,7 @@ public class AsignacionController {
                 SELECT e.id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS descripcion, t.nombre AS tipo, e.estado,
                        e.tipo_activo_id, e.nombre_pc, e.nombre_usuario_pc, e.vpn, COALESCE(t.categoria, 'COMPUTO') AS categoria,
                        NOT EXISTS (SELECT 1 FROM asignaciones p WHERE p.equipo_id = e.id) AS nuevo,
+                       m.precio_reposicion AS precio_modelo, m.moneda_reposicion AS moneda_modelo, m.precio_actualizado_en AS precio_modelo_en,
                        EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
                                 WHERE es.equipo_id = e.id AND es.deleted_at IS NULL
                                   AND CONCAT(s.nombre, ' ', s.nombre_mostrar) ILIKE '%office%') AS office,
@@ -115,11 +124,15 @@ public class AsignacionController {
             }
             String descripcion = r.getString("descripcion");
             String tipo = r.getString("tipo");
+            var precio = r.getBigDecimal("precio_modelo");
+            var precioEn = r.getObject("precio_modelo_en", LocalDateTime.class);
+            var precioModelo = precio == null ? null : new PrecioDelModelo(precio, r.getString("moneda_modelo"), precioEn,
+                    ModeloService.precioPorRevisar(precio, precioEn, LocalDateTime.now()));
 
             return new EquipoAsignable(r.getLong("id"), r.getString("etiqueta"),
                     descripcion == null ? tipo : tipo == null ? descripcion : descripcion + " (" + tipo + ")", r.getString("estado"),
                     r.getObject("tipo_activo_id", Long.class), r.getString("nombre_pc"), r.getString("nombre_usuario_pc"), checklist,
-                    r.getString("categoria"), List.of("MOVIL", "CONECTIVIDAD").contains(r.getString("categoria")), r.getBoolean("nuevo"));
+                    r.getString("categoria"), List.of("MOVIL", "CONECTIVIDAD").contains(r.getString("categoria")), r.getBoolean("nuevo"), precioModelo);
         });
     }
 

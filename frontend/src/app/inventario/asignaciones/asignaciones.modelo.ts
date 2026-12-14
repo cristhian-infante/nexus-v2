@@ -31,6 +31,43 @@ export interface EquipoAsignable {
   admiteLinea: boolean;
   /** Nunca se asignó: se sugiere entregarlo como nuevo */
   nuevo: boolean;
+  /** El precio de reposición de su modelo: se propone al asignar (la asignación guarda su copia) */
+  precioModelo: PrecioDelModelo | null;
+}
+
+/** Precio de reposición de un modelo, con cuándo se revisó y si ya pasó el año para revisarlo */
+export interface PrecioDelModelo {
+  precio: number;
+  moneda: 'PEN' | 'USD';
+  actualizadoEn: string | null;
+  porRevisar: boolean;
+}
+
+/** El precio de reposición escrito en el formulario de asignar */
+export interface PrecioEscrito {
+  precio: number | null;
+  moneda: string;
+}
+
+/** ¿Lo escrito es el precio del modelo? */
+export function esPrecioDelModelo(escrito: PrecioEscrito, modelo: PrecioDelModelo | null): boolean {
+  return modelo !== null && escrito.precio === modelo.precio && escrito.moneda === modelo.moneda;
+}
+
+/**
+ * Al elegir otro equipo, el precio que va en el formulario: el de su modelo si no se escribió otro a mano (vacío o
+ * igual al que se propuso antes); si se escribió otro, se respeta.
+ */
+export function precioAlElegirEquipo(
+  escrito: PrecioEscrito,
+  propuestoAntes: PrecioDelModelo | null,
+  delNuevoEquipo: PrecioDelModelo | null,
+): PrecioEscrito {
+  const sinTocar = escrito.precio === null || esPrecioDelModelo(escrito, propuestoAntes);
+
+  return sinTocar
+    ? { precio: delNuevoEquipo?.precio ?? null, moneda: delNuevoEquipo?.moneda ?? 'PEN' }
+    : escrito;
 }
 
 /** Qué se pide al asignar un equipo del tipo (nombre del PC y checklist en cómputo; línea en móvil y conectividad) */

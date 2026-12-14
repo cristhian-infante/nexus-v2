@@ -90,6 +90,7 @@ final class CamposAuditados {
             Map.entry("observaciones", "Observaciones"),
             Map.entry("precio_reposicion", "Precio de reposición"),
             Map.entry("moneda_reposicion", "Moneda de reposición"),
+            Map.entry("precio_actualizado_en", "Precio revisado el"),
             Map.entry("tipo_asignacion", "Tipo de asignación"),
             Map.entry("solicitud_id", "Solicitud"),
             Map.entry("asignacion_id", "Asignación"),

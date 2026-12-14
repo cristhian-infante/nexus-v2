@@ -404,6 +404,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Paso 1: busca el Equipo por etiqueta o modelo (o con "Escanear QR") y la Persona por DNI o nombre, y pulsa Siguiente.',
           'Si es un celular, tablet o módem, en Línea elige su número: viene propuesta la que ya tiene el equipo; si la tiene otra persona, solo se asigna forzando, con un motivo.',
           'Paso 2: indica si el equipo se entrega Nuevo o Usado, la Fecha de asignación, el Tipo, los Accesorios entregados y, si quieres, las Observaciones (salen en el acta).',
+          'El Precio de reposición viene del modelo del equipo: puedes cambiarlo solo para esta entrega. Si dice que tiene más de un año, confírmalo o corrígelo (y actualízalo en el modelo).',
           'En computadoras llena el Nombre y Usuario del PC. En computadoras y celulares marca en el Checklist de configuración solo lo que hiciste: es lo único que sale con "x" en el acta (un celular no muestra Windows, USB ni VPN). Agrega fotos de la entrega y pulsa Siguiente.',
           'Paso 3: revisa el resumen y pulsa "Asignar equipo". Si sales antes, lo escrito (menos las fotos) queda como borrador para continuar.',
           'Se crea el acta de entrega y la persona recibe un aviso para firmarla.',
@@ -780,6 +781,16 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Entra a Inventario › Registro maestro y elige Fabricantes, Tipos de activo o Modelos.',
           'Pulsa "Nuevo…" y llena los datos (la Abreviatura del tipo de activo forma la etiqueta de los equipos).',
           'Pulsa Guardar.',
+        ],
+      },
+      {
+        titulo: 'Poner o revisar el precio de reposición de un modelo',
+        permiso: 'inventario.modelos.editar',
+        enlace: '/inventario/modelos',
+        pasos: [
+          'Entra a Registro maestro › Modelos, pulsa ⋯ › Editar en el modelo y escribe su Precio de reposición con su moneda. Pulsa Guardar.',
+          'Desde ahí se propone al asignar cualquiera de sus equipos. Las asignaciones y actas ya hechas guardan su propio precio: cambiar el del modelo no las toca.',
+          'Al año te llega un aviso y el modelo sale en Calidad de datos › Precios por revisar: pulsa "Actualizar precio" o, si no cambió, "Sigue vigente".',
         ],
       },
       {

@@ -36,6 +36,9 @@ import {
   CONDICIONES_EQUIPO,
   Checklist,
   EquipoAsignable,
+  PrecioDelModelo,
+  esPrecioDelModelo,
+  precioAlElegirEquipo,
   TIPOS_ASIGNACION,
   ahoraLocal,
   parteJson,
@@ -189,6 +192,8 @@ export class Asignar implements OnInit, OnDestroy {
   nombreUsuarioPc = '';
   precioReposicion: number | null = null;
   monedaReposicion = 'PEN';
+  /** El precio que se propuso desde el modelo del equipo: si no se cambió, al elegir otro equipo se reemplaza */
+  readonly precioPropuesto = signal<PrecioDelModelo | null>(null);
   observaciones = '';
   /** Lo que se entrega con el equipo (cargador, funda, mouse...): sale en el acta */
   accesorios = '';
@@ -413,7 +418,28 @@ export class Asignar implements OnInit, OnDestroy {
       this.nombrePc = equipo.nombrePc ?? '';
       this.nombreUsuarioPc = equipo.nombreUsuarioPc ?? '';
       this.condicion.set(equipo.nuevo ? 'NUEVO' : 'USADO');
+      this.proponerPrecio(equipo.precioModelo);
     }
+  }
+
+  /** El precio del modelo, salvo que ya se haya escrito otro a mano */
+  private proponerPrecio(precio: PrecioDelModelo | null): void {
+    const nuevo = precioAlElegirEquipo(
+      { precio: this.precioReposicion, moneda: this.monedaReposicion },
+      this.precioPropuesto(),
+      precio,
+    );
+    this.precioPropuesto.set(precio);
+    this.precioReposicion = nuevo.precio;
+    this.monedaReposicion = nuevo.moneda;
+  }
+
+  /** ¿El precio escrito es el que se propuso desde el modelo? */
+  esPrecioDelModelo(): boolean {
+    return esPrecioDelModelo(
+      { precio: this.precioReposicion, moneda: this.monedaReposicion },
+      this.precioPropuesto(),
+    );
   }
 
   marcar(clave: ClaveChecklist, valor: boolean): void {
