@@ -31,6 +31,28 @@ se despliega: `README.md`. Abre las sesiones en esta carpeta: el `AGENTS.md` de 
 - Cada cambio visible para el usuario lleva su punto en `novedades/novedades.datos.ts` (con `desde` = la versión
   actual y un ícono registrado en `ICONOS_NOVEDADES`) y, si cambia un flujo, su paso en `ayuda/ayuda.datos.ts`.
 
+## Diseño (plugins instalados)
+
+Antes de crear o rediseñar una pantalla, un diálogo o un componente visible, carga la skill que corresponda:
+
+| Trabajo | Skill |
+|---|---|
+| Pantalla nueva o rediseño (jerarquía, composición, textos de la interfaz) | `frontend-design:frontend-design` |
+| Pulir detalles: espaciados, estados, foco, transiciones | `ecc:make-interfaces-feel-better` |
+| Accesibilidad (contraste, teclado, lectores de pantalla) | `ecc:frontend-a11y` |
+| Gráficos, indicadores y tableros | `dataviz` |
+| Escribir el código Angular (signals, componentes standalone) | `ecc:angular-developer` |
+
+La identidad de ORVEX ya está definida y **manda sobre lo que proponga una skill**: no se cambian la tipografía ni la
+paleta por pantalla.
+
+- Tipografía: Inter (`--font-sans` en `frontend/src/styles.css`).
+- Colores: los tokens de `styles.css` (`--marca` azul océano, `--marca-claro` turquesa, `--primary`, `--chart-1…5`), en
+  claro y oscuro. Nada de hex sueltos en los componentes: clases de Tailwind sobre esos tokens.
+- Componentes: Spartan UI (`hlmBtn`, `hlm-dialog`, `hlmDropdownMenu`…) y los compartidos de `src/app/compartido`.
+- De la skill de diseño se aplica el criterio: textos claros y en voz activa, una acción principal por pantalla, los
+  errores dicen qué pasó y cómo seguir, responsive hasta celular, foco visible y movimiento solo para mostrar un cambio.
+
 ## Datos y secretos
 
 - **No leer ni imprimir el `.env`.** Para psql, toma solo usuario y clave:
