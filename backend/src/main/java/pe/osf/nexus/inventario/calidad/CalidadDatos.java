@@ -49,12 +49,12 @@ public class CalidadDatos {
 
     /**
      * Una asignación sin acta firmada, con su última acta (estado, código e id), lo que ya tiene de
-     * tipo y precio de reposición, y el precio de compra del equipo (soles o, si no, dólares) para
-     * proponerlo al generar el acta.
+     * tipo y precio de reposición, el precio de reposición del modelo del equipo y el de compra (soles o,
+     * si no, dólares): al generar el acta se propone el del modelo y, si no tiene, el de compra.
      */
     public record SinActaFirmada(long id, String equipo, String persona, LocalDate fechaAsignacion, String acta, String codigoActa, Long actaId,
                                  String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, BigDecimal precioCompra,
-                                 String monedaCompra) {
+                                 String monedaCompra, BigDecimal precioModelo, String monedaModelo) {
     }
 
     public record RegistroDeSoftware(long id, String nombre, String version) {
@@ -401,14 +401,15 @@ public class CalidadDatos {
         List<SinActaFirmada> filas = bd.query("""
                 SELECT a.id, e.etiqueta, TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))) AS persona, a.fecha_asignacion,
                        ultima.estado_aprobacion, ultima.codigo_documento, ultima.id AS acta_id, a.tipo_asignacion, a.precio_reposicion,
-                       a.moneda_reposicion, compra.precio, compra.moneda
+                       a.moneda_reposicion, compra.precio, compra.moneda, m.precio_reposicion AS precio_modelo, m.moneda_reposicion AS moneda_modelo
                 """ + DESDE_SIN_ACTA + filtro
                 + " ORDER BY " + Orden.sql(orden, ORDEN_SIN_ACTA, "a.fecha_asignacion DESC, a.id DESC")
                 + " LIMIT :limite_filas OFFSET :desde", parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
                 r.getString("persona") == null || r.getString("persona").isEmpty() ? null : r.getString("persona"),
                 r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento"),
                 r.getObject("acta_id", Long.class), r.getString("tipo_asignacion"), r.getBigDecimal("precio_reposicion"),
-                r.getString("moneda_reposicion"), r.getBigDecimal("precio"), r.getString("moneda")));
+                r.getString("moneda_reposicion"), r.getBigDecimal("precio"), r.getString("moneda"), r.getBigDecimal("precio_modelo"),
+                r.getString("moneda_modelo")));
 
         return new Pagina<>(filas, actual, POR_PAGINA_SIN_ACTA, total, ultima);
     }
@@ -432,6 +433,7 @@ public class CalidadDatos {
     private static final String DESDE_SIN_ACTA = """
               FROM asignaciones a
               JOIN equipos e ON e.id = a.equipo_id AND e.deleted_at IS NULL
+              LEFT JOIN modelos m ON m.id = e.modelo_id
               LEFT JOIN personas p ON p.id = a.persona_id
               LEFT JOIN LATERAL (
                     SELECT ac.id, ac.estado_aprobacion, ac.codigo_documento FROM actas ac

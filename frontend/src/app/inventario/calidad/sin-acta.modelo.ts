@@ -14,7 +14,13 @@ export interface SinActaFirmada {
   /** Precio de compra del equipo: en soles o, si no hay, en dólares */
   precioCompra: number | null;
   monedaCompra: string | null;
+  /** Precio de reposición del modelo del equipo (se propone antes que el de compra) */
+  precioModelo: number | null;
+  monedaModelo: string | null;
 }
+
+/** De dónde sale el precio propuesto */
+export type OrigenPrecio = 'ASIGNACION' | 'MODELO' | 'COMPRA' | null;
 
 export interface ActaGenerada {
   asignacionId: number;
@@ -49,19 +55,28 @@ export function estadoActa(fila: SinActaFirmada): { texto: string; clase: string
 }
 
 /**
- * Lo que se propone en el diálogo: el tipo que ya tiene (o asignación directa) y el precio de
- * reposición que ya tiene o, si no, el de compra del equipo.
+ * Lo que se propone en el diálogo: el tipo que ya tiene (o asignación directa) y el precio de reposición que ya
+ * tiene la asignación; si no, el del modelo del equipo; y si tampoco, el de compra.
  */
-export function propuestaDeActa(fila: SinActaFirmada): { tipo: string; precio: number | null; moneda: Moneda } {
+export function propuestaDeActa(fila: SinActaFirmada): {
+  tipo: string;
+  precio: number | null;
+  moneda: Moneda;
+  origen: OrigenPrecio;
+} {
   const tipo = TIPOS_PARA_ACTA.some((t) => t.valor === fila.tipoAsignacion) ? fila.tipoAsignacion! : 'ASIGNACION_DIRECTA';
+  const moneda = (valor: string | null): Moneda => (valor === 'USD' ? 'USD' : 'PEN');
   if (fila.precioReposicion !== null) {
-    return { tipo, precio: fila.precioReposicion, moneda: fila.monedaReposicion === 'USD' ? 'USD' : 'PEN' };
+    return { tipo, precio: fila.precioReposicion, moneda: moneda(fila.monedaReposicion), origen: 'ASIGNACION' };
+  }
+  if (fila.precioModelo !== null) {
+    return { tipo, precio: fila.precioModelo, moneda: moneda(fila.monedaModelo), origen: 'MODELO' };
   }
   if (fila.precioCompra !== null) {
-    return { tipo, precio: fila.precioCompra, moneda: fila.monedaCompra === 'USD' ? 'USD' : 'PEN' };
+    return { tipo, precio: fila.precioCompra, moneda: moneda(fila.monedaCompra), origen: 'COMPRA' };
   }
 
-  return { tipo, precio: null, moneda: 'PEN' };
+  return { tipo, precio: null, moneda: 'PEN', origen: null };
 }
 
 /** "3 actas generadas · 1 omitida" */

@@ -180,6 +180,32 @@ class RegularizacionDeActasTest extends PruebaIntegracion {
     }
 
     @Test
+    void conPrecioEnElModeloSeProponeEseAntesQueElDeCompra() throws Exception {
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long marca = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        long modelo = bd.queryForObject("""
+                INSERT INTO modelos (fabricante_id, tipo_activo_id, nombre, precio_reposicion, moneda_reposicion, precio_actualizado_en)
+                VALUES (?, ?, 'ThinkPad E15', 4200, 'PEN', now()) RETURNING id
+                """, Long.class, marca, tipo);
+        bd.update("UPDATE equipos SET modelo_id = ? WHERE id = ?", modelo, laptop);
+
+        mvc.perform(get(API).param("busqueda", "OSFLAP").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[0].precioModelo").value(4200))
+                .andExpect(jsonPath("$.datos[0].monedaModelo").value("PEN"))
+                .andExpect(jsonPath("$.datos[0].precioCompra").value(850.50));
+
+        // En bloque, "del modelo": el celular (sin modelo con precio) toma el de compra, que no tiene
+        mvc.perform(post(API + "/generar-actas").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"asignacionIds\":[%d,%d],\"tipoAsignacion\":\"ASIGNACION_DIRECTA\",\"precio\":\"MODELO\"}"
+                                .formatted(asignacionLaptop, asignacionCelular)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.generadas.length()").value(2));
+        assertThat(bd.queryForObject("SELECT CONCAT(precio_reposicion, ' ', moneda_reposicion) FROM asignaciones WHERE id = ?", String.class, asignacionLaptop))
+                .isEqualTo("4200.00 PEN");
+        assertThat(bd.queryForObject("SELECT precio_reposicion FROM asignaciones WHERE id = ?", BigDecimal.class, asignacionCelular)).isNull();
+    }
+
+    @Test
     void enBloqueGeneraLasQueSePuedeYResumeLasOmitidas() throws Exception {
         generar(asignacionCelular, "{}").andExpect(status().isOk());
 

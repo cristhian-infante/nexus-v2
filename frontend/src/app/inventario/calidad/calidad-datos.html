@@ -906,10 +906,21 @@
         <input hlmInput id="precio-acta" type="number" min="0" step="0.01" class="w-full" [disabled]="guardando()" [value]="precio ?? ''" (input)="leerPrecio($any($event.target).value)" />
       </div>
       @let f = fila();
-      @if (f?.precioCompra !== null && f?.precioCompra !== undefined) {
-        <p class="text-xs text-muted-foreground">Precio de compra: {{ f!.monedaCompra === 'USD' ? 'US$' : 'S/' }} {{ f!.precioCompra | number: '1.2-2' }}</p>
-      } @else {
-        <p class="text-xs text-muted-foreground">El equipo no tiene precio de compra registrado.</p>
+      @switch (origenPrecio) {
+        @case ('ASIGNACION') {
+          <p class="text-xs text-muted-foreground">El precio que ya tenía la asignación.</p>
+        }
+        @case ('MODELO') {
+          <p class="text-xs text-muted-foreground">Precio de reposición del modelo del equipo.</p>
+        }
+        @case ('COMPRA') {
+          <p class="text-xs text-muted-foreground">
+            El modelo no tiene precio de reposición: se propone el de compra ({{ f!.monedaCompra === 'USD' ? 'US$' : 'S/' }} {{ f!.precioCompra | number: '1.2-2' }}). Ponlo en Modelos para que se use en las próximas.
+          </p>
+        }
+        @default {
+          <p class="text-xs text-muted-foreground">Ni el modelo ni la compra del equipo tienen precio: escríbelo.</p>
+        }
       }
       @if (errores()['precioReposicion']) {
         <p class="text-sm text-destructive">{{ errores()['precioReposicion'] }}</p>
@@ -1031,6 +1042,10 @@
         </div>
         <fieldset class="space-y-2">
           <legend class="mb-1.5 text-sm font-medium">Precio de reposición en caso de extravío</legend>
+          <label class="flex items-start gap-2 text-sm">
+            <input type="radio" name="precio-bloque" class="mt-0.5 size-4 accent-primary" [checked]="precioBloque === 'MODELO'" [disabled]="guardando()" (change)="precioBloque = 'MODELO'" />
+            <span>Precio de reposición del modelo de cada equipo <span class="block text-xs text-muted-foreground">Si el modelo no tiene, el de compra; sin ninguno, queda sin precio.</span></span>
+          </label>
           <label class="flex items-start gap-2 text-sm">
             <input type="radio" name="precio-bloque" class="mt-0.5 size-4 accent-primary" [checked]="precioBloque === 'COMPRA'" [disabled]="guardando()" (change)="precioBloque = 'COMPRA'" />
             <span>Precio de compra de cada equipo <span class="block text-xs text-muted-foreground">Los equipos sin compra registrada quedan sin precio.</span></span>

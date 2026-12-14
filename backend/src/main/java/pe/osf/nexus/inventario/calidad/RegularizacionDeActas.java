@@ -41,7 +41,7 @@ public class RegularizacionDeActas {
     public static final int MAXIMO_POR_BLOQUE = 100;
 
     private static final BigDecimal PRECIO_MAXIMO = new BigDecimal("999999.99");
-    private static final Set<String> PRECIOS_DEL_BLOQUE = Set.of("COMPRA", "FIJO");
+    private static final Set<String> PRECIOS_DEL_BLOQUE = Set.of("MODELO", "COMPRA", "FIJO");
 
     private final JdbcTemplate bd;
     private final Actas actas;
@@ -135,9 +135,13 @@ public class RegularizacionDeActas {
                     if (fijo) {
                         return generarEn(id, tipo, datos.monto(), moneda);
                     }
-                    var compra = precioDeCompra(id);
+                    // MODELO: el precio de reposición del modelo del equipo; si no tiene, el de compra
+                    var propuesto = "MODELO".equals(datos.precio()) ? precioDelModelo(id) : null;
+                    if (propuesto == null) {
+                        propuesto = precioDeCompra(id);
+                    }
 
-                    return generarEn(id, tipo, compra == null ? null : (BigDecimal) compra[0], compra == null ? "PEN" : (String) compra[1]);
+                    return generarEn(id, tipo, propuesto == null ? null : (BigDecimal) propuesto[0], propuesto == null ? "PEN" : (String) propuesto[1]);
                 }));
             } catch (ErrorDeValidacion | NoEncontrado e) {
                 omitidas.add(new Omitida(id, etiquetaDe(id), e.getMessage()));
@@ -239,6 +243,15 @@ public class RegularizacionDeActas {
                        actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, tipo, tipo, cambiaPrecio, precio, cambiaPrecio, moneda, UsuarioActual.id(), asignacionId);
+    }
+
+    /** {precio, moneda} de reposición del modelo del equipo de la asignación, o null si no tiene. */
+    private Object[] precioDelModelo(long asignacionId) {
+        return Filas.primeraONula(bd.query("""
+                        SELECT m.precio_reposicion, COALESCE(m.moneda_reposicion, 'PEN') FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                          JOIN modelos m ON m.id = e.modelo_id WHERE a.id = ? AND m.precio_reposicion IS NOT NULL
+                        """,
+                (r, n) -> new Object[] {r.getBigDecimal(1), r.getString(2)}, asignacionId));
     }
 
     /** {precio, moneda} de la compra del equipo de la asignación, o null si no tiene. */

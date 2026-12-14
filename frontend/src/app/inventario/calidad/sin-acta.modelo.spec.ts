@@ -14,6 +14,8 @@ const fila = (cambios: Partial<SinActaFirmada> = {}): SinActaFirmada => ({
   monedaReposicion: null,
   precioCompra: null,
   monedaCompra: null,
+  precioModelo: null,
+  monedaModelo: null,
   ...cambios,
 });
 
@@ -24,11 +26,30 @@ describe('sin-acta.modelo', () => {
     expect(estadoActa(fila({ acta: 'RECHAZADO', codigoActa: 'OSFCMP0002' })).texto).toBe('Rechazada · OSFCMP0002');
   });
 
-  it('propone el precio de reposición que ya tiene o, si no, el de compra', () => {
-    expect(propuestaDeActa(fila({ precioCompra: 850.5, monedaCompra: 'USD' }))).toEqual({ tipo: 'ASIGNACION_DIRECTA', precio: 850.5, moneda: 'USD' });
-    expect(propuestaDeActa(fila({ tipoAsignacion: 'PRESTAMO_TEMPORAL', precioReposicion: 1200, monedaReposicion: 'PEN', precioCompra: 850.5, monedaCompra: 'USD' })))
-      .toEqual({ tipo: 'PRESTAMO_TEMPORAL', precio: 1200, moneda: 'PEN' });
-    expect(propuestaDeActa(fila({ tipoAsignacion: 'SOLICITUD_INFRA' }))).toEqual({ tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' });
+  it('propone el precio que ya tiene la asignación; si no, el del modelo; y si no, el de compra', () => {
+    expect(propuestaDeActa(fila({ precioCompra: 850.5, monedaCompra: 'USD' }))).toEqual({
+      tipo: 'ASIGNACION_DIRECTA',
+      precio: 850.5,
+      moneda: 'USD',
+      origen: 'COMPRA',
+    });
+    expect(propuestaDeActa(fila({ precioModelo: 4200, monedaModelo: 'PEN', precioCompra: 850.5, monedaCompra: 'USD' }))).toEqual({
+      tipo: 'ASIGNACION_DIRECTA',
+      precio: 4200,
+      moneda: 'PEN',
+      origen: 'MODELO',
+    });
+    expect(
+      propuestaDeActa(
+        fila({ tipoAsignacion: 'PRESTAMO_TEMPORAL', precioReposicion: 1200, monedaReposicion: 'PEN', precioModelo: 4200, precioCompra: 850.5 }),
+      ),
+    ).toEqual({ tipo: 'PRESTAMO_TEMPORAL', precio: 1200, moneda: 'PEN', origen: 'ASIGNACION' });
+    expect(propuestaDeActa(fila({ tipoAsignacion: 'SOLICITUD_INFRA' }))).toEqual({
+      tipo: 'ASIGNACION_DIRECTA',
+      precio: null,
+      moneda: 'PEN',
+      origen: null,
+    });
   });
 
   it('resume el resultado del bloque', () => {

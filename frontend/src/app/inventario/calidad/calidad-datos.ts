@@ -31,6 +31,7 @@ import { SesionService } from '../../nucleo/sesion.service';
 import {
   ActaGenerada,
   Moneda,
+  OrigenPrecio,
   ResultadoBloque,
   SinActaFirmada,
   TIPOS_PARA_ACTA,
@@ -763,18 +764,21 @@ export class CalidadDatos implements OnInit {
   moneda: Moneda = 'PEN';
   fechaFirma = hoyLocal();
   archivo: File | null = null;
-  precioBloque: 'COMPRA' | 'FIJO' = 'COMPRA';
+  precioBloque: 'MODELO' | 'COMPRA' | 'FIJO' = 'MODELO';
+  /** De dónde salió el precio propuesto en el diálogo (para decirlo debajo) */
+  origenPrecio: OrigenPrecio = null;
 
   abrir(dialogo: Dialogo, fila: SinActaFirmada | null = null): void {
     const propuesta = fila
       ? propuestaDeActa(fila)
-      : { tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' as Moneda };
+      : { tipo: 'ASIGNACION_DIRECTA', precio: null, moneda: 'PEN' as Moneda, origen: null };
     this.tipo = propuesta.tipo;
     this.precio = propuesta.precio;
     this.moneda = propuesta.moneda;
+    this.origenPrecio = propuesta.origen;
     this.fechaFirma = hoyLocal();
     this.archivo = null;
-    this.precioBloque = 'COMPRA';
+    this.precioBloque = 'MODELO';
     this.errores.set({});
     this.resultadoBloque.set(null);
     this.fila.set(fila);

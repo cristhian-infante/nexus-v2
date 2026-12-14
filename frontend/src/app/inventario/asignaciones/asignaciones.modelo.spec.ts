@@ -10,7 +10,9 @@ const delModelo = (precio: number, moneda: 'PEN' | 'USD' = 'PEN'): PrecioDelMode
 
 describe('precioAlElegirEquipo', () => {
   it('sin precio escrito propone el del modelo del equipo', () => {
-    expect(precioAlElegirEquipo({ precio: null, moneda: 'PEN' }, null, delModelo(3500, 'USD'))).toEqual({
+    expect(
+      precioAlElegirEquipo({ precio: null, moneda: 'PEN' }, null, delModelo(3500, 'USD')),
+    ).toEqual({
       precio: 3500,
       moneda: 'USD',
     });
@@ -30,7 +32,9 @@ describe('precioAlElegirEquipo', () => {
   });
 
   it('respeta el precio que se escribió a mano', () => {
-    expect(precioAlElegirEquipo({ precio: 2800, moneda: 'PEN' }, delModelo(3500), delModelo(1200))).toEqual({
+    expect(
+      precioAlElegirEquipo({ precio: 2800, moneda: 'PEN' }, delModelo(3500), delModelo(1200)),
+    ).toEqual({
       precio: 2800,
       moneda: 'PEN',
     });
