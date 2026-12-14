@@ -1,7 +1,8 @@
 # Nexus v2
 
 Reescritura de Nexus (Laravel + React) en **Spring Boot + Angular**, con las mismas
-funcionalidades y **la misma base de datos PostgreSQL**.
+funcionalidades y **el mismo esquema de base de datos PostgreSQL** que v1. En producción usa su propia base
+(`nexus_v2`); puede apuntar a la de v1 porque el esquema es compatible.
 
 | Parte | Tecnología |
 |---|---|
@@ -133,7 +134,7 @@ en cada carpeta.
 
 ### Convivencia con v1
 
-v1 y v2 pueden usarse a la vez sobre la misma base mientras dura la migración:
+Si v1 y v2 apuntan a la misma base (por ejemplo, mientras se migra un módulo), pueden usarse a la vez:
 
 - Las notificaciones se guardan en el mismo formato: la campana de cualquiera de las dos las muestra.
 - Los códigos (actas, tickets, solicitudes) se generan con bloqueo, así que no chocan entre versiones
@@ -148,6 +149,7 @@ v1 y v2 pueden usarse a la vez sobre la misma base mientras dura la migración:
 - [x] Fase 2: Asignaciones, actas (firma, hash compatible con v1, PDF) y ventas
 - [x] Fase 3: Mesa de ayuda (tickets, catálogos, reportes), solicitudes, notificaciones (campana, correo, Teams)
 - [x] Fase 4: dashboard, perfil, compras, vacaciones, software y licencias, usuarios y roles, firmas de usuarios, sincronización con Microsoft, tiempo real (SSE)
-- [ ] Pruebas con usuarios reales en un entorno de pruebas y paso a producción por módulos
+- [x] Fase 5: bajas con informe técnico, mantenimientos, garantías, líneas, calidad de datos e informes técnicos de las devoluciones por avería
+- [x] En producción desde noviembre de 2026 (correo, Teams y tareas programadas activos)
 
 El detalle por ruta y regla está en `docs/inventario-nexus-v1.md`.
