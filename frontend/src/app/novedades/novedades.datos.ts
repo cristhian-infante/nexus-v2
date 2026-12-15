@@ -657,6 +657,13 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
+          'Quien emite el acta ahora sale con su nombre corto (el de su cuenta de Microsoft) en la firma de TI y en el aviso "generó el acta", no con el nombre completo de RR.HH. Las actas pendientes ya se corrigieron; las firmadas quedan como se firmaron.',
+        icono: 'lucideSignature',
+        permiso: 'inventario.actas.ver',
+      },
+      {
+        desde: '3.0.11',
+        texto:
           'Las actas mostraban el correo personal de la persona (el que trae Planillas) en vez del corporativo. Ahora llevan el de su cuenta de Microsoft; las pendientes ya se corrigieron y las firmadas quedan como se firmaron. Las personas nuevas que llegan por la sincronización también se guardan con su correo corporativo.',
         icono: 'lucideMail',
         permiso: 'inventario.actas.ver-todas',

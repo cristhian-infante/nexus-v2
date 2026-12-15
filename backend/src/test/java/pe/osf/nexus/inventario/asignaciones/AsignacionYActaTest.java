@@ -110,6 +110,10 @@ class AsignacionYActaTest extends PruebaIntegracion {
 
     @Test
     void asignaCreaElActaDeEntregaYElBeneficiarioLaFirma() throws Exception {
+        // TI firma con el nombre corto de su usuario, no con el completo que trae RR.HH. en su persona
+        long personaTi = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('USUARIO GUILBERTO', 'DE PRUEBA', '70382140') RETURNING id",
+                Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", personaTi);
         asignar(laptop, "", new MockMultipartFile("fotos", "frente.png", "image/png", PNG))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigoActa").value(ENTREGA_1));

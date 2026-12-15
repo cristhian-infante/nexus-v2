@@ -25,8 +25,9 @@ public class FirmanteTi {
     }
 
     /**
-     * La firma activa del usuario y su nombre: personas.nombres + apellidos; si no, el nombre de la
-     * firma o el del usuario. Incluye usuarios eliminados (actas antiguas sin firmante guardado).
+     * La firma activa del usuario y su nombre: el corto de su usuario (el de Microsoft, "Cristhian Infante Bure"), no
+     * el completo de RR.HH. con los dos nombres; si no lo tiene (o es solo un login), el de su persona o el de la firma. Incluye usuarios eliminados
+     * (actas antiguas sin firmante guardado).
      */
     public Firmante de(Long usuarioId) {
         if (usuarioId == null) {
@@ -42,9 +43,14 @@ public class FirmanteTi {
                  WHERE u.id = ?
                 """, usuarioId));
 
-        String nombre = usuario == null ? null : (String) usuario.get("persona");
+        // Un usuario cuyo nombre es solo un login ("lsoto", de v1) firma con el de su persona
+        String nombre = usuario == null ? null : (String) usuario.get("name");
+        if ((nombre == null || !nombre.trim().contains(" ")) && usuario != null && usuario.get("persona") != null
+                && !usuario.get("persona").toString().isBlank()) {
+            nombre = (String) usuario.get("persona");
+        }
         if (nombre == null || nombre.isBlank()) {
-            nombre = firma != null ? firma.get("nombre_mostrar").toString() : (usuario == null ? "ADMINISTRADOR" : usuario.get("name").toString());
+            nombre = firma != null ? firma.get("nombre_mostrar").toString() : "ADMINISTRADOR";
         }
 
         return new Firmante(firma == null ? null : firma.get("ruta_imagen").toString(), nombre.toUpperCase(ES));
