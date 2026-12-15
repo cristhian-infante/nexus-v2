@@ -85,6 +85,11 @@ export function redondear(monto: number): number {
 }
 
 /** Suma de precios en centavos (sin los restos de sumar decimales); los vacíos no suman */
+/** El valor que comparten todos los equipos de un modelo (undefined si tienen distintos o no hay ninguno) */
+export function valorComun(valores: Set<number | null>): number | null | undefined {
+  return valores.size === 1 ? [...valores][0] : undefined;
+}
+
 export function sumarPrecios(precios: (number | null)[]): number {
   return precios.reduce<number>((suma, precio) => suma + Math.round(Number(precio ?? 0) * 100), 0) / 100;
 }
@@ -189,7 +194,8 @@ export class CompraFormulario implements OnInit {
   /** "Aplicar a todos": lo que se llene se pone en todos los equipos (o en los filtrados) */
   masivo = { empresaId: null as number | null, precio: null as number | null, garantiaMeses: null as number | null };
   /** A qué equipos se aplica: null = todos (o los filtrados); si no, solo los de ese modelo */
-  modeloMasivo: string | null = null;
+  /** El modelo elegido en "A qué equipos": también filtra la tabla a sus equipos */
+  readonly modeloMasivo = signal<string | null>(null);
 
   /** El modelo de un equipo, para agrupar (fabricante y modelo, o "Sin modelo") */
   private modeloDe(item: ItemCompra): string {
@@ -198,24 +204,35 @@ export class CompraFormulario implements OnInit {
 
   /** Los modelos de la compra, con cuántos equipos y el precio que tienen (si todos tienen el mismo) */
   readonly modelos = computed(() => {
-    const grupos = new Map<string, { nombre: string; cantidad: number; precios: Set<number | null> }>();
+    type Grupo = { nombre: string; cantidad: number; precios: Set<number | null>; empresas: Set<number | null>; garantias: Set<number | null> };
+    const grupos = new Map<string, Grupo>();
     for (const item of this.items()) {
       const nombre = this.modeloDe(item);
-      const grupo = grupos.get(nombre) ?? { nombre, cantidad: 0, precios: new Set<number | null>() };
+      const grupo = grupos.get(nombre) ?? { nombre, cantidad: 0, precios: new Set(), empresas: new Set(), garantias: new Set() };
       grupo.cantidad++;
       grupo.precios.add(item[this.campo()] ?? null);
+      grupo.empresas.add(item.empresaId ?? null);
+      grupo.garantias.add(item.garantiaMeses ?? null);
       grupos.set(nombre, grupo);
     }
+    const comun = valorComun;
     return [...grupos.values()]
-      .map((g) => ({ nombre: g.nombre, cantidad: g.cantidad, precio: g.precios.size === 1 ? [...g.precios][0] : undefined }))
+      .map((g) => ({ nombre: g.nombre, cantidad: g.cantidad, precio: comun(g.precios), empresaId: comun(g.empresas), garantiaMeses: comun(g.garantias) }))
       .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
   });
 
-  /** Elegir un modelo propone su precio actual (si todos sus equipos tienen el mismo) */
+  /**
+   * Elegir un modelo filtra la tabla a sus equipos y propone su empresa, precio y garantía actuales (los que tienen todos
+   * sus equipos; si difieren, queda vacío = sin cambiar)
+   */
   elegirModeloMasivo(nombre: string | null): void {
-    this.modeloMasivo = nombre;
+    this.modeloMasivo.set(nombre);
     const modelo = this.modelos().find((m) => m.nombre === nombre);
-    this.masivo = { ...this.masivo, precio: modelo && modelo.precio !== undefined ? modelo.precio : null };
+    this.masivo = {
+      empresaId: modelo?.empresaId ?? null,
+      precio: modelo?.precio ?? null,
+      garantiaMeses: modelo?.garantiaMeses ?? null,
+    };
   }
 
   /** Sin subtotal (compra antigua o aún sin llenar): se puede tomar la suma de los equipos */
@@ -225,11 +242,16 @@ export class CompraFormulario implements OnInit {
   /** Filtro de los equipos ya agregados (con muchos equipos) */
   readonly filtroItems = signal('');
   /** Los equipos que se ven, con su posición en la lista (los cambios y los errores van por posición) */
-  readonly itemsFiltrados = computed(() => {
+  readonly filtradosPorTexto = computed(() => {
     const texto = this.filtroItems().trim().toLowerCase();
     return this.items()
       .map((item, indice) => ({ item, indice }))
       .filter(({ item }) => !texto || [item.etiqueta, item.descripcion, item.numeroSerie, item.observaciones].some((valor) => valor?.toLowerCase().includes(texto)));
+  });
+  /** Y, con un modelo elegido en "A qué equipos", solo los suyos */
+  readonly itemsFiltrados = computed(() => {
+    const modelo = this.modeloMasivo();
+    return modelo === null ? this.filtradosPorTexto() : this.filtradosPorTexto().filter(({ item }) => this.modeloDe(item) === modelo);
   });
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
@@ -422,12 +444,8 @@ export class CompraFormulario implements OnInit {
 
   aplicarATodos(): void {
     const { empresaId, precio, garantiaMeses } = this.masivo;
-    const modelo = this.modeloMasivo;
-    const destino = new Set(
-      this.itemsFiltrados()
-        .filter((fila) => modelo === null || this.modeloDe(fila.item) === modelo)
-        .map((fila) => fila.indice),
-    );
+    const modelo = this.modeloMasivo();
+    const destino = new Set(this.itemsFiltrados().map((fila) => fila.indice));
     const campo = this.campo();
     this.items.update((items) =>
       items.map((item, indice) =>
@@ -442,8 +460,8 @@ export class CompraFormulario implements OnInit {
       ),
     );
     avisos.exito(`Se aplicó a ${destino.size} ${destino.size === 1 ? 'equipo' : 'equipos'}${modelo ? ' ' + modelo : ''}.`);
-    this.masivo = { empresaId: null, precio: null, garantiaMeses: null };
-    this.modeloMasivo = null;
+    // El modelo queda elegido (y la tabla filtrada) para revisar lo aplicado; sus valores ya son los nuevos
+    this.elegirModeloMasivo(modelo);
   }
 
   /** Al editar, si se llegó desde el detalle de la compra, se vuelve a él con el Atrás (no al listado) */

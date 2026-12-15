@@ -232,8 +232,8 @@
           <p class="w-full text-xs font-semibold tracking-wide text-muted-foreground uppercase">Aplicar en bloque</p>
           <div class="min-w-48 flex-1 space-y-1 sm:max-w-72">
             <label class="text-xs text-muted-foreground" for="masivo-modelo">A qué equipos</label>
-            <select id="masivo-modelo" name="masivoModelo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="modeloMasivo" (ngModelChange)="elegirModeloMasivo($event)">
-              <option [ngValue]="null">{{ filtroItems() ? 'Los ' + itemsFiltrados().length + ' filtrados' : 'Todos (' + items().length + ')' }}</option>
+            <select id="masivo-modelo" name="masivoModelo" class="h-9 w-full rounded-md border bg-background px-2 text-sm" [ngModel]="modeloMasivo()" (ngModelChange)="elegirModeloMasivo($event)">
+              <option [ngValue]="null">{{ filtroItems() ? 'Los ' + filtradosPorTexto().length + ' filtrados' : 'Todos (' + items().length + ')' }}</option>
               @if (modelos().length > 1) {
                 @for (m of modelos(); track m.nombre) {
                   <option [ngValue]="m.nombre">{{ m.nombre }} ({{ m.cantidad }})</option>

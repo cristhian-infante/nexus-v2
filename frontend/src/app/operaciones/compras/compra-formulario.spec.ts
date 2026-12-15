@@ -1,4 +1,4 @@
-import { claveCompraEnCurso, etiquetasParaAgregar, porcentajeRedondo, redondear, sumarPrecios } from './compra-formulario';
+import { claveCompraEnCurso, etiquetasParaAgregar, porcentajeRedondo, redondear, sumarPrecios, valorComun } from './compra-formulario';
 
 describe('IGV de una compra', () => {
   it('reconoce un IGV guardado que es un porcentaje entero del subtotal', () => {
@@ -40,5 +40,14 @@ describe('Volver de "Crear varios" con los equipos creados', () => {
   it('lo escrito se guarda aparte para una compra nueva y para cada compra en edición', () => {
     expect(claveCompraEnCurso(undefined)).toBe('nexus.compra-en-curso.nueva');
     expect(claveCompraEnCurso('15')).toBe('nexus.compra-en-curso.15');
+  });
+});
+
+describe('Aplicar en bloque por modelo', () => {
+  it('propone la empresa, el precio o la garantía solo si todos sus equipos tienen la misma', () => {
+    expect(valorComun(new Set([36]))).toBe(36);
+    expect(valorComun(new Set([null]))).toBeNull();
+    expect(valorComun(new Set([12, 36]))).toBeUndefined();
+    expect(valorComun(new Set())).toBeUndefined();
   });
 });
