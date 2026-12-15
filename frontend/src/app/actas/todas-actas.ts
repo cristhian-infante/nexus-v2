@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
+  lucideBellRing,
   lucideEllipsis,
   lucideEye,
   lucideFileX,
@@ -35,6 +36,7 @@ import {
   TIPOS_ACTA,
   TipoActa,
   accionesDeActa,
+  sePuedeRecordar,
 } from './actas.modelo';
 import { SelectorBuscable } from '../compartido/selector-buscable';
 import { VisorDocumento } from '../compartido/visor-documento';
@@ -76,6 +78,7 @@ type AccionConMotivo = 'eliminar' | 'anular' | 'sin-firma';
   providers: [
     provideIcons({
       lucideBan,
+      lucideBellRing,
       lucideEllipsis,
       lucideEye,
       lucideFileX,
@@ -151,6 +154,20 @@ type AccionConMotivo = 'eliminar' | 'anular' | 'sin-firma';
         @if (tipo() || estado() || listado.busqueda()) {
           <button hlmBtn variant="ghost" size="sm" (click)="limpiar()">Limpiar filtros</button>
         }
+        @if (puedeRecordar() && (conteos()?.pendientes ?? 0) > 0) {
+          <button
+            hlmBtn
+            variant="outline"
+            size="sm"
+            class="ml-auto"
+            [disabled]="recordando()"
+            title="Avisa a cada persona con un acta pendiente que aún no se recordó hoy"
+            (click)="recordarTodas()"
+          >
+            <ng-icon name="lucideBellRing" class="mr-1.5" />
+            {{ recordando() ? 'Recordando…' : 'Recordar firma a todos (' + conteos()?.pendientes + ')' }}
+          </button>
+        }
       </div>
 
       <div hlmTableContainer class="rounded-xl border">
@@ -204,6 +221,17 @@ type AccionConMotivo = 'eliminar' | 'anular' | 'sin-firma';
                       {{ acta.aprobadaEn | date: 'dd/MM/yyyy' }}
                     </div>
                   }
+                  @if (acta.estado === 'PENDIENTE') {
+                    @if (acta.sinFormaDeAvisar) {
+                      <div class="mt-1 text-xs text-amber-700 dark:text-amber-400" title="Agrega su correo en Personas o pídele que firme en papel">
+                        Sin usuario ni correo
+                      </div>
+                    } @else if (acta.firmaRecordadaEn) {
+                      <div class="mt-1 text-xs text-muted-foreground">
+                        Recordada {{ acta.firmaRecordadaEn | date: 'dd/MM' }}{{ (acta.firmaRecordatorios ?? 0) > 1 ? ' · ' + acta.firmaRecordatorios + ' veces' : '' }}
+                      </div>
+                    }
+                  }
                 </td>
                 <td hlmTd>{{ acta.creadaEn | date: 'dd/MM/yyyy' }}</td>
                 <td hlmTd class="text-right">
@@ -249,6 +277,22 @@ type AccionConMotivo = 'eliminar' | 'anular' | 'sin-firma';
                             ><ng-icon name="lucidePencil" />Editar</a
                           >
                         }
+                      }
+                      @if (puedeRecordar() && acta.estado === 'PENDIENTE') {
+                        <button
+                          hlmDropdownMenuItem
+                          [disabled]="!sePuedeRecordar(acta, hoy)"
+                          [title]="
+                            acta.sinFormaDeAvisar
+                              ? 'La persona no tiene usuario ni correo'
+                              : sePuedeRecordar(acta, hoy)
+                                ? ''
+                                : 'Ya se le recordó hoy'
+                          "
+                          (click)="recordar(acta)"
+                        >
+                          <ng-icon name="lucideBellRing" />Recordar firma
+                        </button>
                       }
                       @if (puedeCerrarSinFirma(acta)) {
                         <button hlmDropdownMenuItem (click)="abrir('sin-firma', acta)">
@@ -525,6 +569,60 @@ export class TodasActas implements OnInit {
   /** Firmada: no se borra, se anula con su motivo */
   puedeAnular(acta: FilaActa): boolean {
     return accionesDeActa(acta).anular && this.sesion.puede('inventario.actas.anular');
+  }
+
+  protected readonly sePuedeRecordar = sePuedeRecordar;
+  /** Hoy (AAAA-MM-DD, hora local): una misma acta se recuerda una vez al día */
+  protected readonly hoy = new Date().toLocaleDateString('en-CA');
+  readonly recordando = signal(false);
+
+  /** Recordar la firma lo hace quien corrige actas */
+  puedeRecordar(): boolean {
+    return this.sesion.puede('inventario.actas.regenerar');
+  }
+
+  /** Le recuerda a la persona que firme (campana, correo y Teams; sin usuario, al correo de su ficha) */
+  async recordar(acta: FilaActa): Promise<void> {
+    try {
+      const { via } = await this.http.post<{ via: 'USUARIO' | 'CORREO' }>(`${API_ACTAS}/${acta.id}/recordar-firma`, {});
+      avisos.exito(
+        via === 'CORREO'
+          ? `Recordatorio enviado al correo de ${acta.persona ?? 'la persona'} (no tiene usuario en ORVEX).`
+          : `Recordatorio enviado a ${acta.persona ?? 'la persona'}.`,
+      );
+      this.listado.cargar(this.listado.pagina()).catch(avisos.error);
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      avisos.error(errorApi.estado === 422 ? (errorApi.errores['general'] ?? errorApi.message) : errorApi);
+    }
+  }
+
+  /** Recuerda a todas las pendientes que aún no se recordaron hoy */
+  async recordarTodas(): Promise<void> {
+    this.recordando.set(true);
+    try {
+      const resultado = await this.http.post<{ recordadas: number; sinFormaDeAvisar: string[] }>(
+        `${API_ACTAS}/recordar-firmas`,
+        {},
+      );
+      if (resultado.recordadas) {
+        avisos.exito(
+          `${resultado.recordadas} ${resultado.recordadas === 1 ? 'recordatorio enviado' : 'recordatorios enviados'}.`,
+        );
+      } else {
+        avisos.exito('No había actas por recordar: las pendientes ya se recordaron hoy.');
+      }
+      if (resultado.sinFormaDeAvisar.length) {
+        avisos.error(
+          `Sin usuario ni correo para avisar: ${resultado.sinFormaDeAvisar.join(', ')}. Agrega su correo en Personas o pide que firmen en papel.`,
+        );
+      }
+      this.listado.cargar(this.listado.pagina()).catch(avisos.error);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.recordando.set(false);
+    }
   }
 
   /** Pendiente que nadie va a firmar: se cierra sin firma con su motivo, sin entrar a su ficha */

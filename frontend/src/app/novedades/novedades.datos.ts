@@ -130,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Recordatorio de firma de actas: en Todas las actas, el menú "⋯" de un acta pendiente trae "Recordar firma" (una vez al día) y arriba está "Recordar firma a todos". A la persona le llega en la campana, por correo y por Teams; si no tiene usuario en ORVEX, a su correo. Además se recuerda solo cada 3 días mientras siga pendiente y, si pasa de 15 días, a quien emitió el acta le llega un aviso. La tabla muestra cuándo se recordó y avisa si la persona no tiene usuario ni correo.',
+        icono: 'lucideBellRing',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas/todas',
+        destacado: true,
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Precio de reposición en el modelo: ponlo una vez en Modelos y se propone solo al asignar cualquiera de sus equipos (se puede cambiar para esa entrega). Cada asignación y su acta guardan su propio precio, así que actualizar el del modelo no cambia ningún acta. Pasado un año se pide revisarlo: llega un aviso y sale en Calidad de datos › Precios por revisar, donde lo actualizas o confirmas que sigue vigente. Para empezar, Calidad de datos › Modelos sin precio sugiere el promedio de sus últimas compras (úsalo con un clic, o todos a la vez), o cárgalos en la hoja modelos de la plantilla de carga. Al generar un acta desde Calidad de datos también se propone el del modelo antes que el de compra.',
         icono: 'lucideTags',
         permiso: 'inventario.asignaciones.asignar',
@@ -350,6 +359,22 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        texto:
+          'Ficha de la compra más clara: los equipos van agrupados por modelo (plegados; ábrelos o busca) con su empresa, precio y garantía en la cabecera, y en cada fila solo lo que cambia: etiqueta, serie y quién lo tiene, con lo distinto resaltado. Chips para ver asignados, disponibles o en uso, el aviso dice cuánto suman de menos o de más los equipos, y los documentos van arriba.',
+        icono: 'lucideShoppingCart',
+        permiso: 'operaciones.compras.ver',
+        enlace: '/operaciones/compras',
+        desde: '3.0.11',
+      },
+      {
+        texto:
+          'Editar una compra › Aplicar en bloque: al elegir un modelo en "A qué equipos", la tabla muestra solo sus equipos y se proponen su empresa, precio y garantía.',
+        icono: 'lucideFilter',
+        permiso: 'operaciones.compras.editar',
+        enlace: '/operaciones/compras',
+        desde: '3.0.11',
+      },
       {
         texto:
           'Equipos sin serie a la vista: escribe N/A, S/N o «No visible» y se guarda sin serie, sin chocar con otros. Un modelo puede llamarse igual en otro fabricante o tipo («Otro» de NETCOM y «Otro» de TP-Link), y solo pide lo que su tipo tiene: CPU, RAM y discos en cómputo; CPU, RAM y almacenamiento en un celular; nada de eso en un UPS, monitor o módem.',
@@ -621,6 +646,13 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     corregido: [
+      {
+        desde: '3.0.11',
+        texto:
+          'Los PDF de las órdenes de compra salían en blanco en el visor: venían con un enlace http y el navegador los bloqueaba. Ahora se abren por https.',
+        icono: 'lucideFileText',
+        permiso: 'operaciones.compras.ver',
+      },
       {
         desde: '3.0.10',
         texto:

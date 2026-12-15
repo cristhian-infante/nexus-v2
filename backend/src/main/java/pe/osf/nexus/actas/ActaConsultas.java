@@ -37,7 +37,8 @@ public class ActaConsultas {
     }
 
     public record FilaActa(long id, String codigo, String tipo, String estado, int version, String etiqueta, String equipo, String persona,
-                           LocalDateTime creadaEn, LocalDateTime aprobadaEn, String aprobadaPor, String rechazadaPor) {
+                           LocalDateTime creadaEn, LocalDateTime aprobadaEn, String aprobadaPor, String rechazadaPor,
+                           LocalDateTime firmaRecordadaEn, int firmaRecordatorios, boolean sinFormaDeAvisar) {
     }
 
     /**
@@ -71,7 +72,9 @@ public class ActaConsultas {
             SELECT ac.id, ac.codigo_documento, ac.tipo_documento, ac.estado_aprobacion, ac.version, e.etiqueta,
                    NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre, CASE WHEN t.nombre IS NULL THEN '' ELSE ' (' || t.nombre || ')' END)), '') AS equipo,
                    NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, ac.created_at, ac.fecha_aprobacion,
-                   ua.name AS aprobada_por, ur.name AS rechazada_por
+                   ua.name AS aprobada_por, ur.name AS rechazada_por, ac.firma_recordada_en, ac.firma_recordatorios,
+                   NOT EXISTS (SELECT 1 FROM users ub WHERE ub.persona_id = a.persona_id AND ub.estado AND ub.deleted_at IS NULL)
+                       AND NULLIF(TRIM(p.correo), '') IS NULL AS sin_forma_de_avisar
             """;
 
     private static final String DESDE = """
@@ -142,7 +145,8 @@ public class ActaConsultas {
                 parametros, (r, n) -> new FilaActa(r.getLong("id"), r.getString("codigo_documento"), r.getString("tipo_documento"),
                         r.getString("estado_aprobacion"), r.getInt("version"), r.getString("etiqueta"), r.getString("equipo"), r.getString("persona"),
                         fecha(r.getTimestamp("created_at")), fecha(r.getTimestamp("fecha_aprobacion")), r.getString("aprobada_por"),
-                        r.getString("rechazada_por")));
+                        r.getString("rechazada_por"), fecha(r.getTimestamp("firma_recordada_en")), r.getInt("firma_recordatorios"),
+                        r.getBoolean("sin_forma_de_avisar")));
 
         return new Pagina<>(filas, actual, porPagina, total, ultima);
     }

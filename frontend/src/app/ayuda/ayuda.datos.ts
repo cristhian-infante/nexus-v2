@@ -437,6 +437,18 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Recordar a la persona que firme su acta',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas/todas',
+        pasos: [
+          'En Todas las actas, en el acta pendiente pulsa "⋯" › Recordar firma. Se puede una vez al día por acta.',
+          'Para avisar a todos de una vez, pulsa "Recordar firma a todos": va a cada pendiente que aún no se recordó hoy.',
+          'A la persona le llega en la campana, por correo y por Teams, según su perfil; si no tiene usuario en ORVEX, a su correo. Bajo "Pendiente" ves cuándo se recordó y cuántas veces.',
+          'Si dice "Sin usuario ni correo", no hay cómo avisarle: agrega su correo en Personas o pídele que firme en papel.',
+          'No hace falta estar encima: ORVEX lo recuerda solo cada 3 días mientras siga pendiente y, si pasa de 15 días, te avisa a ti (quien emitió el acta). Las devoluciones que esperan el informe técnico no se recuerdan.',
+        ],
+      },
+      {
         titulo: 'Ver, descargar o imprimir el acta en PDF',
         permiso: 'inventario.actas.descargar-pdf',
         pasos: [

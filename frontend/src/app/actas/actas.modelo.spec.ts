@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accionesDeActa, fechaLarga, formatoMoneda, periodoTexto, textoSnapshot, unir } from './actas.modelo';
+import { FilaActa, accionesDeActa, fechaLarga, formatoMoneda, periodoTexto, sePuedeRecordar, textoSnapshot, unir } from './actas.modelo';
 
 describe('actas.modelo', () => {
   it('formatea montos en soles y dólares con miles y dos decimales', () => {
@@ -43,5 +43,14 @@ describe('accionesDeActa', () => {
     expect(accionesDeActa({ tipo: 'VENTA', estado: 'PENDIENTE' })).toEqual({ editar: false, eliminar: false, anular: false, cerrarSinFirma: false });
     expect(accionesDeActa({ tipo: 'VENTA', estado: 'RECHAZADO' })).toEqual({ editar: false, eliminar: true, anular: false, cerrarSinFirma: false });
     expect(accionesDeActa({ tipo: 'VENTA', estado: 'APROBADO' })).toEqual({ editar: false, eliminar: false, anular: false, cerrarSinFirma: false });
+  });
+
+  it('una pendiente se recuerda una vez al día y solo si hay cómo avisar a la persona', () => {
+    const acta = { estado: 'PENDIENTE', firmaRecordadaEn: null, sinFormaDeAvisar: false } as FilaActa;
+    expect(sePuedeRecordar(acta, '2026-12-15')).toBe(true);
+    expect(sePuedeRecordar({ ...acta, firmaRecordadaEn: '2026-12-15T09:00:00' }, '2026-12-15')).toBe(false);
+    expect(sePuedeRecordar({ ...acta, firmaRecordadaEn: '2026-12-14T09:00:00' }, '2026-12-15')).toBe(true);
+    expect(sePuedeRecordar({ ...acta, sinFormaDeAvisar: true }, '2026-12-15')).toBe(false);
+    expect(sePuedeRecordar({ ...acta, estado: 'APROBADO' }, '2026-12-15')).toBe(false);
   });
 });

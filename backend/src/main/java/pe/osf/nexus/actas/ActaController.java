@@ -57,6 +57,11 @@ public class ActaController {
     private final Evidencias evidencias;
     private final InformesTecnicos informesTecnicos;
     private final InformeTecnicoPdf informeTecnicoPdf;
+    private final RecordatoriosFirma recordatorios;
+
+    /** Cómo le llegó el recordatorio de firma: a su usuario o solo al correo de su ficha */
+    public record Recordada(RecordatoriosFirma.Via via) {
+    }
 
     /** La firma con que el usuario valida el informe técnico de su devolución */
     public record ValidacionInforme(String firma) {
@@ -335,6 +340,20 @@ public class ActaController {
         actas.anular(id, anulacion.motivo());
 
         return consultas.detalle(id, lector(autenticacion));
+    }
+
+    /** Le recuerda a la persona que firme su acta pendiente (una vez al día) */
+    @PostMapping("/{id}/recordar-firma")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Recordada recordarFirma(@PathVariable long id) {
+        return new Recordada(recordatorios.recordarAMano(id));
+    }
+
+    /** Recuerda la firma de todas las pendientes que aún no se recordaron hoy */
+    @PostMapping("/recordar-firmas")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public RecordatoriosFirma.ResultadoTodas recordarFirmas() {
+        return recordatorios.recordarTodas();
     }
 
     /** Deshace un "cerrar sin firma" hecho por error: vuelve a esperar la firma */

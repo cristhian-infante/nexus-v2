@@ -149,6 +149,16 @@ public class Notificaciones {
         }
     }
 
+    /**
+     * Solo el correo, a una dirección (una persona sin usuario en Nexus, p. ej. para recordarle firmar su acta): sale
+     * después de confirmar la transacción y en otro hilo, como los demás.
+     */
+    public void enviarCorreoA(String email, String nombre, Correo datos) {
+        if (email != null && !email.isBlank()) {
+            despuesDeConfirmar(() -> enviarCorreo(email, nombre, datos));
+        }
+    }
+
     /** Enlace a una pantalla de Nexus: la URL del frontend (con o sin "/" final) + la ruta ("/soporte/tickets/5"). */
     public static String enlace(String frontendUrl, String ruta) {
         return frontendUrl.replaceAll("/+$", "") + ruta;

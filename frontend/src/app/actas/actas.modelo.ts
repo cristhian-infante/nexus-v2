@@ -20,6 +20,20 @@ export interface FilaActa {
   aprobadaEn: string | null;
   aprobadaPor: string | null;
   rechazadaPor: string | null;
+  /** Última vez que se le recordó firmar a la persona (a mano o solo) y cuántas veces */
+  firmaRecordadaEn?: string | null;
+  firmaRecordatorios?: number;
+  /** La persona no tiene usuario en ORVEX ni correo en su ficha: no hay cómo recordarle */
+  sinFormaDeAvisar?: boolean;
+}
+
+/** Se le puede recordar hoy: pendiente, con cómo avisarle y sin recordatorio de hoy */
+export function sePuedeRecordar(acta: FilaActa, hoy: string): boolean {
+  return (
+    acta.estado === 'PENDIENTE' &&
+    !acta.sinFormaDeAvisar &&
+    !(acta.firmaRecordadaEn && acta.firmaRecordadaEn.slice(0, 10) === hoy)
+  );
 }
 
 export interface ConteosActas {
