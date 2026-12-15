@@ -1,4 +1,4 @@
-import { nombreDeCabecera, nombreDeDocumento } from './visor-documento';
+import { enlaceParaLaPagina, nombreDeCabecera, nombreDeDocumento } from './visor-documento';
 
 describe('nombreDeDocumento', () => {
   it('toma el último tramo del enlace, sin codificar', () => {
@@ -20,5 +20,12 @@ describe('nombreDeCabecera', () => {
   it('sin cabecera o sin nombre, no hay nombre', () => {
     expect(nombreDeCabecera(null)).toBeNull();
     expect(nombreDeCabecera('inline')).toBeNull();
+  });
+
+  it('en una página https pide por https los enlaces http (si no, el navegador los bloquea)', () => {
+    const enlace = 'http://storage.osf.pe/documentos/ordenes/OC-1218-12-26-11.pdf';
+    expect(enlaceParaLaPagina(enlace, 'https:')).toBe('https://storage.osf.pe/documentos/ordenes/OC-1218-12-26-11.pdf');
+    expect(enlaceParaLaPagina(enlace, 'http:')).toBe(enlace);
+    expect(enlaceParaLaPagina('https://apps.osf.pe/a.pdf', 'https:')).toBe('https://apps.osf.pe/a.pdf');
   });
 });

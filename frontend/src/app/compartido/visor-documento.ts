@@ -34,6 +34,14 @@ export function nombreDeCabecera(cabecera: string | null): string | null {
   }
 }
 
+/**
+ * Un enlace http:// en una página https:// el navegador lo bloquea (contenido mixto) y el visor sale en blanco: se pide por
+ * https:// (los enlaces de las listas de Microsoft vienen como http://storage.osf.pe/..., que también atiende por https).
+ */
+export function enlaceParaLaPagina(url: string, protocoloDeLaPagina: string): string {
+  return protocoloDeLaPagina === 'https:' && /^http:\/\//i.test(url) ? 'https://' + url.slice('http://'.length) : url;
+}
+
 function claseDeEnlace(url: string): ClaseDocumento {
   const ruta = url.split(/[?#]/)[0].toLowerCase();
   if (ruta.endsWith('.pdf')) {
@@ -126,7 +134,13 @@ export class VisorDocumento {
     return url.startsWith('/api/') || (url.startsWith(this.base + '/api/') && this.base !== '') || url.startsWith(location.origin + '/api/');
   });
   /** Lo que se muestra y se abre: la copia en memoria (Nexus) o el enlace tal cual */
-  protected readonly direccion = computed(() => (this.esDeNexus() ? (this.archivo()?.objeto ?? null) : this.url()));
+  protected readonly direccion = computed(() => {
+    if (this.esDeNexus()) {
+      return this.archivo()?.objeto ?? null;
+    }
+    const url = this.url();
+    return url ? enlaceParaLaPagina(url, location.protocol) : null;
+  });
   protected readonly nombre = computed(() => this.titulo() ?? this.archivo()?.nombre ?? nombreDeDocumento(this.url() ?? ''));
   /** Al descargar, el nombre real del archivo (acta-OSFCMP0041.pdf), no el título */
   protected readonly nombreArchivo = computed(() => this.archivo()?.nombre ?? this.nombre());
