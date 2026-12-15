@@ -19,6 +19,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService, ErrorApi } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { CONFIGURACION } from '../nucleo/configuracion';
+import { SesionService } from '../nucleo/sesion.service';
 import {
   CATEGORIAS_EVIDENCIA,
   Checklist,
@@ -51,11 +52,27 @@ interface DatosEntrega {
 }
 
 const API = '/api/inventario/actas';
+const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
+
+/** El precio que se propone al generar el acta (del modelo o de la compra) y de dónde salió */
+export interface PropuestaDePrecio {
+  precio: number | null;
+  moneda: string;
+  texto: string | null;
+}
+
+/** El acta que se generó para firmar */
+export interface ActaGeneradaParaFirmar {
+  asignacionId: number;
+  actaId: number;
+  codigo: string;
+}
 
 /**
  * Editar un acta pendiente de firma (la misma acta, sin generar otra versión): datos del equipo y de la entrega,
  * checklist u observaciones, y sus fotos. Se abre en la ficha del acta y en "Todas las actas"; si no recibe el
- * detalle ya cargado, lo pide con el id.
+ * detalle ya cargado, lo pide con el id. Con asignacionId, en cambio, genera el acta de entrega para firmar
+ * (Calidad de datos): muestra todo lo que llevará, para corregirlo ahí mismo antes de enviarla.
  */
 @Component({
   selector: 'nx-editar-acta',
@@ -75,6 +92,7 @@ const API = '/api/inventario/actas';
 export class EditarActa {
   private readonly http = inject(ApiService);
   private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  private readonly sesion = inject(SesionService);
 
   readonly abierto = model(false);
   /** El acta que se edita */
@@ -83,6 +101,22 @@ export class EditarActa {
   readonly detalle = input<DetalleActa | null>(null);
   /** Al guardar: el acta actualizada */
   readonly guardado = output<DetalleActa>();
+
+  /** Generar el acta de esta asignación (en vez de editar una que ya existe) */
+  readonly asignacionId = input<number | null>(null);
+  /** Al generar: el equipo y a quién, para el encabezado */
+  readonly equipo = input<string | null>(null);
+  readonly beneficiario = input<string | null>(null);
+  /** Al generar sin precio en la asignación: el que se propone y de dónde salió */
+  readonly propuesta = input<PropuestaDePrecio | null>(null);
+  /** Al generar: el acta creada */
+  readonly generada = output<ActaGeneradaParaFirmar>();
+
+  readonly generando = computed(() => this.asignacionId() !== null);
+  /** Las fotos se suben al acta ya creada: hace falta poder corregir actas */
+  readonly puedeSubirFotos = computed(() => !this.generando() || this.sesion.puede('inventario.actas.regenerar'));
+  /** De dónde salió el precio propuesto (al generar) */
+  readonly textoPrecio = signal<string | null>(null);
 
   protected readonly etiquetasChecklist = ETIQUETAS_CHECKLIST;
   protected readonly categorias = CATEGORIAS_EVIDENCIA;
@@ -169,6 +203,10 @@ export class EditarActa {
     if (!acta) {
       return;
     }
+    if (this.generando()) {
+      await this.generar();
+      return;
+    }
     const cuerpo = this.correccion(acta);
 
     this.guardando.set(true);
@@ -198,6 +236,48 @@ export class EditarActa {
       errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
     } finally {
       this.guardando.set(false);
+    }
+  }
+
+  /** Crea el acta con lo revisado (los datos de la entrega, el checklist y las observaciones) y le sube las fotos */
+  private async generar(): Promise<void> {
+    const asignacionId = this.asignacionId()!;
+    this.guardando.set(true);
+    this.errores.set({});
+    let acta: ActaGeneradaParaFirmar;
+    try {
+      acta = await this.http.post<ActaGeneradaParaFirmar>(`${API_SIN_ACTA}/${asignacionId}/generar-acta`, {
+        ...this.correccionDeEntrega(),
+        checklist: this.checklistEditado(),
+        observacionesAdmin: this.observacionesAdmin.trim(),
+      });
+    } catch (error) {
+      const errorApi = ErrorApi.desde(error);
+      errorApi.estado === 422 ? this.errores.set(errorApi.errores) : avisos.error(errorApi);
+      this.guardando.set(false);
+      return;
+    }
+
+    try {
+      await this.subirFotos(acta.actaId);
+      avisos.exito(`Acta ${acta.codigo} enviada a ${this.beneficiario() ?? 'el beneficiario'} para que la firme.`);
+    } catch (error) {
+      avisos.error(`El acta ${acta.codigo} se generó, pero no se pudieron subir todas las fotos: agrégalas desde Editar acta.`);
+    } finally {
+      this.fotosNuevas.set([]);
+      this.guardando.set(false);
+      this.abierto.set(false);
+      this.generada.emit(acta);
+    }
+  }
+
+  private async subirFotos(actaId: number): Promise<void> {
+    for (const foto of this.fotosNuevas()) {
+      const datos = new FormData();
+      datos.append('archivo', foto.archivo);
+      datos.append('categoria', foto.categoria);
+      datos.append('notas', foto.nota);
+      await this.http.post(`${API}/${actaId}/evidencias`, datos);
     }
   }
 
@@ -248,6 +328,12 @@ export class EditarActa {
     this.fotosQuitadas.set([]);
     this.datosEntrega.set(null);
     this.acta.set(null);
+    this.textoPrecio.set(null);
+
+    if (this.generando()) {
+      await this.cargarParaGenerar(this.asignacionId()!);
+      return;
+    }
 
     const id = this.actaId() ?? this.detalle()?.id ?? null;
     if (id === null) {
@@ -278,10 +364,43 @@ export class EditarActa {
     }
   }
 
+  /** Lo que llevará el acta que se va a generar: lo capturado al asignar y el checklist de su equipo, sin marcar */
+  private async cargarParaGenerar(asignacionId: number): Promise<void> {
+    try {
+      const { datos, checklist } = await this.http.get<{ datos: DatosEntrega; checklist: Checklist }>(
+        `${API_SIN_ACTA}/${asignacionId}/para-generar`,
+      );
+      this.checklistEditado.set({ ...checklist });
+      this.observacionesAdmin = '';
+      // El editor muestra un acta: aquí una de entrega aún sin código, sin fotos y con el checklist del equipo
+      this.acta.set({ id: 0, codigo: '', tipo: 'ENTREGA', checklist, evidencias: [], motivoRechazo: null } as unknown as DetalleActa);
+      this.llenarDatosEntrega(datos);
+      if (!this.listaTiposAsignacion.some(([clave]) => clave === this.tipoAsignacion)) {
+        this.tipoAsignacion = 'ASIGNACION_DIRECTA';
+      }
+      const propuesta = this.propuesta();
+      if (datos.precioReposicion === null && propuesta) {
+        this.precioReposicion = propuesta.precio;
+        this.monedaReposicion = propuesta.moneda;
+        this.textoPrecio.set(propuesta.texto);
+      }
+    } catch (error) {
+      avisos.error(error);
+      this.abierto.set(false);
+    }
+  }
+
   /** Precarga los datos de la entrega, como en el asistente de asignar */
   private async cargarDatosEntrega(id: number): Promise<void> {
     try {
-      const datos = await this.http.get<DatosEntrega>(`${API}/${id}/datos-entrega`);
+      this.llenarDatosEntrega(await this.http.get<DatosEntrega>(`${API}/${id}/datos-entrega`));
+    } catch (error) {
+      avisos.error(error);
+    }
+  }
+
+  private llenarDatosEntrega(datos: DatosEntrega): void {
+    {
       this.fechaAsignacion = datos.fechaAsignacion.slice(0, 16);
       this.fechaDevolucionEstimada = datos.fechaDevolucionEstimada ?? '';
       this.tipoAsignacion = datos.tipoAsignacion ?? 'ASIGNACION_DIRECTA';
@@ -292,8 +411,6 @@ export class EditarActa {
       this.nombrePc = datos.nombrePc ?? '';
       this.nombreUsuarioPc = datos.nombreUsuarioPc ?? '';
       this.datosEntrega.set(datos);
-    } catch (error) {
-      avisos.error(error);
     }
   }
 }

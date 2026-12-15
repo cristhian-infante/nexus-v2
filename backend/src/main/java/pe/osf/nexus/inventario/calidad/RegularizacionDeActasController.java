@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,6 +31,12 @@ import pe.osf.nexus.inventario.calidad.RegularizacionDeActas.ResultadoBloque;
 public class RegularizacionDeActasController {
 
     private final RegularizacionDeActas regularizacion;
+
+    /** Lo que llevará el acta que se va a generar, para revisarlo en el diálogo */
+    @GetMapping("/{asignacionId}/para-generar")
+    public RegularizacionDeActas.ParaGenerar paraGenerar(@PathVariable long asignacionId) {
+        return regularizacion.paraGenerar(asignacionId);
+    }
 
     /** Crea el acta de entrega para que el beneficiario la firme en Nexus. */
     @PostMapping("/{asignacionId}/generar-acta")

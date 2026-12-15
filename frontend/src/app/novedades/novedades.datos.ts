@@ -361,6 +361,14 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Calidad de datos › Generar acta para firmar: ahora muestra todo lo que llevará el acta (condición del equipo, nombre y usuario del PC, fechas, tipo, precio, accesorios, checklist, observaciones y fotos) y lo corriges ahí mismo, sin tener que editar el acta después.',
+        icono: 'lucideClipboardPen',
+        permiso: 'inventario.asignaciones.asignar',
+        enlace: '/inventario/calidad-datos',
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Ficha de la compra más clara: los equipos van agrupados por modelo (plegados; ábrelos o busca) con su empresa, precio y garantía en la cabecera, y en cada fila solo lo que cambia: etiqueta, serie y quién lo tiene, con lo distinto resaltado. Chips para ver asignados, disponibles o en uso, el aviso dice cuánto suman de menos o de más los equipos, y los documentos van arriba.',
         icono: 'lucideShoppingCart',
         permiso: 'operaciones.compras.ver',

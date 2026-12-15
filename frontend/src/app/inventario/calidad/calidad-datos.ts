@@ -40,6 +40,7 @@ import {
   propuestaDeActa,
   resumenBloque,
 } from './sin-acta.modelo';
+import { EditarActa, PropuestaDePrecio } from '../../actas/editar-acta';
 import { nombreApp } from '../../nucleo/marca';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
@@ -230,6 +231,7 @@ const API_SIN_ACTA = '/api/inventario/calidad-datos/sin-acta';
     Indicador,
     Paginacion,
     OrdenColumna,
+    EditarActa,
   ],
   providers: [
     provideIcons({
@@ -887,19 +889,30 @@ export class CalidadDatos implements OnInit {
     this.archivo = entrada.files?.[0] ?? null;
   }
 
-  async generar(): Promise<void> {
-    const fila = this.fila()!;
-    await this.enviar(async () => {
-      const acta = await this.http.post<ActaGenerada>(`${API_SIN_ACTA}/${fila.id}/generar-acta`, {
-        tipoAsignacion: this.tipo,
-        precioReposicion: this.precio,
-        monedaReposicion: this.moneda,
-      });
-      avisos.exito(
-        `Acta ${acta.codigo} enviada a ${fila.persona ?? 'el beneficiario'} para que la firme.`,
-      );
-      this.dialogo.set(null);
-    });
+  /** Al generar sin precio en la asignación: el del modelo o el de compra, y de dónde salió */
+  readonly propuestaParaGenerar = computed<PropuestaDePrecio | null>(() => {
+    const fila = this.fila();
+    if (!fila) {
+      return null;
+    }
+    const propuesta = propuestaDeActa(fila);
+    const textos: Record<string, string | null> = {
+      ASIGNACION: null,
+      MODELO: 'Precio de reposición del modelo del equipo.',
+      COMPRA: 'El modelo no tiene precio de reposición: se propone el de compra. Ponlo en Modelos para que se use en las próximas.',
+    };
+
+    return {
+      precio: propuesta.precio,
+      moneda: propuesta.moneda,
+      texto: propuesta.origen ? textos[propuesta.origen] : 'Ni el modelo ni la compra del equipo tienen precio: escríbelo.',
+    };
+  });
+
+  /** El acta se generó desde el editor: se refresca la tabla */
+  async alGenerar(): Promise<void> {
+    this.dialogo.set(null);
+    await this.refrescar();
   }
 
   async subir(): Promise<void> {

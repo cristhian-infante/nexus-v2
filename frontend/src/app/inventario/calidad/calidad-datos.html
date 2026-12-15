@@ -986,29 +986,16 @@
   </div>
 </ng-template>
 
-<!-- Generar acta para firmar -->
-<hlm-dialog [state]="dialogo() === 'generar' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
-    @if (fila(); as f) {
-      <form class="space-y-4" (submit)="$event.preventDefault(); generar()">
-        <hlm-dialog-header>
-          <h3 hlmDialogTitle>Generar acta para firmar</h3>
-          <p hlmDialogDescription>
-            Acta de entrega de <strong class="font-mono">{{ f.equipo }}</strong> para {{ f.persona ?? 'el beneficiario' }}. Le llegará el aviso para que la firme en {{ app }}.
-          </p>
-        </hlm-dialog-header>
-        <ng-container *ngTemplateOutlet="tipoYPrecio" />
-        @if (errores()['general']) {
-          <p class="text-sm text-destructive">{{ errores()['general'] }}</p>
-        }
-        <hlm-dialog-footer>
-          <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
-          <button hlmBtn type="submit" [disabled]="guardando()">{{ guardando() ? 'Generando...' : 'Generar acta' }}</button>
-        </hlm-dialog-footer>
-      </form>
-    }
-  </hlm-dialog-content>
-</hlm-dialog>
+<!-- Generar acta para firmar: todo lo que llevará el acta, para corregirlo ahí mismo -->
+<nx-editar-acta
+  [abierto]="dialogo() === 'generar'"
+  (abiertoChange)="$event || dialogo.set(null)"
+  [asignacionId]="fila()?.id ?? null"
+  [equipo]="fila()?.equipo ?? null"
+  [beneficiario]="fila()?.persona ?? null"
+  [propuesta]="propuestaParaGenerar()"
+  (generada)="alGenerar()"
+/>
 
 <!-- Subir acta firmada en papel -->
 <hlm-dialog [state]="dialogo() === 'subir' ? 'open' : 'closed'" (closed)="dialogo.set(null)">

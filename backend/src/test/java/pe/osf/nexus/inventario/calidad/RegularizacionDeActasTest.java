@@ -124,6 +124,38 @@ class RegularizacionDeActasTest extends PruebaIntegracion {
     }
 
     @Test
+    void antesDeGenerarSeVeTodoLoQueLlevaElActaYSeCorrigeAhiMismo() throws Exception {
+        mvc.perform(get(API + "/" + asignacionLaptop + "/para-generar").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos.esComputo").value(true))
+                .andExpect(jsonPath("$.datos.nombrePc").doesNotExist())
+                .andExpect(jsonPath("$.checklist.vpn").value(false));
+
+        generar(asignacionLaptop, """
+                {"tipoAsignacion":"ASIGNACION_DIRECTA","precioReposicion":900,"monedaReposicion":"PEN","condicionEquipo":"NUEVO",
+                 "accesoriosEntregados":"Cargador","nombrePc":"PC-ANA","nombreUsuarioPc":"aruiz","checklist":{"vpn":true,"office":true},
+                 "observacionesAdmin":"Se entregó con mochila"}
+                """).andExpect(status().isOk());
+
+        var asignacion = bd.queryForMap("""
+                SELECT a.condicion_equipo, a.accesorios, e.nombre_pc, e.nombre_usuario_pc FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id WHERE a.id = ?
+                """, asignacionLaptop);
+        assertThat(asignacion.get("condicion_equipo")).isEqualTo("NUEVO");
+        assertThat(asignacion.get("accesorios")).isEqualTo("Cargador");
+        assertThat(asignacion.get("nombre_pc")).isEqualTo("PC-ANA");
+        assertThat(asignacion.get("nombre_usuario_pc")).isEqualTo("aruiz");
+        var acta = bd.queryForMap("""
+                SELECT observaciones_admin, checklist_configuracion->>'vpn' AS vpn, checklist_configuracion->>'antivirus' AS antivirus,
+                       snapshot_datos->'equipo'->>'nombre_pc' AS nombre_pc
+                  FROM actas WHERE asignacion_id = ?
+                """, asignacionLaptop);
+        assertThat(acta.get("observaciones_admin")).isEqualTo("Se entregó con mochila");
+        assertThat(acta.get("vpn")).isEqualTo("true");
+        assertThat(acta.get("antivirus")).isEqualTo("false");
+        assertThat(acta.get("nombre_pc")).isEqualTo("PC-ANA");
+    }
+
+    @Test
     void elActaSubidaEnPapelApruebaLaPendienteYElPdfEsElSubido() throws Exception {
         generar(asignacionLaptop, "{\"tipoAsignacion\":\"ASIGNACION_DIRECTA\"}").andExpect(status().isOk());
         long acta = bd.queryForObject("SELECT id FROM actas WHERE asignacion_id = ?", Long.class, asignacionLaptop);

@@ -53,8 +53,22 @@ public class RegularizacionDeActas {
         this.enTransaccion = new TransactionTemplate(transacciones);
     }
 
-    /** Tipo de asignación y precio de reposición en caso de extravío (el precio puede quedar vacío). */
-    public record DatosActa(String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion) {
+    /**
+     * Tipo de asignación y precio de reposición en caso de extravío (el precio puede quedar vacío) y, al generarla para
+     * firmar, lo demás que lleva el acta tal como se revisó en el diálogo: los datos de la entrega y del PC, el checklist
+     * y las observaciones (los null quedan como estaban).
+     */
+    public record DatosActa(String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, LocalDateTime fechaAsignacion,
+                            LocalDate fechaDevolucionEstimada, String condicionEquipo, String accesoriosEntregados, String nombrePc,
+                            String nombreUsuarioPc, Map<String, Boolean> checklist, String observacionesAdmin) {
+
+        public DatosActa(String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion) {
+            this(tipoAsignacion, precioReposicion, monedaReposicion, null, null, null, null, null, null, null, null);
+        }
+    }
+
+    /** Lo que llevará el acta que se va a generar, para revisarlo y corregirlo antes de enviarla */
+    public record ParaGenerar(Actas.DatosEntrega datos, Map<String, Boolean> checklist) {
     }
 
     /**
@@ -84,9 +98,29 @@ public class RegularizacionDeActas {
         String tipo = tipoValido(datos.tipoAsignacion(), errores);
         String moneda = monedaValida(datos.monedaReposicion(), "monedaReposicion", errores);
         precioValido(datos.precioReposicion(), "precioReposicion", errores);
+        String observaciones = datos.observacionesAdmin() == null || datos.observacionesAdmin().isBlank() ? null : datos.observacionesAdmin().trim();
+        if (observaciones != null && observaciones.length() > 1000) {
+            errores.put("observacionesAdmin", "Las observaciones no deben ser mayores que 1000 caracteres.");
+        }
         lanzarSiHay(errores);
 
-        return generarEn(asignacionId, tipo, datos.precioReposicion(), moneda);
+        vigente(asignacionId);
+        if (pendiente(asignacionId) != null) {
+            throw new ErrorDeValidacion("general", "Ya tiene un acta por firmar.");
+        }
+        // Lo que se corrigió en el diálogo, con las reglas de editar un acta pendiente (el tipo y el precio van aparte)
+        actas.corregirDatosDeEntrega(asignacionId, new Actas.Correccion(null, null, null, null, null, datos.fechaAsignacion(),
+                datos.fechaDevolucionEstimada(), null, null, null, datos.condicionEquipo(), datos.accesoriosEntregados(), datos.nombrePc(),
+                datos.nombreUsuarioPc()));
+
+        return generarEn(asignacionId, tipo, datos.precioReposicion(), moneda, datos.checklist(), observaciones);
+    }
+
+    /** Lo que llevará el acta de la asignación: lo capturado al asignar y los ítems del checklist de su equipo */
+    public ParaGenerar paraGenerar(long asignacionId) {
+        vigente(asignacionId);
+
+        return new ParaGenerar(actas.datosDeLaAsignacion(asignacionId), actas.checklistDeLaAsignacion(asignacionId));
     }
 
     private ActaGenerada generarEn(long asignacionId, String tipo, BigDecimal precio, String moneda) {
@@ -95,8 +129,13 @@ public class RegularizacionDeActas {
             throw new ErrorDeValidacion("general", "Ya tiene un acta por firmar.");
         }
 
+        return generarEn(asignacionId, tipo, precio, moneda, null, null);
+    }
+
+    private ActaGenerada generarEn(long asignacionId, String tipo, BigDecimal precio, String moneda, Map<String, Boolean> checklist,
+                                   String observaciones) {
         actualizarAsignacion(asignacionId, tipo, true, precio, moneda);
-        long actaId = actas.crearEntrega(asignacionId, null, null);
+        long actaId = actas.crearEntrega(asignacionId, checklist, observaciones);
 
         return new ActaGenerada(asignacionId, actaId, codigoDe(actaId));
     }

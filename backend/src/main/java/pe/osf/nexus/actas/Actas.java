@@ -733,6 +733,25 @@ public class Actas {
             throw new ErrorDeValidacion("general", "Solo un acta de entrega tiene datos de la entrega.");
         }
 
+        return datosDeLaAsignacion(acta.asignacionId());
+    }
+
+    /** Los ítems del checklist que admite el equipo de la asignación, sin marcar (para el acta que se va a generar) */
+    public Map<String, Boolean> checklistDeLaAsignacion(long asignacionId) {
+        return ChecklistEntrega.sinMarcar(categoriaDelEquipo(asignacionId));
+    }
+
+    /**
+     * Corrige lo que se capturó al asignar antes de generar su acta (Calidad de datos), con las mismas reglas que al
+     * editar un acta pendiente; los null quedan como estaban.
+     */
+    @Transactional
+    public void corregirDatosDeEntrega(long asignacionId, Correccion cambios) {
+        corregirEntrega(asignacionId, cambios, UsuarioActual.id());
+    }
+
+    /** Lo que se capturó al asignar (fechas, tipo, precio, condición, accesorios y el PC) */
+    public DatosEntrega datosDeLaAsignacion(long asignacionId) {
         return bd.queryForObject("""
                 SELECT a.fecha_asignacion, a.fecha_devolucion_estimada, a.tipo_asignacion, a.precio_reposicion, a.moneda_reposicion,
                        a.condicion_equipo, a.accesorios, e.nombre_pc, e.nombre_usuario_pc, COALESCE(t.categoria, 'COMPUTO') = 'COMPUTO' AS computo
@@ -740,7 +759,7 @@ public class Actas {
                  WHERE a.id = ?
                 """, (r, n) -> new DatosEntrega(r.getTimestamp(1).toLocalDateTime(),
                 r.getTimestamp(2) == null ? null : r.getTimestamp(2).toLocalDateTime().toLocalDate(), r.getString(3), r.getBigDecimal(4),
-                r.getString(5), r.getString(6), r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10)), acta.asignacionId());
+                r.getString(5), r.getString(6), r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10)), asignacionId);
     }
 
     /**
