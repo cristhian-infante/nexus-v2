@@ -218,7 +218,8 @@ public class PersonasDesdeRrhh {
      * se crea si es nuevo.
      */
     private Persona crear(Trabajador t, CuentaEntra cuenta) {
-        String correo = t.correo() != null ? t.correo() : cuenta.correo();
+        // El corporativo (Microsoft) antes que el de Planillas, que suele ser el personal
+        String correo = cuenta.correo() != null && !cuenta.correo().isBlank() ? cuenta.correo() : t.correo();
         boolean correoLibre = correo != null && !Boolean.TRUE.equals(
                 bd.queryForObject("SELECT EXISTS (SELECT 1 FROM personas WHERE lower(correo) = lower(?))", Boolean.class, correo));
         String nombres = t.nombres() != null ? t.nombres() : (cuenta.nombres() != null ? cuenta.nombres() : cuenta.nombreMostrar());

@@ -54,7 +54,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
         laptop = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id, vpn) VALUES ('OSFLAP0001', 'DISPONIBLE', ?, 'Wireguard') RETURNING id", Long.class, tipoLaptop);
         laptop2 = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFLAP0002', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoLaptop);
         celular = bd.queryForObject("INSERT INTO equipos (etiqueta, estado, tipo_activo_id) VALUES ('OSFCEL0001', 'DISPONIBLE', ?) RETURNING id", Long.class, tipoCelular);
-        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id, sede_id) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?, ?) RETURNING id",
+        ana = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento, tipo_documento, empresa_id, sede_id, correo) VALUES ('Ana', 'Ruiz', '44556677', 'DNI', ?, ?, 'ana.ruiz@outlook.com') RETURNING id",
                 Long.class, empresa, sede);
 
         ti = usuarioCon("inventario.asignaciones.ver", "inventario.asignaciones.asignar", "inventario.asignaciones.devolver",
@@ -123,6 +123,8 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT CONCAT(checklist_configuracion->>'vpn', checklist_configuracion->>'office', checklist_configuracion->>'windows') FROM actas WHERE id = ?",
                 String.class, acta)).isEqualTo("truetruefalse");
         assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'numero_documento' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("44556677");
+        // El correo del acta es el corporativo de su usuario, no el de su ficha (que puede ser el personal)
+        assertThat(bd.queryForObject("SELECT snapshot_datos->'persona'->>'correo' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("prueba2@osf.pe");
         // Quién firma por TI queda en el acta (no se busca después: la auditoría lo pide)
         assertThat(bd.queryForObject("SELECT firma_ti_nombre FROM actas WHERE id = ?", String.class, acta)).isEqualTo("USUARIO DE PRUEBA 1");
         // Ana recibe el aviso de que tiene un acta por firmar

@@ -124,7 +124,10 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         graph(cuenta("id-ana", "Ana", "Paz Rojas", "faxNumber", "44556677",
                         "manager", Map.of("displayName", "Jefa TI (OSF-SUR)", "mail", "Jefa.TI@osf.pe")),
                 cuenta("id-luis", "Luis", "Soto Vera"));
-        when(rrhh.obtenerActivo("44556677")).thenReturn(Optional.of(trabajador("44556677", "ANA", "PAZ", "ROJAS", "Analista de Infraestructura")));
+        // Planillas trae su correo personal: la ficha debe quedar con el corporativo de Microsoft
+        when(rrhh.obtenerActivo("44556677")).thenReturn(Optional.of(new Trabajador("DNI", "44556677", "ANA", "PAZ", "ROJAS", "ana.paz.personal@outlook.com",
+                null, "EMPLEADO", "ACTIVO", null, LocalDate.of(2024, 3, 1), null, "Analista de Infraestructura", null, null, null, "SEDE SUR", null,
+                "TECNOLOGIA DE LA INFORMACION", null, null, null, null, null, null, null)));
 
         var resultado = sincronizador.sincronizar(false, false);
 
@@ -143,9 +146,11 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         assertThat(rolesDe(((Number) ana.get("id")).longValue())).containsExactly("Empleado");
 
         var persona = bd.queryForMap("""
-                SELECT p.numero_documento, p.apellidos, p.empresa_id, c.nombre AS cargo, p.departamento
+                SELECT p.numero_documento, p.apellidos, p.empresa_id, c.nombre AS cargo, p.departamento, p.correo
                   FROM personas p LEFT JOIN cargos c ON c.id = p.cargo_id WHERE p.id = ?
                 """, ana.get("persona_id"));
+        // El correo de la ficha es el corporativo, no el personal que trae Planillas
+        assertThat(persona.get("correo")).isEqualTo("ana.paz@osf.pe");
         assertThat(persona.get("numero_documento")).isEqualTo("44556677");
         assertThat(persona.get("apellidos")).isEqualTo("PAZ ROJAS");
         assertThat(((Number) persona.get("empresa_id")).longValue()).isEqualTo(osf);

@@ -649,6 +649,13 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
+          'Las actas mostraban el correo personal de la persona (el que trae Planillas) en vez del corporativo. Ahora llevan el de su cuenta de Microsoft; las pendientes ya se corrigieron y las firmadas quedan como se firmaron. Las personas nuevas que llegan por la sincronización también se guardan con su correo corporativo.',
+        icono: 'lucideMail',
+        permiso: 'inventario.actas.ver-todas',
+      },
+      {
+        desde: '3.0.11',
+        texto:
           'Los PDF de las órdenes de compra salían en blanco en el visor: venían con un enlace http y el navegador los bloqueaba. Ahora se abren por https.',
         icono: 'lucideFileText',
         permiso: 'operaciones.compras.ver',

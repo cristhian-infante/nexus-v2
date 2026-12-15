@@ -78,7 +78,9 @@ public class SnapshotActa {
         }
 
         var filasPersona = bd.queryForList("""
-                SELECT p.id, p.tipo_documento, p.numero_documento, p.nombres, p.apellidos, p.correo, c.nombre AS cargo,
+                SELECT p.id, p.tipo_documento, p.numero_documento, p.nombres, p.apellidos,
+                       COALESCE((SELECT u.email FROM users u WHERE u.persona_id = p.id AND u.deleted_at IS NULL ORDER BY u.estado DESC, u.id LIMIT 1),
+                                p.correo) AS correo, c.nombre AS cargo,
                        p.departamento, p.ciudad, p.pais,
                        em.id AS empresa_id, em.ruc, em.razon_social, em.abreviatura,
                        s.id AS sede_id, s.nombre AS sede_nombre, s.localidad, s.pais AS sede_pais
