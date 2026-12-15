@@ -239,7 +239,7 @@ const ACCESORIOS = [
           <nx-fotos-con-categoria [(fotos)]="fotos" [errorServidor]="error('fotos')" />
         </div>
 
-        <!-- Por avería: el informe técnico (OSFC-TI-FT-01), redactado aquí o su PDF; o se agrega después -->
+        <!-- Por avería: el informe técnico (OSFC-TI-FT-01), redactado aquí o su PDF; se agrega después o va sin informe -->
         @if (motivo === 'AVERIA') {
           <section class="space-y-2 rounded-lg border p-3">
             <h3 class="text-sm font-semibold">Informe técnico</h3>
@@ -401,6 +401,7 @@ export class Devolver implements OnInit {
         accesorios: this.accesorios(),
         notas: this.notas,
         devolverLineas: this.devolverLineas(),
+        sinInformeTecnico: this.motivo === 'AVERIA' && this.modoInforme() === 'SIN',
       }),
     );
     agregarFotos(envio, this.fotos());

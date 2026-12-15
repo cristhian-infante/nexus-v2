@@ -453,7 +453,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Llena la Fecha de devolución y el Motivo (si es Avería, la causa y el costo de reparación).',
           'Indica el Estado físico, los Accesorios devueltos y, si quieres, notas y fotos.',
           'Si el equipo tenía línea, deja marcado "Devolver también la línea" o desmárcalo si la persona se queda con su número.',
-          'Si es por Avería, en Informe técnico elige Redactar (el formato OSFC-TI-FT-01: problema y diagnóstico, uso de la PC, último día de uso) o Subir PDF; o Después. Con Después, el usuario no firma el acta hasta que lo agregues: el aviso trae el botón "Hacer informe".',
+          'Si es por Avería, en Informe técnico elige Redactar (el formato OSFC-TI-FT-01: problema y diagnóstico, uso de la PC, último día de uso) o Subir PDF; o Después, o Sin informe. Con Después, el usuario no firma el acta hasta que lo agregues: el aviso trae el botón "Hacer informe". Con Sin informe, el acta se firma sin él y no se te recuerda.',
           'Pulsa "Registrar devolución": se crea el acta de devolución y el equipo queda disponible (o inoperativo por avería).',
         ],
       },

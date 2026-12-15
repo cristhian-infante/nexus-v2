@@ -237,4 +237,22 @@ class InformeTecnicoTest extends PruebaIntegracion {
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void sinInformeTecnicoElActaSeFirmaSinEsperarloYNoSeRecuerda(@Autowired RecordatoriosInformeTecnico recordatorios,
+                                                                 @Autowired pe.osf.nexus.inventario.calidad.CalidadDatos calidad) throws Exception {
+        devolver(AVERIA.replace("}", ",\"sinInformeTecnico\":true}")).andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT sin_informe_tecnico FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Long.class, asignacion);
+        String usuario = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", persona);
+        String actas = "/api/inventario/actas/" + acta;
+
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario))
+                .andExpect(jsonPath("$.falta").value(false));
+        assertThat(calidad.resumen().totalDevolucionesSinInforme()).isZero();
+        assertThat(recordatorios.recordar(java.time.LocalDateTime.now().plusDays(3))).isZero();
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isOk());
+    }
 }

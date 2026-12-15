@@ -133,6 +133,8 @@ export interface DetalleEquipo {
     /** El informe técnico de la devolución por avería (null si no tiene) */
     informeOrigen?: 'REDACTADO' | 'SUBIDO' | null;
     informeValidacion?: 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO' | null;
+    /** Devuelto por avería sin informe técnico (elegido al devolver): el acta no lo espera */
+    sinInformeTecnico?: boolean;
     actas: {
       id: number;
       codigo: string;

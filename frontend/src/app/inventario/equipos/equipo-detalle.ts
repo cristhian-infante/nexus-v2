@@ -242,13 +242,14 @@ export class EquipoDetalle implements OnInit {
     RECHAZADO: 'Rechazado por el usuario',
   } as const;
 
-  /** Se devolvió por avería y TI aún no hace su informe técnico (el acta de devolución lo espera) */
+  /** Se devolvió por avería y TI aún no hace su informe técnico (el acta de devolución lo espera), salvo que se devolvió sin informe */
   informePendiente(a: {
     hasta: string | null;
     motivoDevolucion: string | null;
     informeOrigen?: string | null;
+    sinInformeTecnico?: boolean;
   }): boolean {
-    return !!a.hasta && a.motivoDevolucion === 'AVERIA' && !a.informeOrigen;
+    return !!a.hasta && a.motivoDevolucion === 'AVERIA' && !a.informeOrigen && !a.sinInformeTecnico;
   }
 
   /** Marca de tiempo para no ver un PDF de informe ya reemplazado */

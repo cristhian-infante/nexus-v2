@@ -303,7 +303,7 @@ public class Garantias {
                 if (asignacion != null) {
                     // La persona devuelve el anterior con su acta; sus líneas se quedan con ella para el equipo nuevo
                     asignaciones.devolver((Long) asignacion[0], new DatosDevolucionEquipo(fechaDevolucion.atTime(LocalTime.now().withNano(0)),
-                            "AVERIA", "FALLA_EQUIPO", null, null, "DAÑADO", List.of(), motivo + ".", false), List.of());
+                            "AVERIA", "FALLA_EQUIPO", null, null, "DAÑADO", List.of(), motivo + ".", false, null), List.of());
                 }
                 estados.cambiar(equipoId, "INACTIVO", motivo);
                 bd.update("UPDATE equipos SET motivo_baja = ? WHERE id = ?", motivo.substring(0, Math.min(motivo.length(), 255)), equipoId);

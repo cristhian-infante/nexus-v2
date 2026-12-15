@@ -58,7 +58,7 @@ public class Asignaciones {
 
     public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
                                         BigDecimal costoReparacion, String monedaReparacion, String estadoFisico, List<String> accesorios,
-                                        String notas, Boolean devolverLineas) {
+                                        String notas, Boolean devolverLineas, Boolean sinInformeTecnico) {
     }
 
     /** La asignación vigente de la persona con un equipo del mismo tipo (aviso que se puede saltar). */
@@ -328,6 +328,8 @@ public class Asignaciones {
         if (informeTecnico != null && !averia) {
             errores.put("informe", "El informe técnico va en las devoluciones por avería.");
         }
+        // Por avería sin informe técnico (lo decide TI): el acta no lo espera
+        boolean sinInforme = averia && informeTecnico == null && Boolean.TRUE.equals(datos.sinInformeTecnico());
         lanzarSiHay(errores);
 
         Long usuario = UsuarioActual.id();
@@ -335,10 +337,10 @@ public class Asignaciones {
         LocalDateTime fechaDevolucion = (datos.fechaDevolucion() == null ? LocalDateTime.now() : datos.fechaDevolucion()).withNano(0);
         bd.update("""
                 UPDATE asignaciones SET fecha_devolucion = ?, motivo_devolucion = ?, observaciones = COALESCE(?, observaciones),
-                       recibido_por = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                       sin_informe_tecnico = ?, recibido_por = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, fechaDevolucion,
-                motivo == null ? "Devolución de equipo" : motivo, notas, usuario, usuario, asignacionId);
+                motivo == null ? "Devolución de equipo" : motivo, notas, sinInforme, usuario, usuario, asignacionId);
 
         lineas.devolverConEquipo(asignacionId, !Boolean.FALSE.equals(datos.devolverLineas()), fechaDevolucion);
         long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), causa,
@@ -402,7 +404,7 @@ public class Asignaciones {
         String nota = "Transferido a " + destino + (vacioANulo(datos.observaciones()) == null ? "." : ": " + datos.observaciones().trim());
 
         Resultado devolucion = devolver(asignacionId, new DatosDevolucionEquipo(fecha, "OTRO", null, null, null, datos.estadoFisico(), null,
-                nota.length() > 1000 ? nota.substring(0, 1000) : nota, false), List.of());
+                nota.length() > 1000 ? nota.substring(0, 1000) : nota, false, null), List.of());
         String tipo = "VENTA".equals(actual[2]) ? "ASIGNACION_DIRECTA" : (String) actual[2];
         // El precio de reposición se confirma o se actualiza al entregar (el equipo pudo depreciarse); sin dato, pasa el que tenía
         boolean precioNuevo = datos.precioReposicion() != null;

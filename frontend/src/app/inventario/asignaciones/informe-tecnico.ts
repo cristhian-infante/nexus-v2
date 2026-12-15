@@ -9,8 +9,11 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { parteJson } from './asignaciones.modelo';
 
-/** Informe técnico de una devolución por avería (formato OSFC-TI-FT-01): se redacta o se sube su PDF */
-export type ModoInforme = 'NINGUNO' | 'REDACTAR' | 'SUBIR';
+/**
+ * Informe técnico de una devolución por avería (formato OSFC-TI-FT-01): se redacta o se sube su PDF. Al devolver también
+ * puede quedar para después (NINGUNO: el acta lo espera) o no hacerse (SIN: el acta se firma sin él).
+ */
+export type ModoInforme = 'NINGUNO' | 'SIN' | 'REDACTAR' | 'SUBIR';
 
 export interface DatosInforme {
   fecha: string;
@@ -194,6 +197,16 @@ export function agregarInforme(
       </div>
       @if (error('informe')) {
         <p class="text-sm text-destructive">{{ error('informe') }}</p>
+      }
+      @if (modo() === 'NINGUNO') {
+        <p class="text-xs text-muted-foreground">
+          El acta de devolución se podrá firmar cuando agregues el informe desde la asignación.
+        </p>
+      }
+      @if (modo() === 'SIN') {
+        <p class="text-xs text-muted-foreground">
+          El acta de devolución se firma sin informe técnico. Si luego hace falta, se agrega desde la asignación.
+        </p>
       }
 
       @if (modo() === 'SUBIR') {
@@ -405,7 +418,7 @@ export class InformeTecnicoCampos {
   readonly archivo = model<File | null>(null);
   readonly cabecera = input<CabeceraInforme | null>(null);
   readonly errores = input<Record<string, string>>({});
-  /** "Después" solo al devolver (se agrega luego desde la asignación) */
+  /** "Después" y "Sin informe" solo al devolver (se agrega luego desde la asignación) */
   readonly conNinguno = input(true);
 
   protected readonly actividades = ACTIVIDADES_INFORME;
@@ -417,8 +430,9 @@ export class InformeTecnicoCampos {
       { valor: 'NINGUNO', nombre: 'Después' },
       { valor: 'REDACTAR', nombre: 'Redactar' },
       { valor: 'SUBIR', nombre: 'Subir PDF' },
+      { valor: 'SIN', nombre: 'Sin informe' },
     ];
-    return this.conNinguno() ? todas : todas.slice(1);
+    return this.conNinguno() ? todas : todas.filter((o) => o.valor === 'REDACTAR' || o.valor === 'SUBIR');
   }
 
   error(campo: string): string | undefined {

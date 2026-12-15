@@ -60,7 +60,7 @@ public class RecordatoriosInformeTecnico {
                   JOIN equipos e ON e.id = a.equipo_id
                   LEFT JOIN personas p ON p.id = a.persona_id
                   LEFT JOIN users u ON u.id = a.recibido_por
-                 WHERE a.deleted_at IS NULL AND a.motivo_devolucion = 'AVERIA'
+                 WHERE a.deleted_at IS NULL AND a.motivo_devolucion = 'AVERIA' AND NOT a.sin_informe_tecnico
                    AND a.fecha_devolucion BETWEEN ? AND ?
                    AND (a.informe_recordado_en IS NULL OR a.informe_recordado_en <= ?)
                    AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)

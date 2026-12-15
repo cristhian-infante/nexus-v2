@@ -259,13 +259,14 @@ public class InformesTecnicos {
         }
         InformeTecnico informe = informe(((Number) acta.get("asignacion_id")).longValue());
 
-        return new DelActa(informe, esElUsuario(acta), informe == null && AVERIA.equals(acta.get("motivo_devolucion")));
+        return new DelActa(informe, esElUsuario(acta), informe == null && falta(((Number) acta.get("asignacion_id")).longValue()));
     }
 
     /** Se devolvió por avería y aún no tiene informe técnico: el acta de devolución espera a que TI lo haga */
     public boolean falta(long asignacionId) {
         return Boolean.TRUE.equals(bd.queryForObject("""
-                SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+                SELECT a.motivo_devolucion = 'AVERIA' AND NOT a.sin_informe_tecnico
+                       AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
                   FROM asignaciones a WHERE a.id = ?
                 """, Boolean.class, asignacionId));
     }

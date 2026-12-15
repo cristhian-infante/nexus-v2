@@ -487,7 +487,8 @@ public class EquipoConsultas {
         var asignaciones = bd.queryForList("""
                 SELECT a.id, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS "persona", p.numero_documento AS "dni",
                        a.fecha_asignacion AS "desde", a.fecha_devolucion AS "hasta", a.tipo_asignacion AS "tipo",
-                       a.motivo_devolucion AS "motivoDevolucion", i.origen AS "informeOrigen", i.validacion AS "informeValidacion"
+                       a.motivo_devolucion AS "motivoDevolucion", i.origen AS "informeOrigen", i.validacion AS "informeValidacion",
+                       a.sin_informe_tecnico AS "sinInformeTecnico"
                   FROM asignaciones a LEFT JOIN personas p ON p.id = a.persona_id
                   LEFT JOIN informes_tecnicos i ON i.asignacion_id = a.id
                  WHERE a.equipo_id = :equipo AND a.deleted_at IS NULL

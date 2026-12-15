@@ -21,7 +21,7 @@ describe('informe técnico', () => {
     expect(envio.has('informePdf')).toBe(false);
   });
 
-  it('subido va como archivo; "Después" no manda nada', () => {
+  it('subido va como archivo; "Después" y "Sin informe" no mandan nada', () => {
     const pdf = new File(['%PDF-1.4'], 'informe.pdf', { type: 'application/pdf' });
     const subido = new FormData();
     agregarInforme(subido, 'SUBIR', informeVacio(), pdf);
@@ -31,5 +31,9 @@ describe('informe técnico', () => {
     const despues = new FormData();
     agregarInforme(despues, 'NINGUNO', informeVacio(), pdf);
     expect([...despues.keys()]).toEqual([]);
+
+    const sin = new FormData();
+    agregarInforme(sin, 'SIN', informeVacio(), pdf);
+    expect([...sin.keys()]).toEqual([]);
   });
 });

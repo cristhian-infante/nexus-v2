@@ -851,7 +851,8 @@ public class Actas {
             return;
         }
         if (Boolean.TRUE.equals(bd.queryForObject("""
-                SELECT a.motivo_devolucion = 'AVERIA' AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
+                SELECT a.motivo_devolucion = 'AVERIA' AND NOT a.sin_informe_tecnico
+                       AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
                   FROM asignaciones a WHERE a.id = ?
                 """, Boolean.class, acta.asignacionId()))) {
             throw new ErrorDeValidacion("informe", enPapel

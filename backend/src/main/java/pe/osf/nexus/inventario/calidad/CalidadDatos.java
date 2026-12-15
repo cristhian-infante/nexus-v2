@@ -232,7 +232,7 @@ public class CalidadDatos {
             LEFT JOIN personas p ON p.id = a.persona_id
             LEFT JOIN users u ON u.id = a.recibido_por
             LEFT JOIN personas pu ON pu.id = u.persona_id
-           WHERE a.deleted_at IS NULL AND a.fecha_devolucion IS NOT NULL AND a.motivo_devolucion = 'AVERIA'
+           WHERE a.deleted_at IS NULL AND a.fecha_devolucion IS NOT NULL AND a.motivo_devolucion = 'AVERIA' AND NOT a.sin_informe_tecnico
              AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id)
             """;
 
