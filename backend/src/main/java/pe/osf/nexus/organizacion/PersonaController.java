@@ -1,6 +1,13 @@
 package pe.osf.nexus.organizacion;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +31,7 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
+import pe.osf.nexus.comun.TablaExcel;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.rrhh.ClienteRrhh;
 import pe.osf.nexus.rrhh.RrhhNoDisponible;
@@ -135,19 +143,57 @@ public class PersonaController {
         return Map.of("mensaje", usuario == null ? "La persona quedó sin usuario." : "Usuario vinculado a la persona.");
     }
 
+    /** Lo que filtra el listado de personas: la búsqueda y el estado ("activas", "inactivas" o vacío) */
+    private static final String FILTRO_PERSONAS = """
+             WHERE p.deleted_at IS NULL
+               AND (CAST(:estado AS boolean) IS NULL OR p.estado = :estado)
+               AND (CONCAT(p.nombres, ' ', p.apellidos) ILIKE :busqueda OR CONCAT(p.apellidos, ' ', p.nombres) ILIKE :busqueda
+                    OR COALESCE(p.numero_documento, '') ILIKE :busqueda OR COALESCE(p.correo, '') ILIKE :busqueda)""";
+
+    private static MapSqlParameterSource filtroPersonas(String busqueda, String estado) {
+        return new MapSqlParameterSource("busqueda", "%" + (busqueda == null ? "" : busqueda.trim()) + "%")
+                .addValue("estado", "activas".equals(estado) ? Boolean.TRUE : "inactivas".equals(estado) ? Boolean.FALSE : null);
+    }
+
+    /** Las columnas del Excel de personas */
+    static final List<String> COLUMNAS_EXCEL = List.of("Apellidos", "Nombres", "Tipo de documento", "Documento", "Correo", "Empresa", "Sede",
+            "Cargo", "Área", "Estado", "Usuario", "Correo del usuario", "Equipos asignados", "Fecha de ingreso", "Supervisor", "Gerente");
+
+    /** Excel con todas las personas del listado y sus filtros (personas_{fecha}_{hora}.xlsx, hora de Lima) */
+    @GetMapping("/exportar")
+    @PreAuthorize("hasAuthority('organizacion.personas.ver')")
+    public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) String estado) {
+        List<List<Object>> filas = consultas.query("""
+                SELECT p.apellidos, p.nombres, p.tipo_documento, p.numero_documento, p.correo, em.razon_social AS empresa, s.nombre AS sede,
+                       c.nombre AS cargo, p.departamento, p.estado, u.name AS usuario, u.email AS correo_usuario, p.fecha_ingreso,
+                       p.supervisor_nombre, p.gerente_nombre,
+                       (SELECT COUNT(*) FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL) AS equipos
+                  FROM personas p
+                  LEFT JOIN empresas em ON em.id = p.empresa_id
+                  LEFT JOIN sedes s ON s.id = p.sede_id
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                  LEFT JOIN LATERAL (SELECT name, email FROM users WHERE persona_id = p.id AND deleted_at IS NULL
+                                      ORDER BY estado DESC, id LIMIT 1) u ON true""" + " " + FILTRO_PERSONAS + " ORDER BY p.apellidos, p.nombres, p.id",
+                filtroPersonas(busqueda, estado), (r, n) -> java.util.Arrays.<Object>asList(r.getString("apellidos"), r.getString("nombres"),
+                        r.getString("tipo_documento"), r.getString("numero_documento"), r.getString("correo"), r.getString("empresa"),
+                        r.getString("sede"), r.getString("cargo"), r.getString("departamento"), r.getBoolean("estado") ? "Activa" : "Inactiva",
+                        r.getString("usuario"), r.getString("correo_usuario"), r.getLong("equipos"), r.getObject("fecha_ingreso", LocalDate.class),
+                        r.getString("supervisor_nombre"), r.getString("gerente_nombre")));
+        String nombre = "personas_" + LocalDateTime.now(ZoneId.of("America/Lima")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".xlsx";
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(TablaExcel.TIPO))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre).build().toString())
+                .body(TablaExcel.generar("Personas", COLUMNAS_EXCEL, filas));
+    }
+
     /** Todas las personas, con su estado y el de su usuario; {@code estado}: "activas", "inactivas" o vacío (todas) */
     @GetMapping
     @PreAuthorize("hasAuthority('organizacion.personas.ver')")
     public Pagina<FilaPersona> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) String estado,
                                       @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
-        var parametros = new MapSqlParameterSource("busqueda", "%" + (busqueda == null ? "" : busqueda.trim()) + "%")
-                .addValue("estado", "activas".equals(estado) ? Boolean.TRUE : "inactivas".equals(estado) ? Boolean.FALSE : null);
-        String donde = """
-                 WHERE p.deleted_at IS NULL
-                   AND (CAST(:estado AS boolean) IS NULL OR p.estado = :estado)
-                   AND (CONCAT(p.nombres, ' ', p.apellidos) ILIKE :busqueda OR CONCAT(p.apellidos, ' ', p.nombres) ILIKE :busqueda
-                        OR COALESCE(p.numero_documento, '') ILIKE :busqueda OR COALESCE(p.correo, '') ILIKE :busqueda)""";
-        donde = " " + donde;
+        var parametros = filtroPersonas(busqueda, estado);
+        String donde = " " + FILTRO_PERSONAS;
         long total = consultas.queryForObject("SELECT COUNT(*) FROM personas p" + donde, parametros, Long.class);
         int ultima = (int) Math.max(1, Math.ceil(total / (double) POR_PAGINA));
         int actual = Math.min(Math.max(pagina, 1), ultima);

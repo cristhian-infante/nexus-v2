@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideEllipsis,
+  lucideFileSpreadsheet,
   lucideMerge,
   lucidePencil,
   lucidePlus,
@@ -26,6 +27,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, ErrorApi, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { nombreApp } from '../../nucleo/marca';
 import { conservarEnUrl } from '../../compartido/listado-en-url';
 
@@ -152,7 +154,7 @@ const API = '/api/organizacion/personas';
     NgIcon,
   ],
   providers: [
-    provideIcons({ lucideEllipsis, lucideMerge, lucidePencil, lucidePlus, lucidePower, lucideUserCog }),
+    provideIcons({ lucideEllipsis, lucideFileSpreadsheet, lucideMerge, lucidePencil, lucidePlus, lucidePower, lucideUserCog }),
   ],
   templateUrl: './personas.html',
 })
@@ -163,6 +165,17 @@ export class Personas implements OnInit {
   private readonly sesion = inject(SesionService);
 
   readonly filtroEstado = signal<FiltroEstado>('');
+
+  protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
+
+  /** El Excel con todo el listado y sus filtros */
+  urlExcel(): string {
+    const consulta = new URLSearchParams(
+      Object.entries({ busqueda: this.listado.busqueda(), estado: this.filtroEstado() }).filter(([, valor]) => valor !== ''),
+    ).toString();
+
+    return `${this.apiUrl}/api/organizacion/personas/exportar${consulta ? '?' + consulta : ''}`;
+  }
   readonly filtros: { valor: FiltroEstado; texto: string }[] = [
     { valor: '', texto: 'Todas' },
     { valor: 'activas', texto: 'Activas' },

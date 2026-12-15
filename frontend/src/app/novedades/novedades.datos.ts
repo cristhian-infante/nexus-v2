@@ -130,6 +130,14 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Botón Excel en Usuarios y en Personas: descarga todo el listado con la búsqueda (y, en Personas, el estado) que tengas puesta, con su persona, documento, empresa, sede, cargo, roles o equipos asignados.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/inventario/personas',
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Recordatorio de firma de actas: en Todas las actas, el menú "⋯" de un acta pendiente trae "Recordar firma" (una vez al día) y arriba está "Recordar firma a todos". A la persona le llega en la campana, por correo y por Teams; si no tiene usuario en ORVEX, a su correo. Además se recuerda solo cada 3 días mientras siga pendiente y, si pasa de 15 días, a quien emitió el acta le llega un aviso. La tabla muestra cuándo se recordó y avisa si la persona no tiene usuario ni correo.',
         icono: 'lucideBellRing',
         permiso: 'inventario.actas.regenerar',

@@ -71,6 +71,38 @@ public class UsuarioConsultas {
             "estado", "u.estado",
             "creado", "u.created_at");
 
+    /** Las columnas del Excel de usuarios */
+    public static final List<String> COLUMNAS_EXCEL = List.of("Nombre", "Correo", "Estado", "Cuenta de Microsoft", "Roles", "Persona",
+            "Documento", "Empresa", "Sede", "Cargo", "Área (Microsoft)", "Jefe (Microsoft)", "Último ingreso", "Creado el");
+
+    /** Todos los usuarios del listado con su búsqueda (sin paginar), para el Excel */
+    @Transactional(readOnly = true)
+    public List<List<Object>> paraExportar(String busqueda) {
+        var p = filtro(busqueda);
+
+        return bd.query("""
+                SELECT u.name, u.email, u.estado, u.entra_object_id IS NOT NULL AS microsoft,
+                       ARRAY_TO_STRING(ARRAY(SELECT r.name FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id
+                                              WHERE mr.model_type = :modelo AND mr.model_id = u.id ORDER BY r.name), ', ') AS roles,
+                       NULLIF(TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)), ',') AS persona, pe.numero_documento, em.razon_social AS empresa,
+                       s.nombre AS sede, c.nombre AS cargo, u.area_ad, u.jefe_ad_nombre, u.entra_ultimo_login_at, u.created_at
+                  FROM users u
+                  LEFT JOIN personas pe ON pe.id = u.persona_id
+                  LEFT JOIN empresas em ON em.id = pe.empresa_id
+                  LEFT JOIN sedes s ON s.id = pe.sede_id
+                  LEFT JOIN cargos c ON c.id = pe.cargo_id
+                 WHERE u.deleted_at IS NULL AND (:buscar = '' OR u.name ILIKE :patron OR u.email ILIKE :patron)
+                 ORDER BY u.name, u.id
+                """, p, (r, n) -> Arrays.<Object>asList(r.getString("name"), r.getString("email"), r.getBoolean("estado") ? "Activo" : "Inactivo",
+                r.getBoolean("microsoft") ? "Sí" : "No", r.getString("roles"), r.getString("persona"), r.getString("numero_documento"),
+                r.getString("empresa"), r.getString("sede"), r.getString("cargo"), r.getString("area_ad"), r.getString("jefe_ad_nombre"),
+                dia(r.getTimestamp("entra_ultimo_login_at")), dia(r.getTimestamp("created_at"))));
+    }
+
+    private static LocalDate dia(java.sql.Timestamp momento) {
+        return momento == null ? null : momento.toLocalDateTime().toLocalDate();
+    }
+
     @Transactional(readOnly = true)
     public Pagina<FilaUsuario> listado(String busqueda, int pagina, String orden) {
         var p = filtro(busqueda);

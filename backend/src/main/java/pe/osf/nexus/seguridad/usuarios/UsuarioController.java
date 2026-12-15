@@ -1,5 +1,12 @@
 package pe.osf.nexus.seguridad.usuarios;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.osf.nexus.comun.TablaExcel;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.seguridad.usuarios.UsuarioConsultas.Detalle;
@@ -48,6 +56,23 @@ public class UsuarioController {
     public Pagina<FilaUsuario> listar(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina,
                                       @RequestParam(required = false) String orden) {
         return consultas.listado(busqueda, pagina, orden);
+    }
+
+    /** Excel con todos los usuarios del listado y su búsqueda (usuarios_{fecha}_{hora}.xlsx, hora de Lima) */
+    @GetMapping("/exportar")
+    @PreAuthorize("hasAuthority('seguridad.usuarios.ver')")
+    public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String busqueda) {
+        return excel("usuarios", "Usuarios", UsuarioConsultas.COLUMNAS_EXCEL, consultas.paraExportar(busqueda));
+    }
+
+    /** Nombre del Excel: {prefijo}_{fecha}_{hora}.xlsx, hora de Lima */
+    private static ResponseEntity<byte[]> excel(String prefijo, String titulo, List<String> columnas, List<List<Object>> filas) {
+        String nombre = prefijo + "_" + LocalDateTime.now(ZoneId.of("America/Lima")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".xlsx";
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(TablaExcel.TIPO))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre).build().toString())
+                .body(TablaExcel.generar(titulo, columnas, filas));
     }
 
     @GetMapping("/papelera")

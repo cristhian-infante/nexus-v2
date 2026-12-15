@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideEye, lucideFileSpreadsheet, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -16,6 +16,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { ApiService, Pagina } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 import { UsuarioFormulario } from './usuario-formulario';
 import { API_USUARIOS, DetalleUsuario, FilaPapeleraUsuario, FilaUsuario } from './usuarios.modelo';
 import { nombreApp } from '../../nucleo/marca';
@@ -28,7 +29,7 @@ import { conservarEnUrl } from '../../compartido/listado-en-url';
 @Component({
   selector: 'nx-usuarios',
   imports: [RouterLink, DatePipe, HlmTableImports, HlmButtonImports, HlmBadgeImports, HlmInputImports, Paginacion, UsuarioFormulario, PanelSincronizacionMicrosoft, OrdenColumna, NgIcon, HlmDropdownMenuImports],
-  providers: [provideIcons({ lucideEllipsis, lucideEye, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 })],
+  providers: [provideIcons({ lucideEllipsis, lucideEye, lucideFileSpreadsheet, lucidePencil, lucidePower, lucideRotateCcw, lucideTrash2 })],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -40,6 +41,9 @@ import { conservarEnUrl } from '../../compartido/listado-en-url';
           }
         </div>
         <div class="flex gap-2">
+          @if (!verPapelera()) {
+            <a hlmBtn variant="outline" class="shrink-0" title="Exportar a Excel" aria-label="Exportar a Excel" [href]="urlExcel()" download><ng-icon name="lucideFileSpreadsheet" />Excel</a>
+          }
           @if (puede('ver-papelera') && (enPapelera() > 0 || verPapelera())) {
             <button hlmBtn variant="outline" (click)="alternarPapelera()">{{ verPapelera() ? 'Volver al listado' : 'Papelera (' + enPapelera() + ')' }}</button>
           }
@@ -184,6 +188,17 @@ export class Usuarios implements OnInit {
   private readonly http = inject(ApiService);
   private readonly sesion = inject(SesionService);
   private readonly confirmacion = inject(ConfirmacionService);
+
+  protected readonly apiUrl = inject(CONFIGURACION).apiUrl;
+
+  /** El Excel con todo el listado y sus filtros */
+  urlExcel(): string {
+    const consulta = new URLSearchParams(
+      Object.entries({ busqueda: this.listado.busqueda() }).filter(([, valor]) => valor !== ''),
+    ).toString();
+
+    return `${this.apiUrl}/api/seguridad/usuarios/exportar${consulta ? '?' + consulta : ''}`;
+  }
 
   readonly listado = new ListadoServidor<FilaUsuario>((busqueda, pagina, orden) =>
     this.http.get<Pagina<FilaUsuario>>(API_USUARIOS, { busqueda, pagina, orden }),
