@@ -36,6 +36,7 @@ import {
   TIPOS_ASIGNACION,
 } from '../inventario/asignaciones/asignaciones.modelo';
 import { SelectorBuscable } from '../compartido/selector-buscable';
+import { InformeTecnicoDialogo } from '../inventario/asignaciones/informe-tecnico';
 
 /** Lo que se capturó al asignar y se corrige en un acta de entrega pendiente (GET /actas/{id}/datos-entrega) */
 interface DatosEntrega {
@@ -79,6 +80,7 @@ export interface ActaGeneradaParaFirmar {
   imports: [
     SelectorBuscable,
     FotosConCategoria,
+    InformeTecnicoDialogo,
     NgTemplateOutlet,
     FormsModule,
     HlmButtonImports,
@@ -131,6 +133,11 @@ export class EditarActa {
   /** El acta que se edita (null mientras carga) */
   readonly acta = signal<DetalleActa | null>(null);
   readonly guardando = signal(false);
+  /** Devolución por avería: su informe técnico (falta, ya está) y si TI decide seguir sin él al guardar */
+  readonly informe = signal<{ falta: boolean; tiene: boolean } | null>(null);
+  readonly sinInforme = signal(false);
+  readonly haciendoInforme = signal(false);
+  readonly puedeHacerInforme = computed(() => this.sesion.puede('inventario.asignaciones.devolver'));
   readonly errores = signal<Record<string, string>>({});
 
   readonly checklistEditado = signal<Checklist>({});
@@ -213,6 +220,9 @@ export class EditarActa {
     this.errores.set({});
     try {
       await this.http.put<DetalleActa>(`${API}/${acta.id}`, cuerpo);
+      if (acta.tipo === 'DEVOLUCION' && this.sinInforme() && this.informe()?.falta) {
+        await this.http.post(`/api/inventario/asignaciones/${acta.asignacionId}/sin-informe-tecnico`, {});
+      }
       for (const id of this.fotosQuitadas()) {
         await this.http.delete(`${API}/${acta.id}/evidencias/${id}`);
       }
@@ -322,8 +332,22 @@ export class EditarActa {
   }
 
   /** Toma el detalle recibido (o lo pide) y llena el formulario con lo que tiene el acta */
+  /** Si la devolución espera su informe técnico (por avería) o ya lo tiene */
+  async cargarInforme(actaId: number): Promise<void> {
+    this.sinInforme.set(false);
+    try {
+      const vista = await this.http.get<{ falta: boolean; informe: unknown | null }>(
+        `${API}/${actaId}/informe-tecnico`,
+      );
+      this.informe.set({ falta: vista.falta, tiene: !!vista.informe });
+    } catch {
+      this.informe.set(null);
+    }
+  }
+
   private async cargar(): Promise<void> {
     this.errores.set({});
+    this.informe.set(null);
     this.fotosNuevas.set([]);
     this.fotosQuitadas.set([]);
     this.datosEntrega.set(null);
@@ -361,6 +385,9 @@ export class EditarActa {
     this.acta.set(acta);
     if (acta.tipo === 'ENTREGA') {
       await this.cargarDatosEntrega(acta.id);
+    }
+    if (acta.tipo === 'DEVOLUCION') {
+      await this.cargarInforme(acta.id);
     }
   }
 

@@ -674,7 +674,7 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
-          'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta, TI tiene "Hacer informe técnico" o "Seguir sin informe" (y "Corregir informe" si el usuario lo rechazó); a quien firma le llega el aviso para validarlo o para firmar el acta.',
+          'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta y desde "Editar acta", TI tiene "Hacer informe técnico" o "Seguir sin informe" (y "Corregir informe" si el usuario lo rechazó); a quien firma le llega el aviso para validarlo o para firmar el acta.',
         icono: 'lucideFileText',
         permiso: 'inventario.asignaciones.devolver',
       },

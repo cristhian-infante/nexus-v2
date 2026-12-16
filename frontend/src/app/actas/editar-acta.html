@@ -167,6 +167,33 @@
             </div>
             <ng-container *ngTemplateOutlet="campoObservaciones" />
           </section>
+          @if (informe(); as inf) {
+            @if (inf.falta || inf.tiene) {
+              <section class="space-y-2 rounded-lg border p-4" [class]="inf.falta ? 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/30' : ''">
+                <h4 class="font-semibold">Informe técnico</h4>
+                @if (inf.falta) {
+                  <p class="text-sm text-muted-foreground">Se devolvió por avería y aún no tiene informe técnico: el acta no se puede firmar hasta que lo hagas o decidas seguir sin él.</p>
+                  @if (puedeHacerInforme()) {
+                    <div class="flex flex-wrap items-center gap-3">
+                      <button hlmBtn type="button" size="sm" [disabled]="guardando()" (click)="haciendoInforme.set(true)">Hacer informe técnico</button>
+                      <label class="flex cursor-pointer items-center gap-2 text-sm">
+                        <input type="checkbox" class="accent-primary" [checked]="sinInforme()" [disabled]="guardando()" (change)="sinInforme.set(!sinInforme())" />
+                        Seguir sin informe técnico
+                      </label>
+                    </div>
+                    @if (sinInforme()) {
+                      <p class="text-xs text-muted-foreground">Al guardar, el acta deja de esperarlo y a la persona le llega el aviso de que ya puede firmarla.</p>
+                    }
+                  }
+                } @else {
+                  <p class="text-sm text-muted-foreground">Ya tiene su informe técnico.</p>
+                  @if (puedeHacerInforme()) {
+                    <button hlmBtn type="button" size="sm" variant="outline" [disabled]="guardando()" (click)="haciendoInforme.set(true)">Reemplazar informe</button>
+                  }
+                }
+              </section>
+            }
+          }
         }
 
         </div>
@@ -268,3 +295,13 @@
     }
   </hlm-dialog-content>
 </hlm-dialog>
+
+@if (acta(); as a) {
+  @if (a.tipo === 'DEVOLUCION') {
+    <nx-informe-tecnico-dialogo
+      [(abierta)]="haciendoInforme"
+      [asignacionId]="a.asignacionId"
+      (hecho)="cargarInforme(a.id)"
+    />
+  }
+}
