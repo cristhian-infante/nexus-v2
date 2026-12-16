@@ -109,6 +109,14 @@ export function claseCaso(caso: CasoGarantia): string {
     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
 }
 
+/**
+ * Los casos tal como llegan, con la lista de intervenciones siempre presente: un backend anterior a las
+ * intervenciones no la envía, y la pantalla no debe romperse por eso.
+ */
+export function conIntervenciones(casos: CasoGarantia[]): CasoGarantia[] {
+  return casos.map((caso) => ({ ...caso, intervenciones: caso.intervenciones ?? [] }));
+}
+
 /** "Con el proveedor", "Reportado" o el resultado al cerrar */
 export function etiquetaCaso(caso: CasoGarantia): string {
   if (caso.etapa === 'CERRADO') {

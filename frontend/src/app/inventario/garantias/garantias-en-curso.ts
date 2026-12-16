@@ -10,7 +10,7 @@ import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
 import { GarantiasEquipo } from './garantias-equipo';
-import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
+import { CasoGarantia, claseCaso, etiquetaCaso, conIntervenciones } from './garantias.modelo';
 
 /** Inventario › Garantías en curso: los equipos que siguen con el proveedor, los que llevan más tiempo primero. */
 @Component({
@@ -180,7 +180,7 @@ export class GarantiasEnCurso implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      this.casos.set(await this.http.get<CasoGarantia[]>('/api/inventario/garantias'));
+      this.casos.set(conIntervenciones(await this.http.get<CasoGarantia[]>('/api/inventario/garantias')));
     } catch (error) {
       this.casos.set([]);
       avisos.error(error);

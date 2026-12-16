@@ -34,6 +34,7 @@ import {
   claseCaso,
   etiquetaCaso,
   hoy,
+  conIntervenciones,
 } from './garantias.modelo';
 
 type Dialogo = 'abrir' | 'enviar' | 'intervencion';
@@ -793,7 +794,7 @@ export class GarantiasEquipo implements OnInit {
 
   private async cargar(): Promise<void> {
     try {
-      this.casos.set(await this.http.get<CasoGarantia[]>(this.url));
+      this.casos.set(conIntervenciones(await this.http.get<CasoGarantia[]>(this.url)));
     } catch (error) {
       avisos.error(error);
     }
