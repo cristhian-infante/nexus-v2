@@ -88,22 +88,13 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
                   [class]="clase(c)"
                   >{{ textoCaso(c) }}</span
                 >
-                <span class="text-sm font-medium"
-                  >{{ c.proveedor }}{{ c.numeroCaso ? ' · caso ' + c.numeroCaso : '' }}</span
-                >
-                <span class="text-xs text-muted-foreground">
-                  reportado el {{ c.fechaReporte | date: 'd MMM yyyy' }} · {{ c.diasFuera }}
-                  {{ c.diasFuera === 1 ? 'día' : 'días' }}
-                  {{
-                    c.etapa === 'ENVIADO'
-                      ? 'con el proveedor'
-                      : c.etapa === 'REPORTADO'
-                        ? 'esperando al proveedor'
-                        : c.fechaEnvio
-                          ? 'fuera'
-                          : 'hasta que lo atendieron'
-                  }}
+                <span class="text-sm">
+                  <span class="text-muted-foreground">Proveedor:</span>
+                  <span class="font-medium">{{ c.proveedor }}</span>
+                  <span class="text-muted-foreground"> · N° de caso:</span>
+                  <span class="font-medium">{{ c.numeroCaso ?? 'sin registrar' }}</span>
                 </span>
+                <span class="text-xs text-muted-foreground">{{ tiempoDelCaso(c) }}</span>
               </div>
               @if (c.etapa !== 'CERRADO') {
                 <ol class="mt-3 flex flex-wrap gap-1.5 text-xs">
@@ -150,10 +141,10 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
                     <dt
                       class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase"
                     >
-                      Resultado · {{ c.fechaDevolucion | date: 'd MMM yyyy' }}
+                      Resultado: {{ textoCaso(c) }} · cerrado el {{ c.fechaDevolucion | date: 'd MMM yyyy' }}
                     </dt>
                     <dd class="mt-0.5 whitespace-pre-line">
-                      {{ c.detalleResultado ?? textoCaso(c) }}
+                      {{ c.detalleResultado ?? 'Sin detalle.' }}
                       @if (c.equipoReemplazo) {
                         <br /><span class="text-muted-foreground">Equipo nuevo: </span>
                         <a
@@ -178,27 +169,40 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
               @if (c.intervenciones.length > 0) {
                 <div class="mt-4">
                   <p class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Intervenciones ({{ c.intervenciones.length }})
+                    Lo que hizo el proveedor ({{ c.intervenciones.length }}
+                    {{ c.intervenciones.length === 1 ? 'intervención' : 'intervenciones' }})
                   </p>
                   <ol class="mt-2 space-y-3 border-l pl-4">
-                    @for (i of c.intervenciones; track i.id) {
+                    @for (i of c.intervenciones; track i.id; let n = $index, ultima = $last) {
                       <li class="relative text-sm">
                         <span
                           class="absolute top-1.5 -left-[21px] size-2.5 rounded-full ring-2 ring-background"
-                          [class]="i.solucionado ? 'bg-emerald-500' : 'bg-amber-500'"
+                          [class]="
+                            i.solucionado
+                              ? 'bg-emerald-500'
+                              : ultima && c.etapa !== 'CERRADO'
+                                ? 'bg-amber-500'
+                                : 'bg-muted-foreground/40'
+                          "
                         ></span>
                         <p class="text-xs text-muted-foreground">
-                          {{ i.fecha | date: 'd MMM yyyy' }}{{ i.registradoPor ? ' · ' + i.registradoPor : '' }}
+                          {{ n + 1 }}.ª intervención · {{ i.fecha | date: 'd MMM yyyy'
+                          }}{{ i.registradoPor ? ' · registrada por ' + i.registradoPor : '' }}
                         </p>
                         <p class="whitespace-pre-line">{{ i.detalle }}</p>
                         @if (i.solucionado) {
                           <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            Quedó solucionado
+                            Con esto quedó solucionado
+                          </p>
+                        } @else if (ultima && c.etapa !== 'CERRADO') {
+                          <p class="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            Aún falta {{ textoPendiente(i.pendienteTipo) }}: {{ i.pendiente
+                            }}{{ i.fechaEstimada ? ' · fecha estimada ' + (i.fechaEstimada | date: 'd MMM') : '' }}
                           </p>
                         } @else {
-                          <p class="text-xs font-medium text-amber-700 dark:text-amber-400">
-                            Falta {{ textoPendiente(i.pendienteTipo) }}: {{ i.pendiente
-                            }}{{ i.fechaEstimada ? ' · estimado ' + (i.fechaEstimada | date: 'd MMM') : '' }}
+                          <p class="text-xs text-muted-foreground">
+                            Quedó pendiente {{ textoPendiente(i.pendienteTipo) }}: {{ i.pendiente }} (se
+                            atendió después)
                           </p>
                         }
                         @if (i.tieneFormato) {
@@ -230,7 +234,7 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
                     </button>
                   } @else if (c.etapa === 'CERRADO') {
                     <span class="text-xs font-medium text-amber-700 dark:text-amber-400"
-                      >Falta el formato de garantía</span
+                      >Aún no se sube el formato de garantía que firma el proveedor</span
                     >
                   }
                   @if (puedeGestionar()) {
@@ -885,6 +889,25 @@ export class GarantiasEquipo implements OnInit {
       url: `${this.apiUrl}/api/inventario/garantias/${caso.id}/intervenciones/${intervencion.id}/formato`,
       titulo: `Formato · ${caso.proveedor} · ${intervencion.fecha}`,
     });
+  }
+
+  /** Desde cuándo y cuánto duró: "Reportado el 16 dic. 2026 · cerrado el mismo día" */
+  tiempoDelCaso(c: CasoGarantia): string {
+    const fecha = (valor: string | null) =>
+      valor ? new Date(valor + 'T00:00:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const dias = c.diasFuera === 1 ? '1 día' : `${c.diasFuera} días`;
+    const reportado = `Reportado el ${fecha(c.fechaReporte)}`;
+    if (c.etapa === 'CERRADO' && c.fechaDevolucion) {
+      const total = Math.max(
+        0,
+        Math.round((Date.parse(c.fechaDevolucion) - Date.parse(c.fechaReporte)) / 86_400_000),
+      );
+      return `${reportado} · cerrado ${total === 0 ? 'el mismo día' : total === 1 ? 'al día siguiente' : `a los ${total} días`}`;
+    }
+    if (c.etapa === 'ENVIADO') {
+      return `${reportado} · ${dias} con el proveedor`;
+    }
+    return `${reportado} · ${dias} esperando al proveedor (sigue en uso)`;
   }
 
   textoPendiente(tipo: TipoPendiente | null): string {
