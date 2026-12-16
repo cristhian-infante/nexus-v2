@@ -188,9 +188,10 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'En la ficha del equipo pulsa "Enviar a garantía" (o en la lista, menú ⋯ › "Enviar a garantía"). El proveedor viene de la compra y te dice si la garantía está vigente.',
           'Escribe el N° de caso del proveedor y la falla. El usuario sigue usando el equipo (sigue asignado); no se puede abrir otro caso ni cambiar su estado a mano hasta cerrarlo.',
-          'Si el técnico del proveedor viene y lo atiende ahí mismo, en la pestaña Soporte pulsa "Su técnico lo atendió aquí" e indica qué hizo: el equipo nunca deja de estar en uso.',
-          'Si el proveedor se lo lleva, pulsa "Se lo llevó el proveedor": pasa a "En reparación" (sigue asignado) y desde esa fecha se cuentan los días fuera. Cuando vuelva, pulsa "El proveedor lo devolvió".',
-          'Al cerrar eliges: Reparado, Reemplazado (escribe la serie del nuevo: se registra, el anterior se devuelve con su acta y pasa a inactivo, y te lleva a asignar el nuevo a la misma persona) o Rechazado (si se lo habían llevado, queda inoperativo). Ahí mismo adjuntas el formato de garantía del proveedor en PDF.',
+          'Cada vez que el técnico del proveedor venga, en Garantías en curso (pulsa el caso) o en la pestaña Soporte del equipo pulsa "Registrar intervención": anota qué hizo y si quedó solucionado. El equipo nunca deja de estar en uso.',
+          'Si falta algo (una pieza, otra visita), elige qué falta, escríbelo ("pantalla nueva") y su fecha estimada: el caso sigue abierto con el mismo número y en la lista se ve "Falta: …". Cuando vuelva, registra otra intervención en el mismo caso.',
+          'Si el proveedor se lo lleva, pulsa "Se lo llevó el proveedor": pasa a "En reparación" (sigue asignado) y desde esa fecha se cuentan los días fuera. Cuando vuelva, pulsa "El proveedor lo devolvió" (es la misma intervención: solucionado o falta algo).',
+          'Cuando queda solucionado eliges: Reparado, Reemplazado (escribe la serie del nuevo: se registra, el anterior se devuelve con su acta y pasa a inactivo, y te lleva a asignar el nuevo a la misma persona) o Rechazado (si se lo habían llevado, queda inoperativo). Cada intervención puede llevar el formato del proveedor en PDF.',
           'Si no lo tenías al cerrar, en el caso pulsa "Subir formato (PDF)": se puede aunque ya esté cerrado, y "Ver formato de garantía" lo abre.',
           'En Inventario › Garantías en curso ves los casos abiertos: los que esperan al técnico y los que se llevó el proveedor; los de más de 15 días salen en rojo.',
         ],

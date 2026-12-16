@@ -94,6 +94,20 @@ class ActaPdfTest extends PruebaIntegracion {
     }
 
     @Test
+    void laConstanciaYLosTerminosDicenSiElEquipoEsNuevoYSusAccesorios() throws IOException {
+        String snapshot = snapshot("{\"nombre\": null}")
+                .replace("\"sistema_operativo\": \"Windows 11 Pro\"}", "\"sistema_operativo\": \"Windows 11 Pro\", \"estado\": \"NUEVO\"}")
+                .replace("\"moneda_reposicion\": \"USD\"}", "\"moneda_reposicion\": \"USD\", \"accesorios\": \"Cargador, Mouse\"}");
+        long id = acta("ENTREGA", "ACT-2026-0002", snapshot);
+
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(texto(documento)).contains("equipo informático NUEVO, perteneciente", "b) CARGADOR", "c) MOUSE").doesNotContain("USADO");
+        }
+        assertThat(pdf.terminos(id).getFirst().parrafos().getFirst())
+                .contains("equipo informático NUEVO,", "ThinkPad T14 y CARGADOR, MOUSE.");
+    }
+
+    @Test
     void elChecklistMarcaSoloLoQueTiHizoYLaDevolucionRepiteElDeLaEntrega() throws IOException {
         // Un celular: sus 7 ítems, TI marcó dos. Windows no aplica y no sale marcado
         long entrega = acta("ENTREGA", "ACT-2026-0010", snapshot("{\"nombre\": null}"));

@@ -109,6 +109,19 @@ final class PlantillaActa {
                 vacio(datos.equipo().get("disco_duro_gb")) ? null : texto(datos.equipo().get("disco_duro_gb")) + "GB HDD");
     }
 
+    /** NUEVO o USADO, como se indicó al asignar (las asignaciones anteriores no lo guardan: USADO) */
+    private String condicion() {
+        return mayusculas(valor(d.equipo(), "estado", "USADO"));
+    }
+
+    /** Los accesorios que se indicaron al asignar, en mayúsculas; sin ellos, el cargador de siempre */
+    private List<String> accesorios() {
+        String crudo = d.asignacion() == null ? "" : valor(d.asignacion(), "accesorios", "");
+        List<String> lista = Stream.of(crudo.split("[,;\\n]")).map(String::trim).filter(a -> !a.isEmpty()).map(PlantillaActa::mayusculas).toList();
+
+        return lista.isEmpty() ? List.of("CARGADOR") : lista;
+    }
+
     static String html(Datos datos, String css) {
         return new PlantillaActa(datos, css).construir();
     }
@@ -164,7 +177,8 @@ final class PlantillaActa {
         return List.of(
                 new ActaPdf.Seccion("Constancia de entrega", List.of(
                         "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", dejo constancia de haber recibido el siguiente "
-                                + "equipo informático USADO, perteneciente a Océano Corp. para la realización de mis funciones: " + equipo + " y CARGADOR.")),
+                                + "equipo informático " + condicion() + ", perteneciente a Océano Corp. para la realización de mis funciones: " + equipo
+                                + " y " + String.join(", ", accesorios()) + ".")),
                 new ActaPdf.Seccion("Responsabilidad sobre el equipo", List.of(RESPONSABILIDAD, costoDeReposicion)),
                 new ActaPdf.Seccion("Si dejo la empresa", List.of(DEVOLUCION_AL_CESAR)));
     }
@@ -292,9 +306,15 @@ final class PlantillaActa {
         html.append("<div class=\"titulo-constancia\">CONSTANCIA DE ENTREGA DE EQUIPO INFORMÁTICO</div>");
         html.append("<div class=\"parrafo\">Yo, ").append(e(nombreReceptor)).append(" identificado (a) con ").append(e(valor(per, "tipo_documento", "DNI")))
                 .append(" N.º ").append(e(valor(per, "numero_documento", "________")))
-                .append(" dejo constancia de haber recibido el siguiente equipo informático USADO, perteneciente a Océano Corp. para la realización de mis funciones:</div>");
+                .append(" dejo constancia de haber recibido el siguiente equipo informático ").append(e(condicion()))
+                .append(", perteneciente a Océano Corp. para la realización de mis funciones:</div>");
         html.append("<div class=\"lista\">a) ").append(e(mayusculas(valor(eq, "tipo", "EQUIPO")))).append(" ").append(e(mayusculas(valor(eq, "fabricante", ""))))
-                .append(" ").append(e(valor(eq, "modelo", ""))).append("<br/>b) CARGADOR</div>");
+                .append(" ").append(e(valor(eq, "modelo", "")));
+        char letra = 'b';
+        for (String accesorio : accesorios()) {
+            html.append("<br/>").append(letra++).append(") ").append(e(accesorio));
+        }
+        html.append("</div>");
         html.append("<div class=\"parrafo\">").append(e(RESPONSABILIDAD)).append("</div>");
         html.append("<div class=\"parrafo\">").append(e(DEVOLUCION_AL_CESAR)).append("</div>");
 

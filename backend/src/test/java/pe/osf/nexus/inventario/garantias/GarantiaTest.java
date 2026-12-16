@@ -182,4 +182,76 @@ class GarantiaTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Integer.class, asignacion))
                 .isEqualTo(1);
     }
+
+    private ResultActions intervenir(long caso, String json, MockMultipartFile archivo) throws Exception {
+        var pedido = multipart("/api/inventario/garantias/" + caso + "/intervenciones")
+                .file(new MockMultipartFile("datos", "", "application/json", json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        if (archivo != null) {
+            pedido.file(archivo);
+        }
+
+        return mvc.perform(pedido.header("Authorization", ti));
+    }
+
+    @Test
+    void siFaltaUnaPiezaElCasoSigueAbiertoConLoQueFaltaYLaSiguienteIntervencionLoCierra() throws Exception {
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+
+        intervenir(caso, "{\"solucionado\":false}", null)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.detalle[0]").value("Escribe qué hizo el proveedor."))
+                .andExpect(jsonPath("$.errors.pendienteTipo[0]").value("Indica qué falta: una pieza, otra visita u otra cosa."))
+                .andExpect(jsonPath("$.errors.pendiente[0]").value("Escribe qué falta para cerrar el caso."));
+        intervenir(caso, "{\"detalle\":\"Revisó\"}", null)
+                .andExpect(jsonPath("$.errors.solucionado[0]").value("Indica si quedó solucionado o falta algo."));
+
+        intervenir(caso, """
+                {"fecha":"2026-11-03","detalle":"Cambió el teclado","solucionado":false,"pendienteTipo":"PIEZA","pendiente":"Pantalla nueva",
+                 "fechaEstimada":"2026-11-10"}""", new MockMultipartFile("archivo", "visita.pdf", "application/pdf",
+                        "%PDF-1.4 visita".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.etapa").value("REPORTADO"))
+                .andExpect(jsonPath("$.caso.numeroCaso").value("CASO-1"))
+                .andExpect(jsonPath("$.caso.pendienteTipo").value("PIEZA"))
+                .andExpect(jsonPath("$.caso.pendiente").value("Pantalla nueva"))
+                .andExpect(jsonPath("$.caso.pendienteEstimada").value("2026-11-10"))
+                .andExpect(jsonPath("$.caso.tieneFormato").value(true))
+                .andExpect(jsonPath("$.caso.intervenciones.length()").value(1))
+                .andExpect(jsonPath("$.caso.intervenciones[0].detalle").value("Cambió el teclado"))
+                .andExpect(jsonPath("$.caso.intervenciones[0].tieneFormato").value(true));
+        // Sigue en uso y en la lista de garantías en curso con lo que falta
+        assertThat(estado(laptop)).isEqualTo("ASIGNADO");
+        mvc.perform(get("/api/inventario/garantias").header("Authorization", ti))
+                .andExpect(jsonPath("$[0].pendiente").value("Pantalla nueva"))
+                .andExpect(jsonPath("$[0].intervenciones.length()").value(1));
+        long primera = bd.queryForObject("SELECT id FROM garantia_intervenciones", Long.class);
+        mvc.perform(get("/api/inventario/garantias/" + caso + "/intervenciones/" + primera + "/formato").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        intervenir(caso, "{\"fecha\":\"2026-11-08\",\"detalle\":\"Instaló la pantalla\",\"solucionado\":true}", null)
+                .andExpect(jsonPath("$.errors.resultado[0]").value("Elige qué hizo el proveedor: reparado, reemplazado o rechazado."));
+        intervenir(caso, "{\"fecha\":\"2026-11-08\",\"detalle\":\"Instaló la pantalla\",\"solucionado\":true,\"resultado\":\"REPARADO\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.etapa").value("CERRADO"))
+                .andExpect(jsonPath("$.caso.resultado").value("REPARADO"))
+                .andExpect(jsonPath("$.caso.fechaDevolucion").value("2026-11-08"))
+                .andExpect(jsonPath("$.caso.pendiente").doesNotExist())
+                .andExpect(jsonPath("$.caso.intervenciones.length()").value(2))
+                .andExpect(jsonPath("$.caso.intervenciones[1].solucionado").value(true));
+        assertThat(estado(laptop)).isEqualTo("ASIGNADO");
+        intervenir(caso, "{\"detalle\":\"Otra\",\"solucionado\":true,\"resultado\":\"REPARADO\"}", null)
+                .andExpect(jsonPath("$.errors.general[0]").value("Este caso de garantía ya está cerrado."));
+    }
+
+    @Test
+    void cuandoElProveedorLoDevuelveSinTerminarSigueEnReparacion() throws Exception {
+        long caso = abrirYEnviar();
+        intervenir(caso, "{\"fecha\":\"2026-11-04\",\"detalle\":\"Lo devolvió\",\"solucionado\":false,\"pendienteTipo\":\"VISITA\",\"pendiente\":\"Vuelve con la placa\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.etapa").value("ENVIADO"))
+                .andExpect(jsonPath("$.caso.pendienteTipo").value("VISITA"));
+        assertThat(estado(laptop)).isEqualTo("EN_REPARACION");
+    }
 }

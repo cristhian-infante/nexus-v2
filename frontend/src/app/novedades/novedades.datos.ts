@@ -369,6 +369,15 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Garantías por intervenciones: cada vez que el técnico del proveedor viene (o devuelve el equipo) pulsas "Registrar intervención", anotas qué hizo y si quedó solucionado o falta algo (una pieza, otra visita), con su fecha estimada y el formato en PDF de esa visita. Si falta algo, el caso sigue abierto con el mismo número y en Garantías en curso se ve "Falta: …"; la intervención que lo soluciona lo cierra con su resultado. En Garantías en curso, al pulsar un caso se abre solo la garantía (falla, intervenciones y acciones), sin toda la ficha del equipo.',
+        icono: 'lucideWrench',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/garantias',
+        destacado: true,
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Calidad de datos › Generar acta para firmar: ahora muestra todo lo que llevará el acta (condición del equipo, nombre y usuario del PC, fechas, tipo, precio, accesorios, checklist, observaciones y fotos) y lo corriges ahí mismo, sin tener que editar el acta después.',
         icono: 'lucideClipboardPen',
         permiso: 'inventario.asignaciones.asignar',
@@ -662,6 +671,13 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     corregido: [
+      {
+        desde: '3.0.11',
+        texto:
+          'El acta y sus términos decían siempre "equipo informático USADO" y "CARGADOR" aunque al asignar se marcara NUEVO u otros accesorios. Ahora la constancia de entrega dice NUEVO o USADO según lo indicado y lista los accesorios que se entregaron.',
+        icono: 'lucideFileText',
+        permiso: 'inventario.actas.ver',
+      },
       {
         desde: '3.0.11',
         texto:

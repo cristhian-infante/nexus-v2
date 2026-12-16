@@ -1,3 +1,18 @@
+/** Una visita del técnico del proveedor (o una devolución) dentro del caso: qué hizo y, si no quedó solucionado, qué falta */
+export interface IntervencionGarantia {
+  id: number;
+  fecha: string;
+  detalle: string;
+  solucionado: boolean;
+  pendienteTipo: TipoPendiente | null;
+  pendiente: string | null;
+  fechaEstimada: string | null;
+  tieneFormato: boolean;
+  registradoPor: string | null;
+}
+
+export type TipoPendiente = 'PIEZA' | 'VISITA' | 'OTRO';
+
 /** Un caso de garantía con el proveedor (GET /api/inventario/garantias y /equipos/{etiqueta}/garantias) */
 export interface CasoGarantia {
   id: number;
@@ -22,7 +37,19 @@ export interface CasoGarantia {
   cerradoPor: string | null;
   /** Ya se subió el formato de garantía del proveedor (PDF) */
   tieneFormato: boolean;
+  /** Las visitas o devoluciones del proveedor, de la primera a la última */
+  intervenciones: IntervencionGarantia[];
+  /** Lo que falta para cerrar según la última intervención (solo casos abiertos) */
+  pendienteTipo: TipoPendiente | null;
+  pendiente: string | null;
+  pendienteEstimada: string | null;
 }
+
+export const PENDIENTES: { valor: TipoPendiente; titulo: string }[] = [
+  { valor: 'PIEZA', titulo: 'Una pieza' },
+  { valor: 'VISITA', titulo: 'Otra visita' },
+  { valor: 'OTRO', titulo: 'Otra cosa' },
+];
 
 /** Lo que se propone al abrir: el proveedor y la garantía de la última compra del equipo */
 export interface PropuestaGarantia {
@@ -88,7 +115,7 @@ export function etiquetaCaso(caso: CasoGarantia): string {
     return RESULTADOS.find((r) => r.valor === caso.resultado)?.titulo ?? 'Cerrado';
   }
 
-  return ETAPAS[caso.etapa];
+  return caso.pendiente ? `Falta: ${caso.pendiente}` : ETAPAS[caso.etapa];
 }
 
 /** Hoy en la zona del navegador, para inputs date: 2026-11-11 */

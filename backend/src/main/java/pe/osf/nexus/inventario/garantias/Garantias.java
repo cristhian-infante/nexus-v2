@@ -30,6 +30,8 @@ import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
  * <pre>
  *   Abrir ──► REPORTADO ──┬──► ENVIADO (se lo llevó el proveedor) ──► CERRADO con su resultado
  *                         └──────────────────────────────────────────► CERRADO (su técnico lo atendió en sitio)
+ *   Intervención: cada visita del técnico (o cada devolución) se registra en el caso con lo que hizo. Si no quedó
+ *   solucionado (falta una pieza, otra visita...), el caso sigue abierto con lo que falta; la que lo soluciona lo cierra.
  *   REPORTADO: el usuario sigue usando el equipo (no cambia de estado) hasta que el proveedor lo atienda o se lo lleve
  *   ENVIADO:   el equipo queda "En reparación" (sigue asignado a su persona) y se cuentan los días fuera
  *
@@ -45,6 +47,8 @@ import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 public class Garantias {
 
     public static final Set<String> RESULTADOS = Set.of("REPARADO", "REEMPLAZADO", "RECHAZADO");
+    /** Lo que puede faltar tras una intervención que no lo solucionó */
+    public static final Set<String> PENDIENTES = Set.of("PIEZA", "VISITA", "OTRO");
     /** Días con el proveedor a partir de los cuales el caso se marca como demorado */
     public static final int DIAS_DEMORA = 15;
 
@@ -70,10 +74,39 @@ public class Garantias {
     public record Propuesta(String proveedor, String contacto, LocalDate garantiaHasta, Boolean garantiaVigente, String compra) {
     }
 
+    /**
+     * Una visita del técnico (o una devolución) dentro del caso: lo que hizo y, si no quedó solucionado, lo que falta.
+     */
+    public record Intervencion(long id, LocalDate fecha, String detalle, boolean solucionado, String pendienteTipo, String pendiente,
+                               LocalDate fechaEstimada, boolean tieneFormato, String registradoPor) {
+    }
+
+    /**
+     * @param resultado        solo si solucionado: REPARADO, REEMPLAZADO o RECHAZADO (cierra el caso)
+     * @param pendienteTipo    si no: PIEZA, VISITA u OTRO, con {@code pendiente} (qué falta) y una fecha estimada opcional
+     * @param numeroSerieNuevo solo si lo reemplazó
+     */
+    public record DatosIntervencion(LocalDate fecha, String detalle, Boolean solucionado, String resultado, String numeroSerieNuevo,
+                                    String pendienteTipo, String pendiente, LocalDate fechaEstimada) {
+    }
+
+    /**
+     * @param pendienteTipo lo que falta según la última intervención (caso abierto que no quedó solucionado), o null
+     */
     public record Caso(long id, String etiqueta, String equipo, String persona, String proveedor, String contacto, String numeroCaso,
                        String falla, LocalDate fechaReporte, LocalDate fechaEnvio, LocalDate fechaDevolucion, String etapa, String resultado,
                        String detalleResultado, String equipoReemplazo, long diasFuera, boolean demorado, String abiertoPor, String cerradoPor,
-                       boolean tieneFormato) {
+                       boolean tieneFormato, List<Intervencion> intervenciones, String pendienteTipo, String pendiente,
+                       LocalDate pendienteEstimada) {
+
+        Caso conIntervenciones(List<Intervencion> lista) {
+            Intervencion ultima = lista.isEmpty() ? null : lista.getLast();
+            boolean falta = !"CERRADO".equals(etapa) && ultima != null && !ultima.solucionado();
+
+            return new Caso(id, etiqueta, equipo, persona, proveedor, contacto, numeroCaso, falla, fechaReporte, fechaEnvio, fechaDevolucion, etapa,
+                    resultado, detalleResultado, equipoReemplazo, diasFuera, demorado, abiertoPor, cerradoPor, tieneFormato, lista,
+                    falta ? ultima.pendienteTipo() : null, falta ? ultima.pendiente() : null, falta ? ultima.fechaEstimada() : null);
+        }
     }
 
     /** Tras cerrar: si hubo reemplazo, el equipo nuevo y a quién asignarlo (la persona que tenía el anterior) */
@@ -91,8 +124,19 @@ public class Garantias {
     @Transactional
     public Caso subirFormato(long id, org.springframework.web.multipart.MultipartFile archivo) {
         caso(id);
-        if (archivo == null || archivo.isEmpty()) {
+        byte[] contenido = pdf(archivo);
+        if (contenido == null) {
             throw new ErrorDeValidacion("archivo", "Elige el PDF del formato de garantía.");
+        }
+        guardarFormato(id, null, contenido);
+
+        return caso(id);
+    }
+
+    /** El PDF validado, o null si no se eligió archivo */
+    private static byte[] pdf(org.springframework.web.multipart.MultipartFile archivo) {
+        if (archivo == null || archivo.isEmpty()) {
+            return null;
         }
         if (archivo.getSize() > MAXIMO_BYTES_FORMATO) {
             throw new ErrorDeValidacion("archivo", "El PDF no debe pesar más de 10 MB.");
@@ -107,15 +151,22 @@ public class Garantias {
             throw new ErrorDeValidacion("archivo", "El archivo debe ser un PDF.");
         }
 
-        String ruta = "garantias/%d_%s.pdf".formatted(id, LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        return contenido;
+    }
+
+    /** Guarda el formato: es el del caso (el último que se subió) y, si viene de una intervención, también el de ella */
+    private void guardarFormato(long id, Long intervencionId, byte[] contenido) {
+        String sello = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        String ruta = intervencionId == null ? "garantias/%d_%s.pdf".formatted(id, sello) : "garantias/%d_i%d_%s.pdf".formatted(id, intervencionId, sello);
         bd.update("""
                 UPDATE garantias SET url_formato = ?, formato_subido_por = ?, formato_subido_en = date_trunc('second', now()),
                        updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, ruta, UsuarioActual.id(), id);
+        if (intervencionId != null) {
+            bd.update("UPDATE garantia_intervenciones SET url_formato = ? WHERE id = ?", ruta, intervencionId);
+        }
         archivosPrivados.guardar(ruta, contenido);
-
-        return caso(id);
     }
 
     /** El PDF del formato, con el nombre para descargarlo */
@@ -131,6 +182,19 @@ public class Garantias {
         }
 
         return new Formato(archivo, "garantia-" + caso.etiqueta() + (caso.numeroCaso() == null ? "" : "-" + caso.numeroCaso()) + ".pdf");
+    }
+
+    /** El PDF que se subió con una intervención */
+    public Formato formatoDeIntervencion(long id, long intervencionId) {
+        Caso caso = caso(id);
+        String ruta = Filas.primeraONula(bd.queryForList("SELECT url_formato FROM garantia_intervenciones WHERE id = ? AND garantia_id = ?",
+                String.class, intervencionId, id));
+        java.nio.file.Path archivo = ruta == null ? null : archivosPrivados.buscar(ruta);
+        if (archivo == null) {
+            throw new NoEncontrado("La intervención no tiene formato.");
+        }
+
+        return new Formato(archivo, "garantia-" + caso.etiqueta() + "-intervencion-" + intervencionId + ".pdf");
     }
 
     // ── Consultas ───────────────────────────────────────────────────────────────
@@ -153,14 +217,33 @@ public class Garantias {
     /** Los casos de un equipo, del más reciente al más antiguo */
     @Transactional(readOnly = true)
     public List<Caso> deEquipo(String etiqueta) {
-        return bd.query(SELECT + " WHERE g.equipo_id = ? ORDER BY g.fecha_reporte DESC, g.id DESC", Garantias::caso, equipoId(etiqueta));
+        return conIntervenciones(bd.query(SELECT + " WHERE g.equipo_id = ? ORDER BY g.fecha_reporte DESC, g.id DESC", Garantias::caso,
+                equipoId(etiqueta)));
     }
 
     /** Los casos abiertos (equipos que siguen con el proveedor), los que llevan más tiempo primero */
     @Transactional(readOnly = true)
     public List<Caso> enCurso() {
-        return bd.query(SELECT + " WHERE g.etapa <> 'CERRADO' AND e.deleted_at IS NULL ORDER BY COALESCE(g.fecha_envio, g.fecha_reporte), g.id",
-                Garantias::caso);
+        return conIntervenciones(bd.query(SELECT + " WHERE g.etapa <> 'CERRADO' AND e.deleted_at IS NULL ORDER BY COALESCE(g.fecha_envio, g.fecha_reporte), g.id",
+                Garantias::caso));
+    }
+
+    /** Cada caso con sus intervenciones, de la primera a la última (una sola consulta para todos) */
+    private List<Caso> conIntervenciones(List<Caso> casos) {
+        if (casos.isEmpty()) {
+            return casos;
+        }
+        var porCaso = new LinkedHashMap<Long, List<Intervencion>>();
+        bd.query("""
+                SELECT i.*, u.name AS registrado FROM garantia_intervenciones i LEFT JOIN users u ON u.id = i.creado_por
+                 WHERE i.garantia_id = ANY (?) ORDER BY i.fecha, i.id
+                """, (java.sql.ResultSet r) -> {
+            porCaso.computeIfAbsent(r.getLong("garantia_id"), clave -> new java.util.ArrayList<>()).add(new Intervencion(r.getLong("id"),
+                    fecha(r.getDate("fecha")), r.getString("detalle"), r.getBoolean("solucionado"), r.getString("pendiente_tipo"),
+                    r.getString("pendiente"), fecha(r.getDate("fecha_estimada")), r.getString("url_formato") != null, r.getString("registrado")));
+        }, (Object) casos.stream().map(Caso::id).toArray(Long[]::new));
+
+        return casos.stream().map(c -> c.conIntervenciones(porCaso.getOrDefault(c.id(), List.of()))).toList();
     }
 
     /** El proveedor y la garantía de la última compra del equipo, para proponerlos al abrir */
@@ -320,10 +403,65 @@ public class Garantias {
         return new Cierre(caso(id), equipoNuevo, asignarNuevo ? (Long) asignacion[1] : null, asignarNuevo ? (String) asignacion[2] : null);
     }
 
+    /**
+     * Una visita del técnico (o una devolución) dentro del caso. Si quedó solucionado, cierra el caso con su resultado
+     * (como {@link #cerrar}); si no, el caso sigue abierto con lo que falta (una pieza, otra visita...). El PDF del
+     * formato, si viene, queda en la intervención y como formato del caso.
+     */
+    @Transactional
+    public Cierre registrarIntervencion(long id, DatosIntervencion datos, org.springframework.web.multipart.MultipartFile archivo) {
+        var caso = abierto(id);
+        var errores = new LinkedHashMap<String, String>();
+        LocalDate fecha = datos.fecha() == null ? LocalDate.now() : datos.fecha();
+        if (fecha.isAfter(LocalDate.now())) {
+            errores.put("fecha", "La fecha no puede ser futura.");
+        } else if (fecha.isBefore(caso.fechaReporte())) {
+            errores.put("fecha", "La fecha no puede ser antes del reporte.");
+        }
+        String detalle = obligatorio(datos.detalle(), "detalle", "Escribe qué hizo el proveedor.", 2000, errores);
+        String tipo = null;
+        String pendiente = null;
+        if (datos.solucionado() == null) {
+            errores.put("solucionado", "Indica si quedó solucionado o falta algo.");
+        } else if (datos.solucionado()) {
+            String resultado = datos.resultado() == null ? "" : datos.resultado().trim().toUpperCase();
+            if (!RESULTADOS.contains(resultado)) {
+                errores.put("resultado", "Elige qué hizo el proveedor: reparado, reemplazado o rechazado.");
+            }
+        } else {
+            tipo = datos.pendienteTipo() == null ? "" : datos.pendienteTipo().trim().toUpperCase();
+            if (!PENDIENTES.contains(tipo)) {
+                errores.put("pendienteTipo", "Indica qué falta: una pieza, otra visita u otra cosa.");
+            }
+            pendiente = obligatorio(datos.pendiente(), "pendiente", "Escribe qué falta para cerrar el caso.", 500, errores);
+            if (datos.fechaEstimada() != null && datos.fechaEstimada().isBefore(fecha)) {
+                errores.put("fechaEstimada", "La fecha estimada no puede ser antes de la intervención.");
+            }
+        }
+        lanzarSiHay(errores);
+        byte[] formato = pdf(archivo);
+
+        boolean solucionado = datos.solucionado();
+        Cierre cierre = solucionado ? cerrar(id, new DatosCierre(datos.resultado(), fecha, detalle, datos.numeroSerieNuevo())) : null;
+        long intervencionId = bd.queryForObject("""
+                INSERT INTO garantia_intervenciones (garantia_id, fecha, detalle, solucionado, pendiente_tipo, pendiente, fecha_estimada, creado_por, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now())) RETURNING id
+                """, Long.class, id, fecha, detalle, solucionado, tipo, pendiente, solucionado ? null : datos.fechaEstimada(), UsuarioActual.id());
+        if (!solucionado) {
+            bd.update("UPDATE garantias SET updated_at = date_trunc('second', now()) WHERE id = ?", id);
+        }
+        if (formato != null) {
+            guardarFormato(id, intervencionId, formato);
+        }
+
+        return cierre == null ? new Cierre(caso(id), null, null, null) : new Cierre(caso(id), cierre.equipoNuevo(), cierre.personaId(),
+                cierre.personaBusqueda());
+    }
+
     // ── Utilidades ──────────────────────────────────────────────────────────────
 
     private Caso caso(long id) {
-        Caso caso = Filas.primeraONula(bd.query(SELECT + " WHERE g.id = ?", Garantias::caso, id));
+        Caso caso = Filas.primeraONula(conIntervenciones(bd.query(SELECT + " WHERE g.id = ?", Garantias::caso, id)));
         if (caso == null) {
             throw new NoEncontrado("El caso de garantía no existe.");
         }
@@ -354,7 +492,7 @@ public class Garantias {
         return new Caso(r.getLong("id"), r.getString("etiqueta"), r.getString("equipo"), r.getString("persona"), r.getString("proveedor"),
                 r.getString("contacto"), r.getString("numero_caso"), r.getString("falla"), reporte, envio, devolucion, etapa, r.getString("resultado"),
                 r.getString("detalle_resultado"), r.getString("reemplazo"), dias, !"CERRADO".equals(etapa) && dias > DIAS_DEMORA,
-                r.getString("abierto"), r.getString("cerrado"), r.getString("url_formato") != null);
+                r.getString("abierto"), r.getString("cerrado"), r.getString("url_formato") != null, List.of(), null, null, null);
     }
 
     private static LocalDate fecha(Date fecha) {

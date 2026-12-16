@@ -83,6 +83,28 @@ public class GarantiaController {
                 .body(new org.springframework.core.io.FileSystemResource(formato.archivo()));
     }
 
+    /** Una visita del técnico (o una devolución): si quedó solucionado cierra el caso; si no, queda con lo que falta */
+    @PostMapping(path = "/garantias/{id}/intervenciones", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Cierre registrarIntervencion(@PathVariable long id, @org.springframework.web.bind.annotation.RequestPart Garantias.DatosIntervencion datos,
+                                        @org.springframework.web.bind.annotation.RequestPart(required = false) org.springframework.web.multipart.MultipartFile archivo) {
+        return garantias.registrarIntervencion(id, datos, archivo);
+    }
+
+    @GetMapping("/garantias/{id}/intervenciones/{intervencionId}/formato")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> formatoDeIntervencion(@PathVariable long id,
+                                                                                                         @PathVariable long intervencionId) {
+        var formato = garantias.formatoDeIntervencion(id, intervencionId);
+
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header("X-Content-Type-Options", "nosniff")
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.inline()
+                        .filename(formato.nombre(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(new org.springframework.core.io.FileSystemResource(formato.archivo()));
+    }
+
     @PostMapping("/garantias/{id}/cerrar")
     @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
     public Cierre cerrar(@PathVariable long id, @RequestBody DatosCierre datos) {

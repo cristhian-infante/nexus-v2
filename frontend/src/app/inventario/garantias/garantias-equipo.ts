@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, effect, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
@@ -12,6 +12,7 @@ import {
   lucideShieldCheck,
   lucideTruck,
   lucideUpload,
+  lucideWrench,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -25,14 +26,17 @@ import { VisorDocumento } from '../../compartido/visor-documento';
 import {
   CasoGarantia,
   CierreGarantia,
+  IntervencionGarantia,
+  PENDIENTES,
   PropuestaGarantia,
   RESULTADOS,
+  TipoPendiente,
   claseCaso,
   etiquetaCaso,
   hoy,
 } from './garantias.modelo';
 
-type Dialogo = 'abrir' | 'enviar' | 'cerrar';
+type Dialogo = 'abrir' | 'enviar' | 'intervencion';
 
 /**
  * Casos de garantía del equipo (en su pestaña Soporte): abrirlo cuando TI no pudo solucionarlo, marcar
@@ -61,19 +65,22 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
       lucideUpload,
       lucideShieldCheck,
       lucideTruck,
+      lucideWrench,
     }),
   ],
   template: `
-    @if (casos().length > 0) {
-      <section class="rounded-xl border bg-card p-5 shadow-xs">
-        <h2 class="mb-4 flex items-center gap-2 font-semibold">
-          <ng-icon name="lucideShieldCheck" class="text-muted-foreground" /><span
-            >Garantía con el proveedor</span
-          >
-        </h2>
+    @if (visibles().length > 0) {
+      <section [class]="soloCaso() ? '' : 'rounded-xl border bg-card p-5 shadow-xs'">
+        @if (!soloCaso()) {
+          <h2 class="mb-4 flex items-center gap-2 font-semibold">
+            <ng-icon name="lucideShieldCheck" class="text-muted-foreground" /><span
+              >Garantía con el proveedor</span
+            >
+          </h2>
+        }
         <ul class="space-y-4">
-          @for (c of casos(); track c.id) {
-            <li class="rounded-lg border p-4">
+          @for (c of visibles(); track c.id) {
+            <li [class]="soloCaso() ? '' : 'rounded-lg border p-4'">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span
                   class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -118,7 +125,14 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                         : 'En uso hasta que lo atiendan'
                     }}
                   </li>
-                  <li class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Atendido</li>
+                  @if (c.pendiente) {
+                    <li
+                      class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    >
+                      Falta: {{ c.pendiente }}
+                    </li>
+                  }
+                  <li class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Solucionado</li>
                 </ol>
               }
               <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -160,6 +174,46 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                   </div>
                 }
               </dl>
+              @if (c.intervenciones.length > 0) {
+                <div class="mt-4">
+                  <p class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                    Intervenciones ({{ c.intervenciones.length }})
+                  </p>
+                  <ol class="mt-2 space-y-3 border-l pl-4">
+                    @for (i of c.intervenciones; track i.id) {
+                      <li class="relative text-sm">
+                        <span
+                          class="absolute top-1.5 -left-[21px] size-2.5 rounded-full ring-2 ring-background"
+                          [class]="i.solucionado ? 'bg-emerald-500' : 'bg-amber-500'"
+                        ></span>
+                        <p class="text-xs text-muted-foreground">
+                          {{ i.fecha | date: 'd MMM yyyy' }}{{ i.registradoPor ? ' · ' + i.registradoPor : '' }}
+                        </p>
+                        <p class="whitespace-pre-line">{{ i.detalle }}</p>
+                        @if (i.solucionado) {
+                          <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                            Quedó solucionado
+                          </p>
+                        } @else {
+                          <p class="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            Falta {{ textoPendiente(i.pendienteTipo) }}: {{ i.pendiente
+                            }}{{ i.fechaEstimada ? ' · estimado ' + (i.fechaEstimada | date: 'd MMM') : '' }}
+                          </p>
+                        }
+                        @if (i.tieneFormato) {
+                          <button
+                            type="button"
+                            class="mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                            (click)="verFormatoIntervencion(c, i)"
+                          >
+                            <ng-icon name="lucideFileText" size="13" />Ver formato
+                          </button>
+                        }
+                      </li>
+                    }
+                  </ol>
+                </div>
+              }
               <!-- El formato de garantía del proveedor: se sube al cerrar o después, aunque el caso ya esté cerrado -->
               @if (c.tieneFormato || puedeGestionar()) {
                 <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -223,23 +277,23 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                     size="sm"
                     [hlmTooltip]="
                       c.etapa === 'REPORTADO'
-                        ? 'Su técnico vino y lo atendió aquí: indica si lo reparó, lo reemplazó por uno nuevo o rechazó la garantía'
-                        : 'El equipo volvió: indica si lo repararon, lo reemplazaron por uno nuevo o rechazaron la garantía'
+                        ? 'El técnico del proveedor vino: anota qué hizo y si quedó solucionado o falta algo (una pieza, otra visita)'
+                        : 'El equipo volvió: anota qué hizo el proveedor y si quedó solucionado o falta algo'
                     "
-                    (click)="abrirDialogo('cerrar', c)"
+                    (click)="abrirDialogo('intervencion', c)"
                   >
-                    <ng-icon name="lucidePackageCheck" />{{
-                      c.etapa === 'REPORTADO'
-                        ? 'Su técnico lo atendió aquí'
-                        : 'El proveedor lo devolvió'
+                    <ng-icon [name]="c.etapa === 'REPORTADO' ? 'lucideWrench' : 'lucidePackageCheck'" />{{
+                      c.etapa === 'REPORTADO' ? 'Registrar intervención' : 'El proveedor lo devolvió'
                     }}
                   </button>
                 </div>
                 <p class="mt-2 text-xs text-muted-foreground">
                   {{
-                    c.etapa === 'REPORTADO'
-                      ? 'El usuario sigue usando el equipo. Si el técnico del proveedor viene y lo atiende, pulsa "Su técnico lo atendió aquí"; si se lo lleva, pulsa "Se lo llevó el proveedor".'
-                      : 'Siguiente paso: cuando el proveedor lo devuelva, pulsa "El proveedor lo devolvió" e indica qué hizo.'
+                    c.pendiente
+                      ? 'Cuando el proveedor vuelva (con la pieza o en la siguiente visita), registra otra intervención en este mismo caso.'
+                      : c.etapa === 'REPORTADO'
+                        ? 'El usuario sigue usando el equipo. Cada vez que el técnico del proveedor venga, pulsa "Registrar intervención"; si se lo lleva, pulsa "Se lo llevó el proveedor".'
+                        : 'Siguiente paso: cuando el proveedor lo devuelva, pulsa "El proveedor lo devolvió" e indica qué hizo.'
                   }}
                 </p>
               }
@@ -418,82 +472,53 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
               </hlm-dialog-footer>
             </form>
           }
-          @case ('cerrar') {
-            <form class="space-y-4" (ngSubmit)="cerrar()">
+          @case ('intervencion') {
+            <form class="space-y-4" (ngSubmit)="registrarIntervencion()">
               <hlm-dialog-header>
                 <h3 hlmDialogTitle>
                   {{
                     casoActual()?.etapa === 'REPORTADO'
-                      ? 'El técnico del proveedor lo atendió'
+                      ? 'Intervención del técnico del proveedor'
                       : 'El proveedor devolvió el equipo'
                   }}
                 </h3>
-                <p hlmDialogDescription>¿Qué hizo el proveedor con el equipo?</p>
+                <p hlmDialogDescription>
+                  {{ casoActual()?.proveedor
+                  }}{{ casoActual()?.numeroCaso ? ' · caso ' + casoActual()?.numeroCaso : '' }}
+                </p>
               </hlm-dialog-header>
-              <div class="grid gap-2">
-                @for (r of resultados; track r.valor) {
-                  <label
-                    class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-                    [class.border-primary]="resultado() === r.valor"
-                  >
-                    <input
-                      type="radio"
-                      name="resultado"
-                      class="mt-1 accent-primary"
-                      [value]="r.valor"
-                      [checked]="resultado() === r.valor"
-                      (change)="resultado.set(r.valor)"
-                    />
-                    <span
-                      ><span class="block text-sm font-medium">{{ r.titulo }}</span
-                      ><span class="block text-xs text-muted-foreground">{{ r.ayuda }}</span></span
-                    >
-                  </label>
-                }
-                @if (errores()['resultado']) {
-                  <p class="text-sm text-destructive">{{ errores()['resultado'] }}</p>
+              <div class="rounded-lg bg-muted/40 p-3 text-sm">
+                <p class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                  Falla reportada
+                </p>
+                <p class="mt-0.5 whitespace-pre-line">{{ casoActual()?.falla }}</p>
+                @if (casoActual()?.pendiente) {
+                  <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+                    Faltaba: {{ casoActual()?.pendiente }}
+                  </p>
                 }
               </div>
-              @if (resultado() === 'REEMPLAZADO') {
+              <div class="grid gap-4 sm:grid-cols-[12rem_1fr]">
                 <div class="space-y-1.5">
-                  <label hlmLabel for="g-serie">N° de serie del equipo nuevo</label>
+                  <label hlmLabel for="g-fecha-int">Fecha</label>
                   <input
                     hlmInput
-                    id="g-serie"
-                    name="numeroSerieNuevo"
+                    id="g-fecha-int"
+                    name="fecha"
+                    type="date"
                     class="w-full"
-                    maxlength="255"
-                    [(ngModel)]="serieNueva"
+                    [max]="hoy"
+                    [(ngModel)]="fecha"
                   />
-                  @if (errores()['numeroSerieNuevo'] || errores()['numeroSerie']) {
+                  @if (errores()['fecha'] || errores()['fechaDevolucion']) {
                     <p class="text-sm text-destructive">
-                      {{ errores()['numeroSerieNuevo'] ?? errores()['numeroSerie'] }}
-                    </p>
-                  } @else {
-                    <p class="text-xs text-muted-foreground">
-                      Se registra con los mismos datos y la siguiente etiqueta. Si este estaba
-                      asignado, se devuelve con su acta y luego asignas el nuevo a la misma persona.
+                      {{ errores()['fecha'] ?? errores()['fechaDevolucion'] }}
                     </p>
                   }
                 </div>
-              }
-              <div class="space-y-1.5">
-                <label hlmLabel for="g-devolucion">Fecha de devolución</label>
-                <input
-                  hlmInput
-                  id="g-devolucion"
-                  name="fechaDevolucion"
-                  type="date"
-                  class="w-full sm:w-48"
-                  [max]="hoy"
-                  [(ngModel)]="fecha"
-                />
-                @if (errores()['fechaDevolucion']) {
-                  <p class="text-sm text-destructive">{{ errores()['fechaDevolucion'] }}</p>
-                }
               </div>
               <div class="space-y-1.5">
-                <label hlmLabel for="g-detalle">Detalle</label>
+                <label hlmLabel for="g-detalle">¿Qué hizo?</label>
                 <textarea
                   hlmInput
                   id="g-detalle"
@@ -501,30 +526,185 @@ type Dialogo = 'abrir' | 'enviar' | 'cerrar';
                   rows="2"
                   maxlength="2000"
                   class="min-h-16 w-full py-2"
-                  placeholder="Qué le hicieron o por qué lo rechazaron"
+                  placeholder="Ej.: cambió el teclado; la pantalla también está dañada"
                   [(ngModel)]="detalle"
                 ></textarea>
+                @if (errores()['detalle']) {
+                  <p class="text-sm text-destructive">{{ errores()['detalle'] }}</p>
+                }
               </div>
               <div class="space-y-1.5">
-                <label hlmLabel for="g-formato">Formato de garantía (PDF, opcional)</label>
+                <p hlmLabel>¿Quedó solucionado?</p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                  <label
+                    class="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm"
+                    [class.border-primary]="solucionado() === true"
+                  >
+                    <input
+                      type="radio"
+                      name="solucionado"
+                      class="accent-primary"
+                      [checked]="solucionado() === true"
+                      (change)="solucionado.set(true)"
+                    />Sí, se cierra el caso
+                  </label>
+                  <label
+                    class="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm"
+                    [class.border-primary]="solucionado() === false"
+                  >
+                    <input
+                      type="radio"
+                      name="solucionado"
+                      class="accent-primary"
+                      [checked]="solucionado() === false"
+                      (change)="solucionado.set(false)"
+                    />No, falta algo
+                  </label>
+                </div>
+                @if (errores()['solucionado']) {
+                  <p class="text-sm text-destructive">{{ errores()['solucionado'] }}</p>
+                }
+              </div>
+              @if (solucionado() === true) {
+                <div class="grid gap-2">
+                  <p class="text-sm font-medium">¿Qué hizo el proveedor con el equipo?</p>
+                  @for (r of resultados; track r.valor) {
+                    <label
+                      class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                      [class.border-primary]="resultado() === r.valor"
+                    >
+                      <input
+                        type="radio"
+                        name="resultado"
+                        class="mt-1 accent-primary"
+                        [value]="r.valor"
+                        [checked]="resultado() === r.valor"
+                        (change)="resultado.set(r.valor)"
+                      />
+                      <span
+                        ><span class="block text-sm font-medium">{{ r.titulo }}</span
+                        ><span class="block text-xs text-muted-foreground">{{ r.ayuda }}</span></span
+                      >
+                    </label>
+                  }
+                  @if (errores()['resultado']) {
+                    <p class="text-sm text-destructive">{{ errores()['resultado'] }}</p>
+                  }
+                </div>
+                @if (resultado() === 'REEMPLAZADO') {
+                  <div class="space-y-1.5">
+                    <label hlmLabel for="g-serie">N° de serie del equipo nuevo</label>
+                    <input
+                      hlmInput
+                      id="g-serie"
+                      name="numeroSerieNuevo"
+                      class="w-full"
+                      maxlength="255"
+                      [(ngModel)]="serieNueva"
+                    />
+                    @if (errores()['numeroSerieNuevo'] || errores()['numeroSerie']) {
+                      <p class="text-sm text-destructive">
+                        {{ errores()['numeroSerieNuevo'] ?? errores()['numeroSerie'] }}
+                      </p>
+                    } @else {
+                      <p class="text-xs text-muted-foreground">
+                        Se registra con los mismos datos y la siguiente etiqueta. Si este estaba
+                        asignado, se devuelve con su acta y luego asignas el nuevo a la misma persona.
+                      </p>
+                    }
+                  </div>
+                }
+              }
+              @if (solucionado() === false) {
+                <div class="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (t of pendientes; track t.valor) {
+                      <button
+                        type="button"
+                        class="rounded-full border px-3 py-1 text-xs font-medium"
+                        [class]="
+                          pendienteTipo() === t.valor
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'bg-background'
+                        "
+                        (click)="pendienteTipo.set(t.valor)"
+                      >
+                        {{ t.titulo }}
+                      </button>
+                    }
+                  </div>
+                  @if (errores()['pendienteTipo']) {
+                    <p class="text-sm text-destructive">{{ errores()['pendienteTipo'] }}</p>
+                  }
+                  <div class="grid gap-3 sm:grid-cols-[1fr_11rem]">
+                    <div class="space-y-1.5">
+                      <label hlmLabel for="g-pendiente">¿Qué falta?</label>
+                      <input
+                        hlmInput
+                        id="g-pendiente"
+                        name="pendiente"
+                        class="w-full"
+                        maxlength="500"
+                        placeholder="Ej.: pantalla nueva"
+                        [(ngModel)]="pendiente"
+                      />
+                      @if (errores()['pendiente']) {
+                        <p class="text-sm text-destructive">{{ errores()['pendiente'] }}</p>
+                      }
+                    </div>
+                    <div class="space-y-1.5">
+                      <label hlmLabel for="g-estimada">Fecha estimada</label>
+                      <input
+                        hlmInput
+                        id="g-estimada"
+                        name="fechaEstimada"
+                        type="date"
+                        class="w-full"
+                        [min]="fecha()"
+                        [(ngModel)]="fechaEstimada"
+                      />
+                      @if (errores()['fechaEstimada']) {
+                        <p class="text-sm text-destructive">{{ errores()['fechaEstimada'] }}</p>
+                      }
+                    </div>
+                  </div>
+                  <p class="text-xs text-muted-foreground">
+                    El caso sigue abierto con el mismo número; cuando el proveedor vuelva, registras
+                    otra intervención.
+                  </p>
+                </div>
+              }
+              <div class="space-y-1.5">
+                <label hlmLabel for="g-formato">Formato del proveedor (PDF, opcional)</label>
                 <input
                   hlmInput
                   id="g-formato"
                   type="file"
                   accept="application/pdf"
                   class="w-full py-1.5"
-                  (change)="formatoAlCerrar.set($any($event.target).files?.[0] ?? null)"
+                  (change)="formatoIntervencion.set($any($event.target).files?.[0] ?? null)"
                 />
-                <p class="text-xs text-muted-foreground">
-                  El que entrega el proveedor. Si aún no lo tienes, lo subes después desde el caso.
-                </p>
+                @if (errores()['archivo']) {
+                  <p class="text-sm text-destructive">{{ errores()['archivo'] }}</p>
+                } @else {
+                  <p class="text-xs text-muted-foreground">
+                    El que deja el técnico en esta visita. Si aún no lo tienes, lo subes después
+                    desde el caso.
+                  </p>
+                }
               </div>
               <hlm-dialog-footer>
                 <button hlmBtn type="button" variant="outline" (click)="dialogo.set(null)">
                   Cancelar
                 </button>
                 <button hlmBtn type="submit" [disabled]="guardando()">
-                  {{ guardando() ? 'Guardando...' : 'Cerrar caso' }}
+                  {{
+                    guardando()
+                      ? 'Guardando...'
+                      : solucionado() === true
+                        ? 'Guardar y cerrar caso'
+                        : 'Guardar'
+                  }}
                 </button>
               </hlm-dialog-footer>
             </form>
@@ -548,16 +728,23 @@ export class GarantiasEquipo implements OnInit {
   readonly pedirApertura = input(0);
   /** El caso cambió el estado del equipo: la ficha se vuelve a cargar */
   readonly cambio = output<void>();
+  /** Solo este caso, sin el marco de la tarjeta (el panel de Garantías en curso) */
+  readonly soloCaso = input<number | null>(null);
 
   private readonly http = inject(ApiService);
   private readonly router = inject(Router);
 
   protected readonly resultados = RESULTADOS;
+  protected readonly pendientes = PENDIENTES;
   protected readonly clase = claseCaso;
   protected readonly textoCaso = etiquetaCaso;
   protected hoy = hoy();
 
   readonly casos = signal<CasoGarantia[]>([]);
+  readonly visibles = computed(() => {
+    const id = this.soloCaso();
+    return id ? this.casos().filter((c) => c.id === id) : this.casos();
+  });
   readonly propuesta = signal<PropuestaGarantia | null>(null);
   readonly dialogo = signal<Dialogo | null>(null);
   readonly casoActual = signal<CasoGarantia | null>(null);
@@ -572,8 +759,12 @@ export class GarantiasEquipo implements OnInit {
   readonly resultado = signal<string | null>(null);
   readonly serieNueva = signal('');
   readonly detalle = signal('');
-  /** El PDF del formato elegido al cerrar: se sube apenas se cierra el caso */
-  readonly formatoAlCerrar = signal<File | null>(null);
+  readonly solucionado = signal<boolean | null>(null);
+  readonly pendienteTipo = signal<TipoPendiente | null>(null);
+  readonly pendiente = signal('');
+  readonly fechaEstimada = signal('');
+  /** El PDF que dejó el técnico en esta intervención */
+  readonly formatoIntervencion = signal<File | null>(null);
   /** El caso cuyo formato se está subiendo */
   readonly subiendoFormato = signal<number | null>(null);
   readonly formatoAbierto = signal<{ url: string; titulo: string } | null>(null);
@@ -647,7 +838,11 @@ export class GarantiasEquipo implements OnInit {
     this.resultado.set(null);
     this.serieNueva.set('');
     this.detalle.set('');
-    this.formatoAlCerrar.set(null);
+    this.solucionado.set(null);
+    this.pendienteTipo.set(null);
+    this.pendiente.set('');
+    this.fechaEstimada.set('');
+    this.formatoIntervencion.set(null);
     this.dialogo.set(dialogo);
   }
 
@@ -684,6 +879,17 @@ export class GarantiasEquipo implements OnInit {
     });
   }
 
+  verFormatoIntervencion(caso: CasoGarantia, intervencion: IntervencionGarantia): void {
+    this.formatoAbierto.set({
+      url: `${this.apiUrl}/api/inventario/garantias/${caso.id}/intervenciones/${intervencion.id}/formato`,
+      titulo: `Formato · ${caso.proveedor} · ${intervencion.fecha}`,
+    });
+  }
+
+  textoPendiente(tipo: TipoPendiente | null): string {
+    return tipo === 'PIEZA' ? 'una pieza' : tipo === 'VISITA' ? 'otra visita' : 'algo';
+  }
+
   async elegirFormato(caso: CasoGarantia, evento: Event): Promise<void> {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.[0];
@@ -715,24 +921,38 @@ export class GarantiasEquipo implements OnInit {
     return api.errores['archivo'] ? new ErrorApi(api.estado, api.errores['archivo']) : api;
   }
 
-  async cerrar(): Promise<void> {
+  /** Una visita o devolución: si quedó solucionado cierra el caso; si no, queda abierto con lo que falta */
+  async registrarIntervencion(): Promise<void> {
     await this.guardar(async () => {
-      const cierre = await this.http.post<CierreGarantia>(
-        `/api/inventario/garantias/${this.casoActual()!.id}/cerrar`,
-        {
-          resultado: this.resultado(),
-          fechaDevolucion: this.fecha() || null,
-          detalle: this.detalle() || null,
-          numeroSerieNuevo: this.resultado() === 'REEMPLAZADO' ? this.serieNueva() : null,
-        },
+      const solucionado = this.solucionado();
+      const datos = new FormData();
+      datos.append(
+        'datos',
+        new Blob(
+          [
+            JSON.stringify({
+              fecha: this.fecha() || null,
+              detalle: this.detalle(),
+              solucionado,
+              resultado: solucionado ? this.resultado() : null,
+              numeroSerieNuevo:
+                solucionado && this.resultado() === 'REEMPLAZADO' ? this.serieNueva() : null,
+              pendienteTipo: solucionado === false ? this.pendienteTipo() : null,
+              pendiente: solucionado === false ? this.pendiente() : null,
+              fechaEstimada: solucionado === false ? this.fechaEstimada() || null : null,
+            }),
+          ],
+          { type: 'application/json' },
+        ),
       );
-      // El caso ya quedó cerrado: si el PDF no sube, se avisa y se sube después desde el caso
-      const formato = this.formatoAlCerrar();
+      const formato = this.formatoIntervencion();
       if (formato) {
-        await this.subirFormato(cierre.caso.id, formato).catch((error) =>
-          avisos.error(this.errorDeArchivo(error)),
-        );
+        datos.append('archivo', formato);
       }
+      const cierre = await this.http.post<CierreGarantia>(
+        `/api/inventario/garantias/${this.casoActual()!.id}/intervenciones`,
+        datos,
+      );
       if (cierre.equipoNuevo && cierre.personaId) {
         avisos.exito(
           `Se registró ${cierre.equipoNuevo}. Asígnaselo a la misma persona para generar su acta.`,
@@ -748,8 +968,10 @@ export class GarantiasEquipo implements OnInit {
       } else if (cierre.equipoNuevo) {
         avisos.exito(`Se registró ${cierre.equipoNuevo} como disponible.`);
         await this.router.navigate(['/inventario/equipos', cierre.equipoNuevo]);
+      } else if (solucionado) {
+        avisos.exito('Intervención registrada: caso de garantía cerrado.');
       } else {
-        avisos.exito('Caso de garantía cerrado.');
+        avisos.exito('Intervención registrada: el caso sigue abierto con lo que falta.');
       }
     });
   }

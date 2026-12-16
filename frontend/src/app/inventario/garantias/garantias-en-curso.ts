@@ -1,23 +1,38 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideExternalLink } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ApiService } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { SesionService } from '../../nucleo/sesion.service';
+import { GarantiasEquipo } from './garantias-equipo';
 import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
 
 /** Inventario › Garantías en curso: los equipos que siguen con el proveedor, los que llevan más tiempo primero. */
 @Component({
   selector: 'nx-garantias-en-curso',
-  imports: [DatePipe, RouterLink, HlmTableImports],
+  imports: [
+    DatePipe,
+    RouterLink,
+    NgIcon,
+    HlmButtonImports,
+    HlmDialogImports,
+    HlmTableImports,
+    GarantiasEquipo,
+  ],
+  providers: [provideIcons({ lucideExternalLink })],
   template: `
     <div class="flex flex-col gap-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Garantías en curso</h1>
         <p class="text-sm text-muted-foreground">
           Casos de garantía abiertos: equipos que esperan al técnico del proveedor (siguen en uso) o
-          que el proveedor se llevó. Los que pasan de 15 días se marcan en rojo. El caso se gestiona en
-          la pestaña Soporte de cada equipo.
+          que el proveedor se llevó. Los que pasan de 15 días se marcan en rojo. Pulsa un caso para ver
+          su falla, sus intervenciones y registrar lo que hizo el proveedor.
         </p>
       </div>
 
@@ -44,15 +59,19 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
               </thead>
               <tbody hlmTBody>
                 @for (c of lista; track c.id) {
-                  <tr hlmTr>
-                    <td hlmTd>
-                      <a
+                  <tr hlmTr class="cursor-pointer" (click)="abierto.set(c.id)">
+                    <td hlmTd class="max-w-xs">
+                      <button
+                        type="button"
                         class="font-mono font-medium text-primary hover:underline"
-                        [routerLink]="['/inventario/equipos', c.etiqueta]"
-                        [queryParams]="{ pestana: 'soporte' }"
-                        >{{ c.etiqueta }}</a
+                        (click)="abierto.set(c.id); $event.stopPropagation()"
                       >
+                        {{ c.etiqueta }}
+                      </button>
                       <p class="text-xs text-muted-foreground">{{ c.equipo ?? '' }}</p>
+                      <p class="mt-0.5 line-clamp-2 text-xs" [title]="c.falla">
+                        <span class="text-muted-foreground">Falla:</span> {{ c.falla }}
+                      </p>
                     </td>
                     <td hlmTd class="hidden text-sm md:table-cell">{{ c.persona ?? '—' }}</td>
                     <td hlmTd>
@@ -68,6 +87,12 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
                         [class]="clase(c)"
                         >{{ texto(c) }}</span
                       >
+                      @if (c.intervenciones.length > 0) {
+                        <p class="mt-1 text-xs text-muted-foreground">
+                          {{ c.intervenciones.length }}
+                          {{ c.intervenciones.length === 1 ? 'intervención' : 'intervenciones' }}
+                        </p>
+                      }
                     </td>
                     <td
                       hlmTd
@@ -93,6 +118,42 @@ import { CasoGarantia, claseCaso, etiquetaCaso } from './garantias.modelo';
         <div class="h-40 animate-pulse rounded-xl bg-muted"></div>
       }
     </div>
+
+    <!-- Solo el caso de garantía (no toda la ficha del equipo) -->
+    <hlm-dialog [state]="casoAbierto() ? 'open' : 'closed'" (closed)="cerrarPanel()">
+      <hlm-dialog-content
+        *hlmDialogPortal="let ctx"
+        class="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+      >
+        @if (casoAbierto(); as c) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>
+              Garantía · <span class="font-mono">{{ c.etiqueta }}</span>
+            </h3>
+            <p hlmDialogDescription>
+              {{ c.equipo ?? 'Equipo' }}{{ c.persona ? ' · ' + c.persona : '' }} · {{ c.diasFuera }}
+              {{ c.diasFuera === 1 ? 'día' : 'días' }} abierto
+            </p>
+          </hlm-dialog-header>
+          <nx-garantias-equipo
+            [etiqueta]="c.etiqueta"
+            [soloCaso]="c.id"
+            [puedeGestionar]="puedeGestionar"
+            (cambio)="cambiado.set(true)"
+          />
+          <div class="flex justify-end border-t pt-3">
+            <a
+              hlmBtn
+              variant="ghost"
+              size="sm"
+              [routerLink]="['/inventario/equipos', c.etiqueta]"
+              [queryParams]="{ pestana: 'soporte' }"
+              >Ver ficha del equipo <ng-icon name="lucideExternalLink"
+            /></a>
+          </div>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class GarantiasEnCurso implements OnInit {
@@ -100,8 +161,22 @@ export class GarantiasEnCurso implements OnInit {
 
   protected readonly clase = claseCaso;
   protected readonly texto = etiquetaCaso;
+  protected readonly puedeGestionar = inject(SesionService).puede('inventario.equipos.cambiar-estado');
   readonly casos = signal<CasoGarantia[] | null>(null);
   readonly demorados = computed(() => (this.casos() ?? []).filter((c) => c.demorado).length);
+  /** El caso que se ve en el panel */
+  readonly abierto = signal<number | null>(null);
+  readonly casoAbierto = computed(() => (this.casos() ?? []).find((c) => c.id === this.abierto()) ?? null);
+  /** Se registró algo en el panel: al cerrarlo se vuelve a cargar la lista */
+  readonly cambiado = signal(false);
+
+  async cerrarPanel(): Promise<void> {
+    this.abierto.set(null);
+    if (this.cambiado()) {
+      this.cambiado.set(false);
+      await this.ngOnInit();
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     try {
