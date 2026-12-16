@@ -18,6 +18,7 @@ import {
   withComponentInputBinding,
   withNavigationErrorHandler,
 } from '@angular/router';
+import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { routes } from './app.routes';
 import { recargarSiEsOtraVersion } from './nucleo/version-nueva';
 import { CONFIGURACION, ConfiguracionNexus } from './nucleo/configuracion';
@@ -31,6 +32,8 @@ export function crearConfiguracionApp(configuracion: ConfiguracionNexus): Applic
   return {
     providers: [
       provideBrowserGlobalErrorListeners(),
+      // Las ventanas (diálogos, menús) van debajo de los avisos: si no, un error al guardar en una ventana no se ve
+      provideSpartanHlm(),
       // Si se publicó una versión nueva con la pestaña abierta, la pantalla pedida ya no existe: se recarga con la nueva
       provideRouter(
         routes,
