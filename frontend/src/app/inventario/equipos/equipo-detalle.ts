@@ -68,6 +68,7 @@ import { SoporteEquipo } from './soporte-equipo';
 import { GarantiasEquipo } from '../garantias/garantias-equipo';
 import { VenderEquipo } from './vender-equipo';
 import { DarDeBaja } from '../bajas/dar-de-baja';
+import { InformeBaja } from '../bajas/informe-baja';
 import { AsignarEnModal } from '../asignaciones/asignar-en-modal';
 import { DevolverEnModal } from '../asignaciones/devolver-en-modal';
 import { CorregirAsignacion, TransferirAsignacion } from '../asignaciones/transferir-y-corregir';
@@ -109,6 +110,7 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
     GarantiasEquipo,
     VenderEquipo,
     DarDeBaja,
+    InformeBaja,
     TransferirAsignacion,
     CorregirAsignacion,
     CambiarUbicacion,
@@ -170,6 +172,13 @@ type Pestana = 'resumen' | 'software' | 'evidencias' | 'compra' | 'soporte' | 'h
 export class EquipoDetalle implements OnInit {
   /** El documento abierto en el visor (sin abrir otra pestaña) */
   readonly documentoAbierto = signal<{ url: string; titulo?: string } | null>(null);
+  /** El informe de baja que se abrió desde el historial de estados (en una ventana, sin salir de la ficha) */
+  readonly informeBajaAbierto = signal<number | null>(null);
+
+  /** El motivo sin el "(BAJ-2026-0003)" del final: el código va en el enlace al informe */
+  sinCodigo(motivo: string, codigo: string): string {
+    return motivo.replace(` (${codigo})`, '');
+  }
 
   /** De la ruta /inventario/equipos/:etiqueta */
   readonly etiqueta = input.required<string>();

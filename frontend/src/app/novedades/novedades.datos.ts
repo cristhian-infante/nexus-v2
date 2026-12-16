@@ -674,9 +674,30 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
-          'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta, TI tiene "Hacer informe técnico" (y "Corregir informe" si el usuario lo rechazó); al guardarlo, a quien firma le llega para validarlo.',
+          'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta, TI tiene "Hacer informe técnico" o "Seguir sin informe" (y "Corregir informe" si el usuario lo rechazó); a quien firma le llega el aviso para validarlo o para firmar el acta.',
         icono: 'lucideFileText',
         permiso: 'inventario.asignaciones.devolver',
+      },
+      {
+        desde: '3.0.11',
+        texto:
+          'Un equipo "en uso en su lugar" (asignado sin persona, como una impresora) no se podía dejar como Inoperativo ni dar de baja: no tiene devolución y Cambiar estado no lo ofrecía. Ahora "Cambiar estado" lo pasa a Inoperativo, Inactivo (con su informe de baja), Disponible, En mantenimiento o En reparación, con su motivo.',
+        icono: 'lucideMapPin',
+        permiso: 'inventario.equipos.cambiar-estado',
+      },
+      {
+        desde: '3.0.11',
+        texto:
+          'Al dar de baja un equipo, el historial y el aviso del estado Inactivo solo decían el motivo elegido ("Devuelto al proveedor…") y no el porqué escrito. Ahora guardan el motivo, el porqué y el código del informe (p. ej., "Devuelto al proveedor: daño en placa (BAJ-2026-0003)"), y el equipo queda con ese motivo de baja. Las bajas anteriores ya se completaron.',
+        icono: 'lucideFileX',
+        permiso: 'inventario.equipos.cambiar-estado',
+      },
+      {
+        desde: '3.0.11',
+        texto:
+          'En Mis actas, quien administra actas ve "Editar" en el menú ⋯ de sus actas pendientes, sin tener que entrar al acta.',
+        icono: 'lucidePencil',
+        permiso: 'inventario.actas.regenerar',
       },
       {
         desde: '3.0.11',

@@ -195,6 +195,14 @@ public class AsignacionController {
         return informesTecnicos.vista(id);
     }
 
+    /** Seguir sin informe técnico: el acta de devolución deja de esperarlo */
+    @PostMapping("/{id}/sin-informe-tecnico")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.devolver')")
+    public InformesTecnicos.Vista sinInformeTecnico(@PathVariable long id) {
+        informesTecnicos.seguirSinInforme(id);
+        return informesTecnicos.vista(id);
+    }
+
     /** El PDF del informe técnico: el subido o el redactado con el formato OSFC-TI-FT-01 */
     @GetMapping("/{id}/informe-tecnico/pdf")
     @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")

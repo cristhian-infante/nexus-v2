@@ -136,4 +136,24 @@ class UbicacionTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.fijo").value(true));
         assertThat(bd.queryForObject("SELECT fijo FROM tipo_activos WHERE nombre = 'Servidor'", Boolean.class)).isTrue();
     }
+
+    @Test
+    void laQueEstaEnUsoSinPersonaPasaAInoperativoOInactivoSinDevolucion() throws Exception {
+        String quien = usuarioCon("inventario.equipos.ver-detalle", "inventario.equipos.cambiar-estado");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/inventario/equipos/DIBIMP0014")
+                        .header("Authorization", quien))
+                .andExpect(jsonPath("$.estadosSiguientes").value(org.hamcrest.Matchers.hasItems("INOPERATIVO", "INACTIVO", "DISPONIBLE")));
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/estado").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"INOPERATIVO\",\"motivo\":\"Se devolvió fallada: no jala papel\"}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, impresora)).isEqualTo("INOPERATIVO");
+
+        // Con una persona asignada sigue pidiendo su devolución (con acta)
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('Ana', 'Paz') RETURNING id", Long.class);
+        bd.update("UPDATE equipos SET estado = 'ASIGNADO' WHERE id = ?", impresora);
+        bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, now())", impresora, persona);
+        mvc.perform(patch("/api/inventario/equipos/DIBIMP0014/estado").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"INOPERATIVO\",\"motivo\":\"Falla\"}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
 }

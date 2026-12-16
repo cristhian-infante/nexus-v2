@@ -68,6 +68,16 @@ class InformeBajaTest extends PruebaIntegracion {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString().replaceAll("\\D", ""));
 
         assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, inoperativo)).isEqualTo("INACTIVO");
+        // El porqué queda en el historial de estado y en el equipo (en una auditoría se sabe por qué), con su informe
+        String codigo = bd.queryForObject("SELECT codigo FROM informes_baja WHERE id = ?", String.class, id);
+        String motivo = "Robo o pérdida: Robado en la planta, con denuncia policial. (" + codigo + ")";
+        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ? ORDER BY id DESC LIMIT 1", String.class, inoperativo))
+                .isEqualTo(motivo);
+        assertThat(bd.queryForObject("SELECT motivo_baja FROM equipos WHERE id = ?", String.class, inoperativo)).isEqualTo(motivo);
+        // En la ficha, el cambio de estado enlaza a su informe
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(jsonPath("$.historialDeEstados[0].informeBajaId").value(id))
+                .andExpect(jsonPath("$.historialDeEstados[0].informeBajaCodigo").value(codigo));
         mvc.perform(get(API + "/" + id).header("Authorization", ti))
                 .andExpect(jsonPath("$.estado").value("REGISTRADO"))
                 .andExpect(jsonPath("$.firmantePersonaId").doesNotExist())

@@ -241,6 +241,16 @@ class AsignacionYActaTest extends PruebaIntegracion {
         assertThat(bd.queryForObject("SELECT nombre_pc FROM equipos WHERE id = ?", String.class, laptop)).isEqualTo("PC-ANA-02");
         assertThat(bd.queryForObject("SELECT snapshot_datos->'asignacion'->>'precio_reposicion' FROM actas WHERE id = ?", String.class, acta)).isEqualTo("3500.50");
 
+        // Pasa de usado a nuevo: el acta y los términos que lee quien firma lo dicen, con los accesorios entregados
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"condicionEquipo\":\"USADO\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"condicionEquipo\":\"NUEVO\",\"accesoriosEntregados\":\"MOCHILA Y CARGADOR\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(api + "/terminos").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$[0].parrafos[0]").value(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("equipo informático NUEVO,"), org.hamcrest.Matchers.containsString(" y MOCHILA Y CARGADOR."))));
+
         // Se valida como al asignar
         mvc.perform(put(api).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"precioReposicion\":-1,\"fechaDevolucionEstimada\":\"2026-10-01\"}"))

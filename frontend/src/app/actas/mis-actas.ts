@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideEllipsis,
+  lucidePencil,
   lucideEye,
   lucidePrinter,
   lucideSignature,
@@ -19,7 +20,15 @@ import { ApiService, Pagina } from '../nucleo/api.service';
 import { avisos } from '../nucleo/avisos';
 import { CONFIGURACION } from '../nucleo/configuracion';
 import { SesionService } from '../nucleo/sesion.service';
-import { ConteosActas, ESTADOS_ACTA, EstadoActa, FilaActa, TIPOS_ACTA } from './actas.modelo';
+import {
+  ConteosActas,
+  ESTADOS_ACTA,
+  EstadoActa,
+  FilaActa,
+  TIPOS_ACTA,
+  accionesDeActa,
+} from './actas.modelo';
+import { EditarActa } from './editar-acta';
 import { VisorDocumento } from '../compartido/visor-documento';
 import { conservarEnUrl } from '../compartido/listado-en-url';
 
@@ -63,9 +72,17 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
     OrdenColumna,
     NgIcon,
     HlmDropdownMenuImports,
+    EditarActa,
   ],
   providers: [
-    provideIcons({ lucideEllipsis, lucideEye, lucidePrinter, lucideSignature, lucideUpload }),
+    provideIcons({
+      lucideEllipsis,
+      lucideEye,
+      lucidePencil,
+      lucidePrinter,
+      lucideSignature,
+      lucideUpload,
+    }),
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -239,6 +256,11 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
                             <ng-icon name="lucidePrinter" />Ver PDF
                           </button>
                         }
+                        @if (puedeEditar(acta)) {
+                          <button hlmDropdownMenuItem (click)="editar(acta)">
+                            <ng-icon name="lucidePencil" />Editar
+                          </button>
+                        }
                       </hlm-dropdown-menu>
                     </ng-template>
                   </td>
@@ -266,6 +288,12 @@ const VACIO: Record<EstadoActa, { titulo: string; descripcion: string }> = {
         />
       }
     </div>
+    <nx-editar-acta
+      [(abierto)]="editorAbierto"
+      [actaId]="actaEnEdicion()"
+      (guardado)="alGuardarEdicion()"
+    />
+
     <nx-visor-documento
       [url]="documentoAbierto()?.url ?? null"
       [titulo]="documentoAbierto()?.titulo ?? null"
@@ -303,6 +331,23 @@ export class MisActas implements OnInit {
   constructor() {
     // Búsqueda, página, orden y filtros en la dirección: al recargar o compartir el enlace se ve lo mismo
     conservarEnUrl(this.listado, { estado: this.estado });
+  }
+
+  /** TI (también en sus propias actas) corrige una pendiente sin entrar al acta */
+  readonly actaEnEdicion = signal<number | null>(null);
+  readonly editorAbierto = signal(false);
+
+  puedeEditar(acta: FilaActa): boolean {
+    return acta.estado === 'PENDIENTE' && accionesDeActa(acta).editar && this.sesion.puede('inventario.actas.regenerar');
+  }
+
+  editar(acta: FilaActa): void {
+    this.actaEnEdicion.set(acta.id);
+    this.editorAbierto.set(true);
+  }
+
+  alGuardarEdicion(): void {
+    this.listado.cargar(this.listado.pagina()).catch(avisos.error);
   }
 
   ngOnInit(): void {

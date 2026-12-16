@@ -381,7 +381,8 @@ public class EquipoService {
             throw new ErrorDeValidacion("estado", "El equipo ya está en ese estado.");
         }
 
-        if (!equipo.getEstado().puedePasarA(destino)) {
+        boolean sinPersona = !equipos.tieneAsignacionVigente(equipo.getId());
+        if (!equipo.getEstado().destinosPosibles(sinPersona).contains(destino)) {
             throw new ErrorDeValidacion("estado", "Un equipo " + nombreDeEstado(equipo.getEstado()) + " no puede pasar a " + nombreDeEstado(destino) + ".");
         }
 
@@ -657,7 +658,7 @@ public class EquipoService {
         var especificaciones = m == null ? null
                 : new Especificaciones(m.getCpu(), m.getRamGb(), m.getDiscoDuroGb(), m.getTipoDiscoDuro(), m.getSsdGb(), m.getGpu(), m.getMotherboard());
 
-        return new Detalle(e.getId(), e.getEtiqueta(), e.getEstado(), e.getEstado().destinosPosibles(),
+        return new Detalle(e.getId(), e.getEtiqueta(), e.getEstado(), e.getEstado().destinosPosibles(vigente == null),
                 e.getTipoActivo() == null ? null : new Referencia(e.getTipoActivo().getId(), e.getTipoActivo().getNombre()),
                 e.getFabricante() == null ? null : new Referencia(e.getFabricante().getId(), e.getFabricante().getNombre()),
                 m == null ? null : new Referencia(m.getId(), m.getNombre()),

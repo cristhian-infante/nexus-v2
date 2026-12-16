@@ -121,6 +121,9 @@ export interface DetalleEquipo {
     motivo: string | null;
     fecha: string;
     usuario: string | null;
+    /** La baja: su informe (el código va al final del motivo) */
+    informeBajaId: number | null;
+    informeBajaCodigo: string | null;
   }[];
   historialDeAsignaciones: {
     id: number;

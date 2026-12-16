@@ -125,6 +125,17 @@ public class InformesBaja {
      * Da de baja el equipo (lo pasa a INACTIVO, si aún no lo está) y crea su informe, que se envía a firmar. Un equipo
      * asignado no se da de baja: primero se devuelve.
      */
+    /** "Devuelto al proveedor: daño en placa (BAJ-2026-0003)", hasta 500 caracteres (lo que admite el cambio de estado) */
+    static String motivoDeBaja(String relacion, String detalle, String codigo) {
+        String porque = detalle == null || detalle.isBlank() ? "" : detalle.trim().replaceAll("\\s+", " ");
+        String cual = relacion == null || relacion.isBlank() ? "Baja" : relacion.trim();
+        String cola = " (" + codigo + ")";
+        String texto = porque.isEmpty() ? cual : cual + ": " + porque;
+        int maximo = 500 - cola.length();
+
+        return (texto.length() > maximo ? texto.substring(0, maximo - 1) + "…" : texto) + cola;
+    }
+
     @Transactional
     public long darDeBaja(String etiqueta, Datos datos, Quien quien) {
         boolean conFirma = !Boolean.FALSE.equals(datos.conFirma());
@@ -138,11 +149,13 @@ public class InformesBaja {
         if (asignado) {
             throw new ErrorDeValidacion("general", "El equipo está asignado: registra su devolución antes de darlo de baja.");
         }
-        if (!"INACTIVO".equals(e.get("estado"))) {
-            equipos.cambiarEstado(etiqueta, new CambioDeEstado("INACTIVO", vacioANulo(datos.relacionSolicitud())));
-        }
-
         String codigo = siguienteCodigo();
+        // El motivo completo (cuál, por qué y su informe) en el historial y en el equipo: en una auditoría se ve por qué
+        String motivo = motivoDeBaja(datos.relacionSolicitud(), datos.detalleRevision(), codigo);
+        if (!"INACTIVO".equals(e.get("estado"))) {
+            equipos.cambiarEstado(etiqueta, new CambioDeEstado("INACTIVO", motivo));
+        }
+        bd.update("UPDATE equipos SET motivo_baja = ? WHERE id = ?", motivo.length() > 255 ? motivo.substring(0, 254) + "…" : motivo, equipoId);
         var tecnico = firmantes.de(quien.usuarioId());
         var snapshot = new LinkedHashMap<String, Object>();
         snapshot.put("etiqueta", e.get("etiqueta"));

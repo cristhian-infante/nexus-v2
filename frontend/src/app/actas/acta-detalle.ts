@@ -101,7 +101,8 @@ type Dialogo =
   | 'papel'
   | 'no-aceptar'
   | 'informe-firmar'
-  | 'informe-rechazar';
+  | 'informe-rechazar'
+  | 'sin-informe';
 
 interface Dato {
   etiqueta: string;
@@ -913,6 +914,16 @@ export class ActaDetalle {
       avisos.exito(
         cambiando ? `PDF cambiado: ${queda}` : `Acta firmada en papel registrada: ${queda}`,
       );
+    });
+  }
+
+  /** TI sigue sin informe técnico: el acta deja de esperarlo y a la persona le llega que ya puede firmar */
+  async seguirSinInforme(): Promise<void> {
+    const acta = this.acta()!;
+    await this.enviar(async () => {
+      await this.http.post(`/api/inventario/asignaciones/${acta.asignacionId}/sin-informe-tecnico`, {});
+      await this.cargarInformeTecnico(acta.id);
+      avisos.exito('Listo: el acta ya no espera el informe técnico y la persona puede firmarla.');
     });
   }
 

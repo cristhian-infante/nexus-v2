@@ -463,8 +463,13 @@ public class EquipoConsultas {
     public List<Map<String, Object>> historialDeEstados(long equipoId) {
         return bd.queryForList("""
                 SELECT h.estado_anterior AS "estadoAnterior", h.estado_nuevo AS "estadoNuevo", h.motivo,
-                       h.fecha_cambio AS "fecha", u.name AS "usuario"
+                       h.fecha_cambio AS "fecha", u.name AS "usuario", ib.id AS "informeBajaId", ib.codigo AS "informeBajaCodigo"
                   FROM equipo_estado_historial h LEFT JOIN users u ON u.id = h.usuario_id
+                  -- La baja lleva el código de su informe al final del motivo: "...: daño en placa (BAJ-2026-0003)"
+                  LEFT JOIN LATERAL (SELECT i.id, i.codigo FROM informes_baja i
+                                      WHERE i.equipo_id = h.equipo_id AND h.estado_nuevo = 'INACTIVO' AND i.deleted_at IS NULL
+                                        AND h.motivo LIKE '%(' || i.codigo || ')'
+                                      ORDER BY i.id DESC LIMIT 1) ib ON true
                  WHERE h.equipo_id = :equipo
                  ORDER BY h.fecha_cambio DESC, h.id DESC
                 """, Map.of("equipo", equipoId));

@@ -255,4 +255,28 @@ class InformeTecnicoTest extends PruebaIntegracion {
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void siElActaEsperaElInformeTiPuedeSeguirSinElYLaPersonaYaFirma() throws Exception {
+        devolver(AVERIA).andExpect(status().isOk());
+        long acta = bd.queryForObject("SELECT id FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION'", Long.class, asignacion);
+        String usuario = usuarioCon();
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba2@osf.pe'", persona);
+        String actas = "/api/inventario/actas/" + acta;
+
+        mvc.perform(post(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", usuario)).andExpect(status().isForbidden());
+        mvc.perform(post(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti)).andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT sin_informe_tecnico FROM asignaciones WHERE id = ?", Boolean.class, asignacion)).isTrue();
+        assertThat(bd.queryForObject("""
+                SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba2@osf.pe' AND data::json->>'titulo' = 'Acta de devolución lista para firmar'
+                """, Integer.class)).isEqualTo(1);
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario)).andExpect(jsonPath("$.falta").value(false));
+        // Ya no espera nada: no se vuelve a marcar
+        mvc.perform(post(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.informe[0]").value("Esta devolución no está esperando un informe técnico."));
+        mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
+                .andExpect(status().isOk());
+    }
 }

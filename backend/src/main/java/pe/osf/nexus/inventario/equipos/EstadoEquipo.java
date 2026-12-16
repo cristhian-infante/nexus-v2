@@ -43,4 +43,14 @@ public enum EstadoEquipo {
     public Set<EstadoEquipo> destinosPosibles() {
         return TRANSICIONES.getOrDefault(this, Set.of());
     }
+
+    /**
+     * Un equipo "en uso en su lugar" (asignado sin persona, como una impresora) no tiene devolución: deja de usarse
+     * con el cambio de estado, también si falló o se da de baja.
+     */
+    private static final Set<EstadoEquipo> EN_USO_SIN_PERSONA = EnumSet.of(DISPONIBLE, EN_MANTENIMIENTO, EN_REPARACION, INOPERATIVO, INACTIVO);
+
+    public Set<EstadoEquipo> destinosPosibles(boolean sinPersona) {
+        return this == ASIGNADO && sinPersona ? EN_USO_SIN_PERSONA : destinosPosibles();
+    }
 }

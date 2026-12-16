@@ -108,9 +108,14 @@
           }
         </p>
         @if (puedeHacerInforme()) {
-          <button hlmBtn type="button" size="sm" class="mt-3" (click)="editandoInforme.set(true)">
-            <ng-icon name="lucideFileText" />Hacer informe técnico
-          </button>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button hlmBtn type="button" size="sm" (click)="editandoInforme.set(true)">
+              <ng-icon name="lucideFileText" />Hacer informe técnico
+            </button>
+            <button hlmBtn type="button" size="sm" variant="outline" class="bg-background" (click)="abrir('sin-informe')">
+              Seguir sin informe
+            </button>
+          </div>
         }
       </section>
     }
@@ -883,6 +888,25 @@
           </button>
         </hlm-dialog-footer>
       </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Seguir sin informe técnico: el acta de devolución deja de esperarlo -->
+  <hlm-dialog [state]="dialogo() === 'sin-informe' ? 'open' : 'closed'" (closed)="dialogo.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+      <hlm-dialog-header>
+        <h3 hlmDialogTitle>Seguir sin informe técnico</h3>
+        <p hlmDialogDescription>
+          El acta {{ a.codigo }} deja de esperar el informe y a la persona le llega el aviso de que ya puede firmarla. Si luego lo haces, igual se adjunta.
+        </p>
+      </hlm-dialog-header>
+      @if (errores()['informe'] || errores()['general']) {
+        <p class="text-sm text-destructive">{{ errores()['informe'] ?? errores()['general'] }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn type="button" variant="outline" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+        <button hlmBtn type="button" [disabled]="guardando()" (click)="seguirSinInforme()">{{ guardando() ? 'Guardando...' : 'Seguir sin informe' }}</button>
+      </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>
 

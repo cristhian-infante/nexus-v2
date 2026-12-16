@@ -209,8 +209,22 @@ public class InformesTecnicos {
         guardar(asignacionId, preparado);
         // El redactado lo valida el usuario; el PDF subido no, pero si su acta lo esperaba, ya puede firmarla
         if (preparado.datos() != null || faltaba) {
-            avisarAlUsuario(asignacionId, preparado.datos() != null);
+            avisarAlUsuario(asignacionId, preparado.datos() != null, false);
         }
+    }
+
+    /**
+     * TI decide seguir sin informe técnico (como "Sin informe" al devolver): el acta deja de esperarlo y a la persona
+     * se le avisa que ya puede firmarla. Si luego se agrega uno, se usa igual.
+     */
+    @Transactional
+    public void seguirSinInforme(long asignacionId) {
+        if (!falta(asignacionId)) {
+            throw new ErrorDeValidacion("informe", "Esta devolución no está esperando un informe técnico.");
+        }
+        bd.update("UPDATE asignaciones SET sin_informe_tecnico = true, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                UsuarioActual.id(), asignacionId);
+        avisarAlUsuario(asignacionId, false, true);
     }
 
     /** Guarda el informe (lo crea o reemplaza el que tenía); el PDF que tenía se borra al confirmar */
@@ -324,7 +338,7 @@ public class InformesTecnicos {
      * TI agregó o corrigió el informe: el redactado, el usuario lo revisa y firma desde su acta de devolución; el PDF
      * subido no se valida, solo se le avisa que su acta (si sigue por firmar) ya se puede firmar.
      */
-    private void avisarAlUsuario(long asignacionId, boolean redactado) {
+    private void avisarAlUsuario(long asignacionId, boolean redactado, boolean sinInforme) {
         Map<String, Object> f = Filas.primeraONula(bd.queryForList("""
                 SELECT ac.id AS acta_id, a.persona_id, e.etiqueta, ac.estado_aprobacion
                   FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
@@ -342,6 +356,10 @@ public class InformesTecnicos {
             avisar(actaId, "pendiente", "Informe técnico por firmar", "file-text",
                     "TI te envió el informe técnico del equipo " + f.get("etiqueta") + ". Revísalo y fírmalo (o recházalo) desde tu acta de devolución.",
                     null, usuarios);
+        } else if (sinInforme) {
+            avisar(actaId, "pendiente", "Acta de devolución lista para firmar", "file-text",
+                    "La devolución del equipo " + f.get("etiqueta") + " sigue sin informe técnico. Ya puedes firmar tu acta de devolución.", null,
+                    usuarios);
         } else {
             avisar(actaId, "pendiente", "Acta de devolución lista para firmar", "file-text",
                     "TI adjuntó el informe técnico del equipo " + f.get("etiqueta") + ". Ya puedes firmar tu acta de devolución.", null, usuarios);

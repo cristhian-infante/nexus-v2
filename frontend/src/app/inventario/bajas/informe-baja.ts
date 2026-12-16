@@ -33,10 +33,12 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
         <a hlmBtn variant="outline" class="mt-4" routerLink="/inventario/bajas">Ir a informes de baja</a>
       </div>
     } @else if (informe(); as i) {
+      @if (!enModal()) {
       <a routerLink="/inventario/bajas" class="mb-4 inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
         <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
         <span>Informes de baja</span>
       </a>
+      }
 
       <div class="flex flex-col gap-6">
         <!-- Cabecera -->
@@ -264,6 +266,8 @@ import { ACCIONES_INFORME_BAJA, DetalleInformeBaja, ESTADOS_INFORME_BAJA } from 
 export class InformeBaja {
   /** De la ruta /inventario/bajas/:id */
   readonly id = input.required<string>();
+  /** Abierto en una ventana (desde la ficha del equipo): sin el enlace de volver */
+  readonly enModal = input(false);
 
   private readonly http = inject(ApiService);
   protected readonly sesion = inject(SesionService);
