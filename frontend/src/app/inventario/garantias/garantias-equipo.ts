@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideChevronRight,
   lucideCircleAlert,
   lucideCircleCheck,
   lucideFileText,
@@ -59,6 +60,7 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
   ],
   providers: [
     provideIcons({
+      lucideChevronRight,
       lucideCircleAlert,
       lucideCircleCheck,
       lucideFileText,
@@ -80,22 +82,43 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
           </h2>
         }
         <ul class="space-y-4">
-          @for (c of visibles(); track c.id) {
-            <li [class]="soloCaso() ? '' : 'rounded-lg border p-4'">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          @for (c of enLista(); track c.id) {
+            <li [class]="soloCaso() ? '' : plegado(c) ? 'rounded-lg border px-4 py-2.5' : 'rounded-lg border p-4'">
+              <div
+                class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                [class.cursor-pointer]="sePliega(c)"
+                [attr.role]="sePliega(c) ? 'button' : null"
+                [attr.tabindex]="sePliega(c) ? 0 : null"
+                [attr.aria-expanded]="sePliega(c) ? !plegado(c) : null"
+                (click)="sePliega(c) && alternar(c.id)"
+                (keydown.enter)="sePliega(c) && alternar(c.id)"
+              >
+                @if (sePliega(c)) {
+                  <ng-icon
+                    name="lucideChevronRight"
+                    class="text-muted-foreground transition-transform"
+                    [class.rotate-90]="!plegado(c)"
+                  />
+                }
                 <span
                   class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                   [class]="clase(c)"
                   >{{ textoCaso(c) }}</span
                 >
                 <span class="text-sm">
-                  <span class="text-muted-foreground">Proveedor:</span>
-                  <span class="font-medium">{{ c.proveedor }}</span>
-                  <span class="text-muted-foreground"> · N° de caso:</span>
-                  <span class="font-medium">{{ c.numeroCaso ?? 'sin registrar' }}</span>
+                  <span class="text-muted-foreground">Proveedor: </span
+                  ><span class="font-medium">{{ c.proveedor }}</span
+                  ><span class="text-muted-foreground"> · N° de caso: </span
+                  ><span class="font-medium">{{ c.numeroCaso ?? 'sin registrar' }}</span>
                 </span>
                 <span class="text-xs text-muted-foreground">{{ tiempoDelCaso(c) }}</span>
+                @if (plegado(c)) {
+                  <span class="w-full truncate pl-6 text-xs text-muted-foreground sm:w-auto sm:flex-1 sm:pl-0"
+                    >Falla: {{ c.falla }}</span
+                  >
+                }
               </div>
+              @if (!plegado(c)) {
               @if (c.etapa !== 'CERRADO') {
                 <ol class="mt-3 flex flex-wrap gap-1.5 text-xs">
                   <li
@@ -144,7 +167,7 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
                       Resultado: {{ textoCaso(c) }} · cerrado el {{ c.fechaDevolucion | date: 'd MMM yyyy' }}
                     </dt>
                     <dd class="mt-0.5 whitespace-pre-line">
-                      {{ c.detalleResultado ?? 'Sin detalle.' }}
+                      {{ resumenResultado(c) }}
                       @if (c.equipoReemplazo) {
                         <br /><span class="text-muted-foreground">Equipo nuevo: </span>
                         <a
@@ -302,9 +325,23 @@ type Dialogo = 'abrir' | 'enviar' | 'intervencion';
                   }}
                 </p>
               }
+              }
             </li>
           }
         </ul>
+        @if (ocultos() > 0) {
+          <button
+            type="button"
+            class="mt-3 text-sm font-medium text-primary hover:underline"
+            (click)="verTodos.set(true)"
+          >
+            Ver {{ ocultos() }} {{ ocultos() === 1 ? 'caso anterior' : 'casos anteriores' }}
+          </button>
+        } @else if (verTodos() && cerrados() > CERRADOS_A_LA_VISTA) {
+          <button type="button" class="mt-3 text-sm font-medium text-primary hover:underline" (click)="verTodos.set(false)">
+            Ver solo los últimos
+          </button>
+        }
       </section>
     }
 
@@ -750,6 +787,50 @@ export class GarantiasEquipo implements OnInit {
     const id = this.soloCaso();
     return id ? this.casos().filter((c) => c.id === id) : this.casos();
   });
+  /** Los casos cerrados se ven en una línea (se despliegan al pulsarlos) y solo los últimos, para que la ficha no crezca */
+  protected readonly CERRADOS_A_LA_VISTA = 3;
+  readonly desplegados = signal<ReadonlySet<number>>(new Set());
+  readonly verTodos = signal(false);
+  readonly cerrados = computed(() => this.visibles().filter((c) => c.etapa === 'CERRADO').length);
+  readonly enLista = computed(() => {
+    if (this.soloCaso() || this.verTodos()) {
+      return this.visibles();
+    }
+    let cerradosVistos = 0;
+    return this.visibles().filter((c) => c.etapa !== 'CERRADO' || ++cerradosVistos <= this.CERRADOS_A_LA_VISTA);
+  });
+  readonly ocultos = computed(() => this.visibles().length - this.enLista().length);
+
+  sePliega(c: CasoGarantia): boolean {
+    return !this.soloCaso() && c.etapa === 'CERRADO';
+  }
+
+  plegado(c: CasoGarantia): boolean {
+    return this.sePliega(c) && !this.desplegados().has(c.id);
+  }
+
+  alternar(id: number): void {
+    const nuevos = new Set(this.desplegados());
+    if (!nuevos.delete(id)) {
+      nuevos.add(id);
+    }
+    this.desplegados.set(nuevos);
+  }
+
+  /** El resultado sin repetir la última intervención: "Reparado tras 2 intervenciones; la última: se cambió el cover" */
+  resumenResultado(c: CasoGarantia): string {
+    const detalle = c.detalleResultado?.trim() || null;
+    const ultima = c.intervenciones.at(-1)?.detalle?.trim() ?? null;
+    const n = c.intervenciones.length;
+    if (n === 0 || !detalle || detalle !== ultima) {
+      return detalle ?? 'Sin detalle.';
+    }
+    if (n === 1) {
+      return `${etiquetaCaso(c)} en una intervención: ${detalle}`;
+    }
+    return `${etiquetaCaso(c)} tras ${n} intervenciones; la última: ${detalle}`;
+  }
+
   readonly propuesta = signal<PropuestaGarantia | null>(null);
   readonly dialogo = signal<Dialogo | null>(null);
   readonly casoActual = signal<CasoGarantia | null>(null);
