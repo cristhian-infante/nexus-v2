@@ -681,6 +681,12 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
+          'Los avisos (por ejemplo, un error al guardar) quedaban detrás de la ventana abierta y no se podían leer. Ahora siempre se ven por encima.',
+        icono: 'lucideBellRing',
+      },
+      {
+        desde: '3.0.11',
+        texto:
           'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta y desde "Editar acta", TI tiene "Hacer informe técnico" o "Seguir sin informe" (y "Corregir informe" si el usuario lo rechazó); a quien firma le llega el aviso para validarlo o para firmar el acta. Mientras el acta no se firme, se puede deshacer: "Quitar informe" o "Volver a esperarlo".',
         icono: 'lucideFileText',
         permiso: 'inventario.asignaciones.devolver',
