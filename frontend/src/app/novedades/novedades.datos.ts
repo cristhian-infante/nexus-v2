@@ -674,6 +674,13 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
+          'Una devolución por avería sin informe técnico dejaba el acta trabada: solo decía "Informe técnico en preparación" y había que buscar la asignación para hacerlo. Ahora, desde la misma acta, TI tiene "Hacer informe técnico" (y "Corregir informe" si el usuario lo rechazó); al guardarlo, a quien firma le llega para validarlo.',
+        icono: 'lucideFileText',
+        permiso: 'inventario.asignaciones.devolver',
+      },
+      {
+        desde: '3.0.11',
+        texto:
           'El acta y sus términos decían siempre "equipo informático USADO" y "CARGADOR" aunque al asignar se marcara NUEVO u otros accesorios. Ahora la constancia de entrega dice NUEVO o USADO según lo indicado y lista los accesorios que se entregaron.',
         icono: 'lucideFileText',
         permiso: 'inventario.actas.ver',

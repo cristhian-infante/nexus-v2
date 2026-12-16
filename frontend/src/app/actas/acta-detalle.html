@@ -99,12 +99,19 @@
           <ng-icon name="lucideFileText" />Informe técnico en preparación
         </h2>
         <p class="mt-1 text-sm text-amber-800 dark:text-amber-300">
-          @if (informeTecnico()!.esUsuario) {
+          @if (puedeHacerInforme()) {
+            Se devolvió por avería y aún no tiene informe técnico: el acta no se puede firmar hasta que lo hagas. Al guardarlo, a quien firma le llega para validarlo.
+          } @else if (informeTecnico()!.esUsuario) {
             El equipo se devolvió por avería y TI está preparando su informe técnico. Te avisaremos cuando esté listo: recién entonces podrás firmar esta acta.
           } @else {
-            Se devolvió por avería y aún no tiene informe técnico: el usuario no podrá firmar el acta hasta que TI lo agregue desde la asignación.
+            Se devolvió por avería y aún no tiene informe técnico: el usuario no podrá firmar el acta hasta que TI lo agregue.
           }
         </p>
+        @if (puedeHacerInforme()) {
+          <button hlmBtn type="button" size="sm" class="mt-3" (click)="editandoInforme.set(true)">
+            <ng-icon name="lucideFileText" />Hacer informe técnico
+          </button>
+        }
       </section>
     }
 
@@ -138,6 +145,9 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button hlmBtn type="button" variant="outline" (click)="verInformeTecnico()"><ng-icon name="lucidePrinter" />Ver informe</button>
+            @if (puedeHacerInforme() && it.validacion === 'RECHAZADO') {
+              <button hlmBtn type="button" (click)="editandoInforme.set(true)"><ng-icon name="lucideFileText" />Corregir informe</button>
+            }
             @if (informeTecnico()!.esUsuario && it.validacion === 'PENDIENTE') {
               <button hlmBtn type="button" variant="outline" class="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:hover:bg-red-950" (click)="abrir('informe-rechazar')">
                 <ng-icon name="lucideX" />Rechazar informe
@@ -520,6 +530,14 @@
     </div>
   }
 
+  @if (acta(); as a) {
+    <nx-informe-tecnico-dialogo
+      [(abierta)]="editandoInforme"
+      [asignacionId]="a.asignacionId"
+      [etiqueta]="$any(a.snapshot?.equipo?.['etiqueta']) ?? null"
+      (hecho)="cargarInformeTecnico(a.id)"
+    />
+  }
   <nx-visor-documento [url]="documentoAbierto()?.url ?? null" [titulo]="documentoAbierto()?.titulo ?? null" (cerrar)="documentoAbierto.set(null)" />
 
   <!-- Evidencia ampliada -->

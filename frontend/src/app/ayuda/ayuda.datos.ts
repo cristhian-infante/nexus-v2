@@ -474,7 +474,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Agregar o ver el informe técnico de una avería',
         permiso: 'inventario.asignaciones.devolver',
         pasos: [
-          'Los que faltan están en Calidad de datos › Averías sin informe y en la ficha del equipo (Historial: "Informe técnico pendiente"). Pulsa "Hacer informe" o "Agregar" y se abre directo.',
+          'Los que faltan están en Calidad de datos › Averías sin informe y en la ficha del equipo (Historial: "Informe técnico pendiente"). Pulsa "Hacer informe" o "Agregar" y se abre directo. También desde la misma acta de devolución: "Hacer informe técnico" (o "Corregir informe" si el usuario lo rechazó).',
           'Si pasan 2 días sin informe, a quien registró la devolución le llega un recordatorio (y otro cada 2 días mientras falte).',
           'O abre la asignación devuelta por avería: abajo está la sección Informe técnico.',
           'Pulsa "Agregar informe técnico" (o Reemplazar) y redáctalo o sube su PDF.',

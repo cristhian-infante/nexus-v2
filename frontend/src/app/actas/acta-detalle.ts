@@ -85,7 +85,11 @@ const TEXTO_FIRMAR_CON_INFORME = {
 import { VisorDocumento } from '../compartido/visor-documento';
 import { Ver } from '../compartido/vista-rapida/ver.directive';
 import { EditarActa } from './editar-acta';
-import { InformeGuardado, VALIDACIONES_INFORME } from '../inventario/asignaciones/informe-tecnico';
+import {
+  InformeGuardado,
+  InformeTecnicoDialogo,
+  VALIDACIONES_INFORME,
+} from '../inventario/asignaciones/informe-tecnico';
 
 type Dialogo =
   | 'aprobar'
@@ -130,6 +134,7 @@ const API = '/api/inventario/actas';
   selector: 'nx-acta-detalle',
   imports: [
     VisorDocumento,
+    InformeTecnicoDialogo,
     SelectorBuscable,
     EditarActa,
     RouterLink,
@@ -278,7 +283,7 @@ export class ActaDetalle {
     });
   }
 
-  private async cargarInformeTecnico(id: number): Promise<void> {
+  async cargarInformeTecnico(id: number): Promise<void> {
     try {
       this.informeTecnico.set(await this.http.get(`${API}/${id}/informe-tecnico`));
     } catch {
@@ -345,6 +350,9 @@ export class ActaDetalle {
   });
   /** TI de actas: la que sube en papel queda aprobada directo y puede cambiar el PDF de una ya aprobada */
   readonly esTi = computed(() => this.sesion.puede('inventario.actas.regenerar'));
+  /** TI hace o corrige el informe técnico desde el acta (sin ir a la asignación) */
+  readonly puedeHacerInforme = computed(() => this.sesion.puede('inventario.asignaciones.devolver'));
+  readonly editandoInforme = signal(false);
   /** Las de administración (editar, cerrar, reabrir…) van en "Más acciones": no compiten con firmar o rechazar */
   readonly hayAccionesTi = computed(
     () =>
