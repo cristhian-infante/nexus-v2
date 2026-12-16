@@ -134,7 +134,8 @@ export class EditarActa {
   readonly acta = signal<DetalleActa | null>(null);
   readonly guardando = signal(false);
   /** Devolución por avería: su informe técnico (falta, ya está) y si TI decide seguir sin él al guardar */
-  readonly informe = signal<{ falta: boolean; tiene: boolean } | null>(null);
+  readonly informe = signal<{ falta: boolean; tiene: boolean; sinInforme: boolean } | null>(null);
+  readonly cambiandoInforme = signal(false);
   readonly sinInforme = signal(false);
   readonly haciendoInforme = signal(false);
   readonly puedeHacerInforme = computed(() => this.sesion.puede('inventario.asignaciones.devolver'));
@@ -336,12 +337,36 @@ export class EditarActa {
   async cargarInforme(actaId: number): Promise<void> {
     this.sinInforme.set(false);
     try {
-      const vista = await this.http.get<{ falta: boolean; informe: unknown | null }>(
+      const vista = await this.http.get<{ falta: boolean; informe: unknown | null; sinInforme: boolean }>(
         `${API}/${actaId}/informe-tecnico`,
       );
-      this.informe.set({ falta: vista.falta, tiene: !!vista.informe });
+      this.informe.set({ falta: vista.falta, tiene: !!vista.informe, sinInforme: vista.sinInforme });
     } catch {
       this.informe.set(null);
+    }
+  }
+
+  /** Deshace "seguir sin informe" (vuelve a esperarlo) o quita el informe hecho o subido, al instante */
+  async deshacerInforme(que: 'sin-informe' | 'informe'): Promise<void> {
+    const acta = this.acta();
+    if (!acta) {
+      return;
+    }
+    this.cambiandoInforme.set(true);
+    try {
+      await this.http.delete(
+        `/api/inventario/asignaciones/${acta.asignacionId}/${que === 'informe' ? 'informe-tecnico' : 'sin-informe-tecnico'}`,
+      );
+      avisos.exito(
+        que === 'informe'
+          ? 'Informe técnico quitado: el acta vuelve a esperarlo.'
+          : 'Listo: el acta vuelve a esperar el informe técnico.',
+      );
+      await this.cargarInforme(acta.id);
+    } catch (error) {
+      avisos.error(error);
+    } finally {
+      this.cambiandoInforme.set(false);
     }
   }
 

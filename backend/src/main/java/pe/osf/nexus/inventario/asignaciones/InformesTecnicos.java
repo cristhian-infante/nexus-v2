@@ -91,7 +91,8 @@ public class InformesTecnicos {
      * El informe visto desde el acta de devolución: lo que hay, si quien mira lo valida (es el usuario) y si falta (se
      * devolvió por avería y TI aún no lo hace: hasta entonces el acta no se firma).
      */
-    public record DelActa(InformeTecnico informe, boolean esUsuario, boolean falta) {
+    /** {@code sinInforme}: TI decidió seguir sin él (se puede deshacer mientras el acta no se firme) */
+    public record DelActa(InformeTecnico informe, boolean esUsuario, boolean falta, boolean sinInforme) {
     }
 
     /** Mensaje para quien intenta firmar el acta de una avería cuyo informe TI aún no hace */
@@ -227,6 +228,45 @@ public class InformesTecnicos {
         avisarAlUsuario(asignacionId, false, true);
     }
 
+    /** Deshace "seguir sin informe": el acta vuelve a esperarlo (solo si aún no se firma) */
+    @Transactional
+    public void volverAEsperar(long asignacionId) {
+        exigirActaSinFirmar(asignacionId);
+        int cambiadas = bd.update("""
+                UPDATE asignaciones SET sin_informe_tecnico = false, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ? AND sin_informe_tecnico AND motivo_devolucion = 'AVERIA'
+                """, UsuarioActual.id(), asignacionId);
+        if (cambiadas == 0) {
+            throw new ErrorDeValidacion("informe", "Esta devolución no está marcada como sin informe técnico.");
+        }
+    }
+
+    /**
+     * Quita el informe (redactado o subido) mientras el acta no se firme: vuelve a esperarlo, o queda sin él si así se
+     * había marcado. Su PDF y la firma del usuario se borran al confirmar.
+     */
+    @Transactional
+    public void quitar(long asignacionId) {
+        exigirActaSinFirmar(asignacionId);
+        List<String> archivosDelInforme = bd.query("SELECT ruta_archivo, firma_usuario_ruta FROM informes_tecnicos WHERE asignacion_id = ?",
+                (r, n) -> Arrays.asList(r.getString(1), r.getString(2)), asignacionId).stream().flatMap(List::stream)
+                .filter(java.util.Objects::nonNull).toList();
+        if (bd.update("DELETE FROM informes_tecnicos WHERE asignacion_id = ?", asignacionId) == 0) {
+            throw new ErrorDeValidacion("informe", "Esta devolución no tiene informe técnico.");
+        }
+        archivosDelInforme.forEach(this::borrarAlConfirmar);
+    }
+
+    /** El informe va con el acta de devolución: firmada, ya no se cambia */
+    private void exigirActaSinFirmar(long asignacionId) {
+        if (Boolean.TRUE.equals(bd.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM actas WHERE asignacion_id = ? AND tipo_documento = 'DEVOLUCION' AND deleted_at IS NULL
+                                  AND estado_aprobacion IN ('APROBADO', 'EN_REVISION'))
+                """, Boolean.class, asignacionId))) {
+            throw new ErrorDeValidacion("informe", "El acta de devolución ya se firmó: su informe técnico ya no se cambia.");
+        }
+    }
+
     /** Guarda el informe (lo crea o reemplaza el que tenía); el PDF que tenía se borra al confirmar */
     public void guardar(long asignacionId, Preparado preparado) {
         Cabecera c = cabecera(asignacionId);
@@ -269,11 +309,14 @@ public class InformesTecnicos {
     public DelActa delActa(long actaId) {
         Map<String, Object> acta = actaDeDevolucion(actaId);
         if (acta == null) {
-            return new DelActa(null, false, false);
+            return new DelActa(null, false, false, false);
         }
         InformeTecnico informe = informe(((Number) acta.get("asignacion_id")).longValue());
+        boolean sinInforme = Boolean.TRUE.equals(bd.queryForObject("SELECT sin_informe_tecnico FROM asignaciones WHERE id = ?", Boolean.class,
+                acta.get("asignacion_id")));
 
-        return new DelActa(informe, esElUsuario(acta), informe == null && falta(((Number) acta.get("asignacion_id")).longValue()));
+        return new DelActa(informe, esElUsuario(acta), informe == null && falta(((Number) acta.get("asignacion_id")).longValue()),
+                informe == null && sinInforme);
     }
 
     /** Se devolvió por avería y aún no tiene informe técnico: el acta de devolución espera a que TI lo haga */

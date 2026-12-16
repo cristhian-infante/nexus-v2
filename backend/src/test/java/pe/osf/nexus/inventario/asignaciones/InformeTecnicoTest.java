@@ -1,6 +1,7 @@
 package pe.osf.nexus.inventario.asignaciones;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -272,11 +273,31 @@ class InformeTecnicoTest extends PruebaIntegracion {
                  WHERE u.email = 'prueba2@osf.pe' AND data::json->>'titulo' = 'Acta de devolución lista para firmar'
                 """, Integer.class)).isEqualTo(1);
         mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario)).andExpect(jsonPath("$.falta").value(false));
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", ti)).andExpect(jsonPath("$.sinInforme").value(true));
         // Ya no espera nada: no se vuelve a marcar
         mvc.perform(post(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.informe[0]").value("Esta devolución no está esperando un informe técnico."));
+
+        // Se deshace: vuelve a esperar el informe
+        mvc.perform(delete(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario))
+                .andExpect(jsonPath("$.falta").value(true))
+                .andExpect(jsonPath("$.sinInforme").value(false));
+        // TI sube uno y luego lo quita: vuelve a esperarlo
+        mvc.perform(multipart(API + "/" + asignacion + "/informe-tecnico")
+                        .file(new MockMultipartFile("informePdf", "informe.pdf", "application/pdf", PDF)).header("Authorization", ti))
+                .andExpect(status().isOk());
+        mvc.perform(delete(API + "/" + asignacion + "/informe-tecnico").header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get(actas + "/informe-tecnico").header("Authorization", usuario)).andExpect(jsonPath("$.falta").value(true));
+        mvc.perform(delete(API + "/" + asignacion + "/informe-tecnico").header("Authorization", ti))
+                .andExpect(jsonPath("$.errors.informe[0]").value("Esta devolución no tiene informe técnico."));
+
+        // Sin informe otra vez y la persona firma: ya no se deshace
+        mvc.perform(post(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti)).andExpect(status().isOk());
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isOk());
+        mvc.perform(delete(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti))
+                .andExpect(jsonPath("$.errors.informe[0]").value("El acta de devolución ya se firmó: su informe técnico ya no se cambia."));
     }
 }

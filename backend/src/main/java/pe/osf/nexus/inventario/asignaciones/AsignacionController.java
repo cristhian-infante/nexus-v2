@@ -203,6 +203,22 @@ public class AsignacionController {
         return informesTecnicos.vista(id);
     }
 
+    /** Deshace "seguir sin informe": el acta vuelve a esperarlo */
+    @DeleteMapping("/{id}/sin-informe-tecnico")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.devolver')")
+    public InformesTecnicos.Vista volverAEsperarInforme(@PathVariable long id) {
+        informesTecnicos.volverAEsperar(id);
+        return informesTecnicos.vista(id);
+    }
+
+    /** Quita el informe técnico (mientras el acta no se firme) */
+    @DeleteMapping("/{id}/informe-tecnico")
+    @PreAuthorize("hasAuthority('inventario.asignaciones.devolver')")
+    public InformesTecnicos.Vista quitarInformeTecnico(@PathVariable long id) {
+        informesTecnicos.quitar(id);
+        return informesTecnicos.vista(id);
+    }
+
     /** El PDF del informe técnico: el subido o el redactado con el formato OSFC-TI-FT-01 */
     @GetMapping("/{id}/informe-tecnico/pdf")
     @PreAuthorize("hasAuthority('inventario.asignaciones.ver')")

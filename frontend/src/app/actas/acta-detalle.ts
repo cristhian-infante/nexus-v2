@@ -255,6 +255,8 @@ export class ActaDetalle {
     informe: InformeGuardado | null;
     esUsuario: boolean;
     falta: boolean;
+    /** TI decidió seguir sin él (se deshace mientras el acta no se firme) */
+    sinInforme: boolean;
   } | null>(null);
   protected readonly validacionesInforme = VALIDACIONES_INFORME;
   /**
@@ -913,6 +915,26 @@ export class ActaDetalle {
           : 'quedó aprobada.';
       avisos.exito(
         cambiando ? `PDF cambiado: ${queda}` : `Acta firmada en papel registrada: ${queda}`,
+      );
+    });
+  }
+
+  /** Mientras el acta no se firme, TI deshace lo que decidió del informe: lo quita o vuelve a esperarlo */
+  readonly puedeCambiarInforme = computed(
+    () => this.puedeHacerInforme() && ['PENDIENTE', 'RECHAZADO'].includes(this.acta()?.estado ?? ''),
+  );
+
+  async deshacerInforme(que: 'sin-informe' | 'informe'): Promise<void> {
+    const acta = this.acta()!;
+    await this.enviar(async () => {
+      await this.http.delete(
+        `/api/inventario/asignaciones/${acta.asignacionId}/${que === 'informe' ? 'informe-tecnico' : 'sin-informe-tecnico'}`,
+      );
+      await this.cargarInformeTecnico(acta.id);
+      avisos.exito(
+        que === 'informe'
+          ? 'Informe técnico quitado: el acta vuelve a esperarlo.'
+          : 'Listo: el acta vuelve a esperar el informe técnico.',
       );
     });
   }

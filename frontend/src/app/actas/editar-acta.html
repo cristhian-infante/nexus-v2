@@ -168,7 +168,7 @@
             <ng-container *ngTemplateOutlet="campoObservaciones" />
           </section>
           @if (informe(); as inf) {
-            @if (inf.falta || inf.tiene) {
+            @if (inf.falta || inf.tiene || inf.sinInforme) {
               <section class="space-y-2 rounded-lg border p-4" [class]="inf.falta ? 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/30' : ''">
                 <h4 class="font-semibold">Informe técnico</h4>
                 @if (inf.falta) {
@@ -185,10 +185,21 @@
                       <p class="text-xs text-muted-foreground">Al guardar, el acta deja de esperarlo y a la persona le llega el aviso de que ya puede firmarla.</p>
                     }
                   }
+                } @else if (inf.sinInforme) {
+                  <p class="text-sm text-muted-foreground">Se marcó para seguir sin informe técnico: el acta se firma sin él.</p>
+                  @if (puedeHacerInforme()) {
+                    <div class="flex flex-wrap gap-2">
+                      <button hlmBtn type="button" size="sm" [disabled]="guardando() || cambiandoInforme()" (click)="haciendoInforme.set(true)">Hacer informe técnico</button>
+                      <button hlmBtn type="button" size="sm" variant="outline" [disabled]="guardando() || cambiandoInforme()" (click)="deshacerInforme('sin-informe')">Deshacer: volver a esperarlo</button>
+                    </div>
+                  }
                 } @else {
                   <p class="text-sm text-muted-foreground">Ya tiene su informe técnico.</p>
                   @if (puedeHacerInforme()) {
-                    <button hlmBtn type="button" size="sm" variant="outline" [disabled]="guardando()" (click)="haciendoInforme.set(true)">Reemplazar informe</button>
+                    <div class="flex flex-wrap gap-2">
+                      <button hlmBtn type="button" size="sm" variant="outline" [disabled]="guardando() || cambiandoInforme()" (click)="haciendoInforme.set(true)">Reemplazar informe</button>
+                      <button hlmBtn type="button" size="sm" variant="outline" class="text-destructive" [disabled]="guardando() || cambiandoInforme()" (click)="deshacerInforme('informe')">Quitar informe</button>
+                    </div>
                   }
                 }
               </section>
