@@ -27,6 +27,24 @@ export class ErrorApi extends Error {
     super(mensaje);
   }
 
+  /** El aviso cuando el servidor no explica el error: con el código, para saber qué pasó */
+  static sinExplicacion(estado: number): string {
+    switch (estado) {
+      case 0:
+        return 'No se pudo conectar con el servidor.';
+      case 403:
+        return 'No tienes permiso para esta acción.';
+      case 404:
+        return 'El servidor no reconoce esta acción (404). Si se acaba de publicar una versión, falta actualizar el backend.';
+      case 413:
+        return 'El archivo es demasiado grande para el servidor (413).';
+      default:
+        return estado >= 500
+          ? `Ocurrió un error en el servidor (${estado}). Inténtalo de nuevo; si sigue, avisa a TI.`
+          : `Ocurrió un error inesperado (${estado}).`;
+    }
+  }
+
   static desde(error: unknown): ErrorApi {
     if (error instanceof ErrorApi) {
       return error;
@@ -39,9 +57,7 @@ export class ErrorApi extends Error {
         errores[campo] = mensajes[0];
       }
 
-      const mensaje =
-        cuerpo.message ??
-        (error.status === 0 ? 'No se pudo conectar con el servidor.' : error.status === 403 ? 'No tienes permiso para esta acción.' : 'Ocurrió un error inesperado.');
+      const mensaje = cuerpo.message ?? ErrorApi.sinExplicacion(error.status);
 
       return new ErrorApi(error.status, mensaje, errores, typeof cuerpo === 'object' ? cuerpo : {});
     }
