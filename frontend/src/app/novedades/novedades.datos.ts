@@ -130,6 +130,13 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Garantía del equipo más clara y compacta: cada caso dice proveedor, N° de caso y cuándo se cerró; las intervenciones van numeradas y lo que quedó pendiente y luego se atendió ya no sale como si faltara. El resultado resume las intervenciones en vez de repetir la última. Los casos cerrados se ven en una línea que se despliega al pulsarla, y solo los 3 últimos (con "Ver casos anteriores").',
+        icono: 'lucideShieldCheck',
+        permiso: 'inventario.equipos.ver',
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Botón Excel en Usuarios y en Personas: descarga todo el listado con la búsqueda (y, en Personas, el estado) que tengas puesta, con su persona, documento, empresa, sede, cargo, roles o equipos asignados.',
         icono: 'lucideFileSpreadsheet',
         permiso: 'organizacion.personas.ver',
