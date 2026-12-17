@@ -1,5 +1,5 @@
 import { registerLocaleData } from '@angular/common';
-import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import localeEsPe from '@angular/common/locales/es-PE';
 import {
   ApplicationConfig,
@@ -22,6 +22,7 @@ import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { routes } from './app.routes';
 import { recargarSiEsOtraVersion } from './nucleo/version-nueva';
 import { CONFIGURACION, ConfiguracionNexus } from './nucleo/configuracion';
+import { interceptorMantenimiento } from './nucleo/mantenimiento';
 import { ConservarListados, navegacion } from './nucleo/conservar-listados';
 import { TituloConMarca } from './nucleo/marca';
 
@@ -59,6 +60,8 @@ export function crearConfiguracionApp(configuracion: ConfiguracionNexus): Applic
       // Spring en la cookie XSRF-TOKEN se devuelve solo en el encabezado X-XSRF-TOKEN.
       provideHttpClient(
         withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+        // Mientras se publica una versión nueva: aviso de mantenimiento en vez de errores sueltos
+        withInterceptors([interceptorMantenimiento]),
       ),
       { provide: LOCALE_ID, useValue: 'es-PE' },
       { provide: CONFIGURACION, useValue: configuracion },

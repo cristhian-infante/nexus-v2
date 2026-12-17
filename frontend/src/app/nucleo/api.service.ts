@@ -38,6 +38,9 @@ export class ErrorApi extends Error {
         return 'El servidor no reconoce esta acción (404). Si se acaba de publicar una versión, falta actualizar el backend.';
       case 413:
         return 'El archivo es demasiado grande para el servidor (413).';
+      case 502:
+      case 503:
+        return `Nexus se está actualizando (${estado}). Espera unos segundos y vuelve a intentarlo.`;
       default:
         return estado >= 500
           ? `Ocurrió un error en el servidor (${estado}). Inténtalo de nuevo; si sigue, avisa a TI.`

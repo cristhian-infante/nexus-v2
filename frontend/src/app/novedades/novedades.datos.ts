@@ -130,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     nuevo: [
       {
         texto:
+          'Responsables de solicitudes: en Áreas y aprobadores eliges un responsable y un suplente para cada tipo de pedido (correo y licencias, SIGA, SAP, IA, equipos y telefonía). Al aprobarse una solicitud, el aviso les llega a ellos en vez de a todo TI, y pueden pasarla a otro de TI; si están ocupados, cualquiera de TI la puede tomar. El detalle de la solicitud muestra quién es el responsable de cada cosa.',
+        icono: 'lucideUserRound',
+        permiso: 'soporte.solicitudes.atender',
+        enlace: '/soporte/solicitudes/areas',
+        destacado: true,
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Garantía del equipo más clara y compacta: cada caso dice proveedor, N° de caso y cuándo se cerró; las intervenciones van numeradas y lo que quedó pendiente y luego se atendió ya no sale como si faltara. El resultado resume las intervenciones en vez de repetir la última. Los casos cerrados se ven en una línea que se despliega al pulsarla, y solo los 3 últimos (con "Ver casos anteriores").',
         icono: 'lucideShieldCheck',
         permiso: 'inventario.equipos.ver',
@@ -374,6 +383,11 @@ export const VERSIONES: VersionNovedades[] = [
       },
     ],
     mejorado: [
+      {
+        texto:
+          'Al publicar una versión nueva ya no sale "Bad Gateway": aparece el aviso "Estamos actualizando Nexus", que revisa solo cada pocos segundos y se quita cuando el sistema vuelve, sin perder lo que tenías escrito.',
+        desde: '3.0.11',
+      },
       {
         texto:
           'Garantías por intervenciones: cada vez que el técnico del proveedor viene (o devuelve el equipo) pulsas "Registrar intervención", anotas qué hizo y si quedó solucionado o falta algo (una pieza, otra visita), con su fecha estimada y el formato en PDF de esa visita. Si falta algo, el caso sigue abierto con el mismo número y en Garantías en curso se ve "Falta: …"; la intervención que lo soluciona lo cierra con su resultado. En Garantías en curso, al pulsar un caso se abre solo la garantía (falla, intervenciones y acciones), sin toda la ficha del equipo.',

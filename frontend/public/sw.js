@@ -13,7 +13,7 @@
  *
  * Al cambiar este archivo, sube VERSION: el navegador instala el nuevo y borra las cachés de versiones anteriores.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE_PAGINA = `nexus-pagina-${VERSION}`;
 const CACHE_ARCHIVOS = `nexus-archivos-${VERSION}`;
 /** Los archivos con hash de builds anteriores se van acumulando: se guardan como mucho estos */
@@ -79,6 +79,13 @@ async function deLaRed(pedido, clave) {
   const cache = await caches.open(CACHE_PAGINA);
   try {
     const respuesta = await fetch(pedido);
+    // En plena actualización (el proxy responde 502/503/504) se abre la copia guardada y la app muestra el aviso
+    if (respuesta.status >= 502 && respuesta.status <= 504) {
+      const guardada = (await cache.match(clave)) ?? (clave !== '/index.html' ? undefined : await cache.match('/'));
+      if (guardada) {
+        return guardada;
+      }
+    }
     // Solo se guarda la página de verdad (no una redirección al login ni un error del servidor)
     if (respuesta.ok && respuesta.type === 'basic' && !respuesta.redirected) {
       await cache.put(clave, respuesta.clone());

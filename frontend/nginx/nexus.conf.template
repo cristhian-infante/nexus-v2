@@ -51,8 +51,10 @@ server {
         proxy_read_timeout 1h;
     }
 
-    # API, login con Microsoft (/oauth2/authorization/microsoft) y su retorno (/auth/microsoft/callback)
-    location ~ ^/(api|oauth2|auth)(/|$) {
+    # API. Si el backend no responde porque se está publicando una versión (nginx daría 502 Bad Gateway),
+    # se responde 503 con mantenimiento: true y la aplicación muestra "Estamos actualizando Nexus".
+    # Solo cubre los errores de nginx: un error 500 que explique el backend llega tal cual.
+    location ~ ^/api(/|$) {
         proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -61,6 +63,36 @@ server {
         proxy_set_header X-Forwarded-Host $host;
         proxy_read_timeout 120s;
         proxy_send_timeout 120s;
+        error_page 502 503 = @mantenimiento;
+    }
+
+    # Login con Microsoft (/oauth2/authorization/microsoft) y su retorno (/auth/microsoft/callback):
+    # se abren en el navegador, así que en plena actualización se muestra la página de mantenimiento
+    location ~ ^/(oauth2|auth)(/|$) {
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $esquema;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        error_page 502 503 =503 /mantenimiento.html;
+    }
+
+    location @mantenimiento {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 10 always;
+        add_header X-Content-Type-Options nosniff always;
+        return 503 '{"message":"Nexus se está actualizando. Espera unos segundos y vuelve a intentarlo.","mantenimiento":true}';
+    }
+
+    location = /mantenimiento.html {
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 10 always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
     }
 
     # index.html y config.json siempre frescos: así una versión nueva llega sin limpiar la caché
