@@ -231,6 +231,22 @@ public class Evidencias {
         }
     }
 
+    /** Fotos que ya tiene una atención */
+    public int fotosDeAtencion(long atencionId) {
+        Integer ya = bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE atencion_id = ? AND deleted_at IS NULL", Integer.class, atencionId);
+        return ya == null ? 0 : ya;
+    }
+
+    /** Quita una foto de una atención (papelera y archivo). */
+    public void eliminarDeAtencion(long atencionId, long fotoId) {
+        String ruta = bd.query("SELECT ruta_archivo FROM evidencias WHERE id = ? AND atencion_id = ? AND deleted_at IS NULL", (r, n) -> r.getString(1),
+                        fotoId, atencionId)
+                .stream().findFirst()
+                .orElseThrow(() -> new NoEncontrado("La foto no existe."));
+        bd.update("UPDATE evidencias SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?", UsuarioActual.id(), fotoId);
+        archivos.borrar(ruta);
+    }
+
     /** Al borrar una atención: sus fotos van a la papelera y se borran los archivos. */
     public void eliminarDeAtencion(long atencionId) {
         List<String> rutas = bd.queryForList("SELECT ruta_archivo FROM evidencias WHERE atencion_id = ? AND deleted_at IS NULL", String.class,

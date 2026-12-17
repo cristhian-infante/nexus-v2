@@ -155,6 +155,43 @@ class FlujoTicketTest extends BaseTickets {
         long conFotos = bd.queryForObject("SELECT id FROM ticket_atenciones WHERE ticket_id IS NULL", Long.class);
         long foto = bd.queryForObject("SELECT MIN(id) FROM evidencias WHERE atencion_id = ?", Long.class, conFotos);
         assertThat(bd.queryForObject("SELECT tipo_evento FROM evidencias WHERE id = ?", String.class, foto)).isEqualTo("SOPORTE");
+        // Se corrige si hubo un error o faltó información (solo las sin ticket)
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(atenciones + "/" + conFotos)
+                        .header("Authorization", tecnico1).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"problema\":\"Pantalla parpadea al mover la tapa\",\"solucion\":\"Se cambió el cable flex\",\"fecha\":\"2026-02-01T08:30:00\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].problema").value("Pantalla parpadea al mover la tapa"))
+                .andExpect(jsonPath("$[1].solucion").value("Se cambió el cable flex"))
+                .andExpect(jsonPath("$[1].fecha").value("2026-02-01T08:30:00"))
+                .andExpect(jsonPath("$[1].fotos.length()").value(2));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(atenciones + "/" + conFotos)
+                        .header("Authorization", tecnico1).contentType(MediaType.APPLICATION_JSON).content("{\"problema\":\"\",\"solucion\":\"x\"}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.problema").exists());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(atenciones + "/" + deTicket)
+                        .header("Authorization", tecnico1).contentType(MediaType.APPLICATION_JSON).content("{\"problema\":\"a\",\"solucion\":\"b\"}"))
+                .andExpect(status().isNotFound());
+
+        // Fotos después de registrar: se agregan hasta completar 5 y se quitan una por una
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(atenciones + "/" + conFotos + "/fotos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "a.png", "image/png", png))
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "b.png", "image/png", png))
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "c.png", "image/png", png))
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "d.png", "image/png", png))
+                        .header("Authorization", tecnico1))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.fotos[0]").value(org.hamcrest.Matchers.containsString("puedes agregar 3 más")));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(atenciones + "/" + conFotos + "/fotos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "a.png", "image/png", png)).header("Authorization", reportante))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(atenciones + "/" + conFotos + "/fotos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "a.png", "image/png", png)).header("Authorization", tecnico1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].fotos.length()").value(3));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + conFotos + "/fotos/" + foto)
+                .header("Authorization", tecnico1)).andExpect(status().isOk()).andExpect(jsonPath("$[1].fotos.length()").value(2));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + deTicket + "/fotos/" + foto)
+                .header("Authorization", tecnico1)).andExpect(status().isNotFound());
+        foto = bd.queryForObject("SELECT MIN(id) FROM evidencias WHERE atencion_id = ? AND deleted_at IS NULL", Long.class, conFotos);
         mvc.perform(get("/api/inventario/equipos/OSFLAP0007/evidencias/" + foto + "/archivo").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
                 .andExpect(status().isOk());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + conFotos)

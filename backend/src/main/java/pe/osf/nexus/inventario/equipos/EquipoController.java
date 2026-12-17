@@ -238,6 +238,35 @@ public class EquipoController {
         return consultas.atenciones(etiqueta);
     }
 
+    /** Corrige el problema, la solución o la fecha de una atención sin ticket; responde el historial actualizado. */
+    @PutMapping("/{etiqueta}/atenciones/{id}")
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @Transactional
+    public List<EquipoConsultas.Atencion> actualizarAtencion(@PathVariable String etiqueta, @PathVariable long id,
+                                                             @RequestBody AtencionesDirectas.Datos datos) {
+        atencionesDirectas.actualizar(etiqueta, id, datos);
+        return consultas.atenciones(etiqueta);
+    }
+
+    /** Agrega fotos a una atención sin ticket ya registrada (hasta 5 en total); responde el historial actualizado. */
+    @PostMapping(value = "/{etiqueta}/atenciones/{id}/fotos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @Transactional
+    public List<EquipoConsultas.Atencion> agregarFotosAtencion(@PathVariable String etiqueta, @PathVariable long id,
+                                                               @RequestParam(required = false) List<MultipartFile> fotos) {
+        atencionesDirectas.agregarFotos(etiqueta, id, fotos);
+        return consultas.atenciones(etiqueta);
+    }
+
+    /** Quita una foto de una atención sin ticket; responde el historial actualizado. */
+    @DeleteMapping("/{etiqueta}/atenciones/{id}/fotos/{fotoId}")
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @Transactional
+    public List<EquipoConsultas.Atencion> quitarFotoAtencion(@PathVariable String etiqueta, @PathVariable long id, @PathVariable long fotoId) {
+        atencionesDirectas.quitarFoto(etiqueta, id, fotoId);
+        return consultas.atenciones(etiqueta);
+    }
+
     /** Borra una atención registrada sin ticket (las de un ticket no se borran); responde el historial actualizado. */
     @DeleteMapping("/{etiqueta}/atenciones/{id}")
     @PreAuthorize("hasAuthority('soporte.tickets.atender')")

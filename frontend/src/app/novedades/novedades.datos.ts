@@ -385,7 +385,7 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
-          'Registrar soporte en la ficha del equipo ahora permite adjuntar hasta 5 fotos (cómo estaba el equipo, la pantalla del error). Se ven en su historial de soporte y también entre las evidencias del equipo, con el evento "Soporte".',
+          'Registrar soporte en la ficha del equipo ahora permite adjuntar hasta 5 fotos (cómo estaba el equipo, la pantalla del error). Se ven en su historial de soporte y también entre las evidencias del equipo, con el evento "Soporte". Y las atenciones sin ticket ya registradas se pueden editar (lápiz) para corregir o completar los datos y las fotos. El historial muestra 5 a la vez, con buscador y filtro con ticket / sin ticket.',
         icono: 'lucideWrench',
         permiso: 'soporte.tickets.atender',
         desde: '3.0.11',
