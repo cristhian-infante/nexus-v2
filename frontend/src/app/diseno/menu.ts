@@ -26,38 +26,6 @@ export const MENU: GrupoMenu[] = [
     items: [{ titulo: 'Dashboard', ruta: '/', icono: 'lucideLayoutGrid' }],
   },
   {
-    // Lo personal de cada uno, junto: sus actas por firmar, sus mantenimientos y sus vacaciones
-    titulo: 'Lo mío',
-    items: [
-      {
-        titulo: 'Mis actas',
-        ruta: '/inventario/actas',
-        icono: 'lucideFilePen',
-        permiso: 'inventario.actas.ver',
-      },
-      {
-        titulo: 'Mis mantenimientos',
-        ruta: '/inventario/mantenimientos/mios',
-        icono: 'lucideClipboardPen',
-        permiso: 'inventario.actas.ver',
-      },
-      // El gerente que firma informes de baja (con el número de los que le esperan)
-      {
-        titulo: 'Mis informes de baja',
-        ruta: '/inventario/bajas',
-        icono: 'lucideFileX',
-        soloSi: 'firmaInformesBaja',
-      },
-      // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
-      {
-        titulo: 'Mis vacaciones',
-        ruta: '/operaciones/vacaciones/mias',
-        icono: 'lucideCalendarDays',
-        permiso: 'operaciones.vacaciones.colaborador',
-      },
-    ],
-  },
-  {
     titulo: 'Mesa de ayuda',
     items: [
       {
@@ -89,6 +57,38 @@ export const MENU: GrupoMenu[] = [
         ruta: '/soporte/solicitudes/areas',
         icono: 'lucideBuilding2',
         permiso: 'soporte.solicitudes.configurar',
+      },
+    ],
+  },
+  {
+    // Lo personal de cada uno, junto: sus actas por firmar, sus mantenimientos y sus vacaciones
+    titulo: 'Lo mío',
+    items: [
+      {
+        titulo: 'Mis actas',
+        ruta: '/inventario/actas',
+        icono: 'lucideFilePen',
+        permiso: 'inventario.actas.ver',
+      },
+      {
+        titulo: 'Mis mantenimientos',
+        ruta: '/inventario/mantenimientos/mios',
+        icono: 'lucideClipboardPen',
+        permiso: 'inventario.actas.ver',
+      },
+      // El gerente que firma informes de baja (con el número de los que le esperan)
+      {
+        titulo: 'Mis informes de baja',
+        ruta: '/inventario/bajas',
+        icono: 'lucideFileX',
+        soloSi: 'firmaInformesBaja',
+      },
+      // Solo el personal al que se le registran vacaciones (los roles de TI, como en v1 desde el 16/10)
+      {
+        titulo: 'Mis vacaciones',
+        ruta: '/operaciones/vacaciones/mias',
+        icono: 'lucideCalendarDays',
+        permiso: 'operaciones.vacaciones.colaborador',
       },
     ],
   },

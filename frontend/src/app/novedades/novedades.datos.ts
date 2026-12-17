@@ -681,7 +681,14 @@ export const VERSIONES: VersionNovedades[] = [
       {
         desde: '3.0.11',
         texto:
-          'Los avisos (por ejemplo, un error al guardar) quedaban detrás de la ventana abierta y no se podían leer. Ahora siempre se ven por encima.',
+          'Carga inicial en una base nueva: una fila podía rechazarse diciendo que su id "ya es de" otra fila de la misma hoja recién creada (por ejemplo, un área hija antes que su área padre). Ya no pasa.',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'sistema.carga-inicial',
+      },
+      {
+        desde: '3.0.11',
+        texto:
+          'Los avisos (por ejemplo, un error al guardar) quedaban detrás de la ventana abierta y no se podían leer. Ahora siempre se ven por encima, y cuando el servidor no explica el error, el aviso dice su código (por ejemplo, 404 si falta actualizar el servidor).',
         icono: 'lucideBellRing',
       },
       {

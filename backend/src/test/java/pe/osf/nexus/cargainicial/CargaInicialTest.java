@@ -104,6 +104,20 @@ class CargaInicialTest extends PruebaIntegracion {
     }
 
     @Test
+    void enUnaBaseNuevaElIdQueLaBaseDaAUnaFilaNoChocaConElIdDeOtraFilaDeLaHoja() throws Exception {
+        // Como en una base recién creada: la primera área que se crea recibe el id 1, el mismo que la fila siguiente de la hoja
+        bd.queryForObject("SELECT setval(pg_get_serial_sequence('areas', 'id'), 1, false)", Long.class);
+
+        enviar(API, libro(plantilla()))
+                .andExpect(jsonPath("$.totalProblemas").value(0))
+                .andExpect(jsonPath("$.guardado").value(true))
+                .andExpect(jsonPath("$.hojas[?(@.hoja == 'areas')].cargadas").value(2));
+        assertThat(bd.queryForObject("""
+                SELECT p.nombre FROM areas a JOIN areas p ON p.id = a.padre_id WHERE a.nombre = 'Infraestructura'
+                """, String.class)).isEqualTo("Tecnología de la Información");
+    }
+
+    @Test
     void revisarNoGuardaNadaYCargarRelacionaTodasLasHojas() throws Exception {
         byte[] contenido = libro(plantilla());
 

@@ -271,6 +271,11 @@ public class CargaInicial {
 
         private final Map<String, List<Fila>> hojas;
         private final Map<String, Map<String, Long>> ids = new HashMap<>();
+        /**
+         * Los ids que la base dio a las filas creadas en esta misma carga, por tabla: no son "filas grises" aunque su
+         * id coincida con el de otra fila de la hoja (en una base nueva, la primera fila creada recibe el id 1).
+         */
+        private final Map<String, java.util.Set<Long>> creadosEnEstaCarga = new HashMap<>();
         private final List<Problema> problemas = new ArrayList<>();
         private final List<ResumenHoja> resumen = new ArrayList<>();
         private final List<Cambio> cambios = new ArrayList<>();
@@ -971,6 +976,9 @@ public class CargaInicial {
                     if (sinProblemasEnLaFila()) {
                         bd.execute("RELEASE SAVEPOINT carga_inicial_fila");
                         cargadas += creado != null ? 1 : 0;
+                        if (creado != null && CLAVES.containsKey(nombre)) {
+                            creadosEnEstaCarga.computeIfAbsent(CLAVES.get(nombre).tabla(), t -> new java.util.HashSet<>()).add(creado);
+                        }
                     } else {
                         bd.execute("ROLLBACK TO SAVEPOINT carga_inicial_fila");
                     }
@@ -999,6 +1007,9 @@ public class CargaInicial {
                 return null;
             }
             long numero = Long.parseLong(id);
+            if (creadosEnEstaCarga.getOrDefault(clave.tabla(), java.util.Set.of()).contains(numero)) {
+                return null;
+            }
             var enLaBase = bd.queryForList("SELECT " + String.join(" || '|' || ", clave.enLaBase().stream()
                     .map(c -> "COALESCE(CAST(" + c + " AS text), '')").toList()) + " AS clave FROM " + clave.tabla() + " WHERE id = ?", String.class, numero);
             if (enLaBase.isEmpty()) {
