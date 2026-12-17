@@ -1,4 +1,4 @@
-<a [routerLink]="sesion.puede('operaciones.vacaciones.ver') ? '/operaciones/vacaciones' : '/operaciones/vacaciones/mias'" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden mb-4"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>Vacaciones</span></a>
+<a [routerLink]="volverA().ruta" class="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground max-md:hidden mb-4"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> <span>{{ volverA().titulo }}</span></a>
 
 @if (error(); as e) {
   <div class="rounded-xl border bg-card p-10 text-center shadow-xs">
@@ -23,10 +23,13 @@
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
+          @if (corregible()) {
+            <button hlmBtn (click)="abrir('fechas')"><ng-icon name="lucideCalendarRange" />Corregir solicitud</button>
+          }
           @if (puedeSubir()) {
-            <button hlmBtn [disabled]="ocupado()" (click)="selectorFormato.click()">
+            <button hlmBtn [variant]="d.vacacion.tieneFormato ? 'outline' : 'default'" [disabled]="ocupado()" (click)="selectorFormato.click()" [title]="d.vacacion.tieneFormato ? 'Reemplaza el formato generado, por ejemplo con uno firmado a mano' : ''">
               <ng-icon name="lucideUpload" />
-              {{ ocupado() ? 'Subiendo...' : d.vacacion.tieneFormato ? 'Volver a subir formato' : esMia() ? 'Subir mi formato' : 'Subir formato' }}
+              {{ ocupado() ? 'Subiendo...' : d.vacacion.tieneFormato ? 'Subir otro formato' : esMia() ? 'Subir mi formato' : 'Subir formato' }}
             </button>
             <input #selectorFormato type="file" class="hidden" accept=".xlsx,.xls" (change)="subirFormato($any($event.target))" />
           }
@@ -34,16 +37,12 @@
             <button hlmBtn (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar</button>
             <button hlmBtn variant="outline" (click)="abrir('observar')"><ng-icon name="lucideMessageSquareWarning" />Observar</button>
           }
-          @if (anulable()) {
+          @if (anulable() && !corregible()) {
             <button hlmBtn variant="outline" (click)="abrir('fechas')"><ng-icon name="lucideCalendarRange" />Cambiar fechas</button>
           }
-          @if (puedeEditar() && estado() === 'gozado') {
-            <button hlmBtn variant="outline" (click)="liquidar()"><ng-icon name="lucideBadgeCheck" />Liquidar</button>
-          }
-          @if (puedeEditar() && estado() === 'pendiente') {
-            <button hlmBtn variant="outline" (click)="negras()"><ng-icon name="lucideBanknote" />Negras</button>
-          }
-          @if (anulable()) {
+          @if (corregible() && !puedeEditar()) {
+            <button hlmBtn variant="ghost" class="text-destructive hover:text-destructive" (click)="retirar()"><ng-icon name="lucideBan" />Retirar solicitud</button>
+          } @else if (anulable()) {
             <button hlmBtn variant="ghost" class="text-destructive hover:text-destructive" (click)="abrir('anular')"><ng-icon name="lucideBan" />Anular</button>
           }
         </div>
@@ -88,7 +87,7 @@
     @if (d.motivo && (estado() === 'creado' || estado() === 'anulado')) {
       <p class="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         <ng-icon name="lucideMessageSquareWarning" class="mt-0.5 shrink-0" />
-        <span><strong>{{ estado() === 'anulado' ? 'Motivo de la anulación' : 'Observación de TI' }}:</strong> {{ d.motivo }}</span>
+        <span><strong>{{ estado() === 'anulado' ? 'Motivo de la anulación' : 'Observación' }}:</strong> {{ d.motivo }}</span>
       </p>
     }
 
@@ -104,7 +103,9 @@
             <p class="truncate text-xs text-muted-foreground">{{ d.empresa ?? 'Sin empresa' }}{{ d.vacacion.documento ? ' · DNI ' + d.vacacion.documento : '' }}</p>
           </div>
         </div>
-        <p class="mt-4 border-t pt-3 text-xs text-muted-foreground">Registrado por {{ d.vacacion.registradoPor ?? '—' }}</p>
+        <p class="mt-4 border-t pt-3 text-xs text-muted-foreground">
+          {{ d.vacacion.registradoPor === 'El colaborador' ? 'Solicitado por el colaborador' : 'Registrado por ' + (d.vacacion.registradoPor ?? '—') }}
+        </p>
       </section>
 
       <!-- Fechas -->
@@ -137,7 +138,7 @@
             <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><ng-icon name="lucideFileSpreadsheet" size="20" /></span>
             <div class="min-w-0 text-sm">
               <p class="truncate font-medium">{{ d.formatoNombre ?? 'Formato' }}</p>
-              <p class="text-xs text-muted-foreground">Subido el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <p class="text-xs text-muted-foreground">{{ d.formatoNombre?.startsWith('OSF-RH-FT-34') ? 'Generado por Nexus' : 'Subido' }} el {{ d.formatoSubidoAt | date: 'dd/MM/yyyy HH:mm' }}</p>
             </div>
           </div>
           @if (d.vacacion.firmado) {
@@ -146,7 +147,10 @@
             </p>
           }
           <div class="mt-4 flex flex-wrap gap-2">
-            <a hlmBtn size="sm" variant="outline" [href]="url()"><ng-icon name="lucideDownload" />{{ d.vacacion.firmado ? 'Descargar firmado' : 'Descargar formato' }}</a>
+            <button hlmBtn size="sm" [disabled]="cargandoVista()" (click)="verFormato()">
+              <ng-icon name="lucideEye" />{{ cargandoVista() ? 'Abriendo...' : 'Ver formato' }}
+            </button>
+            <a hlmBtn size="sm" variant="outline" [href]="url()"><ng-icon name="lucideDownload" />{{ d.vacacion.firmado ? 'Descargar firmado' : 'Descargar' }}</a>
             @if (d.vacacion.firmado) {
               <a hlmBtn size="sm" variant="ghost" [href]="url(true)">Descargar original</a>
             }
@@ -162,23 +166,125 @@
   </div>
 
   <hlm-dialog [state]="dialogo() ? 'open' : 'closed'" (closed)="dialogo.set(null)">
-    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="max-h-[90vh] overflow-y-auto sm:max-w-md">
       @switch (dialogo()) {
         @case ('aprobar') {
           <hlm-dialog-header>
             <h3 hlmDialogTitle>Aprobar vacaciones</h3>
-            <p hlmDialogDescription>Sube el formato firmado o déjalo vacío para pegar tu firma registrada en el formato del colaborador.</p>
+            <p hlmDialogDescription>Al aprobar, el formato queda firmado y el colaborador recibe el aviso.</p>
           </hlm-dialog-header>
-          <input type="file" accept=".xlsx" class="block w-full text-sm" (change)="firmado = $any($event.target).files?.[0] ?? null" />
-          @if (errores()['firma']) { <p class="text-sm text-destructive">{{ errores()['firma'] }}</p> }
-          @if (errores()['firmado']) { <p class="text-sm text-destructive">{{ errores()['firmado'] }}</p> }
+
+          <!-- Lo que se aprueba -->
+          <div class="rounded-xl border bg-muted/30 p-4">
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ iniciales(d.vacacion.colaborador) }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold">{{ d.vacacion.colaborador }}</p>
+                <p class="truncate text-xs text-muted-foreground">{{ d.cargo ?? 'Sin cargo' }}</p>
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="text-xl leading-none font-bold tabular-nums">{{ d.vacacion.dias }}</p>
+                <p class="text-[11px] text-muted-foreground">{{ d.vacacion.dias === 1 ? 'día' : 'días' }}</p>
+              </div>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
+              <ng-icon name="lucideCalendarRange" class="shrink-0 text-muted-foreground" />
+              <span class="tabular-nums">{{ d.vacacion.fechaInicio | date: "EEE d 'de' MMM" }}</span>
+              <ng-icon name="lucideArrowRight" size="14" class="text-muted-foreground" />
+              <span class="tabular-nums">{{ d.vacacion.fechaFin | date: "EEE d 'de' MMM yyyy" }}</span>
+            </div>
+            @if (d.vacacion.tieneFormato) {
+              <button type="button" class="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" (click)="verFormato(true)">
+                <ng-icon name="lucideEye" size="14" />Revisar el formato antes de aprobar
+              </button>
+            }
+          </div>
+
+          @if (cruces().length) {
+            <div class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <ng-icon name="lucideUsers" class="mt-0.5 shrink-0" />
+              <p>
+                <strong>Ojo:</strong> esos días también sale{{ cruces().length > 1 ? 'n' : '' }}
+                @for (c of cruces(); track c.nombre + c.rango; let ultimo = $last) {
+                  <strong>{{ c.nombre }}</strong> ({{ c.rango }}{{ c.porAprobar ? ', por aprobar' : '' }}){{ ultimo ? '.' : ', ' }}
+                }
+              </p>
+            </div>
+          }
+
+          <!-- Cómo se firma -->
+          <fieldset class="space-y-2">
+            <legend class="mb-2 text-sm font-medium">¿Cómo firmas?</legend>
+            @if (tengoFirma()) {
+              <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="modo-firma" class="mt-1 accent-primary" [checked]="modoFirma() === 'registrada'" (change)="elegirModo('registrada')" />
+                <span class="flex-1">
+                  <span class="flex items-center gap-1.5 text-sm font-medium"><ng-icon name="lucideSignature" size="16" />Con mi firma registrada</span>
+                  <span class="mt-0.5 block text-xs text-pretty text-muted-foreground">Nexus la pega en «Gerente del Área o Jefe de Área». No tienes que descargar nada.</span>
+                </span>
+              </label>
+            }
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+              <input type="radio" name="modo-firma" class="mt-1 accent-primary" [checked]="modoFirma() === 'dibujar'" (change)="elegirModo('dibujar')" />
+              <span class="flex-1">
+                <span class="flex items-center gap-1.5 text-sm font-medium"><ng-icon name="lucidePenLine" size="16" />Dibujar mi firma</span>
+                <span class="mt-0.5 block text-xs text-pretty text-muted-foreground">
+                  {{ tengoFirma() ? 'Con el mouse o el dedo, solo para esta aprobación.' : 'Aún no tienes una firma registrada: trázala aquí con el mouse o el dedo.' }}
+                </span>
+              </span>
+            </label>
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+              <input type="radio" name="modo-firma" class="mt-1 accent-primary" [checked]="modoFirma() === 'archivo'" (change)="elegirModo('archivo')" />
+              <span class="flex-1">
+                <span class="flex items-center gap-1.5 text-sm font-medium"><ng-icon name="lucideUpload" size="16" />Subir el formato ya firmado</span>
+                <span class="mt-0.5 block text-xs text-pretty text-muted-foreground">Si lo firmaste por tu cuenta. Excel .xlsx de hasta 10 MB.</span>
+              </span>
+            </label>
+          </fieldset>
+
+          @if (modoFirma() === 'dibujar') {
+            <div class="space-y-1.5">
+              <nx-firma-canvas (cambio)="firmaDibujada.set($event); errores.set({})" [deshabilitado]="ocupado()" />
+              <p class="text-xs text-muted-foreground">Así quedará en el formato, junto a la del colaborador.</p>
+            </div>
+          }
+          @if (modoFirma() === 'archivo') {
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-xl border border-dashed p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+              (click)="selectorFirmado.click()"
+            >
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><ng-icon name="lucideFileSpreadsheet" size="18" /></span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{{ archivoFirmado()?.name ?? 'Elegir el Excel firmado' }}</span>
+                <span class="block text-xs text-muted-foreground">{{ archivoFirmado() ? 'Pulsa para cambiarlo' : 'Haz clic para buscarlo en tu equipo' }}</span>
+              </span>
+            </button>
+            <input #selectorFirmado type="file" accept=".xlsx" class="hidden" (change)="elegirFirmado($any($event.target))" />
+          }
+
+          @if (errores()['firma'] || errores()['firmado']) {
+            <p class="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <ng-icon name="lucideBan" class="mt-0.5 shrink-0" />
+              <span>
+                {{ errores()['firma'] ?? errores()['firmado'] }}
+              </span>
+            </p>
+          }
           <hlm-dialog-footer>
             <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
-            <button hlmBtn [disabled]="ocupado()" (click)="aprobar()">{{ ocupado() ? 'Aprobando...' : 'Aprobar' }}</button>
+            <button hlmBtn [disabled]="ocupado() || faltaFirma()" (click)="aprobar()">
+              <ng-icon name="lucideBadgeCheck" />{{ ocupado() ? 'Aprobando...' : 'Firmar y aprobar' }}
+            </button>
           </hlm-dialog-footer>
         }
         @case ('fechas') {
-          <hlm-dialog-header><h3 hlmDialogTitle>Cambiar fechas</h3></hlm-dialog-header>
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle>{{ corregible() ? 'Corregir solicitud' : 'Cambiar fechas' }}</h3>
+            @if (corregible()) {
+              <p hlmDialogDescription>Tu formato se generará de nuevo con estos datos y quedará por aprobar.</p>
+            }
+          </hlm-dialog-header>
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
               <label hlmLabel for="vacacion-inicio">Desde</label>
@@ -199,15 +305,25 @@
             <textarea hlmTextarea id="vacacion-observaciones" rows="2" maxlength="500" class="w-full" [(ngModel)]="observaciones"></textarea>
             @if (errores()['observaciones']) { <p class="text-sm text-destructive">{{ errores()['observaciones'] }}</p> }
           </div>
+          @if (corregible() && !tengoFirma()) {
+            <div class="space-y-1.5">
+              <span hlmLabel>Tu firma</span>
+              <p class="text-xs text-pretty text-muted-foreground">
+                Trázala con el mouse o el dedo: va en «Firma de Conformidad del Empleado». Si ya la dibujaste antes y no la cambias, se conserva.
+              </p>
+              <nx-firma-canvas (cambio)="firmaDibujada.set($event); errores.set({})" [deshabilitado]="ocupado()" />
+              @if (errores()['firma']) { <p class="text-sm text-destructive">{{ errores()['firma'] }}</p> }
+            </div>
+          }
           <hlm-dialog-footer>
             <button hlmBtn variant="outline" (click)="dialogo.set(null)">Cancelar</button>
-            <button hlmBtn [disabled]="ocupado()" (click)="cambiarFechas()">Guardar</button>
+            <button hlmBtn [disabled]="ocupado()" (click)="cambiarFechas()">{{ corregible() ? 'Guardar y reenviar' : 'Guardar' }}</button>
           </hlm-dialog-footer>
         }
         @default {
           <hlm-dialog-header>
             <h3 hlmDialogTitle>{{ dialogo() === 'observar' ? 'Observar formato' : 'Anular vacaciones' }}</h3>
-            <p hlmDialogDescription>{{ dialogo() === 'observar' ? 'El colaborador verá la observación y volverá a subir su formato.' : 'El colaborador recibirá el aviso.' }}</p>
+            <p hlmDialogDescription>{{ dialogo() === 'observar' ? 'El colaborador verá la observación y corregirá su solicitud.' : 'El colaborador recibirá el aviso.' }}</p>
           </hlm-dialog-header>
           <div class="space-y-1.5">
             <label hlmLabel for="vacacion-motivo">Motivo</label>
@@ -222,6 +338,53 @@
           </hlm-dialog-footer>
         }
       }
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <!-- Vista previa del formato -->
+  <hlm-dialog [state]="vista() ? 'open' : 'closed'" (closed)="vista.set(null)">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="flex h-[92vh] w-[96vw] max-w-6xl flex-col gap-3 p-4 sm:max-w-6xl sm:p-5">
+      <hlm-dialog-header class="pr-8">
+        <h3 hlmDialogTitle class="flex items-center gap-2">
+          <ng-icon name="lucideFileSpreadsheet" class="text-emerald-600" />Formato de vacaciones {{ d.vacacion.codigo }}
+        </h3>
+        <p hlmDialogDescription>
+          {{ d.vacacion.colaborador }} · {{ d.vacacion.fechaInicio | date: 'dd/MM/yyyy' }} al {{ d.vacacion.fechaFin | date: 'dd/MM/yyyy' }}
+        </p>
+      </hlm-dialog-header>
+      @if (d.vacacion.firmado) {
+        <div class="inline-flex w-fit rounded-lg border bg-muted/40 p-0.5" role="group" aria-label="Versión del formato">
+          <button
+            type="button"
+            class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+            [class]="!vista()?.original ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+            (click)="verFormato(false)"
+          >
+            Firmado
+          </button>
+          <button
+            type="button"
+            class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+            [class]="vista()?.original ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+            (click)="verFormato(true)"
+          >
+            Original
+          </button>
+        </div>
+      }
+      <div class="min-h-0 flex-1 overflow-hidden rounded-lg border bg-zinc-100 dark:bg-zinc-900">
+        @if (vista(); as v) {
+          <iframe class="size-full bg-white" sandbox="" title="Vista previa del formato" [srcdoc]="v.html"></iframe>
+        }
+      </div>
+      <hlm-dialog-footer class="gap-2">
+        <a hlmBtn variant="outline" [href]="url(vista()?.original ?? false)"><ng-icon name="lucideDownload" />Descargar</a>
+        @if (puedeEditar() && estado() === 'por_revisar') {
+          <button hlmBtn (click)="aprobarDesdeVista()"><ng-icon name="lucideSignature" />Aprobar</button>
+        } @else {
+          <button hlmBtn variant="secondary" (click)="vista.set(null)">Cerrar</button>
+        }
+      </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>
 } @else {

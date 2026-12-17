@@ -35,6 +35,9 @@ public class FirmaFormato {
             "jefe|v\\s*[°º.]?\\s*b\\s*[°º.]?|visto\\s+bueno|aprobado\\s+por|autorizado\\s+por|aprobaci[oó]n|empleador",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /** La celda que nombra a quien firma por el área */
+    private static final Pattern JEFE = Pattern.compile("\\b(jefe|gerente)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     /** Alto de la firma en el Excel, en píxeles */
     private static final double ALTO_FIRMA = 60;
 
@@ -43,18 +46,30 @@ public class FirmaFormato {
 
     /** El libro firmado (en el mismo formato que el original: xlsx o xls). */
     public byte[] firmar(Path formato, long firmanteId, String nombreFirmante) {
-        String rutaFirma = Filas.primeraONula(bd.queryForList("""
-                SELECT ruta_imagen FROM firmas_usuarios WHERE user_id = ? AND activo AND deleted_at IS NULL ORDER BY id DESC LIMIT 1
-                """, String.class, firmanteId));
-        Path imagen = rutaFirma == null ? null : publicos.buscar(rutaFirma);
-        if (imagen == null) {
-            throw new ErrorDeValidacion("firma", "No tienes una firma registrada en \"Firmas de usuarios\". Regístrala o sube el formato firmado.");
+        return firmar(formato, firmanteId, nombreFirmante, null);
+    }
+
+    /** Con la firma que dibujó al aprobar (PNG o JPEG) o, si no dibujó, con la registrada en Firmas de usuarios. */
+    public byte[] firmar(Path formato, long firmanteId, String nombreFirmante, byte[] dibujada) {
+        byte[] bytes = dibujada;
+        if (bytes == null) {
+            String rutaFirma = Filas.primeraONula(bd.queryForList("""
+                    SELECT ruta_imagen FROM firmas_usuarios WHERE user_id = ? AND activo AND deleted_at IS NULL ORDER BY id DESC LIMIT 1
+                    """, String.class, firmanteId));
+            Path imagen = rutaFirma == null ? null : publicos.buscar(rutaFirma);
+            if (imagen == null) {
+                throw new ErrorDeValidacion("firma", "No tienes una firma registrada. Dibújala aquí o sube el formato firmado.");
+            }
+            try {
+                bytes = Files.readAllBytes(imagen);
+            } catch (IOException e) {
+                throw new UncheckedIOException("No se pudo leer la firma", e);
+            }
         }
 
         try (Workbook libro = WorkbookFactory.create(Files.newInputStream(formato)); var salida = new ByteArrayOutputStream()) {
             Sheet hoja = libro.getSheetAt(libro.getActiveSheetIndex());
             int[] celda = celdaDeFirma(hoja, nombreFirmante);
-            byte[] bytes = Files.readAllBytes(imagen);
             boolean png = bytes.length > 3 && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P';
             int indice = libro.addPicture(bytes, png ? Workbook.PICTURE_TYPE_PNG : Workbook.PICTURE_TYPE_JPEG);
             var ancla = libro.getCreationHelper().createClientAnchor();
@@ -73,6 +88,18 @@ public class FirmaFormato {
 
     /** {fila, columna} (desde 0) donde va la firma. */
     static int[] celdaDeFirma(Sheet hoja, String nombreFirmante) {
+        // El formato de RR.HH. que genera Nexus: la firma del gerente o jefe tiene su lugar
+        if (FormatoVacaciones.esFormato(hoja)) {
+            return FormatoVacaciones.CELDA_GERENTE.clone();
+        }
+        // Primero la celda que nombra al jefe o gerente; si no hay, la de V°B°, aprobado por…
+        for (Row fila : hoja) {
+            for (Cell celda : fila) {
+                if (celda.getCellType() == CellType.STRING && JEFE.matcher(celda.getStringCellValue()).find()) {
+                    return new int[] {Math.max(0, celda.getRowIndex() - 3), celda.getColumnIndex()};
+                }
+            }
+        }
         for (Row fila : hoja) {
             for (Cell celda : fila) {
                 if (celda.getCellType() == CellType.STRING && CELDA_JEFE.matcher(celda.getStringCellValue()).find()) {

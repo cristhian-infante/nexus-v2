@@ -266,6 +266,15 @@ const migradas: Routes = [
     title: 'Mis vacaciones · Nexus',
   },
   {
+    // Las propias del colaborador, dentro de "Lo mío": no lo lleva al listado de gestión (que pide ver)
+    path: 'operaciones/vacaciones/mias/:id',
+    loadComponent: () =>
+      import('./operaciones/vacaciones/vacacion-detalle').then((m) => m.VacacionDetalle),
+    canActivate: [conPermiso],
+    data: { permiso: 'operaciones.vacaciones.colaborador', mias: true },
+    title: 'Solicitud · Nexus',
+  },
+  {
     path: 'operaciones/vacaciones/:id',
     loadComponent: () =>
       import('./operaciones/vacaciones/vacacion-detalle').then((m) => m.VacacionDetalle),
@@ -375,7 +384,11 @@ const migradas: Routes = [
     path: 'inventario/actas/todas',
     loadComponent: () => import('./actas/todas-actas').then((m) => m.TodasActas),
     canActivate: [conPermiso],
-    data: { conservar: true, volverDesde: '/inventario/actas/', permiso: 'inventario.actas.ver-todas' },
+    data: {
+      conservar: true,
+      volverDesde: '/inventario/actas/',
+      permiso: 'inventario.actas.ver-todas',
+    },
     title: 'Todas las actas · Nexus',
   },
   {

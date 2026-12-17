@@ -2,6 +2,7 @@ package pe.osf.nexus.operaciones.vacaciones;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +50,7 @@ public class Vacaciones {
     private static final Map<String, String[]> TIPOS = Map.of(
             "cargar_formato", new String[] {"Sube tu formato de vacaciones", "file-up"},
             "formato_subido", new String[] {"Formato de vacaciones por revisar", "file-check"},
+            "solicitada", new String[] {"Solicitud de vacaciones por aprobar", "file-check"},
             "observada", new String[] {"Revisa tu formato de vacaciones", "file-warning"},
             "aprobada", new String[] {"Tus vacaciones fueron aprobadas", "circle-check"},
             "anulada", new String[] {"Tus vacaciones fueron anuladas", "circle-x"},
@@ -57,12 +59,14 @@ public class Vacaciones {
     private final JdbcTemplate bd;
     private final ArchivosPrivados archivos;
     private final FirmaFormato firma;
+    private final FormatoVacaciones formato;
     private final Notificaciones notificaciones;
 
     @Value("${nexus.frontend-url}")
     private String frontendUrl;
 
-    public record Datos(Long userId, LocalDate fechaInicio, LocalDate fechaFin, String observaciones) {
+    /** firma: la que dibuja el colaborador al solicitar (data:image/png;base64,...), si no tiene una registrada */
+    public record Datos(Long userId, LocalDate fechaInicio, LocalDate fechaFin, String observaciones, String firma) {
     }
 
     /** Lo necesario de una vacación para validar y avisar. */
@@ -108,6 +112,116 @@ public class Vacaciones {
         return id;
     }
 
+    /**
+     * El colaborador de TI solicita sus propias vacaciones: Nexus llena su formato OSF-RH-FT-34 (con su
+     * firma, si la registró) y queda por revisar para quien aprueba (la gerencia de TI).
+     */
+    @Transactional
+    public long solicitar(Datos datos) {
+        long usuario = UsuarioActual.id();
+        var errores = new LinkedHashMap<String, String>();
+        validarFechas(datos, errores);
+        boolean dibujo = datos.firma() != null && !datos.firma().isBlank();
+        if (!dibujo && !formato.tieneFirmaRegistrada(usuario)) {
+            errores.put("firma", "Dibuja tu firma: va en «Firma de Conformidad del Empleado».");
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        byte[] firmaDibujada = dibujo ? pe.osf.nexus.actas.Actas.decodificarFirma(datos.firma()) : null;
+        sinCruce(usuario, datos.fechaInicio(), datos.fechaFin(), null);
+
+        long id = bd.queryForObject("""
+                INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado, observaciones, creado_por, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'por_revisar', ?, ?, date_trunc('second', now()), date_trunc('second', now())) RETURNING id
+                """, Long.class, codigo(datos.fechaInicio()), usuario, datos.fechaInicio(), datos.fechaFin(),
+                dias(datos.fechaInicio(), datos.fechaFin()), texto(datos.observaciones()), usuario);
+        if (firmaDibujada != null) {
+            // Se guarda con la solicitud: si la corrige, el formato nuevo la vuelve a llevar
+            archivos.guardar(firmaDelColaborador(id), firmaDibujada);
+        }
+        generarFormato(id);
+        avisar(buscar(id), "solicitada", nombre(usuario), aprobadores(usuario));
+
+        return id;
+    }
+
+    /**
+     * El colaborador corrige su solicitud (fechas u observaciones) mientras no se apruebe: se vuelve a
+     * generar el formato y queda otra vez por revisar.
+     */
+    @Transactional
+    public void corregir(long id, Datos datos) {
+        var v = buscar(id);
+        exigir(ACEPTAN_FORMATO.contains(v.estado()), "Ya se revisaron: pide a quien aprueba que las cambie.");
+        var errores = new LinkedHashMap<String, String>();
+        validarFechas(datos, errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        // La firma: la que dibuje ahora reemplaza a la anterior; sin registrada ni dibujada, se la pide
+        boolean dibujo = datos.firma() != null && !datos.firma().isBlank();
+        if (!dibujo && !formato.tieneFirmaRegistrada(v.userId()) && archivos.buscar(firmaDelColaborador(id)) == null) {
+            throw new ErrorDeValidacion("firma", "Dibuja tu firma: va en «Firma de Conformidad del Empleado».");
+        }
+        sinCruce(v.userId(), datos.fechaInicio(), datos.fechaFin(), id);
+        if (dibujo) {
+            archivos.guardar(firmaDelColaborador(id), pe.osf.nexus.actas.Actas.decodificarFirma(datos.firma()));
+        }
+        bd.update("""
+                UPDATE vacaciones SET codigo = ?, fecha_inicio = ?, fecha_fin = ?, dias = ?, observaciones = ?, estado = 'por_revisar', motivo = NULL,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, codigo(datos.fechaInicio()), datos.fechaInicio(), datos.fechaFin(), dias(datos.fechaInicio(), datos.fechaFin()),
+                texto(datos.observaciones()), UsuarioActual.id(), id);
+        generarFormato(id);
+        avisar(buscar(id), "solicitada", nombre(v.userId()), aprobadores(v.userId()));
+    }
+
+    /** El colaborador retira su solicitud mientras no se apruebe (queda anulada). */
+    @Transactional
+    public void retirar(long id) {
+        var v = buscar(id);
+        exigir(ACEPTAN_FORMATO.contains(v.estado()), "Ya se aprobaron: pide a quien aprueba que las anule.");
+        bd.update("""
+                UPDATE vacaciones SET estado = 'anulado', motivo = 'Retirada por el colaborador.', actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, UsuarioActual.id(), id);
+    }
+
+    /** Llena el formato con los datos actuales de la solicitud y lo guarda como el del colaborador. */
+    private void generarFormato(long id) {
+        var v = buscar(id);
+        String ruta = "vacaciones/%d/formato_%s.xlsx".formatted(id, LocalDateTime.now().format(MARCA));
+        Path dibujada = archivos.buscar(firmaDelColaborador(id));
+        byte[] firma;
+        try {
+            firma = dibujada == null ? null : Files.readAllBytes(dibujada);
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer la firma del colaborador", e);
+        }
+        archivos.guardar(ruta, formato.generar(v.userId(), v.inicio(), v.fin(), LocalDate.now(), firma));
+        bd.update("""
+                UPDATE vacaciones SET formato_ruta = ?, formato_nombre = ?, formato_subido_at = date_trunc('second', now()) WHERE id = ?
+                """, ruta, FormatoVacaciones.CODIGO + " Vacaciones " + v.codigo() + ".xlsx", id);
+    }
+
+    /** Si el usuario actual tiene firma registrada (si no, la dibuja al solicitar) */
+    public boolean tengoFirma() {
+        return formato.tieneFirmaRegistrada(UsuarioActual.id());
+    }
+
+    /** La firma que dibujó el colaborador al solicitar (si no tenía una registrada) */
+    private static String firmaDelColaborador(long id) {
+        return "vacaciones/%d/firma_colaborador.png".formatted(id);
+    }
+
+    /** Quienes revisan y aprueban vacaciones (menos el propio colaborador) */
+    private List<Long> aprobadores(long colaborador) {
+        return notificaciones.conPermiso("operaciones.vacaciones.editar").stream().filter(u -> u != colaborador).toList();
+    }
+
     /** Cambia fechas u observaciones mientras no empiecen; si cambian las fechas, se avisa al colaborador. */
     @Transactional
     public void actualizar(long id, Datos datos) {
@@ -148,12 +262,21 @@ public class Vacaciones {
                        motivo = NULL, actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                 """, ruta, nombreOriginal(archivo), usuario, id);
-        avisar(buscar(id), "formato_subido", nombre(usuario), v.creadoPor());
+        // Si la pidió el propio colaborador, el aviso va a quienes aprueban; si la registró otro, a quien la registró
+        avisar(buscar(id), "formato_subido", nombre(usuario),
+                v.creadoPor() == null || v.creadoPor() == v.userId() ? aprobadores(v.userId()) : List.of(v.creadoPor()));
     }
 
     /** Aprueba: con el Excel firmado que sube quien revisa o, si no sube uno, pegando su firma registrada. */
     @Transactional
     public void aprobar(long id, MultipartFile firmado) {
+        aprobar(id, firmado, null);
+    }
+
+    /** firmaDibujada: la que trazó en el momento (data:image/png;base64,...), para quien no tiene una registrada */
+    @Transactional
+    public void aprobar(long id, MultipartFile firmado, String firmaDibujada) {
+        byte[] dibujada = firmaDibujada == null || firmaDibujada.isBlank() ? null : pe.osf.nexus.actas.Actas.decodificarFirma(firmaDibujada);
         var v = buscar(id);
         exigir("por_revisar".equals(v.estado()), "Solo se aprueba un formato por revisar.");
         Long usuario = UsuarioActual.id();
@@ -173,7 +296,7 @@ public class Vacaciones {
             ruta = "vacaciones/%d/firmado_%s.%s".formatted(id, LocalDateTime.now().format(MARCA), extension);
             byte[] firmadoAutomatico;
             try {
-                firmadoAutomatico = firma.firmar(original, usuario, nombre(usuario));
+                firmadoAutomatico = firma.firmar(original, usuario, nombre(usuario), dibujada);
             } catch (ErrorDeValidacion e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -353,9 +476,19 @@ public class Vacaciones {
         avisar(v, tipo, actor, destinatario, null);
     }
 
-    /** @param periodoAnterior las fechas de antes (solo en "fechas_cambiadas") */
     private void avisar(Vacacion v, String tipo, String actor, Long destinatario, String periodoAnterior) {
-        if (destinatario == null) {
+        if (destinatario != null) {
+            avisar(v, tipo, actor, List.of(destinatario), periodoAnterior);
+        }
+    }
+
+    private void avisar(Vacacion v, String tipo, String actor, List<Long> destinatarios) {
+        avisar(v, tipo, actor, destinatarios, null);
+    }
+
+    /** @param periodoAnterior las fechas de antes (solo en "fechas_cambiadas") */
+    private void avisar(Vacacion v, String tipo, String actor, List<Long> destinatarios, String periodoAnterior) {
+        if (destinatarios.isEmpty()) {
             return;
         }
         String quien = actor == null ? "TI" : actor;
@@ -363,14 +496,17 @@ public class Vacaciones {
         String mensaje = switch (tipo) {
             case "cargar_formato" -> quien + " registró tus vacaciones del " + periodo + " (" + v.dias() + " días). Sube tu formato de vacaciones en Excel para continuar.";
             case "formato_subido" -> v.colaborador() + " subió su formato de vacaciones del " + periodo + ". Revísalo y fírmalo.";
-            case "observada" -> quien + " devolvió tu formato de vacaciones del " + periodo + " con una observación. Corrígelo y vuelve a subirlo.";
+            case "solicitada" -> v.colaborador() + " solicita vacaciones del " + periodo + " (" + v.dias() + " días). Su formato ya está listo: revísalo y apruébalo.";
+            case "observada" -> quien + " devolvió tu solicitud de vacaciones del " + periodo + " con una observación. Corrígela y vuelve a enviarla.";
             case "aprobada" -> quien + " firmó tu formato. Tus vacaciones del " + periodo + " quedaron aprobadas.";
             case "anulada" -> quien + " anuló tus vacaciones del " + periodo + ".";
             case "fechas_cambiadas" -> quien + " cambió las fechas de tus vacaciones: antes del " + periodoAnterior + ", ahora del " + periodo
                     + " (" + v.dias() + " días).";
             default -> "Hay novedades en tus vacaciones del " + periodo + ".";
         };
-        String url = Notificaciones.enlace(frontendUrl, "/operaciones/vacaciones/" + v.id());
+        // Quien aprueba la abre en el listado de gestión; el colaborador, en sus vacaciones (Lo mío)
+        boolean paraQuienAprueba = "solicitada".equals(tipo) || "formato_subido".equals(tipo);
+        String url = Notificaciones.enlace(frontendUrl, (paraQuienAprueba ? "/operaciones/vacaciones/" : "/operaciones/vacaciones/mias/") + v.id());
         var datos = new LinkedHashMap<String, Object>();
         datos.put("tipo", tipo);
         datos.put("titulo", TIPOS.get(tipo)[0]);
@@ -378,13 +514,14 @@ public class Vacaciones {
         datos.put("icono", TIPOS.get(tipo)[1]);
         datos.put("codigo", "Vacaciones " + v.codigo());
         datos.put("url", url);
-        String boton = "cargar_formato".equals(tipo) || "observada".equals(tipo) ? "Subir mi formato" : "Ver vacaciones";
+        String boton = "cargar_formato".equals(tipo) ? "Subir mi formato"
+                : "observada".equals(tipo) ? "Corregir mi solicitud" : "solicitada".equals(tipo) ? "Revisar y aprobar" : "Ver vacaciones";
         var correo = new Correo("[Vacaciones " + v.codigo() + "] " + TIPOS.get(tipo)[0], mensaje, null,
                 "observada".equals(tipo) ? v.motivo() : null, boton, url, null);
 
         // Subir o revisar el formato es una tarea pendiente: llega aunque la persona se registre sus propias vacaciones (como v1)
-        boolean tarea = "cargar_formato".equals(tipo) || "formato_subido".equals(tipo);
-        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), List.of(destinatario), tarea ? null : UsuarioActual.id());
+        boolean tarea = "cargar_formato".equals(tipo) || "formato_subido".equals(tipo) || "solicitada".equals(tipo);
+        notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, tarea ? null : UsuarioActual.id());
     }
 
     private static String periodo(LocalDate inicio, LocalDate fin) {

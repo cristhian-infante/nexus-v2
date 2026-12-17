@@ -381,8 +381,23 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'dashboard.ver-inventario-global',
         enlace: '/',
       },
+      {
+        texto:
+          'Calendario de vacaciones del equipo de TI: una fila por persona y una barra por vacaciones, mes a mes, para ver los cruces de un vistazo. Al solicitar y al aprobar, Nexus avisa si alguien más sale esos días. En el dashboard, quién está fuera hoy y quién sale pronto.',
+        icono: 'lucideCalendarClock',
+        permiso: 'operaciones.vacaciones.colaborador',
+        enlace: '/operaciones/vacaciones/mias',
+        desde: '3.0.11',
+      },
     ],
     mejorado: [
+      {
+        texto:
+          'Vacaciones: cada colaborador de TI las solicita desde Mis vacaciones y Nexus llena solo su formato OSF-RH-FT-34 (datos, fechas, días y su firma). La gerencia recibe el aviso, ve el formato en Nexus sin descargarlo y al aprobar firma en «Gerente del Área o Jefe de Área» (con su firma registrada o dibujándola ahí mismo).',
+        icono: 'lucideFileSpreadsheet',
+        permiso: 'operaciones.vacaciones.colaborador',
+        desde: '3.0.11',
+      },
       {
         texto:
           'Registrar soporte en la ficha del equipo ahora permite adjuntar hasta 5 fotos (cómo estaba el equipo, la pantalla del error). Se ven en su historial de soporte y también entre las evidencias del equipo, con el evento "Soporte". Y las atenciones sin ticket ya registradas se pueden editar (lápiz) para corregir o completar los datos y las fotos. El historial muestra 5 a la vez, con buscador y filtro con ticket / sin ticket.',

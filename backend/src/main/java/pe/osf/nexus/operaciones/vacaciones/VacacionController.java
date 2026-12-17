@@ -66,6 +66,7 @@ public class VacacionController {
     private final Vacaciones vacaciones;
     private final NamedParameterJdbcTemplate bd;
     private final Notificaciones notificaciones;
+    private final VistaExcel vistaExcel;
 
     public record Fila(long id, String codigo, String estado, String estadoEtiqueta, long userId, String colaborador, String documento,
                        LocalDate fechaInicio, LocalDate fechaFin, int dias, String observaciones, boolean tieneFormato, boolean firmado,
@@ -73,7 +74,8 @@ public class VacacionController {
     }
 
     public record Detalle(Fila vacacion, String descripcionEstado, String cargo, String empresa, String motivo, String formatoNombre,
-                          LocalDateTime formatoSubidoAt, String firmadoPor, LocalDateTime firmadoAt, boolean esMia) {
+                          LocalDateTime formatoSubidoAt, String firmadoPor, LocalDateTime firmadoAt, boolean esMia,
+                          boolean tengoFirma) {
     }
 
     public record Motivo(String motivo) {
@@ -86,7 +88,7 @@ public class VacacionController {
     private static final String SELECCION = """
             SELECT v.id, v.codigo, v.estado, v.user_id, COALESCE(NULLIF(trim(concat_ws(' ', p.apellidos, p.nombres)), ''), u.name) AS colaborador, p.numero_documento, v.fecha_inicio, v.fecha_fin, v.dias,
                    v.observaciones, v.formato_ruta IS NOT NULL AS tiene_formato, v.formato_firmado_ruta IS NOT NULL AS firmado,
-                   uc.name AS registrado_por
+                   CASE WHEN v.creado_por = v.user_id THEN 'El colaborador' ELSE uc.name END AS registrado_por
               FROM vacaciones v
               JOIN users u ON u.id = v.user_id
               LEFT JOIN personas p ON p.id = u.persona_id
@@ -147,6 +149,39 @@ public class VacacionController {
                 new MapSqlParameterSource("usuario", UsuarioActual.de(autenticacion).id()), (r, n) -> fila(r));
     }
 
+    /** Si tiene firma registrada: si no, el formulario le pide dibujarla */
+    @GetMapping("/mi-firma")
+    @PreAuthorize("hasAuthority('" + Vacaciones.COLABORADOR + "')")
+    public Map<String, Boolean> miFirma() {
+        return Map.of("tengoFirma", vacaciones.tengoFirma());
+    }
+
+    /** El colaborador de TI solicita sus vacaciones: Nexus genera su formato y queda por aprobar. */
+    @PostMapping("/mias")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('" + Vacaciones.COLABORADOR + "')")
+    public Map<String, Long> solicitar(@RequestBody Datos datos) {
+        return Map.of("id", vacaciones.solicitar(datos));
+    }
+
+    /** El colaborador corrige su solicitud mientras no se apruebe (se vuelve a generar el formato). */
+    @PutMapping("/{id}/mia")
+    public Detalle corregir(@PathVariable long id, @RequestBody Datos datos, Authentication autenticacion) {
+        exigirQueSeaMia(id, autenticacion);
+        vacaciones.corregir(id, datos);
+
+        return detalle(id, autenticacion);
+    }
+
+    /** El colaborador retira su solicitud mientras no se apruebe. */
+    @PostMapping("/{id}/retirar")
+    public Detalle retirar(@PathVariable long id, Authentication autenticacion) {
+        exigirQueSeaMia(id, autenticacion);
+        vacaciones.retirar(id);
+
+        return detalle(id, autenticacion);
+    }
+
     /** Personal de TI activo al que se le registran vacaciones. */
     @GetMapping("/colaboradores")
     @PreAuthorize("hasAuthority('operaciones.vacaciones.crear')")
@@ -165,11 +200,12 @@ public class VacacionController {
     @GetMapping("/{id}")
     public Detalle detalle(@PathVariable long id, Authentication autenticacion) {
         boolean esMia = verificarAcceso(id, autenticacion);
-        var p = new MapSqlParameterSource("id", id);
+        var p = new MapSqlParameterSource("id", id).addValue("yo", UsuarioActual.id());
         Fila fila = bd.query(SELECCION + " WHERE v.deleted_at IS NULL AND v.id = :id", p, (r, n) -> fila(r)).getFirst();
 
         return bd.query("""
-                SELECT c.nombre AS cargo, em.razon_social AS empresa, v.motivo, v.formato_nombre, v.formato_subido_at, uf.name AS firmado_por, v.firmado_at
+                SELECT c.nombre AS cargo, em.razon_social AS empresa, v.motivo, v.formato_nombre, v.formato_subido_at, uf.name AS firmado_por, v.firmado_at,
+                       EXISTS (SELECT 1 FROM firmas_usuarios f WHERE f.user_id = :yo AND f.activo AND f.deleted_at IS NULL) AS tengo_firma
                   FROM vacaciones v
                   JOIN users u ON u.id = v.user_id
                   LEFT JOIN personas pe ON pe.id = u.persona_id
@@ -178,7 +214,7 @@ public class VacacionController {
                   LEFT JOIN users uf ON uf.id = v.firmado_por
                  WHERE v.id = :id
                 """, p, (r, n) -> new Detalle(fila, DESCRIPCIONES.get(fila.estado()), r.getString(1), r.getString(2), r.getString(3), r.getString(4),
-                fecha(r.getTimestamp(5)), r.getString(6), fecha(r.getTimestamp(7)), esMia)).getFirst();
+                fecha(r.getTimestamp(5)), r.getString(6), fecha(r.getTimestamp(7)), esMia, r.getBoolean(8))).getFirst();
     }
 
     @PostMapping
@@ -208,6 +244,30 @@ public class VacacionController {
         return detalle(id, autenticacion);
     }
 
+    /**
+     * El formato como página para verlo en Nexus sin descargarlo (el firmado si existe, o el original si se
+     * pide). Sin scripts ni recursos externos: la política de contenido solo deja estilos e imágenes en línea.
+     */
+    @GetMapping("/{id}/vista")
+    public ResponseEntity<String> vistaPrevia(@PathVariable long id, @RequestParam(defaultValue = "false") boolean original,
+                                              Authentication autenticacion) {
+        verificarAcceso(id, autenticacion);
+        var archivo = vacaciones.descarga(id, original).archivo();
+        String html;
+        try {
+            html = vistaExcel.html(archivo);
+        } catch (RuntimeException e) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion("formato", "No se pudo mostrar el formato. Descárgalo para abrirlo en Excel.");
+        }
+
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "html", StandardCharsets.UTF_8))
+                .header("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors *")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(html);
+    }
+
     @GetMapping("/{id}/formato")
     public ResponseEntity<Resource> descargarFormato(@PathVariable long id, @RequestParam(defaultValue = "false") boolean original,
                                                      Authentication autenticacion) {
@@ -223,8 +283,9 @@ public class VacacionController {
 
     @PostMapping(path = "/{id}/aprobar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('operaciones.vacaciones.editar')")
-    public Detalle aprobar(@PathVariable long id, @RequestPart(required = false) MultipartFile firmado, Authentication autenticacion) {
-        vacaciones.aprobar(id, firmado);
+    public Detalle aprobar(@PathVariable long id, @RequestPart(required = false) MultipartFile firmado,
+                           @RequestPart(required = false) String firma, Authentication autenticacion) {
+        vacaciones.aprobar(id, firmado, firma);
 
         return detalle(id, autenticacion);
     }
@@ -266,6 +327,12 @@ public class VacacionController {
     @PreAuthorize("hasAuthority('operaciones.vacaciones.eliminar')")
     public void eliminar(@PathVariable long id) {
         vacaciones.eliminar(id);
+    }
+
+    private void exigirQueSeaMia(long id, Authentication autenticacion) {
+        if (vacaciones.buscar(id).userId() != UsuarioActual.de(autenticacion).id()) {
+            throw new AccessDeniedException("Solo el colaborador cambia su solicitud.");
+        }
     }
 
     /** El dueño o quien tiene ver; devuelve si es del usuario. */

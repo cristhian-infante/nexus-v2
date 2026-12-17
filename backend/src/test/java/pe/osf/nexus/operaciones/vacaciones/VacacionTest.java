@@ -31,6 +31,8 @@ class VacacionTest extends PruebaIntegracion {
     /** PNG mínimo válido de 1×1 (POI necesita leer sus dimensiones) */
     private static final byte[] PNG = java.util.Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    /** La firma trazada en el lienzo, como la manda el navegador */
+    private static final String DIBUJADA = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(PNG);
 
     @Autowired
     Vacaciones vacaciones;
@@ -70,6 +72,124 @@ class VacacionTest extends PruebaIntegracion {
             hoja.createRow(10).createCell(3).setCellValue("V°B° Jefe inmediato");
             libro.write(salida);
             return salida.toByteArray();
+        }
+    }
+
+    @Test
+    void elColaboradorSolicitaSusVacacionesYNexusGeneraSuFormatoParaQueLoApruebenAlli() throws Exception {
+        // Ana tiene su firma registrada: va en "Firma de Conformidad del Empleado"
+        Files.write(Path.of(publicos, "firmas_usuarios", "ana.png"), PNG);
+        bd.update("INSERT INTO firmas_usuarios (user_id, ruta_imagen, nombre_mostrar, activo) VALUES (?, 'firmas_usuarios/ana.png', 'Ana', true)", anaId);
+        String solicitud = "{\"fechaInicio\":\"2099-05-19\",\"fechaFin\":\"2099-05-25\"}";
+
+        mvc.perform(post(API + "/mias").header("Authorization", usuarioCon()).contentType(MediaType.APPLICATION_JSON).content(solicitud))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(API + "/mias").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fechaInicio\":\"2099-05-25\",\"fechaFin\":\"2099-05-19\"}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post(API + "/mias").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON).content(solicitud))
+                .andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        var fila = bd.queryForMap("SELECT user_id, estado, dias, formato_nombre FROM vacaciones WHERE id = ?", id);
+        assertThat(fila.get("user_id")).isEqualTo(anaId);
+        assertThat(fila.get("estado")).isEqualTo("por_revisar");
+        assertThat(fila.get("dias")).isEqualTo(7);
+        assertThat((String) fila.get("formato_nombre")).startsWith("OSF-RH-FT-34");
+        // El aviso va a quien aprueba, no a la propia Ana
+        assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, gestorId)).contains("solicitada");
+
+        // El formato lleva sus datos, las fechas, los días y su firma
+        String ruta = bd.queryForObject("SELECT formato_ruta FROM vacaciones WHERE id = ?", String.class, id);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(Files.readAllBytes(Path.of(privados, ruta))))) {
+            var hoja = libro.getSheetAt(0);
+            assertThat(hoja.getRow(13).getCell(4).getStringCellValue()).isNotBlank();
+            assertThat(hoja.getRow(21).getCell(5).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2099, 5, 19));
+            assertThat(hoja.getRow(21).getCell(8).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2099, 5, 25));
+            assertThat(hoja.getRow(21).getCell(17).getNumericCellValue()).isEqualTo(7);
+            var firmas = hoja.getDrawingPatriarch().getShapes().stream().filter(f -> f instanceof org.apache.poi.xssf.usermodel.XSSFPicture)
+                    .map(f -> ((org.apache.poi.xssf.usermodel.XSSFPicture) f).getClientAnchor()).filter(a -> a.getRow1() == 55).toList();
+            assertThat(firmas).extracting(a -> (int) a.getCol1()).containsExactly(3);
+        }
+
+        // Solo Ana corrige o retira la suya; al corregir se vuelve a generar
+        mvc.perform(put(API + "/" + id + "/mia").header("Authorization", gestor).contentType(MediaType.APPLICATION_JSON).content(solicitud))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(API + "/" + id + "/mia").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fechaInicio\":\"2099-05-19\",\"fechaFin\":\"2099-05-28\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacacion.dias").value(10))
+                .andExpect(jsonPath("$.vacacion.estado").value("por_revisar"));
+
+        // La gerencia aprueba: su firma va en "Gerente del área o Jefe de área" (H56)
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", gestor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacacion.estado").value("pendiente"));
+        String firmado = bd.queryForObject("SELECT formato_firmado_ruta FROM vacaciones WHERE id = ?", String.class, id);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(Files.readAllBytes(Path.of(privados, firmado))))) {
+            var columnas = libro.getSheetAt(0).getDrawingPatriarch().getShapes().stream()
+                    .filter(f -> f instanceof org.apache.poi.xssf.usermodel.XSSFPicture)
+                    .map(f -> ((org.apache.poi.xssf.usermodel.XSSFPicture) f).getClientAnchor()).filter(a -> a.getRow1() == 55)
+                    .map(a -> (int) a.getCol1()).toList();
+            assertThat(columnas).containsExactlyInAnyOrder(3, 7);
+        }
+
+        // Se ve en Nexus sin descargarlo: el firmado (con las dos firmas) o el original; solo quien puede verlas
+        String vista = mvc.perform(get(API + "/" + id + "/vista").header("Authorization", ana))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("default-src 'none'")))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(vista).contains("OSF-RH-FT-34").contains("19/05/2099").doesNotContain("<script");
+        assertThat(vista.split("<img ", -1).length - 1).isGreaterThanOrEqualTo(3);
+        mvc.perform(get(API + "/" + id + "/vista?original=true").header("Authorization", gestor)).andExpect(status().isOk());
+        mvc.perform(get(API + "/" + id + "/vista").header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+
+        // Ya aprobadas, no las retira ella
+        mvc.perform(post(API + "/" + id + "/retirar").header("Authorization", ana)).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void elColaboradorSinFirmaRegistradaLaDibujaAlSolicitarYPuedeRetirarla() throws Exception {
+        // Sin firma registrada: el formulario se la pide y sin ella no se envía
+        mvc.perform(get(API + "/mi-firma").header("Authorization", ana)).andExpect(jsonPath("$.tengoFirma").value(false));
+        mvc.perform(post(API + "/mias").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fechaInicio\":\"2099-06-01\",\"fechaFin\":\"2099-06-05\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value(org.hamcrest.Matchers.startsWith("Dibuja tu firma")));
+        mvc.perform(post(API + "/mias").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fechaInicio\":\"2099-06-01\",\"fechaFin\":\"2099-06-05\",\"firma\":\"%s\"}".formatted(DIBUJADA)))
+                .andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        assertThat(firmaDelEmpleado(id)).isTrue();
+
+        // Al corregirla, el formato nuevo conserva la firma que dibujó
+        mvc.perform(put(API + "/" + id + "/mia").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fechaInicio\":\"2099-06-02\",\"fechaFin\":\"2099-06-05\"}")).andExpect(status().isOk());
+        assertThat(firmaDelEmpleado(id)).isTrue();
+
+        // Una solicitud de antes, sin firma: al corregirla se le pide dibujarla y el formato nuevo la lleva
+        Files.delete(Path.of(privados, "vacaciones", String.valueOf(id), "firma_colaborador.png"));
+        mvc.perform(put(API + "/" + id + "/mia").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fechaInicio\":\"2099-06-02\",\"fechaFin\":\"2099-06-05\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value(org.hamcrest.Matchers.startsWith("Dibuja tu firma")));
+        mvc.perform(put(API + "/" + id + "/mia").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fechaInicio\":\"2099-06-02\",\"fechaFin\":\"2099-06-05\",\"firma\":\"%s\"}".formatted(DIBUJADA)))
+                .andExpect(status().isOk());
+        assertThat(firmaDelEmpleado(id)).isTrue();
+
+        mvc.perform(post(API + "/" + id + "/retirar").header("Authorization", gestor)).andExpect(status().isForbidden());
+        mvc.perform(post(API + "/" + id + "/retirar").header("Authorization", ana))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.vacacion.estado").value("anulado"));
+    }
+
+    /** Si el formato del colaborador lleva una imagen en «Firma de Conformidad del Empleado» */
+    private boolean firmaDelEmpleado(long id) throws Exception {
+        String ruta = bd.queryForObject("SELECT formato_ruta FROM vacaciones WHERE id = ?", String.class, id);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(Files.readAllBytes(Path.of(privados, ruta))))) {
+            return libro.getSheetAt(0).getDrawingPatriarch().getShapes().stream()
+                    .filter(f -> f instanceof org.apache.poi.xssf.usermodel.XSSFPicture)
+                    .anyMatch(f -> ((org.apache.poi.xssf.usermodel.XSSFPicture) f).getClientAnchor().getCol1() == FormatoVacaciones.CELDA_EMPLEADO[1]
+                            && ((org.apache.poi.xssf.usermodel.XSSFPicture) f).getClientAnchor().getRow1() == FormatoVacaciones.CELDA_EMPLEADO[0]);
         }
     }
 
@@ -211,6 +331,74 @@ class VacacionTest extends PruebaIntegracion {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.firmado[0]").value(org.hamcrest.Matchers.startsWith("No se pudo abrir el formato del colaborador")));
         assertThat(bd.queryForObject("SELECT estado FROM vacaciones WHERE id = ?", String.class, id)).isEqualTo("por_revisar");
+    }
+
+    @Test
+    void quienApruebaSinFirmaRegistradaLaDibujaAlAprobar() throws Exception {
+        bd.update("DELETE FROM firmas_usuarios WHERE user_id = ?", gestorId);
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(post(API + "/mias").header("Authorization", ana)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"fechaInicio\":\"2099-03-02\",\"fechaFin\":\"2099-03-06\",\"firma\":\"%s\"}".formatted(DIBUJADA)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+
+        // La ficha le avisa que no tiene una registrada, para ofrecerle dibujarla
+        mvc.perform(get(API + "/" + id).header("Authorization", gestor)).andExpect(jsonPath("$.tengoFirma").value(false));
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", gestor))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value(org.hamcrest.Matchers.containsString("Dibújala aquí")));
+        mvc.perform(multipart(API + "/" + id + "/aprobar").part(new org.springframework.mock.web.MockPart("firma", "data:image/png;base64,bm8=".getBytes()))
+                        .header("Authorization", gestor))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value("La firma no es una imagen válida."));
+
+        String dibujada = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(PNG);
+        mvc.perform(multipart(API + "/" + id + "/aprobar").part(new org.springframework.mock.web.MockPart("firma", dibujada.getBytes()))
+                        .header("Authorization", gestor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacacion.estado").value("pendiente"));
+        String firmado = bd.queryForObject("SELECT formato_firmado_ruta FROM vacaciones WHERE id = ?", String.class, id);
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(Files.readAllBytes(Path.of(privados, firmado))))) {
+            var columnas = libro.getSheetAt(libro.getActiveSheetIndex()).getDrawingPatriarch().getShapes().stream()
+                    .filter(f -> f instanceof org.apache.poi.xssf.usermodel.XSSFPicture)
+                    .map(f -> (int) ((org.apache.poi.xssf.usermodel.XSSFPicture) f).getClientAnchor().getCol1()).toList();
+            assertThat(columnas).contains(7);
+        }
+    }
+
+    @Test
+    void elCalendarioMuestraATodosQuienGestionaYSoloLasAprobadasEntreCompaneros() throws Exception {
+        String companero = usuarioCon(Vacaciones.COLABORADOR);
+        // Ana: unas por aprobar (marzo) y otras aprobadas (abril); otras anuladas que no salen nunca
+        long porAprobar = bd.queryForObject("""
+                INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado) VALUES ('2099-10', ?, '2099-03-02', '2099-03-06', 5, 'por_revisar') RETURNING id
+                """, Long.class, anaId);
+        long aprobada = bd.queryForObject("""
+                INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado) VALUES ('2099-14', ?, '2099-03-30', '2099-04-03', 5, 'pendiente') RETURNING id
+                """, Long.class, anaId);
+        bd.update("INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado) VALUES ('2099-11', ?, '2099-03-09', '2099-03-10', 2, 'anulado')", anaId);
+        String rango = "?desde=2099-03-01&hasta=2099-04-30";
+
+        // Quien gestiona: todo, con enlace a la ficha
+        mvc.perform(get(API + "/calendario" + rango).header("Authorization", gestor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacaciones.length()").value(2))
+                .andExpect(jsonPath("$.vacaciones[0].id").value(porAprobar))
+                .andExpect(jsonPath("$.vacaciones[1].id").value(aprobada))
+                .andExpect(jsonPath("$.personas[?(@.userId == %d)].diasDelAnio".formatted(anaId)).value(5));
+        // Un compañero: solo la aprobada, sin enlace; Ana sale como fila (es del personal de TI)
+        mvc.perform(get(API + "/calendario" + rango).header("Authorization", companero))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vacaciones.length()").value(1))
+                .andExpect(jsonPath("$.vacaciones[0].id").doesNotExist())
+                .andExpect(jsonPath("$.vacaciones[0].estado").value("pendiente"))
+                .andExpect(jsonPath("$.personas[?(@.userId == %d)]".formatted(anaId)).exists());
+        // Ana: las suyas, también la que está por aprobar, con enlace
+        mvc.perform(get(API + "/calendario" + rango).header("Authorization", ana))
+                .andExpect(jsonPath("$.vacaciones.length()").value(2))
+                .andExpect(jsonPath("$.vacaciones[0].id").value(porAprobar))
+                .andExpect(jsonPath("$.personas[0].soyYo").value(true));
+
+        mvc.perform(get(API + "/calendario" + rango).header("Authorization", usuarioCon("soporte.tickets.crear"))).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/calendario?desde=2099-04-01&hasta=2099-03-01").header("Authorization", gestor)).andExpect(status().isUnprocessableContent());
     }
 
     @Test

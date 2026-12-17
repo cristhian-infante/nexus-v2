@@ -257,6 +257,11 @@
     <!-- Mis equipos: una vitrina por equipo -->
     <nx-mis-equipos class="lg:col-span-2" [equipos]="r.misEquipos" />
 
+    <!-- Vacaciones del equipo de TI: quién está fuera hoy y quién sale pronto (si nadie, no ocupa lugar) -->
+    @defer (on idle) {
+      <nx-quien-esta-fuera class="empty:hidden lg:col-span-2" />
+    }
+
     <!-- Mi firma de correo: solo si su empresa ya tiene plantilla -->
     <nx-mi-firma-correo class="empty:hidden lg:col-span-2" />
 
