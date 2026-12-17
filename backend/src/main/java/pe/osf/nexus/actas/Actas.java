@@ -520,6 +520,45 @@ public class Actas {
     }
 
     /**
+     * TI pide volver a firmar un acta firmada en el sistema cuya firma no sirve (salió vacía o es solo un punto): la
+     * firma se da de baja (queda en la base para la auditoría), el acta vuelve a esperar la firma y a la persona le
+     * llega el aviso con el motivo. No aplica a ventas (cerrarlas mueve el equipo) ni a las firmadas en papel.
+     */
+    @Transactional
+    public void pedirFirmaDeNuevo(long actaId, String motivo) {
+        var acta = buscar(actaId);
+        boolean firmadaEnSistema = Boolean.TRUE.equals(bd.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM firmas WHERE acta_id = ? AND deleted_at IS NULL)", Boolean.class, actaId));
+        if (!APROBADO.equals(acta.estado()) || VENTA.equals(acta.tipo()) || !firmadaEnSistema) {
+            throw new ErrorDeValidacion("general", "Solo se pide firmar de nuevo un acta de entrega o devolución firmada en el sistema.");
+        }
+        String texto = motivo == null ? "" : motivo.trim();
+        if (texto.length() < 5) {
+            throw new ErrorDeValidacion("motivo", "Explica por qué debe firmar de nuevo (por ejemplo: la firma salió vacía).");
+        }
+        if (texto.length() > 500) {
+            throw new ErrorDeValidacion("motivo", "El motivo no debe ser mayor que 500 caracteres.");
+        }
+
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE firmas SET deleted_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
+                 WHERE acta_id = ? AND deleted_at IS NULL
+                """, actaId);
+        bd.update("""
+                UPDATE actas SET estado_aprobacion = 'PENDIENTE', aprobado_por = NULL, fecha_aprobacion = NULL, hash_documento = NULL, url_pdf = NULL,
+                       motivo_rechazo = ?, rechazado_por = ?, fecha_rechazo = date_trunc('second', now()),
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, "Se pidió firmar de nuevo: " + texto, usuario, usuario, actaId);
+
+        var aviso = datosDelAviso(actaId);
+        avisar(aviso, "por_firmar", "Vuelve a firmar tu acta", "clipboard-list",
+                "TI te pide volver a firmar el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ". Motivo: " + texto + ".", texto,
+                "Revisar y firmar", aviso.beneficiarios(), usuario);
+    }
+
+    /**
      * Deshace un "cerrar sin firma" hecho por error: el acta vuelve a esperar la firma de la persona y a ella le llega
      * otra vez el aviso. El cierre (quién, cuándo y por qué) y la reapertura quedan en la auditoría.
      */
@@ -939,10 +978,51 @@ public class Actas {
             if (!png && !jpeg) {
                 throw new IllegalArgumentException("no es imagen");
             }
+            exigirTrazo(imagen);
 
             return imagen;
         } catch (IllegalArgumentException e) {
             throw new ErrorDeValidacion("firma", "La firma no es una imagen válida.");
+        }
+    }
+
+    /** Píxeles con tinta que debe tener una firma dibujada (un toque suelto deja una decena) */
+    private static final int MINIMO_PIXELES_TINTA = 120;
+    /** Ancho mínimo del trazo, en píxeles del lienzo (600 de ancho) */
+    private static final int MINIMO_ANCHO_TRAZO = 40;
+
+    /**
+     * Que la imagen sea una firma de verdad y no un punto: un toque en el lienzo (o un trazo que el celular cortó)
+     * habilitaba aprobar y el acta quedaba firmada sin firma visible.
+     */
+    static void exigirTrazo(byte[] imagen) {
+        java.awt.image.BufferedImage dibujo;
+        try {
+            dibujo = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(imagen));
+        } catch (java.io.IOException e) {
+            dibujo = null;
+        }
+        if (dibujo == null) {
+            throw new IllegalArgumentException("no se puede leer");
+        }
+        int tinta = 0;
+        int izquierda = Integer.MAX_VALUE;
+        int derecha = -1;
+        boolean conTransparencia = dibujo.getColorModel().hasAlpha();
+        for (int y = 0; y < dibujo.getHeight(); y++) {
+            for (int x = 0; x < dibujo.getWidth(); x++) {
+                int argb = dibujo.getRGB(x, y);
+                int alfa = conTransparencia ? (argb >>> 24) : 255;
+                int luz = (((argb >> 16) & 0xFF) * 299 + ((argb >> 8) & 0xFF) * 587 + (argb & 0xFF) * 114) / 1000;
+                if (alfa > 128 && luz < 160) {
+                    tinta++;
+                    izquierda = Math.min(izquierda, x);
+                    derecha = Math.max(derecha, x);
+                }
+            }
+        }
+        if (tinta < MINIMO_PIXELES_TINTA || derecha - izquierda < MINIMO_ANCHO_TRAZO) {
+            throw new ErrorDeValidacion("firma", "La firma está incompleta: dibújala completa en el recuadro.");
         }
     }
 

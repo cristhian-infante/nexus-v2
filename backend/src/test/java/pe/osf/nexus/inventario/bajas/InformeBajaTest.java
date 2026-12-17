@@ -20,7 +20,7 @@ class InformeBajaTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/bajas";
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
-    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+    private static final String FIRMA = FIRMA_DIBUJADA;
 
     String ti;
     String gerente;

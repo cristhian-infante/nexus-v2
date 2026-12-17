@@ -91,6 +91,21 @@ import {
   VALIDACIONES_INFORME,
 } from '../inventario/asignaciones/informe-tecnico';
 
+/** Así guarda el servidor el motivo cuando TI pide firmar de nuevo */
+const PIDIO_FIRMA = 'Se pidió firmar de nuevo: ';
+const PAPEL_NO_ACEPTADO = 'No se aceptó el acta en papel: ';
+
+/** Si una pendiente volvió a esperar la firma (y por qué), para la línea de tiempo */
+function motivoDeVuelta(motivo: string | null): { etiqueta: string; motivo: string } | null {
+  if (motivo?.startsWith(PIDIO_FIRMA)) {
+    return { etiqueta: 'Se pidió firmar de nuevo', motivo: motivo.slice(PIDIO_FIRMA.length) };
+  }
+  if (motivo?.startsWith(PAPEL_NO_ACEPTADO)) {
+    return { etiqueta: 'Acta en papel no aceptada', motivo: motivo.slice(PAPEL_NO_ACEPTADO.length) };
+  }
+  return null;
+}
+
 type Dialogo =
   | 'aprobar'
   | 'rechazar'
@@ -98,6 +113,7 @@ type Dialogo =
   | 'anular'
   | 'sin-firma'
   | 'reabrir'
+  | 'pedir-firma'
   | 'papel'
   | 'no-aceptar'
   | 'informe-firmar'
@@ -363,6 +379,7 @@ export class ActaDetalle {
       this.puedeAnularVenta() ||
       this.puedeEditar() ||
       this.puedeReabrir() ||
+      this.puedePedirFirma() ||
       this.puedeCerrarSinFirma(),
   );
   /**
@@ -385,6 +402,17 @@ export class ActaDetalle {
   readonly puedeReabrir = computed(
     () => this.acta()?.estado === 'SIN_FIRMA' && this.sesion.puede('inventario.actas.regenerar'),
   );
+  /** Firmada en el sistema pero la firma salió mal (vacía, un punto): TI pide que la persona firme de nuevo */
+  readonly puedePedirFirma = computed(() => {
+    const acta = this.acta();
+    return (
+      acta?.estado === 'APROBADO' &&
+      acta.tipo !== 'VENTA' &&
+      !acta.firmadaEnPapel &&
+      acta.firmas.length > 0 &&
+      this.sesion.puede('inventario.actas.regenerar')
+    );
+  });
   readonly puedeAnularVenta = computed(() => {
     const acta = this.acta();
     return (
@@ -612,6 +640,17 @@ export class ActaDetalle {
         texto: `${acta.motivoRechazo.replace('No se aceptó el acta en papel: ', 'Motivo: ')}. Vuelve a subirla firmada o fírmala en el sistema.`,
       };
     }
+    if (acta.estado === 'PENDIENTE' && acta.motivoRechazo?.startsWith(PIDIO_FIRMA)) {
+      const motivo = acta.motivoRechazo.slice(PIDIO_FIRMA.length);
+      return {
+        tono: 'aviso',
+        icono: 'lucideRotateCcw',
+        titulo: acta.esBeneficiario
+          ? 'TI te pide volver a firmar esta acta'
+          : `Se pidió a ${this.beneficiario().nombre} firmar de nuevo`,
+        texto: `Motivo: ${motivo}${acta.rechazadoPor ? ' (' + acta.rechazadoPor + ')' : ''}.${acta.esBeneficiario ? ' Revísala y dibuja tu firma completa.' : ''}`,
+      };
+    }
     if (acta.estado === 'RECHAZADO') {
       return {
         tono: 'peligro',
@@ -673,6 +712,17 @@ export class ActaDetalle {
     ];
 
     if (acta.estado === 'PENDIENTE') {
+      // Volvió a esperar la firma: TI pidió firmar de nuevo o no aceptó el acta en papel (con su motivo)
+      const devuelta = motivoDeVuelta(acta.motivoRechazo);
+      if (devuelta) {
+        pasos.push({
+          etiqueta: devuelta.etiqueta,
+          fecha: acta.fechaRechazo,
+          quien: acta.rechazadoPor,
+          motivo: devuelta.motivo,
+          estado: 'rechazado',
+        });
+      }
       pasos.push({
         etiqueta: 'Pendiente de firma',
         fecha: null,
@@ -964,6 +1014,17 @@ export class ActaDetalle {
         }),
       );
       avisos.exito('Acta cerrada sin firma: ya no espera la firma de nadie.');
+    });
+  }
+
+  async pedirFirmaDeNuevo(): Promise<void> {
+    await this.enviar(async () => {
+      this.acta.set(
+        await this.http.post<DetalleActa>(`${API}/${this.acta()!.id}/pedir-firma`, {
+          motivo: this.motivo.trim(),
+        }),
+      );
+      avisos.exito('Listo: el acta vuelve a esperar la firma y a la persona le llegó el aviso.');
     });
   }
 

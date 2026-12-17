@@ -389,6 +389,13 @@ export const VERSIONES: VersionNovedades[] = [
         enlace: '/operaciones/vacaciones/mias',
         desde: '3.0.11',
       },
+      {
+        texto:
+          'Actas: si una firma salió vacía o es solo un punto, TI la devuelve con "Pedir firma de nuevo" (Más acciones) y la persona vuelve a firmar; la firma anterior queda para la auditoría. Además, el lienzo ya no acepta un toque suelto como firma.',
+        icono: 'lucideSignature',
+        permiso: 'inventario.actas.regenerar',
+        desde: '3.0.11',
+      },
     ],
     mejorado: [
       {

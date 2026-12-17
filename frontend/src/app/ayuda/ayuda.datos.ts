@@ -422,7 +422,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Entra a Lo mío › Mis actas; las que esperan tu firma están en Pendientes.',
           'En el menú ⋯ del acta pulsa "Revisar y firmar" y revísala.',
           'Para aceptar, pulsa "Aprobar y firmar": lee los términos del acta hasta el final, marca "He leído y acepto" y pulsa "Aceptar y continuar".',
-          'Dibuja tu firma y pulsa "Aprobar y firmar".',
+          'Dibuja tu firma completa (un toque o un punto no cuenta) y pulsa "Aprobar y firmar".',
           'Si algo no está bien, pulsa Rechazar y escribe el motivo: TI recibe el aviso.',
           'Si es la devolución de un equipo con avería y tiene informe técnico, primero pulsa "Ver informe" y luego "Validar y firmar informe" (o "Rechazar informe" con el motivo); recién después se firma el acta: son dos firmas.',
           'Si dice "Informe técnico en preparación", TI aún no lo hace: te llega un aviso cuando esté listo y recién entonces podrás firmar el acta.',
@@ -438,6 +438,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Si la subes tú, queda Por revisar hasta que TI vea que es el acta y que está firmada. Si la sube TI, queda aprobada.',
           '¿Subiste otro archivo por error? Pulsa Cambiar PDF firmado y elige el correcto. Ya aprobada, solo TI la cambia, con su motivo (en "Más acciones", junto a Editar, Cerrar sin firma y Reabrir).',
           'En una devolución por avería, el acta no se sube firmada hasta que tenga su informe técnico y el usuario lo haya validado (o TI suba el informe firmado en PDF).',
+        ],
+      },
+      {
+        titulo: 'Pedir que firme de nuevo (la firma salió vacía)',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas',
+        pasos: [
+          'Abre el acta firmada en el sistema cuya firma no se ve (o es solo un punto).',
+          'En "Más acciones", pulsa "Pedir firma de nuevo" y escribe el motivo.',
+          'La firma actual se da de baja (queda guardada para la auditoría), el acta vuelve a Pendiente y a la persona le llega el aviso con el motivo.',
+          'Cuando vuelva a firmar, se generan de nuevo la huella y el PDF. No aplica a ventas ni a actas firmadas en papel.',
         ],
       },
       {

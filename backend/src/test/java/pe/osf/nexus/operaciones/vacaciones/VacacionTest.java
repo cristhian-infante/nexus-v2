@@ -32,7 +32,7 @@ class VacacionTest extends PruebaIntegracion {
     private static final byte[] PNG = java.util.Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
     /** La firma trazada en el lienzo, como la manda el navegador */
-    private static final String DIBUJADA = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(PNG);
+    private static final String DIBUJADA = FIRMA_DIBUJADA;
 
     @Autowired
     Vacaciones vacaciones;
@@ -350,7 +350,7 @@ class VacacionTest extends PruebaIntegracion {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.firma[0]").value("La firma no es una imagen válida."));
 
-        String dibujada = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(PNG);
+        String dibujada = FIRMA_DIBUJADA;
         mvc.perform(multipart(API + "/" + id + "/aprobar").part(new org.springframework.mock.web.MockPart("firma", dibujada.getBytes()))
                         .header("Authorization", gestor))
                 .andExpect(status().isOk())

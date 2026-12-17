@@ -23,7 +23,7 @@ class MantenimientoTest extends PruebaIntegracion {
     private static final String API = "/api/inventario/mantenimientos";
     private static final byte[] PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
-    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+    private static final String FIRMA = FIRMA_DIBUJADA;
     private static final LocalDate HOY = LocalDate.now();
 
     String ti;

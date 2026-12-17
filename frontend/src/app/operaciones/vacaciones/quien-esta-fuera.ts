@@ -5,7 +5,14 @@ import { lucideChevronRight, lucidePalmtree } from '@ng-icons/lucide';
 import { iniciales } from '../../compartido/iniciales';
 import { ApiService } from '../../nucleo/api.service';
 import { SesionService } from '../../nucleo/sesion.service';
-import { CalendarioEquipo, PersonaCalendario, AusenciaCalendario, isoLocal, pedirCalendario, rangoCorto } from './calendario-vacaciones';
+import {
+  CalendarioEquipo,
+  PersonaCalendario,
+  AusenciaCalendario,
+  isoLocal,
+  pedirCalendario,
+  rangoCorto,
+} from './calendario-vacaciones';
 
 /** Días que mira hacia adelante */
 const DIAS_ADELANTE = 14;
@@ -26,26 +33,43 @@ interface Salida {
   providers: [provideIcons({ lucideChevronRight, lucidePalmtree })],
   template: `
     @if (hayAlgo()) {
-      <section class="rounded-2xl border bg-card p-5 md:p-6" aria-labelledby="titulo-quien-esta-fuera">
+      <section
+        class="rounded-2xl border bg-card p-5 md:p-6"
+        aria-labelledby="titulo-quien-esta-fuera"
+      >
         <div class="mb-4 flex items-center justify-between gap-2">
           <h2 id="titulo-quien-esta-fuera" class="flex items-center gap-2 text-base font-semibold">
-            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><ng-icon name="lucidePalmtree" size="16" /></span>
+            <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"
+              ><ng-icon name="lucidePalmtree" size="16"
+            /></span>
             Vacaciones del equipo
           </h2>
-          <a [routerLink]="rutaCalendario()" class="flex items-center gap-0.5 text-sm font-medium text-primary hover:underline">
+          <a
+            [routerLink]="rutaCalendario()"
+            class="flex items-center gap-0.5 text-sm font-medium text-primary hover:underline"
+          >
             Ver calendario<ng-icon name="lucideChevronRight" size="14" />
           </a>
         </div>
         <div class="grid gap-5 sm:grid-cols-2">
           <div>
-            <h3 class="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">De vacaciones hoy</h3>
+            <h3 class="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              De vacaciones hoy
+            </h3>
             <ul class="space-y-2">
               @for (s of hoy(); track s.persona.userId) {
                 <li class="flex items-center gap-2.5">
-                  <span class="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{{ iniciales(s.persona.nombre) }}</span>
+                  <span
+                    class="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                    >{{ iniciales(s.persona.nombre) }}</span
+                  >
                   <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">{{ s.persona.nombre }}{{ s.persona.soyYo ? ' (tú)' : '' }}</p>
-                    <p class="text-xs text-muted-foreground">Vuelve el {{ vuelve(s.ausencia.fechaFin) }}</p>
+                    <p class="truncate text-sm font-medium">
+                      {{ s.persona.nombre }}{{ s.persona.soyYo ? ' (tú)' : '' }}
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                      Vuelve el {{ vuelve(s.ausencia.fechaFin) }}
+                    </p>
                   </div>
                 </li>
               } @empty {
@@ -54,16 +78,25 @@ interface Salida {
             </ul>
           </div>
           <div>
-            <h3 class="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Próximas 2 semanas</h3>
+            <h3 class="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Próximas 2 semanas
+            </h3>
             <ul class="space-y-2">
               @for (s of proximas(); track s.persona.userId + s.ausencia.fechaInicio) {
                 <li class="flex items-center gap-2.5">
-                  <span class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">{{ iniciales(s.persona.nombre) }}</span>
+                  <span
+                    class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground"
+                    >{{ iniciales(s.persona.nombre) }}</span
+                  >
                   <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">{{ s.persona.nombre }}{{ s.persona.soyYo ? ' (tú)' : '' }}</p>
+                    <p class="truncate text-sm font-medium">
+                      {{ s.persona.nombre }}{{ s.persona.soyYo ? ' (tú)' : '' }}
+                    </p>
                     <p class="text-xs text-muted-foreground tabular-nums">
                       {{ rangoCorto(s.ausencia.fechaInicio, s.ausencia.fechaFin) }}
-                      @if (s.ausencia.estado === 'por_revisar') { <span class="text-amber-700 dark:text-amber-400">· por aprobar</span> }
+                      @if (s.ausencia.estado === 'por_revisar') {
+                        <span class="text-amber-700 dark:text-amber-400">· por aprobar</span>
+                      }
                     </p>
                   </div>
                 </li>
@@ -92,12 +125,18 @@ export class QuienEstaFuera implements OnInit {
       return [];
     }
     const personas = new Map(datos.personas.map((p) => [p.userId, p]));
-    return datos.vacaciones
-      // Lo observado (devuelto al colaborador) aún no es una salida
-      .filter((a) => a.estado !== 'creado' && personas.has(a.userId))
-      .map((ausencia) => ({ persona: personas.get(ausencia.userId)!, ausencia }));
+    return (
+      datos.vacaciones
+        // Lo observado (devuelto al colaborador) aún no es una salida
+        .filter((a) => a.estado !== 'creado' && personas.has(a.userId))
+        .map((ausencia) => ({ persona: personas.get(ausencia.userId)!, ausencia }))
+    );
   });
-  readonly hoy = computed(() => this.salidas().filter((s) => s.ausencia.fechaInicio <= this.hoyIso && s.ausencia.fechaFin >= this.hoyIso));
+  readonly hoy = computed(() =>
+    this.salidas().filter(
+      (s) => s.ausencia.fechaInicio <= this.hoyIso && s.ausencia.fechaFin >= this.hoyIso,
+    ),
+  );
   readonly proximas = computed(() =>
     this.salidas()
       .filter((s) => s.ausencia.fechaInicio > this.hoyIso)
@@ -106,11 +145,16 @@ export class QuienEstaFuera implements OnInit {
   );
   readonly hayAlgo = computed(() => this.hoy().length > 0 || this.proximas().length > 0);
   readonly rutaCalendario = computed(() =>
-    this.sesion.puede('operaciones.vacaciones.ver') ? '/operaciones/vacaciones' : '/operaciones/vacaciones/mias',
+    this.sesion.puede('operaciones.vacaciones.ver')
+      ? '/operaciones/vacaciones'
+      : '/operaciones/vacaciones/mias',
   );
 
   async ngOnInit(): Promise<void> {
-    if (!this.sesion.puede('operaciones.vacaciones.ver') && !this.sesion.puede('operaciones.vacaciones.colaborador')) {
+    if (
+      !this.sesion.puede('operaciones.vacaciones.ver') &&
+      !this.sesion.puede('operaciones.vacaciones.colaborador')
+    ) {
       return;
     }
     const hasta = new Date();

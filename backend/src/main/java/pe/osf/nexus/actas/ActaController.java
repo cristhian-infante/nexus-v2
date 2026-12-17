@@ -356,6 +356,15 @@ public class ActaController {
         return recordatorios.recordarTodas();
     }
 
+    /** La firma salió mal (vacía, un punto): el acta vuelve a esperar la firma de la persona, con el motivo */
+    @PostMapping("/{id}/pedir-firma")
+    @PreAuthorize("hasAuthority('inventario.actas.regenerar')")
+    public Detalle pedirFirmaDeNuevo(@PathVariable long id, @RequestBody Rechazo datos, Authentication autenticacion) {
+        actas.pedirFirmaDeNuevo(id, datos.motivo());
+
+        return consultas.detalle(id, lector(autenticacion));
+    }
+
     /** Deshace un "cerrar sin firma" hecho por error: vuelve a esperar la firma */
     @PostMapping("/{id}/reabrir")
     @PreAuthorize("hasAuthority('inventario.actas.regenerar')")

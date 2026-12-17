@@ -24,7 +24,7 @@ import pe.osf.nexus.soporte.PruebaIntegracion;
 class PrecioReposicionModeloTest extends PruebaIntegracion {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
-    private static final String FIRMA = "{\"firma\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(PNG) + "\",\"aceptaTerminos\":true}";
+    private static final String FIRMA = "{\"firma\":\"" + FIRMA_DIBUJADA + "\",\"aceptaTerminos\":true}";
 
     @Autowired
     RecordatoriosPrecioModelo recordatorios;

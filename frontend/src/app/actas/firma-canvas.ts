@@ -1,9 +1,13 @@
 import { AfterViewInit, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
+/** Largo mínimo del trazo y ancho mínimo, en píxeles del lienzo (600×200) */
+const MINIMO_RECORRIDO = 80;
+const MINIMO_ANCHO = 50;
+
 /**
  * Lienzo para firmar con mouse, lápiz o dedo (eventos de puntero). Emite la firma como PNG en base64
- * al terminar cada trazo, o null al limpiar.
+ * al terminar cada trazo (solo si ya parece una firma: un toque o un punto emiten null), o null al limpiar.
  */
 @Component({
   selector: 'nx-firma-canvas',
@@ -28,7 +32,12 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
           </div>
         }
       </div>
-      <div class="flex justify-end">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-amber-700 dark:text-amber-400" aria-live="polite">
+          @if (hayTrazo() && !suficiente()) {
+            Sigue: tu firma está muy corta. Dibújala completa.
+          }
+        </p>
         <button hlmBtn type="button" variant="ghost" size="sm" [disabled]="deshabilitado() || !hayTrazo()" (click)="limpiar()">Limpiar</button>
       </div>
     </div>
@@ -40,7 +49,14 @@ export class FirmaCanvas implements AfterViewInit {
 
   private readonly lienzo = viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
   readonly hayTrazo = signal(false);
+  /** Si ya hay trazo suficiente para ser una firma (un toque o un punto no lo es) */
+  readonly suficiente = signal(false);
   private dibujando = false;
+  /** Largo del trazo y su ancho, en píxeles del lienzo */
+  private recorrido = 0;
+  private izquierda = Infinity;
+  private derecha = -Infinity;
+  private ultimo: { x: number; y: number } | null = null;
 
   ngAfterViewInit(): void {
     this.pintarFondo();
@@ -57,9 +73,10 @@ export class FirmaCanvas implements AfterViewInit {
     const { x, y } = this.coordenadas(evento);
     contexto.beginPath();
     contexto.moveTo(x, y);
-    // Un punto suelto también cuenta como trazo
+    // El punto se dibuja, pero no alcanza como firma (ver suficiente)
     contexto.lineTo(x + 0.1, y + 0.1);
     contexto.stroke();
+    this.medir(x, y);
     this.dibujando = true;
     this.hayTrazo.set(true);
   }
@@ -74,6 +91,7 @@ export class FirmaCanvas implements AfterViewInit {
     const { x, y } = this.coordenadas(evento);
     contexto.lineTo(x, y);
     contexto.stroke();
+    this.medir(x, y);
   }
 
   terminar(): void {
@@ -81,12 +99,29 @@ export class FirmaCanvas implements AfterViewInit {
       return;
     }
     this.dibujando = false;
-    this.cambio.emit(this.lienzo().nativeElement.toDataURL('image/png'));
+    this.ultimo = null;
+    // Mismo criterio que el servidor: con un toque o un garabato mínimo no se habilita firmar
+    const suficiente = this.recorrido >= MINIMO_RECORRIDO && this.derecha - this.izquierda >= MINIMO_ANCHO;
+    this.suficiente.set(suficiente);
+    this.cambio.emit(suficiente ? this.lienzo().nativeElement.toDataURL('image/png') : null);
+  }
+
+  private medir(x: number, y: number): void {
+    if (this.ultimo) {
+      this.recorrido += Math.hypot(x - this.ultimo.x, y - this.ultimo.y);
+    }
+    this.ultimo = { x, y };
+    this.izquierda = Math.min(this.izquierda, x);
+    this.derecha = Math.max(this.derecha, x);
   }
 
   limpiar(): void {
     this.pintarFondo();
     this.hayTrazo.set(false);
+    this.suficiente.set(false);
+    this.recorrido = 0;
+    this.izquierda = Infinity;
+    this.derecha = -Infinity;
     this.cambio.emit(null);
   }
 

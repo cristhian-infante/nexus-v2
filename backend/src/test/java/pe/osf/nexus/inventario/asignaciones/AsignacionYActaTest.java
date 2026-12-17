@@ -27,7 +27,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/asignaciones";
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
-    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+    private static final String FIRMA = FIRMA_DIBUJADA;
 
     /** Códigos de acta que genera el sistema (ENT-2026-0001: tipo, año de creación y correlativo) */
     private static final String ENTREGA_1 = "ENT-" + Year.now() + "-0001";
@@ -147,6 +147,20 @@ class AsignacionYActaTest extends PruebaIntegracion {
                         .content("{\"firma\":\"data:image/png;base64,bm8gZXMgdW5hIGltYWdlbg==\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.firma[0]").value("La firma no es una imagen válida."));
+        // Un toque suelto en el lienzo (un punto) no es una firma: el acta quedaba firmada sin firma visible
+        var punto = new java.awt.image.BufferedImage(600, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var pincel = punto.createGraphics();
+        pincel.setColor(java.awt.Color.WHITE);
+        pincel.fillRect(0, 0, 600, 200);
+        pincel.setColor(java.awt.Color.BLACK);
+        pincel.fillOval(300, 100, 3, 3);
+        pincel.dispose();
+        var salida = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(punto, "png", salida);
+        mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firma\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(salida.toByteArray()) + "\",\"aceptaTerminos\":true}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.firma[0]").value("La firma está incompleta: dibújala completa en el recuadro."));
 
         // Ana lee los términos (aunque no pueda descargar el PDF) y sin aceptarlos no firma
         mvc.perform(get("/api/inventario/actas/" + acta + "/terminos").header("Authorization", tokenAna))
@@ -169,7 +183,7 @@ class AsignacionYActaTest extends PruebaIntegracion {
 
         String ruta = bd.queryForObject("SELECT ruta_imagen_firma FROM firmas WHERE acta_id = ?", String.class, acta);
         assertThat(ruta).startsWith("firmas/" + ENTREGA_1 + "_");
-        assertThat(Files.readAllBytes(Path.of(carpeta, ruta))).isEqualTo(PNG);
+        assertThat(Files.readAllBytes(Path.of(carpeta, ruta))).isEqualTo(FIRMA_PNG);
 
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))

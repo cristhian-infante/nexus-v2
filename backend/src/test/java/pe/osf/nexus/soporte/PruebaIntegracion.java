@@ -36,6 +36,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(PruebaIntegracion.TokensDePrueba.class)
 public abstract class PruebaIntegracion {
 
+    /** Una firma dibujada de verdad (un trazo en zigzag en un lienzo de 600×200, como el del navegador) */
+    protected static final byte[] FIRMA_PNG = firmaDePrueba();
+    /** La misma, como la manda el lienzo (data URI) */
+    protected static final String FIRMA_DIBUJADA = "data:image/png;base64," + Base64.getEncoder().encodeToString(FIRMA_PNG);
+
+    private static byte[] firmaDePrueba() {
+        var lienzo = new java.awt.image.BufferedImage(600, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var pincel = lienzo.createGraphics();
+        pincel.setColor(java.awt.Color.WHITE);
+        pincel.fillRect(0, 0, 600, 200);
+        pincel.setColor(java.awt.Color.BLACK);
+        pincel.setStroke(new java.awt.BasicStroke(3));
+        pincel.drawPolyline(new int[] {80, 160, 240, 320, 400, 480}, new int[] {140, 60, 150, 50, 140, 70}, 6);
+        pincel.dispose();
+        try (var salida = new java.io.ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(lienzo, "png", salida);
+            return salida.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+
     /** La organización de las pruebas (nexus.entra.tenant en application-test.yml) */
     public static final String TENANT = "tenant-de-prueba";
 

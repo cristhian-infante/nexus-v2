@@ -21,7 +21,7 @@ class AccionesActaTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/actas/";
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
-    private static final String FIRMA = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
+    private static final String FIRMA = FIRMA_DIBUJADA;
 
     String ti;
     String tokenAna;
@@ -113,6 +113,36 @@ class AccionesActaTest extends PruebaIntegracion {
         // Ya anulada no se vuelve a anular ni se elimina
         accion("anular", ti, "Otra vez").andExpect(status().isUnprocessableContent());
         accion("eliminar", ti, "Otra vez").andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void siLaFirmaSalioMalTiPideFirmarDeNuevoYLaPersonaVuelveAFirmar() throws Exception {
+        // Pendiente: aún no hay firma que pedir de nuevo
+        accion("pedir-firma", ti, "La firma salió vacía").andExpect(status().isUnprocessableContent());
+        firmar();
+
+        accion("pedir-firma", tokenAna, "La firma salió vacía").andExpect(status().isForbidden());
+        accion("pedir-firma", ti, "x")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivo[0]").exists());
+        accion("pedir-firma", ti, "La firma salió vacía")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.firmas.length()").value(0))
+                .andExpect(jsonPath("$.hash").doesNotExist());
+        // La firma anterior queda en la base (dada de baja) para la auditoría, y Ana recibe el aviso con el motivo
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM firmas WHERE acta_id = ? AND deleted_at IS NOT NULL", Integer.class, acta)).isEqualTo(1);
+        assertThat(bd.queryForObject("SELECT motivo_rechazo FROM actas WHERE id = ?", String.class, acta)).isEqualTo("Se pidió firmar de nuevo: La firma salió vacía");
+        assertThat(bd.queryForObject("""
+                SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.notifiable_id
+                 WHERE u.email = 'prueba2@osf.pe' AND n.read_at IS NULL AND n.data::json->>'titulo' = 'Vuelve a firmar tu acta'
+                """, Integer.class)).isEqualTo(1);
+
+        // Vuelve a firmar y queda aprobada con una sola firma vigente
+        firmar();
+        mvc.perform(get(API + acta).header("Authorization", ti))
+                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                .andExpect(jsonPath("$.firmas.length()").value(1));
     }
 
     @Test
