@@ -134,6 +134,33 @@ class FlujoTicketTest extends BaseTickets {
                 .header("Authorization", tecnico1)).andExpect(status().isNotFound());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + directa)
                 .header("Authorization", tecnico1)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+
+        // Con fotos (hasta 5): se revisan antes de guardar, quedan como evidencias del equipo y se borran con la atención
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+        var multipart = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(atenciones);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(atenciones)
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "nota.txt", "image/png", "no es imagen".getBytes()))
+                        .param("problema", "Pantalla parpadea").param("solucion", "Se cambió el cable").header("Authorization", tecnico1))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['fotos.0'][0]").exists());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM ticket_atenciones WHERE ticket_id IS NULL", Integer.class)).isZero();
+        mvc.perform(multipart.file(new org.springframework.mock.web.MockMultipartFile("fotos", "antes.png", "image/png", png))
+                        .file(new org.springframework.mock.web.MockMultipartFile("fotos", "despues.png", "image/png", png))
+                        .param("problema", "Pantalla parpadea").param("solucion", "Se cambió el cable").param("fecha", "2026-02-01T09:00:00")
+                        .header("Authorization", tecnico1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[1].problema").value("Pantalla parpadea"))
+                .andExpect(jsonPath("$[1].fotos.length()").value(2))
+                .andExpect(jsonPath("$[0].fotos.length()").value(0));
+        long conFotos = bd.queryForObject("SELECT id FROM ticket_atenciones WHERE ticket_id IS NULL", Long.class);
+        long foto = bd.queryForObject("SELECT MIN(id) FROM evidencias WHERE atencion_id = ?", Long.class, conFotos);
+        assertThat(bd.queryForObject("SELECT tipo_evento FROM evidencias WHERE id = ?", String.class, foto)).isEqualTo("SOPORTE");
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0007/evidencias/" + foto + "/archivo").header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(atenciones + "/" + conFotos)
+                .header("Authorization", tecnico1)).andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM evidencias WHERE atencion_id = ? AND deleted_at IS NULL", Integer.class, conFotos))
+                .isZero();
     }
 
     @Test

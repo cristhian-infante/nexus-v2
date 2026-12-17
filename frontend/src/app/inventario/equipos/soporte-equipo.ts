@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, effect, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Ver } from '../../compartido/vista-rapida/ver.directive';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideTrash2, lucideWrench } from '@ng-icons/lucide';
+import { lucideImagePlus, lucidePlus, lucideTrash2, lucideWrench, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -11,6 +11,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { ConfirmacionService } from '../../compartido/confirmacion';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
+import { CONFIGURACION } from '../../nucleo/configuracion';
 
 /**
  * Una atención de soporte del equipo: el problema que tuvo y la solución aplicada. Las de un ticket
@@ -27,6 +28,19 @@ export interface AtencionEquipo {
   solucion: string | null;
   tecnico: string | null;
   fecha: string | null;
+  /** Ids de las fotos (evidencias del equipo) de una atención sin ticket */
+  fotos: number[];
+}
+
+/** Como las evidencias: el servidor acepta hasta 10 MB y revisa que sea una imagen */
+const MAXIMO_FOTOS = 5;
+const MAXIMO_MB = 8;
+const TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
+/** Una foto elegida en el formulario, con su vista previa */
+interface FotoElegida {
+  archivo: File;
+  vista: string;
 }
 
 /** Color del estado del ticket en el historial: cerrado (confirmado) en verde, resuelto en azul, reabierto en ámbar */
@@ -59,7 +73,7 @@ function ahoraLocal(): string {
     HlmInputImports,
     HlmLabelImports,
   ],
-  providers: [provideIcons({ lucidePlus, lucideTrash2, lucideWrench })],
+  providers: [provideIcons({ lucideImagePlus, lucidePlus, lucideTrash2, lucideWrench, lucideX })],
   template: `
     <section class="rounded-xl border bg-card p-5 shadow-xs">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -137,6 +151,21 @@ function ahoraLocal(): string {
                   <dd class="mt-0.5 whitespace-pre-line">{{ a.solucion ?? '—' }}</dd>
                 </div>
               </dl>
+              @if (a.fotos?.length) {
+                <div class="mt-2 flex flex-wrap gap-2">
+                  @for (foto of a.fotos; track foto; let i = $index) {
+                    <a
+                      [href]="urlFoto(foto)"
+                      target="_blank"
+                      rel="noopener"
+                      class="block size-16 overflow-hidden rounded-md border outline-1 -outline-offset-1 outline-black/10 transition-opacity hover:opacity-80 dark:outline-white/10"
+                      [title]="'Ver foto ' + (i + 1)"
+                    >
+                      <img [src]="urlFoto(foto)" [alt]="'Foto ' + (i + 1) + ' de la atención'" loading="lazy" class="size-full object-cover" />
+                    </a>
+                  }
+                </div>
+              }
             </li>
           } @empty {
             <li class="ml-5 text-sm text-muted-foreground">
@@ -198,6 +227,45 @@ function ahoraLocal(): string {
             }
           </div>
           <div class="space-y-1.5">
+            <span hlmLabel>Fotos <span class="font-normal text-muted-foreground">(opcional, hasta {{ maximoFotos }})</span></span>
+            <div class="flex flex-wrap gap-2">
+              @for (f of fotos(); track f.vista; let i = $index) {
+                <div class="relative size-20 overflow-hidden rounded-md border">
+                  <img [src]="f.vista" [alt]="f.archivo.name" class="size-full object-cover" />
+                  <button
+                    type="button"
+                    class="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm hover:bg-background"
+                    [title]="'Quitar ' + f.archivo.name"
+                    (click)="quitarFoto(i)"
+                  >
+                    <ng-icon name="lucideX" size="14" /><span class="sr-only">Quitar foto</span>
+                  </button>
+                </div>
+              }
+              @if (fotos().length < maximoFotos) {
+                <label
+                  for="atencion-fotos"
+                  class="flex size-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground transition-colors hover:bg-muted"
+                >
+                  <ng-icon name="lucideImagePlus" size="20" />Agregar
+                </label>
+                <input
+                  id="atencion-fotos"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                  class="sr-only"
+                  (change)="elegirFotos($any($event.target))"
+                />
+              }
+            </div>
+            @if (errores()['fotos']) {
+              <p class="text-sm text-destructive">{{ errores()['fotos'] }}</p>
+            } @else {
+              <p class="text-xs text-muted-foreground">Por ejemplo, cómo estaba el equipo o la pantalla del error. JPG, PNG, WEBP o HEIC de hasta {{ maximoMb }} MB.</p>
+            }
+          </div>
+          <div class="space-y-1.5">
             <label hlmLabel for="atencion-fecha">Fecha y hora</label>
             <input
               hlmInput
@@ -229,7 +297,7 @@ function ahoraLocal(): string {
     </hlm-dialog>
   `,
 })
-export class SoporteEquipo implements OnInit {
+export class SoporteEquipo implements OnInit, OnDestroy {
   readonly etiqueta = input.required<string>();
   /** Técnicos de TI (soporte.tickets.atender): registran y borran lo atendido sin ticket */
   readonly puedeRegistrar = input(false);
@@ -237,6 +305,10 @@ export class SoporteEquipo implements OnInit {
   readonly pedirRegistro = input(0);
 
   private readonly http = inject(ApiService);
+  private readonly apiUrl = inject(CONFIGURACION).apiUrl;
+  readonly maximoFotos = MAXIMO_FOTOS;
+  readonly maximoMb = MAXIMO_MB;
+  readonly fotos = signal<FotoElegida[]>([]);
   private readonly confirmacion = inject(ConfirmacionService);
   readonly atenciones = signal<AtencionEquipo[] | null>(null);
 
@@ -269,6 +341,48 @@ export class SoporteEquipo implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.limpiarFotos();
+  }
+
+  urlFoto(id: number): string {
+    return `${this.apiUrl}/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/evidencias/${id}/archivo`;
+  }
+
+  elegirFotos(entrada: HTMLInputElement): void {
+    const archivos = Array.from(entrada.files ?? []);
+    entrada.value = '';
+    const invalida = archivos.find((a) => (a.type && !TIPOS.includes(a.type)) || a.size > MAXIMO_MB * 1024 * 1024);
+    if (invalida) {
+      this.errores.update((e) => ({ ...e, fotos: `${invalida.name}: debe ser JPG, PNG, WEBP o HEIC de hasta ${MAXIMO_MB} MB.` }));
+      return;
+    }
+    const libres = MAXIMO_FOTOS - this.fotos().length;
+    if (archivos.length > libres) {
+      this.errores.update((e) => ({ ...e, fotos: `Puedes subir como máximo ${MAXIMO_FOTOS} fotos.` }));
+    } else {
+      this.errores.update(({ fotos: _, ...resto }) => resto);
+    }
+    this.fotos.update((lista) => [
+      ...lista,
+      ...archivos.slice(0, Math.max(libres, 0)).map((archivo) => ({ archivo, vista: URL.createObjectURL(archivo) })),
+    ]);
+  }
+
+  quitarFoto(indice: number): void {
+    const quitada = this.fotos()[indice];
+    if (quitada) {
+      URL.revokeObjectURL(quitada.vista);
+    }
+    this.fotos.update((lista) => lista.filter((_, i) => i !== indice));
+    this.errores.update(({ fotos: _, ...resto }) => resto);
+  }
+
+  private limpiarFotos(): void {
+    this.fotos().forEach((f) => URL.revokeObjectURL(f.vista));
+    this.fotos.set([]);
+  }
+
   clase(estado: string | null): string {
     return (
       CLASES_ESTADO[estado ?? ''] ??
@@ -280,6 +394,7 @@ export class SoporteEquipo implements OnInit {
     this.errores.set({});
     this.problema.set('');
     this.solucion.set('');
+    this.limpiarFotos();
     this.maximo = ahoraLocal();
     this.fecha.set(this.maximo);
     this.registrando.set(true);
@@ -289,19 +404,29 @@ export class SoporteEquipo implements OnInit {
     this.errores.set({});
     this.guardando.set(true);
     try {
-      this.atenciones.set(
-        await this.http.post<AtencionEquipo[]>(this.url, {
-          problema: this.problema(),
-          solucion: this.solucion(),
-          fecha: this.fecha() ? `${this.fecha()}:00` : null,
-        }),
-      );
+      // Con fotos va como formulario (multipart); sin fotos, como siempre
+      const fecha = this.fecha() ? `${this.fecha()}:00` : null;
+      let cuerpo: FormData | object = { problema: this.problema(), solucion: this.solucion(), fecha };
+      if (this.fotos().length) {
+        const datos = new FormData();
+        datos.append('problema', this.problema());
+        datos.append('solucion', this.solucion());
+        if (fecha) {
+          datos.append('fecha', fecha);
+        }
+        this.fotos().forEach((f) => datos.append('fotos', f.archivo, f.archivo.name));
+        cuerpo = datos;
+      }
+      this.atenciones.set(await this.http.post<AtencionEquipo[]>(this.url, cuerpo));
       this.registrando.set(false);
+      this.limpiarFotos();
       avisos.exito('Soporte registrado en el historial del equipo.');
     } catch (error) {
       const api = ErrorApi.desde(error);
       if (api.estado === 422 && Object.keys(api.errores).length) {
-        this.errores.set(api.errores);
+        // El servidor marca la foto con su número (fotos.0): se muestra junto a las fotos
+        const deFoto = Object.entries(api.errores).find(([campo]) => campo.startsWith('fotos.'));
+        this.errores.set(deFoto ? { ...api.errores, fotos: `Foto ${Number(deFoto[0].split('.')[1]) + 1}: ${deFoto[1]}` } : api.errores);
       } else {
         avisos.error(api);
       }

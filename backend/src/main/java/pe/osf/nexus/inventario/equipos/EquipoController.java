@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.Pagina;
@@ -215,12 +216,25 @@ public class EquipoController {
     }
 
     /** TI registra un soporte que hizo sin ticket (nadie lo reportó); responde el historial actualizado. */
-    @PostMapping("/{etiqueta}/atenciones")
+    @PostMapping(value = "/{etiqueta}/atenciones", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('soporte.tickets.atender')")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public List<EquipoConsultas.Atencion> registrarAtencion(@PathVariable String etiqueta, @RequestBody AtencionesDirectas.Datos datos) {
         atencionesDirectas.registrar(etiqueta, datos);
+        return consultas.atenciones(etiqueta);
+    }
+
+    /** Lo mismo con fotos (multipart): problema, solucion, fecha y hasta 5 imágenes en "fotos". */
+    @PostMapping(value = "/{etiqueta}/atenciones", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('soporte.tickets.atender')")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public List<EquipoConsultas.Atencion> registrarAtencionConFotos(@PathVariable String etiqueta, @RequestParam(required = false) String problema,
+                                                                    @RequestParam(required = false) String solucion,
+                                                                    @RequestParam(required = false) LocalDateTime fecha,
+                                                                    @RequestParam(required = false) List<MultipartFile> fotos) {
+        atencionesDirectas.registrar(etiqueta, new AtencionesDirectas.Datos(problema, solucion, fecha), fotos);
         return consultas.atenciones(etiqueta);
     }
 

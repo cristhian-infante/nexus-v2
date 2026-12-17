@@ -206,8 +206,38 @@ public class Evidencias {
         }
         byte[] contenido = leer(archivo);
 
-        return guardar(equipoId, etiqueta, null, null, mantenimientoId, "MANTENIMIENTO", contenido, tipoDeImagen(contenido), nombreOriginal(archivo),
+        return guardar(equipoId, etiqueta, null, null, mantenimientoId, null, "MANTENIMIENTO", contenido, tipoDeImagen(contenido), nombreOriginal(archivo),
                 categoria == null || categoria.isBlank() ? "OTRO" : categoria.trim(), notas);
+    }
+
+    /** Fotos por atención de soporte registrada sin ticket */
+    public static final int MAXIMO_FOTOS_POR_ATENCION = 5;
+
+    /** Revisa las fotos de una atención de soporte antes de guardar nada (máximo 5, imágenes de hasta 10 MB). */
+    public void validarFotosDeAtencion(List<MultipartFile> fotos, Map<String, String> errores) {
+        if (fotos.size() > MAXIMO_FOTOS_POR_ATENCION) {
+            errores.put("fotos", "Puedes subir como máximo " + MAXIMO_FOTOS_POR_ATENCION + " fotos.");
+            return;
+        }
+        validarFotos(fotos.stream().map(f -> new FotoDeActa(f, null, null)).toList(), errores);
+    }
+
+    /** Guarda las fotos ya validadas de una atención de soporte (evento SOPORTE, categoría OTRO). */
+    public void guardarDeAtencion(long equipoId, String etiqueta, long atencionId, List<MultipartFile> fotos) {
+        for (MultipartFile foto : fotos) {
+            byte[] contenido = leer(foto);
+            guardar(equipoId, etiqueta, null, null, null, atencionId, "SOPORTE", contenido, tipoDeImagen(contenido), nombreOriginal(foto), "OTRO",
+                    null);
+        }
+    }
+
+    /** Al borrar una atención: sus fotos van a la papelera y se borran los archivos. */
+    public void eliminarDeAtencion(long atencionId) {
+        List<String> rutas = bd.queryForList("SELECT ruta_archivo FROM evidencias WHERE atencion_id = ? AND deleted_at IS NULL", String.class,
+                atencionId);
+        bd.update("UPDATE evidencias SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE atencion_id = ? AND deleted_at IS NULL",
+                UsuarioActual.id(), atencionId);
+        rutas.forEach(archivos::borrar);
     }
 
     /**
@@ -216,11 +246,11 @@ public class Evidencias {
      */
     private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, String evento, byte[] contenido, String tipo,
                          String nombreOriginal, String categoria, String notas) {
-        return guardar(equipoId, etiqueta, asignacionId, actaId, null, evento, contenido, tipo, nombreOriginal, categoria, notas);
+        return guardar(equipoId, etiqueta, asignacionId, actaId, null, null, evento, contenido, tipo, nombreOriginal, categoria, notas);
     }
 
-    private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, Long mantenimientoId, String evento, byte[] contenido,
-                         String tipo, String nombreOriginal, String categoria, String notas) {
+    private long guardar(long equipoId, String etiqueta, Long asignacionId, Long actaId, Long mantenimientoId, Long atencionId, String evento,
+                         byte[] contenido, String tipo, String nombreOriginal, String categoria, String notas) {
         String extension = tipo.substring(tipo.indexOf('/') + 1).replace("jpeg", "jpg");
         String ruta = "evidencias/equipos/%d/%s/%s/%s_%s_%s.%s".formatted(Year.now().getValue(), etiqueta, evento, etiqueta, evento,
                 UUID.randomUUID(), extension);
@@ -229,11 +259,12 @@ public class Evidencias {
         archivos.guardar(ruta, contenido);
         try {
             return bd.queryForObject("""
-                    INSERT INTO evidencias (equipo_id, asignacion_id, acta_id, mantenimiento_id, tipo_evento, categoria, disco, ruta_archivo,
-                                            nombre_original, mime_type, tamano_bytes, hash_sha256, notas, creado_por, actualizado_por, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                    INSERT INTO evidencias (equipo_id, asignacion_id, acta_id, mantenimiento_id, atencion_id, tipo_evento, categoria, disco,
+                                            ruta_archivo, nombre_original, mime_type, tamano_bytes, hash_sha256, notas, creado_por, actualizado_por,
+                                            created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'uploads', ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                     RETURNING id
-                    """, Long.class, equipoId, asignacionId, actaId, mantenimientoId, evento, categoria, ruta, nombreOriginal, tipo, (long) contenido.length,
+                    """, Long.class, equipoId, asignacionId, actaId, mantenimientoId, atencionId, evento, categoria, ruta, nombreOriginal, tipo, (long) contenido.length,
                     sha256(contenido), notas == null || notas.isBlank() ? null : notas.trim(), usuario, usuario);
         } catch (RuntimeException e) {
             archivos.borrar(ruta);

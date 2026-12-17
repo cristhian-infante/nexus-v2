@@ -178,8 +178,9 @@ public class EquipoConsultas {
      * Una atención de soporte del equipo: el problema que tuvo, la solución aplicada, el ticket y quién la hizo.
      * Las registradas directo en el equipo (sin ticket) traen su {@code id} y van sin ticket, código ni estado.
      */
+    /** {@code fotos}: ids de las evidencias de una atención sin ticket (se ven en .../evidencias/{id}/archivo) */
     public record Atencion(Long id, Long ticketId, String codigo, String titulo, String estado, String estadoEtiqueta, String problema,
-                           String solucion, String tecnico, LocalDateTime fecha) {
+                           String solucion, String tecnico, LocalDateTime fecha, List<Long> fotos) {
     }
 
     /**
@@ -191,7 +192,8 @@ public class EquipoConsultas {
     public List<Atencion> atenciones(String etiqueta) {
         return bd.query("""
                 SELECT a.atencion_id, t.id, t.grupo, t.numero, t.titulo, t.estado, COALESCE(a.problema, t.titulo) AS problema,
-                       COALESCE(a.solucion, t.solucion) AS solucion, u.name AS tecnico, COALESCE(a.created_at, t.resuelto_at) AS fecha
+                       COALESCE(a.solucion, t.solucion) AS solucion, u.name AS tecnico, COALESCE(a.created_at, t.resuelto_at) AS fecha,
+                       ARRAY(SELECT ev.id FROM evidencias ev WHERE ev.atencion_id = a.atencion_id AND ev.deleted_at IS NULL ORDER BY ev.id) AS fotos
                   FROM equipos e
                   JOIN (SELECT CASE WHEN at.ticket_id IS NULL THEN at.id END AS atencion_id, at.ticket_id, at.equipo_id, at.problema,
                                at.solucion, at.tecnico_id, at.created_at
@@ -209,13 +211,14 @@ public class EquipoConsultas {
             LocalDateTime fecha = r.getTimestamp("fecha") == null ? null : r.getTimestamp("fecha").toLocalDateTime();
             Long ticketId = r.getObject("id", Long.class);
             if (ticketId == null) {
+                List<Long> fotos = java.util.Arrays.stream((Long[]) r.getArray("fotos").getArray()).toList();
                 return new Atencion(r.getLong("atencion_id"), null, null, null, null, null, r.getString("problema"), r.getString("solucion"),
-                        r.getString("tecnico"), fecha);
+                        r.getString("tecnico"), fecha, fotos);
             }
             var estado = EstadoTicket.de(r.getString("estado"));
             return new Atencion(null, ticketId, GrupoTicket.de(r.getString("grupo")).codigo(r.getInt("numero")), r.getString("titulo"),
                     r.getString("estado"), estado == null ? r.getString("estado") : estado.etiqueta(), r.getString("problema"),
-                    r.getString("solucion"), r.getString("tecnico"), fecha);
+                    r.getString("solucion"), r.getString("tecnico"), fecha, List.of());
         });
     }
 

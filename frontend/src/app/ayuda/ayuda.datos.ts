@@ -178,7 +178,8 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'Abre la ficha del equipo y pulsa "Registrar soporte" (o en la lista de equipos, menú ⋯ › "Registrar soporte").',
           'Escribe el problema, la solución y, si fue antes, la fecha y hora. Queda a tu nombre en la pestaña Soporte, marcado "Sin ticket".',
-          'Si te equivocaste, bórralo con el tacho: solo se borran los registrados sin ticket.',
+          'Si quieres, agrega hasta 5 fotos con "Agregar" (en el celular puedes tomarlas con la cámara). Se ven en el historial y entre las evidencias del equipo.',
+          'Si te equivocaste, bórralo con el tacho (también se borran sus fotos): solo se borran los registrados sin ticket.',
         ],
       },
       {

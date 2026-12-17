@@ -385,6 +385,13 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Registrar soporte en la ficha del equipo ahora permite adjuntar hasta 5 fotos (cómo estaba el equipo, la pantalla del error). Se ven en su historial de soporte y también entre las evidencias del equipo, con el evento "Soporte".',
+        icono: 'lucideWrench',
+        permiso: 'soporte.tickets.atender',
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Los avisos de Nexus en Teams ahora llegan como "Mesa de ayuda" (antes "Flujos de trabajo") y la tarjeta aclara que es un mensaje automático: no se responde en ese chat, sino con el botón del aviso (por ejemplo "Ver ticket").',
         desde: '3.0.11',
       },

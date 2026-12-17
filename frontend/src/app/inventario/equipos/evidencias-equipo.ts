@@ -42,6 +42,7 @@ const EVENTOS: Record<string, string> = {
   MANTENIMIENTO: 'Mantenimiento',
   BAJA: 'Baja',
   INSPECCION: 'Inspección',
+  SOPORTE: 'Soporte',
 };
 
 /** Límite del navegador (v1): el servidor acepta hasta 10 MB y revisa el contenido */

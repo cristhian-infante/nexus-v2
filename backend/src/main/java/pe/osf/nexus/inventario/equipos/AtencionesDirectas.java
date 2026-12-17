@@ -2,25 +2,30 @@ package pe.osf.nexus.inventario.equipos;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.evidencias.Evidencias;
 
 /**
  * Atenciones de soporte registradas directo en la ficha del equipo, sin ticket: lo que TI hizo aunque
  * nadie lo reportó. Quedan en el mismo historial de soporte que las de los tickets, a nombre de quien
- * las registra. Solo las sin ticket se pueden borrar (las de un ticket son su constancia).
+ * las registra. Solo las sin ticket se pueden borrar (las de un ticket son su constancia). Pueden llevar
+ * hasta 5 fotos, que quedan también entre las evidencias del equipo (evento SOPORTE).
  */
 @Service
 @RequiredArgsConstructor
 public class AtencionesDirectas {
 
     private final JdbcTemplate bd;
+    private final Evidencias evidencias;
 
     /** {@code fecha} vacía: ahora. No puede ser futura. */
     public record Datos(String problema, String solucion, LocalDateTime fecha) {
@@ -28,7 +33,14 @@ public class AtencionesDirectas {
 
     @Transactional
     public long registrar(String etiqueta, Datos datos) {
+        return registrar(etiqueta, datos, List.of());
+    }
+
+    /** Con fotos: se revisan junto con el resto antes de guardar nada. */
+    @Transactional
+    public long registrar(String etiqueta, Datos datos, List<MultipartFile> fotos) {
         long equipoId = equipoId(etiqueta);
+        List<MultipartFile> conContenido = fotos == null ? List.of() : fotos.stream().filter(f -> f != null && !f.isEmpty()).toList();
         var errores = new LinkedHashMap<String, String>();
         String problema = recortar(datos.problema());
         String solucion = recortar(datos.solucion());
@@ -46,19 +58,29 @@ public class AtencionesDirectas {
         if (datos.fecha() != null && datos.fecha().isAfter(ahora.plusMinutes(5))) {
             errores.put("fecha", "La fecha no puede ser futura.");
         }
+        evidencias.validarFotosDeAtencion(conContenido, errores);
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);
         }
 
-        return bd.queryForObject("""
+        long id = bd.queryForObject("""
                 INSERT INTO ticket_atenciones (ticket_id, equipo_id, problema, solucion, tecnico_id, created_at)
                 VALUES (NULL, ?, ?, ?, ?, ?) RETURNING id
                 """, Long.class, equipoId, problema, solucion, UsuarioActual.id(), datos.fecha() == null ? ahora : datos.fecha().withNano(0));
+        evidencias.guardarDeAtencion(equipoId, etiqueta, id, conContenido);
+
+        return id;
     }
 
     @Transactional
     public void eliminar(String etiqueta, long atencionId) {
-        if (bd.update("DELETE FROM ticket_atenciones WHERE id = ? AND ticket_id IS NULL AND equipo_id = ?", atencionId, equipoId(etiqueta)) == 0) {
+        long equipoId = equipoId(etiqueta);
+        Boolean directa = bd.queryForObject("SELECT EXISTS (SELECT 1 FROM ticket_atenciones WHERE id = ? AND ticket_id IS NULL AND equipo_id = ?)",
+                Boolean.class, atencionId, equipoId);
+        if (Boolean.TRUE.equals(directa)) {
+            evidencias.eliminarDeAtencion(atencionId);
+        }
+        if (bd.update("DELETE FROM ticket_atenciones WHERE id = ? AND ticket_id IS NULL AND equipo_id = ?", atencionId, equipoId) == 0) {
             throw new NoEncontrado("La atención no existe o es de un ticket.");
         }
     }
