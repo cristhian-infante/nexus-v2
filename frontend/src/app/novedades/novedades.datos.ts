@@ -385,6 +385,11 @@ export const VERSIONES: VersionNovedades[] = [
     mejorado: [
       {
         texto:
+          'Los avisos de Nexus en Teams ahora llegan como "Mesa de ayuda" (antes "Flujos de trabajo") y la tarjeta aclara que es un mensaje automático: no se responde en ese chat, sino con el botón del aviso (por ejemplo "Ver ticket").',
+        desde: '3.0.11',
+      },
+      {
+        texto:
           'Al publicar una versión nueva ya no sale "Bad Gateway": aparece el aviso "Estamos actualizando Nexus", que revisa solo cada pocos segundos y se quita cuando el sistema vuelve, sin perder lo que tenías escrito.',
         desde: '3.0.11',
       },

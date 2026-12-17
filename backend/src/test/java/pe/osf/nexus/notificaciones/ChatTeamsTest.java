@@ -33,6 +33,9 @@ class ChatTeamsTest {
         assertThat(tarjeta).containsEntry("type", "AdaptiveCard").containsEntry("version", "1.4");
         var acciones = (List<Map<String, Object>>) tarjeta.get("actions");
         assertThat(acciones.getFirst()).containsEntry("title", "Ver ticket").containsEntry("url", "https://nexus.osf.pe/soporte/tickets/12");
+        // Nadie lee el chat de "Mesa de ayuda": la tarjeta avisa que se responde con el botón
+        var bloques = (List<Map<String, Object>>) tarjeta.get("body");
+        assertThat(bloques.getLast().get("text").toString()).contains("no respondas aquí").contains("«Ver ticket»");
     }
 
     @Test

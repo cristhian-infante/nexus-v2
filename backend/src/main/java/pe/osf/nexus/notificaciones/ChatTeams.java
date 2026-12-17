@@ -114,11 +114,18 @@ public class ChatTeams {
         tarjeta.put("$schema", "http://adaptivecards.io/schemas/adaptive-card.json");
         tarjeta.put("type", "AdaptiveCard");
         tarjeta.put("version", "1.4");
+        var conBoton = url != null && !url.isBlank();
+        var boton = textoBoton == null ? "Ver en " + Marca.nombre() : textoBoton;
+        // Llega como chat con "Mesa de ayuda", pero nadie lee ese chat: se avisa que la respuesta va por el botón
+        var automatico = "Mensaje automático de " + Marca.nombre() + ": no respondas aquí"
+                + (conBoton ? "; usa el botón «" + boton + "»." : ".");
         tarjeta.put("body", List.of(
                 Map.of("type", "TextBlock", "text", titulo == null ? Marca.nombre() : titulo, "weight", "Bolder", "size", "Medium", "wrap", true),
-                Map.of("type", "TextBlock", "text", mensaje == null ? "" : mensaje, "wrap", true)));
-        if (url != null && !url.isBlank()) {
-            tarjeta.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", textoBoton == null ? "Ver en " + Marca.nombre() : textoBoton, "url", url)));
+                Map.of("type", "TextBlock", "text", mensaje == null ? "" : mensaje, "wrap", true),
+                Map.of("type", "TextBlock", "text", automatico, "size", "Small", "isSubtle", true, "separator", true, "spacing", "Medium",
+                        "wrap", true)));
+        if (conBoton) {
+            tarjeta.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", boton, "url", url)));
         }
 
         var cuerpo = new LinkedHashMap<String, Object>();
