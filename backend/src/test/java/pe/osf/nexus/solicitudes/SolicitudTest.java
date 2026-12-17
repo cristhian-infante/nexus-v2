@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -595,6 +596,64 @@ class SolicitudTest extends PruebaIntegracion {
         accion(gerente, id, "aprobar", "{}");
 
         return id;
+    }
+
+    @Test
+    void cadaBloqueTieneResponsableYSuplenteQueRecibenElAvisoYPuedenPasarlaAOtroDeTi() throws Exception {
+        String luis = usuarioCon("soporte.solicitudes.atender");
+        String jonathan = usuarioCon("soporte.solicitudes.atender");
+        usuarioCon("soporte.solicitudes.atender");
+        String configura = usuarioCon("soporte.solicitudes.configurar");
+        long idLuis = id(7);
+        long idJonathan = id(8);
+        long idSuplente = id(9);
+        bd.update("UPDATE users SET name = 'Luis Velásquez' WHERE id = ?", idLuis);
+        String responsables = "/api/soporte/solicitudes/responsables";
+
+        mvc.perform(get(responsables).header("Authorization", luis)).andExpect(status().isForbidden());
+        mvc.perform(get(responsables).header("Authorization", configura))
+                .andExpect(jsonPath("$.responsables.length()").value(5))
+                .andExpect(jsonPath("$.responsables[0].titulo").value("Correo y licencias"))
+                .andExpect(jsonPath("$.responsables[0].responsableId").isEmpty())
+                .andExpect(jsonPath("$.tecnicos[?(@.id == " + idLuis + ")].nombre").value("Luis Velásquez"));
+        // Solo técnicos de TI, y el suplente reemplaza a alguien
+        mvc.perform(put(responsables).header("Authorization", configura).contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"bloque\":\"correo\",\"responsableId\":" + idJefe + "}]"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.correo[0]").value("Correo y licencias: solo se puede elegir a un técnico activo de TI (que atiende solicitudes)."));
+        mvc.perform(put(responsables).header("Authorization", configura).contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"bloque\":\"correo\",\"suplenteId\":" + idSuplente + "}]"))
+                .andExpect(jsonPath("$.errors.correo[0]").value("Correo y licencias: elige primero al responsable; el suplente lo reemplaza."));
+        mvc.perform(put(responsables).header("Authorization", configura).contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"bloque\":\"correo\",\"responsableId\":" + idLuis + ",\"suplenteId\":" + idSuplente + "},"
+                                + "{\"bloque\":\"sap\",\"responsableId\":" + idJonathan + "}]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsables[0].responsable").value("Luis Velásquez"));
+
+        // Aprobada, el aviso le llega solo al responsable y al suplente de su bloque (no a todo TI)
+        long id = aprobada(PARA_MI_CORREO);
+        assertThat(avisosDe(idLuis)).containsExactly("para_ti");
+        assertThat(avisosDe(idSuplente)).containsExactly("para_ti");
+        assertThat(avisosDe(idJonathan)).isEmpty();
+        assertThat(avisosDe(idTi)).isEmpty();
+        assertThat(avisosDe(idTecnico)).isEmpty();
+
+        // El responsable la pasa a otro de TI aunque no tenga el permiso de asignar; otro técnico no puede
+        mvc.perform(get(API + "/" + id).header("Authorization", luis))
+                .andExpect(jsonPath("$.puede.asignar").value(true))
+                .andExpect(jsonPath("$.responsables[0].bloque").value("correo"))
+                .andExpect(jsonPath("$.responsables[0].responsable").value("Luis Velásquez"))
+                .andExpect(jsonPath("$.responsables.length()").value(1));
+        mvc.perform(get(API + "/" + id).header("Authorization", jonathan)).andExpect(jsonPath("$.puede.asignar").value(false));
+        accion(jonathan, id, "tomar", "{\"tecnicoId\":" + idLuis + "}").andExpect(status().isForbidden());
+        accion(luis, id, "tomar", "{\"tecnicoId\":" + idTecnico + "}").andExpect(jsonPath("$.tecnico").value("Tito Técnico"));
+        // Si el responsable está ocupado, cualquiera de TI la toma
+        accion(jonathan, id, "tomar", "{}").andExpect(status().isOk());
+
+        // Un bloque sin responsable: el aviso va a todo TI, como antes
+        aprobada(PARA_MI_LAPTOP);
+        assertThat(avisosDe(idTi)).containsExactly("para_ti");
+        assertThat(avisosDe(idJonathan)).contains("para_ti");
     }
 
     @Test

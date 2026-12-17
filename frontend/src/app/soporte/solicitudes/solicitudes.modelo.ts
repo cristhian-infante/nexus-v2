@@ -124,6 +124,16 @@ export interface HistorialSolicitud {
 }
 
 /** La solicitud completa (Detalle de SolicitudConsultas) */
+/** Quién atiende un tipo de pedido (correo, SIGA, SAP, IA, equipos) y su suplente */
+export interface ResponsableBloque {
+  bloque: 'correo' | 'siga' | 'sap' | 'ia' | 'equipo';
+  titulo: string;
+  responsableId: number | null;
+  responsable: string | null;
+  suplenteId: number | null;
+  suplente: string | null;
+}
+
 export interface DetalleSolicitud extends Omit<FilaSolicitud, 'puedoAprobar'> {
   paraQuien: 'para_mi' | 'ingreso_nuevo';
   paraQuienEtiqueta: string;
@@ -159,6 +169,8 @@ export interface DetalleSolicitud extends Omit<FilaSolicitud, 'puedoAprobar'> {
   personaId: number | null;
   /** Lo que TI tiene que hacer al atenderla; al marcar la última, se completa sola */
   tareas: TareaSolicitud[];
+  /** Responsable y suplente de cada cosa que pide (Áreas y aprobadores › Responsables) */
+  responsables: ResponsableBloque[];
 }
 
 export interface AreaFormulario {

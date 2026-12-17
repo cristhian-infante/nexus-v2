@@ -65,6 +65,7 @@ public class Solicitudes {
     private final EquiposPedidos equiposPedidos;
     private final Asignaciones asignaciones;
     private final Actas actas;
+    private final ResponsablesSolicitud responsables;
 
     // ── Lo que llega del formulario ────────────────────────────────────────────
 
@@ -378,7 +379,8 @@ public class Solicitudes {
         exigirAtender(s, actor);
 
         long tecnico = tecnicoId == null ? actor.id() : tecnicoId;
-        if (tecnico != actor.id() && !actor.asignar()) {
+        // Pasarla a otro: con el permiso de asignar, o el responsable o suplente de alguno de sus bloques
+        if (tecnico != actor.id() && !actor.asignar() && !responsables.esDeLaSolicitud(actor.id(), id)) {
             throw new AccessDeniedException("No tienes permiso para asignar solicitudes a otro técnico: tómala para ti.");
         }
         if (tecnicoId != null && !notificaciones.conPermiso(Actor.ATENDER).contains(tecnicoId)) {

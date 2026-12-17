@@ -52,6 +52,7 @@ public class SolicitudConsultas {
     private final JsonMapper json;
     private final OpcionesConfigurables opcionesConfigurables;
     private final EquiposPedidos equiposPedidos;
+    private final ResponsablesSolicitud responsables;
 
     // ── Registros que viajan al frontend ───────────────────────────────────────
 
@@ -120,7 +121,8 @@ public class SolicitudConsultas {
 
     /**
      * @param reabrir volver a abrir una completada (soporte.solicitudes.reabrir)
-     * @param asignar pasarla a otro técnico (soporte.solicitudes.asignar); sin él, solo "Tomarla yo"
+     * @param asignar pasarla a otro técnico: con soporte.solicitudes.asignar o si es el responsable o suplente de alguno
+     *                de sus bloques; si no, solo "Tomarla yo"
      */
     public record Puede(boolean aprobar, boolean cancelar, boolean atender, boolean completar, boolean redirigir, boolean reabrir,
                         boolean asignar) {
@@ -137,7 +139,8 @@ public class SolicitudConsultas {
                           String motivoRechazo, LocalDateTime enAtencionEn, LocalDateTime completadaEn, String notasAtencion, Bloques bloques,
                           boolean pideEquipos, List<AsignacionVinculada> asignaciones, List<Historial> historial, Puede puede,
                           List<Usuario> tecnicos, List<AsignacionDisponible> asignacionesDisponibles, List<Catalogo> areasParaRedirigir,
-                          Long personaId, LocalDateTime esperaDesde, Long minutosEspera, List<Tarea> tareas) {
+                          Long personaId, LocalDateTime esperaDesde, Long minutosEspera, List<Tarea> tareas,
+                          List<ResponsablesSolicitud.Responsable> responsables) {
     }
 
     public record AreaFormulario(long id, String nombre, String filtro, String jefe, String gerente) {
@@ -390,7 +393,8 @@ public class SolicitudConsultas {
                 actor.atender() && estado.seTrabaja(),
                 actor.atender() && estado == EstadoSolicitud.REQUIERE_ATENCION,
                 actor.reabrir() && estado == EstadoSolicitud.COMPLETADA,
-                actor.atender() && actor.asignar() && estado.seAtiende());
+                actor.atender() && estado.seAtiende()
+                        && (actor.asignar() || responsables.esDeLaSolicitud(actor.id(), id)));
 
         List<AsignacionVinculada> asignaciones = bd.query("""
                 SELECT a.id, e.etiqueta, a.fecha_asignacion,
@@ -464,7 +468,7 @@ public class SolicitudConsultas {
                         ? bd.query("SELECT id, nombre FROM areas WHERE estado ORDER BY nombre", (r, n) -> new Catalogo(r.getLong(1), r.getString(2)))
                         : List.of(),
                 personaBeneficiaria(paraQuien, numero(s.get("solicitante_persona_id")), (String) s.get("documento")), esperaDesde,
-                minutosEspera(esperaDesde), tareas);
+                minutosEspera(esperaDesde), tareas, responsables.deLaSolicitud(id));
     }
 
     // ── Formulario ─────────────────────────────────────────────────────────────

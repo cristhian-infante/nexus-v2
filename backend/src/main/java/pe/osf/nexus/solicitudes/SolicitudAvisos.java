@@ -72,11 +72,20 @@ public class SolicitudAvisos {
     }
 
     private final Notificaciones notificaciones;
+    private final ResponsablesSolicitud responsables;
     private final String frontendUrl;
 
-    public SolicitudAvisos(Notificaciones notificaciones, @Value("${nexus.frontend-url}") String frontendUrl) {
+    public SolicitudAvisos(Notificaciones notificaciones, ResponsablesSolicitud responsables, @Value("${nexus.frontend-url}") String frontendUrl) {
         this.notificaciones = notificaciones;
+        this.responsables = responsables;
         this.frontendUrl = frontendUrl;
+    }
+
+    /** Lista para atender: a los responsables y suplentes de sus bloques; si ninguno tiene a alguien, a todo TI */
+    private List<Long> paraTi(Contexto s) {
+        List<Long> deSusBloques = responsables.aQuienAvisar(s.id());
+
+        return deSusBloques.isEmpty() ? notificaciones.conPermiso(Actor.ATENDER) : deSusBloques;
     }
 
     /** Recién creada: acuse a quien la pidió y aviso al aprobador de turno (o a TI si nació aprobada). */
@@ -84,7 +93,7 @@ public class SolicitudAvisos {
         avisar(List.of(s.solicitanteId()), s, "enviada", null, null, null, true);
 
         if (estado == EstadoSolicitud.APROBADA) {
-            avisar(notificaciones.conPermiso(Actor.ATENDER), s, "para_ti", null, s.solicitanteId());
+            avisar(paraTi(s), s, "para_ti", null, s.solicitanteId());
 
             return;
         }
@@ -96,7 +105,7 @@ public class SolicitudAvisos {
     /** TI la envió a los aprobadores de su área (requería atención): se avisa a quien le toca, o a TI si quedó aprobada. */
     public void redirigida(Contexto s, EstadoSolicitud estado) {
         if (estado == EstadoSolicitud.APROBADA) {
-            avisar(notificaciones.conPermiso(Actor.ATENDER), s, "para_ti", null, null);
+            avisar(paraTi(s), s, "para_ti", null, null);
 
             return;
         }
@@ -114,7 +123,7 @@ public class SolicitudAvisos {
         }
 
         avisar(listaDe(s.solicitanteId()), s, "aprobada", actor.nombre(), actor.id());
-        avisar(notificaciones.conPermiso(Actor.ATENDER), s, "para_ti", actor.nombre(), actor.id());
+        avisar(paraTi(s), s, "para_ti", actor.nombre(), actor.id());
     }
 
     public void rechazada(Contexto s, Actor actor) {

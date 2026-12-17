@@ -287,10 +287,11 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         titulo: 'Atender una solicitud (TI)',
         permiso: 'soporte.solicitudes.configurar',
         pasos: [
-          'Abre la solicitud aprobada y pulsa "Tomarla yo" o elige un Responsable y pulsa Asignar.',
+          'Al aprobarse, el aviso le llega al responsable y al suplente de lo que pide (correo, SIGA, SAP, IA o equipos); si nadie está elegido, a todo TI.',
+          'Abre la solicitud aprobada y pulsa "Tomarla yo" (cualquiera de TI puede, si el responsable está ocupado). Quien tiene el permiso de asignar, o el responsable o suplente de lo que pide, elige en "La atiende" a otro de TI y pulsa Asignar.',
           'Si pidió equipos, vincula los equipos entregados.',
           'Pulsa "Marcar como completada" y luego Completar.',
-          'Los aprobadores de cada área (primer filtro y gerente) se configuran en Mesa de ayuda › Áreas y aprobadores.',
+          'Los aprobadores de cada área (primer filtro y gerente) y los responsables por tipo de pedido (con su suplente) se configuran en Mesa de ayuda › Áreas y aprobadores.',
         ],
       },
     ],

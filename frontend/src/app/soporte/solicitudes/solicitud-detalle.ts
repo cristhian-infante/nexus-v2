@@ -235,6 +235,9 @@ export class SolicitudDetalle {
     this.verTodoHistorial() ? this.historial() : this.historial().slice(0, 6),
   );
 
+  /** Los responsables de lo que pide (solo los tipos de pedido que tienen a alguien elegido) */
+  readonly conResponsable = computed(() => (this.solicitud()?.responsables ?? []).filter((r) => r.responsable));
+
   /** Quien mira es el responsable: no se le ofrece "Tomarla yo" */
   readonly soyResponsable = computed(() => {
     const s = this.solicitud();
