@@ -12,6 +12,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { api } from '@/nucleo/api'
+import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { useSesion } from '@/nucleo/sesion'
 import { menuVisible } from './navegacion'
 
@@ -41,6 +42,7 @@ export function Buscador() {
   const navigate = useNavigate()
   const { puede } = useSesion()
   const grupos = menuVisible(puede)
+  const accionesDePantalla = useAccionesDePantalla()
   const [texto, setTexto] = useState('')
   const consulta = useDeferredValue(texto.trim())
   const { data: busqueda, isFetching } = useQuery({
@@ -99,6 +101,27 @@ export function Buscador() {
             <CommandEmpty>
               {isFetching ? 'Buscando…' : 'Nada coincide. Prueba con la serie, el DNI o el nombre.'}
             </CommandEmpty>
+            {accionesDePantalla && accionesDePantalla.acciones.length > 0 && (
+              <CommandGroup heading={`Acciones · ${accionesDePantalla.titulo}`}>
+                {accionesDePantalla.acciones.map((accion) => {
+                  const Icono = accion.icono
+                  return (
+                    <CommandItem
+                      key={accion.id}
+                      value={`${accion.titulo} ${accionesDePantalla.titulo}`}
+                      onSelect={() => {
+                        setAbierto(false)
+                        setTexto('')
+                        accion.ejecutar()
+                      }}
+                    >
+                      <Icono aria-hidden />
+                      {accion.titulo}
+                    </CommandItem>
+                  )
+                })}
+              </CommandGroup>
+            )}
             {gruposDatos.map((grupo) => (
               <CommandGroup key={grupo.tipo} heading={grupo.etiqueta}>
                 {grupo.resultados.map((resultado) => (

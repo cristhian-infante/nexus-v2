@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, getRouteApi } from '@tanstack/react-router'
+import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import {
   AlertCircle,
-  Bookmark,
   Building2,
   Camera,
   Hash,
@@ -17,21 +16,20 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Volver } from '@/compartido/volver'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
-import { consultaEquipo, motivoDelEstado } from './consultas'
+import { useAccionesDelEquipo } from './acciones-equipo'
+import { consultaEquipo, consultaGarantias, motivoDelEstado } from './consultas'
 import { EstadoDeEquipo } from './estado-equipo'
+import { AvisoDeGarantia } from './garantia-en-curso'
 import { HistorialEquipo } from './historial-equipo'
 import { API_EQUIPOS, type DetalleEquipo, type UbicacionDelEquipo } from './modelo'
 import { PESTANAS_FICHA, type PestanaFicha } from './busqueda'
-import { ReservarEquipo } from './reservar'
 import { ResumenEquipo } from './resumen-equipo'
 import { SoftwareEquipo } from './software-equipo'
 import { CompraEquipo } from './compra-equipo'
@@ -53,7 +51,6 @@ const ICONOS: Record<PestanaFicha, React.ComponentType<{ className?: string }>> 
 export function FichaEquipo() {
   const { etiqueta } = ruta.useParams()
   const { pestana = 'resumen' } = ruta.useSearch()
-  const { puede } = useSesion()
   const detalle = useQuery(consultaEquipo(etiqueta))
   const ubicacion = useQuery({
     queryKey: ['equipos', 'ubicacion', etiqueta],
@@ -62,8 +59,6 @@ export function FichaEquipo() {
         .get<UbicacionDelEquipo>(`${API_EQUIPOS}/${encodeURIComponent(etiqueta)}/ubicacion`)
         .catch(() => null),
   })
-  const [reservando, setReservando] = useState(false)
-  const movil = useIsMobile()
   const e = detalle.data
   useTituloDePantalla(e?.etiqueta ?? etiqueta)
 
@@ -89,10 +84,6 @@ export function FichaEquipo() {
     )
   }
 
-  const puedeCambiarEstado = puede('inventario.equipos.cambiar-estado') && !!e && !e.enGarantia
-  const puedeReservar =
-    puedeCambiarEstado && e.estado === 'DISPONIBLE' && e.estadosSiguientes.includes('RESERVADO')
-
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
@@ -100,101 +91,141 @@ export function FichaEquipo() {
       {!e ? (
         <Cargando />
       ) : (
-        <>
-          <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
-            <div className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
-              <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
-                {e.imagen ? (
-                  <img
-                    src={urlApi(e.imagen.url)}
-                    alt={`Foto de ${e.etiqueta}`}
-                    className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-                  />
-                ) : (
-                  <Laptop className="size-8 text-muted-foreground" aria-hidden />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="font-mono text-2xl font-semibold tracking-tight">{e.etiqueta}</h1>
-                <p className="text-sm text-muted-foreground">
-                  {[
-                    e.tipoActivo?.nombre,
-                    [e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' '),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || '—'}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <EstadoDeEquipo estado={e.estado} motivo={motivoDelEstado(e)} />
-                  {e.enGarantia && <Marca>Con el proveedor (garantía)</Marca>}
-                  {e.alquilado && <Marca>Alquilado</Marca>}
-                </div>
-              </div>
-              {puedeReservar && (
-                <Button variant="outline" onClick={() => setReservando(true)}>
-                  <Bookmark aria-hidden />
-                  Reservar
-                </Button>
-              )}
-            </div>
-            <DatosClave e={e} ubicacion={ubicacion.data ?? null} />
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Secciones del equipo"
-            className="-mb-2 flex gap-1 overflow-x-auto border-b [scrollbar-width:none]"
-          >
-            {PESTANAS_FICHA.map(({ id, titulo }) => {
-              const Icono = ICONOS[id]
-              return (
-                <Link
-                  key={id}
-                  role="tab"
-                  aria-selected={pestana === id}
-                  from="/inventario/equipos/$etiqueta"
-                  search={(previa) => ({ ...previa, pestana: id === 'resumen' ? undefined : id })}
-                  replace
-                  resetScroll={false}
-                  className={cn(
-                    '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
-                    pestana === id
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <Icono className="size-4" aria-hidden />
-                  {titulo}
-                </Link>
-              )
-            })}
-          </div>
-
-          <div role="tabpanel" className="pt-2">
-            {pestana === 'resumen' && (
-              <ResumenEquipo
-                e={e}
-                puedeLiberar={puedeCambiarEstado && e.estadosSiguientes.includes('DISPONIBLE')}
-              />
-            )}
-            {pestana === 'software' && <SoftwareEquipo e={e} />}
-            {pestana === 'compra' && <CompraEquipo etiqueta={e.etiqueta} />}
-            {pestana === 'historial' && <HistorialEquipo e={e} />}
-            {pestana === 'evidencias' && <EvidenciasEquipo etiqueta={e.etiqueta} />}
-            {pestana === 'soporte' && <SoporteEquipo etiqueta={e.etiqueta} />}
-          </div>
-
-          <Sheet open={reservando} onOpenChange={setReservando}>
-            <SheetContent
-              side={movil ? 'bottom' : 'right'}
-              className={movil ? 'h-[85dvh] rounded-t-2xl' : 'w-full sm:max-w-md'}
-            >
-              <ReservarEquipo etiqueta={e.etiqueta} alTerminar={() => setReservando(false)} />
-            </SheetContent>
-          </Sheet>
-        </>
+        <FichaCargada e={e} ubicacion={ubicacion.data ?? null} pestana={pestana} />
       )}
     </div>
+  )
+}
+
+/** La ficha con el equipo ya cargado: cabecera con sus acciones, datos clave y pestañas */
+function FichaCargada({
+  e,
+  ubicacion,
+  pestana,
+}: {
+  e: DetalleEquipo
+  ubicacion: UbicacionDelEquipo | null
+  pestana: PestanaFicha
+}) {
+  const { puede } = useSesion()
+  const navigate = useNavigate()
+  const garantias = useQuery(consultaGarantias(e.etiqueta))
+  const caso = e.enGarantia ? (garantias.data?.find((g) => g.etapa !== 'CERRADO') ?? null) : null
+  const [pedirRegistro, setPedirRegistro] = useState(false)
+  const atenderPedido = useCallback(() => setPedirRegistro(false), [])
+  const acciones = useAccionesDelEquipo({
+    e,
+    ubicacion,
+    caso,
+    alRegistrarSoporte: () => {
+      void navigate({
+        to: '/inventario/equipos/$etiqueta',
+        params: { etiqueta: e.etiqueta },
+        search: (previa) => ({ ...previa, pestana: 'soporte' }),
+        replace: true,
+        resetScroll: false,
+      })
+      setPedirRegistro(true)
+    },
+  })
+  const puedeCambiarEstado = puede('inventario.equipos.cambiar-estado') && !e.enGarantia
+
+  return (
+    <>
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+            {e.imagen ? (
+              <img
+                src={urlApi(e.imagen.url)}
+                alt={`Foto de ${e.etiqueta}`}
+                className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+              />
+            ) : (
+              <Laptop className="size-8 text-muted-foreground" aria-hidden />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-mono text-2xl font-semibold tracking-tight">{e.etiqueta}</h1>
+            <p className="text-sm text-muted-foreground">
+              {[
+                e.tipoActivo?.nombre,
+                [e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' '),
+              ]
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <EstadoDeEquipo estado={e.estado} motivo={motivoDelEstado(e)} />
+              {e.enGarantia && <Marca>Con el proveedor (garantía)</Marca>}
+              {e.alquilado && <Marca>Alquilado</Marca>}
+            </div>
+          </div>
+          {acciones.botones}
+        </div>
+        {caso && (
+          <AvisoDeGarantia
+            caso={caso}
+            puedeGestionar={puede('inventario.equipos.cambiar-estado')}
+            alElegir={acciones.abrirGarantia}
+          />
+        )}
+        <DatosClave e={e} ubicacion={ubicacion} />
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Secciones del equipo"
+        className="-mb-2 flex gap-1 overflow-x-auto border-b [scrollbar-width:none]"
+      >
+        {PESTANAS_FICHA.map(({ id, titulo }) => {
+          const Icono = ICONOS[id]
+          return (
+            <Link
+              key={id}
+              role="tab"
+              aria-selected={pestana === id}
+              from="/inventario/equipos/$etiqueta"
+              search={(previa) => ({ ...previa, pestana: id === 'resumen' ? undefined : id })}
+              replace
+              resetScroll={false}
+              className={cn(
+                '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+                pestana === id
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icono className="size-4" aria-hidden />
+              {titulo}
+            </Link>
+          )
+        })}
+      </div>
+
+      <div role="tabpanel" className="pt-2">
+        {pestana === 'resumen' && (
+          <ResumenEquipo
+            e={e}
+            puedeLiberar={puedeCambiarEstado && e.estadosSiguientes.includes('DISPONIBLE')}
+          />
+        )}
+        {pestana === 'software' && <SoftwareEquipo e={e} />}
+        {pestana === 'compra' && <CompraEquipo etiqueta={e.etiqueta} />}
+        {pestana === 'historial' && <HistorialEquipo e={e} />}
+        {pestana === 'evidencias' && <EvidenciasEquipo etiqueta={e.etiqueta} />}
+        {pestana === 'soporte' && (
+          <SoporteEquipo
+            etiqueta={e.etiqueta}
+            pedirRegistro={pedirRegistro}
+            alAtenderPedido={atenderPedido}
+          />
+        )}
+      </div>
+
+      {acciones.paneles}
+      {acciones.barraMovil}
+    </>
   )
 }
 

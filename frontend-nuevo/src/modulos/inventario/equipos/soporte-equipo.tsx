@@ -43,6 +43,7 @@ import {
   type AtencionEquipo,
   type CasoGarantia,
 } from './modelo'
+import { consultaGarantias } from './consultas'
 import { Tarjeta } from './tarjeta'
 
 type Origen = 'todo' | 'ticket' | 'directa' | 'garantia'
@@ -74,7 +75,16 @@ function ahoraLocal(): string {
  * Pestaña Soporte: tickets resueltos, soporte directo (sin ticket) y garantías en una sola línea de tiempo, con
  * búsqueda y filtros; TI registra y corrige aquí lo que atendió sin ticket.
  */
-export function SoporteEquipo({ etiqueta }: { etiqueta: string }) {
+export function SoporteEquipo({
+  etiqueta,
+  pedirRegistro = false,
+  alAtenderPedido,
+}: {
+  etiqueta: string
+  /** Se pidió "Registrar soporte" desde fuera (el menú ⋯ o Ctrl+K): se abre el formulario y se avisa */
+  pedirRegistro?: boolean
+  alAtenderPedido?: () => void
+}) {
   const { puede } = useSesion()
   const puedeRegistrar = puede('soporte.tickets.atender')
   const base = `${API_EQUIPOS}/${encodeURIComponent(etiqueta)}`
@@ -84,17 +94,19 @@ export function SoporteEquipo({ etiqueta }: { etiqueta: string }) {
     queryKey: claveAtenciones,
     queryFn: () => api.get<AtencionEquipo[]>(`${base}/atenciones`),
   })
-  const garantias = useQuery({
-    queryKey: ['equipos', 'garantias', etiqueta],
-    queryFn: () => api.get<CasoGarantia[]>(`${base}/garantias`).catch(() => [] as CasoGarantia[]),
-  })
+  const garantias = useQuery(consultaGarantias(etiqueta))
   const [confirmar, dialogoConfirmar] = useConfirmar()
 
   const [texto, setTexto] = useState('')
   const buscado = useDeferredValue(texto.trim().toLowerCase())
   const [origen, setOrigen] = useState<Origen>('todo')
   const [mostrados, setMostrados] = useState(POR_PAGINA)
-  const [formulario, setFormulario] = useState<{ atencion: AtencionEquipo | null } | null>(null)
+  const [formularioPropio, setFormulario] = useState<{ atencion: AtencionEquipo | null } | null>(
+    null,
+  )
+  // Pedido desde fuera: se ve abierto hasta que se cierra (entonces se avisa para que no se vuelva a abrir)
+  const formulario =
+    formularioPropio ?? (pedirRegistro && puedeRegistrar ? { atencion: null } : null)
   const [visor, setVisor] = useState<{ atencion: AtencionEquipo; indice: number } | null>(null)
 
   const guardarLista = (lista: AtencionEquipo[]) => {
@@ -317,7 +329,10 @@ export function SoporteEquipo({ etiqueta }: { etiqueta: string }) {
             setFormulario({ atencion: actualizada })
           }
         }}
-        alCerrar={() => setFormulario(null)}
+        alCerrar={() => {
+          setFormulario(null)
+          alAtenderPedido?.()
+        }}
       />
 
       <VisorFotos

@@ -311,8 +311,57 @@ export interface CasoGarantia {
   abiertoPor: string | null
   tieneFormato: boolean
   intervenciones?: { id: number; fecha: string; detalle: string; solucionado: boolean }[]
+  /** Lo que falta para cerrar según la última intervención (solo casos abiertos) */
   pendiente: string | null
+  pendienteTipo?: 'PIEZA' | 'VISITA' | 'OTRO' | null
+  pendienteEstimada?: string | null
+  contacto?: string | null
 }
+
+/** Lo que se propone al abrir un caso: el proveedor y la garantía de la última compra (GET …/garantias/propuesta) */
+export interface PropuestaGarantia {
+  proveedor: string | null
+  contacto: string | null
+  garantiaHasta: string | null
+  garantiaVigente: boolean | null
+  compra: string | null
+}
+
+/** Al cerrar un caso: si el proveedor lo reemplazó, el equipo nuevo y a quién asignarlo */
+export interface CierreGarantia {
+  caso: CasoGarantia
+  equipoNuevo: string | null
+  personaId: number | null
+  personaBusqueda: string | null
+}
+
+export const RESULTADOS_GARANTIA: {
+  valor: NonNullable<CasoGarantia['resultado']>
+  titulo: string
+  detalle: string
+}[] = [
+  {
+    valor: 'REPARADO',
+    titulo: 'Reparado',
+    detalle: 'Sigue en uso; si se lo llevaron, vuelve a asignado o disponible.',
+  },
+  {
+    valor: 'REEMPLAZADO',
+    titulo: 'Reemplazado',
+    detalle: 'Se registra el equipo nuevo y este pasa a inactivo.',
+  },
+  {
+    valor: 'RECHAZADO',
+    titulo: 'Rechazado',
+    detalle: 'No lo cubrió la garantía; si se lo llevaron, vuelve inoperativo.',
+  },
+]
+
+export const PENDIENTES_GARANTIA = [
+  { valor: 'PIEZA', titulo: 'Una pieza' },
+  { valor: 'VISITA', titulo: 'Otra visita' },
+  { valor: 'OTRO', titulo: 'Otra cosa' },
+] as const
 
 export const RESULTADO_GARANTIA: Record<NonNullable<CasoGarantia['resultado']>, string> = {
   REPARADO: 'Reparado',
@@ -473,3 +522,7 @@ export const textoMotivo = (
   m && (m.motivo || m.por)
     ? [m.motivo, m.por && `por ${m.por}`, m.desde && fecha(m.desde)].filter(Boolean).join(' · ')
     : null
+
+/** Los estados que se eligen en "Cambiar estado": reservar y dar de baja van por su lado */
+export const estadosParaCambiar = (e: DetalleEquipo) =>
+  e.estadosSiguientes.filter((estado) => estado !== 'RESERVADO' && estado !== 'INACTIVO')
