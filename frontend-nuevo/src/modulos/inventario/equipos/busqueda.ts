@@ -65,3 +65,25 @@ export function parametrosApi(busqueda: BusquedaEquipos): Record<string, string 
 }
 
 export const hayFiltros = (busqueda: BusquedaEquipos) => FILTROS.some((f) => !!busqueda[f])
+
+/** Las pestañas de la ficha del equipo, en orden; la elegida va en la dirección (?pestana=historial) */
+export const PESTANAS_FICHA = [
+  { id: 'resumen', titulo: 'Resumen' },
+  { id: 'software', titulo: 'Software y configuración' },
+  { id: 'evidencias', titulo: 'Evidencias' },
+  { id: 'compra', titulo: 'Compra y licencias' },
+  { id: 'soporte', titulo: 'Soporte' },
+  { id: 'historial', titulo: 'Historial' },
+] as const
+
+export type PestanaFicha = (typeof PESTANAS_FICHA)[number]['id']
+
+export interface BusquedaFicha {
+  pestana?: PestanaFicha
+}
+
+/** Una pestaña que no existe (un enlace viejo o mal escrito) abre el Resumen */
+export function validarBusquedaFicha(search: Record<string, unknown>): BusquedaFicha {
+  const pestana = PESTANAS_FICHA.find((p) => p.id === search.pestana)?.id
+  return { pestana: pestana === 'resumen' ? undefined : pestana }
+}

@@ -70,7 +70,7 @@ export interface OpcionesEquipo {
   sedes: Referencia[]
 }
 
-/** Lo que la vista rápida muestra del detalle (GET /{etiqueta}; el detalle completo llega con la ficha) */
+/** La ficha del equipo (GET /{etiqueta}, EquipoDtos.Detalle): la usan la vista rápida y la ficha completa */
 export interface DetalleEquipo {
   id: number
   etiqueta: string
@@ -84,30 +84,200 @@ export interface DetalleEquipo {
   sede: Referencia | null
   alquilado: boolean
   enGarantia: boolean
+  /** MOVIL, COMPUTO… decide qué datos tiene sentido mostrar */
   categoriaActivo: string | null
   numeroSerie: string | null
+  imei2: string | null
+  color: string | null
   nombrePc: string | null
   ip: string | null
+  macWifi: string | null
+  macEthernet: string | null
+  nombreUsuarioPc: string | null
+  dominio: string | null
+  vpn: string | null
+  osLicenciado: boolean
   ultimoMantenimiento: string | null
+  notasCondicion: string | null
+  /** Clave del programa (Anydesk, Rustdesk…) y su código */
+  accesosRemotos: { herramienta: string; codigo: string }[]
+  sistemaOperativo: { id: number; nombre: string; esAntivirus: boolean } | null
+  aplicaciones: { id: number; nombre: string; esAntivirus: boolean }[]
   especificaciones: {
     cpu: string | null
     ramGb: number | null
     discoDuroGb: number | null
     tipoDiscoDuro: string | null
     ssdGb: number | null
+    gpu: string | null
+    motherboard: string | null
   } | null
   asignacionActual: { id: number; persona: string | null; dni: string | null; desde: string } | null
   imagen: { fuente: 'EQUIPO' | 'MODELO'; url: string } | null
   /** Para quién está reservado (null si no lo está) */
   reserva: ReservaDelEquipo | null
   /** Del más reciente al más antiguo */
-  historialDeEstados: {
-    estadoNuevo: string
-    motivo: string | null
-    fecha: string
-    usuario: string | null
+  historialDeEstados: CambioDeEstado[]
+  /** De la más reciente a la más antigua */
+  historialDeAsignaciones: AsignacionPasada[]
+  /** Informes de mantenimiento, del más reciente al más antiguo */
+  historialDeMantenimientos: MantenimientoDelEquipo[]
+  creadoEn: string | null
+  actualizadoEn: string | null
+}
+
+export interface CambioDeEstado {
+  estadoAnterior: string | null
+  estadoNuevo: string
+  motivo: string | null
+  fecha: string
+  usuario: string | null
+  /** La baja: su informe (el código va al final del motivo) */
+  informeBajaId: number | null
+  informeBajaCodigo: string | null
+}
+
+export interface AsignacionPasada {
+  id: number
+  persona: string | null
+  dni: string | null
+  desde: string
+  hasta: string | null
+  tipo: string | null
+  motivoDevolucion: string | null
+  /** El informe técnico de la devolución por avería (null si no tiene) */
+  informeOrigen?: 'REDACTADO' | 'SUBIDO' | null
+  informeValidacion?: 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO' | null
+  actas: {
+    id: number
+    codigo: string
+    tipo: 'ENTREGA' | 'DEVOLUCION' | 'VENTA'
+    estado: keyof typeof ESTADO_DE_ACTA
   }[]
 }
+
+export interface MantenimientoDelEquipo {
+  id: number
+  codigo: string | null
+  tipo: string
+  fecha: string
+  tecnico: string | null
+  estado: keyof typeof ESTADO_DE_MANTENIMIENTO
+  programacion: string
+}
+
+/** Las líneas (chips) del equipo: un celular muestra su número (GET /{etiqueta}/lineas) */
+export interface LineaDelEquipo {
+  id: number
+  numero: string
+  operador: string | null
+  operadorLogoUrl: string | null
+  plan: string | null
+  estado: string
+}
+
+/** Dónde está dentro de su sede (GET /{etiqueta}/ubicacion) */
+export interface UbicacionDelEquipo {
+  id: number | null
+  nombre: string | null
+  fijo: boolean
+  sedeId: number | null
+  estado: string | null
+  enUso: boolean
+  conPersona: boolean
+}
+
+/** Los programas de acceso remoto: su nombre y la dirección de su ícono (GET /herramientas-remotas) */
+export interface ProgramasRemotos {
+  nombres: Record<string, string>
+  iconos: Record<string, string>
+}
+
+/** Un movimiento de la auditoría del equipo (GET /{etiqueta}/cambios) */
+export interface MovimientoDelEquipo {
+  id: number
+  fecha: string
+  accion: 'CREO' | 'EDITO' | 'ELIMINO' | 'RESTAURO'
+  usuario: string
+  tabla: string
+  tablaNombre: string
+  registro: string
+  descripcion: string | null
+  cambios: {
+    campo: string
+    etiqueta: string
+    antes: string | null
+    despues: string | null
+    oculto: boolean
+  }[]
+}
+
+export const TIPO_DE_ACTA = {
+  ENTREGA: 'Entrega',
+  DEVOLUCION: 'Devolución',
+  VENTA: 'Venta',
+} as const
+
+export const ESTADO_DE_ACTA = {
+  PENDIENTE: 'Pendiente de firma',
+  APROBADO: 'Firmada',
+  RECHAZADO: 'Rechazada',
+  SIN_FIRMA: 'Cerrada sin firma',
+  EN_REVISION: 'En papel · por revisar',
+  ANULADO: 'Anulada',
+} as const
+
+export const TIPO_DE_MANTENIMIENTO: Record<string, string> = {
+  PREVENTIVO: 'Preventivo',
+  CORRECTIVO: 'Correctivo',
+  PREDICTIVO: 'Predictivo',
+}
+
+export const ESTADO_DE_MANTENIMIENTO = {
+  PENDIENTE: 'Pendiente',
+  POR_FIRMAR: 'Por firmar',
+  FIRMADO: 'Firmado',
+  RECHAZADO: 'Rechazado',
+  SIN_FIRMA: 'Cerrado sin firma',
+  CANCELADO: 'Cancelado',
+} as const
+
+export const ACCION_DE_AUDITORIA = {
+  CREO: { nombre: 'Creó', punto: 'bg-emerald-500' },
+  EDITO: { nombre: 'Editó', punto: 'bg-sky-500' },
+  ELIMINO: { nombre: 'Eliminó', punto: 'bg-red-500' },
+  RESTAURO: { nombre: 'Restauró', punto: 'bg-amber-500' },
+} as const
+
+/** Los programas que se abren con un enlace (lo registran en Windows al instalarse) */
+const ENLACES_REMOTOS: Partial<Record<string, (id: string) => string>> = {
+  anydesk: (id) => `anydesk:${id}`,
+  rustdesk: (id) => `rustdesk://${id}`,
+  teamviewer: (id) => `teamviewer10://control?device=${id}`,
+}
+
+/**
+ * El enlace que abre AnyDesk, RustDesk o TeamViewer conectándose a ese código, o null si el programa no tiene uno.
+ * Solo acepta un ID (letras, números, @ . _ -), así que el enlace no puede llevar otra cosa.
+ */
+export function enlaceRemoto(herramienta: string, codigo: string): string | null {
+  const id = codigo.replace(/\s+/g, '')
+  const enlace = ENLACES_REMOTOS[herramienta.toLowerCase().replace(/\s+/g, '')]
+  return enlace && /^[A-Za-z0-9@._-]+$/.test(id) ? enlace(id) : null
+}
+
+/** Nombre visible del programa ("Anydesk" → "AnyDesk") */
+export function nombreDelPrograma(herramienta: string, programas?: ProgramasRemotos): string {
+  return (
+    programas?.nombres[herramienta] ??
+    { Anydesk: 'AnyDesk', Rustdesk: 'RustDesk', Teamviewer: 'TeamViewer' }[herramienta] ??
+    herramienta
+  )
+}
+
+/** "987 654 321" */
+export const celular = (numero: string) =>
+  /^\d{9}$/.test(numero) ? numero.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : numero
 
 export interface ReservaDelEquipo {
   id: number

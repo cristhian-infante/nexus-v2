@@ -19,7 +19,11 @@ import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
 import { SinPermiso } from '@/paginas/sin-permiso'
 import { registrarVista } from '@/compartido/vista-rapida'
-import { validarBusqueda as busquedaEquipos } from '@/modulos/inventario/equipos/busqueda'
+import {
+  validarBusqueda as busquedaEquipos,
+  validarBusquedaFicha,
+} from '@/modulos/inventario/equipos/busqueda'
+import { FichaEquipo } from '@/modulos/inventario/equipos/ficha-equipo'
 import { ListaEquipos } from '@/modulos/inventario/equipos/lista-equipos'
 import { VistaEquipo } from '@/modulos/inventario/equipos/vista-equipo'
 
@@ -107,9 +111,8 @@ const equipos = createRoute({
 const fichaEquipo = createRoute({
   getParentRoute: () => conSesion,
   path: '/inventario/equipos/$etiqueta',
-  component: conPermiso('inventario.equipos.ver-detalle', 'Equipo', () => (
-    <EnConstruccion titulo="Ficha del equipo" />
-  )),
+  validateSearch: validarBusquedaFicha,
+  component: conPermiso('inventario.equipos.ver-detalle', 'Equipo', FichaEquipo),
 })
 
 /** Las pantallas ya construidas (no van a "en construcción") */

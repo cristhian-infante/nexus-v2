@@ -1,0 +1,294 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, getRouteApi } from '@tanstack/react-router'
+import {
+  AlertCircle,
+  Bookmark,
+  Building2,
+  Camera,
+  Hash,
+  History,
+  Layers,
+  LayoutGrid,
+  Laptop,
+  MapPin,
+  Receipt,
+  UserRound,
+  Wrench,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Volver } from '@/compartido/volver'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { api, ErrorApi, urlApi } from '@/nucleo/api'
+import { useTituloDePantalla } from '@/nucleo/camino'
+import { useSesion } from '@/nucleo/sesion'
+import { fecha } from '@/nucleo/formato'
+import { cn } from '@/lib/utils'
+import { consultaEquipo, motivoDelEstado } from './consultas'
+import { EstadoDeEquipo } from './estado-equipo'
+import { HistorialEquipo } from './historial-equipo'
+import { API_EQUIPOS, type DetalleEquipo, type UbicacionDelEquipo } from './modelo'
+import { PESTANAS_FICHA, type PestanaFicha } from './busqueda'
+import { ReservarEquipo } from './reservar'
+import { ResumenEquipo } from './resumen-equipo'
+
+const ruta = getRouteApi('/con-sesion/inventario/equipos/$etiqueta')
+
+const ICONOS: Record<PestanaFicha, React.ComponentType<{ className?: string }>> = {
+  resumen: LayoutGrid,
+  software: Layers,
+  evidencias: Camera,
+  compra: Receipt,
+  soporte: Wrench,
+  historial: History,
+}
+
+/** La ficha completa del equipo (docs/guia-nueva-version.md § 7): cabecera, datos clave y pestañas */
+export function FichaEquipo() {
+  const { etiqueta } = ruta.useParams()
+  const { pestana = 'resumen' } = ruta.useSearch()
+  const { puede } = useSesion()
+  const detalle = useQuery(consultaEquipo(etiqueta))
+  const ubicacion = useQuery({
+    queryKey: ['equipos', 'ubicacion', etiqueta],
+    queryFn: () =>
+      api
+        .get<UbicacionDelEquipo>(`${API_EQUIPOS}/${encodeURIComponent(etiqueta)}/ubicacion`)
+        .catch(() => null),
+  })
+  const [reservando, setReservando] = useState(false)
+  const movil = useIsMobile()
+  const e = detalle.data
+  useTituloDePantalla(e?.etiqueta ?? etiqueta)
+
+  if (detalle.isError) {
+    const error = ErrorApi.desde(detalle.error)
+    return (
+      <div className="mx-auto flex max-w-7xl flex-col gap-4">
+        <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
+        <div className="grid place-items-center gap-2 py-16 text-center" role="alert">
+          <AlertCircle className="size-6 text-muted-foreground" aria-hidden />
+          <p className="text-sm text-pretty">
+            {error.estado === 404
+              ? `El equipo ${etiqueta} no existe o fue eliminado.`
+              : error.message}
+          </p>
+          {error.estado !== 404 && (
+            <Button variant="outline" size="sm" onClick={() => detalle.refetch()}>
+              Reintentar
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const puedeCambiarEstado = puede('inventario.equipos.cambiar-estado') && !!e && !e.enGarantia
+  const puedeReservar =
+    puedeCambiarEstado && e.estado === 'DISPONIBLE' && e.estadosSiguientes.includes('RESERVADO')
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+      <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
+
+      {!e ? (
+        <Cargando />
+      ) : (
+        <>
+          <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
+              <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+                {e.imagen ? (
+                  <img
+                    src={urlApi(e.imagen.url)}
+                    alt={`Foto de ${e.etiqueta}`}
+                    className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+                  />
+                ) : (
+                  <Laptop className="size-8 text-muted-foreground" aria-hidden />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="font-mono text-2xl font-semibold tracking-tight">{e.etiqueta}</h1>
+                <p className="text-sm text-muted-foreground">
+                  {[
+                    e.tipoActivo?.nombre,
+                    [e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' '),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '—'}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <EstadoDeEquipo estado={e.estado} motivo={motivoDelEstado(e)} />
+                  {e.enGarantia && <Marca>Con el proveedor (garantía)</Marca>}
+                  {e.alquilado && <Marca>Alquilado</Marca>}
+                </div>
+              </div>
+              {puedeReservar && (
+                <Button variant="outline" onClick={() => setReservando(true)}>
+                  <Bookmark aria-hidden />
+                  Reservar
+                </Button>
+              )}
+            </div>
+            <DatosClave e={e} ubicacion={ubicacion.data ?? null} />
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Secciones del equipo"
+            className="-mb-2 flex gap-1 overflow-x-auto border-b [scrollbar-width:none]"
+          >
+            {PESTANAS_FICHA.map(({ id, titulo }) => {
+              const Icono = ICONOS[id]
+              return (
+                <Link
+                  key={id}
+                  role="tab"
+                  aria-selected={pestana === id}
+                  from="/inventario/equipos/$etiqueta"
+                  search={(previa) => ({ ...previa, pestana: id === 'resumen' ? undefined : id })}
+                  replace
+                  resetScroll={false}
+                  className={cn(
+                    '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+                    pestana === id
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icono className="size-4" aria-hidden />
+                  {titulo}
+                </Link>
+              )
+            })}
+          </div>
+
+          <div role="tabpanel" className="pt-2">
+            {pestana === 'resumen' && (
+              <ResumenEquipo
+                e={e}
+                puedeLiberar={puedeCambiarEstado && e.estadosSiguientes.includes('DISPONIBLE')}
+              />
+            )}
+            {pestana === 'historial' && <HistorialEquipo e={e} />}
+            {pestana !== 'resumen' && pestana !== 'historial' && (
+              <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+                Esta sección llega en el siguiente paso de la nueva versión.
+              </div>
+            )}
+          </div>
+
+          <Sheet open={reservando} onOpenChange={setReservando}>
+            <SheetContent
+              side={movil ? 'bottom' : 'right'}
+              className={movil ? 'h-[85dvh] rounded-t-2xl' : 'w-full sm:max-w-md'}
+            >
+              <ReservarEquipo etiqueta={e.etiqueta} alTerminar={() => setReservando(false)} />
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Serie, quién lo tiene, dónde está y de qué empresa es: lo primero que se busca */
+function DatosClave({ e, ubicacion }: { e: DetalleEquipo; ubicacion: UbicacionDelEquipo | null }) {
+  const movil = e.categoriaActivo === 'MOVIL'
+  return (
+    <dl className="grid grid-cols-2 border-t bg-muted/30 text-sm md:grid-cols-4">
+      <Celda icono={Hash} titulo={movil ? (e.imei2 ? 'IMEI 1 / IMEI 2' : 'IMEI') : 'N° de serie'}>
+        <dd className="mt-1 truncate font-mono font-medium">{e.numeroSerie ?? '—'}</dd>
+        {e.imei2 && <dd className="truncate font-mono font-medium">{e.imei2}</dd>}
+      </Celda>
+      <Celda icono={UserRound} titulo="Asignado a">
+        {e.asignacionActual ? (
+          <>
+            <dd className="mt-1 truncate font-medium">{e.asignacionActual.persona ?? '—'}</dd>
+            <dd className="text-xs text-muted-foreground tabular-nums">
+              desde {fecha(e.asignacionActual.desde)}
+            </dd>
+          </>
+        ) : e.reserva ? (
+          <>
+            <dd className="mt-1 truncate font-medium text-violet-700 dark:text-violet-300">
+              Para {e.reserva.persona.nombre ?? '—'}
+            </dd>
+            <dd className="text-xs text-muted-foreground">
+              {e.reserva.paraQueTexto}
+              {e.reserva.hasta ? ` · hasta ${fecha(e.reserva.hasta)}` : ''}
+            </dd>
+          </>
+        ) : (
+          <dd className="mt-1 truncate text-muted-foreground">
+            {ubicacion?.enUso && ubicacion.nombre ? `En uso en ${ubicacion.nombre}` : 'Sin asignar'}
+          </dd>
+        )}
+      </Celda>
+      <Celda icono={MapPin} titulo="Sede">
+        <dd className="mt-1 truncate font-medium">{e.sede?.nombre ?? '—'}</dd>
+        {e.sede && (
+          <dd className={cn('truncate text-xs', !ubicacion?.nombre && 'text-muted-foreground')}>
+            › {ubicacion?.nombre ?? 'Sin ubicación'}
+          </dd>
+        )}
+      </Celda>
+      <Celda icono={Building2} titulo="Empresa">
+        <dd className="mt-1 truncate font-medium">{e.empresa?.nombre ?? '—'}</dd>
+        {e.alquilado && (
+          <dd className="text-xs text-amber-700 dark:text-amber-400">
+            Alquilado · empresa externa
+          </dd>
+        )}
+      </Celda>
+    </dl>
+  )
+}
+
+/** Una celda de los datos clave: bordes entre celdas en 2 columnas (móvil) y en 4 (escritorio) */
+function Celda({
+  icono: Icono,
+  titulo,
+  children,
+}: {
+  icono: React.ComponentType<{ className?: string }>
+  titulo: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="min-w-0 border-b p-4 odd:border-r md:border-b-0 md:border-r md:last:border-r-0 [&:nth-child(n+3)]:border-b-0">
+      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icono className="size-3" aria-hidden />
+        {titulo}
+      </dt>
+      {children}
+    </div>
+  )
+}
+
+const Marca = ({ children }: { children: React.ReactNode }) => (
+  <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{children}</span>
+)
+
+function Cargando() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-4 rounded-xl border p-5">
+        <Skeleton className="size-20 rounded-lg" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-64" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-full" />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Skeleton className="h-56 lg:col-span-2" />
+        <Skeleton className="h-56" />
+      </div>
+    </div>
+  )
+}

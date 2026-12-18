@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { elegidos, parametrosApi, validarBusqueda } from './busqueda'
+import { elegidos, parametrosApi, validarBusqueda, validarBusquedaFicha } from './busqueda'
 
 describe('búsqueda de equipos en la URL', () => {
   it('descarta valores que no sirven: página 1 o inválida, orden de una columna que no existe, textos vacíos', () => {
@@ -36,5 +36,14 @@ describe('búsqueda de equipos en la URL', () => {
     expect(parametrosApi({ q: 'lap', tipo: '1,2', sede: '5' })).toEqual(
       expect.objectContaining({ busqueda: 'lap', tipoActivoId: '1,2', sedeId: '5' }),
     )
+  })
+})
+
+describe('pestaña de la ficha', () => {
+  it('acepta las que existen y deja el Resumen para lo demás', () => {
+    expect(validarBusquedaFicha({ pestana: 'historial' })).toEqual({ pestana: 'historial' })
+    expect(validarBusquedaFicha({ pestana: 'resumen' })).toEqual({ pestana: undefined })
+    expect(validarBusquedaFicha({ pestana: 'otra' })).toEqual({ pestana: undefined })
+    expect(validarBusquedaFicha({})).toEqual({ pestana: undefined })
   })
 })
