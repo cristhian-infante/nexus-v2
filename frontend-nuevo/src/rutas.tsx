@@ -18,6 +18,13 @@ import { EnConstruccion } from '@/paginas/en-construccion'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
 import { SinPermiso } from '@/paginas/sin-permiso'
+import { registrarVista } from '@/compartido/vista-rapida'
+import { validarBusqueda as busquedaEquipos } from '@/modulos/inventario/equipos/busqueda'
+import { ListaEquipos } from '@/modulos/inventario/equipos/lista-equipos'
+import { VistaEquipo } from '@/modulos/inventario/equipos/vista-equipo'
+
+/** Las vistas rápidas de cada entidad (?ver=tipo:id) */
+registrarVista('equipo', VistaEquipo)
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -90,9 +97,27 @@ const configuracion = createRoute({
   component: Configuracion,
 })
 
+/** Inventario › Equipos (docs/guia-nueva-version.md § 7) */
+const equipos = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/equipos',
+  validateSearch: busquedaEquipos,
+  component: conPermiso('inventario.equipos.ver', 'Equipos', ListaEquipos),
+})
+const fichaEquipo = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/equipos/$etiqueta',
+  component: conPermiso('inventario.equipos.ver-detalle', 'Equipo', () => (
+    <EnConstruccion titulo="Ficha del equipo" />
+  )),
+})
+
+/** Las pantallas ya construidas (no van a "en construcción") */
+const CONSTRUIDAS = new Set(['/', '/inventario/equipos'])
+
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
 const enConstruccion = [
-  ...new Set(PANTALLAS.map((p) => p.ruta).filter((ruta) => ruta !== '/')),
+  ...new Set(PANTALLAS.map((p) => p.ruta).filter((ruta) => !CONSTRUIDAS.has(ruta))),
 ].map((ruta) => {
   const variantes = PANTALLAS.filter((p) => p.ruta === ruta)
   const permiso = variantes.some((p) => !p.permiso) ? undefined : variantes[0].permiso
@@ -107,7 +132,7 @@ const enConstruccion = [
 export const router = createRouter({
   routeTree: raiz.addChildren([
     ingresar,
-    conSesion.addChildren([inicio, configuracion, ...enConstruccion]),
+    conSesion.addChildren([inicio, configuracion, equipos, fichaEquipo, ...enConstruccion]),
   ]),
   context: { queryClient },
   defaultPreload: 'intent',

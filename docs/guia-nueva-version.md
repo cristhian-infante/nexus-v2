@@ -131,9 +131,9 @@ elimina.
 | Módulo | Estado |
 |---|---|
 | Base del proyecto (React, shadcn/ui, colores, sesión con Microsoft) | Hecho |
-| Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Demo hecho, por decidir |
-| Inventario: equipos | Pendiente |
-| Inventario: asignaciones y actas | Pendiente |
+| Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Hecho (el menú muestra solo los módulos construidos) |
+| Inventario: equipos | En construcción: lista y vista rápida hechas; falta la ficha y las acciones |
+| Inventario: asignaciones y actas | Demo aprobado |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
 | Soporte: tickets y solicitudes | Pendiente |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |

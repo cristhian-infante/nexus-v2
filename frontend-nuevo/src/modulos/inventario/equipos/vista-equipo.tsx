@@ -1,0 +1,189 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { AlertCircle, ArrowRight, Laptop } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import type { PropsVista } from '@/compartido/vista-rapida'
+import { api, ErrorApi, urlApi } from '@/nucleo/api'
+import { useSesion } from '@/nucleo/sesion'
+import { fecha } from '@/nucleo/formato'
+import { EstadoDeEquipo } from './estado-equipo'
+import { API_EQUIPOS, type DetalleEquipo } from './modelo'
+
+const consultaEquipo = (etiqueta: string) => ({
+  queryKey: ['equipos', 'detalle', etiqueta],
+  queryFn: () => api.get<DetalleEquipo>(`${API_EQUIPOS}/${encodeURIComponent(etiqueta)}`),
+})
+
+/** Vista rápida de un equipo (?ver=equipo:ETIQUETA): lo esencial para decidir sin salir de donde se está */
+export function VistaEquipo({ id: etiqueta }: PropsVista) {
+  const { puede } = useSesion()
+  const permitido = puede('inventario.equipos.ver-detalle')
+  const detalle = useQuery({ ...consultaEquipo(etiqueta), enabled: permitido })
+  const e = detalle.data
+
+  return (
+    <>
+      <SheetHeader className="border-b">
+        <SheetTitle>{etiqueta}</SheetTitle>
+        <SheetDescription>
+          {e
+            ? [
+                e.tipoActivo?.nombre,
+                [e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' '),
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : ' '}
+        </SheetDescription>
+      </SheetHeader>
+
+      <div className="flex-1 overflow-y-auto px-4 pb-4">
+        {!permitido ? (
+          <Aviso texto="No tienes permiso para ver el detalle de los equipos." />
+        ) : detalle.isError ? (
+          <Aviso
+            texto={
+              ErrorApi.desde(detalle.error).estado === 404
+                ? 'Este equipo ya no existe (pudo eliminarse).'
+                : ErrorApi.desde(detalle.error).message
+            }
+            alReintentar={
+              ErrorApi.desde(detalle.error).estado === 404 ? undefined : () => detalle.refetch()
+            }
+          />
+        ) : !e ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-36 w-full rounded-lg" />
+            <Skeleton className="h-5 w-24" />
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="grid h-36 place-items-center overflow-hidden rounded-lg bg-muted">
+              {e.imagen ? (
+                <img
+                  src={urlApi(e.imagen.url)}
+                  alt={`Foto de ${e.etiqueta}`}
+                  className="h-full w-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+                />
+              ) : (
+                <Laptop className="size-10 text-muted-foreground" aria-hidden />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <EstadoDeEquipo estado={e.estado} />
+              {e.enGarantia && <Marca>Con el proveedor (garantía)</Marca>}
+              {e.alquilado && <Marca>Alquilado</Marca>}
+            </div>
+
+            {motivoDelEstado(e) && (
+              <p className="-mt-2 text-sm text-muted-foreground">{motivoDelEstado(e)}</p>
+            )}
+
+            <section aria-label="Asignación actual" className="rounded-lg border p-3">
+              <h3 className="text-xs font-medium text-muted-foreground">Asignado a</h3>
+              {e.asignacionActual ? (
+                <>
+                  <p className="mt-0.5 font-medium">{e.asignacionActual.persona ?? 'Sin nombre'}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {e.asignacionActual.dni ? `DNI ${e.asignacionActual.dni} · ` : ''}desde{' '}
+                    {fecha(e.asignacionActual.desde)}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-0.5 text-sm text-muted-foreground">Nadie lo tiene ahora</p>
+              )}
+            </section>
+
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <Dato
+                titulo={e.categoriaActivo === 'MOVIL' ? 'IMEI' : 'Número de serie'}
+                valor={e.numeroSerie}
+              />
+              <Dato titulo="Empresa" valor={e.empresa?.nombre} />
+              <Dato titulo="Sede" valor={e.sede?.nombre} />
+              {e.nombrePc && <Dato titulo="Nombre del PC" valor={e.nombrePc} />}
+              {e.ip && <Dato titulo="IP" valor={e.ip} />}
+              {especificaciones(e) && (
+                <Dato titulo="Especificaciones" valor={especificaciones(e)} />
+              )}
+              <Dato
+                titulo="Último mantenimiento"
+                valor={e.ultimoMantenimiento ? fecha(e.ultimoMantenimiento) : 'Sin registro'}
+              />
+            </dl>
+          </div>
+        )}
+      </div>
+
+      <SheetFooter className="border-t">
+        <Button asChild>
+          <Link to="/inventario/equipos/$etiqueta" params={{ etiqueta }}>
+            Abrir ficha completa
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      </SheetFooter>
+    </>
+  )
+}
+
+/** Por qué está en su estado (el último cambio a ese estado), salvo Asignado y Disponible, que se explican solos */
+function motivoDelEstado(e: DetalleEquipo): string | null {
+  if (e.estado === 'ASIGNADO' || e.estado === 'DISPONIBLE') {
+    return null
+  }
+  const cambio = e.historialDeEstados?.find((h) => h.estadoNuevo === e.estado)
+  return cambio?.motivo
+    ? [cambio.motivo, cambio.usuario && `por ${cambio.usuario}`, fecha(cambio.fecha)]
+        .filter(Boolean)
+        .join(' · ')
+    : null
+}
+
+/** "Core i5 · 16 GB RAM · SSD 512 GB" */
+function especificaciones(e: DetalleEquipo): string | null {
+  const s = e.especificaciones
+  if (!s) {
+    return null
+  }
+  const partes = [
+    s.cpu,
+    s.ramGb && `${s.ramGb} GB RAM`,
+    s.ssdGb && `SSD ${s.ssdGb} GB`,
+    s.discoDuroGb && `${s.tipoDiscoDuro ?? 'Disco'} ${s.discoDuroGb} GB`,
+  ].filter(Boolean)
+  return partes.length ? partes.join(' · ') : null
+}
+
+function Dato({ titulo, valor }: { titulo: string; valor: string | null | undefined }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{titulo}</dt>
+      <dd className="min-w-0 text-right break-words">{valor || '—'}</dd>
+    </>
+  )
+}
+
+const Marca = ({ children }: { children: React.ReactNode }) => (
+  <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{children}</span>
+)
+
+function Aviso({ texto, alReintentar }: { texto: string; alReintentar?: () => void }) {
+  return (
+    <div className="mt-6 grid place-items-center gap-2 text-center" role="alert">
+      <AlertCircle className="size-6 text-muted-foreground" aria-hidden />
+      <p className="text-sm text-pretty">{texto}</p>
+      {alReintentar && (
+        <Button variant="outline" size="sm" onClick={alReintentar}>
+          Reintentar
+        </Button>
+      )}
+    </div>
+  )
+}

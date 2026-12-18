@@ -40,7 +40,7 @@ export function Armazon() {
   return (
     <SidebarProvider>
       <MenuLateral activa={activa} />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
           <SidebarTrigger
             className="hidden md:inline-flex"
@@ -52,7 +52,7 @@ export function Armazon() {
             <MenuUsuario />
           </div>
         </header>
-        <main className="flex-1 px-4 py-5 pb-24 md:px-6 md:pb-8">
+        <main className="min-w-0 flex-1 px-4 py-5 pb-24 md:px-6 md:pb-8">
           <Outlet />
         </main>
       </SidebarInset>
