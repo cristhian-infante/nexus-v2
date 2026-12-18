@@ -61,7 +61,10 @@ type ConstructorLectorNativo = (new (opciones: { formats: string[] }) => LectorN
   getSupportedFormats(): Promise<string[]>;
 };
 
-type Estado = 'abriendo' | 'buscando' | 'leido' | 'sin_lectura';
+type Estado = 'abriendo' | 'buscando' | 'leido' | 'rechazado' | 'sin_lectura';
+
+/** Si lo leído no sirve para el dato que toca (no es una MAC, ya está en otro equipo…), el porqué; null si sirve */
+export type ValidarLectura = (texto: string) => string | null;
 
 /** La cámara elegida la última vez, en este navegador */
 const CLAVE_CAMARA = 'nx-escaner-camara';
@@ -93,12 +96,22 @@ function leerCamaraGuardada(): string | null {
             class="pointer-events-none absolute inset-x-[6%] top-[22%] bottom-[22%] rounded-xl border-4 transition-colors duration-150"
             [class]="claseRecuadro()"
           ></div>
-          <p
-            class="absolute top-3 left-3 rounded bg-black/50 px-2 py-0.5 text-sm font-medium text-white"
-          >
-            {{ titulo() }}
-          </p>
-          <div class="absolute top-3 right-3 flex items-center gap-2">
+          @if (instruccion(); as paso) {
+            <!-- Lo que toca escanear ahora, en grande: no hay que adivinar el orden -->
+            <div class="absolute inset-x-3 top-3 rounded-xl bg-black/70 px-3 py-2 text-white" aria-live="polite">
+              @if (paso.antes) {
+                <p class="text-xs font-medium tracking-wide text-white/70 uppercase">{{ paso.antes }}</p>
+              }
+              <p class="text-lg leading-tight font-semibold">{{ paso.texto }}</p>
+            </div>
+          } @else {
+            <p
+              class="absolute top-3 left-3 rounded bg-black/50 px-2 py-0.5 text-sm font-medium text-white"
+            >
+              {{ titulo() }}
+            </p>
+          }
+          <div class="absolute right-3 flex items-center gap-2" [class]="instruccion() ? 'top-24' : 'top-3'">
             <!-- Con varias cámaras (la de la laptop, DroidCam, una USB…) se elige cuál; queda recordada -->
             @if (camaras().length > 1) {
               <select
@@ -144,6 +157,13 @@ function leerCamaraGuardada(): string | null {
                   ✓ Leído: <span class="font-mono">{{ ultimo() }}</span>
                 </p>
               }
+              @case ('rechazado') {
+                <p
+                  class="rounded-lg bg-red-600/90 px-3 py-2 text-center text-sm font-semibold text-white"
+                >
+                  ✕ {{ rechazo() }}
+                </p>
+              }
               @case ('sin_lectura') {
                 <p
                   class="rounded-lg bg-red-600/90 px-3 py-2 text-center text-sm font-medium text-white"
@@ -178,6 +198,12 @@ function leerCamaraGuardada(): string | null {
               </p>
             }
           </div>
+          @if (puedeDeshacer()) {
+            <button hlmBtn variant="ghost" size="sm" (click)="deshacer.emit()" title="Borra lo último que se leyó">Deshacer</button>
+          }
+          @if (puedeSaltar()) {
+            <button hlmBtn variant="ghost" size="sm" (click)="saltar.emit()" title="Este equipo no tiene este dato: pasa al siguiente">Saltar</button>
+          }
           <button hlmBtn variant="outline" (click)="cerrar()">Terminar</button>
         </div>
       </hlm-dialog-content>
@@ -187,7 +213,17 @@ function leerCamaraGuardada(): string | null {
 export class EscanerCodigos implements OnDestroy {
   readonly abierto = model(false);
   readonly titulo = input('Escanear códigos');
+  /** Lo que toca leer ahora ("Equipo 3" · "Escanea la MAC WiFi"): reemplaza al título */
+  readonly instruccion = input<{ antes?: string; texto: string } | null>(null);
+  /** Revisa cada lectura antes de pasarla: si no sirve, se avisa en rojo y no se emite */
+  readonly validar = input<ValidarLectura | null>(null);
+  readonly puedeDeshacer = input(false);
+  readonly puedeSaltar = input(false);
   readonly leido = output<string>();
+  readonly deshacer = output<void>();
+  readonly saltar = output<void>();
+  /** Por qué no se tomó la última lectura */
+  readonly rechazo = signal<string | null>(null);
 
   readonly error = signal<string | null>(null);
   readonly estado = signal<Estado>('abriendo');
@@ -232,6 +268,7 @@ export class EscanerCodigos implements OnDestroy {
     switch (this.estado()) {
       case 'leido':
         return 'border-emerald-400 bg-emerald-400/15';
+      case 'rechazado':
       case 'sin_lectura':
         return 'border-red-500 bg-red-500/10';
       default:
@@ -404,7 +441,9 @@ export class EscanerCodigos implements OnDestroy {
       return;
     }
     const pasado = Date.now() - this.ultimaLecturaEn;
-    if (this.estado() === 'leido' && pasado > 1200) {
+    if (this.estado() === 'rechazado' && pasado > 2500) {
+      this.estado.set('buscando');
+    } else if (this.estado() === 'leido' && pasado > 1200) {
       this.estado.set('buscando');
     } else if (this.estado() === 'buscando' && pasado > MS_SIN_LECTURA) {
       this.estado.set('sin_lectura');
@@ -417,14 +456,26 @@ export class EscanerCodigos implements OnDestroy {
       return;
     }
     const ahora = Date.now();
-    this.ultimaLecturaEn = ahora;
-    this.estado.set('leido');
     const visto = this.vistos.get(texto);
     this.vistos.set(texto, ahora);
-    // El mismo código sigue frente a la cámara: verde, pero no se vuelve a pasar a la tabla
+    // El mismo código sigue frente a la cámara: no se vuelve a pasar a la tabla (ni se repite el aviso)
     if (visto !== undefined && ahora - visto < MS_ENTRE_IGUALES) {
+      if (this.estado() !== 'rechazado') {
+        this.ultimaLecturaEn = ahora;
+        this.estado.set('leido');
+      }
       return;
     }
+    this.ultimaLecturaEn = ahora;
+    const problema = this.validar()?.(texto) ?? null;
+    if (problema) {
+      this.rechazo.set(problema);
+      this.estado.set('rechazado');
+      this.pitido(320, 0.25);
+      navigator.vibrate?.([80, 60, 80]);
+      return;
+    }
+    this.estado.set('leido');
     this.ultimo.set(texto);
     this.leidos.update((lista) => [...lista, texto]);
     this.pitido();
@@ -433,16 +484,16 @@ export class EscanerCodigos implements OnDestroy {
   }
 
   /** Un pitido corto, como el de un lector */
-  private pitido(): void {
+  private pitido(frecuencia = 1800, duracion = 0.08): void {
     try {
       this.audio ??= new AudioContext();
       const oscilador = this.audio.createOscillator();
       const volumen = this.audio.createGain();
-      oscilador.frequency.value = 1800;
+      oscilador.frequency.value = frecuencia;
       volumen.gain.value = 0.08;
       oscilador.connect(volumen).connect(this.audio.destination);
       oscilador.start();
-      oscilador.stop(this.audio.currentTime + 0.08);
+      oscilador.stop(this.audio.currentTime + duracion);
     } catch {
       // Sin sonido: no pasa nada
     }

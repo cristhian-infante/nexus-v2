@@ -1,4 +1,15 @@
-import { ColumnaLote, FilaLote, etiquetasDelLote, filaVacia, leerPegado, pegarEnFilas, problemasDelLote } from './crear-lote';
+import {
+  ColumnaLote,
+  FilaLote,
+  etiquetasDelLote,
+  extraerMac,
+  filaVacia,
+  leerPegado,
+  pegarEnFilas,
+  problemasDelLote,
+  revisarLectura,
+  siguienteDato,
+} from './crear-lote';
 
 const fila = (numeroSerie: string, macWifi = '', macEthernet = ''): FilaLote => ({ ...filaVacia(), numeroSerie, macWifi, macEthernet });
 
@@ -62,5 +73,52 @@ describe('Problemas del lote antes de crear', () => {
     expect(problemas[2].macWifi).toBe('Repetido en el lote (filas 3, 4).');
     expect(problemas[3].macEthernet).toBe('Repetido en el lote (filas 3, 4).');
     expect(problemas[3].macWifi).toBeUndefined();
+  });
+});
+
+describe('Escanear equipo por equipo', () => {
+  const campos = ['numeroSerie', 'macWifi'] as const;
+
+  it('pide la serie, luego su MAC y recién después el equipo siguiente (llenando antes los huecos)', () => {
+    expect(siguienteDato([filaVacia()], [...campos], new Set())).toEqual({ fila: 0, campo: 'numeroSerie' });
+    expect(siguienteDato([fila('PF1')], [...campos], new Set())).toEqual({ fila: 0, campo: 'macWifi' });
+    expect(siguienteDato([fila('PF1', 'AA:BB:CC:DD:EE:01')], [...campos], new Set())).toEqual({ fila: 1, campo: 'numeroSerie' });
+    expect(siguienteDato([fila('PF1', 'AA:BB:CC:DD:EE:01'), fila('', 'AA:BB:CC:DD:EE:02')], [...campos], new Set())).toEqual({
+      fila: 1,
+      campo: 'numeroSerie',
+    });
+  });
+
+  it('se salta lo que la persona dijo que el equipo no tiene', () => {
+    const filas = [fila('PF1', 'AA:BB:CC:DD:EE:01')];
+    expect(siguienteDato(filas, ['numeroSerie', 'macWifi', 'macEthernet'], new Set(['0:macEthernet']))).toEqual({
+      fila: 1,
+      campo: 'numeroSerie',
+    });
+  });
+
+  it('saca la MAC de lo que traen las etiquetas, sin confundir las letras de "MAC"', () => {
+    expect(extraerMac('30:aa:d3:13:cc:12')).toBe('30AAD313CC12');
+    expect(extraerMac('MAC:30AAD313CC12')).toBe('30AAD313CC12');
+    expect(extraerMac('WLAN MAC 30-AA-D3-13-CC-12')).toBe('30AAD313CC12');
+    expect(extraerMac('PF6D4YS0')).toBeNull();
+  });
+
+  it('no acepta la MAC donde va la serie, ni la serie donde va la MAC, ni lo que ya está en otro equipo', () => {
+    const [serie, mac] = [COLUMNAS_LAPTOP[0], COLUMNAS_LAPTOP[1]];
+    const filas = [fila('PF1', 'AA:BB:CC:DD:EE:01'), fila('PF2')];
+    expect(revisarLectura('30:AA:D3:13:CC:12', { fila: 1, campo: 'numeroSerie' }, serie, filas, false)).toContain('parece una MAC');
+    expect(revisarLectura('PF6D4YS0', { fila: 1, campo: 'macWifi' }, mac, filas, false)).toContain('no es una MAC');
+    expect(revisarLectura('aabbccddee01', { fila: 1, campo: 'macWifi' }, mac, filas, false)).toBe('Esa MAC ya está en el equipo 1.');
+    expect(revisarLectura('pf1', { fila: 2, campo: 'numeroSerie' }, serie, filas, false)).toBe('Esa serie ya está en el equipo 1.');
+    expect(revisarLectura('PF3', { fila: 2, campo: 'numeroSerie' }, serie, filas, false)).toBeNull();
+    expect(revisarLectura('123456789012', { fila: 2, campo: 'numeroSerie' }, serie, filas, false)).toBeNull();
+    expect(revisarLectura('30:AA:D3:13:CC:12', { fila: 1, campo: 'macWifi' }, mac, filas, false)).toBeNull();
+  });
+
+  it('en celulares el IMEI tiene 15 dígitos', () => {
+    const imei: ColumnaLote = { campo: 'numeroSerie', titulo: 'IMEI 1', obligatoria: true, mac: false, ejemplo: '' };
+    expect(revisarLectura('35123456789012', { fila: 0, campo: 'numeroSerie' }, imei, [filaVacia()], true)).toContain('15 dígitos');
+    expect(revisarLectura('351234567890123', { fila: 0, campo: 'numeroSerie' }, imei, [filaVacia()], true)).toBeNull();
   });
 });

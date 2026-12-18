@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -13,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowLeft,
+  lucideCamera,
   lucideCircleCheck,
   lucideClipboardPaste,
   lucideInfo,
@@ -32,7 +34,7 @@ import { PasosFormulario } from '../../compartido/pasos-formulario';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
-import { EscanerCodigos } from '../../compartido/escaner-codigos';
+import { EscanerCodigos, ValidarLectura } from '../../compartido/escaner-codigos';
 import { SesionService } from '../../nucleo/sesion.service';
 import {
   CampoDeRed,
@@ -73,6 +75,104 @@ export function estaVacia(fila: FilaLote): boolean {
 /** Una MAC sin separadores y en mayúsculas (como Mac.normalizar del backend) */
 export function normalizarMac(mac: string): string {
   return mac.replace(/[^0-9a-f]/gi, '').toUpperCase();
+}
+
+/**
+ * La MAC dentro de lo leído: las etiquetas traen "AA:BB:CC:DD:EE:FF", "AABBCCDDEEFF" o "MAC: …" (sin confundir
+ * las letras de "MAC" con la MAC). null si no hay una.
+ */
+export function extraerMac(texto: string): string | null {
+  const separada = texto.match(/(?<![0-9a-z])[0-9a-f]{2}([:.\-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}(?![0-9a-z])/i);
+  const junta = texto.match(/(?<![0-9a-z])[0-9a-f]{12}(?![0-9a-z])/i);
+  const mac = separada?.[0] ?? junta?.[0];
+  return mac ? normalizarMac(mac) : null;
+}
+
+/** Una serie no tiene esta forma: con separadores de MAC, o 12 caracteres hexadecimales con letras y números */
+function pareceMac(texto: string): boolean {
+  const limpio = texto.trim();
+  return (
+    /^[0-9a-f]{2}([:.\-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}$/i.test(limpio) ||
+    (/^[0-9a-f]{12}$/i.test(limpio) && /[a-f]/i.test(limpio) && /\d/.test(limpio))
+  );
+}
+
+/** Un dato de un equipo del lote: la fila y el campo */
+export interface DatoDelLote {
+  fila: number;
+  campo: CampoDeCada;
+}
+
+/**
+ * Lo que toca escanear: el primer dato vacío yendo equipo por equipo (su serie, luego sus MAC; después el
+ * siguiente), sin los que se saltaron. Si todos están llenos, el primero de un equipo nuevo.
+ */
+export function siguienteDato(
+  filas: FilaLote[],
+  campos: CampoDeCada[],
+  saltados: ReadonlySet<string>,
+): DatoDelLote | null {
+  if (campos.length === 0) {
+    return null;
+  }
+  for (let fila = 0; fila < filas.length; fila++) {
+    for (const campo of campos) {
+      if (!filas[fila][campo].trim() && !saltados.has(`${fila}:${campo}`)) {
+        return { fila, campo };
+      }
+    }
+  }
+
+  return { fila: filas.length, campo: campos[0] };
+}
+
+/**
+ * Si lo leído sirve para ese dato, null; si no, el porqué: una serie que en realidad es la MAC (o al revés),
+ * un IMEI que no tiene 15 dígitos, o algo que ya está en otro equipo del lote.
+ */
+export function revisarLectura(
+  texto: string,
+  dato: DatoDelLote,
+  columna: ColumnaLote,
+  filas: FilaLote[],
+  movil: boolean,
+): string | null {
+  const limpio = texto.trim();
+  const articulo = columna.mac ? 'la' : 'el';
+  if (columna.mac) {
+    const mac = extraerMac(limpio);
+    if (!mac) {
+      return `Eso no es una MAC (${limpio}): escanea ${articulo} ${columna.titulo}.`;
+    }
+    const enOtro = filas.findIndex((fila, i) =>
+      (['macWifi', 'macEthernet'] as const).some(
+        (campo) => !(i === dato.fila && campo === dato.campo) && fila[campo] && normalizarMac(fila[campo]) === mac,
+      ),
+    );
+    if (enOtro >= 0) {
+      return enOtro === dato.fila ? 'Esa MAC ya está en este equipo.' : `Esa MAC ya está en el equipo ${enOtro + 1}.`;
+    }
+
+    return null;
+  }
+  if (movil && !/^\d{15}$/.test(limpio)) {
+    return `Eso no es un IMEI (15 dígitos): escanea ${articulo} ${columna.titulo}.`;
+  }
+  if (!movil && pareceMac(limpio)) {
+    return `Eso parece una MAC: escanea ${articulo} ${columna.titulo}.`;
+  }
+  const valor = limpio.toUpperCase();
+  const enOtro = filas.findIndex((fila, i) =>
+    (['numeroSerie', 'imei2'] as const).some(
+      (campo) => !(i === dato.fila && campo === dato.campo) && fila[campo].trim().toUpperCase() === valor,
+    ),
+  );
+  if (enOtro >= 0) {
+    const que = movil ? 'Ese IMEI' : 'Esa serie';
+    return enOtro === dato.fila ? `${que} ya está en este equipo.` : `${que} ya está en el equipo ${enOtro + 1}.`;
+  }
+
+  return null;
 }
 
 /** Encabezados que se suelen copiar con las columnas de Excel ("N° de serie", "IMEI", "MAC WiFi"…): se saltan */
@@ -240,6 +340,7 @@ export function problemasDelLote(
   providers: [
     provideIcons({
       lucideArrowLeft,
+      lucideCamera,
       lucideCircleCheck,
       lucideClipboardPaste,
       lucideInfo,
@@ -570,50 +671,171 @@ export class CrearLote implements OnInit {
     }
   }
 
-  // ── Escanear con la cámara: cada código leído va a la columna elegida, en la siguiente fila vacía
+  // ── Escanear con la cámara, equipo por equipo: su serie, luego su MAC (las elegidas), y el siguiente
 
   readonly escaneando = signal(false);
-  /** La columna donde caen las lecturas (por defecto, la de la celda donde estaba el cursor) */
-  readonly columnaEscaneo = signal(0);
-  /** La celda donde está el cursor: desde su fila se buscan las vacías */
-  private celdaActiva = { fila: 0, columna: 0 };
+  /** Qué se escanea de cada equipo: por defecto lo obligatorio (serie y, en computadoras, la MAC WiFi) */
+  readonly camposEscaneo = linkedSignal<CampoDeCada[]>(() =>
+    this.columnas()
+      .filter((columna) => columna.obligatoria)
+      .map((columna) => columna.campo),
+  );
+  /** Las columnas elegidas, en el orden en que se piden */
+  readonly columnasEscaneo = computed(() =>
+    this.columnas().filter((columna) => this.camposEscaneo().includes(columna.campo)),
+  );
+  /** Los datos que la persona saltó (el equipo no los tiene), como "fila:campo" */
+  private readonly saltados = signal<ReadonlySet<string>>(new Set());
+  /** Lo hecho al escanear, para deshacer lo último */
+  private readonly historial = signal<{ dato: DatoDelLote; salto: boolean }[]>([]);
 
-  alEnfocarCelda(fila: number, columna: number): void {
-    this.celdaActiva = { fila, columna };
+  /** Lo que toca escanear ahora */
+  readonly datoActual = computed(() => {
+    const dato = siguienteDato(
+      this.filas(),
+      this.columnasEscaneo().map((columna) => columna.campo),
+      this.saltados(),
+    );
+    return dato && dato.fila < MAXIMO_POR_LOTE ? dato : null;
+  });
+  private readonly columnaActual = computed(() => {
+    const dato = this.datoActual();
+    return dato ? this.columnas().find((columna) => columna.campo === dato.campo) : undefined;
+  });
+
+  readonly instruccionEscaneo = computed(() => {
+    const dato = this.datoActual();
+    const columna = this.columnaActual();
+    if (!dato || !columna) {
+      return { texto: `Llegaste al máximo de ${MAXIMO_POR_LOTE} equipos: pulsa Terminar.` };
+    }
+    const elegidas = this.columnasEscaneo();
+    const posicion = elegidas.findIndex((c) => c.campo === dato.campo) + 1;
+    return {
+      antes: `Equipo ${dato.fila + 1}${elegidas.length > 1 ? ` · dato ${posicion} de ${elegidas.length}` : ''}`,
+      texto: `Escanea ${columna.mac ? 'la' : 'el'} ${columna.titulo}`,
+    };
+  });
+  readonly puedeSaltarDato = computed(() => this.columnaActual()?.obligatoria === false);
+  readonly puedeDeshacerEscaneo = computed(() => this.historial().length > 0);
+
+  /** "primero el N° de serie y luego la MAC WiFi": para explicar el orden antes de abrir la cámara */
+  readonly ordenEscaneo = computed(() => {
+    const nombres = this.columnasEscaneo().map((c) => `${c.mac ? 'la' : 'el'} ${c.titulo}`);
+    if (nombres.length <= 1) {
+      return nombres[0] ?? '';
+    }
+    return `primero ${nombres.slice(0, -1).join(', ')} y luego ${nombres[nombres.length - 1]}`;
+  });
+
+  seEscanea(campo: CampoDeCada): boolean {
+    return this.camposEscaneo().includes(campo);
+  }
+
+  /** Su número en el orden del escaneo (1, 2…), o 0 si no se escanea */
+  ordenDe(campo: CampoDeCada): number {
+    return this.columnasEscaneo().findIndex((columna) => columna.campo === campo) + 1;
+  }
+
+  /** Agrega o quita un dato del escaneo; siempre queda al menos uno */
+  alternarCampoEscaneo(campo: CampoDeCada): void {
+    const actuales = this.camposEscaneo();
+    if (actuales.includes(campo)) {
+      if (actuales.length > 1) {
+        this.camposEscaneo.set(actuales.filter((c) => c !== campo));
+      }
+    } else {
+      this.camposEscaneo.set([...actuales, campo]);
+    }
   }
 
   abrirCamara(): void {
-    const columna = Math.min(this.celdaActiva.columna, this.columnas().length - 1);
-    this.columnaEscaneo.set(Math.max(0, columna));
+    this.historial.set([]);
     this.escaneando.set(true);
   }
 
-  /** Lo leído va a la primera fila vacía de esa columna, desde donde estaba el cursor; si no hay, se agrega una */
+  readonly validarLectura: ValidarLectura = (texto) => {
+    const dato = this.datoActual();
+    const columna = this.columnaActual();
+    if (!dato || !columna) {
+      return `Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`;
+    }
+    return revisarLectura(texto, dato, columna, this.filas(), this.esMovil());
+  };
+
+  /** Lo leído (ya revisado) va al dato que toca; si es de un equipo nuevo, se agrega la fila */
   escaneado(texto: string): void {
-    const columna = this.columnas()[this.columnaEscaneo()];
-    if (!columna) {
+    const dato = this.datoActual();
+    const columna = this.columnaActual();
+    if (!dato || !columna) {
       return;
     }
-    const filas = this.filas();
-    let indice = filas.findIndex((fila, i) => i >= this.celdaActiva.fila && !fila[columna.campo].trim());
-    if (indice < 0) {
-      indice = filas.findIndex((fila) => !fila[columna.campo].trim());
+    if (dato.fila >= this.filas().length) {
+      this.filas.update((filas) => [...filas, filaVacia()]);
     }
-    if (indice < 0) {
-      if (filas.length >= MAXIMO_POR_LOTE) {
-        avisos.error(`Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`);
-        return;
-      }
-      this.filas.update((actuales) => [...actuales, filaVacia()]);
-      indice = filas.length;
-    }
-    this.cambiarCelda(indice, columna.campo, texto);
-    this.celdaActiva = { fila: indice + 1, columna: this.columnaEscaneo() };
+    const valor = columna.mac ? (extraerMac(texto) ?? texto) : texto.trim();
+    this.cambiarCelda(dato.fila, dato.campo, valor);
+    this.historial.update((historial) => [...historial, { dato, salto: false }]);
   }
 
-  /** Enter (lo manda el lector de códigos al final de cada lectura): a la misma columna de la fila siguiente */
-  siguienteFila(evento: Event, fila: number, columna: number): void {
+  /** Este equipo no tiene ese dato (solo los que no son obligatorios): se pasa al siguiente */
+  saltarDato(): void {
+    const dato = this.datoActual();
+    if (!dato || !this.puedeSaltarDato()) {
+      return;
+    }
+    this.saltados.update((saltados) => new Set(saltados).add(`${dato.fila}:${dato.campo}`));
+    this.historial.update((historial) => [...historial, { dato, salto: true }]);
+  }
+
+  /** Borra lo último que se leyó (o se saltó): vuelve a pedirse */
+  deshacerEscaneo(): void {
+    const ultimo = this.historial().at(-1);
+    if (!ultimo) {
+      return;
+    }
+    this.historial.update((historial) => historial.slice(0, -1));
+    const { fila, campo } = ultimo.dato;
+    if (ultimo.salto) {
+      this.saltados.update((saltados) => {
+        const quedan = new Set(saltados);
+        quedan.delete(`${fila}:${campo}`);
+        return quedan;
+      });
+      return;
+    }
+    if (fila < this.filas().length) {
+      this.cambiarCelda(fila, campo, '');
+    }
+  }
+
+  /** Al mover o reemplazar filas, lo saltado y el historial ya no corresponden */
+  private olvidarEscaneo(): void {
+    this.saltados.set(new Set());
+    this.historial.set([]);
+  }
+
+  /** Si el equipo ya tiene todo lo obligatorio (para la marca de cada tarjeta) */
+  completa(indice: number): boolean {
+    const fila = this.filas()[indice];
+    return this.columnas().every((columna) => !columna.obligatoria || !!fila[columna.campo].trim());
+  }
+
+  /** Las columnas de la lista en pantallas anchas: #, un dato por columna y quitar */
+  readonly plantillaColumnas = computed(
+    () => `2rem repeat(${this.columnas().length}, minmax(0, 1fr)) 2.25rem`,
+  );
+
+  /**
+   * Enter (lo manda la pistola lectora al final de cada lectura): al siguiente dato del mismo equipo y, después
+   * del último, al primero del equipo siguiente. Así la pistola también va serie → MAC → siguiente equipo.
+   */
+  siguienteCelda(evento: Event, fila: number, columna: number): void {
     evento.preventDefault();
+    if (columna < this.columnas().length - 1) {
+      this.enfocar(fila, columna + 1);
+      return;
+    }
     if (fila === this.filas().length - 1) {
       if (this.filas().length >= MAXIMO_POR_LOTE) {
         avisos.error(`Se pueden crear hasta ${MAXIMO_POR_LOTE} equipos a la vez.`);
@@ -621,7 +843,7 @@ export class CrearLote implements OnInit {
       }
       this.filas.update((filas) => [...filas, filaVacia()]);
     }
-    this.enfocar(fila + 1, columna);
+    this.enfocar(fila + 1, 0);
   }
 
   /** Pegar varias celdas de Excel en una celda llena la tabla desde ahí; un solo valor se pega como siempre */
@@ -662,6 +884,7 @@ export class CrearLote implements OnInit {
     }
     this.filas.set(filas.length ? filas : [filaVacia()]);
     this.limpiarErroresDeFilas();
+    this.olvidarEscaneo();
     avisos.exito(`Se pegaron ${pegado.length} ${pegado.length === 1 ? 'fila' : 'filas'}.`);
   }
 
@@ -680,6 +903,7 @@ export class CrearLote implements OnInit {
       return quedan.length ? quedan : [filaVacia()];
     });
     this.limpiarErroresDeFilas();
+    this.olvidarEscaneo();
   }
 
   /** Al cambiar las filas de lugar, los errores del servidor por fila ya no corresponden */

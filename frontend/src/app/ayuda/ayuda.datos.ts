@@ -325,8 +325,10 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         pasos: [
           'En Inventario › Equipos pulsa "Crear varios" (o, en una compra, "Crear equipos nuevos").',
           'Elige una sola vez lo común: empresa, sede, fabricante, tipo, modelo, color, sistema y aplicaciones.',
-          'Llena la serie de cada equipo: pega las columnas copiadas de Excel, usa la pistola lectora o pulsa "Escanear con la cámara" (si tienes varias cámaras, como DroidCam, elígela arriba a la derecha: queda recordada).',
-          'El recuadro se pone verde al leer un código y rojo si no lee nada: acércalo hasta que se vea nítido.',
+          'Pulsa "Escanear con la cámara": se va equipo por equipo. Arriba dice qué toca ("Equipo 3 · Escanea la MAC WiFi"): primero la serie, luego su MAC, y pasa solo al siguiente equipo.',
+          'Elige qué escanear de cada equipo con los botones "De cada equipo" (por ejemplo, agrega la MAC Ethernet). Si un equipo no tiene ese dato, pulsa Saltar; si leíste algo mal, Deshacer.',
+          'El recuadro se pone verde al leer y rojo si lo leído no corresponde (una MAC donde va la serie, o algo que ya está en otro equipo): no se anota y vuelve a pedir el mismo dato.',
+          'En la computadora también puedes pegar columnas de Excel o usar la pistola lectora: Enter pasa de la serie a la MAC del mismo equipo y luego al siguiente. Con varias cámaras (como DroidCam), elígela arriba a la derecha: queda recordada.',
           'Revisa las etiquetas y lo marcado en rojo (series repetidas o ya registradas) y pulsa "Crear". Al terminar puedes registrar la compra con esos equipos.',
         ],
       },

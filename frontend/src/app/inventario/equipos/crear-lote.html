@@ -154,87 +154,120 @@
 
   <!-- Paso 2: lo de cada equipo -->
   @if (paso() === 2) {
-    <section class="rounded-xl border bg-card p-5 shadow-xs">
-      <div class="mb-4 grid gap-3 text-sm text-muted-foreground md:grid-cols-3">
-        <p class="flex items-start gap-2"><ng-icon name="lucideClipboardPaste" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">Pegar:</strong> copia las columnas en Excel y pégalas en la primera celda (o abajo, en "Pegar desde Excel"). La tabla se arma sola.</span></p>
-        <p class="flex items-start gap-2"><ng-icon name="lucideScanLine" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">Escanear:</strong> con la pistola lectora, o con la cámara del celular o la laptop ("Escanear con la cámara"). Cada lectura pasa sola a la fila siguiente.</span></p>
-        <p class="flex items-start gap-2"><ng-icon name="lucideInfo" class="mt-0.5 shrink-0" /><span><strong class="text-foreground">A mano:</strong> Enter baja a la fila siguiente; las filas vacías no se crean.</span></p>
-      </div>
-
-      <div class="overflow-x-auto rounded-lg border">
-        <table class="w-full text-sm">
-          <thead class="bg-muted/50 text-left text-xs text-muted-foreground">
-            <tr>
-              <th class="w-10 px-2 py-2 text-right font-medium">#</th>
-              @for (columna of columnas(); track columna.campo) {
-                <th class="px-2 py-2 font-medium">{{ columna.titulo }} @if (columna.obligatoria) { <span class="text-destructive">*</span> }</th>
-              }
-              <th class="w-10"></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (fila of filas(); track $index; let i = $index) {
-              <tr class="border-t">
-                <td class="px-2 py-1 text-right font-mono text-xs text-muted-foreground">{{ i + 1 }}</td>
-                @for (columna of columnas(); track columna.campo; let c = $index) {
-                  <td class="px-1 py-1 align-top">
-                    <input
-                      #celda
-                      hlmInput
-                      class="h-8 w-full min-w-36 font-mono"
-                      autocomplete="off"
-                      [id]="idCelda(i, c)"
-                      [class.border-destructive]="!!errores()['equipos.' + i + '.' + columna.campo]"
-                      [attr.aria-label]="columna.titulo + ' del equipo ' + (i + 1)"
-                      [attr.maxlength]="columna.mac ? 17 : columna.campo === 'imei2' ? 15 : null"
-                      [attr.inputmode]="esMovil() && !columna.mac ? 'numeric' : null"
-                      [placeholder]="i === 0 ? columna.ejemplo : ''"
-                      [value]="fila[columna.campo]"
-                      (input)="cambiarCelda(i, columna.campo, celda.value, celda)"
-                      (focus)="alEnfocarCelda(i, c)"
-                      (keydown.enter)="siguienteFila($event, i, c)"
-                      (paste)="pegarEnCelda($event, i, c)"
-                    />
-                    @if (errores()['equipos.' + i + '.' + columna.campo]; as mensaje) {
-                      <p class="mt-0.5 text-xs text-destructive">{{ mensaje }}</p>
-                    }
-                  </td>
-                }
-                <td class="px-1 py-1 align-top">
-                  <button hlmBtn type="button" variant="ghost" size="icon" class="size-8" [attr.aria-label]="'Quitar la fila ' + (i + 1)" title="Quitar fila" (click)="quitarFila(i)"><ng-icon name="lucideTrash2" /></button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <button hlmBtn type="button" variant="outline" size="sm" (click)="agregarFila()"><ng-icon name="lucidePlus" />Agregar fila</button>
-          <button hlmBtn type="button" size="sm" (click)="abrirCamara()"><ng-icon name="lucideScanLine" />Escanear con la cámara</button>
-          @if (columnas().length > 1) {
-            <label class="flex items-center gap-1.5 text-sm text-muted-foreground">
-              en
-              <select class="h-8 rounded-md border bg-background px-2 text-sm text-foreground" aria-label="Columna donde van las lecturas"
-                      [value]="columnaEscaneo()" (change)="columnaEscaneo.set(+$any($event.target).value)">
-                @for (columna of columnas(); track columna.campo; let c = $index) {
-                  <option [value]="c" [selected]="c === columnaEscaneo()">{{ columna.titulo }}</option>
-                }
-              </select>
-            </label>
-          }
+    <section class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <!-- Escanear: lo principal en el celular. Va equipo por equipo para no mezclar series con MAC -->
+      <div class="border-b bg-muted/30 p-4 md:p-5">
+        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+          <div class="min-w-0">
+            <h2 class="flex items-center gap-2 font-semibold"><ng-icon name="lucideScanLine" class="text-primary" />Escanear equipo por equipo</h2>
+            <p class="mt-1 text-sm text-pretty text-muted-foreground">
+              De cada equipo, {{ ordenEscaneo() }}; después pasa al siguiente. La cámara te dice qué toca y no acepta lo que no corresponde.
+            </p>
+          </div>
+          <button hlmBtn type="button" class="h-11 w-full shrink-0 text-base md:h-9 md:w-auto md:text-sm" (click)="abrirCamara()">
+            <ng-icon name="lucideCamera" />Escanear con la cámara
+          </button>
         </div>
-        <span class="text-sm text-muted-foreground">{{ filas().length }} {{ filas().length === 1 ? 'fila' : 'filas' }}</span>
+        @if (columnas().length > 1) {
+          <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Qué escanear de cada equipo">
+            <span class="text-xs text-muted-foreground">De cada equipo:</span>
+            @for (columna of columnas(); track columna.campo) {
+              <button
+                type="button"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-[background-color,border-color,color] duration-150 md:h-8"
+                [class]="seEscanea(columna.campo) ? 'border-primary/50 bg-primary/10 font-medium text-foreground' : 'border-dashed text-muted-foreground hover:text-foreground'"
+                [attr.aria-pressed]="seEscanea(columna.campo)"
+                [title]="seEscanea(columna.campo) ? 'Quitar del escaneo' : 'Escanear también este dato'"
+                (click)="alternarCampoEscaneo(columna.campo)"
+              >
+                @if (seEscanea(columna.campo)) {
+                  <span class="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground tabular-nums">{{ ordenDe(columna.campo) }}</span>
+                } @else {
+                  <ng-icon name="lucidePlus" size="14" />
+                }
+                {{ columna.titulo }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
-      <details class="mt-4 rounded-lg border p-3">
-        <summary class="cursor-pointer text-sm font-medium">Pegar desde Excel</summary>
-        <p class="mt-2 text-xs text-muted-foreground">
-          Columnas en este orden: {{ columnas().map((c) => c.titulo).join(' · ') }}. Reemplaza lo que hay en la tabla. Si copias también la fila de títulos, se salta.
-        </p>
-        <textarea hlmTextarea rows="5" class="mt-2 w-full font-mono text-xs" placeholder="Pega aquí (Ctrl+V)" [value]="textoPegado()" (input)="textoPegado.set($any($event.target).value)"></textarea>
-        <button hlmBtn type="button" size="sm" class="mt-2" (click)="armarDesdeTexto()"><ng-icon name="lucideClipboardPaste" />Armar la tabla</button>
-      </details>
+      <div class="p-4 md:p-5">
+        <!-- Encabezados: solo en pantallas anchas (en el celular cada equipo es una tarjeta con sus etiquetas) -->
+        <div class="hidden gap-2 px-2 pb-2 text-xs font-medium text-muted-foreground md:grid" [style.grid-template-columns]="plantillaColumnas()">
+          <span class="text-right">#</span>
+          @for (columna of columnas(); track columna.campo) {
+            <span>{{ columna.titulo }} @if (columna.obligatoria) { <span class="text-destructive">*</span> }</span>
+          }
+          <span></span>
+        </div>
+        <ol class="flex flex-col gap-3 md:gap-0 md:divide-y md:rounded-lg md:border">
+          @for (fila of filas(); track $index; let i = $index) {
+            <li
+              class="rounded-lg border bg-background p-3 md:grid md:items-start md:gap-2 md:rounded-none md:border-0 md:bg-transparent md:px-2 md:py-1.5"
+              [style.grid-template-columns]="plantillaColumnas()"
+            >
+              <div class="flex items-center justify-between gap-2 md:contents">
+                <span class="flex items-center gap-2 text-sm font-semibold md:block md:pt-2 md:text-right md:font-mono md:text-xs md:font-normal md:text-muted-foreground">
+                  <span class="md:hidden">Equipo</span> {{ i + 1 }}
+                  @if (completa(i)) {
+                    <ng-icon name="lucideCircleCheck" class="text-emerald-600 md:hidden" aria-label="Completo" />
+                  }
+                </span>
+                <button hlmBtn type="button" variant="ghost" size="icon" class="size-9 md:order-last md:size-8" [attr.aria-label]="'Quitar el equipo ' + (i + 1)" title="Quitar" (click)="quitarFila(i)"><ng-icon name="lucideTrash2" /></button>
+              </div>
+              @for (columna of columnas(); track columna.campo; let c = $index) {
+                <div class="mt-2 md:mt-0">
+                  <label class="mb-1 block text-xs text-muted-foreground md:sr-only" [for]="idCelda(i, c)">
+                    {{ columna.titulo }} @if (columna.obligatoria) { <span class="text-destructive">*</span> }
+                  </label>
+                  <input
+                    #celda
+                    hlmInput
+                    class="h-10 w-full font-mono text-base md:h-8 md:text-sm"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    [id]="idCelda(i, c)"
+                    [class.border-destructive]="!!errores()['equipos.' + i + '.' + columna.campo]"
+                    [attr.aria-label]="columna.titulo + ' del equipo ' + (i + 1)"
+                    [attr.maxlength]="columna.mac ? 17 : columna.campo === 'imei2' ? 15 : null"
+                    [attr.inputmode]="esMovil() && !columna.mac ? 'numeric' : null"
+                    [placeholder]="i === 0 ? columna.ejemplo : ''"
+                    [value]="fila[columna.campo]"
+                    (input)="cambiarCelda(i, columna.campo, celda.value, celda)"
+                    (keydown.enter)="siguienteCelda($event, i, c)"
+                    (paste)="pegarEnCelda($event, i, c)"
+                  />
+                  @if (errores()['equipos.' + i + '.' + columna.campo]; as mensaje) {
+                    <p class="mt-0.5 text-xs text-destructive">{{ mensaje }}</p>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ol>
+
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <button hlmBtn type="button" variant="outline" class="h-10 md:h-8" size="sm" (click)="agregarFila()"><ng-icon name="lucidePlus" />Agregar equipo</button>
+          <span class="text-sm text-muted-foreground tabular-nums">{{ filas().length }} {{ filas().length === 1 ? 'equipo' : 'equipos' }}</span>
+        </div>
+
+        <!-- Pistola lectora, a mano y Excel: en la computadora -->
+        <div class="mt-4 grid gap-3 border-t pt-4 text-sm text-muted-foreground max-md:hidden md:grid-cols-2">
+          <p class="flex items-start gap-2"><ng-icon name="lucideScanLine" class="mt-0.5 shrink-0" /><span class="text-pretty"><strong class="text-foreground">Con la pistola lectora o a mano:</strong> haz clic en la primera serie. Enter pasa al siguiente dato del mismo equipo (serie → MAC) y después al equipo siguiente. Los equipos vacíos no se crean.</span></p>
+          <p class="flex items-start gap-2"><ng-icon name="lucideClipboardPaste" class="mt-0.5 shrink-0" /><span class="text-pretty"><strong class="text-foreground">Desde Excel:</strong> copia las columnas y pégalas en la primera casilla, o abajo en "Pegar desde Excel". La lista se arma sola.</span></p>
+        </div>
+
+        <details class="mt-4 rounded-lg border p-3 max-md:hidden">
+          <summary class="cursor-pointer text-sm font-medium">Pegar desde Excel</summary>
+          <p class="mt-2 text-xs text-muted-foreground">
+            Columnas en este orden: {{ columnas().map((c) => c.titulo).join(' · ') }}. Reemplaza lo que hay en la lista. Si copias también la fila de títulos, se salta.
+          </p>
+          <textarea hlmTextarea rows="5" class="mt-2 w-full font-mono text-xs" placeholder="Pega aquí (Ctrl+V)" [value]="textoPegado()" (input)="textoPegado.set($any($event.target).value)"></textarea>
+          <button hlmBtn type="button" size="sm" class="mt-2" (click)="armarDesdeTexto()"><ng-icon name="lucideClipboardPaste" />Armar la lista</button>
+        </details>
+      </div>
     </section>
   }
 
@@ -268,7 +301,7 @@
     }
 
     <section class="rounded-xl border bg-card shadow-xs">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:px-5">
         <h2 class="font-semibold">{{ filas().length }} {{ filas().length === 1 ? 'equipo' : 'equipos' }}</h2>
         @if (comprobando()) {
           <span class="text-sm text-muted-foreground">Comprobando las series...</span>
@@ -281,7 +314,31 @@
       @if (!etiquetas().length) {
         <p class="px-5 pt-3 text-xs text-muted-foreground">No se pudo calcular la vista previa de las etiquetas: se generan al crear.</p>
       }
-      <div class="overflow-x-auto">
+      <!-- En el celular: una tarjeta por equipo -->
+      <ol class="divide-y md:hidden">
+        @for (fila of filas(); track $index; let i = $index) {
+          <li class="px-4 py-3" [class.bg-destructive/5]="tieneProblemas(i)">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-mono font-semibold">{{ etiquetas()[i] ?? 'Equipo ' + (i + 1) }}</span>
+              <span class="font-mono text-xs text-muted-foreground">#{{ i + 1 }}</span>
+            </div>
+            <dl class="mt-1.5 space-y-1 text-sm">
+              @for (columna of columnas(); track columna.campo) {
+                <div class="flex gap-2">
+                  <dt class="w-24 shrink-0 text-xs leading-5 text-muted-foreground">{{ columna.titulo }}</dt>
+                  <dd class="min-w-0 break-all">
+                    <span class="font-mono" [class.text-destructive]="!!problemas()[i][columna.campo]">{{ fila[columna.campo] || '—' }}</span>
+                    @if (problemas()[i][columna.campo]; as problema) {
+                      <p class="text-xs text-destructive">{{ problema }}</p>
+                    }
+                  </dd>
+                </div>
+              }
+            </dl>
+          </li>
+        }
+      </ol>
+      <div class="overflow-x-auto max-md:hidden">
         <table class="w-full text-sm">
           <thead class="text-left text-xs text-muted-foreground">
             <tr>
@@ -355,4 +412,13 @@
   </hlm-dialog-content>
 </hlm-dialog>
 
-<nx-escaner-codigos [(abierto)]="escaneando" [titulo]="'Escanear: ' + (columnas()[columnaEscaneo()]?.titulo ?? 'serie')" (leido)="escaneado($event)" />
+<nx-escaner-codigos
+  [(abierto)]="escaneando"
+  [instruccion]="instruccionEscaneo()"
+  [validar]="validarLectura"
+  [puedeDeshacer]="puedeDeshacerEscaneo()"
+  [puedeSaltar]="puedeSaltarDato()"
+  (leido)="escaneado($event)"
+  (deshacer)="deshacerEscaneo()"
+  (saltar)="saltarDato()"
+/>
