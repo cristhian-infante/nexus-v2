@@ -110,6 +110,13 @@ elimina.
   rápida con URL y la restauración de scroll. Después se construye **módulo por módulo**, empezando por el más usado.
 - Cada pantalla se escribe de nuevo. Se puede mirar cómo lo hacía `frontend/` (qué datos pide a la API, qué permisos
   revisa), pero no se copia.
+- **Paso a paso, un módulo a la vez.** Cada módulo sigue este orden y no se pasa al siguiente sin el visto bueno del
+  usuario:
+  1. Revisar qué hace hoy el módulo en `frontend/` (pantallas, datos, permisos, flujos).
+  2. Demo interactivo del módulo rediseñado, **antes de escribir código**.
+  3. El usuario lo aprueba o pide cambios (se itera sobre el demo, no sobre el código).
+  4. Se construye en `frontend-nuevo/` y se revisa en el navegador.
+  5. El usuario lo prueba; recién entonces se marca "Hecho" y se elige el siguiente módulo.
 - Cada pantalla migrada pasa la lista de chequeo:
   - [ ] Ningún "Volver" con ruta fija; después de guardar no queda un formulario en el historial.
   - [ ] Las entidades relacionadas se abren en vista rápida.
@@ -124,7 +131,7 @@ elimina.
 | Módulo | Estado |
 |---|---|
 | Base del proyecto (React, shadcn/ui, colores, sesión con Microsoft) | Hecho |
-| Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Pendiente |
+| Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Demo hecho, por decidir |
 | Inventario: equipos | Pendiente |
 | Inventario: asignaciones y actas | Pendiente |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
