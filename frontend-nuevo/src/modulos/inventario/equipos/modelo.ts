@@ -415,6 +415,23 @@ export const TIPO_DE_ACTA = {
   VENTA: 'Venta',
 } as const
 
+/** Por qué se devolvió (motivo_devolucion de la asignación y del acta) */
+export const MOTIVOS_DEVOLUCION: Record<string, string> = {
+  AVERIA: 'Avería',
+  CESE: 'Finalización de contrato',
+  ACTUALIZACION: 'Actualización / Reemplazo',
+  PRESTAMO: 'Fin de préstamo',
+  OTRO: 'Otro',
+}
+
+/** Cómo se asignó: "ASIGNACION_DIRECTA" → "Asignación directa" */
+export const tipoDeAsignacion = (tipo: string) =>
+  ({
+    ASIGNACION_DIRECTA: 'Asignación directa',
+    PRESTAMO: 'Préstamo',
+    TRANSFERENCIA: 'Transferencia',
+  })[tipo] ?? tipo.charAt(0) + tipo.slice(1).toLowerCase().replaceAll('_', ' ')
+
 export const ESTADO_DE_ACTA = {
   PENDIENTE: 'Pendiente de firma',
   APROBADO: 'Firmada',

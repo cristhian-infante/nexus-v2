@@ -1,9 +1,12 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { ArrowRight, FileText, History, Wrench } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, Clock, FileText, History, TriangleAlert, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, urlApi } from '@/nucleo/api'
+import { VisorDocumento, type DocumentoAbierto } from '@/compartido/visor-documento'
+import { api } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { EstadoDeActa, PanelDeActa } from './acta-del-historial'
 import { Tarjeta } from './tarjeta'
 import type { Pagina } from '@/nucleo/pagina'
 import { useSesion } from '@/nucleo/sesion'
@@ -11,11 +14,12 @@ import { cn } from '@/lib/utils'
 import {
   ACCION_DE_AUDITORIA,
   API_EQUIPOS,
-  ESTADO_DE_ACTA,
   ESTADO_DE_MANTENIMIENTO,
   ESTADOS,
-  TIPO_DE_ACTA,
   TIPO_DE_MANTENIMIENTO,
+  MOTIVOS_DEVOLUCION,
+  tipoDeAsignacion,
+  type AsignacionPasada,
   type DetalleEquipo,
   type EstadoEquipo,
   type MovimientoDelEquipo,
@@ -27,49 +31,92 @@ const fechaHora = (iso: string) => `${fecha(iso)} ${iso.slice(11, 16)}`.trim()
 /** Pestaña Historial de la ficha: asignaciones, estados, mantenimientos y cambios en los datos */
 export function HistorialEquipo({ e }: { e: DetalleEquipo }) {
   const { puede } = useSesion()
-  const verPdfActa = puede('inventario.actas.descargar-pdf')
   const verInforme = puede('inventario.asignaciones.ver')
+  const [actaAbierta, setActaAbierta] = useState<{ id: number; persona: string | null } | null>(
+    null,
+  )
+  const [documento, setDocumento] = useState<DocumentoAbierto | null>(null)
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Tarjeta titulo="Asignaciones">
+      <Tarjeta
+        titulo="Asignaciones"
+        subtitulo={
+          e.historialDeAsignaciones.length > 0 && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {resumenDeAsignaciones(e.historialDeAsignaciones)}
+            </span>
+          )
+        }
+      >
         <LineaDeTiempo vacio="Nunca fue asignado.">
-          {e.historialDeAsignaciones.map((a) => (
-            <Hito key={a.id} punto={a.hasta ? 'bg-muted-foreground/40' : 'bg-primary'}>
-              <p className="font-medium">{a.persona ?? '—'}</p>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {fecha(a.desde)} – {a.hasta ? fecha(a.hasta) : 'vigente'}
-                {a.tipo ? ` · ${a.tipo}` : ''}
-              </p>
-              {a.motivoDevolucion && (
-                <p className="mt-1 text-sm text-muted-foreground">“{a.motivoDevolucion}”</p>
-              )}
-              {(a.actas.length > 0 || a.informeOrigen) && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {a.informeOrigen && (
-                    <Documento
-                      titulo="Informe técnico"
-                      detalle={a.informeOrigen === 'SUBIDO' ? 'PDF subido' : 'Redactado'}
-                      pdf={
-                        verInforme
-                          ? `/api/inventario/asignaciones/${a.id}/informe-tecnico/pdf`
-                          : null
-                      }
-                    />
-                  )}
-                  {a.actas.map((acta) => (
-                    <Documento
-                      key={acta.id}
-                      titulo={acta.codigo}
-                      detalle={`${TIPO_DE_ACTA[acta.tipo]} · ${ESTADO_DE_ACTA[acta.estado] ?? acta.estado}`}
-                      pdf={verPdfActa ? `/api/inventario/actas/${acta.id}/pdf` : null}
-                    />
-                  ))}
+          {e.historialDeAsignaciones.map((a) => {
+            const entrega = actaDe(a, ['ENTREGA'])
+            const cierre = actaDe(a, ['DEVOLUCION', 'VENTA'])
+            return (
+              <Hito key={a.id} punto={a.hasta ? 'bg-muted-foreground/40' : 'bg-primary'}>
+                <p className="font-medium">{a.persona ?? '—'}</p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {a.dni ? `DNI ${a.dni} · ` : ''}
+                  {fecha(a.desde)} – {a.hasta ? fecha(a.hasta) : 'vigente'}
+                  {a.tipo ? ` · ${tipoDeAsignacion(a.tipo)}` : ''}
+                </p>
+                {a.motivoDevolucion && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {/* El motivo de la lista; uno escrito a mano va entre comillas */}
+                    {MOTIVOS_DEVOLUCION[a.motivoDevolucion]
+                      ? `Motivo: ${MOTIVOS_DEVOLUCION[a.motivoDevolucion]}`
+                      : `“${a.motivoDevolucion}”`}
+                  </p>
+                )}
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <CasillaDeActa
+                    titulo="Entrega"
+                    acta={entrega}
+                    vacio="Sin acta"
+                    abierta={entrega?.id === actaAbierta?.id}
+                    alAbrir={() =>
+                      entrega && setActaAbierta({ id: entrega.id, persona: a.persona })
+                    }
+                  />
+                  <CasillaDeActa
+                    titulo={cierre?.tipo === 'VENTA' ? 'Venta' : 'Devolución'}
+                    acta={cierre}
+                    vacio={a.hasta ? 'Sin acta' : null}
+                    abierta={cierre?.id === actaAbierta?.id}
+                    alAbrir={() => cierre && setActaAbierta({ id: cierre.id, persona: a.persona })}
+                  />
                 </div>
-              )}
-            </Hito>
-          ))}
+                {a.informeOrigen && (
+                  <button
+                    type="button"
+                    disabled={!verInforme}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs enabled:hover:bg-muted"
+                    onClick={() =>
+                      setDocumento({
+                        ruta: `/api/inventario/asignaciones/${a.id}/informe-tecnico/pdf`,
+                        titulo: `Informe técnico · ${a.persona ?? ''}`,
+                      })
+                    }
+                  >
+                    <FileText className="size-3.5 text-muted-foreground" aria-hidden />
+                    <span className="font-medium">Informe técnico</span>
+                    <span className="text-muted-foreground">
+                      · {a.informeOrigen === 'SUBIDO' ? 'PDF subido' : 'Redactado'}
+                    </span>
+                  </button>
+                )}
+              </Hito>
+            )
+          })}
         </LineaDeTiempo>
+        <PanelDeActa
+          actaId={actaAbierta?.id ?? null}
+          persona={actaAbierta?.persona ?? null}
+          alCerrar={() => setActaAbierta(null)}
+          alVerDocumento={setDocumento}
+        />
+        <VisorDocumento documento={documento} alCerrar={() => setDocumento(null)} />
       </Tarjeta>
 
       <Tarjeta titulo="Cambios de estado">
@@ -237,33 +284,82 @@ function CambiosEnLosDatos({ etiqueta }: { etiqueta: string }) {
   )
 }
 
-/** Un acta o informe: su código, en qué quedó y el PDF (en otra pestaña) si hay permiso */
-function Documento({
+type ActaDeAsignacion = AsignacionPasada['actas'][number]
+
+/** El acta vigente de ese tipo en la asignación: la última que no se anuló (si todas se anularon, la última) */
+function actaDe(a: AsignacionPasada, tipos: ActaDeAsignacion['tipo'][]) {
+  const delTipo = a.actas.filter((acta) => tipos.includes(acta.tipo))
+  return delTipo.findLast((acta) => acta.estado !== 'ANULADO') ?? delTipo.at(-1) ?? null
+}
+
+/** "3 personas · 1 acta por firmar" */
+function resumenDeAsignaciones(asignaciones: AsignacionPasada[]) {
+  const personas = new Set(asignaciones.map((a) => a.persona)).size
+  const pendientes = asignaciones
+    .flatMap((a) => [actaDe(a, ['ENTREGA']), actaDe(a, ['DEVOLUCION', 'VENTA'])])
+    .filter((acta) => acta?.estado === 'PENDIENTE').length
+  return [
+    `${personas} ${personas === 1 ? 'persona' : 'personas'}`,
+    pendientes > 0 && `${pendientes} ${pendientes === 1 ? 'acta por firmar' : 'actas por firmar'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * La casilla de un acta en la asignación (entrega o devolución): su código y en qué quedó; al tocarla se abre al
+ * costado. Sin acta: "Aún lo tiene" si sigue con la persona, o "Sin acta" en un registro antiguo.
+ */
+function CasillaDeActa({
   titulo,
-  detalle,
-  pdf,
+  acta,
+  vacio,
+  abierta,
+  alAbrir,
 }: {
   titulo: string
-  detalle: string
-  pdf: string | null
+  acta: ActaDeAsignacion | null
+  /** Qué decir sin acta; null = la persona aún lo tiene */
+  vacio: string | null
+  abierta: boolean
+  alAbrir: () => void
 }) {
+  if (!acta) {
+    return (
+      <div
+        className={cn(
+          'flex flex-col rounded-lg border border-dashed px-2.5 py-1.5 text-xs',
+          vacio ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
+        )}
+      >
+        <span className="flex items-center gap-1">
+          {vacio ? (
+            <TriangleAlert className="size-3" aria-hidden />
+          ) : (
+            <Clock className="size-3" aria-hidden />
+          )}
+          {titulo}
+        </span>
+        <span>{vacio ?? 'Aún lo tiene'}</span>
+      </div>
+    )
+  }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
-      <FileText className="size-3.5 text-muted-foreground" aria-hidden />
-      <span className="font-medium">{titulo}</span>
-      <span className="text-muted-foreground">· {detalle}</span>
-      {pdf && (
-        <a
-          href={urlApi(pdf)}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-1 font-medium text-primary hover:underline"
-          title={`Abrir el PDF de ${titulo}`}
-        >
-          PDF
-        </a>
+    <button
+      type="button"
+      onClick={alAbrir}
+      aria-label={`Ver el acta de ${titulo.toLowerCase()} ${acta.codigo}`}
+      className={cn(
+        'flex min-w-0 flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-muted/60',
+        abierta && 'border-primary ring-1 ring-primary',
       )}
-    </span>
+    >
+      <span className="flex items-center justify-between gap-1.5">
+        <span className="text-xs text-muted-foreground">{titulo}</span>
+        <EstadoDeActa estado={acta.estado} className="h-4 px-1.5 text-[10px]" />
+      </span>
+      <span className="truncate font-mono text-xs font-medium">{acta.codigo}</span>
+    </button>
   )
 }
 
