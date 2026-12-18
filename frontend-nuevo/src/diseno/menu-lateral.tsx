@@ -42,9 +42,9 @@ export function MenuLateral({ activa }: { activa: string | undefined }) {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        {menuVisible(puede).map((grupo) => (
-          <SidebarGroup key={grupo.titulo}>
-            <SidebarGroupLabel>{grupo.titulo}</SidebarGroupLabel>
+        {menuVisible(puede).map((grupo, posicion) => (
+          <SidebarGroup key={grupo.titulo ?? posicion}>
+            {grupo.titulo && <SidebarGroupLabel>{grupo.titulo}</SidebarGroupLabel>}
             <SidebarMenu>
               {grupo.items.map((item) =>
                 item.hijos ? (

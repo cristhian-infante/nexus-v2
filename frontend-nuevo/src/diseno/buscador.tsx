@@ -120,8 +120,11 @@ export function Buscador() {
                 ))}
               </CommandGroup>
             ))}
-            {grupos.map((grupo) => (
-              <CommandGroup key={grupo.titulo} heading={`Pantallas · ${grupo.titulo}`}>
+            {grupos.map((grupo, posicion) => (
+              <CommandGroup
+                key={grupo.titulo ?? posicion}
+                heading={grupo.titulo ? `Pantallas · ${grupo.titulo}` : 'Pantallas'}
+              >
                 {grupo.items
                   .flatMap((item) => item.hijos ?? [item])
                   .map((item) => {
@@ -129,7 +132,7 @@ export function Buscador() {
                     return (
                       <CommandItem
                         key={item.ruta}
-                        value={`${item.titulo} ${grupo.titulo}`}
+                        value={`${item.titulo} ${grupo.titulo ?? ''}`}
                         onSelect={() => ir(item.ruta!)}
                       >
                         {Icono && <Icono aria-hidden />}

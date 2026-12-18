@@ -5,12 +5,7 @@ export function menuVisible(puede: (permiso?: string | null) => boolean): GrupoM
   const filtrar = (items: ItemMenu[]): ItemMenu[] =>
     items
       .map((item) => (item.hijos ? { ...item, hijos: filtrar(item.hijos) } : item))
-      .filter((item) =>
-        item.hijos
-          ? item.hijos.length > 0
-          : // "Mis informes de baja" necesita saber si firma alguno: llega con el módulo de bajas
-            !item.soloSi && puede(item.permiso),
-      )
+      .filter((item) => (item.hijos ? item.hijos.length > 0 : puede(item.permiso)))
   return MENU.map((grupo) => ({ ...grupo, items: filtrar(grupo.items) })).filter(
     (grupo) => grupo.items.length > 0,
   )

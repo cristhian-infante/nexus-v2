@@ -1,29 +1,29 @@
 import { Link } from '@tanstack/react-router'
-import { Headset, Laptop, LayoutGrid, Menu } from 'lucide-react'
+import { ArrowLeftRight, House, Laptop, Menu } from 'lucide-react'
 import { useSidebar } from '@/components/ui/sidebar'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 
 /**
- * Barra de abajo en el celular: Inicio, Tickets, Equipos (según permisos) y Menú, que abre el menú completo.
- * El botón de escanear se suma con el módulo de Equipos.
+ * Barra de abajo en el celular: Inicio, los módulos más usados (según permisos) y Menú, que abre el menú completo.
+ * Se completa módulo por módulo, como el menú lateral (el botón de escanear llega con Equipos).
  */
 export function BarraMovil({ activa }: { activa: string | undefined }) {
   const { puede } = useSesion()
   const { setOpenMobile } = useSidebar()
   const accesos = [
-    { titulo: 'Inicio', ruta: '/', icono: LayoutGrid },
-    {
-      titulo: 'Tickets',
-      ruta: '/soporte/tickets',
-      icono: Headset,
-      permiso: 'soporte.tickets.crear',
-    },
+    { titulo: 'Inicio', ruta: '/', icono: House },
     {
       titulo: 'Equipos',
       ruta: '/inventario/equipos',
       icono: Laptop,
       permiso: 'inventario.equipos.ver',
+    },
+    {
+      titulo: 'Asignaciones',
+      ruta: '/inventario/asignaciones',
+      icono: ArrowLeftRight,
+      permiso: 'inventario.asignaciones.ver',
     },
   ].filter((acceso) => puede(acceso.permiso))
   const clase = (activo: boolean) =>
