@@ -328,7 +328,7 @@ function CasillaDeActa({
     return (
       <div
         className={cn(
-          'flex flex-col rounded-lg border border-dashed px-2.5 py-1.5 text-xs',
+          'flex min-w-0 flex-col rounded-lg border border-dashed px-2.5 py-1.5 text-xs',
           vacio ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
         )}
       >
@@ -350,15 +350,16 @@ function CasillaDeActa({
       onClick={alAbrir}
       aria-label={`Ver el acta de ${titulo.toLowerCase()} ${acta.codigo}`}
       className={cn(
-        'flex min-w-0 flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-muted/60',
+        'flex min-w-0 flex-col items-start gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-muted/60',
         abierta && 'border-primary ring-1 ring-primary',
       )}
     >
-      <span className="flex items-center justify-between gap-1.5">
-        <span className="text-xs text-muted-foreground">{titulo}</span>
-        <EstadoDeActa estado={acta.estado} className="h-4 px-1.5 text-[10px]" />
-      </span>
-      <span className="truncate font-mono text-xs font-medium">{acta.codigo}</span>
+      <span className="text-xs text-muted-foreground">{titulo}</span>
+      <span className="max-w-full truncate font-mono text-xs font-medium">{acta.codigo}</span>
+      <EstadoDeActa
+        estado={acta.estado}
+        className="mt-0.5 h-auto max-w-full truncate px-1.5 py-0 text-[10px]"
+      />
     </button>
   )
 }
