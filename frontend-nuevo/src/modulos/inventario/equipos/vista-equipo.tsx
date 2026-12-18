@@ -9,7 +9,7 @@ import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
 import { EstadoDeEquipo } from './estado-equipo'
-import { API_EQUIPOS, type DetalleEquipo } from './modelo'
+import { API_EQUIPOS, ESTADOS, PIDEN_MOTIVO, type DetalleEquipo } from './modelo'
 
 const consultaEquipo = (etiqueta: string) => ({
   queryKey: ['equipos', 'detalle', etiqueta],
@@ -81,8 +81,14 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
               {e.alquilado && <Marca>Alquilado</Marca>}
             </div>
 
-            {motivoDelEstado(e) && (
+            {motivoDelEstado(e) ? (
               <p className="-mt-2 text-sm text-muted-foreground">{motivoDelEstado(e)}</p>
+            ) : (
+              PIDEN_MOTIVO.includes(e.estado) && (
+                <p className="-mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-sm text-amber-800 dark:text-amber-300">
+                  No se registró por qué está {ESTADOS[e.estado].nombre.toLowerCase()}.
+                </p>
+              )
             )}
 
             <section aria-label="Asignación actual" className="rounded-lg border p-3">

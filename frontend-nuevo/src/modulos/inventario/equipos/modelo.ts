@@ -109,6 +109,15 @@ export const ESTADOS: Record<EstadoEquipo, { nombre: string; punto: string }> = 
   INACTIVO: { nombre: 'Inactivo', punto: 'bg-zinc-400' },
 }
 
+/** Los estados que piden motivo al cambiar (EstadoEquipo.PIDEN_MOTIVO del backend) */
+export const PIDEN_MOTIVO: EstadoEquipo[] = [
+  'RESERVADO',
+  'INOPERATIVO',
+  'INACTIVO',
+  'EN_MANTENIMIENTO',
+  'EN_REPARACION',
+]
+
 export const OPCIONES_MODALIDAD = [
   { valor: 'COMPRA', etiqueta: 'Compra' },
   { valor: 'ALQUILER', etiqueta: 'Alquiler' },
