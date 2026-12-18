@@ -11,6 +11,17 @@
     </p>
   </div>
 
+  <!-- Se recargó la página: lo avanzado vuelve solo -->
+  @if (recuperadoEn(); as en) {
+    <div class="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <p class="flex items-start gap-2 text-pretty">
+        <ng-icon name="lucideCircleCheck" class="mt-0.5 shrink-0 text-primary" />
+        <span><span class="font-semibold">Seguiste donde lo dejaste</span><span class="text-muted-foreground"> · guardado {{ en | date: "d 'de' MMM, HH:mm" }} en este dispositivo</span></span>
+      </p>
+      <button hlmBtn type="button" variant="ghost" size="sm" class="self-end sm:self-auto" (click)="empezarDeCero()">Empezar de cero</button>
+    </div>
+  }
+
   <nx-pasos-formulario [pasos]="nombresPasos" [actual]="paso()" (elegir)="irAPaso($event)" />
 
   <!-- Paso 1: lo común -->

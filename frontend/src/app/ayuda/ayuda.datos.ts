@@ -330,6 +330,7 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'El recuadro se pone verde al leer y rojo si lo leído no corresponde (una MAC donde va la serie, o algo que ya está en otro equipo): no se anota y vuelve a pedir el mismo dato.',
           'En la computadora también puedes pegar columnas de Excel o usar la pistola lectora: Enter pasa de la serie a la MAC del mismo equipo y luego al siguiente. Con varias cámaras (como DroidCam), elígela arriba a la derecha: queda recordada.',
           'Revisa las etiquetas y lo marcado en rojo (series repetidas o ya registradas) y pulsa "Crear". Al terminar puedes registrar la compra con esos equipos.',
+          'Lo que avanzas queda guardado en el dispositivo: si la página se recarga o el celular cierra la pestaña, sigues donde lo dejaste. "Empezar de cero" lo borra.',
         ],
       },
       {

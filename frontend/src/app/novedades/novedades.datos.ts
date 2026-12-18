@@ -398,7 +398,7 @@ export const VERSIONES: VersionNovedades[] = [
       },
       {
         texto:
-          'Crear varios equipos: el escaneo va equipo por equipo (serie → MAC → siguiente) y te dice qué toca; no acepta una MAC donde va la serie ni algo repetido, y tiene Deshacer y Saltar. En el celular, cada equipo es una tarjeta.',
+          'Crear varios equipos: el escaneo va equipo por equipo (serie → MAC → siguiente) y te dice qué toca; no acepta una MAC donde va la serie ni algo repetido, y tiene Deshacer y Saltar. En el celular, cada equipo es una tarjeta, y si la página se recarga no pierdes lo avanzado.',
         icono: 'lucideWrench',
         permiso: 'inventario.equipos.crear',
         desde: '3.0.11',

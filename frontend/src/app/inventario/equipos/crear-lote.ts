@@ -1,5 +1,6 @@
 import {
   Component,
+  OnDestroy,
   OnInit,
   computed,
   effect,
@@ -9,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -35,6 +37,7 @@ import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { EscanerCodigos, ValidarLectura } from '../../compartido/escaner-codigos';
+import { borrarBorrador, claveDeBorrador, guardarBorrador, leerBorrador } from '../../compartido/borrador';
 import { SesionService } from '../../nucleo/sesion.service';
 import {
   CampoDeRed,
@@ -48,6 +51,27 @@ const API = '/api/inventario/equipos';
 
 /** Equipos que se pueden crear de una vez (EquipoService.MAXIMO_POR_LOTE) */
 export const MAXIMO_POR_LOTE = 200;
+
+/** Lo que se guarda en el dispositivo mientras se arma el lote: una recarga (o el celular cerrando la pestaña al abrir la cámara) no lo borra */
+export interface BorradorLote {
+  /** "nueva", el id de la compra o null: solo se recupera en el mismo contexto */
+  compra: string | null;
+  paso: number;
+  empresaId: number | null;
+  sedeId: number | null;
+  fabricanteId: number | null;
+  tipoActivoId: number | null;
+  modeloId: number | null;
+  color: string;
+  dominio: string;
+  sistemaOperativoId: number | null;
+  osLicenciado: boolean;
+  aplicaciones: number[];
+  notasCondicion: string;
+  filas: FilaLote[];
+  camposEscaneo: CampoDeCada[];
+  saltados: string[];
+}
 
 /** Lo propio de cada equipo del lote */
 export type CampoDeCada = 'numeroSerie' | 'imei2' | 'macWifi' | 'macEthernet';
@@ -325,6 +349,7 @@ export function problemasDelLote(
 @Component({
   selector: 'nx-crear-lote',
   imports: [
+    DatePipe,
     SelectorBuscable,
     EscanerCodigos,
     FormsModule,
@@ -354,7 +379,7 @@ export function problemasDelLote(
   ],
   templateUrl: './crear-lote.html',
 })
-export class CrearLote implements OnInit {
+export class CrearLote implements OnInit, OnDestroy {
   /** De la URL: "nueva" o el id de la compra que se estaba llenando; al terminar se vuelve a ella */
   readonly compra = input<string>();
 
@@ -541,6 +566,11 @@ export class CrearLote implements OnInit {
       this.tipoActivoId();
       untracked(() => this.actualizarSiguienteEtiqueta());
     });
+    // Cada cambio (cada lectura del escáner incluida) queda guardado en el dispositivo
+    effect(() => {
+      this.datosDelBorrador();
+      untracked(() => this.guardarLuego());
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -549,6 +579,125 @@ export class CrearLote implements OnInit {
     } catch (error) {
       avisos.error(error);
     }
+    // Recién con las opciones se sabe qué columnas lleva el tipo: entonces se recupera lo avanzado
+    this.recuperarBorrador();
+    this.listo = true;
+    window.addEventListener('pagehide', this.alOcultar);
+    document.addEventListener('visibilitychange', this.alOcultar);
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('pagehide', this.alOcultar);
+    document.removeEventListener('visibilitychange', this.alOcultar);
+    clearTimeout(this.espera);
+    this.guardarBorradorAhora();
+  }
+
+  // ── Borrador: lo avanzado sobrevive a una recarga
+
+  private readonly claveBorrador = claveDeBorrador('equipos-lote', this.sesion.usuario()?.id);
+  /** Cuándo se recuperó lo avanzado (para el aviso con "Empezar de cero") */
+  readonly recuperadoEn = signal<string | null>(null);
+  /** Hasta recuperar el borrador no se guarda nada (si no, se pisaría con el formulario vacío) */
+  private listo = false;
+  private terminado = false;
+  private espera?: ReturnType<typeof setTimeout>;
+  private readonly alOcultar = () => {
+    if (document.visibilityState === 'hidden' || !document.visibilityState) {
+      clearTimeout(this.espera);
+      this.guardarBorradorAhora();
+    }
+  };
+
+  private readonly datosDelBorrador = computed<BorradorLote>(() => ({
+    compra: this.compra() ?? null,
+    paso: this.paso(),
+    empresaId: this.empresaId(),
+    sedeId: this.sedeId(),
+    fabricanteId: this.fabricanteId(),
+    tipoActivoId: this.tipoActivoId(),
+    modeloId: this.modeloId(),
+    color: this.color(),
+    dominio: this.dominio(),
+    sistemaOperativoId: this.sistemaOperativoId(),
+    osLicenciado: this.osLicenciado(),
+    aplicaciones: [...this.aplicaciones()],
+    notasCondicion: this.notasCondicion(),
+    filas: this.filas(),
+    camposEscaneo: this.camposEscaneo(),
+    saltados: [...this.saltados()],
+  }));
+
+  private guardarLuego(): void {
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => this.guardarBorradorAhora(), 400);
+  }
+
+  private guardarBorradorAhora(): void {
+    if (!this.listo || this.terminado) {
+      return;
+    }
+    const datos = this.datosDelBorrador();
+    const algoEscrito =
+      datos.empresaId || datos.fabricanteId || datos.color.trim() || datos.filas.some((fila) => !estaVacia(fila));
+    if (algoEscrito) {
+      guardarBorrador(this.claveBorrador, datos);
+    } else {
+      borrarBorrador(this.claveBorrador);
+    }
+  }
+
+  private recuperarBorrador(): void {
+    const borrador = leerBorrador<BorradorLote>(this.claveBorrador);
+    const b = borrador?.datos;
+    if (!borrador || !b || b.compra !== (this.compra() ?? null)) {
+      return;
+    }
+    this.empresaId.set(b.empresaId);
+    this.sedeId.set(b.sedeId);
+    this.fabricanteId.set(b.fabricanteId);
+    this.tipoActivoId.set(b.tipoActivoId);
+    this.modeloId.set(b.modeloId);
+    this.color.set(b.color ?? '');
+    this.dominio.set(b.dominio ?? '');
+    this.sistemaOperativoId.set(b.sistemaOperativoId);
+    this.osLicenciado.set(!!b.osLicenciado);
+    this.aplicaciones.set(new Set(b.aplicaciones ?? []));
+    this.notasCondicion.set(b.notasCondicion ?? '');
+    this.filas.set(b.filas?.length ? b.filas.map((fila) => ({ ...filaVacia(), ...fila })) : [filaVacia()]);
+    // Las columnas ya son las del tipo recuperado: lo elegido para escanear se pone encima
+    const columnas = this.columnas().map((columna) => columna.campo);
+    this.camposEscaneo();
+    const campos = (b.camposEscaneo ?? []).filter((campo) => columnas.includes(campo));
+    if (campos.length) {
+      this.camposEscaneo.set(campos);
+    }
+    this.saltados.set(new Set(b.saltados ?? []));
+    // Al paso 3 se vuelve por el 2: hay que comprobar las series otra vez
+    this.paso.set(Math.min(2, Math.max(1, b.paso)));
+    this.recuperadoEn.set(borrador.guardadoEn);
+  }
+
+  /** Borra lo avanzado y empieza un lote nuevo */
+  empezarDeCero(): void {
+    borrarBorrador(this.claveBorrador);
+    this.recuperadoEn.set(null);
+    this.empresaId.set(null);
+    this.sedeId.set(null);
+    this.fabricanteId.set(null);
+    this.tipoActivoId.set(null);
+    this.modeloId.set(null);
+    this.color.set('');
+    this.dominio.set('');
+    this.sistemaOperativoId.set(null);
+    this.osLicenciado.set(false);
+    this.aplicaciones.set(new Set());
+    this.notasCondicion.set('');
+    this.filas.set([filaVacia()]);
+    this.registradas.set(new Set());
+    this.errores.set({});
+    this.olvidarEscaneo();
+    this.irAPaso(1);
   }
 
   private actualizarSiguienteEtiqueta(): void {
@@ -1010,6 +1159,11 @@ export class CrearLote implements OnInit {
     try {
       const { etiquetas } = await this.http.post<{ etiquetas: string[] }>(`${API}/lote`, datos);
       this.errores.set({});
+      // Ya se crearon: lo avanzado no se vuelve a ofrecer (salvo que se arme otro lote)
+      this.terminado = true;
+      clearTimeout(this.espera);
+      borrarBorrador(this.claveBorrador);
+      this.recuperadoEn.set(null);
       this.creadas.set(etiquetas);
     } catch (error) {
       const errorApi = ErrorApi.desde(error);
@@ -1057,6 +1211,7 @@ export class CrearLote implements OnInit {
 
   /** Otro lote con los mismos datos comunes (se pueden cambiar en el paso 1) */
   crearOtroLote(): void {
+    this.terminado = false;
     this.creadas.set(null);
     this.filas.set([filaVacia()]);
     this.registradas.set(new Set());
