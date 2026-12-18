@@ -221,6 +221,105 @@ export interface AdquisicionDelEquipo {
   }[]
 }
 
+/** Una foto de evidencia del equipo (GET /{etiqueta}/evidencias) */
+export interface Evidencia {
+  id: number
+  categoria: string
+  tipoEvento: string
+  nombreOriginal: string | null
+  mimeType: string | null
+  tamanoBytes: number | null
+  notas: string | null
+  creadoEn: string
+  creadoPor: string | null
+}
+
+/** Qué muestra la foto (Evidencias.CATEGORIAS del backend) */
+export const CATEGORIAS_EVIDENCIA: Record<string, string> = {
+  FRONTAL: 'Frontal',
+  TRASERA: 'Trasera',
+  LATERAL: 'Lateral',
+  TECLADO: 'Teclado',
+  PANTALLA: 'Pantalla',
+  NUMERO_SERIE: 'N° de serie',
+  DEFECTO: 'Defecto',
+  OTRO: 'Otro',
+}
+
+/** Cuándo se tomó (Evidencias.EVENTOS; SOPORTE lo ponen las fotos de una atención de soporte) */
+export const EVENTOS_EVIDENCIA: Record<string, string> = {
+  REGISTRO_INICIAL: 'Registro inicial',
+  ENTREGA: 'Entrega',
+  DEVOLUCION: 'Devolución',
+  MANTENIMIENTO: 'Mantenimiento',
+  BAJA: 'Baja',
+  INSPECCION: 'Inspección',
+  SOPORTE: 'Soporte',
+}
+
+/** Los eventos que se eligen al subir fotos a mano */
+export const EVENTOS_AL_SUBIR = [
+  'INSPECCION',
+  'REGISTRO_INICIAL',
+  'ENTREGA',
+  'DEVOLUCION',
+  'MANTENIMIENTO',
+  'BAJA',
+] as const
+
+/** Las fotos que todo equipo debería tener: si falta alguna, se avisa */
+export const CATEGORIAS_SUGERIDAS = ['FRONTAL', 'TRASERA', 'NUMERO_SERIE'] as const
+
+/** Fotos como máximo por categoría y evento (Evidencias.MAXIMO_POR_CATEGORIA) */
+export const MAXIMO_POR_CATEGORIA = 2
+
+/** Una atención de soporte del equipo: la de un ticket resuelto o la registrada directo (sin ticket) */
+export interface AtencionEquipo {
+  id: number | null
+  ticketId: number | null
+  codigo: string | null
+  titulo: string | null
+  estado: string | null
+  estadoEtiqueta: string | null
+  problema: string
+  solucion: string | null
+  tecnico: string | null
+  fecha: string | null
+  /** Ids de sus fotos (evidencias del equipo) */
+  fotos: number[]
+}
+
+/** Fotos como máximo por atención de soporte */
+export const MAXIMO_FOTOS_ATENCION = 5
+
+/** Un caso de garantía con el proveedor (GET /{etiqueta}/garantias) */
+export interface CasoGarantia {
+  id: number
+  proveedor: string
+  numeroCaso: string | null
+  falla: string
+  fechaReporte: string
+  fechaEnvio: string | null
+  fechaDevolucion: string | null
+  etapa: 'REPORTADO' | 'ENVIADO' | 'CERRADO'
+  resultado: 'REPARADO' | 'REEMPLAZADO' | 'RECHAZADO' | null
+  detalleResultado: string | null
+  equipoReemplazo: string | null
+  diasFuera: number
+  /** Más de 15 días con el proveedor sin volver */
+  demorado: boolean
+  abiertoPor: string | null
+  tieneFormato: boolean
+  intervenciones?: { id: number; fecha: string; detalle: string; solucionado: boolean }[]
+  pendiente: string | null
+}
+
+export const RESULTADO_GARANTIA: Record<NonNullable<CasoGarantia['resultado']>, string> = {
+  REPARADO: 'Reparado',
+  REEMPLAZADO: 'Reemplazado',
+  RECHAZADO: 'Rechazado',
+}
+
 /** Los programas de acceso remoto: su nombre y la dirección de su ícono (GET /herramientas-remotas) */
 export interface ProgramasRemotos {
   nombres: Record<string, string>

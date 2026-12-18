@@ -35,6 +35,8 @@ import { ReservarEquipo } from './reservar'
 import { ResumenEquipo } from './resumen-equipo'
 import { SoftwareEquipo } from './software-equipo'
 import { CompraEquipo } from './compra-equipo'
+import { EvidenciasEquipo } from './evidencias-equipo'
+import { SoporteEquipo } from './soporte-equipo'
 
 const ruta = getRouteApi('/con-sesion/inventario/equipos/$etiqueta')
 
@@ -178,11 +180,8 @@ export function FichaEquipo() {
             {pestana === 'software' && <SoftwareEquipo e={e} />}
             {pestana === 'compra' && <CompraEquipo etiqueta={e.etiqueta} />}
             {pestana === 'historial' && <HistorialEquipo e={e} />}
-            {(pestana === 'evidencias' || pestana === 'soporte') && (
-              <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-                Esta sección llega en el siguiente paso de la nueva versión.
-              </div>
-            )}
+            {pestana === 'evidencias' && <EvidenciasEquipo etiqueta={e.etiqueta} />}
+            {pestana === 'soporte' && <SoporteEquipo etiqueta={e.etiqueta} />}
           </div>
 
           <Sheet open={reservando} onOpenChange={setReservando}>
