@@ -33,6 +33,9 @@ se despliega: `README.md`. Abre las sesiones en esta carpeta: el `AGENTS.md` de 
 
 ## Diseño (plugins instalados)
 
+**Nueva versión en curso:** las reglas de experiencia (navegación, volver, vista rápida, celular) están en
+`docs/guia-nueva-version.md`. Léelo antes de crear o tocar una pantalla; manda sobre cómo se hizo antes.
+
 Antes de crear o rediseñar una pantalla, un diálogo o un componente visible, carga la skill que corresponda:
 
 | Trabajo | Skill |

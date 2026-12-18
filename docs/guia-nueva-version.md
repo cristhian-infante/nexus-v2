@@ -1,0 +1,137 @@
+# Nexus: reglas para la nueva versión (experiencia y diseño)
+
+> Documento vivo. Lo que está aquí **manda** sobre cómo se hizo antes: toda pantalla nueva sigue estas reglas, y toda
+> pantalla que se toque se lleva a ellas. Lo que aún no se decide está en "Decisiones pendientes". Las reglas de
+> trabajo (idioma, pruebas, git, migraciones) siguen en `CLAUDE.md`.
+
+## Por qué
+
+Nexus ya es un producto funcional. El salto de versión es de **experiencia**: que el usuario nunca pierda dónde estaba.
+Hoy, por ejemplo, desde una asignación se abre la ficha del equipo; al pulsar "Volver" la ficha lleva a la tabla de
+Equipos y no a la asignación. Hay 26 pantallas con un "Volver" fijo como ese. Ese es el tipo de cosa que esta versión
+elimina.
+
+## Principios
+
+1. **El usuario no pierde su lugar.** Volver regresa a donde estaba, con su búsqueda, filtros, página y posición.
+2. **Mirar no es navegar.** Ver algo relacionado (el equipo de una asignación, la persona de un acta) se hace sin salir
+   de la pantalla: en un panel lateral.
+3. **La acción ocurre donde está el dato.** Aprobar, asignar o editar algo puntual no obliga a ir a otra pantalla.
+4. **Una pantalla, un trabajo, una acción principal.** Lo secundario va en "Más acciones".
+5. **Igual en todos lados.** El mismo problema se resuelve con el mismo componente en todo el sistema.
+6. **Celular de primera.** Toda pantalla se diseña también para 375 px, no se adapta después.
+
+## 1. Navegación
+
+### 1.1 Volver = historial real
+
+- Prohibido el "Volver" con ruta fija (`routerLink="/inventario/equipos"` junto a una flecha).
+- Se usa un solo componente compartido, `nx-volver`:
+  - si el usuario llegó navegando dentro de Nexus, regresa en el historial (`Location.back()`), al lugar exacto;
+  - si entró directo (enlace de un correo, de Teams, recargó la página), va a una ruta de respaldo que cada pantalla
+    declara, por ejemplo la lista del módulo;
+  - su texto dice a dónde vuelve ("Volver a la asignación A-0123", "Volver a Equipos"), tomado de la pantalla anterior.
+- Después de guardar, crear o eliminar, la pantalla **no empuja** una entrada nueva al historial. Se reemplaza la
+  actual (`replaceUrl`), para que "atrás" no devuelva a un formulario ya enviado.
+
+### 1.2 Las listas recuerdan su estado
+
+- Búsqueda, filtros, orden y página viven en la URL (`conservarEnUrl`, ya existe: se usa en **todas** las listas).
+- Al volver a una lista se restaura también la **posición del scroll** y queda resaltada la fila que se abrió.
+
+### 1.3 Migas de pan con el camino real
+
+- Las fichas muestran de dónde se llegó (Asignaciones › A-0123 › Equipo OSFLAP0124), no la jerarquía del menú.
+- En celular se reducen a "‹ Asignación A-0123".
+
+### 1.4 Enlaces que se pueden abrir aparte
+
+- Todo lo que navega es un enlace real (`<a routerLink>`), no un `(click)` con `router.navigate`: así funcionan
+  Ctrl+clic, clic central y "abrir en otra pestaña".
+
+## 2. Ver sin salir: el panel lateral (vista rápida)
+
+- Al pulsar una entidad relacionada (un equipo, una persona, un acta, un ticket) se abre un **panel lateral**
+  (`hlm-sheet`) con su resumen: datos clave, estado y las 2 o 3 acciones más usadas.
+- El panel tiene "Abrir ficha completa" para cuando sí se quiere ir a la ficha.
+- El panel tiene su propia URL (`?ver=equipo:OSFLAP0124`): el botón atrás del navegador lo cierra, y el enlace se puede
+  compartir.
+- En celular el panel sube desde abajo y ocupa casi toda la pantalla.
+- Cada entidad tiene **un** componente de vista rápida, reutilizado en todo el sistema (`nx-vista-equipo`,
+  `nx-vista-persona`…).
+
+## 3. Acciones en contexto
+
+- **Diálogo** para lo que es breve y bloquea (confirmar, un motivo, una firma). **Panel lateral** para editar o
+  crear algo con varios campos sin perder la lista. **Página** solo para flujos largos (asignar, crear varios equipos).
+- Los formularios largos guardan borrador (`compartido/borrador.ts`) y lo recuperan al recargar.
+- Lo que se puede deshacer no pide confirmación: se hace y el aviso ofrece **Deshacer**. Se confirma solo lo
+  irreversible, y el diálogo dice qué se pierde.
+- Tras una acción, la pantalla se actualiza en su lugar (sin recargar todo ni saltar arriba).
+
+## 4. Estructura de las pantallas
+
+- **Lista:** título y acción principal arriba; búsqueda y filtros en una fila; tabla en computadora y tarjetas en
+  celular; paginación abajo; estado vacío que invita a la acción.
+- **Ficha:** encabezado con identificador, estado y acciones (una principal y "Más acciones"); el contenido en
+  secciones; línea de tiempo cuando el registro tiene un recorrido (actas, solicitudes, vacaciones).
+- **Configuración:** los aprobadores y responsables de todo el sistema se eligen en un solo lugar (Áreas y
+  aprobadores), no en franjas dentro de cada módulo.
+- **Carga:** esqueletos con la forma del contenido, no "Cargando...".
+- **Errores:** dicen qué pasó y cómo seguir, junto al campo o la sección, nunca solo un aviso que desaparece.
+
+## 5. Celular
+
+- Barra inferior (Inicio, Tickets, Escanear, Equipos, Menú) como hoy. Las listas en tarjetas. Los paneles suben desde
+  abajo.
+- Objetivos táctiles de 44 px como mínimo; texto de campos en 16 px (si no, iOS hace zoom).
+- Acciones principales al alcance del pulgar (barra fija abajo en formularios).
+
+## 6. Diseño visual
+
+- La identidad de ORVEX no cambia (Inter, tokens de `styles.css`, Spartan UI), como dice `CLAUDE.md`.
+- Pulido: espaciados consistentes, transiciones solo para mostrar un cambio, foco visible, números tabulares en
+  tablas y contadores, textos con `text-pretty`.
+- Accesibilidad: todo usable con teclado, contraste AA, etiquetas en los campos y en los botones que solo tienen ícono.
+
+## 7. Cómo se migra
+
+- Primero se construyen las piezas compartidas: `nx-volver`, el panel de vista rápida con URL y la restauración de
+  scroll. Después se migra **módulo por módulo**, empezando por el más usado.
+- Cada pantalla migrada pasa la lista de chequeo:
+  - [ ] Ningún "Volver" con ruta fija; después de guardar no queda un formulario en el historial.
+  - [ ] Las entidades relacionadas se abren en vista rápida.
+  - [ ] La lista conserva filtros, página y scroll al volver.
+  - [ ] Se ve bien en 375 px y en escritorio, en claro y oscuro.
+  - [ ] Esqueletos de carga, estado vacío y errores en su lugar.
+  - [ ] Se revisó en el navegador, no solo compilando.
+  - [ ] Novedades y ayuda actualizadas.
+
+### Inventario por módulo
+
+| Módulo | Estado |
+|---|---|
+| Piezas compartidas (`nx-volver`, vista rápida, scroll) | Pendiente |
+| Inventario: equipos | Pendiente |
+| Inventario: asignaciones y actas | Pendiente |
+| Inventario: mantenimientos, bajas, catálogos | Pendiente |
+| Soporte: tickets y solicitudes | Pendiente |
+| Operaciones: compras, vacaciones, firmas de correo | Pendiente |
+| Seguridad y configuración | Pendiente |
+| Inicio (dashboard) | Pendiente |
+
+## Decisiones pendientes
+
+- Número de la versión del salto (¿4.0?). La versión no se cambia hasta que se decida.
+- ¿Las fichas completas también se abren en panel desde su propia lista (lista y detalle lado a lado en pantallas
+  anchas), o solo las entidades relacionadas?
+- Orden de los módulos a migrar.
+- Acceso local para revisar pantallas sin el login de Microsoft (ver abajo).
+
+## Herramientas para trabajar
+
+- Skills de diseño ya instaladas (ver `CLAUDE.md`): `frontend-design`, `make-interfaces-feel-better`, `frontend-a11y`,
+  `angular-developer`, `dataviz`.
+- **Falta una forma de revisar las pantallas en el navegador.** El navegador del asistente no puede iniciar sesión con
+  Microsoft, así que hoy los cambios visuales se entregan sin verlos. Propuesta: un acceso de desarrollo que solo
+  existe con el perfil local (nunca en producción) y entra como un usuario de prueba con permisos elegidos.
