@@ -1,15 +1,19 @@
+import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 
-/** Inicio provisional: confirma que la sesión y la API funcionan mientras se construye la nueva versión. */
+/** Inicio provisional: el tablero se diseña con su propio módulo. */
 export function Inicio() {
+  useTituloDePantalla('Inicio')
   const { usuario } = useSesion()
 
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-bold tracking-tight">Hola, {usuario.nombre}</h1>
+    <div className="mx-auto max-w-5xl">
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Hola, {usuario.nombre.split(' ')[0]}
+      </h1>
       <p className="mt-1 text-sm text-pretty text-muted-foreground">
-        Nueva versión de Nexus en construcción. Las reglas están en docs/guia-nueva-version.md.
+        Nueva versión de Nexus en construcción. Los módulos que aún no están te lo dicen al entrar.
       </p>
-    </main>
+    </div>
   )
 }

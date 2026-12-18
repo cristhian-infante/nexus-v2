@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { Monitor, Moon, Sun } from 'lucide-react'
+import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
+import { useTituloDePantalla } from '@/nucleo/camino'
+import { cn } from '@/lib/utils'
+
+const OPCIONES: { valor: Apariencia; titulo: string; detalle: string; icono: typeof Sun }[] = [
+  { valor: 'light', titulo: 'Claro', detalle: 'Fondo claro siempre', icono: Sun },
+  { valor: 'dark', titulo: 'Oscuro', detalle: 'Fondo oscuro siempre', icono: Moon },
+  {
+    valor: 'system',
+    titulo: 'Según el sistema',
+    detalle: 'Cambia con tu computadora o celular',
+    icono: Monitor,
+  },
+]
+
+/** Configuración personal: por ahora, el tema. Se recuerda en este navegador. */
+export function Configuracion() {
+  useTituloDePantalla('Configuración', { raiz: true })
+  const [apariencia, setApariencia] = useState(aparienciaGuardada)
+
+  const elegir = (valor: Apariencia) => {
+    setApariencia(valor)
+    guardarApariencia(valor)
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-2xl font-semibold tracking-tight">Configuración</h1>
+      <section className="mt-6 rounded-xl border bg-card p-5">
+        <h2 className="font-semibold">Tema</h2>
+        <p className="mt-1 text-sm text-pretty text-muted-foreground">
+          Cómo se ve Nexus en este navegador.
+        </p>
+        <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3 sm:grid-cols-3">
+          {OPCIONES.map(({ valor, titulo, detalle, icono: Icono }) => (
+            <button
+              key={valor}
+              type="button"
+              role="radio"
+              aria-checked={apariencia === valor}
+              onClick={() => elegir(valor)}
+              className={cn(
+                'flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
+                apariencia === valor && 'border-primary bg-accent/60 ring-1 ring-primary',
+              )}
+            >
+              <Icono className="size-5 text-muted-foreground" aria-hidden />
+              <span className="text-sm font-medium">{titulo}</span>
+              <span className="text-xs text-pretty text-muted-foreground">{detalle}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}

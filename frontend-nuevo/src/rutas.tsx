@@ -7,10 +7,17 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { ErrorApi } from '@/nucleo/api'
 import { consultaUsuario, guardarVolverA, tomarVolverA } from '@/nucleo/sesion'
+import { Armazon } from '@/diseno/armazon'
+import { PANTALLAS } from '@/diseno/menu'
+import { useSesion } from '@/nucleo/sesion'
+import { Configuracion } from '@/paginas/configuracion'
+import { EnConstruccion } from '@/paginas/en-construccion'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
+import { SinPermiso } from '@/paginas/sin-permiso'
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -18,10 +25,10 @@ export const queryClient = new QueryClient({
 
 const raiz = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
-    <>
+    <TooltipProvider delayDuration={300}>
       <Outlet />
       <Toaster position="top-center" richColors />
-    </>
+    </TooltipProvider>
   ),
 })
 
@@ -34,10 +41,18 @@ const ingresar = createRoute({
   component: Ingresar,
 })
 
+/** ?ver=tipo:id abre el panel de vista rápida en cualquier pantalla (docs/guia-nueva-version.md § 2) */
+export interface BusquedaConSesion {
+  ver?: string
+}
+
 /** Todo lo que pide sesión cuelga de aquí: sin sesión, la portada de ingreso (y se recuerda la página pedida). */
 const conSesion = createRoute({
   getParentRoute: () => raiz,
   id: 'con-sesion',
+  validateSearch: (search: Record<string, unknown>): BusquedaConSesion => ({
+    ver: typeof search.ver === 'string' ? search.ver : undefined,
+  }),
   beforeLoad: async ({ context, location }) => {
     const errorLogin = new URLSearchParams(location.searchStr).get('errorLogin')
     if (errorLogin) {
@@ -57,15 +72,47 @@ const conSesion = createRoute({
       throw redirect({ href: volverA })
     }
   },
-  component: Outlet,
+  component: Armazon,
 })
 
+/** Una pantalla que pide permiso: sin él, lo dice ahí mismo (no se redirige a ninguna parte) */
+function conPermiso(permiso: string | undefined, titulo: string, Pantalla: () => React.ReactNode) {
+  return function PantallaConPermiso() {
+    const { puede } = useSesion()
+    return puede(permiso) ? <Pantalla /> : <SinPermiso titulo={titulo} />
+  }
+}
+
 const inicio = createRoute({ getParentRoute: () => conSesion, path: '/', component: Inicio })
+const configuracion = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion',
+  component: Configuracion,
+})
+
+/** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
+const enConstruccion = [
+  ...new Set(PANTALLAS.map((p) => p.ruta).filter((ruta) => ruta !== '/')),
+].map((ruta) => {
+  const variantes = PANTALLAS.filter((p) => p.ruta === ruta)
+  const permiso = variantes.some((p) => !p.permiso) ? undefined : variantes[0].permiso
+  const titulo = variantes[0].titulo
+  return createRoute({
+    getParentRoute: () => conSesion,
+    path: ruta,
+    component: conPermiso(permiso, titulo, () => <EnConstruccion titulo={titulo} />),
+  })
+})
 
 export const router = createRouter({
-  routeTree: raiz.addChildren([ingresar, conSesion.addChildren([inicio])]),
+  routeTree: raiz.addChildren([
+    ingresar,
+    conSesion.addChildren([inicio, configuracion, ...enConstruccion]),
+  ]),
   context: { queryClient },
   defaultPreload: 'intent',
+  // Una ficha que aún no existe en la nueva versión (p. ej. desde el buscador): se dice, sin romper
+  defaultNotFoundComponent: () => <EnConstruccion titulo="Pantalla en construcción" />,
   // Al volver atrás, cada pantalla regresa a la misma posición (docs/guia-nueva-version.md § 1.2)
   scrollRestoration: true,
 })

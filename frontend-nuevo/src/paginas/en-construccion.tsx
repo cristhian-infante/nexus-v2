@@ -1,0 +1,20 @@
+import { Construction } from 'lucide-react'
+import { useTituloDePantalla } from '@/nucleo/camino'
+
+/** Las pantallas del menú que todavía no tienen su módulo en la nueva versión */
+export function EnConstruccion({ titulo }: { titulo: string }) {
+  useTituloDePantalla(titulo)
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-2xl font-semibold tracking-tight">{titulo}</h1>
+      <div className="mt-6 grid place-items-center gap-2 rounded-xl border border-dashed p-10 text-center">
+        <Construction className="size-8 text-muted-foreground" aria-hidden />
+        <p className="font-medium">Este módulo todavía no está en la nueva versión</p>
+        <p className="max-w-sm text-sm text-pretty text-muted-foreground">
+          Mientras tanto, úsalo en la versión actual de Nexus.
+        </p>
+      </div>
+    </div>
+  )
+}
