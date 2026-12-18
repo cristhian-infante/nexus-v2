@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
+import { Link, getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import {
   AlertCircle,
   Building2,
@@ -23,7 +23,7 @@ import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
-import { useAccionesDelEquipo } from './acciones-equipo'
+import { useAccionesDelEquipo } from './acciones-ficha'
 import { consultaEquipo, consultaGarantias, motivoDelEstado } from './consultas'
 import { EstadoDeEquipo } from './estado-equipo'
 import { AvisoDeGarantia } from './garantia-en-curso'
@@ -111,11 +111,14 @@ function FichaCargada({
   const navigate = useNavigate()
   const garantias = useQuery(consultaGarantias(e.etiqueta))
   const caso = e.enGarantia ? (garantias.data?.find((g) => g.etapa !== 'CERRADO') ?? null) : null
-  const [pedirRegistro, setPedirRegistro] = useState(false)
+  // Desde la lista se puede pedir "Registrar soporte": llega con la pestaña Soporte y el formulario abierto
+  const router = useRouter()
+  const [pedirRegistro, setPedirRegistro] = useState(
+    () => !!(router.history.location.state as { registrarSoporte?: boolean }).registrarSoporte,
+  )
   const atenderPedido = useCallback(() => setPedirRegistro(false), [])
   const acciones = useAccionesDelEquipo({
     e,
-    ubicacion,
     caso,
     alRegistrarSoporte: () => {
       void navigate({

@@ -18,22 +18,25 @@ import {
   type EquipoEtiqueta,
 } from './etiquetas'
 
-/** Imprimir la etiqueta del equipo: el tamaño de la cinta (se recuerda), la vista previa y las copias */
+/**
+ * Imprimir la etiqueta de uno o varios equipos (los marcados en la lista): el tamaño de la cinta (se recuerda), la
+ * vista previa y las copias de cada una
+ */
 export function ImprimirEtiqueta({
-  etiqueta,
+  etiquetas,
   alTerminar,
 }: {
-  etiqueta: string
+  etiquetas: string[]
   alTerminar: () => void
 }) {
   const [tamano, setTamano] = useState(tamanoGuardado)
   const [copias, setCopias] = useState(1)
   const [imprimiendo, setImprimiendo] = useState(false)
   const datos = useQuery({
-    queryKey: ['equipos', 'etiqueta', etiqueta],
+    queryKey: ['equipos', 'etiqueta', etiquetas],
     queryFn: async () => {
       const respuesta = await api.get<DatosEtiquetas>('/api/inventario/equipos/etiquetas', {
-        equipos: etiqueta,
+        equipos: etiquetas.join(','),
       })
       // El logo registrado viene de la API: lleva su base
       return respuesta.equipos.map((e): EquipoEtiqueta =>
@@ -43,7 +46,8 @@ export function ImprimirEtiqueta({
       )
     },
   })
-  const equipo = datos.data?.[0]
+  const equipos = datos.data ?? []
+  const equipo = equipos[0]
 
   const imprimir = async () => {
     if (!equipo) {
@@ -53,7 +57,7 @@ export function ImprimirEtiqueta({
     try {
       const cuantas = Math.min(20, Math.max(1, Math.trunc(copias) || 1))
       await imprimirEtiquetas(
-        Array.from({ length: cuantas }, () => equipo),
+        equipos.flatMap((e) => Array.from({ length: cuantas }, () => e)),
         tamano,
       )
       alTerminar()
@@ -66,7 +70,11 @@ export function ImprimirEtiqueta({
 
   return (
     <FormularioDePanel
-      titulo={`Imprimir etiqueta de ${etiqueta}`}
+      titulo={
+        etiquetas.length === 1
+          ? `Imprimir etiqueta de ${etiquetas[0]}`
+          : `Imprimir ${etiquetas.length} etiquetas`
+      }
       descripcion="Una etiqueta por hoja del tamaño elegido, para la etiquetadora."
       alEnviar={imprimir}
       pie={
@@ -120,9 +128,18 @@ export function ImprimirEtiqueta({
         ) : (
           <Skeleton className="h-28 w-56" />
         )}
+        {equipos.length > 1 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {equipo?.etiqueta} y {equipos.length - 1} más, una por hoja
+          </p>
+        )}
       </div>
 
-      <Campo etiqueta="Copias" htmlFor="etiqueta-copias" ayuda="Hasta 20.">
+      <Campo
+        etiqueta={equipos.length > 1 ? 'Copias de cada una' : 'Copias'}
+        htmlFor="etiqueta-copias"
+        ayuda="Hasta 20."
+      >
         <Input
           id="etiqueta-copias"
           type="number"

@@ -63,11 +63,26 @@ export interface FacetasEquipo {
 
 /** Los catálogos de los filtros (GET /opciones; incluye catálogos inactivos) */
 export interface OpcionesEquipo {
-  tiposActivo: Referencia[]
-  fabricantes: Referencia[]
-  modelos: Referencia[]
+  tiposActivo: (Referencia & { categoria?: CategoriaActivo })[]
+  /** tipoActivoIds: los tipos que fabrica (para elegir primero el fabricante y luego el tipo) */
+  fabricantes: (Referencia & { tipoActivoIds?: number[] })[]
+  modelos: (Referencia & { fabricanteId?: number; tipoActivoId?: number })[]
   empresas: Referencia[]
   sedes: Referencia[]
+  sistemasOperativos?: Referencia[]
+}
+
+export type CategoriaActivo = 'COMPUTO' | 'MOVIL' | 'CONECTIVIDAD' | 'PERIFERICO'
+
+/** Qué datos de red y sistema lleva cada categoría (los mismos del servidor y de la versión actual) */
+export const DATOS_POR_CATEGORIA: Record<
+  CategoriaActivo,
+  ('ip' | 'macWifi' | 'macEthernet' | 'pc' | 'dominio' | 'sistemaOperativo')[]
+> = {
+  COMPUTO: ['ip', 'macWifi', 'macEthernet', 'pc', 'dominio', 'sistemaOperativo'],
+  MOVIL: ['macWifi', 'sistemaOperativo'],
+  CONECTIVIDAD: ['ip', 'macWifi', 'macEthernet'],
+  PERIFERICO: ['ip', 'macWifi', 'macEthernet'],
 }
 
 /** La ficha del equipo (GET /{etiqueta}, EquipoDtos.Detalle): la usan la vista rápida y la ficha completa */

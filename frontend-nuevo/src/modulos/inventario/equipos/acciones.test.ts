@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { calcularAcciones } from './acciones-equipo'
+import { calcularAcciones } from './acciones'
 import type { DetalleEquipo } from './modelo'
 
 const equipo = (cambios: Partial<DetalleEquipo>) =>
@@ -40,6 +40,7 @@ describe('acciones del equipo', () => {
     expect(menu.reservar).toBeNull()
     expect(menu.vender).toBeNull()
     expect(menu.baja).toBeNull()
+    expect(menu.editar).toBeNull()
   })
 
   it('con persona: transferir y devolver; vender y dar de baja dicen por qué no', () => {

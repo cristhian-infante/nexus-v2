@@ -31,6 +31,8 @@ import { cn } from '@/lib/utils'
 import { Search } from 'lucide-react'
 import { type BusquedaEquipos, type Filtro, elegidos, hayFiltros, parametrosApi } from './busqueda'
 import { fecha } from '@/nucleo/formato'
+import { AccionesDeFila } from './acciones-equipo'
+import { BarraDeMarcados } from './acciones-en-lote'
 import { EstadoDeEquipo } from './estado-equipo'
 import {
   API_EQUIPOS,
@@ -135,6 +137,21 @@ export function ListaEquipos() {
     },
   ]
 
+  // Los marcados para las acciones en lote; se mantienen al cambiar de página
+  const [marcados, setMarcados] = useState<Map<string, FilaEquipo>>(new Map())
+  const alternar = (filas: FilaEquipo[], marcar: boolean) =>
+    setMarcados((previos) => {
+      const nuevos = new Map(previos)
+      for (const f of filas) {
+        if (marcar) {
+          nuevos.set(f.etiqueta, f)
+        } else {
+          nuevos.delete(f.etiqueta)
+        }
+      }
+      return nuevos
+    })
+
   const exportar = new URLSearchParams(
     Object.entries(parametros).filter((p): p is [string, string] => !!p[1]),
   ).toString()
@@ -199,6 +216,8 @@ export function ListaEquipos() {
             abierto={ver}
             orden={busqueda.orden}
             alOrdenar={(orden) => cambiar({ orden }, true)}
+            marcados={marcados}
+            alMarcar={alternar}
           />
           <ListaMovil filas={pagina?.datos} abierto={ver} />
           {pagina && pagina.total === 0 && (
@@ -216,6 +235,10 @@ export function ListaEquipos() {
               }
             />
           )}
+          <BarraDeMarcados
+            marcados={[...marcados.values()]}
+            alQuitarMarcas={() => setMarcados(new Map())}
+          />
         </>
       )}
     </div>
@@ -286,13 +309,18 @@ function TablaEquipos({
   abierto,
   orden,
   alOrdenar,
+  marcados,
+  alMarcar,
 }: {
   filas: FilaEquipo[] | undefined
   cargando: boolean
   abierto: string | undefined
   orden: string | undefined
   alOrdenar: (orden: string | undefined) => void
+  marcados: Map<string, FilaEquipo>
+  alMarcar: (filas: FilaEquipo[], marcar: boolean) => void
 }) {
+  const todos = !!filas?.length && filas.every((f) => marcados.has(f.etiqueta))
   const ordenarPor = (clave: string) =>
     alOrdenar(orden === clave ? `-${clave}` : orden === `-${clave}` ? undefined : clave)
 
@@ -301,6 +329,16 @@ function TablaEquipos({
       <Table className={cn('transition-opacity', cargando && filas && 'opacity-60')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
+            <TableHead className="w-10 pr-0">
+              <input
+                type="checkbox"
+                className="size-4 align-middle accent-primary"
+                aria-label="Marcar todos los de esta página"
+                checked={todos}
+                disabled={!filas?.length}
+                onChange={(evento) => filas && alMarcar(filas, evento.target.checked)}
+              />
+            </TableHead>
             {COLUMNAS.map(({ clave, titulo }) => {
               const icono =
                 orden === clave ? ArrowUp : orden === `-${clave}` ? ArrowDown : ChevronsUpDown
@@ -326,18 +364,23 @@ function TablaEquipos({
                 </TableHead>
               )
             })}
+            <TableHead className="w-10 pl-0">
+              <span className="sr-only">Acciones</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {!filas
             ? Array.from({ length: 8 }, (_, i) => (
                 <TableRow key={i}>
+                  <TableCell />
                   {COLUMNAS.map((c) => (
                     <TableCell key={c.clave}>
                       <Skeleton className="h-4 w-24" />
                       <Skeleton className="mt-1.5 h-3 w-16" />
                     </TableCell>
                   ))}
+                  <TableCell />
                 </TableRow>
               ))
             : filas.map((e) => (
@@ -345,6 +388,8 @@ function TablaEquipos({
                   key={e.id}
                   equipo={e}
                   abierto={abierto === verEntidad('equipo', e.etiqueta)}
+                  marcado={marcados.has(e.etiqueta)}
+                  alMarcar={(marcar) => alMarcar([e], marcar)}
                 />
               ))}
         </TableBody>
@@ -353,18 +398,37 @@ function TablaEquipos({
   )
 }
 
-function FilaDeEquipo({ equipo: e, abierto }: { equipo: FilaEquipo; abierto: boolean }) {
+function FilaDeEquipo({
+  equipo: e,
+  abierto,
+  marcado,
+  alMarcar,
+}: {
+  equipo: FilaEquipo
+  abierto: boolean
+  marcado: boolean
+  alMarcar: (marcar: boolean) => void
+}) {
   return (
     <TableRow
-      data-state={abierto ? 'selected' : undefined}
-      className="cursor-pointer"
+      data-state={abierto || marcado ? 'selected' : undefined}
+      className="group cursor-pointer"
       // La fila entera abre la vista rápida; el enlace de la etiqueta es el mismo destino para el teclado
       onClick={(evento) => {
-        if (!(evento.target as HTMLElement).closest('a,button')) {
+        if (!(evento.target as HTMLElement).closest('a,button,input,[role=menu]')) {
           ;(evento.currentTarget.querySelector('a') as HTMLAnchorElement | null)?.click()
         }
       }}
     >
+      <TableCell className="w-10 pr-0 align-top">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-primary"
+          aria-label={`Marcar ${e.etiqueta}`}
+          checked={marcado}
+          onChange={(evento) => alMarcar(evento.target.checked)}
+        />
+      </TableCell>
       <TableCell className="align-top">
         <EnlaceEquipo etiqueta={e.etiqueta} />
         <div className="text-xs text-muted-foreground">
@@ -415,6 +479,9 @@ function FilaDeEquipo({ equipo: e, abierto }: { equipo: FilaEquipo; abierto: boo
       <TableCell className="align-top">
         <EstadoDeEquipo estado={e.estado} motivo={textoMotivo(e.motivoEstado)} />
       </TableCell>
+      <TableCell className="w-10 pl-0 align-top">
+        <AccionesDeFila fila={e} />
+      </TableCell>
     </TableRow>
   )
 }
@@ -445,13 +512,13 @@ function ListaMovil({
   return (
     <ul className="flex flex-col gap-2 md:hidden">
       {filas.map((e) => (
-        <li key={e.id}>
+        <li key={e.id} className="relative">
           <Link
             to="."
             search={(previo) => ({ ...previo, ver: verEntidad('equipo', e.etiqueta) })}
             state={(previo) => ({ ...previo, vistaAbiertaAqui: true })}
             className={cn(
-              'flex flex-col gap-1 rounded-lg border p-3 active:bg-muted',
+              'flex flex-col gap-1 rounded-lg border p-3 pr-12 active:bg-muted',
               abierto === verEntidad('equipo', e.etiqueta) && 'bg-muted',
             )}
           >
@@ -467,6 +534,7 @@ function ListaMovil({
                   : [e.sede, e.empresa].filter(Boolean).join(' · '))}
             </span>
           </Link>
+          <AccionesDeFila fila={e} className="absolute top-2 right-2" />
         </li>
       ))}
     </ul>
