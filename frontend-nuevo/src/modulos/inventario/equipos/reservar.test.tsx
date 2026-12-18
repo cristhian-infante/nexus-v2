@@ -7,8 +7,16 @@ import { ReservarEquipo } from './reservar'
 function abrir() {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
+  const cliente = new QueryClient()
+  cliente.setQueryData(['yo'], {
+    id: 1,
+    nombre: 'TI',
+    correo: 'ti@ejemplo.test',
+    roles: [],
+    permisos: [],
+  })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={cliente}>
       <Sheet open>
         <SheetContent>
           <ReservarEquipo etiqueta="OSFLAP0001" alTerminar={() => {}} />
