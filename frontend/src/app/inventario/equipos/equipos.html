@@ -187,6 +187,14 @@
                 @if (equipo.asignadoA) {
                   <div>{{ equipo.asignadoA }}</div>
                   <div class="text-xs text-muted-foreground">desde {{ equipo.asignadoDesde | date: 'dd/MM/yyyy' }}</div>
+                } @else if (equipo.reserva; as r) {
+                  <div class="text-violet-700 dark:text-violet-300">Para {{ r.persona ?? '—' }}</div>
+                  <div class="text-xs text-muted-foreground">
+                    {{ r.paraQue }}@if (r.hasta) { · hasta {{ r.hasta | date: 'dd/MM/yyyy' }}}
+                  </div>
+                  @if (r.vencida) {
+                    <div class="text-xs font-medium text-amber-700 dark:text-amber-400">Reserva vencida</div>
+                  }
                 } @else if (equipo.ubicacion && equipo.estado === 'ASIGNADO') {
                   <div class="text-muted-foreground">En uso en {{ equipo.ubicacion }}</div>
                 } @else {

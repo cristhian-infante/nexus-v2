@@ -124,6 +124,17 @@ public class CalidadDatos {
     public record IngresoSinEquipo(long personaId, String nombre, String cargo, java.time.LocalDate desde) {
     }
 
+    /**
+     * Un equipo reservado sin saber para quién (vino así en la carga inicial, antes de V84) o cuya reserva venció sin
+     * entregarse: hay que completarla, entregarlo o liberarlo.
+     *
+     * @param persona null si la reserva no tiene datos
+     * @param hasta   la fecha límite que venció (null si no tiene datos)
+     */
+    public record ReservaPorRevisar(long equipoId, String etiqueta, String tipo, String persona, String paraQue,
+                                    java.time.LocalDate hasta) {
+    }
+
     /** Cuántos días atrás cuenta un ingreso como reciente */
     static final int DIAS_INGRESO = 30;
 
@@ -143,7 +154,7 @@ public class CalidadDatos {
                           List<IngresoSinEquipo> ingresosSinEquipo, long totalIngresosSinEquipo, long totalNoRequierenEquipo,
                           List<DevolucionSinInforme> devolucionesSinInforme, long totalDevolucionesSinInforme,
                           List<PrecioPorRevisar> preciosPorRevisar, long totalPreciosPorRevisar, List<ModeloSinPrecio> modelosSinPrecio,
-                          long totalModelosSinPrecio) {
+                          long totalModelosSinPrecio, List<ReservaPorRevisar> reservasPorRevisar, long totalReservasPorRevisar) {
     }
 
     /** Alguien que TI marcó como que no lleva equipo (un operario): ya no sale en "Ingresos sin equipo" */
@@ -158,7 +169,8 @@ public class CalidadDatos {
                 asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
                 cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
                 contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME),
-                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), modelosSinPrecio(), contar("m.id", MODELOS_SIN_PRECIO));
+                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), modelosSinPrecio(), contar("m.id", MODELOS_SIN_PRECIO),
+                reservasPorRevisar(), contar("e.id", RESERVAS_POR_REVISAR));
     }
 
     /** Modelos activos con precio de reposición puesto o confirmado hace un año o más */
@@ -288,6 +300,26 @@ public class CalidadDatos {
         return bd.query("SELECT MIN(TRIM(CONCAT(p.apellidos, ', ', p.nombres))) AS nombre, COUNT(*) AS personas " + PERSONAS_DUPLICADAS
                         + " ORDER BY nombre LIMIT " + LISTADOS,
                 (r, n) -> new PersonaDuplicada(r.getString("nombre"), r.getLong("personas")));
+    }
+
+    /** Equipos reservados sin reserva abierta, o con la reserva vencida */
+    public static final String RESERVAS_POR_REVISAR = """
+            FROM equipos e
+            LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+            LEFT JOIN equipo_reservas r ON r.equipo_id = e.id AND r.cerrada_en IS NULL
+            LEFT JOIN personas p ON p.id = r.persona_id
+           WHERE e.deleted_at IS NULL AND e.estado = 'RESERVADO' AND (r.id IS NULL OR r.hasta < CURRENT_DATE)
+            """;
+
+    public List<ReservaPorRevisar> reservasPorRevisar() {
+        return bd.query("""
+                SELECT e.id, e.etiqueta, t.nombre AS tipo, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona,
+                       r.para_que, r.hasta
+                """ + RESERVAS_POR_REVISAR + " ORDER BY r.id IS NOT NULL, r.hasta, e.etiqueta LIMIT " + LISTADOS,
+                new MapSqlParameterSource(), (rs, n) -> new ReservaPorRevisar(rs.getLong("id"), rs.getString("etiqueta"), rs.getString("tipo"),
+                        rs.getString("persona"), rs.getString("para_que") == null ? null
+                        : pe.osf.nexus.inventario.equipos.Reservas.PARA_QUE.get(rs.getString("para_que")),
+                        rs.getObject("hasta", java.time.LocalDate.class)));
     }
 
     /** Asignaciones vigentes sin persona */

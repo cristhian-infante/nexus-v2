@@ -46,6 +46,7 @@ public class Ventas {
     private final JdbcTemplate bd;
     private final Actas actas;
     private final EstadoDelEquipo estados;
+    private final pe.osf.nexus.inventario.equipos.Reservas reservas;
 
     /**
      * @param modalidad    PLANILLA (por defecto) o ABONO
@@ -133,6 +134,7 @@ public class Ventas {
                 """, Long.class, equipoId, datos.personaId(), observaciones, precio, moneda, usuario, usuario, usuario);
 
         estados.cambiar(equipoId, "RESERVADO", "Reservado por venta a " + comprador + " (pendiente de firma)");
+        reservas.abrir(equipoId, new pe.osf.nexus.inventario.equipos.Reservas.DatosReserva(datos.personaId(), "VENTA", null, null));
 
         // Lo que pide el formato y no está en la ficha del equipo ni de la persona: queda en el acta
         var venta = new LinkedHashMap<String, Object>();

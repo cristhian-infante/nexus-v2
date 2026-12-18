@@ -31,6 +31,8 @@ export interface EquipoAsignable {
   admiteLinea: boolean;
   /** Nunca se asignó: se sugiere entregarlo como nuevo */
   nuevo: boolean;
+  /** Reservado para alguien: al elegir el equipo, esa persona queda elegida (se puede cambiar) */
+  reservadoPara?: { personaId: number; nombre: string | null; documento: string | null } | null;
   /** El precio de reposición de su modelo: se propone al asignar (la asignación guarda su copia) */
   precioModelo: PrecioDelModelo | null;
 }
@@ -74,13 +76,25 @@ export function precioAlElegirEquipo(
 export type CategoriaActivo = 'COMPUTO' | 'MOVIL' | 'CONECTIVIDAD' | 'PERIFERICO';
 
 export const CATEGORIAS_ACTIVO: Record<CategoriaActivo, { nombre: string; detalle: string }> = {
-  COMPUTO: { nombre: 'Cómputo', detalle: 'Laptop, PC, servidor: nombre y usuario del PC y checklist de configuración' },
-  MOVIL: { nombre: 'Móvil', detalle: 'Celular, tablet: se le asigna una línea y su checklist de configuración' },
+  COMPUTO: {
+    nombre: 'Cómputo',
+    detalle: 'Laptop, PC, servidor: nombre y usuario del PC y checklist de configuración',
+  },
+  MOVIL: {
+    nombre: 'Móvil',
+    detalle: 'Celular, tablet: se le asigna una línea y su checklist de configuración',
+  },
   CONECTIVIDAD: { nombre: 'Conectividad', detalle: 'Módem: se le asigna una línea' },
-  PERIFERICO: { nombre: 'Periférico', detalle: 'Monitor, impresora, accesorio: solo los datos de la asignación' },
+  PERIFERICO: {
+    nombre: 'Periférico',
+    detalle: 'Monitor, impresora, accesorio: solo los datos de la asignación',
+  },
 };
 
-export const CONDICIONES_EQUIPO: Record<'NUEVO' | 'USADO', string> = { NUEVO: 'Nuevo', USADO: 'Usado' };
+export const CONDICIONES_EQUIPO: Record<'NUEVO' | 'USADO', string> = {
+  NUEVO: 'Nuevo',
+  USADO: 'Usado',
+};
 
 export type { Checklist };
 
@@ -106,12 +120,30 @@ export const ESTADOS_FISICOS: Record<string, string> = {
 };
 
 export const ESTADOS_ACTA: Record<string, { nombre: string; clase: string }> = {
-  PENDIENTE: { nombre: 'Pendiente de firma', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-  APROBADO: { nombre: 'Firmada', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
-  RECHAZADO: { nombre: 'Rechazada', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
-  EN_REVISION: { nombre: 'En papel · por revisar', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
-  SIN_FIRMA: { nombre: 'Cerrada sin firma', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
-  ANULADO: { nombre: 'Anulada', clase: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+  PENDIENTE: {
+    nombre: 'Pendiente de firma',
+    clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  APROBADO: {
+    nombre: 'Firmada',
+    clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  RECHAZADO: {
+    nombre: 'Rechazada',
+    clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+  },
+  EN_REVISION: {
+    nombre: 'En papel · por revisar',
+    clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+  },
+  SIN_FIRMA: {
+    nombre: 'Cerrada sin firma',
+    clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+  },
+  ANULADO: {
+    nombre: 'Anulada',
+    clase: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  },
 };
 
 /** Para enviar "datos" como parte JSON de un multipart */

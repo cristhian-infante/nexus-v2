@@ -361,6 +361,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
         ],
       },
       {
+        titulo: 'Reservar un equipo para alguien',
+        permiso: 'inventario.equipos.cambiar-estado',
+        pasos: [
+          'En la ficha del equipo (o en el menú "⋯" de Equipos) pulsa "Cambiar estado" y elige Reservado.',
+          'En "¿Para quién?" busca a la persona por DNI o nombre; en "¿Para qué?" elige el motivo (con "Otro", cuéntalo en el detalle).',
+          'Si la reserva tiene fecha límite, ponla en "¿Hasta cuándo?". Pulsa "Cambiar estado".',
+          'Para entregarlo, pulsa Asignar: la persona de la reserva ya viene elegida. Si ya no va, cambia el estado a Disponible para liberarlo.',
+          'Las reservas vencidas y los equipos reservados sin persona aparecen en Calidad de datos › Reservas por revisar.',
+        ],
+      },
+      {
         titulo: 'Dar de baja un equipo',
         permiso: 'inventario.equipos.dar-baja',
         enlace: '/inventario/bajas',

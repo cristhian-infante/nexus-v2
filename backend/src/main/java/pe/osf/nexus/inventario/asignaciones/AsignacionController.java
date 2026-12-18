@@ -63,7 +63,11 @@ public class AsignacionController {
      */
     public record EquipoAsignable(long id, String etiqueta, String descripcion, String estado, Long tipoActivoId, String nombrePc,
                                   String nombreUsuarioPc, Map<String, Boolean> checklistSugerido, String categoria, boolean admiteLinea,
-                                  boolean nuevo, PrecioDelModelo precioModelo) {
+                                  boolean nuevo, PrecioDelModelo precioModelo, ReservadoPara reservadoPara) {
+    }
+
+    /** Para quién está reservado el equipo: al elegirlo, esa persona queda elegida (se puede cambiar) */
+    public record ReservadoPara(long personaId, String nombre, String documento) {
     }
 
     /** Precio de reposición del modelo: cuándo se revisó y si ya pasó el año para revisarlo */
@@ -97,6 +101,8 @@ public class AsignacionController {
                 SELECT e.id, e.etiqueta, NULLIF(TRIM(CONCAT(f.nombre, ' ', m.nombre)), '') AS descripcion, t.nombre AS tipo, e.estado,
                        e.tipo_activo_id, e.nombre_pc, e.nombre_usuario_pc, e.vpn, COALESCE(t.categoria, 'COMPUTO') AS categoria,
                        NOT EXISTS (SELECT 1 FROM asignaciones p WHERE p.equipo_id = e.id) AS nuevo,
+                       rp.id AS reserva_persona_id, NULLIF(TRIM(CONCAT(rp.nombres, ' ', rp.apellidos)), '') AS reserva_persona,
+                       rp.numero_documento AS reserva_documento,
                        m.precio_reposicion AS precio_modelo, m.moneda_reposicion AS moneda_modelo, m.precio_actualizado_en AS precio_modelo_en,
                        EXISTS (SELECT 1 FROM equipo_software es JOIN software s ON s.id = es.software_id
                                 WHERE es.equipo_id = e.id AND es.deleted_at IS NULL
@@ -110,6 +116,8 @@ public class AsignacionController {
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                   LEFT JOIN fabricantes f ON f.id = e.fabricante_id
                   LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN equipo_reservas er ON er.equipo_id = e.id AND er.cerrada_en IS NULL
+                  LEFT JOIN personas rp ON rp.id = er.persona_id
                  WHERE e.deleted_at IS NULL AND e.estado IN ('DISPONIBLE', 'RESERVADO', 'ASIGNADO')
                    AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
                  ORDER BY e.etiqueta
@@ -132,7 +140,9 @@ public class AsignacionController {
             return new EquipoAsignable(r.getLong("id"), r.getString("etiqueta"),
                     descripcion == null ? tipo : tipo == null ? descripcion : descripcion + " (" + tipo + ")", r.getString("estado"),
                     r.getObject("tipo_activo_id", Long.class), r.getString("nombre_pc"), r.getString("nombre_usuario_pc"), checklist,
-                    r.getString("categoria"), List.of("MOVIL", "CONECTIVIDAD").contains(r.getString("categoria")), r.getBoolean("nuevo"), precioModelo);
+                    r.getString("categoria"), List.of("MOVIL", "CONECTIVIDAD").contains(r.getString("categoria")), r.getBoolean("nuevo"), precioModelo,
+                    r.getObject("reserva_persona_id") == null ? null
+                            : new ReservadoPara(r.getLong("reserva_persona_id"), r.getString("reserva_persona"), r.getString("reserva_documento")));
         });
     }
 

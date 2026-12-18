@@ -419,6 +419,10 @@ export class Asignar implements OnInit, OnDestroy {
       this.nombreUsuarioPc = equipo.nombreUsuarioPc ?? '';
       this.condicion.set(equipo.nuevo ? 'NUEVO' : 'USADO');
       this.proponerPrecio(equipo.precioModelo);
+      const reserva = equipo.reservadoPara;
+      if (reserva && !this.persona()) {
+        void this.cargarPersona(reserva.documento || reserva.nombre || '', reserva.personaId);
+      }
     }
   }
 

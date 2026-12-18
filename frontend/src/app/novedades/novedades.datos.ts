@@ -1,5 +1,6 @@
 import {
   lucideArrowUpDown,
+  lucideBookmark,
   lucideBadgeCheck,
   lucideBellRing,
   lucideBox,
@@ -80,6 +81,7 @@ export interface VersionNovedades {
 /** Los íconos que usan las novedades (los componentes que las muestran los registran con provideIcons) */
 export const ICONOS_NOVEDADES = {
   lucideArrowUpDown,
+  lucideBookmark,
   lucideBadgeCheck,
   lucideBellRing,
   lucideBox,
@@ -128,6 +130,15 @@ export const VERSIONES: VersionNovedades[] = [
     resumen:
       'Nexus ahora es ORVEX: ORden, Visión y EXperiencia. Nuevo logo, cada persona con un solo registro, equipos que se transfieren y corrigen en un paso, y un dashboard que te dice qué hacer.',
     nuevo: [
+      {
+        texto:
+          'Reservar un equipo para alguien: en Cambiar estado › Reservado ahora eliges para quién (de la lista de personas), para qué (ingreso de personal, reemplazo, préstamo u otro) y, si quieres, hasta cuándo. La lista de Equipos y la ficha dicen "Para …" y, al asignarlo, esa persona ya viene elegida. Si la fecha pasa sin entregarlo, o si un equipo está reservado sin saber para quién, sale en Calidad de datos › Reservas por revisar.',
+        icono: 'lucideBookmark',
+        permiso: 'inventario.equipos.cambiar-estado',
+        enlace: '/inventario/calidad-datos',
+        destacado: true,
+        desde: '3.0.11',
+      },
       {
         texto:
           'Responsables de solicitudes: en Áreas y aprobadores eliges un responsable y un suplente para cada tipo de pedido (correo y licencias, SIGA, SAP, IA, equipos y telefonía). Al aprobarse una solicitud, el aviso les llega a ellos en vez de a todo TI, y pueden pasarla a otro de TI; si están ocupados, cualquiera de TI la puede tomar. El detalle de la solicitud muestra quién es el responsable de cada cosa.',

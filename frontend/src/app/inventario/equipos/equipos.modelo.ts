@@ -41,6 +41,13 @@ export interface FilaEquipo {
   ubicacion: string | null;
   /** Su tipo de activo es fijo (impresora, PC de escritorio…): se ubica en un lugar, no va con una persona */
   fijo: boolean;
+  /** La reserva abierta: para quién y hasta cuándo */
+  reserva?: {
+    persona: string | null;
+    paraQue: string;
+    hasta: string | null;
+    vencida: boolean;
+  } | null;
 }
 
 /** Dónde está el equipo dentro de su sede; fijo: su tipo de activo es de equipos que no van con una persona */
@@ -159,6 +166,20 @@ export interface DetalleEquipo {
   imagen: { fuente: 'EQUIPO' | 'MODELO'; url: string } | null;
   creadoEn: string | null;
   actualizadoEn: string | null;
+  /** La reserva abierta (para quién, para qué, hasta cuándo); null si no está reservado para nadie */
+  reserva?: ReservaDelEquipo | null;
+}
+
+export interface ReservaDelEquipo {
+  id: number;
+  persona: { id: number; nombre: string | null; documento: string | null; cargo: string | null };
+  paraQue: string;
+  paraQueTexto: string;
+  detalle: string | null;
+  hasta: string | null;
+  reservadoPor: string | null;
+  reservadoEn: string;
+  vencida: boolean;
 }
 
 /** Cuántos equipos hay por opción de cada filtro, con la búsqueda y los demás filtros (GET /facetas) */

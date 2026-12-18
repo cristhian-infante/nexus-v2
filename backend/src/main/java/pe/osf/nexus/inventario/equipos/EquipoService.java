@@ -72,6 +72,7 @@ public class EquipoService {
     private final Papelera papelera;
     private final JdbcTemplate bd;
     private final MantenimientoConsultas mantenimientos;
+    private final Reservas reservas;
 
     // ── Lectura ────────────────────────────────────────────────────────────────
 
@@ -386,7 +387,8 @@ public class EquipoService {
             throw new ErrorDeValidacion("estado", "Un equipo " + nombreDeEstado(equipo.getEstado()) + " no puede pasar a " + nombreDeEstado(destino) + ".");
         }
 
-        String motivo = cambio.motivo() == null ? null : cambio.motivo().trim();
+        String motivo = destino == EstadoEquipo.RESERVADO ? reservas.validar(cambio.reserva())
+                : cambio.motivo() == null ? null : cambio.motivo().trim();
         if (EstadoEquipo.PIDEN_MOTIVO.contains(destino) && (motivo == null || motivo.isEmpty())) {
             throw new ErrorDeValidacion("motivo", "El motivo es obligatorio para este estado.");
         }
@@ -398,6 +400,11 @@ public class EquipoService {
         equipo.setEstado(destino);
         equipos.flush();
         equipos.registrarCambioDeEstado(equipo.getId(), anterior.name(), destino.name(), motivo == null || motivo.isEmpty() ? null : motivo, UsuarioActual.id());
+        if (destino == EstadoEquipo.RESERVADO) {
+            reservas.abrir(equipo.getId(), cambio.reserva());
+        } else {
+            reservas.alCambiarDeEstado(equipo.getId(), destino.name());
+        }
 
         return detalle(equipo);
     }
@@ -670,7 +677,7 @@ public class EquipoService {
                 consultas.historialDeEstados(e.getId()), asignaciones,
                 mantenimientos.deEquipo(e.getId()), imagen(e), e.getCreadoEn(), e.getActualizadoEn(),
                 e.getEmpresa() != null && !e.getEmpresa().isPerteneceHolding(), consultas.enGarantia(e.getId()),
-                e.getTipoActivo() == null ? null : e.getTipoActivo().getCategoria(), e.getImei2());
+                e.getTipoActivo() == null ? null : e.getTipoActivo().getCategoria(), e.getImei2(), reservas.abierta(e.getId()));
     }
 
     /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */

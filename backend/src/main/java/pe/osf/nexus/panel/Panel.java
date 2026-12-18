@@ -219,6 +219,8 @@ public class Panel {
         // Ceses e ingresos: quien dejó la empresa con equipos y quien entró hace poco sin equipo
         datos.put("cesadosConEquipos", contar("SELECT COUNT(DISTINCT p.id) " + CalidadDatos.CESADOS_CON_EQUIPOS, vacio));
         datos.put("ingresosSinEquipo", contar("SELECT COUNT(DISTINCT p.id) " + CalidadDatos.INGRESOS_SIN_EQUIPO, vacio));
+        // Reservados sin saber para quién, o con la reserva vencida sin entregarse
+        datos.put("reservasPorRevisar", contar("SELECT COUNT(DISTINCT e.id) " + CalidadDatos.RESERVAS_POR_REVISAR, vacio));
 
         return datos;
     }

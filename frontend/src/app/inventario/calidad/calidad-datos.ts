@@ -111,6 +111,16 @@ interface ResumenCalidad {
     desde: string | null;
   }[];
   totalAsignadosSinPersona: number;
+  /** Reservados sin saber para quién (persona null) o con la reserva vencida (hasta 30) */
+  reservasPorRevisar: {
+    equipoId: number;
+    etiqueta: string;
+    tipo: string | null;
+    persona: string | null;
+    paraQue: string | null;
+    hasta: string | null;
+  }[];
+  totalReservasPorRevisar: number;
   /** Quienes dejaron la empresa (persona inactiva) y aún tienen equipos (hasta 30) */
   cesadosConEquipos: {
     personaId: number;
@@ -299,6 +309,7 @@ export class CalidadDatos implements OnInit {
       { id: 'areas', titulo: 'Áreas sin gerente', total: datos.areasSinGerente.length },
       { id: 'personas', titulo: 'Personas duplicadas', total: datos.totalPersonasDuplicadas },
       { id: 'sin-persona', titulo: 'Asignados sin persona', total: datos.totalAsignadosSinPersona },
+      { id: 'reservas', titulo: 'Reservas por revisar', total: datos.totalReservasPorRevisar },
       {
         id: 'sin-informe',
         titulo: 'Averías sin informe',
@@ -452,7 +463,9 @@ export class CalidadDatos implements OnInit {
   }
 
   /** Los de la lista que tienen precio sugerido */
-  readonly conSugerido = computed(() => (this.datos()?.modelosSinPrecio ?? []).filter((m) => m.sugerido !== null));
+  readonly conSugerido = computed(() =>
+    (this.datos()?.modelosSinPrecio ?? []).filter((m) => m.sugerido !== null),
+  );
   readonly usandoSugeridos = signal(false);
 
   /** Usa el sugerido en todos los de la lista que lo tienen (uno por uno: si uno falla, sigue con el resto) */
@@ -899,13 +912,16 @@ export class CalidadDatos implements OnInit {
     const textos: Record<string, string | null> = {
       ASIGNACION: null,
       MODELO: 'Precio de reposición del modelo del equipo.',
-      COMPRA: 'El modelo no tiene precio de reposición: se propone el de compra. Ponlo en Modelos para que se use en las próximas.',
+      COMPRA:
+        'El modelo no tiene precio de reposición: se propone el de compra. Ponlo en Modelos para que se use en las próximas.',
     };
 
     return {
       precio: propuesta.precio,
       moneda: propuesta.moneda,
-      texto: propuesta.origen ? textos[propuesta.origen] : 'Ni el modelo ni la compra del equipo tienen precio: escríbelo.',
+      texto: propuesta.origen
+        ? textos[propuesta.origen]
+        : 'Ni el modelo ni la compra del equipo tienen precio: escríbelo.',
     };
   });
 

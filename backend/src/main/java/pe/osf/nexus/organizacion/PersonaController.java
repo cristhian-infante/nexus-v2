@@ -511,7 +511,7 @@ public class PersonaController {
     }
 
     @GetMapping("/buscar")
-    @PreAuthorize("hasAnyAuthority('inventario.asignaciones.asignar', 'inventario.equipos.vender', 'inventario.equipos.dar-baja')")
+    @PreAuthorize("hasAnyAuthority('inventario.asignaciones.asignar', 'inventario.equipos.vender', 'inventario.equipos.dar-baja', 'inventario.equipos.cambiar-estado')")
     public List<PersonaEncontrada> buscar(@RequestParam(required = false) String texto) {
         String buscado = texto == null ? "" : texto.trim();
         if (buscado.length() < 2) {

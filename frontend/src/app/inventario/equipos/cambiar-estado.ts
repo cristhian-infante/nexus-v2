@@ -22,7 +22,9 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { BuscarPersona, PersonaEncontrada } from '../../compartido/buscar-persona';
 import { ApiService, ErrorApi } from '../../nucleo/api.service';
 import { avisos } from '../../nucleo/avisos';
 import { SesionService } from '../../nucleo/sesion.service';
@@ -35,6 +37,14 @@ const PIDEN_MOTIVO: EstadoEquipo[] = [
   'INACTIVO',
   'EN_MANTENIMIENTO',
   'EN_REPARACION',
+];
+
+/** Para qué se reserva (Reservas.PARA_QUE del backend) */
+const PARA_QUE = [
+  { valor: 'INGRESO', texto: 'Ingreso de personal' },
+  { valor: 'REEMPLAZO', texto: 'Reemplazo de equipo' },
+  { valor: 'PRESTAMO', texto: 'Préstamo' },
+  { valor: 'OTRO', texto: 'Otro' },
 ];
 
 /** Qué significa cada estado, para elegir sin dudar */
@@ -82,7 +92,9 @@ const DESCRIPCIONES: Partial<
     HlmButtonImports,
     HlmDialogImports,
     HlmLabelImports,
+    HlmInputImports,
     HlmTextareaImports,
+    BuscarPersona,
   ],
   providers: [
     provideIcons({
@@ -160,6 +172,75 @@ const DESCRIPCIONES: Partial<
                 Darlo de baja pide el <strong>informe técnico de baja</strong> (OSFC-TI-FT-03): en
                 el siguiente paso lo llenas y eliges al gerente del área que lo firmará.
               </p>
+            } @else if (destino() === 'RESERVADO') {
+              <div class="space-y-4">
+                <div class="space-y-1.5">
+                  <label hlmLabel for="reservaPersona">¿Para quién?</label>
+                  <nx-buscar-persona idEntrada="reservaPersona" [(elegida)]="persona" />
+                  @if (errores()['reserva.personaId']) {
+                    <p class="text-sm text-destructive">{{ errores()['reserva.personaId'] }}</p>
+                  }
+                </div>
+                <fieldset class="space-y-1.5">
+                  <legend class="text-sm font-medium">¿Para qué?</legend>
+                  <div class="flex flex-wrap gap-2">
+                    @for (opcion of paraQueOpciones; track opcion.valor) {
+                      <label
+                        class="cursor-pointer rounded-full border px-3 py-1 text-sm transition hover:bg-muted/60"
+                        [class.border-primary]="paraQue() === opcion.valor"
+                        [class.bg-primary/5]="paraQue() === opcion.valor"
+                        [class.font-medium]="paraQue() === opcion.valor"
+                      >
+                        <input
+                          type="radio"
+                          name="paraQue"
+                          class="sr-only"
+                          [checked]="paraQue() === opcion.valor"
+                          (change)="paraQue.set(opcion.valor)"
+                        />
+                        {{ opcion.texto }}
+                      </label>
+                    }
+                  </div>
+                  @if (errores()['reserva.paraQue']) {
+                    <p class="text-sm text-destructive">{{ errores()['reserva.paraQue'] }}</p>
+                  }
+                </fieldset>
+                <div class="space-y-1.5">
+                  <label hlmLabel for="reservaDetalle">{{
+                    paraQue() === 'OTRO' ? 'Detalle' : 'Detalle (opcional)'
+                  }}</label>
+                  <input
+                    hlmInput
+                    id="reservaDetalle"
+                    name="detalle"
+                    class="w-full"
+                    maxlength="300"
+                    placeholder="P. ej., ingresa el 05/01"
+                    [(ngModel)]="detalle"
+                  />
+                  @if (errores()['reserva.detalle']) {
+                    <p class="text-sm text-destructive">{{ errores()['reserva.detalle'] }}</p>
+                  }
+                </div>
+                <div class="space-y-1.5">
+                  <label hlmLabel for="reservaHasta">¿Hasta cuándo? (opcional)</label>
+                  <input
+                    hlmInput
+                    id="reservaHasta"
+                    name="hasta"
+                    type="date"
+                    [min]="hoy"
+                    [(ngModel)]="hasta"
+                  />
+                  <p class="text-xs text-muted-foreground">
+                    Si pasa la fecha y no se entregó, aparece en Calidad de datos.
+                  </p>
+                  @if (errores()['reserva.hasta']) {
+                    <p class="text-sm text-destructive">{{ errores()['reserva.hasta'] }}</p>
+                  }
+                </div>
+              </div>
             } @else if (destino()) {
               <div class="space-y-1.5">
                 <label hlmLabel for="motivo-estado">{{
@@ -223,6 +304,13 @@ export class CambiarEstado {
   readonly errores = signal<Record<string, string>>({});
   readonly guardando = signal(false);
   motivo = '';
+  /** La reserva: para quién, para qué y hasta cuándo */
+  readonly persona = signal<PersonaEncontrada | null>(null);
+  readonly paraQue = signal<string | null>(null);
+  detalle = '';
+  hasta = '';
+  readonly paraQueOpciones = PARA_QUE;
+  readonly hoy = new Date().toLocaleDateString('en-CA');
 
   readonly conInforme = computed(
     () => this.destino() === 'INACTIVO' && this.sesion.puede('inventario.equipos.dar-baja'),
@@ -260,6 +348,10 @@ export class CambiarEstado {
     this.actual.set(null);
     this.destino.set(null);
     this.motivo = '';
+    this.persona.set(null);
+    this.paraQue.set(null);
+    this.detalle = '';
+    this.hasta = '';
     this.errores.set({});
     try {
       this.actual.set(
@@ -283,10 +375,20 @@ export class CambiarEstado {
     try {
       const equipo = await this.http.patch<DetalleEquipo>(
         `/api/inventario/equipos/${encodeURIComponent(this.etiqueta())}/estado`,
-        {
-          estado: this.destino(),
-          motivo: this.motivo.trim() || null,
-        },
+        this.destino() === 'RESERVADO'
+          ? {
+              estado: this.destino(),
+              reserva: {
+                personaId: this.persona()?.id ?? null,
+                paraQue: this.paraQue(),
+                detalle: this.detalle.trim() || null,
+                hasta: this.hasta || null,
+              },
+            }
+          : {
+              estado: this.destino(),
+              motivo: this.motivo.trim() || null,
+            },
       );
       avisos.exito(`Estado cambiado a ${this.nombre(equipo.estado)}.`);
       this.abierta.set(false);

@@ -23,6 +23,7 @@ import {
   lucideCalendarDays,
   lucideFileSignature,
   lucideUserX,
+  lucideBookmark,
   lucideUsers,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -119,6 +120,8 @@ interface Resumen {
     cesadosConEquipos?: number;
     /** Quienes entraron en los últimos 30 días y no tienen equipo */
     ingresosSinEquipo?: number;
+    /** Reservados sin saber para quién, o con la reserva vencida */
+    reservasPorRevisar?: number;
   } | null;
   /** Para TI (todos) o para el técnico (los suyos) */
   mantenimientos: {
@@ -269,6 +272,7 @@ export function mensajeDelDia(r: Pick<Resumen, 'global' | 'soporte' | 'mios'> | 
       lucideCalendarDays,
       lucideFileSignature,
       lucideUserX,
+      lucideBookmark,
       lucideUsers,
     }),
   ],
@@ -430,6 +434,13 @@ export class Inicio implements OnInit {
         ruta: '/inventario/calidad-datos',
         fragmento: 'ingresos',
         icono: 'lucideUsers',
+      },
+      {
+        texto: 'Reservas por revisar',
+        total: r.datosPorRevisar?.reservasPorRevisar ?? 0,
+        ruta: '/inventario/calidad-datos',
+        fragmento: 'reservas',
+        icono: 'lucideBookmark',
       },
       {
         texto: 'Equipos asignados sin persona',

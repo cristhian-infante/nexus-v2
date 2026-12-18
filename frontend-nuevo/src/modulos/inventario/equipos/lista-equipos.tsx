@@ -387,6 +387,21 @@ function FilaDeEquipo({ equipo: e, abierto }: { equipo: FilaEquipo; abierto: boo
               {e.asignadoDni ? `DNI ${e.asignadoDni} · ` : ''}desde {fecha(e.asignadoDesde)}
             </div>
           </>
+        ) : e.reserva ? (
+          <>
+            <div className="max-w-52 truncate text-violet-700 dark:text-violet-300">
+              Para {e.reserva.persona ?? '—'}
+            </div>
+            <div className="text-xs text-muted-foreground tabular-nums">
+              {e.reserva.paraQue}
+              {e.reserva.hasta ? ` · hasta ${fecha(e.reserva.hasta)}` : ''}
+            </div>
+            {e.reserva.vencida && (
+              <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                Reserva vencida
+              </div>
+            )}
+          </>
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
@@ -446,7 +461,10 @@ function ListaMovil({
             </div>
             <span className="truncate text-sm">{descripcion(e)}</span>
             <span className="truncate text-xs text-muted-foreground">
-              {e.asignadoA ?? [e.sede, e.empresa].filter(Boolean).join(' · ')}
+              {e.asignadoA ??
+                (e.reserva
+                  ? `Para ${e.reserva.persona ?? '—'}`
+                  : [e.sede, e.empresa].filter(Boolean).join(' · '))}
             </span>
           </Link>
         </li>

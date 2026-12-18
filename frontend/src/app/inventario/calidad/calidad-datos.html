@@ -449,6 +449,47 @@
       }
     </section>
 
+    <!-- Reservados sin saber para quién (vinieron así de la carga inicial) o con la reserva vencida sin entregarse -->
+    <section id="reservas" [class.hidden]="seccionVista() !== 'reservas'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ng-container
+        *ngTemplateOutlet="
+          encabezado;
+          context: {
+            titulo: 'Reservas por revisar',
+            descripcion: 'Equipos reservados sin saber para quién, o cuya reserva venció sin entregarse. Ábrelos y usa «Cambiar estado»: libéralo (Disponible) y vuelve a reservarlo para la persona, o entrégalo con «Asignar».',
+            total: d.totalReservasPorRevisar,
+          }
+        "
+      />
+      @if (d.reservasPorRevisar.length > 0) {
+        <ul class="divide-y">
+          @for (r of d.reservasPorRevisar; track r.equipoId) {
+            <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span class="min-w-0">
+                <span class="font-mono font-medium">{{ r.etiqueta }}</span>
+                <span class="text-xs text-muted-foreground">{{ r.tipo ? ' · ' + r.tipo : '' }}</span>
+                @if (r.persona) {
+                  <span class="block text-xs text-amber-700 dark:text-amber-400">
+                    Para {{ r.persona }}{{ r.paraQue ? ' · ' + r.paraQue : '' }} · venció el {{ r.hasta | date: 'dd/MM/yyyy' }}
+                  </span>
+                } @else {
+                  <span class="block text-xs text-muted-foreground">No se sabe para quién está reservado</span>
+                }
+              </span>
+              <a [routerLink]="['/inventario/equipos', r.etiqueta]" class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+                Revisar <ng-icon name="lucideChevronRight" size="14" />
+              </a>
+            </li>
+          }
+        </ul>
+        @if (d.totalReservasPorRevisar > d.reservasPorRevisar.length) {
+          <p class="border-t px-4 py-2 text-xs text-muted-foreground">Se muestran {{ d.reservasPorRevisar.length }} de {{ d.totalReservasPorRevisar }}.</p>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="sinProblemas" />
+      }
+    </section>
+
     <!-- Devueltos por avería sin informe técnico: su acta de devolución no se firma hasta que TI lo haga -->
     <section id="sin-informe" [class.hidden]="seccionVista() !== 'sin-informe'" class="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ng-container

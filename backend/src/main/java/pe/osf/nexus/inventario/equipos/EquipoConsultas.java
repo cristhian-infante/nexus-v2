@@ -69,7 +69,11 @@ public class EquipoConsultas {
     public record FilaEquipo(Long id, String etiqueta, String numeroSerie, String estado, String tipoActivo, String fabricante,
                              String modelo, String empresa, String sede, String asignadoA, String asignadoDni,
                              LocalDateTime asignadoDesde, Long asignacionId, boolean alquilado, boolean enGarantia, String ubicacion,
-                             boolean fijo, EstadoMotivo motivoEstado) {
+                             boolean fijo, EstadoMotivo motivoEstado, ReservaEnFila reserva) {
+    }
+
+    /** La reserva abierta del equipo, en el listado: para quién y hasta cuándo */
+    public record ReservaEnFila(String persona, String paraQue, java.time.LocalDate hasta, boolean vencida) {
     }
 
     /** Por qué está en su estado: el último cambio a ese estado, con su motivo, quién y cuándo (null si no hay) */
@@ -394,6 +398,10 @@ public class EquipoConsultas {
                          WHERE h.equipo_id = e.id AND h.estado_nuevo = e.estado ORDER BY h.fecha_cambio DESC, h.id DESC LIMIT 1) AS estado_por,
                        (SELECT h.fecha_cambio FROM equipo_estado_historial h WHERE h.equipo_id = e.id AND h.estado_nuevo = e.estado
                          ORDER BY h.fecha_cambio DESC, h.id DESC LIMIT 1) AS estado_desde,
+                       (SELECT NULLIF(TRIM(CONCAT(rp.nombres, ' ', rp.apellidos)), '') FROM equipo_reservas r
+                          JOIN personas rp ON rp.id = r.persona_id WHERE r.equipo_id = e.id AND r.cerrada_en IS NULL) AS reserva_persona,
+                       (SELECT r.para_que FROM equipo_reservas r WHERE r.equipo_id = e.id AND r.cerrada_en IS NULL) AS reserva_para_que,
+                       (SELECT r.hasta FROM equipo_reservas r WHERE r.equipo_id = e.id AND r.cerrada_en IS NULL) AS reserva_hasta,
                 """ + CONDICION_MODALIDAD.get("ALQUILER") + " AS alquilado, " + EN_GARANTIA + " AS en_garantia ";
     }
 
@@ -404,7 +412,17 @@ public class EquipoConsultas {
                 r.getString("tipo"), r.getString("fabricante"), r.getString("modelo"), r.getString("empresa"), r.getString("sede"),
                 r.getString("asignado_a"), r.getString("asignado_dni"), desde == null ? null : desde.toLocalDateTime(),
                 r.getObject("asignacion_id", Long.class), r.getBoolean("alquilado"), r.getBoolean("en_garantia"), r.getString("ubicacion"),
-                r.getBoolean("fijo"), motivoEstado(r));
+                r.getBoolean("fijo"), motivoEstado(r), reserva(r));
+    }
+
+    private static ReservaEnFila reserva(java.sql.ResultSet r) throws java.sql.SQLException {
+        String paraQue = r.getString("reserva_para_que");
+        if (paraQue == null) {
+            return null;
+        }
+        var hasta = r.getObject("reserva_hasta", java.time.LocalDate.class);
+        return new ReservaEnFila(r.getString("reserva_persona"), Reservas.PARA_QUE.get(paraQue), hasta,
+                hasta != null && hasta.isBefore(java.time.LocalDate.now()));
     }
 
     private static EstadoMotivo motivoEstado(java.sql.ResultSet r) throws java.sql.SQLException {

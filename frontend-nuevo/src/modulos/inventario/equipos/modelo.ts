@@ -38,6 +38,13 @@ export interface FilaEquipo {
   enGarantia: boolean
   /** Por qué está en su estado (el último cambio a ese estado) */
   motivoEstado: { motivo: string | null; por: string | null; desde: string | null } | null
+  /** La reserva abierta: para quién y hasta cuándo */
+  reserva: {
+    persona: string | null
+    paraQue: string
+    hasta: string | null
+    vencida: boolean
+  } | null
   /** El lugar dentro de la sede (equipos fijos: impresoras, PCs…) */
   ubicacion: string | null
   fijo: boolean
@@ -68,6 +75,8 @@ export interface DetalleEquipo {
   id: number
   etiqueta: string
   estado: EstadoEquipo
+  /** A qué estados puede pasar a mano */
+  estadosSiguientes: EstadoEquipo[]
   tipoActivo: Referencia | null
   fabricante: Referencia | null
   modelo: Referencia | null
@@ -89,6 +98,8 @@ export interface DetalleEquipo {
   } | null
   asignacionActual: { id: number; persona: string | null; dni: string | null; desde: string } | null
   imagen: { fuente: 'EQUIPO' | 'MODELO'; url: string } | null
+  /** Para quién está reservado (null si no lo está) */
+  reserva: ReservaDelEquipo | null
   /** Del más reciente al más antiguo */
   historialDeEstados: {
     estadoNuevo: string
@@ -97,6 +108,27 @@ export interface DetalleEquipo {
     usuario: string | null
   }[]
 }
+
+export interface ReservaDelEquipo {
+  id: number
+  persona: { id: number; nombre: string | null; documento: string | null; cargo: string | null }
+  paraQue: string
+  paraQueTexto: string
+  detalle: string | null
+  hasta: string | null
+  reservadoPor: string | null
+  reservadoEn: string
+  vencida: boolean
+}
+
+/** Para qué se reserva (Reservas.PARA_QUE del backend; la venta la pone el proceso de venta) */
+export const PARA_QUE = [
+  { valor: 'INGRESO', texto: 'Ingreso de personal' },
+  { valor: 'REEMPLAZO', texto: 'Reemplazo de equipo' },
+  { valor: 'PRESTAMO', texto: 'Préstamo' },
+  { valor: 'VENTA', texto: 'Venta al colaborador' },
+  { valor: 'OTRO', texto: 'Otro' },
+]
 
 /** Nombre y colores de cada estado (los mismos de la versión actual) */
 export const ESTADOS: Record<EstadoEquipo, { nombre: string; punto: string }> = {

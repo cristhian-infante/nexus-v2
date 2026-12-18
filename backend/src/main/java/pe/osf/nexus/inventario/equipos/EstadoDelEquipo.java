@@ -14,6 +14,7 @@ import pe.osf.nexus.comun.UsuarioActual;
 public class EstadoDelEquipo {
 
     private final JdbcTemplate bd;
+    private final Reservas reservas;
 
     /** Cambia el estado y deja el historial; si ya estaba en ese estado no hace nada. */
     public void cambiar(long equipoId, String nuevo, String motivo) {
@@ -28,5 +29,6 @@ public class EstadoDelEquipo {
                 INSERT INTO equipo_estado_historial (equipo_id, estado_anterior, estado_nuevo, motivo, usuario_id, fecha_cambio)
                 VALUES (?, ?, ?, ?, ?, now())
                 """, equipoId, anterior, nuevo, motivo == null ? null : motivo.substring(0, Math.min(motivo.length(), 500)), usuario);
+        reservas.alCambiarDeEstado(equipoId, nuevo);
     }
 }

@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, ArrowRight, Laptop } from 'lucide-react'
+import { AlertCircle, ArrowRight, Bookmark, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,7 +11,14 @@ import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
 import { EstadoDeEquipo } from './estado-equipo'
-import { API_EQUIPOS, ESTADOS, PIDEN_MOTIVO, type DetalleEquipo } from './modelo'
+import { ReservarEquipo } from './reservar'
+import {
+  API_EQUIPOS,
+  ESTADOS,
+  PIDEN_MOTIVO,
+  type DetalleEquipo,
+  type ReservaDelEquipo,
+} from './modelo'
 
 const consultaEquipo = (etiqueta: string) => ({
   queryKey: ['equipos', 'detalle', etiqueta],
@@ -22,6 +31,27 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
   const permitido = puede('inventario.equipos.ver-detalle')
   const detalle = useQuery({ ...consultaEquipo(etiqueta), enabled: permitido })
   const e = detalle.data
+  const queryClient = useQueryClient()
+  const [reservando, setReservando] = useState(false)
+  const puedeCambiarEstado = puede('inventario.equipos.cambiar-estado') && !!e && !e.enGarantia
+
+  const liberar = useMutation({
+    mutationFn: () =>
+      api.patch<DetalleEquipo>(`${API_EQUIPOS}/${encodeURIComponent(etiqueta)}/estado`, {
+        estado: 'DISPONIBLE',
+        motivo: 'Reserva liberada',
+      }),
+    onSuccess: (equipo) => {
+      queryClient.setQueryData(['equipos', 'detalle', etiqueta], equipo)
+      void queryClient.invalidateQueries({ queryKey: ['equipos'] })
+      toast.success(`${etiqueta} volvió a estar disponible.`)
+    },
+    onError: (error) => toast.error(ErrorApi.desde(error).message),
+  })
+
+  if (reservando) {
+    return <ReservarEquipo etiqueta={etiqueta} alTerminar={() => setReservando(false)} />
+  }
 
   return (
     <>
@@ -81,7 +111,7 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
               {e.alquilado && <Marca>Alquilado</Marca>}
             </div>
 
-            {motivoDelEstado(e) ? (
+            {e.estado === 'RESERVADO' && e.reserva ? null : motivoDelEstado(e) ? (
               <p className="-mt-2 text-sm text-muted-foreground">{motivoDelEstado(e)}</p>
             ) : (
               PIDEN_MOTIVO.includes(e.estado) && (
@@ -91,20 +121,26 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
               )
             )}
 
-            <section aria-label="Asignación actual" className="rounded-lg border p-3">
-              <h3 className="text-xs font-medium text-muted-foreground">Asignado a</h3>
-              {e.asignacionActual ? (
-                <>
-                  <p className="mt-0.5 font-medium">{e.asignacionActual.persona ?? 'Sin nombre'}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {e.asignacionActual.dni ? `DNI ${e.asignacionActual.dni} · ` : ''}desde{' '}
-                    {fecha(e.asignacionActual.desde)}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-0.5 text-sm text-muted-foreground">Nadie lo tiene ahora</p>
-              )}
-            </section>
+            {!e.asignacionActual && e.reserva ? (
+              <Reserva reserva={e.reserva} />
+            ) : (
+              <section aria-label="Asignación actual" className="rounded-lg border p-3">
+                <h3 className="text-xs font-medium text-muted-foreground">Asignado a</h3>
+                {e.asignacionActual ? (
+                  <>
+                    <p className="mt-0.5 font-medium">
+                      {e.asignacionActual.persona ?? 'Sin nombre'}
+                    </p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {e.asignacionActual.dni ? `DNI ${e.asignacionActual.dni} · ` : ''}desde{' '}
+                      {fecha(e.asignacionActual.desde)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-muted-foreground">Nadie lo tiene ahora</p>
+                )}
+              </section>
+            )}
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <Dato
@@ -128,6 +164,26 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
       </div>
 
       <SheetFooter className="border-t">
+        {e && puedeCambiarEstado && (
+          <div className="flex gap-2">
+            {e.estado === 'DISPONIBLE' && e.estadosSiguientes.includes('RESERVADO') && (
+              <Button variant="outline" className="flex-1" onClick={() => setReservando(true)}>
+                <Bookmark aria-hidden />
+                Reservar
+              </Button>
+            )}
+            {e.estado === 'RESERVADO' && e.estadosSiguientes.includes('DISPONIBLE') && (
+              <Button
+                variant="outline"
+                className="flex-1"
+                disabled={liberar.isPending}
+                onClick={() => liberar.mutate()}
+              >
+                {liberar.isPending ? 'Liberando…' : 'Liberar reserva'}
+              </Button>
+            )}
+          </div>
+        )}
         <Button asChild>
           <Link to="/inventario/equipos/$etiqueta" params={{ etiqueta }}>
             Abrir ficha completa
@@ -150,6 +206,39 @@ function motivoDelEstado(e: DetalleEquipo): string | null {
         .filter(Boolean)
         .join(' · ')
     : null
+}
+
+/** Para quién está reservado, para qué y hasta cuándo */
+function Reserva({ reserva: r }: { reserva: ReservaDelEquipo }) {
+  return (
+    <section
+      aria-label="Reserva"
+      className="rounded-lg border border-violet-500/30 bg-violet-500/5 p-3 text-sm"
+    >
+      <h3 className="text-xs font-medium text-violet-700 dark:text-violet-300">Reservado para</h3>
+      <p className="mt-0.5 font-medium">{r.persona.nombre ?? '—'}</p>
+      {(r.persona.cargo || r.persona.documento) && (
+        <p className="text-xs text-muted-foreground">
+          {[r.persona.documento && `DNI ${r.persona.documento}`, r.persona.cargo]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      <p className="mt-2">
+        {r.paraQueTexto}
+        {r.detalle ? `: ${r.detalle}` : ''}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+        {r.hasta ? `Hasta el ${fecha(r.hasta)}` : 'Sin fecha límite'}
+        {r.reservadoPor ? ` · lo reservó ${r.reservadoPor}` : ''} el {fecha(r.reservadoEn)}
+      </p>
+      {r.vencida && (
+        <p className="mt-2 font-medium text-amber-700 dark:text-amber-400">
+          La reserva venció: entrégalo o libéralo.
+        </p>
+      )}
+    </section>
+  )
 }
 
 /** "Core i5 · 16 GB RAM · SSD 512 GB" */
