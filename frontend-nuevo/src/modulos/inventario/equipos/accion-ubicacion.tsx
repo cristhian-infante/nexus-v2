@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Seleccion } from '@/compartido/seleccion'
 import { Campo, FormularioDePanel } from '@/compartido/panel'
-import { claseSelect } from '@/compartido/formulario'
 import { api, ErrorApi } from '@/nucleo/api'
 import { API_EQUIPOS, type OpcionesEquipo, type UbicacionDelEquipo } from './modelo'
 
@@ -83,26 +83,21 @@ export function CambiarUbicacion({
       }
     >
       <Campo etiqueta="Sede" htmlFor="ubicacion-sede" error={errores.sedeId}>
-        <select
+        <Seleccion
           id="ubicacion-sede"
-          className={claseSelect}
-          value={sedeId ?? ''}
+          valor={sedeId ? String(sedeId) : ''}
           disabled={!opciones.data}
-          onChange={(evento) => {
+          placeholder={opciones.data ? 'Elige una sede' : 'Cargando…'}
+          alCambiar={(valor) => {
             // Otra sede: sus lugares son otros, así que se empieza sin ubicación
-            setSedeId(evento.target.value ? Number(evento.target.value) : null)
+            setSedeId(valor ? Number(valor) : null)
             setLugarId(null)
           }}
-        >
-          <option value="" disabled>
-            {opciones.data ? 'Elige una sede' : 'Cargando…'}
-          </option>
-          {opciones.data?.sedes.map((sede) => (
-            <option key={sede.id} value={sede.id}>
-              {sede.nombre}
-            </option>
-          ))}
-        </select>
+          opciones={(opciones.data?.sedes ?? []).map((sede) => ({
+            valor: String(sede.id),
+            titulo: sede.nombre,
+          }))}
+        />
       </Campo>
 
       <Campo
@@ -115,22 +110,19 @@ export function CambiarUbicacion({
             : undefined
         }
       >
-        <select
+        <Seleccion
           id="ubicacion-lugar"
-          className={claseSelect}
-          value={lugarId ?? ''}
+          valor={lugarId ? String(lugarId) : ''}
           disabled={!sedeId || lugares.isLoading}
-          onChange={(evento) =>
-            setLugarId(evento.target.value ? Number(evento.target.value) : null)
-          }
-        >
-          <option value="">Sin ubicación</option>
-          {lugares.data?.map((lugar) => (
-            <option key={lugar.id} value={lugar.id}>
-              {lugar.nombre}
-            </option>
-          ))}
-        </select>
+          alCambiar={(valor) => setLugarId(valor ? Number(valor) : null)}
+          opciones={[
+            { valor: '', titulo: 'Sin ubicación' },
+            ...(lugares.data ?? []).map((lugar) => ({
+              valor: String(lugar.id),
+              titulo: lugar.nombre,
+            })),
+          ]}
+        />
       </Campo>
 
       {puedeEnUso && (

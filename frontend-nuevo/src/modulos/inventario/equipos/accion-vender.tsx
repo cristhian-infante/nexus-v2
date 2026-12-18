@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { BuscarPersona, type PersonaEncontrada } from '@/compartido/buscar-persona'
-import { claseSelect } from '@/compartido/formulario'
+import { Seleccion } from '@/compartido/seleccion'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { API_EQUIPOS, type DetalleEquipo } from './modelo'
@@ -174,15 +174,15 @@ export function VenderEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar: 
 
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Moneda" htmlFor="venta-moneda">
-          <select
+          <Seleccion
             id="venta-moneda"
-            className={claseSelect}
-            value={moneda}
-            onChange={(evento) => setMoneda(evento.target.value as Moneda)}
-          >
-            <option value="USD">Dólares (US$)</option>
-            <option value="PEN">Soles (S/)</option>
-          </select>
+            valor={moneda}
+            alCambiar={(v) => setMoneda(v as Moneda)}
+            opciones={[
+              { valor: 'USD', titulo: 'Dólares (US$)' },
+              { valor: 'PEN', titulo: 'Soles (S/)' },
+            ]}
+          />
         </Campo>
         <Campo
           etiqueta={`${planilla ? 'Precio total' : 'Precio pactado'} (${simbolo})`}
@@ -204,33 +204,26 @@ export function VenderEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar: 
         {planilla && (
           <>
             <Campo etiqueta="Cuotas" htmlFor="venta-cuotas" error={errores.cuotas}>
-              <select
+              <Seleccion
                 id="venta-cuotas"
-                className={claseSelect}
-                value={cuotas}
-                onChange={(evento) => setCuotas(Number(evento.target.value))}
-              >
-                {Array.from({ length: MAX_CUOTAS }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+                valor={String(cuotas)}
+                alCambiar={(v) => setCuotas(Number(v))}
+                opciones={Array.from({ length: MAX_CUOTAS }, (_, i) => ({
+                  valor: String(i + 1),
+                  titulo: String(i + 1),
+                }))}
+              />
             </Campo>
             <Campo etiqueta="Primer descuento" htmlFor="venta-inicio" error={errores.mesInicio}>
-              <select
+              <Seleccion
                 id="venta-inicio"
-                className={claseSelect}
-                value={mesInicio}
-                onChange={(evento) => setMesInicio(evento.target.value)}
-              >
-                <option value="">Automático: {nombreMes(automatico)}</option>
-                {MESES_POSIBLES.map((m) => (
-                  <option key={m} value={m}>
-                    {nombreMes(m)}
-                  </option>
-                ))}
-              </select>
+                valor={mesInicio}
+                alCambiar={setMesInicio}
+                opciones={[
+                  { valor: '', titulo: `Automático: ${nombreMes(automatico)}` },
+                  ...MESES_POSIBLES.map((m) => ({ valor: m, titulo: nombreMes(m) })),
+                ]}
+              />
             </Campo>
           </>
         )}

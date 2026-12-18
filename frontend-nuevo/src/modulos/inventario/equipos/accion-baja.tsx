@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { BuscarPersona, type PersonaEncontrada } from '@/compartido/buscar-persona'
-import { claseSelect } from '@/compartido/formulario'
+import { Seleccion } from '@/compartido/seleccion'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
@@ -216,17 +216,13 @@ function ConInforme({ etiqueta, alTerminar }: { etiqueta: string; alTerminar: ()
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Campo etiqueta="Motivo" htmlFor="baja-motivo" error={errores.relacionSolicitud}>
-                  <select
+                  <Seleccion
                     id="baja-motivo"
-                    className={claseSelect}
-                    value={c.motivo ?? ''}
-                    onChange={poner('motivo')}
-                  >
-                    <option value="">Elige el motivo…</option>
-                    {MOTIVOS_SIN_FIRMA.map((m) => (
-                      <option key={m}>{m}</option>
-                    ))}
-                  </select>
+                    valor={c.motivo ?? ''}
+                    alCambiar={(valor) => poner('motivo')({ target: { value: valor } })}
+                    placeholder="Elige el motivo…"
+                    opciones={MOTIVOS_SIN_FIRMA.map((m) => ({ valor: m, titulo: m }))}
+                  />
                 </Campo>
                 <Campo etiqueta="Fecha" htmlFor="baja-fecha" error={errores.fechaInforme}>
                   <Input

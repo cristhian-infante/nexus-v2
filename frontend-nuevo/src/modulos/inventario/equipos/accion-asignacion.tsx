@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { BuscarPersona, type PersonaEncontrada } from '@/compartido/buscar-persona'
 import { ElegirFotos } from '@/compartido/elegir-fotos'
 import { fotoNueva, type FotoNueva } from '@/compartido/fotos'
-import { ahoraLocal, claseSelect, parteJson } from '@/compartido/formulario'
+import { ahoraLocal, parteJson } from '@/compartido/formulario'
+import { Seleccion } from '@/compartido/seleccion'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
@@ -179,24 +180,21 @@ function FotosDelActa({
                   <X className="size-3.5" aria-hidden />
                 </button>
               </div>
-              <select
+              <Seleccion
                 aria-label={`Categoría de ${f.archivo.name}`}
-                className="mt-1 h-7 w-full rounded-md border bg-background px-1.5 text-xs"
-                value={f.categoria}
-                onChange={(evento) =>
+                tamano="sm"
+                className="mt-1 text-xs"
+                valor={f.categoria}
+                alCambiar={(v) =>
                   setFotos((previas) =>
-                    previas.map((x) =>
-                      x.clave === f.clave ? { ...x, categoria: evento.target.value } : x,
-                    ),
+                    previas.map((x) => (x.clave === f.clave ? { ...x, categoria: v } : x)),
                   )
                 }
-              >
-                {Object.entries(CATEGORIAS_EVIDENCIA).map(([valor, nombre]) => (
-                  <option key={valor} value={valor}>
-                    {nombre}
-                  </option>
-                ))}
-              </select>
+                opciones={Object.entries(CATEGORIAS_EVIDENCIA).map(([valor, nombre]) => ({
+                  valor,
+                  titulo: nombre,
+                }))}
+              />
             </li>
           ))}
         </ul>
@@ -417,15 +415,15 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
               />
             </Campo>
             <Campo etiqueta="Condición" htmlFor="asignar-condicion" error={errores.condicionEquipo}>
-              <select
+              <Seleccion
                 id="asignar-condicion"
-                className={claseSelect}
-                value={condicion}
-                onChange={(evento) => setCondicion(evento.target.value as 'NUEVO' | 'USADO')}
-              >
-                <option value="NUEVO">Nuevo</option>
-                <option value="USADO">Usado</option>
-              </select>
+                valor={condicion}
+                alCambiar={(v) => setCondicion(v as 'NUEVO' | 'USADO')}
+                opciones={[
+                  { valor: 'NUEVO', titulo: 'Nuevo' },
+                  { valor: 'USADO', titulo: 'Usado' },
+                ]}
+              />
             </Campo>
           </div>
 
@@ -516,15 +514,15 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
 
           <div className="grid grid-cols-[7rem_1fr] gap-3">
             <Campo etiqueta="Moneda" htmlFor="asignar-moneda" error={errores.monedaReposicion}>
-              <select
+              <Seleccion
                 id="asignar-moneda"
-                className={claseSelect}
-                value={moneda}
-                onChange={(evento) => setMoneda(evento.target.value)}
-              >
-                <option value="PEN">S/</option>
-                <option value="USD">US$</option>
-              </select>
+                valor={moneda}
+                alCambiar={setMoneda}
+                opciones={[
+                  { valor: 'PEN', titulo: 'S/' },
+                  { valor: 'USD', titulo: 'US$' },
+                ]}
+              />
             </Campo>
             <Campo
               etiqueta="Precio de reposición"
@@ -656,31 +654,27 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
           />
         </Campo>
         <Campo etiqueta="Motivo" htmlFor="devolver-motivo" error={errores.motivoDevolucion}>
-          <select
+          <Seleccion
             id="devolver-motivo"
-            className={claseSelect}
-            value={motivo}
-            onChange={(evento) => setMotivo(evento.target.value)}
-          >
-            {Object.entries(MOTIVOS_DEVOLUCION).map(([valor, nombre]) => (
-              <option key={valor} value={valor}>
-                {nombre}
-              </option>
-            ))}
-          </select>
+            valor={motivo}
+            alCambiar={setMotivo}
+            opciones={Object.entries(MOTIVOS_DEVOLUCION).map(([valor, nombre]) => ({
+              valor,
+              titulo: nombre,
+            }))}
+          />
         </Campo>
         {averia && (
           <Campo etiqueta="Causa de la avería" htmlFor="devolver-causa" error={errores.causaAveria}>
-            <select
+            <Seleccion
               id="devolver-causa"
-              className={claseSelect}
-              value={causa}
-              onChange={(evento) => setCausa(evento.target.value)}
-            >
-              <option value="">Elige…</option>
-              <option value="FALLA_EQUIPO">Falla del equipo</option>
-              <option value="ERROR_USUARIO">Error del usuario</option>
-            </select>
+              valor={causa}
+              alCambiar={setCausa}
+              opciones={[
+                { valor: 'FALLA_EQUIPO', titulo: 'Falla del equipo' },
+                { valor: 'ERROR_USUARIO', titulo: 'Error del usuario' },
+              ]}
+            />
           </Campo>
         )}
         {averia && causa === 'ERROR_USUARIO' && (
@@ -690,15 +684,16 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
             error={errores.costoReparacion}
           >
             <div className="flex gap-2">
-              <select
+              <Seleccion
                 aria-label="Moneda"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
-                value={moneda}
-                onChange={(evento) => setMoneda(evento.target.value)}
-              >
-                <option value="PEN">S/</option>
-                <option value="USD">US$</option>
-              </select>
+                className="w-20 shrink-0"
+                valor={moneda}
+                alCambiar={setMoneda}
+                opciones={[
+                  { valor: 'PEN', titulo: 'S/' },
+                  { valor: 'USD', titulo: 'US$' },
+                ]}
+              />
               <Input
                 id="devolver-costo"
                 type="number"
@@ -871,15 +866,15 @@ export function TransferirEquipo({ e, alTerminar }: { e: DetalleEquipo; alTermin
       </Campo>
       <div className="grid grid-cols-[7rem_1fr] gap-3">
         <Campo etiqueta="Moneda" htmlFor="transferir-moneda">
-          <select
+          <Seleccion
             id="transferir-moneda"
-            className={claseSelect}
-            value={monedaActual}
-            onChange={(evento) => setMoneda(evento.target.value)}
-          >
-            <option value="PEN">S/</option>
-            <option value="USD">US$</option>
-          </select>
+            valor={monedaActual}
+            alCambiar={setMoneda}
+            opciones={[
+              { valor: 'PEN', titulo: 'S/' },
+              { valor: 'USD', titulo: 'US$' },
+            ]}
+          />
         </Campo>
         <Campo
           etiqueta="Precio de reposición"

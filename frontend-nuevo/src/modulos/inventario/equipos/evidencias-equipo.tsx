@@ -13,6 +13,7 @@ import { VisorFotos, type FotoDelVisor } from '@/compartido/visor-fotos'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
+import { Seleccion } from '@/compartido/seleccion'
 import { cn } from '@/lib/utils'
 import {
   API_EQUIPOS,
@@ -341,21 +342,17 @@ function SubirFotos({
     <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Label htmlFor="evidencia-evento">Evento</Label>
-        <select
+        <Seleccion
           id="evidencia-evento"
-          value={evento}
-          onChange={(e) => {
-            setEvento(e.target.value)
+          tamano="sm"
+          className="w-auto"
+          valor={evento}
+          alCambiar={(valor) => {
+            setEvento(valor)
             setFotos((previas) => previas.map((f) => ({ ...f, error: undefined })))
           }}
-          className="h-8 rounded-md border bg-background px-2 text-sm"
-        >
-          {EVENTOS_AL_SUBIR.map((e) => (
-            <option key={e} value={e}>
-              {nombreEvento(e)}
-            </option>
-          ))}
-        </select>
+          opciones={EVENTOS_AL_SUBIR.map((e) => ({ valor: e, titulo: nombreEvento(e) }))}
+        />
         <span className="text-xs text-muted-foreground">uno para todas las fotos</span>
       </div>
 
@@ -389,19 +386,18 @@ function SubirFotos({
                     <X className="size-4" aria-hidden />
                   </button>
                 </div>
-                <select
+                <Seleccion
                   aria-label={`Categoría de ${f.archivo.name}`}
-                  value={f.categoria}
-                  onChange={(e) => cambiarCategoria(f.clave, e.target.value)}
-                  className="mt-1.5 h-8 w-full rounded-md border bg-background px-2 text-xs"
+                  tamano="sm"
+                  className="mt-1.5 text-xs"
+                  valor={f.categoria}
+                  alCambiar={(valor) => cambiarCategoria(f.clave, valor)}
                   disabled={guardando}
-                >
-                  {Object.entries(CATEGORIAS_EVIDENCIA).map(([valor, nombre]) => (
-                    <option key={valor} value={valor}>
-                      {nombre}
-                    </option>
-                  ))}
-                </select>
+                  opciones={Object.entries(CATEGORIAS_EVIDENCIA).map(([valor, nombre]) => ({
+                    valor,
+                    titulo: nombre,
+                  }))}
+                />
                 {f.error && <p className="mt-1 text-xs text-destructive">{f.error}</p>}
               </li>
             ))}

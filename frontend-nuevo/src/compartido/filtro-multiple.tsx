@@ -9,6 +9,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandShortcut,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
@@ -92,18 +93,19 @@ export function FiltroMultiple({
                   >
                     <span
                       className={cn(
-                        'flex size-4 items-center justify-center rounded-[4px] border border-input',
+                        'flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input',
                         elegido && 'border-primary bg-primary text-primary-foreground',
                       )}
                       aria-hidden
                     >
                       {elegido && <Check className="size-3 text-current" />}
                     </span>
-                    <span className="truncate">{opcion.etiqueta}</span>
+                    <span className="min-w-0 flex-1 truncate">{opcion.etiqueta}</span>
                     {opcion.cantidad !== undefined && (
-                      <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
+                      // Como atajo: así el ✓ propio del item no le quita espacio y las cifras quedan a la derecha
+                      <CommandShortcut className="min-w-8 text-right font-mono tracking-normal tabular-nums">
                         {opcion.cantidad}
-                      </span>
+                      </CommandShortcut>
                     )}
                   </CommandItem>
                 )

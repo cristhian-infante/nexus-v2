@@ -106,10 +106,12 @@ export function ImprimirEtiqueta({
         </div>
       </Campo>
 
-      <div className="grid place-items-center rounded-lg border bg-muted/40 p-6">
+      <div className="grid place-items-center overflow-hidden rounded-lg border bg-muted/40 p-4">
         {equipo ? (
           <div
-            className="origin-center scale-[1.6] shadow-sm ring-1 ring-black/10"
+            // zoom (no scale): agranda también su caja, así la vista previa no se sale del panel
+            style={{ zoom: 1.4 }}
+            className="bg-white shadow-sm ring-1 ring-black/10"
             // La etiqueta se arma con sus textos escapados (htmlEtiqueta)
             dangerouslySetInnerHTML={{ __html: htmlEtiqueta(equipo, tamano) }}
           />

@@ -63,9 +63,9 @@ describe('evidencias del equipo', () => {
       target: { files: [foto('a.jpg'), foto('b.jpg'), foto('c.jpg')] },
     })
 
-    expect(screen.getByLabelText('Categoría de a.jpg')).toHaveValue('TRASERA')
-    expect(screen.getByLabelText('Categoría de b.jpg')).toHaveValue('NUMERO_SERIE')
-    expect(screen.getByLabelText('Categoría de c.jpg')).toHaveValue('OTRO')
+    expect(screen.getByLabelText('Categoría de a.jpg')).toHaveTextContent('Trasera')
+    expect(screen.getByLabelText('Categoría de b.jpg')).toHaveTextContent('N° de serie')
+    expect(screen.getByLabelText('Categoría de c.jpg')).toHaveTextContent('Otro')
 
     fireEvent.click(screen.getByRole('button', { name: 'Subir 3 fotos' }))
     await waitFor(() => expect(subidas).toHaveLength(3))
