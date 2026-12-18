@@ -33,8 +33,10 @@ se despliega: `README.md`. Abre las sesiones en esta carpeta: el `AGENTS.md` de 
 
 ## Diseño (plugins instalados)
 
-**Nueva versión en curso:** las reglas de experiencia (navegación, volver, vista rápida, celular) están en
-`docs/guia-nueva-version.md`. Léelo antes de crear o tocar una pantalla; manda sobre cómo se hizo antes.
+**Nueva versión en curso, en otra carpeta:** `frontend-nuevo/` (React + shadcn/ui + TanStack, puerto 4300; ver su
+README) sigue las reglas de `docs/guia-nueva-version.md`. `frontend/` (Angular) es la versión en producción: solo recibe
+los arreglos y pedidos del día a día, sin rediseños. Un pedido va en `frontend/`, salvo que el usuario diga que es para
+la nueva versión. Las reglas de diseño de abajo valen para las dos (en React, los componentes son los de shadcn/ui).
 
 Antes de crear o rediseñar una pantalla, un diálogo o un componente visible, carga la skill que corresponda:
 
