@@ -680,11 +680,16 @@ public class EquipoService {
                 e.getTipoActivo() == null ? null : e.getTipoActivo().getCategoria(), e.getImei2(), reservas.abierta(e.getId()));
     }
 
-    /** La foto del equipo (su evidencia frontal más reciente, o cualquier otra foto) o, si no tiene, la de su modelo. */
+    /**
+     * La foto del equipo (su evidencia frontal más reciente, o la de otra vista del equipo) o, si no tiene, la de su
+     * modelo. Las fotos de soporte y mantenimiento (capturas de pantalla, piezas) y las de defectos no lo representan.
+     */
     private ImagenDelEquipo imagen(Equipo e) {
         Long evidencia = bd.query("""
                 SELECT id FROM evidencias
                  WHERE equipo_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+                   AND (categoria = 'FRONTAL'
+                        OR (tipo_evento NOT IN ('SOPORTE', 'MANTENIMIENTO') AND categoria NOT IN ('DEFECTO', 'NUMERO_SERIE')))
                  ORDER BY (categoria = 'FRONTAL') DESC, created_at DESC, id DESC LIMIT 1
                 """, (r, n) -> r.getLong(1), e.getId()).stream().findFirst().orElse(null);
         if (evidencia != null) {

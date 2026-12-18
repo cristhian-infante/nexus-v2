@@ -158,8 +158,13 @@ class FabricanteYModeloTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.imagen.fuente").value("MODELO"))
                 .andExpect(jsonPath("$.imagen.url").value(org.hamcrest.Matchers.startsWith("/api/inventario/modelos/" + modelo + "/imagen?v=")));
 
-        // Con una foto propia, esa manda
+        // Una foto de soporte (una captura de pantalla) no es la foto del equipo
         long equipo = bd.queryForObject("SELECT id FROM equipos WHERE etiqueta = 'OSFLAP0001'", Long.class);
+        bd.update("INSERT INTO evidencias (equipo_id, tipo_evento, categoria, ruta_archivo, mime_type) VALUES (?, 'SOPORTE', 'OTRO', 'evidencias/s.png', 'image/png')", equipo);
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.imagen.fuente").value("MODELO"));
+
+        // Con una foto propia, esa manda
         long evidencia = bd.queryForObject("""
                 INSERT INTO evidencias (equipo_id, tipo_evento, categoria, ruta_archivo, mime_type) VALUES (?, 'ENTREGA', 'FRONTAL', 'evidencias/x.png', 'image/png') RETURNING id
                 """, Long.class, equipo);
