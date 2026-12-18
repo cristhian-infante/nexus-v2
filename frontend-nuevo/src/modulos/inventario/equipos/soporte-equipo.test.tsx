@@ -55,7 +55,7 @@ const garantia = {
   pendiente: null,
 }
 
-function abrir(permisos: string[], enviados: unknown[] = []) {
+function abrir(permisos: string[], enviados: unknown[] = [], garantias: unknown[] = [garantia]) {
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
     if (opciones.method === 'POST') {
       enviados.push(JSON.parse(String(opciones.body)))
@@ -65,7 +65,7 @@ function abrir(permisos: string[], enviados: unknown[] = []) {
         directa,
       ])
     }
-    return json(url.includes('/garantias') ? [garantia] : [conTicket, directa])
+    return json(url.includes('/garantias') ? garantias : [conTicket, directa])
   })
   const cliente = new QueryClient()
   cliente.setQueryData(['yo'], {
@@ -109,6 +109,30 @@ describe('soporte del equipo', () => {
     // Sin permiso de atender: ni registrar ni editar
     expect(screen.queryByRole('button', { name: 'Registrar soporte' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar atención' })).not.toBeInTheDocument()
+  })
+
+  it('una garantía atendida en sitio no figura como enviada al proveedor', async () => {
+    const visita = { fecha: '2026-06-02', detalle: 'Cambió la placa', solucionado: false }
+    abrir(
+      [],
+      [],
+      [
+        {
+          ...garantia,
+          fechaEnvio: null,
+          intervenciones: [
+            { ...visita, id: 1 },
+            { ...visita, id: 2, solucionado: true },
+          ],
+        },
+      ],
+    )
+
+    const pasos = within(await screen.findByRole('list', { name: 'Avance del caso' }))
+    expect(pasos.getByText('Atendido en sitio (2 visitas)')).toBeInTheDocument()
+    expect(pasos.getByText('Cerrado')).toBeInTheDocument()
+    expect(pasos.queryByText('Con el proveedor')).not.toBeInTheDocument()
+    expect(pasos.getAllByText(/: hecho/)).toHaveLength(3)
   })
 
   it('registra soporte sin ticket: pide problema y solución', async () => {

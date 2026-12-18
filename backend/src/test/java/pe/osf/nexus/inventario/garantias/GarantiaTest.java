@@ -112,6 +112,21 @@ class GarantiaTest extends PruebaIntegracion {
     }
 
     @Test
+    void unEquipoInoperativoReparadoEnSitioQuedaDisponible() throws Exception {
+        bd.update("UPDATE asignaciones SET fecha_devolucion = now() WHERE id = ?", asignacion);
+        bd.update("UPDATE equipos SET estado = 'INOPERATIVO' WHERE id = ?", laptop);
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+
+        intervenir(caso, "{\"fecha\":\"2026-11-03\",\"detalle\":\"Cambió la tapa\",\"solucionado\":true,\"resultado\":\"REPARADO\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.etapa").value("CERRADO"));
+        assertThat(estado(laptop)).isEqualTo("DISPONIBLE");
+        assertThat(bd.queryForObject("SELECT motivo FROM equipo_estado_historial WHERE equipo_id = ? ORDER BY id DESC LIMIT 1", String.class, laptop))
+                .isEqualTo("Reparado en sitio por garantía con Proveedor A, caso CASO-1");
+    }
+
+    @Test
     void elFormatoDeGarantiaSeSubeAunqueElCasoYaEsteCerrado() throws Exception {
         pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
         long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);

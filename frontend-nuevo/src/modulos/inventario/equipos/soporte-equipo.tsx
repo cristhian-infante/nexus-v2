@@ -529,13 +529,22 @@ function Atencion({
   )
 }
 
-/** Un caso de garantía: el proveedor, cómo va (enviado → con el proveedor → volvió) y su formato */
+/** Un caso de garantía: el proveedor, cómo va (reportado → con el proveedor o en sitio → cerrado) y su formato */
 function Garantia({ caso: c }: { caso: CasoGarantia }) {
   const cerrado = c.etapa === 'CERRADO'
+  // Se lo llevó el proveedor, o lo atendió en sitio (nunca salió): cada camino con sus pasos
+  const enviado = c.etapa === 'ENVIADO' || !!c.fechaEnvio
+  const visitas = c.intervenciones?.length ?? 0
+  const enSitio = !enviado && (cerrado || visitas > 0)
   const pasos = [
-    { titulo: 'Enviado a garantía', hecho: true },
-    { titulo: 'Con el proveedor', hecho: c.etapa === 'ENVIADO' || !!c.fechaEnvio },
-    { titulo: 'Volvió', hecho: cerrado },
+    { titulo: 'Reportado', hecho: true },
+    enSitio
+      ? {
+          titulo: visitas > 1 ? `Atendido en sitio (${visitas} visitas)` : 'Atendido en sitio',
+          hecho: true,
+        }
+      : { titulo: 'Con el proveedor', hecho: enviado },
+    { titulo: enviado ? 'Volvió' : 'Cerrado', hecho: cerrado },
   ]
   const estado = cerrado
     ? ((c.resultado && RESULTADO_GARANTIA[c.resultado]) ?? 'Cerrado')

@@ -52,6 +52,9 @@ public class Garantias {
     /** Días con el proveedor a partir de los cuales el caso se marca como demorado */
     public static final int DIAS_DEMORA = 15;
 
+    /** Estados de un equipo que no se puede usar: al repararlo en sitio deja de estarlo */
+    private static final Set<String> NO_FUNCIONA = Set.of("INOPERATIVO", "EN_REPARACION", "EN_MANTENIMIENTO");
+
     private final JdbcTemplate bd;
     private final EstadoDelEquipo estados;
     private final EquipoService equipos;
@@ -366,11 +369,13 @@ public class Garantias {
         String equipoNuevo = null;
 
         switch (resultado) {
-            // Atendido en sitio (nunca salió): el equipo sigue como estaba
+            // Atendido en sitio (nunca salió): si estaba en uso sigue igual; si estaba malogrado, ya funciona
             case "REPARADO" -> {
                 if (enviado) {
                     estados.cambiar(equipoId, asignacion != null ? "ASIGNADO"
                             : Set.of("DISPONIBLE", "RESERVADO").contains(estadoAnterior) ? estadoAnterior : "DISPONIBLE", "Reparado por " + referencia);
+                } else if (NO_FUNCIONA.contains(estadoActual(equipoId))) {
+                    estados.cambiar(equipoId, asignacion != null ? "ASIGNADO" : "DISPONIBLE", "Reparado en sitio por " + referencia);
                 }
             }
             case "RECHAZADO" -> {
@@ -497,6 +502,10 @@ public class Garantias {
 
     private static LocalDate fecha(Date fecha) {
         return fecha == null ? null : fecha.toLocalDate();
+    }
+
+    private String estadoActual(long equipoId) {
+        return bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, equipoId);
     }
 
     private long equipoId(String etiqueta) {
