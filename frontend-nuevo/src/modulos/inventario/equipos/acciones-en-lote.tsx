@@ -220,7 +220,11 @@ function UbicacionEnLote({
 
   return (
     <FormularioDePanel
-      titulo={`Ubicación de ${etiquetas.length} equipos`}
+      titulo={
+        etiquetas.length === 1
+          ? `Ubicación de ${etiquetas[0]}`
+          : `Ubicación de ${etiquetas.length} equipos`
+      }
       descripcion="Todos quedan en la misma sede y lugar."
       alEnviar={enviar}
       pie={
@@ -306,7 +310,11 @@ function EstadoEnLote({
 
   return (
     <FormularioDePanel
-      titulo={`Estado de ${marcados.length} equipos`}
+      titulo={
+        marcados.length === 1
+          ? `Estado de ${marcados[0].etiqueta}`
+          : `Estado de ${marcados.length} equipos`
+      }
       descripcion="Los que no puedan pasar a ese estado (por ejemplo, porque los tiene una persona) se quedan como están."
       alEnviar={enviar}
       pie={

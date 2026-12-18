@@ -164,6 +164,8 @@ function ContenidoDeActa({
   const tipo = TIPO_DE_ACTA[a.tipo].toLowerCase()
   const pendiente = a.estado === 'PENDIENTE'
   const checklist = Object.keys(CHECKLIST).filter((clave) => a.checklist && clave in a.checklist)
+  const hechos = checklist.filter((clave) => a.checklist?.[clave])
+  const faltan = checklist.filter((clave) => !a.checklist?.[clave])
   const gestiona = puede('inventario.actas.regenerar')
 
   return (
@@ -273,26 +275,23 @@ function ContenidoDeActa({
         {entrega ? (
           checklist.length > 0 && (
             <Seccion titulo="Se entregó configurado con">
-              <ul className="grid gap-1 text-sm sm:grid-cols-2">
-                {checklist.map((clave) => (
-                  <li
-                    key={clave}
-                    className={cn(
-                      'flex items-start gap-1.5',
-                      !a.checklist?.[clave] && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    <Check
-                      className={cn(
-                        'mt-0.5 size-3.5 shrink-0',
-                        a.checklist?.[clave] ? 'text-emerald-600' : 'opacity-0',
-                      )}
-                      aria-hidden
-                    />
-                    {CHECKLIST[clave]}
-                  </li>
-                ))}
-              </ul>
+              {hechos.length > 0 ? (
+                <ul className="grid gap-1 text-sm sm:grid-cols-2">
+                  {hechos.map((clave) => (
+                    <li key={clave} className="flex items-start gap-1.5">
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                      {CHECKLIST[clave]}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No se marcó ninguna configuración.</p>
+              )}
+              {faltan.length > 0 && (
+                <p className="mt-2 text-xs text-pretty text-muted-foreground">
+                  Sin configurar: {faltan.map((clave) => CHECKLIST[clave]).join(', ')}
+                </p>
+              )}
             </Seccion>
           )
         ) : (

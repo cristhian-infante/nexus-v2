@@ -239,7 +239,9 @@ export function AbrirGarantia({
         fechaReporte: c.fechaReporte || null,
       }),
     () => {
-      toast.success('Caso de garantía abierto: el equipo quedó en reparación.')
+      toast.success(
+        'Caso de garantía abierto. El equipo sigue en uso hasta que el proveedor se lo lleve.',
+      )
       alTerminar()
     },
     setErrores,
