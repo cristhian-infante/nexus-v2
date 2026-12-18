@@ -50,6 +50,10 @@ interface DetalleVacacion {
   esMia: boolean;
   /** Si quien mira tiene una firma registrada en Firmas de usuarios */
   tengoFirma: boolean;
+  /** Si le toca a quien mira aprobarlas (la aprobadora elegida, o su suplente) */
+  puedoAprobar: boolean;
+  /** Quién las aprueba ("Gerenta de TI"); null si las aprueba cualquiera con permiso */
+  aprueba: string | null;
 }
 
 type Dialogo = 'observar' | 'anular' | 'fechas' | 'aprobar' | null;
@@ -137,6 +141,10 @@ export class VacacionDetalle implements OnInit {
 
   readonly esMia = computed(() => this.detalle()?.esMia ?? false);
   readonly puedeEditar = computed(() => this.sesion.puede('operaciones.vacaciones.editar'));
+  /** Aprobar u observar: solo quien le toca, mientras está por aprobar */
+  readonly puedoAprobar = computed(
+    () => !!this.detalle()?.puedoAprobar && this.estado() === 'por_revisar',
+  );
   readonly estado = computed(() => this.detalle()?.vacacion.estado ?? '');
   readonly puedeSubir = computed(
     () =>

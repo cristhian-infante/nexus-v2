@@ -61,6 +61,7 @@ public class Vacaciones {
     private final FirmaFormato firma;
     private final FormatoVacaciones formato;
     private final Notificaciones notificaciones;
+    private final AprobacionVacaciones aprobacion;
 
     @Value("${nexus.frontend-url}")
     private String frontendUrl;
@@ -217,9 +218,9 @@ public class Vacaciones {
         return "vacaciones/%d/firma_colaborador.png".formatted(id);
     }
 
-    /** Quienes revisan y aprueban vacaciones (menos el propio colaborador) */
+    /** Quien aprueba sus vacaciones: la aprobadora elegida (o su suplente); sin elegir, todos los que tienen el permiso */
     private List<Long> aprobadores(long colaborador) {
-        return notificaciones.conPermiso("operaciones.vacaciones.editar").stream().filter(u -> u != colaborador).toList();
+        return aprobacion.quienesAprueban(colaborador);
     }
 
     /** Cambia fechas u observaciones mientras no empiecen; si cambian las fechas, se avisa al colaborador. */
@@ -279,6 +280,7 @@ public class Vacaciones {
         byte[] dibujada = firmaDibujada == null || firmaDibujada.isBlank() ? null : pe.osf.nexus.actas.Actas.decodificarFirma(firmaDibujada);
         var v = buscar(id);
         exigir("por_revisar".equals(v.estado()), "Solo se aprueba un formato por revisar.");
+        aprobacion.exigir(v.userId());
         Long usuario = UsuarioActual.id();
         String ruta;
         if (firmado != null && !firmado.isEmpty()) {
@@ -321,6 +323,7 @@ public class Vacaciones {
     public void observar(long id, String motivo) {
         var v = buscar(id);
         exigir("por_revisar".equals(v.estado()), "Solo se observa un formato por revisar.");
+        aprobacion.exigir(v.userId());
         String texto = exigirMotivo(motivo, 1000);
         bd.update("UPDATE vacaciones SET estado = 'creado', motivo = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
                 texto, UsuarioActual.id(), id);

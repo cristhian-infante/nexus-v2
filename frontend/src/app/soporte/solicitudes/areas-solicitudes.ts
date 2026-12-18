@@ -31,6 +31,7 @@ import { Paginacion } from '../../compartido/paginacion';
 import { SelectorBuscable } from '../../compartido/selector-buscable';
 import { ElegirUsuario, Usuario } from './elegir-usuario';
 import { ResponsablesSolicitudes } from './responsables-solicitudes';
+import { QuienApruebaVacaciones } from '../../operaciones/vacaciones/quien-aprueba';
 
 /** Lo que haría "Actualizar áreas" (GET .../sincronizar-ad/vista-previa) */
 interface VistaPreviaAreas {
@@ -71,6 +72,7 @@ const POR_PAGINA = 10;
     ElegirUsuario,
     Paginacion,
     ResponsablesSolicitudes,
+    QuienApruebaVacaciones,
   ],
   providers: [
     provideIcons({
@@ -132,6 +134,8 @@ const POR_PAGINA = 10;
       </div>
 
       <nx-responsables-solicitudes />
+
+      <nx-quien-aprueba-vacaciones />
 
       @if (sinGerente() > 0) {
         <div

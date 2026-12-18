@@ -628,6 +628,17 @@ export const SECCIONES_AYUDA: SeccionAyuda[] = [
           'Si cambian las fechas, usa "Cambiar fechas": el colaborador recibe un aviso.',
         ],
       },
+      {
+        titulo: 'Elegir quién aprueba las vacaciones',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/soporte/solicitudes/areas',
+        pasos: [
+          'En Solicitudes pulsa "Áreas y aprobadores": la sección "Vacaciones del personal de TI" está debajo de los responsables.',
+          'Elige a quien aprueba (por ejemplo, la gerencia de TI) y un suplente. Solo aparecen quienes tienen el permiso de editar vacaciones.',
+          'Las solicitudes le llegan solo a quien aprueba, y solo ella ve Aprobar y Observar. El suplente aprueba las vacaciones de ella y las de todos mientras ella está de vacaciones.',
+          'Sin nadie elegido, aprueba cualquiera con el permiso de editar vacaciones.',
+        ],
+      },
     ],
   },
   {

@@ -67,6 +67,7 @@ public class VacacionController {
     private final NamedParameterJdbcTemplate bd;
     private final Notificaciones notificaciones;
     private final VistaExcel vistaExcel;
+    private final AprobacionVacaciones aprobacion;
 
     public record Fila(long id, String codigo, String estado, String estadoEtiqueta, long userId, String colaborador, String documento,
                        LocalDate fechaInicio, LocalDate fechaFin, int dias, String observaciones, boolean tieneFormato, boolean firmado,
@@ -75,7 +76,7 @@ public class VacacionController {
 
     public record Detalle(Fila vacacion, String descripcionEstado, String cargo, String empresa, String motivo, String formatoNombre,
                           LocalDateTime formatoSubidoAt, String firmadoPor, LocalDateTime firmadoAt, boolean esMia,
-                          boolean tengoFirma) {
+                          boolean tengoFirma, boolean puedoAprobar, String aprueba) {
     }
 
     public record Motivo(String motivo) {
@@ -214,7 +215,25 @@ public class VacacionController {
                   LEFT JOIN users uf ON uf.id = v.firmado_por
                  WHERE v.id = :id
                 """, p, (r, n) -> new Detalle(fila, DESCRIPCIONES.get(fila.estado()), r.getString(1), r.getString(2), r.getString(3), r.getString(4),
-                fecha(r.getTimestamp(5)), r.getString(6), fecha(r.getTimestamp(7)), esMia, r.getBoolean(8))).getFirst();
+                fecha(r.getTimestamp(5)), r.getString(6), fecha(r.getTimestamp(7)), esMia, r.getBoolean(8),
+                aprobacion.puedeAprobar(UsuarioActual.id(), fila.userId()), aprobacion.quienAprueba(fila.userId()))).getFirst();
+    }
+
+    /** Quién aprueba las vacaciones (y su suplente), con quienes se pueden elegir */
+    public record ConfiguracionAprobacion(AprobacionVacaciones.Configuracion actual, List<AprobacionVacaciones.Persona> candidatos) {
+    }
+
+    @GetMapping("/aprobacion")
+    @PreAuthorize("hasAnyAuthority('operaciones.vacaciones.ver', 'soporte.solicitudes.configurar')")
+    public ConfiguracionAprobacion aprobacion() {
+        return new ConfiguracionAprobacion(aprobacion.actual(), aprobacion.candidatos());
+    }
+
+    /** Se elige en Áreas y aprobadores (quien configura las solicitudes) o lo cambia administración de vacaciones */
+    @PutMapping("/aprobacion")
+    @PreAuthorize("hasAnyAuthority('operaciones.vacaciones.eliminar', 'soporte.solicitudes.configurar')")
+    public ConfiguracionAprobacion guardarAprobacion(@RequestBody AprobacionVacaciones.Cambio cambio) {
+        return new ConfiguracionAprobacion(aprobacion.guardar(cambio), aprobacion.candidatos());
     }
 
     @PostMapping

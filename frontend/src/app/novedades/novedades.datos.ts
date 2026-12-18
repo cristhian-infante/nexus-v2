@@ -403,6 +403,13 @@ export const VERSIONES: VersionNovedades[] = [
         permiso: 'inventario.equipos.crear',
         desde: '3.0.11',
       },
+      {
+        texto:
+          'Vacaciones: ahora las aprueba una sola persona (con su suplente para sus propias vacaciones y cuando ella está de vacaciones). Se elige en Solicitudes › Áreas y aprobadores, junto a los demás aprobadores.',
+        icono: 'lucideCalendarClock',
+        permiso: 'operaciones.vacaciones.editar',
+        desde: '3.0.11',
+      },
     ],
     mejorado: [
       {

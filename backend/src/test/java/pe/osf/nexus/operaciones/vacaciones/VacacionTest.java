@@ -37,6 +37,9 @@ class VacacionTest extends PruebaIntegracion {
     @Autowired
     Vacaciones vacaciones;
 
+    @Autowired
+    AprobacionVacaciones aprobacion;
+
     @Value("${nexus.archivos.uploads}")
     String publicos;
 
@@ -204,6 +207,64 @@ class VacacionTest extends PruebaIntegracion {
 
         // Es una tarea pendiente: le llega aunque la registró él mismo (como en v1)
         assertThat(bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, jefeId)).contains("cargar_formato");
+    }
+
+    @Test
+    void soloApruebaLaPersonaElegidaYSuSuplenteCubreSusVacacionesYCuandoEstaFuera() throws Exception {
+        String jefe = usuarioCon("operaciones.vacaciones.ver", "operaciones.vacaciones.editar");
+        String admin = usuarioCon("operaciones.vacaciones.ver", "operaciones.vacaciones.editar", "operaciones.vacaciones.eliminar");
+        long jefeId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba3@osf.pe'", Long.class);
+        long adminId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba4@osf.pe'", Long.class);
+        String eleccion = "{\"aprobadorId\":%d,\"suplenteId\":%d}";
+
+        // Sin elegir a nadie, aprueban todos los que tienen el permiso (como antes)
+        assertThat(aprobacion.quienesAprueban(anaId)).containsExactlyInAnyOrder(gestorId, jefeId, adminId);
+
+        // Elegir es de administración, entre quienes pueden aprobar, y el suplente es otra persona
+        mvc.perform(put(API + "/aprobacion").header("Authorization", gestor).contentType(MediaType.APPLICATION_JSON)
+                .content(eleccion.formatted(gestorId, jefeId))).andExpect(status().isForbidden());
+        mvc.perform(put(API + "/aprobacion").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(eleccion.formatted(anaId, jefeId))).andExpect(status().isUnprocessableContent());
+        mvc.perform(put(API + "/aprobacion").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(eleccion.formatted(gestorId, gestorId))).andExpect(jsonPath("$.errors.suplenteId[0]").value("El suplente tiene que ser otra persona."));
+        mvc.perform(put(API + "/aprobacion").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(eleccion.formatted(gestorId, jefeId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actual.aprobador.id").value(gestorId))
+                .andExpect(jsonPath("$.actual.suplente.id").value(jefeId));
+
+        // La solicitud de Ana solo le llega a la aprobadora, y solo ella aprueba
+        mvc.perform(post(API + "/mias").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fechaInicio\":\"2099-05-19\",\"fechaFin\":\"2099-05-25\",\"firma\":\"" + DIBUJADA + "\"}"))
+                .andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM vacaciones", Long.class);
+        assertThat(bd.queryForList("SELECT notifiable_id FROM notifications WHERE data LIKE '%solicitada%'", Long.class)).containsExactly(gestorId);
+        mvc.perform(get(API + "/" + id).header("Authorization", admin))
+                .andExpect(jsonPath("$.puedoAprobar").value(false))
+                .andExpect(jsonPath("$.aprueba").value("Usuario de prueba 1"));
+        mvc.perform(post(API + "/" + id + "/observar").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"Cambia las fechas\"}"))
+                .andExpect(jsonPath("$.errors.general[0]").value("Estas vacaciones las aprueba Usuario de prueba 1."));
+        mvc.perform(get(API + "/" + id).header("Authorization", gestor)).andExpect(jsonPath("$.puedoAprobar").value(true));
+        mvc.perform(multipart(API + "/" + id + "/aprobar").header("Authorization", gestor)).andExpect(status().isOk());
+
+        // Las de la aprobadora las aprueba el suplente; y también todas mientras ella está de vacaciones
+        assertThat(aprobacion.quienesAprueban(gestorId)).containsExactly(jefeId);
+        bd.update("""
+                INSERT INTO vacaciones (codigo, user_id, fecha_inicio, fecha_fin, dias, estado, created_at, updated_at)
+                VALUES ('x', ?, current_date - 1, current_date + 1, 3, 'gozando', now(), now())
+                """, gestorId);
+        assertThat(aprobacion.quienesAprueban(anaId)).containsExactly(jefeId);
+        assertThat(aprobacion.actual().aprobadorDeVacaciones()).isTrue();
+
+        // Sin suplente, en esos casos aprueban los demás que tienen el permiso
+        mvc.perform(put(API + "/aprobacion").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"aprobadorId\":%d}".formatted(gestorId))).andExpect(status().isOk());
+        assertThat(aprobacion.quienesAprueban(anaId)).containsExactlyInAnyOrder(jefeId, adminId);
+
+        // También se elige desde Áreas y aprobadores (quien configura las solicitudes)
+        mvc.perform(put(API + "/aprobacion").header("Authorization", usuarioCon("soporte.solicitudes.configurar"))
+                .contentType(MediaType.APPLICATION_JSON).content(eleccion.formatted(jefeId, gestorId))).andExpect(status().isOk());
     }
 
     @Test

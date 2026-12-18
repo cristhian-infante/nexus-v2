@@ -33,7 +33,7 @@
             </button>
             <input #selectorFormato type="file" class="hidden" accept=".xlsx,.xls" (change)="subirFormato($any($event.target))" />
           }
-          @if (puedeEditar() && estado() === 'por_revisar') {
+          @if (puedoAprobar()) {
             <button hlmBtn (click)="abrir('aprobar')"><ng-icon name="lucideSignature" />Aprobar</button>
             <button hlmBtn variant="outline" (click)="abrir('observar')"><ng-icon name="lucideMessageSquareWarning" />Observar</button>
           }
@@ -46,6 +46,9 @@
             <button hlmBtn variant="ghost" class="text-destructive hover:text-destructive" (click)="abrir('anular')"><ng-icon name="lucideBan" />Anular</button>
           }
         </div>
+        @if (estado() === 'por_revisar' && !puedoAprobar() && d.aprueba) {
+          <p class="text-sm text-muted-foreground">{{ esMia() ? 'Tu solicitud la aprueba' : 'La aprueba' }} <span class="font-medium text-foreground">{{ d.aprueba }}</span>.</p>
+        }
       </div>
 
       <!-- Recorrido de las vacaciones -->
@@ -379,7 +382,7 @@
       </div>
       <hlm-dialog-footer class="gap-2">
         <a hlmBtn variant="outline" [href]="url(vista()?.original ?? false)"><ng-icon name="lucideDownload" />Descargar</a>
-        @if (puedeEditar() && estado() === 'por_revisar') {
+        @if (puedoAprobar()) {
           <button hlmBtn (click)="aprobarDesdeVista()"><ng-icon name="lucideSignature" />Aprobar</button>
         } @else {
           <button hlmBtn variant="secondary" (click)="vista.set(null)">Cerrar</button>
