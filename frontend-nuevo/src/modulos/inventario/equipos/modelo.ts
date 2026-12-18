@@ -187,6 +187,40 @@ export interface UbicacionDelEquipo {
   conPersona: boolean
 }
 
+/** El checklist de configuraciones del equipo, el mismo del acta de entrega (GET/PUT /{etiqueta}/configuraciones) */
+export interface ConfiguracionesDelEquipo {
+  items: { clave: string; texto: string; marcado: boolean }[]
+  fechaVerificacion: string | null
+  verificadoPor: string | null
+  /** El acta de entrega de donde sale (si lo último no lo marcó TI en la ficha) */
+  acta: string | null
+}
+
+/** De qué compra o alquiler salió y qué licencias usa (GET /{etiqueta}/adquisicion) */
+export interface AdquisicionDelEquipo {
+  compra: {
+    id: number
+    tipo: 'COMPRA' | 'ALQUILER' | string
+    numeroDocumento: string
+    fecha: string
+    proveedor: string
+    moneda: string
+    precio: number | null
+    garantiaMeses: number | null
+    garantiaHasta: string | null
+    garantiaVigente: boolean
+    observaciones: string | null
+  } | null
+  ultimoMantenimiento: string | null
+  licencias: {
+    software: string
+    licenciaId: number | null
+    tipo: string | null
+    fechaVencimiento: string | null
+    vigencia: string | null
+  }[]
+}
+
 /** Los programas de acceso remoto: su nombre y la dirección de su ícono (GET /herramientas-remotas) */
 export interface ProgramasRemotos {
   nombres: Record<string, string>

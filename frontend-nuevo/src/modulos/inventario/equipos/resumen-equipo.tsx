@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { api, urlApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { Tarjeta } from './tarjeta'
 import { useLiberarReserva } from './consultas'
 import { CuadroDeReserva } from './cuadro-reserva'
 import {
@@ -245,28 +246,6 @@ const iniciales = (nombre: string | null) =>
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join('')
-
-function Tarjeta({
-  titulo,
-  icono: Icono,
-  className,
-  children,
-}: {
-  titulo: string
-  icono?: React.ComponentType<{ className?: string }>
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <section className={`rounded-xl border bg-card p-4 shadow-xs sm:p-5 ${className ?? ''}`}>
-      <h2 className="mb-4 flex items-center gap-2 font-semibold">
-        {Icono && <Icono className="size-4 text-muted-foreground" aria-hidden />}
-        {titulo}
-      </h2>
-      {children}
-    </section>
-  )
-}
 
 function Dato({
   titulo,

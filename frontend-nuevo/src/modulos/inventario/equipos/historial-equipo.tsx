@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, urlApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { Tarjeta } from './tarjeta'
 import type { Pagina } from '@/nucleo/pagina'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
@@ -286,27 +287,5 @@ function Hito({ punto, children }: { punto: string; children: React.ReactNode })
       />
       {children}
     </li>
-  )
-}
-
-function Tarjeta({
-  titulo,
-  icono: Icono,
-  className,
-  children,
-}: {
-  titulo: string
-  icono?: React.ComponentType<{ className?: string }>
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <section className={cn('rounded-xl border bg-card p-4 shadow-xs sm:p-5', className)}>
-      <h2 className="mb-4 flex items-center gap-2 font-semibold">
-        {Icono && <Icono className="size-4 text-muted-foreground" aria-hidden />}
-        {titulo}
-      </h2>
-      {children}
-    </section>
   )
 }

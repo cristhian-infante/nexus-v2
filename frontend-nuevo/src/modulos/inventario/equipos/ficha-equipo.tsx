@@ -33,6 +33,8 @@ import { API_EQUIPOS, type DetalleEquipo, type UbicacionDelEquipo } from './mode
 import { PESTANAS_FICHA, type PestanaFicha } from './busqueda'
 import { ReservarEquipo } from './reservar'
 import { ResumenEquipo } from './resumen-equipo'
+import { SoftwareEquipo } from './software-equipo'
+import { CompraEquipo } from './compra-equipo'
 
 const ruta = getRouteApi('/con-sesion/inventario/equipos/$etiqueta')
 
@@ -173,8 +175,10 @@ export function FichaEquipo() {
                 puedeLiberar={puedeCambiarEstado && e.estadosSiguientes.includes('DISPONIBLE')}
               />
             )}
+            {pestana === 'software' && <SoftwareEquipo e={e} />}
+            {pestana === 'compra' && <CompraEquipo etiqueta={e.etiqueta} />}
             {pestana === 'historial' && <HistorialEquipo e={e} />}
-            {pestana !== 'resumen' && pestana !== 'historial' && (
+            {(pestana === 'evidencias' || pestana === 'soporte') && (
               <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
                 Esta sección llega en el siguiente paso de la nueva versión.
               </div>
