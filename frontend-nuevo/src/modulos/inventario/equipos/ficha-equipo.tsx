@@ -71,7 +71,7 @@ export function FichaEquipo() {
   if (detalle.isError) {
     const error = ErrorApi.desde(detalle.error)
     return (
-      <div className="mx-auto flex max-w-7xl flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
         <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
         <div className="grid place-items-center gap-2 py-16 text-center" role="alert">
           <AlertCircle className="size-6 text-muted-foreground" aria-hidden />
@@ -91,7 +91,7 @@ export function FichaEquipo() {
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
       <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
 
       {!e ? (

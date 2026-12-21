@@ -158,7 +158,7 @@ export function ListaEquipos() {
   const pagina = lista.data
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Equipos</h1>
