@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import {
   AlarmClock,
   Archive,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -22,6 +23,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FiltroMultiple } from '@/compartido/filtro-multiple'
 import { api, ErrorApi } from '@/nucleo/api'
@@ -104,6 +112,8 @@ export function BandejaTickets() {
   const ancha = usePantallaAncha()
   const buscador = useRef<HTMLInputElement>(null)
   const [ahora, setAhora] = useState(() => Date.now())
+  /** Al limpiar, el buscador vuelve a empezar vacío */
+  const [limpiezas, setLimpiezas] = useState(0)
 
   // TI es quien ve todos los tickets (la misma regla de la API); el resto ve los suyos
   const esTi = useSesion().puede('soporte.tickets.ver-todos')
@@ -231,12 +241,43 @@ export function BandejaTickets() {
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">{titulo}</h1>
+            <h1 className="text-lg font-semibold tracking-tight max-lg:sr-only">{titulo}</h1>
+            {esTi && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="-ml-2 h-8 px-2 text-lg font-semibold lg:hidden"
+                  >
+                    {titulo}
+                    <ChevronDown className="text-muted-foreground" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  <DropdownMenuRadioGroup
+                    value={vista}
+                    onValueChange={(v) =>
+                      cambiar({
+                        vista: v === 'mios' ? undefined : (v as VistaBandeja),
+                        t: undefined,
+                      })
+                    }
+                  >
+                    {VISTAS.map((v) => (
+                      <DropdownMenuRadioItem key={v.id} value={v.id}>
+                        {v.titulo}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <span className="text-sm text-muted-foreground tabular-nums">
               {b ? b.tickets.total : ''}
             </span>
             <span className="flex-1" />
             <Buscador
+              key={limpiezas}
               ref={buscador}
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
@@ -292,9 +333,10 @@ export function BandejaTickets() {
                 variant="ghost"
                 size="sm"
                 className="h-8"
-                onClick={() =>
+                onClick={() => {
+                  setLimpiezas((n) => n + 1)
                   navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
-                }
+                }}
               >
                 Limpiar
               </Button>
@@ -416,7 +458,9 @@ export function BandejaTickets() {
           <SheetContent side="bottom" className="h-[88dvh] gap-0 rounded-t-2xl p-0">
             <SheetTitle className="sr-only">Ticket</SheetTitle>
             <SheetDescription className="sr-only">El ticket y su conversación.</SheetDescription>
-            {busqueda.t && <DetalleDeTicket key={busqueda.t} id={busqueda.t} carga={b?.tecnicos} />}
+            {busqueda.t && (
+              <DetalleDeTicket key={busqueda.t} id={busqueda.t} carga={b?.tecnicos} conCierre />
+            )}
           </SheetContent>
         </Sheet>
       )}
@@ -574,7 +618,7 @@ function Lista({
   }
 
   return (
-    <div className={cn('transition-opacity', atenuada && 'opacity-60')}>
+    <div className={cn('@container transition-opacity', atenuada && 'opacity-60')}>
       {grupos.map((g, i) => {
         const { icono: Icono, tono } = ICONO_GRUPO[g.grupo]
         return (
@@ -628,13 +672,13 @@ function Fila({
         aria-current={abierto ? 'true' : undefined}
         onClick={alAbrir}
         className={cn(
-          'grid w-full grid-cols-[4px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left transition-colors',
+          'grid w-full grid-cols-[4px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-left transition-colors @lg:grid-cols-[4px_minmax(0,1fr)_auto]',
           abierto ? 'bg-accent' : 'hover:bg-muted/60',
         )}
       >
         <span
           className={cn(
-            'h-8 w-1 rounded-full',
+            'row-span-2 h-full min-h-8 w-1 self-stretch rounded-full @lg:row-span-1',
             PRIORIDADES.find((p) => p.valor === t.prioridad)?.color,
           )}
           title={`Prioridad ${t.prioridadEtiqueta.toLowerCase()}`}
@@ -660,7 +704,7 @@ function Fila({
             )}
           </span>
         </span>
-        <span className="flex items-center gap-2">
+        <span className="col-start-2 flex items-center gap-2 @lg:col-start-3 @max-lg:justify-between">
           {esTi && activo ? (
             <Plazo sla={t.sla} />
           ) : (
@@ -741,7 +785,7 @@ function Buscador({
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
       />
-      <InputGroupAddon align="inline-end">
+      <InputGroupAddon align="inline-end" className={cn(texto && 'hidden')}>
         <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
       </InputGroupAddon>
     </InputGroup>

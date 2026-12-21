@@ -10,7 +10,7 @@ export function VistaTicket({ id }: PropsVista) {
       <SheetDescription className="sr-only">
         El ticket, su conversación y lo que se puede hacer con él.
       </SheetDescription>
-      <DetalleDeTicket id={Number(id)} />
+      <DetalleDeTicket id={Number(id)} conCierre />
     </>
   )
 }

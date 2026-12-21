@@ -77,8 +77,11 @@ export function DetalleDeTicket({
   id,
   carga,
   alCambiar,
+  conCierre = false,
 }: {
   id: number
+  /** Va en un panel con su botón de cerrar arriba a la derecha: se le deja sitio */
+  conCierre?: boolean
   /** Los técnicos con su carga (la bandeja la tiene): al asignar se muestran de menos a más ocupado */
   carga?: TecnicoConCarga[]
   /** Algo cambió (estado, responsable…): la bandeja se refresca */
@@ -163,7 +166,7 @@ export function DetalleDeTicket({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {dialogo}
-      <header className="flex flex-col gap-2 border-b px-4 pt-3 pb-3">
+      <header className={cn('flex flex-col gap-2 border-b px-4 pt-3 pb-3', conCierre && 'pr-12')}>
         <div className="flex items-center gap-2">
           <span className="font-mono text-sm font-semibold">{t.codigo}</span>
           <EstadoDeTicket estado={t.estado} etiqueta={t.estadoEtiqueta} />
@@ -255,10 +258,7 @@ export function DetalleDeTicket({
         </div>
         {esTi && abierto && <BarraDePlazo creadoEn={t.creadoEn} sla={t.sla?.resolucion ?? null} />}
         {!esTi && <Avance estado={t.estado} />}
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
-        <dl className="grid grid-cols-2 gap-3 text-sm">
+        <dl className="mt-1 grid grid-cols-2 gap-3 text-sm">
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">Reportó</dt>
             <dd className="truncate">{t.creador ?? '—'}</dd>
@@ -290,7 +290,9 @@ export function DetalleDeTicket({
             </dd>
           </div>
         </dl>
+      </header>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
         <EquipoDelTicket detalle={d} />
 
         {!esTi && t.estado === 'resuelto' && (
@@ -392,7 +394,7 @@ function ElegirTecnico({
           <ChevronDown className="text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-0" align="start">
+      <PopoverContent className="w-80 p-0" align="end">
         <Command>
           <CommandInput placeholder="Buscar técnico" />
           <CommandList>
