@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { estadoDeFirma } from './firmas-modelo'
+import { catalogoDe, catalogosVisibles, opcionesDe, validarBusquedaCatalogos } from './definiciones'
+
+describe('catálogos', () => {
+  it('la URL solo acepta catálogos que existen, páginas mayores que 1 y un id o "nuevo"', () => {
+    expect(
+      validarBusquedaCatalogos({ c: 'modelos', pagina: '3', id: '12', papelera: 'true' }),
+    ).toEqual({
+      c: 'modelos',
+      q: undefined,
+      pagina: 3,
+      id: 12,
+      papelera: true,
+    })
+    expect(validarBusquedaCatalogos({ c: 'otro', pagina: '1', id: 'nuevo' })).toEqual({
+      c: undefined,
+      q: undefined,
+      pagina: undefined,
+      id: 'nuevo',
+      papelera: undefined,
+    })
+  })
+
+  it('cada uno sale solo con su permiso de ver', () => {
+    const permisos = new Set(['inventario.sedes.ver', 'inventario.firmas-usuarios.ver'])
+    expect(catalogosVisibles((p) => permisos.has(p)).map((c) => c.clave)).toEqual([
+      'sedes',
+      'firmas',
+    ])
+  })
+
+  it('las opciones salen de la respuesta o de una de sus listas', () => {
+    expect(opcionesDe({ api: '/x' }, [{ id: 4, nombre: 'Laptop' }])).toEqual([
+      { valor: '4', titulo: 'Laptop' },
+    ])
+    expect(
+      opcionesDe({ api: '/x', clave: 'empresas' }, { empresas: [{ id: 1, nombre: 'OSF' }] }),
+    ).toEqual([{ valor: '1', titulo: 'OSF' }])
+    expect(opcionesDe({ api: '/x', clave: 'empresas' }, undefined)).toEqual([])
+  })
+
+  it('un modelo se envía con números y sin moneda si no tiene precio', () => {
+    const modelos = catalogoDe('modelos')!
+    const fila = {
+      id: 7,
+      nombre: 'V15',
+      tipoActivo: { id: 2, nombre: 'Laptop' },
+      fabricante: { id: 3, nombre: 'Lenovo' },
+      ramGb: 16,
+      precioReposicion: null,
+    }
+    const valores = modelos.valores(fila)
+    expect(valores).toMatchObject({ tipoActivoId: '2', fabricanteId: '3', ramGb: 16 })
+    expect(modelos.datos!({ ...valores, ssdGb: '512', precioReposicion: '' })).toMatchObject({
+      tipoActivoId: 2,
+      fabricanteId: 3,
+      ssdGb: 512,
+      precioReposicion: null,
+      monedaReposicion: null,
+      cpu: null,
+    })
+  })
+
+  it('un fabricante envía los ids de lo que fabrica', () => {
+    const fabricantes = catalogoDe('fabricantes')!
+    const valores = fabricantes.valores({
+      id: 1,
+      nombre: 'HP',
+      tipoActivos: [{ id: 2 }, { id: 5 }],
+    })
+    expect(fabricantes.datos!(valores)).toEqual({ nombre: 'HP', tipoActivos: [2, 5] })
+  })
+
+  it('lo que está en uso dice cuánto (y con eso no se elimina)', () => {
+    const sedes = catalogoDe('sedes')!
+    expect(sedes.uso!({ id: 1, equipos: 1, personas: 0 })).toEqual({
+      texto: '1 equipo · 0 personas',
+      cantidad: 1,
+    })
+  })
+
+  it('la firma de un técnico: sin firma, inactiva o activa', () => {
+    const tecnico = { userId: 1, nombre: 'A', correo: null, cargo: null }
+    expect(estadoDeFirma({ ...tecnico, firmaId: null, activa: false })).toBe('sin')
+    expect(estadoDeFirma({ ...tecnico, firmaId: 3, activa: false })).toBe('inactiva')
+    expect(estadoDeFirma({ ...tecnico, firmaId: 3, activa: true })).toBe('activa')
+  })
+})

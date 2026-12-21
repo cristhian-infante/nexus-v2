@@ -138,7 +138,7 @@ elimina.
 | Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Hecho (el menú muestra solo los módulos construidos) |
 | Inventario: equipos | Construido (lista, ficha, acciones, soporte por ticket); falta la prueba del usuario |
 | Inventario: actas (asignar, devolver y transferir van en la ficha del equipo) | Hecho |
-| Inventario: mantenimientos, bajas, catálogos | Mantenimientos hecho (programar en 2 pasos con fechas repartidas, avance por equipo, informe con tareas y fotos, firma o rechazo del usuario en "Míos"); Informes de baja hecho (por estado, firmas, PDF, firmar/rechazar el gerente, corregir y reenviar TI); catálogos pendiente |
+| Inventario: mantenimientos, bajas, catálogos | Mantenimientos hecho (programar en 2 pasos con fechas repartidas, avance por equipo, informe con tareas y fotos, firma o rechazo del usuario en "Míos"); Informes de baja hecho (por estado, firmas, PDF, firmar/rechazar el gerente, corregir y reenviar TI); Catálogos hecho en Configuración › Catálogos (empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos: buscar, crear, editar, desactivar, eliminar si nada lo usa, papelera, "Ver equipos"; Firmas de TI: cada técnico con su firma dibujada o subida, activarla, aviso si nadie tiene una activa) |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
 | Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |

@@ -30,6 +30,7 @@ import pe.osf.nexus.comun.Orden;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.firmasusuarios.FirmasUsuarios.Datos;
+import pe.osf.nexus.notificaciones.Notificaciones;
 
 /**
  * Firmas de usuarios (inventario.firmas-usuarios.*, como FirmaUsuarioController de v1). Cambiar el
@@ -45,6 +46,7 @@ public class FirmaUsuarioController {
 
     private final FirmasUsuarios firmas;
     private final NamedParameterJdbcTemplate bd;
+    private final Notificaciones notificaciones;
 
     public record FilaFirma(long id, long userId, String usuario, String usuarioCorreo, String nombreMostrar, String cargo, String emailContacto,
                             String notas, boolean activo, String creadoPor, LocalDateTime creadoEn) {
@@ -55,6 +57,13 @@ public class FirmaUsuarioController {
 
     /** Un usuario sin firma, para el buscador del formulario. */
     public record UsuarioSinFirma(long id, String nombre, String correo, String numeroDocumento, String nombres, String apellidos) {
+    }
+
+    /**
+     * Un técnico de TI (quien ve el detalle de los equipos) o quien ya tiene firma, con su firma vigente: {@code firmaId}
+     * null si no tiene; {@code activa} si es la que usan sus actas, informes de mantenimiento y de baja.
+     */
+    public record Tecnico(long userId, String nombre, String correo, String cargo, Long firmaId, boolean activa) {
     }
 
     /** Columnas por las que se puede ordenar la tabla de firmas */
@@ -85,6 +94,23 @@ public class FirmaUsuarioController {
                         r.getString(8), r.getBoolean(9), r.getString(10), r.getTimestamp(11) == null ? null : r.getTimestamp(11).toLocalDateTime()));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
+    }
+
+    /** Los técnicos de TI y su firma: los que no la tienen activa no pueden firmar actas ni enviar informes */
+    @GetMapping("/tecnicos")
+    @PreAuthorize("hasAuthority('inventario.firmas-usuarios.ver')")
+    public List<Tecnico> tecnicos() {
+        var ids = notificaciones.conPermiso("inventario.equipos.ver-detalle");
+        return bd.query("""
+                SELECT u.id, u.name, u.email, COALESCE(NULLIF(f.cargo, ''), c.nombre) AS cargo, f.id AS firma, COALESCE(f.activo, false) AS activa
+                  FROM users u
+                  LEFT JOIN firmas_usuarios f ON f.user_id = u.id AND f.deleted_at IS NULL
+                  LEFT JOIN personas p ON p.id = u.persona_id
+                  LEFT JOIN cargos c ON c.id = p.cargo_id
+                 WHERE u.deleted_at IS NULL AND (u.id IN (:ids) OR f.id IS NOT NULL)
+                 ORDER BY COALESCE(f.activo, false), f.id IS NULL DESC, u.name
+                """, new MapSqlParameterSource("ids", ids.isEmpty() ? List.of(-1L) : ids),
+                (r, n) -> new Tecnico(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getObject(5, Long.class), r.getBoolean(6)));
     }
 
     @GetMapping("/papelera")

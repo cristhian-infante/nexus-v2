@@ -151,6 +151,23 @@ class FirmaUsuarioTest extends PruebaIntegracion {
     }
 
     @Test
+    void listaALosTecnicosDeTiConElEstadoDeSuFirmaPrimeroLosQueNoPuedenFirmar() throws Exception {
+        String conFirma = usuarioCon("inventario.equipos.ver-detalle");
+        long conFirmaId = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
+        usuarioCon("inventario.equipos.ver-detalle");
+        long sinFirmaId = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
+        enviar("POST", API, firma(conFirmaId, dataUri("png", PNG))).andExpect(status().isCreated());
+
+        mvc.perform(get(API + "/tecnicos").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.userId == %d)].firmaId".formatted(sinFirmaId)).value(org.hamcrest.Matchers.contains((Object) null)))
+                .andExpect(jsonPath("$[?(@.userId == %d)].activa".formatted(conFirmaId)).value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$[?(@.userId == %d)]".formatted(tecnico)).isEmpty())
+                .andExpect(jsonPath("$[-1].userId").value(conFirmaId));
+        mvc.perform(get(API + "/tecnicos").header("Authorization", conFirma)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void buscaUsuariosSinFirmaYPidePermiso() throws Exception {
         long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('Rosa', 'Quispe', '40404040') RETURNING id",
                 Long.class);

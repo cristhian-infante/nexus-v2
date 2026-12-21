@@ -39,6 +39,8 @@ import { BandejaMantenimientos } from '@/modulos/inventario/mantenimientos/bande
 import { validarBusquedaMantenimientos } from '@/modulos/inventario/mantenimientos/modelo'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
+import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
+import { CATALOGOS, validarBusquedaCatalogos } from '@/modulos/configuracion/catalogos/definiciones'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -159,6 +161,18 @@ const areas = createRoute({
   path: '/configuracion/areas',
   validateSearch: validarBusquedaAreas,
   component: conPermiso('soporte.solicitudes.configurar', 'Áreas y aprobadores', AreasYAprobadores),
+})
+
+/** Configuración › Catálogos: cada uno con su permiso de ver */
+const catalogos = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/catalogos',
+  validateSearch: validarBusquedaCatalogos,
+  component: conPermiso(
+    CATALOGOS.map((c) => `${c.permisos}.ver`),
+    'Catálogos',
+    Catalogos,
+  ),
 })
 
 /** Equipos › Actas: TI les hace seguimiento; cualquiera ve y firma las suyas */
@@ -292,6 +306,7 @@ export const router = createRouter({
       bajas,
       bajaDeAviso,
       areas,
+      catalogos,
       ...enConstruccion,
     ]),
   ]),

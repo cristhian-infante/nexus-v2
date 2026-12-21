@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Building2, ChevronRight, Monitor, Moon, Sun } from 'lucide-react'
+import { Building2, ChevronRight, Library, Monitor, Moon, Sun } from 'lucide-react'
+import { catalogosVisibles } from '@/modulos/configuracion/catalogos/definiciones'
 import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
@@ -22,6 +23,7 @@ export function Configuracion() {
   useTituloDePantalla('Configuración', { raiz: true })
   const [apariencia, setApariencia] = useState(aparienciaGuardada)
   const { puede } = useSesion()
+  const catalogos = catalogosVisibles(puede)
 
   const elegir = (valor: Apariencia) => {
     setApariencia(valor)
@@ -58,25 +60,44 @@ export function Configuracion() {
           </div>
         </section>
 
-        {puede('soporte.solicitudes.configurar') && (
+        {(puede('soporte.solicitudes.configurar') || catalogos.length > 0) && (
           <section className="rounded-xl border bg-card p-5">
             <h2 className="font-semibold">Administración</h2>
             <p className="mt-1 text-sm text-pretty text-muted-foreground">
               Lo que se configura para toda la empresa.
             </p>
-            <Link
-              to="/configuracion/areas"
-              className="mt-4 flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">Áreas y aprobadores</span>
-                <span className="block text-xs text-pretty text-muted-foreground">
-                  Quién aprueba las solicitudes de cada área: filtro, jefe y gerente.
-                </span>
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-            </Link>
+            <div className="mt-4 flex flex-col gap-2">
+              {puede('soporte.solicitudes.configurar') && (
+                <Link
+                  to="/configuracion/areas"
+                  className="flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">Áreas y aprobadores</span>
+                    <span className="block text-xs text-pretty text-muted-foreground">
+                      Quién aprueba las solicitudes de cada área: filtro, jefe y gerente.
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              )}
+              {catalogos.length > 0 && (
+                <Link
+                  to="/configuracion/catalogos"
+                  className="flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <Library className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">Catálogos</span>
+                    <span className="block text-xs text-pretty text-muted-foreground">
+                      {catalogos.map((c) => c.titulo).join(', ')}.
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              )}
+            </div>
           </section>
         )}
       </div>
