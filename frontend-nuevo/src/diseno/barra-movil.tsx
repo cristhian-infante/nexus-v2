@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeftRight, House, Laptop, Menu } from 'lucide-react'
+import { House, Laptop, Menu, Ticket } from 'lucide-react'
 import { useSidebar } from '@/components/ui/sidebar'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
@@ -19,11 +19,12 @@ export function BarraMovil({ activa }: { activa: string | undefined }) {
       icono: Laptop,
       permiso: 'inventario.equipos.ver',
     },
+    // Asignar, devolver y transferir se hacen desde la ficha del equipo (no hay pantalla de asignaciones)
     {
-      titulo: 'Asignaciones',
-      ruta: '/inventario/asignaciones',
-      icono: ArrowLeftRight,
-      permiso: 'inventario.asignaciones.ver',
+      titulo: 'Tickets',
+      ruta: '/soporte/tickets',
+      icono: Ticket,
+      permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
     },
   ].filter((acceso) => puede(acceso.permiso))
   const clase = (activo: boolean) =>

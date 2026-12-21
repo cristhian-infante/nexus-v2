@@ -32,7 +32,7 @@ export function Armazon() {
   const location = useLocation()
   const camino = useCamino()
   // El módulo marcado en el menú es de donde empezó el camino (en la ficha de un equipo abierta desde
-  // Asignaciones, queda marcado Asignaciones)
+  // Tickets, queda marcado Tickets)
   const activa = pantallaDe(
     camino[0] ? new URL(camino[0].href, window.location.origin).pathname : location.pathname,
   )?.ruta

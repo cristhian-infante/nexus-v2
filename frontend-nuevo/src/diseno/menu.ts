@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { ArrowLeftRight, FileCheck2, House, Laptop, Ticket } from 'lucide-react'
+import { FileCheck2, House, Laptop, Ticket } from 'lucide-react'
 
 /**
  * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
@@ -30,12 +30,6 @@ export const MENU: GrupoMenu[] = [
         ruta: '/inventario/equipos',
         icono: Laptop,
         permiso: 'inventario.equipos.ver',
-      },
-      {
-        titulo: 'Asignaciones',
-        ruta: '/inventario/asignaciones',
-        icono: ArrowLeftRight,
-        permiso: 'inventario.asignaciones.ver',
       },
     ],
   },
