@@ -75,6 +75,13 @@ public class TicketController {
         return consultas.formulario();
     }
 
+    /** Mis tickets abiertos parecidos a un título (antes de crear uno, para no duplicarlo). */
+    @GetMapping("/parecidos")
+    @PreAuthorize("hasAuthority('soporte.tickets.crear')")
+    public List<TicketConsultas.Resumen> parecidos(@RequestParam(required = false) String titulo) {
+        return consultas.parecidos(titulo);
+    }
+
     /** Buscador de equipos para vincular al ticket desde la gestión (solo TI). */
     @GetMapping("/equipos")
     @PreAuthorize("hasAuthority('soporte.tickets.ver-todos')")

@@ -1,12 +1,15 @@
 package pe.osf.nexus.tickets;
 
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -113,7 +116,8 @@ public class TicketConsultas {
                           List<Tecnico> tecnicos, Limites limitesAdjuntos, EquipoRemoto conexionRemota, List<EquipoElegible> equiposDelSolicitante) {
     }
 
-    public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono) {
+    /** prioridad: con la que entra un ticket de esta categoría (de ella sale su plazo) */
+    public record Categoria(long id, String nombre, String descripcion, String grupo, String pregunta, String icono, String prioridad) {
     }
 
     public record Opcion(long id, String nombre, String descripcion) {
@@ -130,7 +134,7 @@ public class TicketConsultas {
 
     public record Formulario(List<Categoria> categorias, List<Opcion> modulosSiga, List<Opcion> aplicaciones, List<Opcion> sedes, Long sedeUsuario,
                              List<EquipoElegible> misEquipos, Limites limitesAdjuntos, Map<String, String> herramientasRemotas,
-                             Map<String, String> iconosHerramientas) {
+                             Map<String, String> iconosHerramientas, Map<String, Integer> horasRespuesta) {
     }
 
     /** Lo necesario para entregar un adjunto. */
@@ -487,15 +491,67 @@ public class TicketConsultas {
 
         return new Formulario(
                 bd.query("""
-                        SELECT id, nombre, descripcion, grupo, pregunta, icono FROM ticket_categorias WHERE estado
+                        SELECT id, nombre, descripcion, grupo, pregunta, icono, prioridad_defecto FROM ticket_categorias WHERE estado
                          ORDER BY grupo, orden, nombre
-                        """, (r, n) -> new Categoria(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6))),
+                        """, (r, n) -> new Categoria(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6),
+                        r.getString(7))),
                 bd.query("SELECT id, nombre FROM modulos_siga WHERE estado ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
                 bd.query("SELECT id, nombre, descripcion FROM aplicaciones_internas WHERE estado ORDER BY orden, nombre",
                         (r, n) -> new Opcion(r.getLong(1), r.getString(2), r.getString(3))),
                 bd.query("SELECT id, nombre FROM sedes WHERE deleted_at IS NULL ORDER BY nombre", (r, n) -> new Opcion(r.getLong(1), r.getString(2), null)),
                 sedeUsuario, misEquipos, AdjuntosTickets.limites(), herramientasRemotas.activas(),
-                herramientasRemotas.iconos());
+                herramientasRemotas.iconos(), horasRespuesta());
+    }
+
+    /** Las horas hábiles que TI tiene para responder, por prioridad (para decirlo antes de enviar) */
+    private Map<String, Integer> horasRespuesta() {
+        var horas = new LinkedHashMap<String, Integer>();
+        bd.query("SELECT prioridad, horas_respuesta FROM ticket_slas", rs -> {
+            horas.put(rs.getString(1), rs.getInt(2));
+        });
+        return horas;
+    }
+
+    /**
+     * Mis tickets abiertos que se parecen a lo que estoy por reportar: comparten alguna palabra de 4 letras o más del
+     * título (sin importar tildes ni mayúsculas). Hasta 3, del más reciente al más antiguo; así se evita duplicarlos.
+     */
+    @Transactional(readOnly = true)
+    public List<Resumen> parecidos(String titulo) {
+        List<String> palabras = titulo == null ? List.of() : Arrays.stream(sinTildes(titulo).split("[^a-z0-9ñ]+"))
+                .filter(p -> p.length() >= 4).distinct().limit(8).toList();
+        if (palabras.isEmpty()) {
+            return List.of();
+        }
+        LocalDateTime ahora = Tickets.ahora();
+        var parametros = new MapSqlParameterSource("yo", Quien.actual().id());
+        var condiciones = new ArrayList<String>();
+        for (int i = 0; i < palabras.size(); i++) {
+            parametros.addValue("p" + i, "%" + palabras.get(i) + "%");
+            condiciones.add(TITULO_SIN_TILDES + " LIKE :p" + i);
+        }
+
+        return bd.query("""
+                SELECT t.*, c.nombre AS categoria_nombre, c.icono AS categoria_icono, cr.name AS creador_nombre, a.name AS asignado_nombre,
+                       s.nombre AS sede_nombre,
+                       (SELECT COUNT(*) FROM ticket_comentarios tc WHERE tc.ticket_id = t.id AND NOT tc.es_interno) AS respuestas
+                  FROM tickets t
+                  LEFT JOIN users cr ON cr.id = t.creador_id
+                  LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
+                  LEFT JOIN users a ON a.id = t.asignado_id
+                  LEFT JOIN sedes s ON s.id = t.sede_id
+                 WHERE t.creador_id = :yo AND t.estado IN\s""" + ACTIVOS + " AND (" + String.join(" OR ", condiciones) + """
+                )
+                 ORDER BY t.created_at DESC, t.id DESC
+                 LIMIT 3
+                """, parametros, (r, n) -> resumen(r, ahora));
+    }
+
+    private static final String TITULO_SIN_TILDES = "translate(lower(t.titulo), 'áéíóúü', 'aeiouu')";
+
+    private static String sinTildes(String texto) {
+        return Normalizer.normalize(texto.toLowerCase(Locale.ROOT).replace('ñ', '\u0001'), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replace('\u0001', 'ñ');
     }
 
     /** Equipos por etiqueta, serie o modelo (mínimo 2 caracteres, 15 resultados), para vincular desde la gestión. */

@@ -287,4 +287,30 @@ class AltaTicketTest extends BaseTickets {
         assertThat(adjunto.get("mime")).isEqualTo("image/png");
         assertThat(adjunto.get("comentario_id")).isNull();
     }
+
+    @Test
+    void antesDeEnviarDiceElPlazoYAvisaSiYaTieneUnoParecidoAbierto() throws Exception {
+        mvc.perform(get(API + "/formulario").header("Authorization", reportante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Hardware')].prioridad").value("media"))
+                .andExpect(jsonPath("$.horasRespuesta.media").value(8))
+                .andExpect(jsonPath("$.horasRespuesta.critica").value(1));
+
+        long suyo = ticketDe(reportante);
+        ticketDe(tecnico1);
+
+        // Comparte "laptop" (sin importar tildes ni mayúsculas); los de otros no cuentan
+        mvc.perform(get(API + "/parecidos").param("titulo", "La LAPTÓP no carga").header("Authorization", reportante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(suyo));
+        // Palabras cortas o distintas: nada
+        mvc.perform(get(API + "/parecidos").param("titulo", "No hay red").header("Authorization", reportante))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Uno cerrado ya no se ofrece
+        bd.update("UPDATE tickets SET estado = 'cerrado' WHERE id = ?", suyo);
+        mvc.perform(get(API + "/parecidos").param("titulo", "La laptop no carga").header("Authorization", reportante))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
 }

@@ -12,6 +12,7 @@ import {
   Inbox,
   List,
   MessageCircle,
+  Plus,
   PauseCircle,
   Search,
   SearchX,
@@ -37,6 +38,7 @@ import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import { BarraDeLote } from './acciones-en-lote'
+import { NuevoTicket } from './nuevo-ticket'
 import { DetalleDeTicket, EVENTO_ASIGNAR, EVENTO_RESPONDER } from './detalle-ticket'
 import {
   API_TICKETS,
@@ -121,6 +123,8 @@ export function BandejaTickets() {
   const esTi = puede('soporte.tickets.ver-todos')
   /** Marcar varios para asignarlos o cambiarles la prioridad: solo quien reparte */
   const puedeEnLote = puede('soporte.tickets.repartir')
+  const puedeCrear = puede('soporte.tickets.crear')
+  const [creando, setCreando] = useState(false)
   const [marcados, setMarcados] = useState<ReadonlySet<number>>(() => new Set())
   const parametros = parametrosBandeja(busqueda, esTi)
   const bandeja = useQuery({
@@ -189,7 +193,10 @@ export function BandejaTickets() {
         return
       }
       const tecla = e.key.toLowerCase()
-      if (tecla === '/') {
+      if (tecla === 'c' && puedeCrear) {
+        e.preventDefault()
+        setCreando(true)
+      } else if (tecla === '/') {
         e.preventDefault()
         buscador.current?.focus()
       } else if ((tecla === 'j' || tecla === 'k') && filas.length) {
@@ -299,6 +306,15 @@ export function BandejaTickets() {
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
             />
+            {puedeCrear && (
+              <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
+                <Plus aria-hidden />
+                Nuevo ticket
+                <kbd className="ml-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] opacity-70 sm:inline">
+                  C
+                </kbd>
+              </Button>
+            )}
           </div>
           {enLote.length > 0 && b ? (
             <BarraDeLote
@@ -423,6 +439,7 @@ export function BandejaTickets() {
               <Atajo teclas={['A']} texto="asignar" />
               <Atajo teclas={['R']} texto="responder" />
               <Atajo teclas={['/']} texto="buscar" />
+              {puedeCrear && <Atajo teclas={['C']} texto="nuevo" />}
             </span>
           )}
           <span className="flex-1" />
@@ -498,6 +515,7 @@ export function BandejaTickets() {
           </SheetContent>
         </Sheet>
       )}
+      <NuevoTicket abierto={creando} alCerrar={() => setCreando(false)} alVer={abrir} />
     </div>
   )
 }
