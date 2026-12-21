@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  ArrowUpRight,
+  PanelRightOpen,
   ChevronDown,
   CircleCheck,
   FileText,
@@ -52,7 +52,7 @@ import {
   plazoDelTicket,
 } from './modelo'
 import { consultaGarantias, consultaTicketsAbiertos } from './consultas'
-import { urlVersionActual } from '@/nucleo/version-actual'
+import { useVistaRapida } from '@/compartido/vista-rapida'
 import { Tarjeta } from './tarjeta'
 
 export type Origen = 'todo' | 'curso' | 'ticket' | 'directa' | 'garantia'
@@ -421,6 +421,7 @@ function Atencion({
   alVerFoto: (indice: number) => void
 }) {
   const [completa, setCompleta] = useState(false)
+  const { abrir } = useVistaRapida()
   const larga = [a.problema, a.solucion].some(
     (t) => !!t && (t.length > 160 || t.split('\n').length > 3),
   )
@@ -446,7 +447,14 @@ function Atencion({
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             {a.ticketId ? (
               <>
-                <span className="font-mono font-semibold text-primary">{a.codigo}</span>
+                <button
+                  type="button"
+                  className="font-mono font-semibold text-primary hover:underline"
+                  aria-label={`Ver ticket ${a.codigo}`}
+                  onClick={() => abrir('ticket', String(a.ticketId))}
+                >
+                  {a.codigo}
+                </button>
                 <span
                   className={cn(
                     'rounded-full px-2 py-0.5 text-[11px] font-medium',
@@ -1197,6 +1205,7 @@ const TONO_ESTADO: Record<TicketAbierto['estado'], string> = {
 
 /** Los tickets abiertos del equipo, arriba de la línea de tiempo: en qué van, su plazo y quién los atiende */
 function EnCurso({ tickets }: { tickets: TicketAbierto[] }) {
+  const { abrir } = useVistaRapida()
   return (
     <section
       aria-label="Tickets en curso"
@@ -1254,15 +1263,15 @@ function EnCurso({ tickets }: { tickets: TicketAbierto[] }) {
                   {t.asignado ? `lo atiende ${t.asignado}` : 'sin técnico asignado'}
                 </p>
               </div>
-              <a
-                href={urlVersionActual(`/soporte/tickets/${t.id}`)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-fit shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-fit shrink-0"
+                onClick={() => abrir('ticket', String(t.id))}
               >
-                Abrir ticket
-                <ArrowUpRight className="size-3.5" aria-hidden />
-              </a>
+                <PanelRightOpen aria-hidden />
+                Ver ticket
+              </Button>
             </li>
           )
         })}

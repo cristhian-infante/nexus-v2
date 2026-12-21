@@ -26,9 +26,11 @@ import {
 import { FichaEquipo } from '@/modulos/inventario/equipos/ficha-equipo'
 import { ListaEquipos } from '@/modulos/inventario/equipos/lista-equipos'
 import { VistaEquipo } from '@/modulos/inventario/equipos/vista-equipo'
+import { VistaTicket } from '@/modulos/soporte/tickets/vista-ticket'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
+registrarVista('ticket', VistaTicket)
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },

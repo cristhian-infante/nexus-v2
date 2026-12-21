@@ -1,3 +1,4 @@
+import type { PlazoTicket } from '@/modulos/soporte/tickets/modelo'
 import { fecha } from '@/nucleo/formato'
 
 /** Tipos de la API de equipos (EquipoDtos y EquipoConsultas del backend) que usa la nueva versión. */
@@ -320,40 +321,11 @@ export interface TicketAbierto {
   creador: string | null
   asignado: string | null
   creadoEn: string
-  sla: {
-    estado:
-      'a_tiempo' | 'por_vencer' | 'vencida' | 'pausada' | 'sin_plazo' | 'cumplida' | 'incumplida'
-    venceEn: string | null
-  } | null
+  sla: PlazoTicket | null
 }
 
-/** Cuánto falta (o cuánto pasó): "3 h", "2 días", "15 min" */
-function lapso(milisegundos: number): string {
-  const minutos = Math.max(1, Math.round(Math.abs(milisegundos) / 60_000))
-  if (minutos < 60) return `${minutos} min`
-  const horas = Math.round(minutos / 60)
-  if (horas < 48) return `${horas} h`
-  const dias = Math.round(horas / 24)
-  return `${dias} ${dias === 1 ? 'día' : 'días'}`
-}
-
-/** El plazo de resolución de un ticket abierto, para mostrarlo: vencido, por vencer, a tiempo o en pausa */
-export function plazoDelTicket(
-  sla: TicketAbierto['sla'],
-  ahora = new Date(),
-): { texto: string; tono: 'vencido' | 'alerta' | 'normal' } | null {
-  if (!sla) return null
-  if (sla.estado === 'pausada') return { texto: 'Plazo en pausa', tono: 'normal' }
-  if (!sla.venceEn || !['a_tiempo', 'por_vencer', 'vencida'].includes(sla.estado)) return null
-  const resta = new Date(sla.venceEn).getTime() - ahora.getTime()
-  if (sla.estado === 'vencida' || resta <= 0) {
-    return { texto: `Vencido hace ${lapso(resta)}`, tono: 'vencido' }
-  }
-  return {
-    texto: `Vence en ${lapso(resta)}`,
-    tono: sla.estado === 'por_vencer' ? 'alerta' : 'normal',
-  }
-}
+/** El plazo de un ticket se escribe igual en el equipo y en el ticket */
+export { plazoDelTicket } from '@/modulos/soporte/tickets/modelo'
 
 /** Una visita del técnico (o una devolución) dentro del caso: qué hizo y, si no quedó solucionado, qué faltó */
 export interface VisitaGarantia {

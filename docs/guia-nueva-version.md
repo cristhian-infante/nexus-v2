@@ -68,6 +68,10 @@ elimina.
 - En celular el panel sube desde abajo y ocupa casi toda la pantalla.
 - Cada entidad tiene **un** componente de vista rápida, reutilizado en todo el sistema (`VistaEquipo`,
   `VistaPersona`…).
+- **Nunca se saca al usuario a otra página ni a otra pestaña** para ver o atender algo (un ticket, un PDF, un acta): se
+  abre en el panel lateral o en un modal sobre la pantalla actual. Si el módulo aún no está migrado, se arma su panel
+  con los endpoints que ya existen; el enlace a la versión actual queda solo como salida secundaria para lo que el
+  panel no cubre.
 
 ## 3. Acciones en contexto
 
