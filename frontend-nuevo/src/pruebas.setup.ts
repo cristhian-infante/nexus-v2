@@ -15,3 +15,11 @@ window.matchMedia ??= (consulta: string) =>
     removeListener: () => {},
     dispatchEvent: () => false,
   }) as MediaQueryList
+
+// Los buscadores de opciones (cmdk) miden su lista y llevan la opción activa a la vista
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Element.prototype.scrollIntoView ??= () => {}

@@ -1,4 +1,6 @@
-import { api } from '@/nucleo/api'
+import { queryOptions } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api, ErrorApi } from '@/nucleo/api'
 import type { Pagina } from '@/nucleo/pagina'
 
 export const API_TICKETS = '/api/soporte/tickets'
@@ -334,4 +336,66 @@ export function plazoUsado(creadoEn: string, sla: PlazoTicket | null, ahora = ne
   const fin = new Date(sla.venceEn).getTime()
   if (fin <= inicio) return 100
   return Math.min(100, Math.max(0, ((ahora.getTime() - inicio) / (fin - inicio)) * 100))
+}
+
+// Respuestas rápidas
+
+export const API_RESPUESTAS = '/api/soporte/respuestas-rapidas'
+
+export interface RespuestaRapida {
+  id: number
+  titulo: string
+  cuerpo: string
+}
+
+export const consultaRespuestas = queryOptions({
+  queryKey: ['tickets', 'respuestas-rapidas'],
+  queryFn: () => api.get<RespuestaRapida[]>(API_RESPUESTAS),
+  staleTime: 5 * 60_000,
+})
+
+/** Lo que se completa al usar una respuesta: {nombre} (el primer nombre de quien reportó), {codigo} y {tecnico} */
+export interface DatosParaCompletar {
+  nombre: string | null
+  codigo: string
+  tecnico: string
+}
+
+export function completar(cuerpo: string, datos: DatosParaCompletar) {
+  const primero = datos.nombre?.trim().split(/\s+/)[0] ?? ''
+  const nombre = primero ? primero[0].toUpperCase() + primero.slice(1).toLowerCase() : ''
+  return cuerpo
+    .replaceAll('{nombre}', nombre)
+    .replaceAll('{codigo}', datos.codigo)
+    .replaceAll('{tecnico}', datos.tecnico)
+    .replace(/ ,/g, ',')
+}
+
+// Acciones en lote
+
+/**
+ * Hace lo mismo con varios tickets: uno por uno con la API de siempre (cada ticket valida y avisa como si se hiciera
+ * a mano). Dice cuántos salieron y cuáles no, con el motivo. Devuelve los que salieron.
+ */
+export async function hacerEnLote(
+  tickets: ResumenTicket[],
+  accion: (t: ResumenTicket) => Promise<unknown>,
+  hecho: (n: number) => string,
+) {
+  const resultados = await Promise.allSettled(tickets.map((t) => accion(t)))
+  const salieron = tickets.filter((_, i) => resultados[i].status === 'fulfilled')
+  const fallaron = tickets.flatMap((t, i) => {
+    const r = resultados[i]
+    return r.status === 'rejected' ? [`${t.codigo}: ${ErrorApi.desde(r.reason).message}`] : []
+  })
+  if (salieron.length) toast.success(hecho(salieron.length))
+  if (fallaron.length) {
+    toast.error(
+      fallaron.length === 1
+        ? 'Un ticket no se pudo cambiar'
+        : `${fallaron.length} tickets no se pudieron cambiar`,
+      { description: fallaron.join('\n'), duration: 10_000 },
+    )
+  }
+  return salieron
 }

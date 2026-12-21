@@ -93,6 +93,14 @@ function abrir(d: DetalleTicket) {
           opciones.body instanceof FormData ? opciones.body : JSON.parse(String(opciones.body)),
       })
     }
+    if (url.includes('/api/yo')) {
+      return json({ id: 7, nombre: 'Juan Pérez', correo: null, roles: [], permisos: [] })
+    }
+    if (url.includes('/respuestas-rapidas')) {
+      return json([
+        { id: 1, titulo: 'Reiniciar', cuerpo: 'Hola {nombre}, reinicia el equipo. {tecnico}' },
+      ])
+    }
     return json(d)
   })
   render(
@@ -204,5 +212,14 @@ describe('vista rápida de un ticket', () => {
         cuerpo: { motivo: 'Sigue sin sincronizar' },
       }),
     )
+  })
+
+  it('una respuesta rápida se pone en el mensaje ya completada con los datos del ticket', async () => {
+    abrir(detalle())
+    await screen.findByText('No carga mis documentos')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Respuestas rápidas' }))
+    fireEvent.click(await screen.findByText('Reiniciar'))
+    expect(screen.getByLabelText('Mensaje')).toHaveValue('Hola Ana, reinicia el equipo. Juan Pérez')
   })
 })

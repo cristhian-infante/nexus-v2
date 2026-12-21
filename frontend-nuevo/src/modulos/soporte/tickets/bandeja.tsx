@@ -36,6 +36,7 @@ import { api, ErrorApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
+import { BarraDeLote } from './acciones-en-lote'
 import { DetalleDeTicket, EVENTO_ASIGNAR, EVENTO_RESPONDER } from './detalle-ticket'
 import {
   API_TICKETS,
@@ -116,7 +117,11 @@ export function BandejaTickets() {
   const [limpiezas, setLimpiezas] = useState(0)
 
   // TI es quien ve todos los tickets (la misma regla de la API); el resto ve los suyos
-  const esTi = useSesion().puede('soporte.tickets.ver-todos')
+  const { puede } = useSesion()
+  const esTi = puede('soporte.tickets.ver-todos')
+  /** Marcar varios para asignarlos o cambiarles la prioridad: solo quien reparte */
+  const puedeEnLote = puede('soporte.tickets.repartir')
+  const [marcados, setMarcados] = useState<ReadonlySet<number>>(() => new Set())
   const parametros = parametrosBandeja(busqueda, esTi)
   const bandeja = useQuery({
     queryKey: ['tickets', 'bandeja', parametros],
@@ -131,6 +136,15 @@ export function BandejaTickets() {
   })
   const b = bandeja.data
   const filas = b?.tickets.datos ?? []
+  // Solo cuentan los marcados que siguen en la lista (al cambiar de vista o filtro, se olvidan solos)
+  const enLote = filas.filter((t) => marcados.has(t.id))
+  const marcar = (id: number) =>
+    setMarcados((previo) => {
+      const nuevo = new Set(previo)
+      if (nuevo.has(id)) nuevo.delete(id)
+      else nuevo.add(id)
+      return nuevo
+    })
 
   useEffect(() => {
     const reloj = window.setInterval(() => setAhora(Date.now()), 15_000)
@@ -189,6 +203,9 @@ export function BandejaTickets() {
         document
           .getElementById(`ticket-${filas[siguiente].id}`)
           ?.scrollIntoView({ block: 'nearest' })
+      } else if (tecla === 'x' && busqueda.t && puedeEnLote) {
+        e.preventDefault()
+        marcar(busqueda.t)
       } else if (tecla === 'a' && busqueda.t) {
         e.preventDefault()
         window.dispatchEvent(new Event(EVENTO_ASIGNAR))
@@ -283,65 +300,79 @@ export function BandejaTickets() {
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <FiltroMultiple
-              titulo="Prioridad"
-              opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
-              elegidos={elegidos(busqueda.prioridad)}
-              alCambiar={(v) => cambiar({ prioridad: unir(v) })}
+          {enLote.length > 0 && b ? (
+            <BarraDeLote
+              elegidos={enLote}
+              tecnicos={b.tecnicos}
+              todosMarcados={enLote.length === filas.length}
+              alMarcarTodos={(todos) =>
+                setMarcados(todos ? new Set(filas.map((t) => t.id)) : new Set())
+              }
+              alTerminar={(hechos) =>
+                setMarcados((previo) => new Set([...previo].filter((id) => !hechos.includes(id))))
+              }
             />
-            {esTi && (
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
               <FiltroMultiple
-                titulo="Tipo"
-                opciones={[
-                  { valor: 'soporte', etiqueta: 'Soporte técnico' },
-                  { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
-                ]}
-                elegidos={elegidos(busqueda.grupo)}
-                alCambiar={(v) => cambiar({ grupo: unir(v) })}
+                titulo="Prioridad"
+                opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
+                elegidos={elegidos(busqueda.prioridad)}
+                alCambiar={(v) => cambiar({ prioridad: unir(v) })}
               />
-            )}
-            {categorias.length > 0 && (
-              <FiltroMultiple
-                titulo="Categoría"
-                opciones={categorias.map((c) => ({ valor: String(c.id), etiqueta: c.nombre }))}
-                elegidos={elegidos(busqueda.categoria).slice(0, 1)}
-                alCambiar={(v) => cambiar({ categoria: v.at(-1) })}
-              />
-            )}
-            {esTi && b && b.tecnicos.length > 0 && (
-              <FiltroMultiple
-                titulo="Responsable"
-                opciones={b.tecnicos.map((t) => ({ valor: String(t.id), etiqueta: t.name }))}
-                elegidos={elegidos(busqueda.responsable)}
-                alCambiar={(v) => cambiar({ responsable: unir(v) })}
-              />
-            )}
-            {esTi && (opciones.data?.sedes.length ?? 0) > 0 && (
-              <FiltroMultiple
-                titulo="Sede"
-                opciones={opciones.data!.sedes.map((s) => ({
-                  valor: String(s.id),
-                  etiqueta: s.nombre,
-                }))}
-                elegidos={elegidos(busqueda.sede)}
-                alCambiar={(v) => cambiar({ sede: unir(v) })}
-              />
-            )}
-            {hayFiltros && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8"
-                onClick={() => {
-                  setLimpiezas((n) => n + 1)
-                  navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
-                }}
-              >
-                Limpiar
-              </Button>
-            )}
-          </div>
+              {esTi && (
+                <FiltroMultiple
+                  titulo="Tipo"
+                  opciones={[
+                    { valor: 'soporte', etiqueta: 'Soporte técnico' },
+                    { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
+                  ]}
+                  elegidos={elegidos(busqueda.grupo)}
+                  alCambiar={(v) => cambiar({ grupo: unir(v) })}
+                />
+              )}
+              {categorias.length > 0 && (
+                <FiltroMultiple
+                  titulo="Categoría"
+                  opciones={categorias.map((c) => ({ valor: String(c.id), etiqueta: c.nombre }))}
+                  elegidos={elegidos(busqueda.categoria).slice(0, 1)}
+                  alCambiar={(v) => cambiar({ categoria: v.at(-1) })}
+                />
+              )}
+              {esTi && b && b.tecnicos.length > 0 && (
+                <FiltroMultiple
+                  titulo="Responsable"
+                  opciones={b.tecnicos.map((t) => ({ valor: String(t.id), etiqueta: t.name }))}
+                  elegidos={elegidos(busqueda.responsable)}
+                  alCambiar={(v) => cambiar({ responsable: unir(v) })}
+                />
+              )}
+              {esTi && (opciones.data?.sedes.length ?? 0) > 0 && (
+                <FiltroMultiple
+                  titulo="Sede"
+                  opciones={opciones.data!.sedes.map((s) => ({
+                    valor: String(s.id),
+                    etiqueta: s.nombre,
+                  }))}
+                  elegidos={elegidos(busqueda.sede)}
+                  alCambiar={(v) => cambiar({ sede: unir(v) })}
+                />
+              )}
+              {hayFiltros && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8"
+                  onClick={() => {
+                    setLimpiezas((n) => n + 1)
+                    navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
+                  }}
+                >
+                  Limpiar
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -364,6 +395,8 @@ export function BandejaTickets() {
               abierto={busqueda.t}
               atenuada={bandeja.isPlaceholderData}
               alAbrir={abrir}
+              marcados={puedeEnLote ? marcados : undefined}
+              alMarcar={marcar}
             />
           )}
         </div>
@@ -386,6 +419,7 @@ export function BandejaTickets() {
           {esTi && (
             <span className="hidden gap-3 xl:inline-flex">
               <Atajo teclas={['J', 'K']} texto="moverse" />
+              {puedeEnLote && <Atajo teclas={['X']} texto="marcar" />}
               <Atajo teclas={['A']} texto="asignar" />
               <Atajo teclas={['R']} texto="responder" />
               <Atajo teclas={['/']} texto="buscar" />
@@ -602,12 +636,17 @@ function Lista({
   abierto,
   atenuada,
   alAbrir,
+  marcados,
+  alMarcar,
 }: {
   filas: ResumenTicket[]
   esTi: boolean
   abierto: number | undefined
   atenuada: boolean
   alAbrir: (id: number) => void
+  /** Sin esto no se pueden marcar (solo quien reparte) */
+  marcados?: ReadonlySet<number>
+  alMarcar: (id: number) => void
 }) {
   const grupos: { grupo: GrupoUrgencia; filas: ResumenTicket[] }[] = []
   for (const t of filas) {
@@ -643,6 +682,9 @@ function Lista({
                   esTi={esTi}
                   abierto={abierto === t.id}
                   alAbrir={() => alAbrir(t.id)}
+                  marcado={marcados?.has(t.id)}
+                  marcando={!!marcados?.size}
+                  alMarcar={marcados ? () => alMarcar(t.id) : undefined}
                 />
               ))}
             </ul>
@@ -658,15 +700,39 @@ function Fila({
   esTi,
   abierto,
   alAbrir,
+  marcado = false,
+  marcando = false,
+  alMarcar,
 }: {
   t: ResumenTicket
   esTi: boolean
   abierto: boolean
   alAbrir: () => void
+  marcado?: boolean
+  /** Hay alguno marcado: las casillas se ven todas */
+  marcando?: boolean
+  alMarcar?: () => void
 }) {
   const activo = ['nuevo', 'en_progreso', 'esperando_usuario'].includes(t.estado)
   return (
-    <li id={`ticket-${t.id}`} className="border-t first:border-t-0">
+    <li
+      id={`ticket-${t.id}`}
+      className={cn('group/fila relative border-t first:border-t-0', marcado && 'bg-primary/5')}
+    >
+      {alMarcar && (
+        <input
+          type="checkbox"
+          className={cn(
+            'absolute top-1/2 left-2 z-10 size-4 -translate-y-1/2 accent-primary transition-opacity',
+            marcado || marcando
+              ? 'opacity-100'
+              : 'opacity-0 group-hover/fila:opacity-100 focus-visible:opacity-100',
+          )}
+          aria-label={`Marcar ${t.codigo}`}
+          checked={marcado}
+          onChange={alMarcar}
+        />
+      )}
       <button
         type="button"
         aria-current={abierto ? 'true' : undefined}
@@ -674,6 +740,7 @@ function Fila({
         className={cn(
           'grid w-full grid-cols-[4px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-left transition-colors @lg:grid-cols-[4px_minmax(0,1fr)_auto]',
           abierto ? 'bg-accent' : 'hover:bg-muted/60',
+          alMarcar && 'pl-8',
         )}
       >
         <span

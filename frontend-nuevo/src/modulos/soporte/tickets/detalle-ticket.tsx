@@ -50,6 +50,7 @@ import { parteJson } from '@/compartido/formulario'
 import { useVistaRapida } from '@/compartido/vista-rapida'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import {
   API_TICKETS,
@@ -61,6 +62,7 @@ import {
   type DetalleTicket,
   type TecnicoConCarga,
 } from './modelo'
+import { ElegirRespuesta } from './respuestas-rapidas'
 import { Avatar, BarraDePlazo, EstadoDeTicket, IconoCategoria, PuntoDePrioridad } from './piezas'
 
 /** Atajos de la bandeja que el ticket abierto atiende (A: asignar, R: responder) */
@@ -673,6 +675,7 @@ function Atender({
   const cuadro = useRef<HTMLTextAreaElement>(null)
   const elegir = useRef<HTMLInputElement>(null)
   const limites = d.limitesAdjuntos
+  const { usuario } = useSesion()
   const puedeResolver = !!d.puede.gestionar && ESTADOS_ABIERTOS.includes(t.estado)
 
   useEffect(() => {
@@ -923,6 +926,19 @@ function Atender({
             >
               <Paperclip aria-hidden />
             </Button>
+            {d.puede.notaInterna && (
+              <ElegirRespuesta
+                datos={{ nombre: t.creador, codigo: t.codigo, tecnico: usuario.nombre }}
+                textoActual={texto}
+                alElegir={(respuesta) => {
+                  setTexto((previo) =>
+                    previo.trim() ? `${previo.trimEnd()}\n\n${respuesta}` : respuesta,
+                  )
+                  setErrores({})
+                  cuadro.current?.focus()
+                }}
+              />
+            )}
           </>
         )}
         <span className="flex-1" />

@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { grupoDeUrgencia, parametrosBandeja, plazoUsado, validarBusquedaTickets } from './modelo'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  completar,
+  grupoDeUrgencia,
+  hacerEnLote,
+  parametrosBandeja,
+  plazoUsado,
+  validarBusquedaTickets,
+} from './modelo'
 
 describe('bandeja de tickets', () => {
   it('cada vista pide lo suyo a la API, siempre por urgencia; quien no es TI pide solo los suyos', () => {
@@ -64,5 +71,30 @@ describe('bandeja de tickets', () => {
     const sla = { estado: 'a_tiempo' as const, venceEn: '2026-12-21T16:00:00' }
     expect(plazoUsado('2026-12-21T08:00:00', sla, ahora)).toBe(50)
     expect(plazoUsado('2026-12-21T08:00:00', { ...sla, venceEn: null }, ahora)).toBeNull()
+  })
+})
+
+describe('respuestas rápidas', () => {
+  it('completa el primer nombre de quien reportó, el código y el técnico', () => {
+    const datos = { nombre: 'ANA maría Ruiz', codigo: 'TIC-0012', tecnico: 'Juan Pérez' }
+    expect(completar('Hola {nombre}, sobre {codigo}: {tecnico}', datos)).toBe(
+      'Hola Ana, sobre TIC-0012: Juan Pérez',
+    )
+    expect(completar('Hola {nombre}, listo', { ...datos, nombre: null })).toBe('Hola, listo')
+  })
+})
+
+describe('acciones en lote', () => {
+  it('hace la acción en cada ticket y devuelve solo los que salieron', async () => {
+    const tickets = [
+      { id: 1, codigo: 'TIC-1' },
+      { id: 2, codigo: 'TIC-2' },
+    ] as Parameters<typeof hacerEnLote>[0]
+    const accion = vi.fn((t: { id: number }) =>
+      t.id === 2 ? Promise.reject(new Error('Ya está cerrado')) : Promise.resolve(),
+    )
+    const salieron = await hacerEnLote(tickets, accion, (n) => `${n} listos`)
+    expect(accion).toHaveBeenCalledTimes(2)
+    expect(salieron.map((t) => t.id)).toEqual([1])
   })
 })
