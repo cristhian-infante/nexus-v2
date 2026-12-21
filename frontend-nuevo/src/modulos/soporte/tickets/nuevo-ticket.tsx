@@ -605,7 +605,11 @@ function Formulario({
             Atrás
           </Button>
           <span className="hidden text-xs text-muted-foreground sm:inline">
-            {paso === 1 ? 'Elige una opción' : 'Ctrl+Enter para seguir'}
+            {paso === 1
+              ? 'Elige una opción'
+              : paso === 2
+                ? 'Ctrl+Enter para seguir'
+                : 'Ctrl+Enter para enviar'}
           </span>
           <Button className={cn(paso === 1 && 'invisible')} disabled={enviando} onClick={siguiente}>
             {paso === 3 ? (enviando ? 'Enviando…' : 'Enviar ticket') : 'Siguiente'}
