@@ -87,7 +87,7 @@ export function BandejaMantenimientos() {
         { id: 'ACTIVAS', titulo: 'Activas', cuenta: c ? c.PROGRAMADA + c.EN_CURSO : undefined },
         { id: 'COMPLETADA', titulo: 'Completadas', cuenta: c?.COMPLETADA },
         { id: 'CANCELADA', titulo: 'Canceladas', cuenta: c?.CANCELADA },
-        ...(mios.data?.length
+        ...(mios.data?.length || enMios
           ? [{ id: 'MIOS' as const, titulo: 'Míos', cuenta: porFirmar, aviso: true }]
           : []),
       ]
