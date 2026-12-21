@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { FileCheck2, FileSignature, House, Laptop, Ticket } from 'lucide-react'
+import { FileCheck2, FileSignature, House, Laptop, PackageX, Ticket, Wrench } from 'lucide-react'
 
 /**
  * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
@@ -33,6 +33,20 @@ export const MENU: GrupoMenu[] = [
       },
       // Sin permiso: cada quien ve y firma sus actas; TI, todas
       { titulo: 'Actas', ruta: '/inventario/actas', icono: FileSignature },
+      // Sin permiso en la ruta: cada usuario firma el informe de su equipo (llega desde Inicio)
+      {
+        titulo: 'Mantenimientos',
+        ruta: '/inventario/mantenimientos',
+        icono: Wrench,
+        permiso: 'inventario.mantenimientos.ver',
+      },
+      // TI ve todos; el gerente que firma llega desde Inicio
+      {
+        titulo: 'Informes de baja',
+        ruta: '/inventario/bajas',
+        icono: PackageX,
+        permiso: 'inventario.equipos.ver-detalle',
+      },
     ],
   },
   {

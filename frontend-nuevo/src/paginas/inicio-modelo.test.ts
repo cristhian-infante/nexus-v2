@@ -13,17 +13,32 @@ const resumen = (cambios: Partial<ResumenInicio> = {}): ResumenInicio => ({
     solicitudesEnCurso: 0,
     solicitudesPorAprobar: 0,
     actasPorFirmar: 0,
+    mantenimientosPorFirmar: 0,
+    informesBajaPorFirmar: 0,
     tickets: [],
     solicitudes: [],
     porAprobar: [],
   },
   soporte: null,
   solicitudesTi: null,
+  mantenimientos: null,
   actasPapelPorRevisar: null,
   ...cambios,
 })
 
 describe('lo que cada uno tiene por hacer en Inicio', () => {
+  it('pide firmar los informes de mantenimiento y de baja, y a TI le avisa los mantenimientos atrasados', () => {
+    const r = resumen({
+      mios: { ...resumen().mios, mantenimientosPorFirmar: 1, informesBajaPorFirmar: 2 },
+      mantenimientos: { atrasados: 3, estaSemana: 0, porFirmar: 4 },
+    })
+    expect(tareasDe(r).map((t) => [t.clave, t.cantidad, t.destino.to])).toEqual([
+      ['mantenimientosAtrasados', 3, '/inventario/mantenimientos'],
+      ['mantenimientosPorFirmar', 1, '/inventario/mantenimientos'],
+      ['bajasPorFirmar', 2, '/inventario/bajas'],
+    ])
+  })
+
   it('a TI le pone primero los vencidos, luego lo que pide atención, y oculta lo que está en cero', () => {
     const r = resumen({
       soporte: {

@@ -33,6 +33,10 @@ import { BandejaSolicitudes } from '@/modulos/soporte/solicitudes/bandeja'
 import { validarBusquedaSolicitudes } from '@/modulos/soporte/solicitudes/modelo'
 import { BandejaActas } from '@/modulos/inventario/actas/bandeja'
 import { validarBusquedaActas } from '@/modulos/inventario/actas/modelo'
+import { BandejaBajas } from '@/modulos/inventario/bajas/bandeja'
+import { validarBusquedaBajas } from '@/modulos/inventario/bajas/modelo'
+import { BandejaMantenimientos } from '@/modulos/inventario/mantenimientos/bandeja'
+import { validarBusquedaMantenimientos } from '@/modulos/inventario/mantenimientos/modelo'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 
@@ -183,6 +187,67 @@ const actaDeCorreo = createRoute({
   },
 })
 
+/** Mantenimientos: TI programa y atiende; cada usuario firma el informe de su equipo ("Míos") */
+const mantenimientos = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/mantenimientos',
+  validateSearch: validarBusquedaMantenimientos,
+  component: BandejaMantenimientos,
+})
+
+/** Los enlaces de los avisos ya enviados (/mios, /{id}, /informes/{id}): abren la bandeja */
+const mantenimientosMios = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/mantenimientos/mios',
+  beforeLoad: () => {
+    throw redirect({ to: '/inventario/mantenimientos', search: { vista: 'MIOS' }, replace: true })
+  },
+})
+const programacionDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/mantenimientos/$id',
+  beforeLoad: ({ params }) => {
+    const id = Number(params.id)
+    throw redirect({
+      to: '/inventario/mantenimientos',
+      search: Number.isInteger(id) && id > 0 ? { p: id } : {},
+      replace: true,
+    })
+  },
+})
+const informeDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/mantenimientos/informes/$id',
+  beforeLoad: ({ params }) => {
+    const id = Number(params.id)
+    throw redirect({
+      to: '/inventario/mantenimientos',
+      search: Number.isInteger(id) && id > 0 ? { i: id } : {},
+      replace: true,
+    })
+  },
+})
+
+/** Informes de baja: TI ve todos; el gerente, los que debe firmar */
+const bajas = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/bajas',
+  validateSearch: validarBusquedaBajas,
+  component: BandejaBajas,
+})
+const bajaDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/bajas/$id',
+  beforeLoad: ({ params }) => {
+    const id = Number(params.id)
+    throw redirect({
+      to: '/inventario/bajas',
+      search: Number.isInteger(id) && id > 0 ? { b: id } : {},
+      replace: true,
+    })
+  },
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
@@ -190,6 +255,8 @@ const CONSTRUIDAS = new Set([
   '/soporte/tickets',
   '/soporte/solicitudes',
   '/inventario/actas',
+  '/inventario/mantenimientos',
+  '/inventario/bajas',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -218,6 +285,12 @@ export const router = createRouter({
       solicitudes,
       actas,
       actaDeCorreo,
+      mantenimientos,
+      mantenimientosMios,
+      programacionDeAviso,
+      informeDeAviso,
+      bajas,
+      bajaDeAviso,
       areas,
       ...enConstruccion,
     ]),

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -68,6 +69,19 @@ public class MantenimientoController {
     public Pagina<FilaProgramacion> listar(@RequestParam(required = false) String busqueda, @RequestParam(required = false) String estado,
                                            @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
         return consultas.listar(busqueda, estado, pagina, orden);
+    }
+
+    @GetMapping("/conteos")
+    @PreAuthorize("hasAuthority('inventario.mantenimientos.ver')")
+    public Map<String, Long> conteos() {
+        return consultas.conteos();
+    }
+
+    /** Los equipos que se pueden programar (para elegirlos o agregar todos los de una sede) */
+    @GetMapping("/candidatos")
+    @PreAuthorize("hasAuthority('inventario.mantenimientos.programar')")
+    public List<MantenimientoConsultas.Candidato> candidatos() {
+        return consultas.candidatos();
     }
 
     /** Tipos, tareas y técnicos: también los necesita el cliente para leer su informe */

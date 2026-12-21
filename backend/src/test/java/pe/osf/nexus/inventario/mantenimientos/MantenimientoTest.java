@@ -70,6 +70,24 @@ class MantenimientoTest extends PruebaIntegracion {
     }
 
     @Test
+    void losCandidatosSonLosEquiposNoInactivosConQuienLosTieneYLasPestanasCuentanPorEstado() throws Exception {
+        bd.update("INSERT INTO equipos (etiqueta, estado) VALUES ('OSFLAP0099', 'INACTIVO')");
+
+        mvc.perform(get(API + "/candidatos").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.etiqueta == 'OSFLAP0001')].persona").value("Ana Ruiz"))
+                .andExpect(jsonPath("$[?(@.etiqueta == 'OSFLAP0099')]").isEmpty());
+        mvc.perform(get(API + "/candidatos").header("Authorization", ana)).andExpect(status().isForbidden());
+
+        crear(programacion(HOY, HOY.plusDays(5), tiId, "{\"equipoId\":%d,\"fecha\":\"%s\"}".formatted(laptop, HOY))).andExpect(status().isCreated());
+        mvc.perform(get(API + "/conteos").header("Authorization", ti)).andExpect(jsonPath("$.PROGRAMADA").value(1))
+                .andExpect(jsonPath("$.COMPLETADA").value(0));
+        mvc.perform(get(API).param("estado", "ACTIVAS").header("Authorization", ti)).andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get(API).param("estado", "COMPLETADA").header("Authorization", ti)).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     void elFlujoCompletoAvisaElTecnicoInformaYElUsuarioRechazaYLuegoFirma() throws Exception {
         crear(programacion(HOY, HOY.plusDays(5), tiId, "{\"equipoId\":%d,\"fecha\":\"%s\"},{\"equipoId\":%d,\"fecha\":\"%s\"}"
                 .formatted(laptop, HOY.plusDays(1), impresora, HOY)))

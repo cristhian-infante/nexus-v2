@@ -15,6 +15,8 @@ export interface ResumenInicio {
     solicitudesEnCurso: number
     solicitudesPorAprobar: number
     actasPorFirmar: number
+    mantenimientosPorFirmar: number
+    informesBajaPorFirmar: number
     tickets: TicketResumido[]
     solicitudes: SolicitudResumida[]
     porAprobar: SolicitudResumida[]
@@ -30,6 +32,8 @@ export interface ResumenInicio {
     cola: TicketResumido[]
   } | null
   solicitudesTi: { porAtender: number; enAtencion: number } | null
+  /** Los del técnico (o todos, con permiso de ver): sin llenar o rechazados */
+  mantenimientos: { atrasados: number; estaSemana: number; porFirmar: number } | null
   actasPapelPorRevisar: number | null
 }
 
@@ -67,7 +71,12 @@ export interface SolicitudResumida {
 
 /** A dónde lleva una tarjeta: la lista ya filtrada, en la misma pestaña */
 export interface Destino {
-  to: '/soporte/tickets' | '/soporte/solicitudes' | '/inventario/actas'
+  to:
+    | '/soporte/tickets'
+    | '/soporte/solicitudes'
+    | '/inventario/actas'
+    | '/inventario/mantenimientos'
+    | '/inventario/bajas'
   search: Record<string, string>
 }
 
@@ -121,6 +130,31 @@ export function tareasDe(r: ResumenInicio): Tarea[] {
     to: '/inventario/actas',
     search: { vista: 'MIAS' },
   })
+  poner(
+    'mantenimientosPorFirmar',
+    r.mios.mantenimientosPorFirmar,
+    'Mantenimientos por firmar',
+    'atencion',
+    { to: '/inventario/mantenimientos', search: { vista: 'MIOS' } },
+  )
+  poner('bajasPorFirmar', r.mios.informesBajaPorFirmar, 'Informes de baja por firmar', 'atencion', {
+    to: '/inventario/bajas',
+    search: { vista: 'POR_FIRMAR' },
+  })
+  poner(
+    'mantenimientosAtrasados',
+    r.mantenimientos?.atrasados,
+    'Mantenimientos atrasados',
+    'urgente',
+    { to: '/inventario/mantenimientos', search: {} },
+  )
+  poner(
+    'mantenimientosSemana',
+    r.mantenimientos?.estaSemana,
+    'Mantenimientos esta semana',
+    'normal',
+    { to: '/inventario/mantenimientos', search: {} },
+  )
   poner('papel', r.actasPapelPorRevisar, 'Actas en papel por revisar', 'normal', {
     to: '/inventario/actas',
     search: { vista: 'EN_REVISION' },

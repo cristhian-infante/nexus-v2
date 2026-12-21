@@ -112,7 +112,9 @@ public class MantenimientoConsultas {
                      OR EXISTS (SELECT 1 FROM mantenimientos m JOIN equipos e ON e.id = m.equipo_id
                                  WHERE m.programacion_id = p.id AND m.deleted_at IS NULL AND e.etiqueta ILIKE :busqueda))""");
         }
-        if (estado != null && !estado.isBlank()) {
+        if ("ACTIVAS".equals(estado)) {
+            condiciones.add("(" + ESTADO + ") IN ('PROGRAMADA', 'EN_CURSO')");
+        } else if (estado != null && !estado.isBlank()) {
             p.addValue("estado", estado.trim());
             condiciones.add("(" + ESTADO + ") = :estado");
         }
@@ -131,6 +133,43 @@ public class MantenimientoConsultas {
                         r.getString("estado"), r.getInt("equipos"), r.getInt("terminados"), r.getInt("por_firmar")));
 
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultima);
+    }
+
+    /** Cuántas programaciones hay en cada estado (las pestañas de la lista) */
+    public Map<String, Long> conteos() {
+        var conteos = new java.util.LinkedHashMap<String, Long>();
+        List.of("PROGRAMADA", "EN_CURSO", "COMPLETADA", "CANCELADA").forEach(e -> conteos.put(e, 0L));
+        bd.query("SELECT " + ESTADO + " AS estado, COUNT(*) FROM programaciones_mantenimiento p " + AVANCE
+                + " WHERE p.deleted_at IS NULL GROUP BY 1", new MapSqlParameterSource(), r -> {
+            conteos.put(r.getString(1), r.getLong(2));
+        });
+
+        return conteos;
+    }
+
+    /**
+     * Un equipo que se puede programar: los vigentes que no están inactivos, con su sede y quién lo tiene, para elegirlos
+     * de a uno o todos los de una sede.
+     */
+    public record Candidato(long id, String etiqueta, String descripcion, Long sedeId, String sede, String persona) {
+    }
+
+    public List<Candidato> candidatos() {
+        return bd.query("""
+                SELECT e.id, e.etiqueta, CONCAT_WS(' · ', NULLIF(TRIM(CONCAT(f.nombre, ' ', mo.nombre)), ''), t.nombre) AS descripcion,
+                       e.sede_id, s.nombre AS sede,
+                       (SELECT TRIM(CONCAT(pe.nombres, ' ', pe.apellidos)) FROM asignaciones a JOIN personas pe ON pe.id = a.persona_id
+                         WHERE a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                         ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT 1) AS persona
+                  FROM equipos e
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN modelos mo ON mo.id = e.modelo_id
+                  LEFT JOIN fabricantes f ON f.id = COALESCE(mo.fabricante_id, e.fabricante_id)
+                  LEFT JOIN sedes s ON s.id = e.sede_id
+                 WHERE e.deleted_at IS NULL AND e.estado <> 'INACTIVO'
+                 ORDER BY e.etiqueta
+                """, new MapSqlParameterSource(), (r, n) -> new Candidato(r.getLong(1), r.getString(2), r.getString(3),
+                r.getObject(4, Long.class), r.getString(5), r.getString(6)));
     }
 
     public Opciones opciones() {
