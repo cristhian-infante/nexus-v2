@@ -528,7 +528,7 @@ function Usuario({
           <p className="text-xs text-muted-foreground">
             {d.microsoft ? 'Cuenta de Microsoft' : 'Cuenta de Nexus'} ·{' '}
             {d.activo ? 'activo' : 'inactivo'} · último ingreso:{' '}
-            {d.ultimoIngreso ? fechaHora(d.ultimoIngreso) : 'nunca'}
+            {d.ultimoIngreso ? fechaHora(d.ultimoIngreso) : 'sin registro'}
           </p>
           <div className="flex flex-wrap gap-1">
             {d.roles.length ? (
