@@ -89,12 +89,28 @@ export function useTituloDePantalla(
 export function useCamino(): Entrada[] {
   const location = useLocation()
   const todas = useSyncExternalStore(suscribir, () => entradas)
-  const indice = indiceActual(location.state)
+  return armarCamino(todas, indiceActual(location.state), location.href)
+}
+
+/** De la entrada actual hacia atrás, hasta la primera pantalla del menú (o seis pasos) */
+export function armarCamino(
+  todas: Record<number, Omit<Entrada, 'indice'>>,
+  indice: number,
+  hrefActual: string,
+): Entrada[] {
   const camino: Entrada[] = []
   for (let i = indice; i >= 0 && camino.length < 6; i--) {
     const entrada = todas[i]
-    if (!entrada || (i === indice && entrada.href !== location.href)) {
+    if (!entrada || (i === indice && entrada.href !== hrefActual)) {
       break
+    }
+    // La misma pantalla con otros filtros (otra pestaña, otra búsqueda) es un solo paso: vale la más reciente
+    if (camino[0] && rutaDe(camino[0].href) === rutaDe(entrada.href)) {
+      if (entrada.raiz) {
+        camino[0] = { ...camino[0], raiz: true }
+        break
+      }
+      continue
     }
     camino.unshift({ ...entrada, indice: i })
     if (entrada.raiz) {
@@ -103,6 +119,8 @@ export function useCamino(): Entrada[] {
   }
   return camino
 }
+
+const rutaDe = (href: string) => href.split(/[?#]/)[0]
 
 /** Volver tantos pasos como haga falta hasta una entrada del camino (sin perder lo que tenía esa pantalla) */
 export function useIrAEntrada() {

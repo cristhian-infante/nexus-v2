@@ -839,6 +839,12 @@ function ActualizarDesdeAd({
           </p>
         ) : (
           <div className="flex flex-col gap-4 text-sm">
+            {total === 0 && (
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <CircleCheck className="size-4 text-emerald-600" aria-hidden />
+                No hay áreas nuevas ni aprobadores que cambiar.
+              </p>
+            )}
             {v.areasNuevas.length > 0 && (
               <section>
                 <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -867,12 +873,21 @@ function ActualizarDesdeAd({
             {v.gerentesSinUsuario.length > 0 && (
               <section>
                 <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Gerentes sin usuario en Nexus ({v.gerentesSinUsuario.length})
+                  Gerentes sin usuario en Nexus
                 </h3>
-                <p className="text-xs text-pretty text-muted-foreground">
-                  No se ponen hasta que tengan usuario:{' '}
-                  {v.gerentesSinUsuario.map((g) => `${g.gerente} (${g.area})`).join(', ')}.
+                <p className="mb-1 text-xs text-pretty text-muted-foreground">
+                  No se ponen como aprobadores hasta que tengan usuario.
                 </p>
+                <ul className="flex flex-col divide-y">
+                  {porGerente(v.gerentesSinUsuario).map(([gerente, areas]) => (
+                    <li key={gerente} className="py-1.5">
+                      <span className="block font-medium">{gerente}</span>
+                      <span className="block text-xs text-pretty text-muted-foreground">
+                        {areas.length} {areas.length === 1 ? 'área' : 'áreas'}: {areas.join(' · ')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             <p className="text-xs text-muted-foreground">
@@ -893,6 +908,13 @@ function ActualizarDesdeAd({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Un gerente puede faltar en varias áreas: se muestra una vez, con sus áreas */
+function porGerente(lista: { area: string; gerente: string }[]): [string, string[]][] {
+  const grupos = new Map<string, string[]>()
+  for (const g of lista) grupos.set(g.gerente, [...(grupos.get(g.gerente) ?? []), g.area])
+  return [...grupos]
 }
 
 function Vacio({ buscando, vista }: { buscando: boolean; vista: VistaAreas }) {
