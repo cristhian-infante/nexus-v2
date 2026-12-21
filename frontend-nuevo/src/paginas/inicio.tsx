@@ -54,7 +54,7 @@ export function Inicio() {
   return (
     <div className="w-full max-w-[120rem]">
       <header className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">
             {saludo(horaDeEntrada)}, {usuario.nombre.split(' ')[0]}
           </h1>
@@ -252,12 +252,15 @@ function FilaTicket({
   t,
   ahora,
   search,
+  conPlazo = true,
 }: {
   t: TicketResumido
   ahora: number
   search: { vista?: string; t: number }
+  /** El plazo es de TI: a quien pidió el ticket le basta su estado */
+  conPlazo?: boolean
 }) {
-  const vencido = t.venceResolucionAt && new Date(t.venceResolucionAt).getTime() < ahora
+  const vencido = conPlazo && t.venceResolucionAt && new Date(t.venceResolucionAt).getTime() < ahora
   return (
     <li>
       <Link
@@ -275,7 +278,7 @@ function FilaTicket({
           <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
             Vencido
           </span>
-        ) : t.venceResolucionAt ? (
+        ) : conPlazo && t.venceResolucionAt ? (
           <span className="shrink-0 text-xs text-muted-foreground">
             Vence {fechaHora(t.venceResolucionAt)}
           </span>
@@ -293,7 +296,7 @@ function LoQuePediste({ r, ahora }: { r: ResumenInicio; ahora: number }) {
     <Tarjeta titulo="Lo que pediste">
       <ul className="divide-y">
         {tickets.map((t) => (
-          <FilaTicket key={`t${t.id}`} t={t} ahora={ahora} search={{ t: t.id }} />
+          <FilaTicket key={`t${t.id}`} t={t} ahora={ahora} search={{ t: t.id }} conPlazo={false} />
         ))}
         {solicitudes.map((s) => (
           <li key={`s${s.id}`}>
