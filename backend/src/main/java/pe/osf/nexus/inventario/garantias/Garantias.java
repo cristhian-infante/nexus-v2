@@ -88,9 +88,14 @@ public class Garantias {
      * @param resultado        solo si solucionado: REPARADO, REEMPLAZADO o RECHAZADO (cierra el caso)
      * @param pendienteTipo    si no: PIEZA, VISITA u OTRO, con {@code pendiente} (qué falta) y una fecha estimada opcional
      * @param numeroSerieNuevo solo si lo reemplazó
+     * @param solucion         solo si solucionado: qué resolvió la falla reportada (puede ser de una visita anterior);
+     *                         queda como resultado del caso. Sin ella, el resultado es lo hecho en esta visita.
      */
     public record DatosIntervencion(LocalDate fecha, String detalle, Boolean solucionado, String resultado, String numeroSerieNuevo,
-                                    String pendienteTipo, String pendiente, LocalDate fechaEstimada) {
+                                    String pendienteTipo, String pendiente, LocalDate fechaEstimada, String solucion) {
+    }
+
+    public record DatosSolucion(String solucion) {
     }
 
     /**
@@ -426,6 +431,7 @@ public class Garantias {
         String detalle = obligatorio(datos.detalle(), "detalle", "Escribe qué hizo el proveedor.", 2000, errores);
         String tipo = null;
         String pendiente = null;
+        String solucion = Boolean.TRUE.equals(datos.solucionado()) ? opcional(datos.solucion(), "solucion", 2000, errores) : null;
         if (datos.solucionado() == null) {
             errores.put("solucionado", "Indica si quedó solucionado o falta algo.");
         } else if (datos.solucionado()) {
@@ -447,7 +453,9 @@ public class Garantias {
         byte[] formato = pdf(archivo);
 
         boolean solucionado = datos.solucionado();
-        Cierre cierre = solucionado ? cerrar(id, new DatosCierre(datos.resultado(), fecha, detalle, datos.numeroSerieNuevo())) : null;
+        Cierre cierre = solucionado
+                ? cerrar(id, new DatosCierre(datos.resultado(), fecha, solucion != null ? solucion : detalle, datos.numeroSerieNuevo()))
+                : null;
         long intervencionId = bd.queryForObject("""
                 INSERT INTO garantia_intervenciones (garantia_id, fecha, detalle, solucionado, pendiente_tipo, pendiente, fecha_estimada, creado_por, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now())) RETURNING id
@@ -461,6 +469,24 @@ public class Garantias {
 
         return cierre == null ? new Cierre(caso(id), null, null, null) : new Cierre(caso(id), cierre.equipoNuevo(), cierre.personaId(),
                 cierre.personaBusqueda());
+    }
+
+    /** Corrige la solución de un caso ya cerrado (lo que resolvió la falla), sin reabrirlo */
+    public Caso corregirSolucion(long id, DatosSolucion datos) {
+        String etapa = Filas.primeraONula(bd.queryForList("SELECT etapa FROM garantias WHERE id = ? FOR UPDATE", String.class, id));
+        if (etapa == null) {
+            throw new NoEncontrado("El caso de garantía no existe.");
+        }
+        if (!"CERRADO".equals(etapa)) {
+            throw new ErrorDeValidacion("general", "La solución se escribe al cerrar el caso.");
+        }
+        var errores = new LinkedHashMap<String, String>();
+        String solucion = obligatorio(datos == null ? null : datos.solucion(), "solucion", "Escribe qué resolvió la falla reportada.", 2000,
+                errores);
+        lanzarSiHay(errores);
+        bd.update("UPDATE garantias SET detalle_resultado = ?, updated_at = date_trunc('second', now()) WHERE id = ?", solucion, id);
+
+        return caso(id);
     }
 
     // ── Utilidades ──────────────────────────────────────────────────────────────

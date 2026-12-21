@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -109,5 +110,12 @@ public class GarantiaController {
     @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
     public Cierre cerrar(@PathVariable long id, @RequestBody DatosCierre datos) {
         return garantias.cerrar(id, datos);
+    }
+
+    /** Corregir la solución de un caso cerrado: lo que resolvió la falla, no lo de la última visita */
+    @PutMapping("/garantias/{id}/solucion")
+    @PreAuthorize("hasAuthority('inventario.equipos.cambiar-estado')")
+    public Caso corregirSolucion(@PathVariable long id, @RequestBody(required = false) Garantias.DatosSolucion datos) {
+        return garantias.corregirSolucion(id, datos);
     }
 }

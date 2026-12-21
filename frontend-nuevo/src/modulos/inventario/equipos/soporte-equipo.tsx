@@ -2,7 +2,8 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  Check,
+  ChevronDown,
+  CircleCheck,
   FileText,
   Pencil,
   Plus,
@@ -39,9 +40,11 @@ import { cn } from '@/lib/utils'
 import {
   API_EQUIPOS,
   MAXIMO_FOTOS_ATENCION,
+  PENDIENTES_GARANTIA,
   RESULTADO_GARANTIA,
   type AtencionEquipo,
   type CasoGarantia,
+  type VisitaGarantia,
 } from './modelo'
 import { consultaGarantias } from './consultas'
 import { Tarjeta } from './tarjeta'
@@ -290,7 +293,16 @@ export function SoporteEquipo({
         <ul className="mt-2 divide-y">
           {visibles.map((e) =>
             e.tipo === 'garantia' ? (
-              <Garantia key={e.clave} caso={e.caso} />
+              <Garantia
+                key={e.clave}
+                caso={e.caso}
+                puedeCorregir={puede('inventario.equipos.cambiar-estado')}
+                alCambiar={() =>
+                  void queryClient.invalidateQueries({
+                    queryKey: consultaGarantias(etiqueta).queryKey,
+                  })
+                }
+              />
             ) : (
               <Atencion
                 key={e.clave}
@@ -529,22 +541,64 @@ function Atencion({
   )
 }
 
-/** Un caso de garantía: el proveedor, cómo va (reportado → con el proveedor o en sitio → cerrado) y su formato */
-function Garantia({ caso: c }: { caso: CasoGarantia }) {
+/** Un paso del recorrido del caso: una visita, o cuando se lo llevó y cuando volvió */
+type PasoDelCaso = {
+  clave: string
+  titulo: string
+  detalle?: string | null
+  visita?: VisitaGarantia
+  tono: 'neutro' | 'falta' | 'listo'
+}
+
+/**
+ * Un caso de garantía: la falla y, arriba, la solución (lo que la resolvió); debajo, plegado, lo que se hizo en cada
+ * visita con lo que faltó, o el recorrido si se lo llevó el proveedor.
+ */
+function Garantia({
+  caso: c,
+  puedeCorregir,
+  alCambiar,
+}: {
+  caso: CasoGarantia
+  puedeCorregir: boolean
+  alCambiar: () => void
+}) {
+  const [abierto, setAbierto] = useState(false)
   const cerrado = c.etapa === 'CERRADO'
-  // Se lo llevó el proveedor, o lo atendió en sitio (nunca salió): cada camino con sus pasos
+  // Se lo llevó el proveedor, o lo atendió en sitio (nunca salió)
   const enviado = c.etapa === 'ENVIADO' || !!c.fechaEnvio
-  const visitas = c.intervenciones?.length ?? 0
-  const enSitio = !enviado && (cerrado || visitas > 0)
-  const pasos = [
-    { titulo: 'Reportado', hecho: true },
-    enSitio
-      ? {
-          titulo: visitas > 1 ? `Atendido en sitio (${visitas} visitas)` : 'Atendido en sitio',
-          hecho: true,
-        }
-      : { titulo: 'Con el proveedor', hecho: enviado },
-    { titulo: enviado ? 'Volvió' : 'Cerrado', hecho: cerrado },
+  const visitas = c.intervenciones ?? []
+  const camino = enviado
+    ? `Se lo llevó · ${c.diasFuera} ${c.diasFuera === 1 ? 'día' : 'días'} fuera`
+    : visitas.length
+      ? `En sitio · ${visitas.length} ${visitas.length === 1 ? 'visita' : 'visitas'}`
+      : null
+  const pasos: PasoDelCaso[] = [
+    ...(enviado && c.fechaEnvio
+      ? [
+          {
+            clave: 'envio',
+            titulo: `Se lo llevó el proveedor · ${fecha(c.fechaEnvio)}`,
+            tono: 'falta' as const,
+          },
+        ]
+      : []),
+    ...visitas.map((v, i): PasoDelCaso => ({
+      clave: `v${v.id}`,
+      titulo: `${enviado ? 'Avance' : 'Visita'} ${i + 1} · ${fecha(v.fecha)}`,
+      detalle: v.detalle,
+      visita: v,
+      tono: v.solucionado ? 'listo' : 'falta',
+    })),
+    ...(enviado && cerrado && !visitas.some((v) => v.solucionado)
+      ? [
+          {
+            clave: 'volvio',
+            titulo: `Volvió · ${c.fechaDevolucion ? fecha(c.fechaDevolucion) : ''}`,
+            tono: 'listo' as const,
+          },
+        ]
+      : []),
   ]
   const estado = cerrado
     ? ((c.resultado && RESULTADO_GARANTIA[c.resultado]) ?? 'Cerrado')
@@ -576,63 +630,238 @@ function Garantia({ caso: c }: { caso: CasoGarantia }) {
           >
             {estado}
           </span>
+          {camino && (
+            <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">
+              {camino}
+            </span>
+          )}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-          {fecha(c.fechaReporte)}
-          {c.fechaDevolucion ? ` → ${fecha(c.fechaDevolucion)}` : ''}
+          Reportado {fecha(c.fechaReporte)}
+          {c.fechaDevolucion ? ` · cerrado ${fecha(c.fechaDevolucion)}` : ''}
           {c.numeroCaso ? ` · caso ${c.numeroCaso}` : ''}
-          {!cerrado && c.diasFuera > 0
+          {!cerrado && !enviado && c.diasFuera > 0
             ? ` · ${c.diasFuera} ${c.diasFuera === 1 ? 'día' : 'días'}`
             : ''}
           {c.demorado ? ' (demorado)' : ''}
         </p>
-        <p className="mt-1 text-sm text-pretty">{c.falla}</p>
+        <p className="mt-1 text-sm text-pretty">
+          <span className="text-muted-foreground">Falla: </span>
+          {c.falla}
+        </p>
 
-        <ol
-          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5"
-          aria-label="Avance del caso"
-        >
-          {pasos.map((p, i) => (
-            <li key={p.titulo} className="flex items-center gap-2 text-xs">
-              <span
-                className={cn(
-                  'grid size-5 place-items-center rounded-full',
-                  p.hecho
-                    ? 'bg-violet-600 text-white'
-                    : 'border bg-background text-muted-foreground',
-                )}
-                aria-hidden
-              >
-                {p.hecho ? <Check className="size-3" /> : i + 1}
-              </span>
-              <span className={cn(!p.hecho && 'text-muted-foreground')}>
-                {p.titulo}
-                <span className="sr-only">{p.hecho ? ': hecho' : ': pendiente'}</span>
-              </span>
-              {i < pasos.length - 1 && <span className="h-px w-5 bg-border" aria-hidden />}
-            </li>
-          ))}
-        </ol>
-
-        {(c.detalleResultado || c.equipoReemplazo) && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {c.detalleResultado}
-            {c.equipoReemplazo ? ` · Equipo nuevo: ${c.equipoReemplazo}` : ''}
-          </p>
+        {cerrado && (
+          <SolucionDelCaso caso={c} puedeCorregir={puedeCorregir} alCambiar={alCambiar} />
         )}
-        {c.tieneFormato && (
-          <a
-            href={urlApi(`/api/inventario/garantias/${c.id}/formato`)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-          >
-            <FileText className="size-3.5" aria-hidden />
-            Formato PDF
-          </a>
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {pasos.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={abierto}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              onClick={() => setAbierto((a) => !a)}
+            >
+              <ChevronDown
+                className={cn('size-3.5 transition-transform', abierto && 'rotate-180')}
+                aria-hidden
+              />
+              {abierto
+                ? 'Ocultar'
+                : enviado
+                  ? `Ver el recorrido (${pasos.length})`
+                  : visitas.length === 1
+                    ? 'Ver la visita'
+                    : `Ver las ${visitas.length} visitas`}
+            </button>
+          )}
+          {c.tieneFormato && (
+            <a
+              href={urlApi(`/api/inventario/garantias/${c.id}/formato`)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+            >
+              <FileText className="size-3.5" aria-hidden />
+              Formato del caso
+            </a>
+          )}
+        </div>
+
+        {abierto && (
+          <ol className="mt-3 flex flex-col" aria-label="Recorrido del caso">
+            {pasos.map((p, i) => (
+              <li key={p.clave} className="relative pb-3 pl-5 text-sm last:pb-0">
+                {i < pasos.length - 1 && (
+                  <span className="absolute top-4 bottom-0 left-[5px] w-px bg-border" aria-hidden />
+                )}
+                <span
+                  className={cn(
+                    'absolute top-1.5 left-0 size-[11px] rounded-full',
+                    p.tono === 'listo'
+                      ? 'bg-emerald-500'
+                      : p.tono === 'falta'
+                        ? 'bg-amber-500'
+                        : 'bg-muted-foreground/40',
+                  )}
+                  aria-hidden
+                />
+                <p className="text-xs font-medium tabular-nums">
+                  {p.titulo}
+                  {p.visita?.registradoPor && (
+                    <span className="font-normal text-muted-foreground">
+                      {' '}
+                      · registró {p.visita.registradoPor}
+                    </span>
+                  )}
+                </p>
+                {p.detalle && <p className="mt-0.5 text-pretty">{p.detalle}</p>}
+                {p.visita?.pendiente && (
+                  <p className="mt-1 inline-block rounded-md bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400">
+                    Faltó{' '}
+                    {(
+                      PENDIENTES_GARANTIA.find((t) => t.valor === p.visita?.pendienteTipo)
+                        ?.titulo ?? 'algo'
+                    ).toLowerCase()}
+                    : {p.visita.pendiente}
+                    {p.visita.fechaEstimada ? ` · estimado ${fecha(p.visita.fechaEstimada)}` : ''}
+                  </p>
+                )}
+                {p.visita?.solucionado && (
+                  <p className="mt-0.5 text-xs text-emerald-700 dark:text-emerald-400">
+                    Quedó solucionado
+                  </p>
+                )}
+                {p.visita?.tieneFormato && (
+                  <a
+                    href={urlApi(
+                      `/api/inventario/garantias/${c.id}/intervenciones/${p.visita.id}/formato`,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 flex w-fit items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                  >
+                    <FileText className="size-3.5" aria-hidden />
+                    Formato de la visita
+                  </a>
+                )}
+              </li>
+            ))}
+          </ol>
         )}
       </div>
     </li>
+  )
+}
+
+/** La solución de un caso cerrado (lo que resolvió la falla), con la opción de corregirla sin reabrir el caso */
+function SolucionDelCaso({
+  caso: c,
+  puedeCorregir,
+  alCambiar,
+}: {
+  caso: CasoGarantia
+  puedeCorregir: boolean
+  alCambiar: () => void
+}) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const visitas = c.intervenciones ?? []
+
+  const guardar = async () => {
+    if (!texto.trim()) {
+      setError('Escribe qué resolvió la falla reportada.')
+      return
+    }
+    setGuardando(true)
+    try {
+      await api.put(`/api/inventario/garantias/${c.id}/solucion`, { solucion: texto })
+      toast.success('Solución corregida.')
+      setEditando(false)
+      alCambiar()
+    } catch (e) {
+      const err = ErrorApi.desde(e)
+      setError(err.errores.solucion ?? err.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <p className="flex flex-1 items-center gap-1.5 text-[11px] font-medium tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+          <CircleCheck className="size-3.5" aria-hidden />
+          Solución
+        </p>
+        {puedeCorregir && !editando && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-my-1 h-7 px-2 text-xs text-muted-foreground"
+            onClick={() => {
+              setTexto(c.detalleResultado ?? '')
+              setError(null)
+              setEditando(true)
+            }}
+          >
+            <Pencil aria-hidden />
+            Corregir
+          </Button>
+        )}
+      </div>
+      {editando ? (
+        <div className="mt-2 flex flex-col gap-2">
+          {visitas.length > 1 && (
+            <div className="flex flex-wrap gap-1.5">
+              {visitas.map((v, i) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="max-w-full truncate rounded-full border bg-background px-3 py-1 text-xs hover:bg-muted"
+                  onClick={() => setTexto(v.detalle)}
+                >
+                  Usar visita {i + 1}: {v.detalle}
+                </button>
+              ))}
+            </div>
+          )}
+          <Textarea
+            rows={2}
+            maxLength={2000}
+            aria-label="Solución del caso"
+            placeholder="Qué resolvió la falla reportada"
+            value={texto}
+            aria-invalid={!!error || undefined}
+            onChange={(e) => {
+              setTexto(e.target.value)
+              setError(null)
+            }}
+          />
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={guardando}
+              onClick={() => setEditando(false)}
+            >
+              Cancelar
+            </Button>
+            <Button size="sm" disabled={guardando} onClick={guardar}>
+              {guardando ? 'Guardando…' : 'Guardar solución'}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-1 text-sm text-pretty whitespace-pre-line">
+          {c.detalleResultado ?? 'Sin solución registrada.'}
+          {c.equipoReemplazo ? ` · Equipo nuevo: ${c.equipoReemplazo}` : ''}
+        </p>
+      )}
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -258,6 +259,35 @@ class GarantiaTest extends PruebaIntegracion {
         assertThat(estado(laptop)).isEqualTo("ASIGNADO");
         intervenir(caso, "{\"detalle\":\"Otra\",\"solucionado\":true,\"resultado\":\"REPARADO\"}", null)
                 .andExpect(jsonPath("$.errors.general[0]").value("Este caso de garantía ya está cerrado."));
+    }
+
+    @Test
+    void laSolucionDelCasoEsLoQueResolvioLaFallaYSeCorrigeSinReabrirlo() throws Exception {
+        pedir("/api/inventario/equipos/OSFLAP0001/garantias", CASO).andExpect(status().isCreated());
+        long caso = bd.queryForObject("SELECT id FROM garantias", Long.class);
+        intervenir(caso, "{\"detalle\":\"Cambió la placa\",\"solucionado\":false,\"pendienteTipo\":\"PIEZA\",\"pendiente\":\"La tapa\"}", null)
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/inventario/garantias/" + caso + "/solucion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"solucion\":\"Algo\"}"))
+                .andExpect(jsonPath("$.errors.general[0]").value("La solución se escribe al cerrar el caso."));
+
+        // La segunda visita solo cambió la tapa: la solución del caso es la placa de la primera
+        intervenir(caso, "{\"detalle\":\"Cambió la tapa\",\"solucionado\":true,\"resultado\":\"REPARADO\",\"solucion\":\"Cambio de placa: ya enciende\"}", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caso.detalleResultado").value("Cambio de placa: ya enciende"))
+                .andExpect(jsonPath("$.caso.intervenciones[1].detalle").value("Cambió la tapa"));
+
+        mvc.perform(put("/api/inventario/garantias/" + caso + "/solucion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"solucion\":\" \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.solucion[0]").value("Escribe qué resolvió la falla reportada."));
+        mvc.perform(put("/api/inventario/garantias/" + caso + "/solucion").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"solucion\":\"Cambio de placa madre\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapa").value("CERRADO"))
+                .andExpect(jsonPath("$.detalleResultado").value("Cambio de placa madre"));
+        mvc.perform(put("/api/inventario/garantias/" + caso + "/solucion").header("Authorization", usuarioCon("inventario.equipos.ver-detalle"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"solucion\":\"x\"}")).andExpect(status().isForbidden());
     }
 
     @Test

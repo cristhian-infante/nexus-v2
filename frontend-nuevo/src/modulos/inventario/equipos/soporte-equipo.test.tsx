@@ -57,6 +57,10 @@ const garantia = {
 
 function abrir(permisos: string[], enviados: unknown[] = [], garantias: unknown[] = [garantia]) {
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
+    if (opciones.method === 'PUT') {
+      enviados.push(JSON.parse(String(opciones.body)))
+      return json(garantias[0])
+    }
     if (opciones.method === 'POST') {
       enviados.push(JSON.parse(String(opciones.body)))
       return json([
@@ -92,9 +96,12 @@ describe('soporte del equipo', () => {
     expect(screen.getByText('TK-2026-0451')).toBeInTheDocument()
     expect(screen.getByText('Soporte directo')).toBeInTheDocument()
     expect(screen.getByText('Garantía · Lenovo')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('list', { name: 'Avance del caso' })).getAllByText(/: hecho/),
-    ).toHaveLength(3)
+    // Se lo llevó el proveedor: el recorrido (se lo llevó y volvió), plegado bajo la solución
+    expect(screen.getByText('Se lo llevó · 0 días fuera')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver el recorrido (2)' }))
+    const recorrido = within(screen.getByRole('list', { name: 'Recorrido del caso' }))
+    expect(recorrido.getByText('Se lo llevó el proveedor · 03/06/2026')).toBeInTheDocument()
+    expect(recorrido.getByText('Volvió · 20/06/2026')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Garantías' }))
     expect(screen.queryByText('TK-2026-0451')).not.toBeInTheDocument()
@@ -111,28 +118,47 @@ describe('soporte del equipo', () => {
     expect(screen.queryByRole('button', { name: 'Editar atención' })).not.toBeInTheDocument()
   })
 
-  it('una garantía atendida en sitio no figura como enviada al proveedor', async () => {
-    const visita = { fecha: '2026-06-02', detalle: 'Cambió la placa', solucionado: false }
-    abrir(
-      [],
-      [],
-      [
-        {
-          ...garantia,
-          fechaEnvio: null,
-          intervenciones: [
-            { ...visita, id: 1 },
-            { ...visita, id: 2, solucionado: true },
-          ],
-        },
-      ],
-    )
+  it('una garantía en sitio muestra la solución arriba y lo hecho en cada visita, y se corrige', async () => {
+    const enviados: unknown[] = []
+    abrir(['inventario.equipos.cambiar-estado'], enviados, [
+      {
+        ...garantia,
+        fechaEnvio: null,
+        detalleResultado: 'Cambió la tapa',
+        intervenciones: [
+          {
+            id: 1,
+            fecha: '2026-06-02',
+            detalle: 'Cambió la placa',
+            solucionado: false,
+            pendienteTipo: 'PIEZA',
+            pendiente: 'La tapa',
+            fechaEstimada: '2026-06-10',
+            registradoPor: 'Juan Pérez',
+          },
+          { id: 2, fecha: '2026-06-20', detalle: 'Cambió la tapa', solucionado: true },
+        ],
+      },
+    ])
 
-    const pasos = within(await screen.findByRole('list', { name: 'Avance del caso' }))
-    expect(pasos.getByText('Atendido en sitio (2 visitas)')).toBeInTheDocument()
-    expect(pasos.getByText('Cerrado')).toBeInTheDocument()
-    expect(pasos.queryByText('Con el proveedor')).not.toBeInTheDocument()
-    expect(pasos.getAllByText(/: hecho/)).toHaveLength(3)
+    expect(await screen.findByText('En sitio · 2 visitas')).toBeInTheDocument()
+    expect(screen.queryByText(/Se lo llevó/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver las 2 visitas' }))
+    const visitas = within(screen.getByRole('list', { name: 'Recorrido del caso' }))
+    expect(visitas.getByText('Cambió la placa')).toBeInTheDocument()
+    expect(
+      visitas.getByText(/Faltó una pieza: La tapa · estimado 10\/06\/2026/),
+    ).toBeInTheDocument()
+    expect(visitas.getByText('Quedó solucionado')).toBeInTheDocument()
+
+    // La solución guardada era la última visita: se corrige con la que resolvió la falla
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir' }))
+    fireEvent.change(screen.getByLabelText('Solución del caso'), { target: { value: ' ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar solución' }))
+    expect(screen.getByText('Escribe qué resolvió la falla reportada.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar visita 1: Cambió la placa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar solución' }))
+    await waitFor(() => expect(enviados).toContainEqual({ solucion: 'Cambió la placa' }))
   })
 
   it('registra soporte sin ticket: pide problema y solución', async () => {

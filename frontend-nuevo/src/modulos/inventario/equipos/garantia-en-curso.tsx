@@ -418,8 +418,10 @@ export function IntervencionGarantia({
   const [pendiente, setPendiente] = useState('')
   const [fechaEstimada, setFechaEstimada] = useState('')
   const [formato, setFormato] = useState<File | null>(null)
+  const [solucion, setSolucion] = useState('')
   const [errores, setErrores] = useState<Record<string, string>>({})
   const resuelto = solucionado === 'SI'
+  const anteriores = caso.intervenciones ?? []
 
   const guardar = useGuardarGarantia(
     () => {
@@ -435,6 +437,7 @@ export function IntervencionGarantia({
           pendienteTipo: solucionado === 'NO' ? pendienteTipo : null,
           pendiente: solucionado === 'NO' ? pendiente : null,
           fechaEstimada: solucionado === 'NO' ? fechaEstimada || null : null,
+          solucion: resuelto ? solucion : null,
         }),
       )
       if (formato) {
@@ -472,6 +475,7 @@ export function IntervencionGarantia({
     if (resuelto && !resultado) faltan.resultado = 'Elige qué hizo el proveedor con el equipo.'
     if (resuelto && resultado === 'REEMPLAZADO' && !serieNueva.trim())
       faltan.numeroSerieNuevo = 'Escribe la serie del equipo nuevo.'
+    if (resuelto && !solucion.trim()) faltan.solucion = 'Escribe qué resolvió la falla reportada.'
     if (solucionado === 'NO' && !pendienteTipo) faltan.pendienteTipo = 'Elige qué falta.'
     setErrores(faltan)
     if (!Object.keys(faltan).length) {
@@ -503,10 +507,29 @@ export function IntervencionGarantia({
           Falla reportada
         </p>
         <p className="mt-0.5 whitespace-pre-line">{caso.falla}</p>
-        {caso.pendiente && (
-          <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
-            Faltaba: {caso.pendiente}
-          </p>
+        {anteriores.length > 0 ? (
+          <ol className="mt-2 flex flex-col gap-1.5 border-t pt-2" aria-label="Visitas anteriores">
+            {anteriores.map((v, i) => (
+              <li key={v.id} className="text-xs">
+                <span className="text-muted-foreground tabular-nums">
+                  Visita {i + 1} · {fecha(v.fecha)}:{' '}
+                </span>
+                {v.detalle}
+                {v.pendiente && (
+                  <span className="text-amber-700 dark:text-amber-400">
+                    {' '}
+                    · faltaba: {v.pendiente}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          caso.pendiente && (
+            <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+              Faltaba: {caso.pendiente}
+            </p>
+          )
         )}
       </div>
 
@@ -571,6 +594,44 @@ export function IntervencionGarantia({
             maxLength={255}
             value={serieNueva}
             onChange={(evento) => setSerieNueva(evento.target.value)}
+          />
+        </Campo>
+      )}
+      {resuelto && (
+        <Campo
+          etiqueta="Solución del caso"
+          htmlFor="g-solucion"
+          error={errores.solucion}
+          ayuda="Qué resolvió la falla reportada, aunque haya sido en una visita anterior. Es lo que se verá como resumen del caso."
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {anteriores.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                className="max-w-full truncate rounded-full border bg-background px-3 py-1 text-xs hover:bg-muted"
+                onClick={() => setSolucion(v.detalle)}
+              >
+                Usar visita {i + 1}: {v.detalle}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="rounded-full border bg-background px-3 py-1 text-xs hover:bg-muted disabled:opacity-50"
+              disabled={!detalle.trim()}
+              onClick={() => setSolucion(detalle)}
+            >
+              Usar esta visita
+            </button>
+          </div>
+          <Textarea
+            id="g-solucion"
+            rows={2}
+            maxLength={2000}
+            placeholder="P. ej.: se cambió la placa y el puerto HDMI volvió a funcionar"
+            value={solucion}
+            aria-invalid={!!errores.solucion || undefined}
+            onChange={(evento) => setSolucion(evento.target.value)}
           />
         </Campo>
       )}

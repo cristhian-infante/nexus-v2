@@ -308,6 +308,19 @@ export interface AtencionEquipo {
 export const MAXIMO_FOTOS_ATENCION = 5
 
 /** Un caso de garantía con el proveedor (GET /{etiqueta}/garantias) */
+/** Una visita del técnico (o una devolución) dentro del caso: qué hizo y, si no quedó solucionado, qué faltó */
+export interface VisitaGarantia {
+  id: number
+  fecha: string
+  detalle: string
+  solucionado: boolean
+  pendienteTipo?: 'PIEZA' | 'VISITA' | 'OTRO' | null
+  pendiente?: string | null
+  fechaEstimada?: string | null
+  tieneFormato?: boolean
+  registradoPor?: string | null
+}
+
 export interface CasoGarantia {
   id: number
   proveedor: string
@@ -325,7 +338,7 @@ export interface CasoGarantia {
   demorado: boolean
   abiertoPor: string | null
   tieneFormato: boolean
-  intervenciones?: { id: number; fecha: string; detalle: string; solucionado: boolean }[]
+  intervenciones?: VisitaGarantia[]
   /** Lo que falta para cerrar según la última intervención (solo casos abiertos) */
   pendiente: string | null
   pendienteTipo?: 'PIEZA' | 'VISITA' | 'OTRO' | null
