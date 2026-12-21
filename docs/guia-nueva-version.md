@@ -140,7 +140,7 @@ elimina.
 | Inventario: asignaciones y actas | Demo aprobado |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
-| Soporte: solicitudes | Pendiente |
+| Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); falta Áreas y aprobadores en Configuración |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |
 | Seguridad y configuración | Pendiente |
 | Inicio (dashboard) | Pendiente |
