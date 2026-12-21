@@ -29,55 +29,57 @@ export function Configuracion() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full max-w-[120rem]">
       <h1 className="text-2xl font-semibold tracking-tight">Configuración</h1>
-      <section className="mt-6 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Tema</h2>
-        <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          Cómo se ve Nexus en este navegador.
-        </p>
-        <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3 sm:grid-cols-3">
-          {OPCIONES.map(({ valor, titulo, detalle, icono: Icono }) => (
-            <button
-              key={valor}
-              type="button"
-              role="radio"
-              aria-checked={apariencia === valor}
-              onClick={() => elegir(valor)}
-              className={cn(
-                'flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
-                apariencia === valor && 'border-primary bg-accent/60 ring-1 ring-primary',
-              )}
-            >
-              <Icono className="size-5 text-muted-foreground" aria-hidden />
-              <span className="text-sm font-medium">{titulo}</span>
-              <span className="text-xs text-pretty text-muted-foreground">{detalle}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {puede('soporte.solicitudes.configurar') && (
-        <section className="mt-4 rounded-xl border bg-card p-5">
-          <h2 className="font-semibold">Administración</h2>
+      <div className="mt-6 grid items-start gap-4 2xl:grid-cols-2">
+        <section className="rounded-xl border bg-card p-5">
+          <h2 className="font-semibold">Tema</h2>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            Lo que se configura para toda la empresa.
+            Cómo se ve Nexus en este navegador.
           </p>
-          <Link
-            to="/configuracion/areas"
-            className="mt-4 flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">Áreas y aprobadores</span>
-              <span className="block text-xs text-pretty text-muted-foreground">
-                Quién aprueba las solicitudes de cada área: filtro, jefe y gerente.
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </Link>
+          <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3 sm:grid-cols-3">
+            {OPCIONES.map(({ valor, titulo, detalle, icono: Icono }) => (
+              <button
+                key={valor}
+                type="button"
+                role="radio"
+                aria-checked={apariencia === valor}
+                onClick={() => elegir(valor)}
+                className={cn(
+                  'flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
+                  apariencia === valor && 'border-primary bg-accent/60 ring-1 ring-primary',
+                )}
+              >
+                <Icono className="size-5 text-muted-foreground" aria-hidden />
+                <span className="text-sm font-medium">{titulo}</span>
+                <span className="text-xs text-pretty text-muted-foreground">{detalle}</span>
+              </button>
+            ))}
+          </div>
         </section>
-      )}
+
+        {puede('soporte.solicitudes.configurar') && (
+          <section className="rounded-xl border bg-card p-5">
+            <h2 className="font-semibold">Administración</h2>
+            <p className="mt-1 text-sm text-pretty text-muted-foreground">
+              Lo que se configura para toda la empresa.
+            </p>
+            <Link
+              to="/configuracion/areas"
+              className="mt-4 flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">Áreas y aprobadores</span>
+                <span className="block text-xs text-pretty text-muted-foreground">
+                  Quién aprueba las solicitudes de cada área: filtro, jefe y gerente.
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </Link>
+          </section>
+        )}
+      </div>
     </div>
   )
 }
