@@ -143,7 +143,7 @@ elimina.
 | Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |
 | Seguridad y configuración | Pendiente |
-| Inicio (dashboard) | Pendiente |
+| Inicio (dashboard) | Hecho (por hacer según el rol, mesa de ayuda, esperan tu aprobación, lo que pediste, tus equipos, inventario) |
 
 ## Decisiones pendientes
 

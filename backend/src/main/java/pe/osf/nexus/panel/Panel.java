@@ -193,6 +193,14 @@ public class Panel {
                  WHERE m.estado = 'PENDIENTE' AND m.deleted_at IS NULL AND m.fecha_programada >= :hoy
                  ORDER BY m.fecha_programada LIMIT 1
                 """, persona, (r, n) -> Map.of("id", r.getLong(1), "etiqueta", r.getString(2), "fecha", r.getDate(3).toLocalDate()))));
+        // Las que esperan su aprobación (como filtro, jefe o gerente), las más antiguas primero
+        mios.put("porAprobar", bd.query("""
+                SELECT id, numero, persona_nombre, estado, created_at FROM solicitudes
+                 WHERE (estado = 'pend_filtro' AND filtro_id = :usuario) OR (estado = 'pend_jefe' AND jefe_id = :usuario)
+                    OR (estado = 'pend_gerencia' AND gerente_id = :usuario)
+                 ORDER BY created_at, id LIMIT :limite
+                """, new MapSqlParameterSource("usuario", lector.usuarioId()).addValue("limite", RECIENTES), (r, n) -> new SolicitudResumida(r.getLong(1),
+                OpcionesSolicitud.codigo(r.getInt(2)), r.getString(3), r.getString(4), etiquetaEstado(r.getString(4)), fecha(r.getTimestamp(5)))));
         mios.put("tickets", tickets("t.creador_id = :usuario AND t.estado IN ('nuevo', 'en_progreso', 'esperando_usuario')", "t.updated_at DESC", p));
         mios.put("solicitudes", bd.query("""
                 SELECT id, numero, persona_nombre, estado, created_at FROM solicitudes WHERE solicitante_id = :usuario

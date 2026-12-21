@@ -1,0 +1,175 @@
+/** GET /api/panel (Panel.resumen): cada bloque llega solo si el usuario tiene el permiso; si no, null */
+export interface ResumenInicio {
+  global: boolean
+  estadisticas: {
+    total: number
+    activos: number
+    estados: { estado: string; total: number; porcentaje: number }[]
+  } | null
+  misEquipos: MiEquipo[]
+  acciones: { crearTicket: boolean; crearSolicitud: boolean }
+  mios: {
+    ticketsActivos: number
+    ticketsEsperandoRespuesta: number
+    ticketsPorConfirmar: number
+    solicitudesEnCurso: number
+    solicitudesPorAprobar: number
+    actasPorFirmar: number
+    tickets: TicketResumido[]
+    solicitudes: SolicitudResumida[]
+    porAprobar: SolicitudResumida[]
+  }
+  soporte: {
+    abiertos: number
+    sinAsignar: number
+    vencidos: number
+    misAsignados: number
+    creadosHoy: number
+    resueltosSemana: number
+    /** Los asignados a quien mira, por el plazo que vence antes */
+    cola: TicketResumido[]
+  } | null
+  solicitudesTi: { porAtender: number; enAtencion: number } | null
+  actasPapelPorRevisar: number | null
+}
+
+export interface MiEquipo {
+  asignacionId: number
+  etiqueta: string
+  tipo: string | null
+  fabricante: string | null
+  modelo: string | null
+  categoria: string | null
+  lineaNumero: string | null
+  actaId: number | null
+  actaPendiente: boolean
+}
+
+export interface TicketResumido {
+  id: number
+  codigo: string
+  titulo: string
+  estado: string
+  estadoEtiqueta: string
+  prioridad: string | null
+  venceResolucionAt: string | null
+  actualizadoAt: string | null
+}
+
+export interface SolicitudResumida {
+  id: number
+  codigo: string
+  persona: string
+  estado: string
+  estadoEtiqueta: string
+  creadaAt: string
+}
+
+/** A dónde lleva una tarjeta: la lista ya filtrada, en la misma pestaña */
+export interface Destino {
+  to: '/soporte/tickets' | '/soporte/solicitudes' | '/inventario/actas'
+  search: Record<string, string>
+}
+
+export interface Tarea {
+  clave: string
+  cantidad: number
+  titulo: string
+  tono: 'urgente' | 'atencion' | 'normal'
+  destino: Destino
+}
+
+const ORDEN = { urgente: 0, atencion: 1, normal: 2 } as const
+
+/**
+ * Lo que la persona tiene que hacer, de lo más urgente a lo menos; sin las que están en cero. TI ve su mesa de
+ * ayuda; quien no es TI, el estado de lo que pidió.
+ */
+export function tareasDe(r: ResumenInicio): Tarea[] {
+  const esTi = !!r.soporte
+  const t: Tarea[] = []
+  const poner = (
+    clave: string,
+    cantidad: number | null | undefined,
+    titulo: string,
+    tono: Tarea['tono'],
+    destino: Destino,
+  ) => {
+    if (cantidad) t.push({ clave, cantidad, titulo, tono, destino })
+  }
+  if (r.soporte) {
+    const s = r.soporte
+    poner('vencidos', s.vencidos, 'Tickets vencidos', 'urgente', tickets({ vista: 'vencidos' }))
+    poner('sinAsignar', s.sinAsignar, 'Sin asignar', 'atencion', tickets({ vista: 'sin_asignar' }))
+    poner('misAsignados', s.misAsignados, 'Asignados a ti', 'normal', tickets({ vista: 'mios' }))
+  }
+  poner(
+    'porAprobar',
+    r.mios.solicitudesPorAprobar,
+    'Solicitudes por aprobar',
+    'atencion',
+    solicitudes({ vista: 'por_aprobar' }),
+  )
+  poner(
+    'porAtender',
+    r.solicitudesTi?.porAtender,
+    'Solicitudes por atender',
+    'normal',
+    solicitudes({ vista: 'ti' }),
+  )
+  poner('actas', r.mios.actasPorFirmar, 'Actas por firmar', esTi ? 'normal' : 'atencion', {
+    to: '/inventario/actas',
+    search: { vista: 'MIAS' },
+  })
+  poner('papel', r.actasPapelPorRevisar, 'Actas en papel por revisar', 'normal', {
+    to: '/inventario/actas',
+    search: { vista: 'EN_REVISION' },
+  })
+  if (!esTi) {
+    poner(
+      'esperando',
+      r.mios.ticketsEsperandoRespuesta,
+      'Tickets esperan tu respuesta',
+      'atencion',
+      tickets({}),
+    )
+    poner(
+      'confirmar',
+      r.mios.ticketsPorConfirmar,
+      'Confirma si se resolvió',
+      'atencion',
+      tickets({}),
+    )
+    poner('ticketsActivos', r.mios.ticketsActivos, 'Tickets abiertos', 'normal', tickets({}))
+    poner(
+      'enCurso',
+      r.mios.solicitudesEnCurso,
+      r.mios.solicitudesEnCurso === 1 ? 'Solicitud en curso' : 'Solicitudes en curso',
+      'normal',
+      solicitudes({ vista: 'mias' }),
+    )
+  }
+  return t.sort((a, b) => ORDEN[a.tono] - ORDEN[b.tono])
+}
+
+function tickets(search: Record<string, string>): Destino {
+  return { to: '/soporte/tickets', search }
+}
+
+function solicitudes(search: Record<string, string>): Destino {
+  return { to: '/soporte/solicitudes', search }
+}
+
+/** "5 cosas por hacer; lo primero: 8 tickets vencidos." o "Todo al día…" */
+export function resumenDeTareas(tareas: Tarea[]): string {
+  if (tareas.length === 0) return 'Todo al día: no tienes nada pendiente.'
+  const primera = tareas[0]
+  const cuantas = tareas.length === 1 ? 'Una cosa por hacer' : `${tareas.length} cosas por hacer`
+  return primera.tono === 'normal'
+    ? `${cuantas}.`
+    : `${cuantas}; lo primero: ${primera.cantidad} ${primera.titulo.toLowerCase()}.`
+}
+
+export function saludo(hora: number): string {
+  return hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'
+}

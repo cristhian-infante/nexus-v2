@@ -77,6 +77,22 @@ class PanelTest extends PruebaIntegracion {
     }
 
     @Test
+    void quienApruebaVeLasSolicitudesQueEsperanSuAprobacion() throws Exception {
+        long anaId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        String solicitud = "INSERT INTO solicitudes (numero, solicitante_id, persona_nombre, estado, jefe_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, now(), now())";
+        bd.update(solicitud, 1, anaId, "Luis Paz", "pend_jefe", anaId);
+        // Ya pasó del jefe: no espera a Ana
+        bd.update(solicitud, 2, anaId, "Rosa Vega", "pend_gerencia", anaId);
+
+        mvc.perform(get("/api/panel").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.mios.solicitudesPorAprobar").value(1))
+                .andExpect(jsonPath("$.mios.porAprobar.length()").value(1))
+                .andExpect(jsonPath("$.mios.porAprobar[0].persona").value("Luis Paz"));
+        mvc.perform(get("/api/panel").header("Authorization", usuarioCon("dashboard.ver-inventario-global")))
+                .andExpect(jsonPath("$.mios.porAprobar.length()").value(0));
+    }
+
+    @Test
     void laBandejaCuentaLasActasPorFirmarYATiLeMuestraLosDatosPorRevisar() throws Exception {
         long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
         bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion) VALUES (?, 'ENTREGA', 'OSFCMP9001', 1, 'PENDIENTE')",
