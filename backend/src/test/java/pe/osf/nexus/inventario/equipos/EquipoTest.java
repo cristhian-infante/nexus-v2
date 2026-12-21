@@ -79,6 +79,17 @@ class EquipoTest extends PruebaIntegracion {
     }
 
     @Test
+    void sinElPermisoDeVerDetalleNoSeAbreLaFichaDeNingunEquipo() throws Exception {
+        crear(datosEquipo("PF3ABC12", "aa-bb-cc-dd-ee-01", "")).andExpect(status().isCreated());
+        String empleado = usuarioCon("soporte.tickets.crear");
+
+        // Ni cambiando la etiqueta en la dirección: la ficha de inventario es solo para TI
+        mvc.perform(get(API + "/OSFLAP0001").header("Authorization", empleado)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/OSFLAP0001/atenciones").header("Authorization", empleado)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/OSFLAP0001").header("Authorization", ti)).andExpect(status().isOk());
+    }
+
+    @Test
     void laNumeracionCuentaLaPapeleraParaNoRepetirEtiquetas() throws Exception {
         bd.update("INSERT INTO equipos (etiqueta, deleted_at) VALUES ('OSFLAP0009', now())");
 
