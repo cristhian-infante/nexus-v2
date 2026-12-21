@@ -58,6 +58,9 @@ export function BandejaSolicitudes() {
   // Sin vista elegida, la API elige la que corresponde (TI: por atender; quien aprueba: por aprobar)
   const vista = busqueda.vista ?? b?.vista
   const vistas = b ? vistasDe(b) : []
+  // Quien aún no pidió nada ni tiene nada por aprobar: sin el panel vacío al lado, con la invitación a pedir
+  const primeraVez =
+    !!b && !b.esTi && b.solicitudes.total === 0 && vistas.length === 1 && !busqueda.q && !busqueda.s
 
   useEffect(() => {
     const reloj = window.setInterval(() => setAhora(Date.now()), 15_000)
@@ -109,7 +112,12 @@ export function BandejaSolicitudes() {
   })
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
+    <div
+      className={cn(
+        'grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]',
+        !primeraVez && 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]',
+      )}
+    >
       <section
         aria-label="Lista de solicitudes"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
@@ -183,7 +191,11 @@ export function BandejaSolicitudes() {
               ))}
             </div>
           ) : filas.length === 0 ? (
-            <Vacio buscando={!!busqueda.q} vista={vista} />
+            <Vacio
+              buscando={!!busqueda.q}
+              vista={vista}
+              alCrear={primeraVez && puedeCrear ? () => setCreando(true) : undefined}
+            />
           ) : (
             <ul
               className={cn(
@@ -259,7 +271,7 @@ export function BandejaSolicitudes() {
         </footer>
       </section>
 
-      {ancha ? (
+      {primeraVez ? null : ancha ? (
         <aside
           aria-label="Solicitud abierta"
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
@@ -364,7 +376,34 @@ function Fila({
   )
 }
 
-function Vacio({ buscando, vista }: { buscando: boolean; vista: VistaSolicitudes | undefined }) {
+function Vacio({
+  buscando,
+  vista,
+  alCrear,
+}: {
+  buscando: boolean
+  vista: VistaSolicitudes | undefined
+  /** Aún no pidió nada: se le invita a pedir */
+  alCrear?: () => void
+}) {
+  if (alCrear) {
+    return (
+      <div className="flex flex-col items-center gap-2 px-6 py-20 text-center">
+        <span className="grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
+          <FileCheck2 className="size-6" aria-hidden />
+        </span>
+        <p className="mt-1 font-medium">Aún no tienes solicitudes</p>
+        <p className="max-w-sm text-sm text-pretty text-muted-foreground">
+          Pide accesos (correo, SIGA, SAP, IA) o equipos, para ti o para alguien que ingresa. Te
+          avisamos en cada paso.
+        </p>
+        <Button className="mt-3" onClick={alCrear}>
+          <Plus aria-hidden />
+          Nueva solicitud
+        </Button>
+      </div>
+    )
+  }
   const textos: Partial<Record<VistaSolicitudes, string>> = {
     ti: 'Cuando una solicitud quede aprobada, aparece aquí para atenderla.',
     por_aprobar: 'No tienes solicitudes por aprobar.',
