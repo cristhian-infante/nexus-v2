@@ -126,14 +126,17 @@ export function BandejaSolicitudes() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold tracking-tight">Solicitudes</h1>
             <span className="flex-1" />
-            <Buscador
-              etiqueta="Buscar solicitudes"
-              ejemplo="Persona o SOL-0031"
-              ref={buscador}
-              valor={busqueda.q ?? ''}
-              alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-            />
-            {puedeCrear && (
+            {/* La primera vez no hay qué buscar y la invitación a pedir está al centro */}
+            {!primeraVez && (
+              <Buscador
+                etiqueta="Buscar solicitudes"
+                ejemplo="Persona o SOL-0031"
+                ref={buscador}
+                valor={busqueda.q ?? ''}
+                alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+              />
+            )}
+            {puedeCrear && !primeraVez && (
               <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
                 <Plus aria-hidden />
                 Nueva solicitud
@@ -231,7 +234,7 @@ export function BandejaSolicitudes() {
                 ? `Actualizado ${hace(bandeja.dataUpdatedAt, ahora)}`
                 : ''}
           </span>
-          <span className="hidden gap-3 xl:inline-flex">
+          <span className={cn('hidden gap-3', !primeraVez && 'xl:inline-flex')}>
             <Atajo teclas={['J', 'K']} texto="moverse" />
             <Atajo teclas={['/']} texto="buscar" />
             {puedeCrear && <Atajo teclas={['N']} texto="nueva" />}
