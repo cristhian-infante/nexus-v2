@@ -56,6 +56,7 @@ import {
   type Fila,
 } from './definiciones'
 import { FirmasDeTi } from './firmas'
+import { PersonasYUsuarios } from './personas'
 
 const ruta = getRouteApi('/con-sesion/configuracion/catalogos')
 
@@ -152,7 +153,9 @@ export function Catalogos() {
             </SelectContent>
           </Select>
         </div>
-        {catalogo.especial ? (
+        {catalogo.clave === 'personas' ? (
+          <PersonasYUsuarios key={catalogo.clave} catalogo={catalogo} />
+        ) : catalogo.especial ? (
           <FirmasDeTi key={catalogo.clave} catalogo={catalogo} />
         ) : (
           <PantallaCatalogo key={catalogo.clave} catalogo={catalogo} />
@@ -500,16 +503,19 @@ function ListaPapelera({ catalogo, filas }: { catalogo: Catalogo; filas: FilaPap
 }
 
 /** Crear o editar: los campos del catálogo, guardar, activar o desactivar y eliminar */
-function PanelCatalogo({
+export function PanelCatalogo({
   catalogo,
   fila,
   alCerrar,
   alCrear,
+  extra,
 }: {
   catalogo: Catalogo
   fila: Fila | null
   alCerrar: () => void
   alCrear: (id: number | null) => void
+  /** Algo más bajo los campos (el usuario de la persona) */
+  extra?: React.ReactNode
 }) {
   const cargados = useQuery({
     queryKey: ['catalogos', catalogo.clave, 'valores', fila?.id],
@@ -544,6 +550,7 @@ function PanelCatalogo({
       )}
       alCerrar={alCerrar}
       alCrear={alCrear}
+      extra={extra}
     />
   )
 }
@@ -554,12 +561,14 @@ function FormularioCatalogo({
   iniciales,
   alCerrar,
   alCrear,
+  extra,
 }: {
   catalogo: Catalogo
   fila: Fila | null
   iniciales: Record<string, unknown>
   alCerrar: () => void
   alCrear: (id: number | null) => void
+  extra?: React.ReactNode
 }) {
   const queryClient = useQueryClient()
   const { puede } = useSesion()
@@ -604,7 +613,11 @@ function FormularioCatalogo({
   const cambiarEstado = async () => {
     if (!fila) return
     try {
-      await api.patch(`${catalogo.api}/${fila.id}/estado`)
+      if (catalogo.estadoFijo) {
+        await api.put(`${catalogo.api}/${fila.id}/estado`, { activo: fila.estado === false })
+      } else {
+        await api.patch(`${catalogo.api}/${fila.id}/estado`)
+      }
       toast.success(`${nombre} ${fila.estado ? `desactivad${genero}` : `activad${genero}`}.`)
       void recargar()
     } catch (e) {
@@ -690,6 +703,7 @@ function FormularioCatalogo({
             alCambiar={(v) => setValores((p) => ({ ...p, [campo.clave]: v }))}
           />
         ))}
+        {extra && <div className="sm:col-span-2">{extra}</div>}
       </div>
 
       <footer className="flex flex-wrap items-center gap-2 border-t p-3">

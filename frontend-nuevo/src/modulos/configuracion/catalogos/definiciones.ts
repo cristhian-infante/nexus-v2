@@ -64,6 +64,8 @@ export interface Catalogo {
   cargarValores?: boolean
   /** No se elimina desde aquí (personas: se unen con su duplicado) */
   sinEliminar?: boolean
+  /** Activar o desactivar dice cómo queda (PUT {activo}) en vez de alternar (PATCH) */
+  estadoFijo?: boolean
   /** Su logo o foto: se ve en la lista y se cambia en el panel */
   imagen?: ImagenCatalogo
   /** Pantalla propia (firmas de TI) */
@@ -211,11 +213,13 @@ export const CATALOGOS: Catalogo[] = [
     grupo: 'Organización',
     singular: 'persona',
     femenino: true,
-    api: '/api/organizacion/personas',
+    api: '/api/personas-y-usuarios/personas',
     permisos: 'organizacion.personas',
+    estadoFijo: true,
     papelera: false,
     cargarValores: true,
     sinEliminar: true,
+    especial: true,
     campos: [
       {
         clave: 'tipoDocumento',
@@ -237,20 +241,20 @@ export const CATALOGOS: Catalogo[] = [
         clave: 'empresaId',
         etiqueta: 'Empresa',
         tipo: 'opcion',
-        fuente: { api: '/api/organizacion/personas/opciones', clave: 'empresas' },
+        fuente: { api: '/api/personas-y-usuarios/opciones', clave: 'empresas' },
       },
       {
         clave: 'sedeId',
         etiqueta: 'Sede',
         tipo: 'opcion',
-        fuente: { api: '/api/organizacion/personas/opciones', clave: 'sedes' },
+        fuente: { api: '/api/personas-y-usuarios/opciones', clave: 'sedes' },
         ayuda: 'La que se elige aquí ya no la cambia RR.HH.',
       },
       {
         clave: 'cargoId',
         etiqueta: 'Cargo',
         tipo: 'opcion',
-        fuente: { api: '/api/organizacion/personas/opciones', clave: 'cargos' },
+        fuente: { api: '/api/personas-y-usuarios/opciones', clave: 'cargos' },
         ancho: true,
       },
     ],
@@ -274,9 +278,6 @@ export const CATALOGOS: Catalogo[] = [
       empresaId: f?.empresaId != null ? String(f.empresaId) : '',
       sedeId: f?.sedeId != null ? String(f.sedeId) : '',
       cargoId: f?.cargoId != null ? String(f.cargoId) : '',
-      departamento: f?.departamento ?? null,
-      tieneUsuario: f?.tieneUsuario ?? false,
-      usuarioId: f?.usuarioId ?? null,
     }),
     datos: (v) => ({
       ...v,
@@ -594,6 +595,10 @@ export interface BusquedaCatalogos {
   pagina?: number
   /** La fila abierta; "nuevo" para crear */
   id?: number | 'nuevo'
+  /** Personas: el usuario sin persona abierto */
+  u?: number
+  /** Personas: todas, con usuario, sin usuario o usuarios sin persona */
+  vista?: 'con' | 'sin' | 'sinp'
   papelera?: boolean
 }
 
@@ -606,6 +611,8 @@ export function validarBusquedaCatalogos(b: Record<string, unknown>): BusquedaCa
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
     id: b.id === 'nuevo' ? 'nuevo' : Number.isInteger(id) && id > 0 ? id : undefined,
     papelera: b.papelera === true || b.papelera === 'true' ? true : undefined,
+    u: Number.isInteger(Number(b.u)) && Number(b.u) > 0 ? Number(b.u) : undefined,
+    vista: b.vista === 'con' || b.vista === 'sin' || b.vista === 'sinp' ? b.vista : undefined,
   }
 }
 

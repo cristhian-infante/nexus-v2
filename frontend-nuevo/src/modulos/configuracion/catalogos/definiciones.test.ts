@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoDeFirma } from './firmas-modelo'
+import { estadoDelUsuario, iniciales, rolesAGuardar, type FilaDirectorio } from './personas-modelo'
 import { catalogoDe, catalogosVisibles, opcionesDe, validarBusquedaCatalogos } from './definiciones'
 
 describe('catálogos', () => {
@@ -85,5 +86,28 @@ describe('catálogos', () => {
     expect(estadoDeFirma({ ...tecnico, firmaId: null, activa: false })).toBe('sin')
     expect(estadoDeFirma({ ...tecnico, firmaId: 3, activa: false })).toBe('inactiva')
     expect(estadoDeFirma({ ...tecnico, firmaId: 3, activa: true })).toBe('activa')
+  })
+
+  it('personas y usuarios: cómo se marca cada fila y sus iniciales', () => {
+    const base = {
+      tipo: 'PERSONA',
+      usuarioId: null,
+      usuarioActivo: null,
+    } as unknown as FilaDirectorio
+    expect(estadoDelUsuario(base)).toBe('sin')
+    expect(estadoDelUsuario({ ...base, usuarioId: 4, usuarioActivo: true })).toBe('activo')
+    expect(estadoDelUsuario({ ...base, usuarioId: 4, usuarioActivo: false })).toBe('inactivo')
+    expect(estadoDelUsuario({ ...base, tipo: 'USUARIO' })).toBe('sinPersona')
+    expect(iniciales('Quispe Rojas, Rosa')).toBe('QR')
+  })
+
+  it('los roles que no se pueden dar quedan como estaban al guardar', () => {
+    const todos = [
+      { id: 1, nombre: 'Admin', asignable: false },
+      { id: 2, nombre: 'Técnico', asignable: true },
+      { id: 3, nombre: 'Usuario', asignable: true },
+    ]
+    // Tenía Admin y Técnico; quien edita marca Usuario, quita Técnico e intenta quitar Admin
+    expect(rolesAGuardar(todos, [1, 2], [3])).toEqual([1, 3])
   })
 })
