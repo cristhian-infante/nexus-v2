@@ -73,12 +73,15 @@ public final class PoliticaTickets {
     }
 
     /**
-     * La conversación se abre cuando un técnico toma el ticket (deja de estar Nuevo). Nadie comenta
-     * un ticket cerrado; en uno resuelto, quien reportó ya no comenta: confirma o reabre con el motivo.
+     * Mientras está Nuevo solo quien reportó agrega datos (un detalle, una foto); TI conversa al tomar el ticket.
+     * Nadie comenta un ticket cerrado; en uno resuelto, quien reportó ya no comenta: confirma o reabre con el motivo.
      */
     static boolean comentar(Quien quien, FichaTicket ticket) {
-        if (ticket.estado == EstadoTicket.NUEVO || ticket.estado == EstadoTicket.CERRADO) {
+        if (ticket.estado == EstadoTicket.CERRADO) {
             return false;
+        }
+        if (ticket.estado == EstadoTicket.NUEVO) {
+            return ticket.creadorId == quien.id();
         }
         if (gestionar(quien, ticket)) {
             return true;

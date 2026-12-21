@@ -24,8 +24,10 @@ export const consultaUsuario = queryOptions({
 export function useSesion() {
   const { data: usuario } = useSuspenseQuery(consultaUsuario)
   const permisos = new Set(usuario.permisos)
-  /** Sin permiso indicado, cualquiera con sesión puede */
-  const puede = (permiso?: string | null) => !permiso || permisos.has(permiso)
+  /** Sin permiso indicado, cualquiera con sesión puede; con una lista, basta uno de ellos */
+  const puede = (permiso?: string | readonly string[] | null) =>
+    !permiso ||
+    (typeof permiso === 'string' ? permisos.has(permiso) : permiso.some((p) => permisos.has(p)))
   return { usuario, puede }
 }
 

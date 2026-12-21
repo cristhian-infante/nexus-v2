@@ -73,9 +73,10 @@ class FlujoTicketTest extends BaseTickets {
         long ticket = ticketDe(reportante);
         bd.update("UPDATE tickets SET equipo_id = ? WHERE id = ?", laptop, ticket);
 
-        // Nuevo: todavía no hay conversación, ni para quien reportó ni para TI
-        mvc.perform(get(API + "/" + ticket).header("Authorization", reportante)).andExpect(jsonPath("$.puede.comentar").value(false));
-        comentar(reportante, ticket, "{\"cuerpo\":\"¿Alguien lo ve?\"}").andExpect(status().isForbidden());
+        // Nuevo: quien reportó ya puede agregar un dato (sigue en espera); TI conversa al iniciar la atención
+        mvc.perform(get(API + "/" + ticket).header("Authorization", reportante)).andExpect(jsonPath("$.puede.comentar").value(true));
+        comentar(reportante, ticket, "{\"cuerpo\":\"Olvidé decir que pasa desde ayer\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.estado").value("nuevo"));
 
         // El jefe lo asigna: sigue Nuevo hasta que el técnico inicia la atención
         accion(jefe, ticket, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isOk())
@@ -510,6 +511,46 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.tickets.total").value(1));
 
         mvc.perform(get(API).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void laBandejaSeOrdenaPorUrgenciaYFiltraPorResponsableYSede() throws Exception {
+        long holgado = ticketDe(reportante);
+        long vencido = ticketDe(reportante);
+        long enPausa = ticketDe(reportante);
+        bd.update("UPDATE tickets SET vence_resolucion_at = now() + interval '3 days' WHERE id = ?", holgado);
+        bd.update("UPDATE tickets SET vence_resolucion_at = now() - interval '1 hour' WHERE id = ?", vencido);
+        bd.update("UPDATE tickets SET estado = 'esperando_usuario', pausado_desde = now(), vence_resolucion_at = now() WHERE id = ?", enPausa);
+
+        // Lo vencido primero, luego lo que vence más tarde, y lo pausado al final
+        mvc.perform(get(API).param("orden", "urgencia").header("Authorization", jefe))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(vencido))
+                .andExpect(jsonPath("$.tickets.datos[1].id").value(holgado))
+                .andExpect(jsonPath("$.tickets.datos[2].id").value(enPausa));
+
+        // Responsable y sede
+        accion(jefe, holgado, "asignar", "{\"asignadoId\":%d}".formatted(id(tecnico1))).andExpect(status().isOk());
+        mvc.perform(get(API).param("responsable", String.valueOf(id(tecnico1))).header("Authorization", jefe))
+                .andExpect(jsonPath("$.tickets.total").value(1))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(holgado));
+        long sede = bd.queryForObject("INSERT INTO sedes (nombre) VALUES ('Sede de prueba') RETURNING id", Long.class);
+        bd.update("UPDATE tickets SET sede_id = ? WHERE id = ?", sede, enPausa);
+        mvc.perform(get(API).param("sede", String.valueOf(sede)).header("Authorization", jefe))
+                .andExpect(jsonPath("$.tickets.total").value(1))
+                .andExpect(jsonPath("$.tickets.datos[0].id").value(enPausa));
+
+        // Para repartir parejo: cada técnico con sus activos, de menos a más carga
+        mvc.perform(get(API).header("Authorization", jefe))
+                .andExpect(jsonPath("$.tecnicos[?(@.id == %d)].activos".formatted(id(tecnico1))).value(1))
+                .andExpect(jsonPath("$.tecnicos[0].activos").value(0));
+
+        // Resueltos hoy, y cuántos a tiempo
+        bd.update("UPDATE tickets SET estado = 'resuelto', resuelto_at = now(), vence_resolucion_at = now() + interval '1 hour' WHERE id = ?", holgado);
+        bd.update("UPDATE tickets SET estado = 'resuelto', resuelto_at = now() WHERE id = ?", vencido);
+        mvc.perform(get(API).header("Authorization", jefe))
+                .andExpect(jsonPath("$.resumen.resueltosHoy").value(2))
+                .andExpect(jsonPath("$.resumen.resueltosHoyATiempo").value(1));
+        mvc.perform(get(API).header("Authorization", reportante)).andExpect(jsonPath("$.resumen.resueltosHoy").doesNotExist());
     }
 
     @Test

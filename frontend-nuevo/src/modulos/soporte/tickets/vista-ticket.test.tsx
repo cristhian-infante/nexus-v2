@@ -14,11 +14,19 @@ const detalle = (cambios: Partial<DetalleTicket['ticket']> = {}, puede = {}): De
     estadoEtiqueta: 'En atención',
     prioridad: 'media',
     prioridadEtiqueta: 'Media',
+    grupo: 'soporte',
+    grupoEtiqueta: 'Soporte técnico',
     categoria: 'Nube',
+    categoriaIcono: 'globe',
     creador: 'Ana Ruiz',
     asignado: 'Juan Pérez',
+    asignadoId: 7,
     sede: 'Lima',
     creadoEn: '2026-11-20T09:14:00',
+    moduloSiga: null,
+    actualizacionSiga: null,
+    aplicacion: null,
+    cierreAutomaticoEn: null,
     descripcion: 'La nube sale en rojo',
     problema: null,
     solucion: null,
@@ -61,7 +69,10 @@ const detalle = (cambios: Partial<DetalleTicket['ticket']> = {}, puede = {}): De
       creadoEn: '2026-11-20T10:01:00',
     },
   ],
-  puede: { gestionar: true, comentar: true, notaInterna: true, ...puede },
+  puede: { gestionar: true, comentar: true, notaInterna: true, verNotasInternas: true, ...puede },
+  tecnicos: [],
+  limitesAdjuntos: null,
+  conexionRemota: null,
 })
 
 const json = (cuerpo: unknown) =>
@@ -99,28 +110,27 @@ function abrir(d: DetalleTicket) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('vista rápida de un ticket', () => {
-  it('muestra el ticket, la conversación con la nota interna aparte y el historial', async () => {
+  it('muestra el ticket y, en una sola línea de tiempo, los mensajes (la nota interna aparte) y los cambios', async () => {
     abrir(detalle())
 
     expect(await screen.findByText('No carga mis documentos')).toBeInTheDocument()
     expect(screen.getByText('Plazo en pausa')).toBeInTheDocument()
-    const conversacion = within(screen.getByRole('list', { name: 'Conversación' }))
+    const conversacion = within(screen.getByRole('region', { name: 'Conversación' }))
+    expect(conversacion.getByText('La nube sale en rojo')).toBeInTheDocument()
     expect(conversacion.getByText('Sale con una X roja')).toBeInTheDocument()
     expect(conversacion.getByText(/Nota interna · Tú/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Historial (1)' }))
-    expect(screen.getByText('Estado: En espera → En atención')).toBeInTheDocument()
+    expect(conversacion.getByText(/Estado: En espera → En atención/)).toBeInTheDocument()
   })
 
   it('responde, o guarda una nota interna, sin salir del panel', async () => {
     const pedidos = abrir(detalle())
     await screen.findByText('No carga mis documentos')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Responder' }))
-    expect(screen.getByText('Escribe un mensaje.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    expect(screen.getByText('Escribe un mensaje o adjunta un archivo.')).toBeInTheDocument()
     expect(pedidos).toHaveLength(0)
 
-    fireEvent.click(screen.getByLabelText('Nota interna'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Nota interna' }))
     fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'Pedí la licencia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar nota' }))
     await waitFor(() => expect(pedidos).toHaveLength(1))
@@ -129,11 +139,11 @@ describe('vista rápida de un ticket', () => {
     expect(JSON.parse(await parte.text())).toEqual({ cuerpo: 'Pedí la licencia', esInterno: true })
   })
 
-  it('marcar resuelto pide el problema y la solución', async () => {
+  it('resolver pide el problema y la solución', async () => {
     const pedidos = abrir(detalle())
     await screen.findByText('No carga mis documentos')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar resuelto' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resolver' }))
     fireEvent.click(screen.getByRole('button', { name: 'Marcar resuelto' }))
     expect(screen.getByText('Describe cuál fue el problema.')).toBeInTheDocument()
     expect(screen.getByText('Describe la solución que aplicaste.')).toBeInTheDocument()
@@ -160,6 +170,39 @@ describe('vista rápida de un ticket', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Iniciar atención' }))
     await waitFor(() => expect(pedidos[0]?.url).toContain('/api/soporte/tickets/12/tomar'))
-    expect(screen.queryByRole('button', { name: 'Responder' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enviar' })).not.toBeInTheDocument()
+  })
+
+  it('quien reportó ve en qué va su ticket y confirma o reabre la solución', async () => {
+    const pedidos = abrir(
+      detalle(
+        { estado: 'resuelto', estadoEtiqueta: 'Resuelto', solucion: 'Se renovó la licencia' },
+        {
+          gestionar: false,
+          comentar: false,
+          notaInterna: false,
+          verNotasInternas: false,
+          confirmar: true,
+          reabrir: true,
+        },
+      ),
+    )
+    const avance = within(await screen.findByRole('list', { name: 'Avance del ticket' }))
+    expect(avance.getAllByText(/: hecho/)).toHaveLength(3)
+    expect(screen.queryByText('Plazo en pausa')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'No, sigue fallando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }))
+    expect(screen.getByText('Cuéntanos en una frase qué sigue fallando.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('¿Qué sigue fallando?'), {
+      target: { value: 'Sigue sin sincronizar' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }))
+    await waitFor(() =>
+      expect(pedidos[0]).toMatchObject({
+        url: expect.stringContaining('/12/reabrir'),
+        cuerpo: { motivo: 'Sigue sin sincronizar' },
+      }),
+    )
   })
 })

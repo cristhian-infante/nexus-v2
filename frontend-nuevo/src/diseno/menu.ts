@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { ArrowLeftRight, House, Laptop } from 'lucide-react'
+import { ArrowLeftRight, House, Laptop, Ticket } from 'lucide-react'
 
 /**
  * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
@@ -10,7 +10,8 @@ export interface ItemMenu {
   titulo: string
   ruta?: string
   icono?: LucideIcon
-  permiso?: string
+  /** Con una lista, basta uno de ellos */
+  permiso?: string | readonly string[]
   hijos?: ItemMenu[]
 }
 
@@ -38,6 +39,17 @@ export const MENU: GrupoMenu[] = [
       },
     ],
   },
+  {
+    titulo: 'Mesa de ayuda',
+    items: [
+      {
+        titulo: 'Tickets',
+        ruta: '/soporte/tickets',
+        icono: Ticket,
+        permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
+      },
+    ],
+  },
 ]
 
 /** Todas las pantallas del menú, en una lista (para el buscador y las rutas aún en construcción) */
@@ -45,7 +57,7 @@ export interface Pantalla {
   titulo: string
   ruta: string
   icono?: LucideIcon
-  permiso?: string
+  permiso?: string | readonly string[]
   grupo: string | undefined
 }
 

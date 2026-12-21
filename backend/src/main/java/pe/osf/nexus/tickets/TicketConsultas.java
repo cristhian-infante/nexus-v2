@@ -53,16 +53,25 @@ public class TicketConsultas {
                           String sede, LocalDateTime creadoEn, LocalDateTime actualizadoEn, long respuestas, Sla.Resolucion sla) {
     }
 
-    public record Filtros(String busqueda, List<String> estado, List<String> prioridad, List<String> grupo, String vista) {
+    public record Filtros(String busqueda, List<String> estado, List<String> prioridad, List<String> grupo, String vista,
+                          List<Long> responsable, List<Long> sede) {
     }
 
     /** enEspera: abiertos que ningún técnico empezó a atender (siguen en "nuevo") */
+    /**
+     * @param resueltosHoy        (solo TI) tickets resueltos hoy por todo el equipo
+     * @param resueltosHoyATiempo (solo TI) de esos, los resueltos dentro del plazo
+     */
     public record Contadores(long activos, long resueltosPorConfirmar, Long asignados, Long sinAsignar, Long vencidos, long cerrados,
-                             Long enEspera) {
+                             Long enEspera, Long resueltosHoy, Long resueltosHoyATiempo) {
+    }
+
+    /** Un técnico al que se puede asignar, con cuántos tickets activos tiene (para repartir parejo). */
+    public record TecnicoConCarga(long id, String name, long activos) {
     }
 
     public record Bandeja(Pagina<Resumen> tickets, Filtros filtros, boolean esTi, boolean puedeRepartir, boolean puedeCrear,
-                          List<Tecnico> tecnicos, Contadores resumen) {
+                          List<TecnicoConCarga> tecnicos, Contadores resumen) {
     }
 
     public record Adjunto(long id, String nombre, String mime, long tamano, boolean esImagen) {
@@ -142,6 +151,14 @@ public class TicketConsultas {
             "responsable", "a.name",
             "actividad", "t.updated_at");
 
+    /**
+     * Por urgencia (orden=urgencia): lo abierto con el reloj corriendo, del plazo más próximo (o ya vencido) al más
+     * lejano; después lo pausado (esperando al usuario) y al final lo resuelto y cerrado.
+     */
+    private static final String ORDEN_POR_URGENCIA = "CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 2 WHEN t.pausado_desde IS NOT NULL "
+            + "OR t.estado = 'esperando_usuario' THEN 1 ELSE 0 END, t.vence_resolucion_at ASC NULLS LAST, "
+            + "CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, t.created_at DESC, t.id DESC";
+
     /** Por defecto: primero lo que sigue abierto, por prioridad y lo más nuevo arriba. */
     private static final String ORDEN_POR_DEFECTO = "CASE WHEN t.estado IN ('resuelto', 'cerrado') THEN 1 ELSE 0 END, "
             + "CASE t.prioridad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, t.created_at DESC, t.id DESC";
@@ -159,12 +176,12 @@ public class TicketConsultas {
     @Transactional(readOnly = true)
     public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina,
                            String orden) {
-        return bandeja(busqueda, estados, prioridades, grupos, vista, pagina, orden, Periodo.NINGUNO);
+        return bandeja(busqueda, estados, prioridades, grupos, vista, pagina, orden, Periodo.NINGUNO, null, null);
     }
 
     @Transactional(readOnly = true)
     public Bandeja bandeja(String busqueda, List<String> estados, List<String> prioridades, List<String> grupos, String vista, int pagina,
-                           String orden, Periodo periodo) {
+                           String orden, Periodo periodo, List<Long> responsables, List<Long> sedes) {
         Quien quien = Quien.actual();
         PoliticaTickets.exigir(PoliticaTickets.verBandeja(quien));
         boolean esTi = quien.puede(Quien.VER_TODOS);
@@ -175,7 +192,9 @@ public class TicketConsultas {
                 validos(estados, Stream.concat(Stream.of("activos"), Stream.of(EstadoTicket.values()).map(EstadoTicket::valor)).toList()),
                 validos(prioridades, Stream.of(PrioridadTicket.values()).map(PrioridadTicket::valor).toList()),
                 validos(grupos, List.of("soporte", "apps")),
-                vista != null && VISTAS.contains(vista) ? vista : null);
+                vista != null && VISTAS.contains(vista) ? vista : null,
+                responsables == null ? List.of() : responsables.stream().distinct().toList(),
+                sedes == null ? List.of() : sedes.stream().distinct().toList());
 
         var parametros = new MapSqlParameterSource("yo", quien.id()).addValue("ahora", ahora);
         var donde = new StringBuilder(" WHERE 1 = 1");
@@ -214,6 +233,15 @@ public class TicketConsultas {
             parametros.addValue("grupos", filtros.grupo());
             donde.append(" AND t.grupo IN (:grupos)");
         }
+        // Responsable y sede son filtros de TI (quien no es TI solo ve los suyos)
+        if (esTi && !filtros.responsable().isEmpty()) {
+            parametros.addValue("responsables", filtros.responsable());
+            donde.append(" AND t.asignado_id IN (:responsables)");
+        }
+        if (esTi && !filtros.sede().isEmpty()) {
+            parametros.addValue("sedes", filtros.sede());
+            donde.append(" AND t.sede_id IN (:sedes)");
+        }
         if (periodo.categoria() != null) {
             parametros.addValue("categoria", periodo.categoria());
             donde.append(" AND t.categoria_id = :categoria");
@@ -250,11 +278,12 @@ public class TicketConsultas {
                   LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
                   LEFT JOIN users a ON a.id = t.asignado_id
                   LEFT JOIN sedes s ON s.id = t.sede_id
-                """ + donde + " ORDER BY " + Orden.sql(orden, ORDEN, ORDEN_POR_DEFECTO) + " LIMIT :limite OFFSET :desplazamiento",
+                """ + donde + " ORDER BY " + ("urgencia".equals(orden) ? ORDEN_POR_URGENCIA : Orden.sql(orden, ORDEN, ORDEN_POR_DEFECTO))
+                        + " LIMIT :limite OFFSET :desplazamiento",
                 parametros, (r, n) -> resumen(r, ahora));
 
         return new Bandeja(new Pagina<>(filas, actual, POR_PAGINA, total, ultima), filtros, esTi, puedeRepartir, PoliticaTickets.crear(quien),
-                puedeRepartir ? fichas.tecnicos() : List.of(), contadores(quien, esTi, ahora));
+                puedeRepartir ? tecnicosConCarga() : List.of(), contadores(quien, esTi, ahora));
     }
 
     /** Vencido: activo, con el reloj corriendo y el plazo de resolución pasado. */
@@ -270,13 +299,31 @@ public class TicketConsultas {
                        COUNT(*) FILTER (WHERE t.estado IN %1$s AND t.asignado_id IS NULL) AS sin_asignar,
                        COUNT(*) FILTER (WHERE %2$s) AS vencidos,
                        COUNT(*) FILTER (WHERE t.estado = 'cerrado') AS cerrados,
-                       COUNT(*) FILTER (WHERE t.estado = 'nuevo') AS en_espera
+                       COUNT(*) FILTER (WHERE t.estado = 'nuevo') AS en_espera,
+                       COUNT(*) FILTER (WHERE t.resuelto_at >= :hoy) AS resueltos_hoy,
+                       COUNT(*) FILTER (WHERE t.resuelto_at >= :hoy
+                                          AND (t.vence_resolucion_at IS NULL OR t.resuelto_at <= t.vence_resolucion_at)) AS a_tiempo_hoy
                   FROM tickets t WHERE 1 = 1 %3$s
-                """.formatted(ACTIVOS, VENCIDO, visibles), parametros);
+                """.formatted(ACTIVOS, VENCIDO, visibles), parametros.addValue("hoy", ahora.toLocalDate().atStartOfDay()));
 
         return new Contadores(numero(fila.get("activos")), numero(fila.get("por_confirmar")),
                 esTi ? numero(fila.get("asignados")) : null, esTi ? numero(fila.get("sin_asignar")) : null, esTi ? numero(fila.get("vencidos")) : null,
-                numero(fila.get("cerrados")), esTi ? numero(fila.get("en_espera")) : null);
+                numero(fila.get("cerrados")), esTi ? numero(fila.get("en_espera")) : null,
+                esTi ? numero(fila.get("resueltos_hoy")) : null, esTi ? numero(fila.get("a_tiempo_hoy")) : null);
+    }
+
+    /** Los técnicos a los que se puede asignar, con sus tickets activos, de menos a más carga. */
+    private List<TecnicoConCarga> tecnicosConCarga() {
+        Map<Long, Long> carga = new java.util.HashMap<>();
+        bd.query("SELECT asignado_id, COUNT(*) FROM tickets WHERE asignado_id IS NOT NULL AND estado IN " + ACTIVOS + " GROUP BY asignado_id",
+                (ResultSet r) -> {
+                    carga.put(r.getLong(1), r.getLong(2));
+                });
+
+        return fichas.tecnicos().stream()
+                .map(t -> new TecnicoConCarga(t.id(), t.name(), carga.getOrDefault(t.id(), 0L)))
+                .sorted(java.util.Comparator.comparingLong(TecnicoConCarga::activos).thenComparing(TecnicoConCarga::name))
+                .toList();
     }
 
     // ── Detalle ────────────────────────────────────────────────────────────────

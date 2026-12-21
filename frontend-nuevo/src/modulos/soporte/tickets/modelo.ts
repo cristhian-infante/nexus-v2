@@ -1,4 +1,5 @@
 import { api } from '@/nucleo/api'
+import type { Pagina } from '@/nucleo/pagina'
 
 export const API_TICKETS = '/api/soporte/tickets'
 
@@ -32,11 +33,19 @@ export interface DetalleTicket {
     estadoEtiqueta: string
     prioridad: string
     prioridadEtiqueta: string
+    grupo: 'soporte' | 'apps'
+    grupoEtiqueta: string
     categoria: string | null
+    categoriaIcono: string | null
     creador: string | null
     asignado: string | null
+    asignadoId: number | null
     sede: string | null
     creadoEn: string
+    moduloSiga: string | null
+    actualizacionSiga: string | null
+    aplicacion: string | null
+    cierreAutomaticoEn: string | null
     descripcion: string | null
     problema: string | null
     solucion: string | null
@@ -64,10 +73,30 @@ export interface DetalleTicket {
     usuario: string | null
     creadoEn: string
   }[]
-  puede: Partial<
-    Record<'gestionar' | 'tomar' | 'comentar' | 'notaInterna' | 'verNotasInternas', boolean>
-  >
+  puede: Partial<Record<AccionTicket, boolean>>
+  tecnicos: { id: number; name: string }[]
+  limitesAdjuntos: { maxArchivos: number; maxKb: number; extensiones: string[] } | null
+  /** El equipo del ticket con sus accesos remotos (solo TI y el responsable) */
+  conexionRemota: {
+    id: number
+    etiqueta: string
+    descripcion: string | null
+    nombrePc: string | null
+    ip: string | null
+    accesos: { herramienta: string; codigo: string }[]
+  } | null
 }
+
+export type AccionTicket =
+  | 'gestionar'
+  | 'tomar'
+  | 'asignar'
+  | 'cerrar'
+  | 'comentar'
+  | 'notaInterna'
+  | 'verNotasInternas'
+  | 'confirmar'
+  | 'reabrir'
 
 /** El detalle de un ticket: lo comparten la vista rápida y, más adelante, la bandeja */
 export const consultaTicket = (id: string) => ({
@@ -123,4 +152,186 @@ export function cambioDelTicket(h: DetalleTicket['historial'][number]): string {
     default:
       return h.campo
   }
+}
+
+// ── Bandeja ────────────────────────────────────────────────────────────────
+
+/** Una fila de la bandeja (TicketConsultas.Resumen) */
+export interface ResumenTicket {
+  id: number
+  codigo: string
+  titulo: string
+  grupo: 'soporte' | 'apps'
+  estado: EstadoTicket
+  estadoEtiqueta: string
+  prioridad: Prioridad
+  prioridadEtiqueta: string
+  categoria: string | null
+  categoriaIcono: string | null
+  creador: string | null
+  asignado: string | null
+  asignadoId: number | null
+  sede: string | null
+  creadoEn: string
+  actualizadoEn: string
+  respuestas: number
+  sla: PlazoTicket | null
+}
+
+export interface TecnicoConCarga {
+  id: number
+  name: string
+  /** Tickets activos asignados */
+  activos: number
+}
+
+export interface Bandeja {
+  tickets: Pagina<ResumenTicket>
+  esTi: boolean
+  puedeRepartir: boolean
+  puedeCrear: boolean
+  tecnicos: TecnicoConCarga[]
+  resumen: {
+    activos: number
+    resueltosPorConfirmar: number
+    asignados: number | null
+    sinAsignar: number | null
+    vencidos: number | null
+    cerrados: number
+    enEspera: number | null
+    resueltosHoy: number | null
+    resueltosHoyATiempo: number | null
+  }
+}
+
+export type Prioridad = 'critica' | 'alta' | 'media' | 'baja'
+
+export const PRIORIDADES: { valor: Prioridad; titulo: string; color: string }[] = [
+  { valor: 'critica', titulo: 'Crítica', color: 'bg-red-600' },
+  { valor: 'alta', titulo: 'Alta', color: 'bg-orange-500' },
+  { valor: 'media', titulo: 'Media', color: 'bg-amber-500' },
+  { valor: 'baja', titulo: 'Baja', color: 'bg-zinc-400' },
+]
+
+export const colorDePrioridad = (p: string) =>
+  PRIORIDADES.find((x) => x.valor === p)?.color ?? 'bg-zinc-400'
+
+/** Las vistas de trabajo de la bandeja: cada una es un pedido a la API */
+export const VISTAS = [
+  {
+    id: 'mios',
+    titulo: 'Asignados a mí',
+    grupo: 'mio',
+    api: { vista: 'asignados', estado: 'activos' },
+  },
+  {
+    id: 'esperando',
+    titulo: 'Esperando usuario',
+    grupo: 'mio',
+    api: { vista: 'asignados', estado: 'esperando_usuario' },
+  },
+  {
+    id: 'confirmar',
+    titulo: 'Por confirmar',
+    grupo: 'mio',
+    api: { vista: 'asignados', estado: 'resuelto' },
+  },
+  { id: 'sin_asignar', titulo: 'Sin asignar', grupo: 'ti', api: { vista: 'sin_asignar' } },
+  { id: 'vencidos', titulo: 'Vencidos', grupo: 'ti', api: { vista: 'vencidos' } },
+  { id: 'activos', titulo: 'Todos los activos', grupo: 'ti', api: { estado: 'activos' } },
+  { id: 'cerrados', titulo: 'Cerrados', grupo: 'ti', api: { estado: 'resuelto,cerrado' } },
+] as const
+
+export type VistaBandeja = (typeof VISTAS)[number]['id']
+
+/** El estado de la bandeja vive en la URL: al volver, recargar o compartir se ve lo mismo */
+export interface BusquedaTickets {
+  vista?: VistaBandeja
+  q?: string
+  prioridad?: string
+  grupo?: string
+  categoria?: string
+  responsable?: string
+  sede?: string
+  pagina?: number
+  /** El ticket abierto al lado */
+  t?: number
+}
+
+const texto = (valor: unknown) =>
+  typeof valor === 'string' && valor.trim() ? valor.trim() : undefined
+
+export function validarBusquedaTickets(search: Record<string, unknown>): BusquedaTickets {
+  const pagina = Number(search.pagina)
+  const abierto = Number(search.t)
+  const vista = texto(search.vista)
+  return {
+    vista: VISTAS.some((v) => v.id === vista) ? (vista as VistaBandeja) : undefined,
+    q: texto(search.q),
+    prioridad: texto(search.prioridad),
+    grupo: texto(search.grupo),
+    categoria: texto(search.categoria),
+    responsable: texto(search.responsable),
+    sede: texto(search.sede),
+    pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
+    t: Number.isInteger(abierto) && abierto > 0 ? abierto : undefined,
+  }
+}
+
+/** Lo que la búsqueda le pide a la API. Quien no es TI ve todos los suyos (la API ya los acota) */
+export function parametrosBandeja(
+  b: BusquedaTickets,
+  esTi: boolean,
+): Record<string, string | undefined> {
+  const vista = VISTAS.find((v) => v.id === (b.vista ?? 'mios'))!
+  return {
+    ...(esTi ? vista.api : {}),
+    busqueda: b.q,
+    prioridad: b.prioridad,
+    grupo: b.grupo,
+    categoria: b.categoria,
+    responsable: esTi ? b.responsable : undefined,
+    sede: esTi ? b.sede : undefined,
+    pagina: b.pagina ? String(b.pagina) : undefined,
+    orden: 'urgencia',
+  }
+}
+
+/** En qué grupo de la lista va un ticket: lo vencido arriba, lo cerrado al final */
+export type GrupoUrgencia =
+  'vencidos' | 'por_vencer' | 'a_tiempo' | 'sin_plazo' | 'en_pausa' | 'por_confirmar' | 'cerrados'
+
+export const GRUPOS_URGENCIA: Record<GrupoUrgencia, string> = {
+  vencidos: 'Vencidos',
+  por_vencer: 'Por vencer',
+  a_tiempo: 'A tiempo',
+  sin_plazo: 'Sin plazo',
+  en_pausa: 'En pausa · esperando al usuario',
+  por_confirmar: 'Esperando confirmación',
+  cerrados: 'Cerrados',
+}
+
+export function grupoDeUrgencia(t: Pick<ResumenTicket, 'estado' | 'sla'>): GrupoUrgencia {
+  if (t.estado === 'cerrado') return 'cerrados'
+  if (t.estado === 'resuelto') return 'por_confirmar'
+  if (t.estado === 'esperando_usuario' || t.sla?.estado === 'pausada') return 'en_pausa'
+  switch (t.sla?.estado) {
+    case 'vencida':
+      return 'vencidos'
+    case 'por_vencer':
+      return 'por_vencer'
+    case 'a_tiempo':
+      return 'a_tiempo'
+    default:
+      return 'sin_plazo'
+  }
+}
+
+/** Cuánto del plazo de resolución ya se usó (0–100), para la barra; sin plazo, null */
+export function plazoUsado(creadoEn: string, sla: PlazoTicket | null, ahora = new Date()) {
+  if (!sla?.venceEn) return null
+  const inicio = new Date(creadoEn).getTime()
+  const fin = new Date(sla.venceEn).getTime()
+  if (fin <= inicio) return 100
+  return Math.min(100, Math.max(0, ((ahora.getTime() - inicio) / (fin - inicio)) * 100))
 }

@@ -27,6 +27,8 @@ import { FichaEquipo } from '@/modulos/inventario/equipos/ficha-equipo'
 import { ListaEquipos } from '@/modulos/inventario/equipos/lista-equipos'
 import { VistaEquipo } from '@/modulos/inventario/equipos/vista-equipo'
 import { VistaTicket } from '@/modulos/soporte/tickets/vista-ticket'
+import { BandejaTickets } from '@/modulos/soporte/tickets/bandeja'
+import { validarBusquedaTickets } from '@/modulos/soporte/tickets/modelo'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -89,7 +91,11 @@ const conSesion = createRoute({
 })
 
 /** Una pantalla que pide permiso: sin él, lo dice ahí mismo (no se redirige a ninguna parte) */
-function conPermiso(permiso: string | undefined, titulo: string, Pantalla: () => React.ReactNode) {
+function conPermiso(
+  permiso: string | readonly string[] | undefined,
+  titulo: string,
+  Pantalla: () => React.ReactNode,
+) {
   return function PantallaConPermiso() {
     const { puede } = useSesion()
     return puede(permiso) ? <Pantalla /> : <SinPermiso titulo={titulo} />
@@ -117,8 +123,20 @@ const fichaEquipo = createRoute({
   component: conPermiso('inventario.equipos.ver-detalle', 'Equipo', FichaEquipo),
 })
 
+/** Mesa de ayuda › Tickets: la bandeja con el ticket abierto al lado */
+const tickets = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/soporte/tickets',
+  validateSearch: validarBusquedaTickets,
+  component: conPermiso(
+    ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
+    'Tickets',
+    BandejaTickets,
+  ),
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
-const CONSTRUIDAS = new Set(['/', '/inventario/equipos'])
+const CONSTRUIDAS = new Set(['/', '/inventario/equipos', '/soporte/tickets'])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
 const enConstruccion = [
@@ -137,7 +155,14 @@ const enConstruccion = [
 export const router = createRouter({
   routeTree: raiz.addChildren([
     ingresar,
-    conSesion.addChildren([inicio, configuracion, equipos, fichaEquipo, ...enConstruccion]),
+    conSesion.addChildren([
+      inicio,
+      configuracion,
+      equipos,
+      fichaEquipo,
+      tickets,
+      ...enConstruccion,
+    ]),
   ]),
   context: { queryClient },
   defaultPreload: 'intent',

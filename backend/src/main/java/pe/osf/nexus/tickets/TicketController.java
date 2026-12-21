@@ -48,7 +48,7 @@ public class TicketController {
     public record Motivo(String motivo) {
     }
 
-    /** Bandeja: estado, prioridad y grupo aceptan varios valores separados por coma. */
+    /** Bandeja: estado, prioridad, grupo, responsable y sede aceptan varios valores separados por coma; orden=urgencia ordena por plazo. */
     @GetMapping
     @PreAuthorize("hasAnyAuthority('soporte.tickets.crear', 'soporte.tickets.ver-todos')")
     public Bandeja bandeja(@RequestParam(required = false) String busqueda,
@@ -61,9 +61,11 @@ public class TicketController {
                            @RequestParam(required = false) Long categoria,
                            @RequestParam(required = false) java.time.LocalDate desde,
                            @RequestParam(required = false) java.time.LocalDate hasta,
-                           @RequestParam(defaultValue = "false") boolean resueltos) {
+                           @RequestParam(defaultValue = "false") boolean resueltos,
+                           @RequestParam(required = false) List<Long> responsable,
+                           @RequestParam(required = false) List<Long> sede) {
         return consultas.bandeja(busqueda, estado, prioridad, grupo, vista, pagina, orden,
-                new TicketConsultas.Periodo(categoria, desde, hasta, resueltos));
+                new TicketConsultas.Periodo(categoria, desde, hasta, resueltos), responsable, sede);
     }
 
     /** Opciones del formulario de nuevo ticket. */

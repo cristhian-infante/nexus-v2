@@ -1,7 +1,9 @@
 import { MENU, type GrupoMenu, type ItemMenu } from './menu'
 
 /** El menú que le toca al usuario: sin los ítems que no puede ver ni los grupos que quedan vacíos */
-export function menuVisible(puede: (permiso?: string | null) => boolean): GrupoMenu[] {
+export function menuVisible(
+  puede: (permiso?: string | readonly string[] | null) => boolean,
+): GrupoMenu[] {
   const filtrar = (items: ItemMenu[]): ItemMenu[] =>
     items
       .map((item) => (item.hijos ? { ...item, hijos: filtrar(item.hijos) } : item))
