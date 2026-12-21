@@ -328,7 +328,7 @@ export function BandejaTickets() {
                 setMarcados((previo) => new Set([...previo].filter((id) => !hechos.includes(id))))
               }
             />
-          ) : (
+          ) : esTi ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <FiltroMultiple
                 titulo="Prioridad"
@@ -388,7 +388,7 @@ export function BandejaTickets() {
                 </Button>
               )}
             </div>
-          )}
+          ) : null}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -687,18 +687,21 @@ function Lista({
         const { icono: Icono, tono } = ICONO_GRUPO[g.grupo]
         return (
           <section key={`${g.grupo}-${i}`} aria-label={GRUPOS_URGENCIA[g.grupo]}>
-            <h2
-              className={cn(
-                'sticky top-0 z-10 flex items-center gap-1.5 bg-card/95 px-3 pt-2.5 pb-1 text-xs font-medium backdrop-blur',
-                tono,
-              )}
-            >
-              <Icono className="size-3.5" aria-hidden />
-              {GRUPOS_URGENCIA[g.grupo]}
-              <span className="font-normal text-muted-foreground tabular-nums">
-                {g.filas.length}
-              </span>
-            </h2>
+            {/* Quien solo reporta ve sus tickets sin agruparlos por plazo */}
+            {esTi && (
+              <h2
+                className={cn(
+                  'sticky top-0 z-10 flex items-center gap-1.5 bg-card/95 px-3 pt-2.5 pb-1 text-xs font-medium backdrop-blur',
+                  tono,
+                )}
+              >
+                <Icono className="size-3.5" aria-hidden />
+                {GRUPOS_URGENCIA[g.grupo]}
+                <span className="font-normal text-muted-foreground tabular-nums">
+                  {g.filas.length}
+                </span>
+              </h2>
+            )}
             <ul>
               {g.filas.map((t) => (
                 <Fila

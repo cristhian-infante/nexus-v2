@@ -68,6 +68,14 @@ const detalle = (cambios: Partial<DetalleTicket['ticket']> = {}, puede = {}): De
       usuario: 'Juan Pérez',
       creadoEn: '2026-11-20T10:01:00',
     },
+    {
+      id: 2,
+      campo: 'asignado',
+      valorAnterior: null,
+      valorNuevo: 'Juan Pérez',
+      usuario: 'Juan Pérez',
+      creadoEn: '2026-11-20T10:00:00',
+    },
   ],
   puede: { gestionar: true, comentar: true, notaInterna: true, verNotasInternas: true, ...puede },
   tecnicos: [],
@@ -127,7 +135,9 @@ describe('vista rápida de un ticket', () => {
     expect(conversacion.getByText('La nube sale en rojo')).toBeInTheDocument()
     expect(conversacion.getByText('Sale con una X roja')).toBeInTheDocument()
     expect(conversacion.getByText(/Nota interna · Tú/)).toBeInTheDocument()
-    expect(conversacion.getByText(/Estado: En espera → En atención/)).toBeInTheDocument()
+    // Los hitos en palabras simples; el cambio de estado automático no se muestra
+    expect(conversacion.getByText('Juan tomó el ticket')).toBeInTheDocument()
+    expect(conversacion.queryByText(/En espera/)).not.toBeInTheDocument()
   })
 
   it('responde, o guarda una nota interna, sin salir del panel', async () => {

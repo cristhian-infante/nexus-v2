@@ -108,12 +108,13 @@ export function VisorFotos({
                     <ChevronLeft aria-hidden />
                   </Button>
                 )}
-                <div className="relative h-full min-w-0 flex-1">
+                {/* A su tamaño real: una captura pequeña no se estira; una foto grande se achica hasta caber */}
+                <div className="flex h-full min-w-0 flex-1 items-center justify-center">
                   <img
                     key={foto.url}
                     src={foto.url}
                     alt={foto.titulo}
-                    className="absolute inset-0 size-full object-contain animate-in fade-in-0"
+                    className="max-h-[85%] max-w-[min(100%,64rem)] rounded-md object-contain shadow-2xl animate-in fade-in-0 zoom-in-95"
                   />
                 </div>
                 {fotos.length > 1 && (

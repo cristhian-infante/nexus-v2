@@ -2,6 +2,18 @@ import { queryOptions } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, ErrorApi } from '@/nucleo/api'
 import type { Pagina } from '@/nucleo/pagina'
+import {
+  ArrowRightLeft,
+  BellRing,
+  CircleCheck,
+  Flag,
+  Laptop,
+  Lock,
+  RotateCcw,
+  UserCheck,
+  UserMinus,
+  type LucideIcon,
+} from 'lucide-react'
 
 export const API_TICKETS = '/api/soporte/tickets'
 
@@ -134,25 +146,42 @@ export function plazoDelTicket(
   }
 }
 
-/** Una línea del historial del ticket en palabras */
-export function cambioDelTicket(h: DetalleTicket['historial'][number]): string {
+const primerNombre = (nombre: string | null) => nombre?.split(' ')[0] ?? 'Alguien'
+
+/**
+ * Un hito del historial en palabras simples, para la conversación. Los cambios de estado automáticos (al responder, el
+ * ticket pasa solo a "Esperando usuario" o "En atención") no se muestran: el estado ya se ve arriba.
+ */
+export function hitoDelTicket(
+  h: DetalleTicket['historial'][number],
+): { icono: LucideIcon; texto: string } | null {
+  const quien = primerNombre(h.usuario)
   switch (h.campo) {
-    case 'creado':
-      return 'Ticket creado'
-    case 'estado':
-      return `Estado: ${h.valorAnterior ?? '—'} → ${h.valorNuevo ?? '—'}`
     case 'asignado':
-      return h.valorNuevo ? `Asignado a ${h.valorNuevo}` : 'Se quitó el responsable'
+      if (!h.valorNuevo) return { icono: UserMinus, texto: 'Se quitó el responsable' }
+      return h.valorNuevo === h.usuario
+        ? { icono: UserCheck, texto: `${quien} tomó el ticket` }
+        : { icono: ArrowRightLeft, texto: `Pasó a ${h.valorNuevo}` }
+    case 'estado':
+      if (h.valorNuevo === 'Resuelto') {
+        return { icono: CircleCheck, texto: `${quien} lo marcó como resuelto` }
+      }
+      if (h.valorNuevo === 'Cerrado') return { icono: Lock, texto: 'Ticket cerrado' }
+      if (h.valorAnterior === 'Resuelto' || h.valorAnterior === 'Cerrado') {
+        return { icono: RotateCcw, texto: `${quien} lo reabrió` }
+      }
+      return null
     case 'prioridad':
-      return `Prioridad: ${h.valorAnterior ?? '—'} → ${h.valorNuevo ?? '—'}`
-    case 'solucion':
-      return 'Se registró la solución'
+      return { icono: Flag, texto: `Prioridad: ${h.valorNuevo?.toLowerCase() ?? '—'}` }
     case 'equipo':
-      return h.valorNuevo ? `Equipo vinculado: ${h.valorNuevo}` : 'Se quitó el equipo'
+      return {
+        icono: Laptop,
+        texto: h.valorNuevo ? `Se vinculó el equipo ${h.valorNuevo}` : 'Se quitó el equipo',
+      }
     case 'recordatorio':
-      return 'Se recordó confirmar la solución'
+      return { icono: BellRing, texto: 'Se le recordó confirmar la solución' }
     default:
-      return h.campo
+      return null
   }
 }
 

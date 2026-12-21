@@ -10,6 +10,7 @@ import {
   ClockArrowDown,
   Copy,
   Ellipsis,
+  FileText,
   Flag,
   Laptop,
   Link2,
@@ -20,6 +21,8 @@ import {
   Send,
   X,
 } from 'lucide-react'
+import { VisorFotos } from '@/compartido/visor-fotos'
+import { VisorDocumento, type DocumentoAbierto } from '@/compartido/visor-documento'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -56,7 +59,7 @@ import {
   API_TICKETS,
   ESTADOS_ABIERTOS,
   PRIORIDADES,
-  cambioDelTicket,
+  hitoDelTicket,
   consultaTicket,
   type AdjuntoTicket,
   type DetalleTicket,
@@ -90,7 +93,7 @@ export function DetalleDeTicket({
   alCambiar?: () => void
 }) {
   const queryClient = useQueryClient()
-  const detalle = useQuery({ ...consultaTicket(String(id)), refetchInterval: 60_000 })
+  const detalle = useQuery({ ...consultaTicket(String(id)), refetchInterval: 5_000 })
   const [confirmar, dialogo] = useConfirmar()
   const d = detalle.data
 
@@ -102,10 +105,10 @@ export function DetalleDeTicket({
   }
 
   /** Una acción del ticket: el backend responde el detalle actualizado */
-  const hacer = async (pedido: () => Promise<DetalleTicket>, aviso: string) => {
+  const hacer = async (pedido: () => Promise<DetalleTicket>, aviso: string | null) => {
     try {
       actualizar(await pedido())
-      toast.success(aviso)
+      if (aviso) toast.success(aviso)
       return true
     } catch (e) {
       toast.error(ErrorApi.desde(e).message)
@@ -599,9 +602,10 @@ function Conversacion({ detalle: d }: { detalle: DetalleTicket }) {
   const finRef = useRef<HTMLDivElement>(null)
   const entradas = [
     ...d.comentarios.map((c) => ({ tipo: 'mensaje' as const, fecha: c.creadoEn, c })),
-    ...d.historial
-      .filter((h) => h.campo !== 'creado')
-      .map((h) => ({ tipo: 'cambio' as const, fecha: h.creadoEn, h })),
+    ...d.historial.flatMap((h) => {
+      const hito = hitoDelTicket(h)
+      return hito ? [{ tipo: 'cambio' as const, fecha: h.creadoEn, h, hito }] : []
+    }),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha))
 
   useEffect(() => {
@@ -621,10 +625,11 @@ function Conversacion({ detalle: d }: { detalle: DetalleTicket }) {
         e.tipo === 'cambio' ? (
           <p
             key={`h${e.h.id}`}
-            className="self-center text-center text-[11px] text-muted-foreground tabular-nums"
+            className="my-1 inline-flex items-center gap-1.5 self-center rounded-full border bg-background px-2.5 py-0.5 text-center text-xs text-muted-foreground"
           >
-            {cambioDelTicket(e.h)}
-            {e.h.usuario ? ` · ${e.h.usuario}` : ''} · {fechaHora(e.h.creadoEn)}
+            <e.hito.icono className="size-3.5 shrink-0" aria-hidden />
+            <span className="text-pretty">{e.hito.texto}</span>
+            <span className="tabular-nums">· {fechaHora(e.h.creadoEn)}</span>
           </p>
         ) : (
           <div
@@ -660,7 +665,7 @@ function Atender({
   hacer,
 }: {
   detalle: DetalleTicket
-  hacer: (pedido: () => Promise<DetalleTicket>, aviso: string) => Promise<boolean>
+  hacer: (pedido: () => Promise<DetalleTicket>, aviso: string | null) => Promise<boolean>
 }) {
   const t = d.ticket
   const base = `${API_TICKETS}/${t.id}`
@@ -695,7 +700,7 @@ function Atender({
     setArchivos(lista.slice(0, maximo))
   }
 
-  const enviar = async (accion: () => Promise<DetalleTicket>, aviso: string) => {
+  const enviar = async (accion: () => Promise<DetalleTicket>, aviso: string | null) => {
     setEnviando(true)
     try {
       const ok = await hacer(accion, aviso)
@@ -716,7 +721,8 @@ function Atender({
     if (
       await enviar(
         () => api.post<DetalleTicket>(`${base}/comentarios`, datos),
-        interna ? 'Nota interna guardada.' : 'Mensaje enviado.',
+        // El mensaje ya aparece en la conversación
+        null,
       )
     ) {
       setTexto('')
@@ -749,9 +755,7 @@ function Atender({
         </p>
         <Button
           disabled={enviando}
-          onClick={() =>
-            void enviar(() => api.post<DetalleTicket>(`${base}/tomar`, {}), 'Atención iniciada.')
-          }
+          onClick={() => void enviar(() => api.post<DetalleTicket>(`${base}/tomar`, {}), null)}
         >
           <Play aria-hidden />
           Iniciar atención
@@ -970,32 +974,62 @@ function Atender({
 
 /** Los archivos del reporte o de un mensaje: las imágenes en miniatura; el resto se descarga */
 function Adjuntos({ ticketId, adjuntos }: { ticketId: number; adjuntos: AdjuntoTicket[] }) {
+  const [foto, setFoto] = useState<number | null>(null)
+  const [documento, setDocumento] = useState<DocumentoAbierto | null>(null)
   if (!adjuntos.length) return null
-  const url = (a: AdjuntoTicket, descargar = false) =>
-    urlApi(`${API_TICKETS}/${ticketId}/adjuntos/${a.id}${descargar ? '?descargar=1' : ''}`)
+  const ruta = (a: AdjuntoTicket) => `${API_TICKETS}/${ticketId}/adjuntos/${a.id}`
+  const imagenes = adjuntos.filter((a) => a.esImagen)
+  const esPdf = (a: AdjuntoTicket) => a.nombre.toLowerCase().endsWith('.pdf')
+  const chip =
+    'inline-flex max-w-full items-center gap-1 truncate rounded-full border bg-background px-2 py-0.5 text-xs hover:bg-muted'
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
-      {adjuntos.map((a) =>
-        a.esImagen ? (
-          <a key={a.id} href={url(a, true)} download={a.nombre} title={`Descargar ${a.nombre}`}>
-            <img
-              src={url(a)}
-              alt={a.nombre}
-              className="size-16 rounded-md object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-            />
-          </a>
-        ) : (
-          <a
-            key={a.id}
-            href={url(a, true)}
-            download={a.nombre}
-            className="inline-flex max-w-full items-center gap-1 truncate rounded-full border bg-background px-2 py-0.5 text-xs hover:bg-muted"
-          >
-            <Paperclip className="size-3" aria-hidden />
-            {a.nombre}
-          </a>
-        ),
-      )}
+      {imagenes.map((a, i) => (
+        <button
+          key={a.id}
+          type="button"
+          onClick={() => setFoto(i)}
+          title={`Ver ${a.nombre}`}
+          className="rounded-md transition-opacity hover:opacity-80"
+        >
+          <img
+            src={urlApi(ruta(a))}
+            alt={a.nombre}
+            className="size-16 rounded-md object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+          />
+        </button>
+      ))}
+      {adjuntos
+        .filter((a) => !a.esImagen)
+        .map((a) =>
+          esPdf(a) ? (
+            <button
+              key={a.id}
+              type="button"
+              className={chip}
+              onClick={() => setDocumento({ ruta: ruta(a), titulo: a.nombre })}
+            >
+              <FileText className="size-3" aria-hidden />
+              {a.nombre}
+            </button>
+          ) : (
+            <a
+              key={a.id}
+              href={urlApi(`${ruta(a)}?descargar=1`)}
+              download={a.nombre}
+              className={chip}
+            >
+              <Paperclip className="size-3" aria-hidden />
+              {a.nombre}
+            </a>
+          ),
+        )}
+      <VisorFotos
+        fotos={imagenes.map((a) => ({ url: urlApi(ruta(a)), titulo: a.nombre, nombre: a.nombre }))}
+        indice={foto}
+        alCambiar={setFoto}
+      />
+      <VisorDocumento documento={documento} alCerrar={() => setDocumento(null)} />
     </div>
   )
 }

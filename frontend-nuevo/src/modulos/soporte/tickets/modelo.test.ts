@@ -6,6 +6,7 @@ import {
   parametrosBandeja,
   plazoUsado,
   validarBusquedaTickets,
+  hitoDelTicket,
 } from './modelo'
 
 describe('bandeja de tickets', () => {
@@ -96,5 +97,32 @@ describe('acciones en lote', () => {
     const salieron = await hacerEnLote(tickets, accion, (n) => `${n} listos`)
     expect(accion).toHaveBeenCalledTimes(2)
     expect(salieron.map((t) => t.id)).toEqual([1])
+  })
+})
+
+describe('hitoDelTicket', () => {
+  const h = (campo: string, valorAnterior: string | null, valorNuevo: string | null) => ({
+    id: 1,
+    campo,
+    valorAnterior,
+    valorNuevo,
+    usuario: 'José Benites Espinoza',
+    creadoEn: '2026-12-21T12:59:00',
+  })
+
+  it('dice los hitos en palabras simples y oculta los cambios de estado automáticos', () => {
+    expect(hitoDelTicket(h('estado', 'Esperando usuario', 'En atención'))).toBeNull()
+    expect(hitoDelTicket(h('estado', 'En atención', 'Esperando usuario'))).toBeNull()
+    expect(hitoDelTicket(h('creado', null, 'TIC-00013'))).toBeNull()
+    expect(hitoDelTicket(h('asignado', null, 'José Benites Espinoza'))?.texto).toBe(
+      'José tomó el ticket',
+    )
+    expect(hitoDelTicket(h('asignado', null, 'Cecilia Palacios'))?.texto).toBe(
+      'Pasó a Cecilia Palacios',
+    )
+    expect(hitoDelTicket(h('estado', 'En atención', 'Resuelto'))?.texto).toBe(
+      'José lo marcó como resuelto',
+    )
+    expect(hitoDelTicket(h('estado', 'Resuelto', 'En atención'))?.texto).toBe('José lo reabrió')
   })
 })
