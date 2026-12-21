@@ -136,10 +136,11 @@ elimina.
 |---|---|
 | Base del proyecto (React, shadcn/ui, colores, sesión con Microsoft) | Hecho |
 | Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Hecho (el menú muestra solo los módulos construidos) |
-| Inventario: equipos | En construcción: lista y vista rápida hechas; falta la ficha y las acciones |
+| Inventario: equipos | Construido (lista, ficha, acciones, soporte por ticket); falta la prueba del usuario |
 | Inventario: asignaciones y actas | Demo aprobado |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
-| Soporte: tickets y solicitudes | Pendiente |
+| Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
+| Soporte: solicitudes | Pendiente |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |
 | Seguridad y configuración | Pendiente |
 | Inicio (dashboard) | Pendiente |
