@@ -140,7 +140,7 @@ elimina.
 | Inventario: actas (asignar, devolver y transferir van en la ficha del equipo) | Hecho |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
-| Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); falta Áreas y aprobadores en Configuración |
+| Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |
 | Seguridad y configuración | Pendiente |
 | Inicio (dashboard) | Pendiente |

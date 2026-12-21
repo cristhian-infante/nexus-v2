@@ -468,6 +468,10 @@ public class Areas {
         if (datos.gerenteId() != null && !usuarioActivo(datos.gerenteId())) {
             errores.put("gerenteId", "El gerente debe ser un usuario activo.");
         }
+        // Activa y sin jefe ni gerente, sus solicitudes quedarían sin nadie que las apruebe
+        if ((datos.estado() == null || datos.estado()) && datos.jefeId() == null && datos.gerenteId() == null) {
+            errores.putIfAbsent("jefeId", "Elige al menos el jefe o el gerente: sin ellos nadie aprueba las solicitudes del área.");
+        }
 
         if (!errores.isEmpty()) {
             throw new ErrorDeValidacion(errores);

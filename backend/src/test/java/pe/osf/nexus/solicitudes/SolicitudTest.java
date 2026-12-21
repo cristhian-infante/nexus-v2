@@ -1233,6 +1233,25 @@ class SolicitudTest extends PruebaIntegracion {
     // ── Áreas ──────────────────────────────────────────────────────────────────
 
     @Test
+    void unAreaActivaNecesitaJefeOGerenteParaQueAlguienApruebeSusSolicitudes() throws Exception {
+        String configurador = usuarioCon("soporte.solicitudes.configurar");
+
+        mvc.perform(post(API + "/areas").header("Authorization", configurador).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Planta Matarani\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.jefeId[0]").value("Elige al menos el jefe o el gerente: sin ellos nadie aprueba las solicitudes del área."));
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(post(API + "/areas").header("Authorization", configurador)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Planta Matarani\",\"gerenteId\":" + idGerente + "}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+
+        // Desactivada ya no recibe solicitudes: no necesita aprobadores
+        mvc.perform(put(API + "/areas/" + id).header("Authorization", configurador).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Planta Matarani\",\"estado\":false}"))
+                .andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT estado FROM areas WHERE id = ?", Boolean.class, id)).isFalse();
+    }
+
+    @Test
     void conRrhhConfiguradaLasAreasSalenSoloDeRrhhYSePuedenQuitarLasVacias() throws Exception {
         when(rrhh.configurado()).thenReturn(true);
         String configurador = usuarioCon("soporte.solicitudes.configurar");

@@ -33,6 +33,8 @@ import { BandejaSolicitudes } from '@/modulos/soporte/solicitudes/bandeja'
 import { validarBusquedaSolicitudes } from '@/modulos/soporte/solicitudes/modelo'
 import { BandejaActas } from '@/modulos/inventario/actas/bandeja'
 import { validarBusquedaActas } from '@/modulos/inventario/actas/modelo'
+import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
+import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -147,6 +149,14 @@ const solicitudes = createRoute({
   component: BandejaSolicitudes,
 })
 
+/** Configuración › Áreas y aprobadores de las solicitudes */
+const areas = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/areas',
+  validateSearch: validarBusquedaAreas,
+  component: conPermiso('soporte.solicitudes.configurar', 'Áreas y aprobadores', AreasYAprobadores),
+})
+
 /** Equipos › Actas: TI les hace seguimiento; cualquiera ve y firma las suyas */
 const actas = createRoute({
   getParentRoute: () => conSesion,
@@ -208,6 +218,7 @@ export const router = createRouter({
       solicitudes,
       actas,
       actaDeCorreo,
+      areas,
       ...enConstruccion,
     ]),
   ]),
