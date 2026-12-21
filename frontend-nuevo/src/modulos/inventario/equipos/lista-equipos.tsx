@@ -413,9 +413,15 @@ function FilaDeEquipo({
     <TableRow
       data-state={abierto || marcado ? 'selected' : undefined}
       className="group cursor-pointer"
-      // La fila entera abre la vista rápida; el enlace de la etiqueta es el mismo destino para el teclado
+      // La fila entera abre la vista rápida; el enlace de la etiqueta es el mismo destino para el teclado.
+      // Un clic dentro de un panel o menú abierto desde la fila (Reservar, Asignar…) también llega aquí, porque
+      // React lo hace subir por los portales: solo cuenta lo que de verdad está dentro de la fila.
       onClick={(evento) => {
-        if (!(evento.target as HTMLElement).closest('a,button,input,[role=menu]')) {
+        const destino = evento.target as HTMLElement
+        if (
+          evento.currentTarget.contains(destino) &&
+          !destino.closest('a,button,input,[role=menu]')
+        ) {
           ;(evento.currentTarget.querySelector('a') as HTMLAnchorElement | null)?.click()
         }
       }}
