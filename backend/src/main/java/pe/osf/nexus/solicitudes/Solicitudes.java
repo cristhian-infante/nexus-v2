@@ -897,6 +897,42 @@ public class Solicitudes {
         return true;
     }
 
+    /** Horas mínimas entre un recordatorio y el siguiente que se pide a mano. */
+    public static final int HORAS_ENTRE_RECORDATORIOS = 3;
+
+    /**
+     * Recordatorio pedido a mano (quien la pidió o TI) al aprobador de turno. No cuenta para los
+     * automáticos, pero marca la hora: el siguiente automático espera un día de oficina desde aquí.
+     */
+    @Transactional
+    public void recordarAhora(long id, Actor actor) {
+        Actual s = bloquear(id);
+        if (s.solicitanteId() != actor.id() && !actor.verTodas()) {
+            throw new AccessDeniedException("Solo quien la pidió o TI pueden recordarle al aprobador.");
+        }
+        if (!s.estado().esperaAprobacion()) {
+            throw new ErrorDeValidacion("solicitud", "La solicitud ya no espera aprobación.");
+        }
+        Long aprobador = SolicitudConsultas.aprobadorActual(s.estado(), s.filtroId(), s.jefeId(), s.gerenteId());
+        if (aprobador == null) {
+            throw new ErrorDeValidacion("solicitud", "Aún no tiene quién la apruebe: asígnale un aprobador.");
+        }
+        var fila = bd.queryForMap("SELECT " + SolicitudConsultas.ESPERA_DESDE + " AS desde, s.recordatorio_aprobacion_at"
+                + " FROM solicitudes s WHERE s.id = ?", id);
+        LocalDateTime esperaDesde = ((Timestamp) fila.get("desde")).toLocalDateTime();
+        LocalDateTime ultimo = fila.get("recordatorio_aprobacion_at") == null ? null : ((Timestamp) fila.get("recordatorio_aprobacion_at")).toLocalDateTime();
+        LocalDateTime ahora = LocalDateTime.now().withNano(0);
+        if (ultimo != null && !ultimo.isBefore(esperaDesde) && ultimo.isAfter(ahora.minusHours(HORAS_ENTRE_RECORDATORIOS))) {
+            throw new ErrorDeValidacion("solicitud", "Ya se le recordó hace poco. Podrás volver a recordarle en unas horas.");
+        }
+
+        String nombre = bd.queryForObject("SELECT name FROM users WHERE id = ?", String.class, aprobador);
+        bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = ? WHERE id = ?", ahora, id);
+        registrar(id, actor.id(), "recordatorio", "Le recordó a " + nombre + " que tiene pendiente aprobarla.");
+        long dias = Math.max(1, HorarioLaboral.minutosEntre(esperaDesde, ahora) / HorarioLaboral.MINUTOS_POR_DIA);
+        avisos.recordatorio(contexto(s, null), s.estado(), dias, false, nombre);
+    }
+
     /**
      * Vincula (o desvincula) una asignación de equipo a la solicitud: así se sabe qué equipo se
      * entregó por ella y se llega a su acta. Mismas acciones de historial que la vinculación

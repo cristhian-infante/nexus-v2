@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -14,7 +14,6 @@ import {
   MessageCircle,
   Plus,
   PauseCircle,
-  Search,
   SearchX,
   Ticket,
   TriangleAlert,
@@ -22,7 +21,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import {
   DropdownMenu,
@@ -32,6 +30,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Atajo, Buscador } from '@/compartido/bandeja'
+import { hace, usePantallaAncha } from '@/compartido/pantalla'
 import { FiltroMultiple } from '@/compartido/filtro-multiple'
 import { api, ErrorApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
@@ -81,24 +81,6 @@ const ICONO_GRUPO: Record<GrupoUrgencia, { icono: LucideIcon; tono: string }> = 
 interface OpcionesFormulario {
   categorias: { id: number; nombre: string; grupo: string; icono: string | null }[]
   sedes: { id: number; nombre: string }[]
-}
-
-/** Pantalla ancha (lg): la lista y el ticket lado a lado; si no, el ticket se abre en un panel */
-function usePantallaAncha() {
-  return useSyncExternalStore(
-    (avisar) => {
-      const consulta = window.matchMedia('(min-width: 1024px)')
-      consulta.addEventListener('change', avisar)
-      return () => consulta.removeEventListener('change', avisar)
-    },
-    () => window.matchMedia('(min-width: 1024px)').matches,
-  )
-}
-
-/** "hace 12 s", "hace 3 min" */
-function hace(desde: number, ahora: number) {
-  const segundos = Math.max(0, Math.round((ahora - desde) / 1000))
-  return segundos < 60 ? `hace ${segundos} s` : `hace ${Math.round(segundos / 60)} min`
 }
 
 const elegidos = (valor: string | undefined) => (valor ? valor.split(',').filter(Boolean) : [])
@@ -302,6 +284,8 @@ export function BandejaTickets() {
             <span className="flex-1" />
             <Buscador
               key={limpiezas}
+              etiqueta="Buscar tickets"
+              ejemplo="Buscar o ir a TIC-0012"
               ref={buscador}
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
@@ -831,58 +815,5 @@ function Vacio({ hayFiltros, esTi }: { hayFiltros: boolean; esTi: boolean }) {
             : 'Aquí verás tus tickets y en qué va cada uno.'}
       </p>
     </div>
-  )
-}
-
-function Atajo({ teclas, texto }: { teclas: string[]; texto: string }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {teclas.map((t) => (
-        <kbd
-          key={t}
-          className="rounded border bg-background px-1 font-mono text-[10px] text-muted-foreground"
-        >
-          {t}
-        </kbd>
-      ))}
-      {texto}
-    </span>
-  )
-}
-
-/** Búsqueda con espera (no pide en cada tecla); "TIC-0012" lo encuentra directo */
-function Buscador({
-  ref,
-  valor,
-  alCambiar,
-}: {
-  ref: React.Ref<HTMLInputElement>
-  valor: string
-  alCambiar: (valor: string) => void
-}) {
-  const [texto, setTexto] = useState(valor)
-  useEffect(() => {
-    if (texto.trim() === valor) return
-    const espera = setTimeout(() => alCambiar(texto.trim()), 300)
-    return () => clearTimeout(espera)
-  }, [texto]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <InputGroup className="h-8 w-full sm:w-64">
-      <InputGroupAddon>
-        <Search aria-hidden />
-      </InputGroupAddon>
-      <InputGroupInput
-        ref={ref}
-        type="search"
-        aria-label="Buscar tickets"
-        placeholder="Buscar o ir a TIC-0012"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-      />
-      <InputGroupAddon align="inline-end" className={cn(texto && 'hidden')}>
-        <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
-      </InputGroupAddon>
-    </InputGroup>
   )
 }

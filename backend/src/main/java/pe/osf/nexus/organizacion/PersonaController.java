@@ -418,10 +418,10 @@ public class PersonaController {
     /**
      * Lo que RR.HH. (Planillas) tiene de ese documento, para llenar el formulario de una persona nueva. La empresa, la
      * sede y el cargo van con su id si ya existen; si no, solo su nombre (se crean al guardar). {@code encontrado} es
-     * false si no está o RR.HH. no responde.
+     * false si no está o RR.HH. no responde. También lo usa quien pide accesos para alguien que ingresa (solicitudes).
      */
     @GetMapping("/rrhh/{documento}")
-    @PreAuthorize("hasAuthority('organizacion.personas.crear')")
+    @PreAuthorize("hasAnyAuthority('organizacion.personas.crear', 'soporte.solicitudes.crear')")
     public DeRrhh deRrhh(@PathVariable String documento) {
         Trabajador t = null;
         if (rrhh.configurado()) {

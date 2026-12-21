@@ -144,6 +144,15 @@ public class SolicitudController {
         return consultas.detalle(id, actor);
     }
 
+    /** Quien la pidió o TI le recuerdan al aprobador de turno que la espera. */
+    @PostMapping("/{id}/recordar")
+    public Detalle recordar(@PathVariable long id, Authentication autenticacion) {
+        var actor = Actor.de(autenticacion);
+        solicitudes.recordarAhora(id, actor);
+
+        return consultas.detalle(id, actor);
+    }
+
     /** Tomarla uno mismo (sin técnico) o asignarla a otro técnico. */
     @PostMapping("/{id}/tomar")
     public Detalle tomar(@PathVariable long id, @RequestBody(required = false) Toma toma, Authentication autenticacion) {

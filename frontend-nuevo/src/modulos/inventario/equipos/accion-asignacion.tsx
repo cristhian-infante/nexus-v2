@@ -15,30 +15,9 @@ import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
-import { CATEGORIAS_EVIDENCIA, type DetalleEquipo } from './modelo'
+import { CATEGORIAS_EVIDENCIA, ETIQUETAS_CHECKLIST, type DetalleEquipo } from './modelo'
 
 const API_ASIGNACIONES = '/api/inventario/asignaciones'
-
-/** Los ítems de la hoja de entrega (configuración del equipo de cómputo y del celular) */
-const ETIQUETAS_CHECKLIST: Record<string, string> = {
-  usuario_admin: 'Usuario administrador',
-  usuario_estandar: 'Usuario estándar',
-  vpn: 'VPN',
-  office: 'Office',
-  windows: 'Activación de Windows',
-  siga: 'ERP SIGA y carpeta sigga_files',
-  antivirus: 'Antivirus',
-  firma_outlook: 'Firma en Outlook',
-  papel_tapiz: 'Papel tapiz de la empresa',
-  bloqueo_pantalla: 'Bloqueo de pantalla a los 5 min',
-  bloqueo_usb: 'Bloqueo de USB',
-  correo_mfa: 'Correo con MFA',
-  onedrive: 'OneDrive con copia de seguridad',
-  directiva_contrasena: 'Directiva de contraseña de Windows',
-  induccion_ti: 'Inducción de la Política de TI',
-  impresoras: 'Impresoras con ID',
-  wifi_mac: 'WiFi con MAC ADDRESS',
-}
 
 const MOTIVOS_DEVOLUCION: Record<string, string> = {
   AVERIA: 'Avería',

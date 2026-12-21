@@ -29,6 +29,8 @@ import { VistaEquipo } from '@/modulos/inventario/equipos/vista-equipo'
 import { VistaTicket } from '@/modulos/soporte/tickets/vista-ticket'
 import { BandejaTickets } from '@/modulos/soporte/tickets/bandeja'
 import { validarBusquedaTickets } from '@/modulos/soporte/tickets/modelo'
+import { BandejaSolicitudes } from '@/modulos/soporte/solicitudes/bandeja'
+import { validarBusquedaSolicitudes } from '@/modulos/soporte/solicitudes/modelo'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -135,8 +137,21 @@ const tickets = createRoute({
   ),
 })
 
+/** Mesa de ayuda › Solicitudes: cualquiera ve las que pidió o le toca aprobar; TI, todas */
+const solicitudes = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/soporte/solicitudes',
+  validateSearch: validarBusquedaSolicitudes,
+  component: BandejaSolicitudes,
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
-const CONSTRUIDAS = new Set(['/', '/inventario/equipos', '/soporte/tickets'])
+const CONSTRUIDAS = new Set([
+  '/',
+  '/inventario/equipos',
+  '/soporte/tickets',
+  '/soporte/solicitudes',
+])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
 const enConstruccion = [
@@ -161,6 +176,7 @@ export const router = createRouter({
       equipos,
       fichaEquipo,
       tickets,
+      solicitudes,
       ...enConstruccion,
     ]),
   ]),

@@ -590,3 +590,24 @@ export const textoMotivo = (
 /** Los estados que se eligen en "Cambiar estado": reservar y dar de baja van por su lado */
 export const estadosParaCambiar = (e: DetalleEquipo) =>
   e.estadosSiguientes.filter((estado) => estado !== 'RESERVADO' && estado !== 'INACTIVO')
+
+/** Los ítems de la hoja de entrega (configuración del equipo de cómputo y del celular) */
+export const ETIQUETAS_CHECKLIST: Record<string, string> = {
+  usuario_admin: 'Usuario administrador',
+  usuario_estandar: 'Usuario estándar',
+  vpn: 'VPN',
+  office: 'Office',
+  windows: 'Activación de Windows',
+  siga: 'ERP SIGA y carpeta sigga_files',
+  antivirus: 'Antivirus',
+  firma_outlook: 'Firma en Outlook',
+  papel_tapiz: 'Papel tapiz de la empresa',
+  bloqueo_pantalla: 'Bloqueo de pantalla a los 5 min',
+  bloqueo_usb: 'Bloqueo de USB',
+  correo_mfa: 'Correo con MFA',
+  onedrive: 'OneDrive con copia de seguridad',
+  directiva_contrasena: 'Directiva de contraseña de Windows',
+  induccion_ti: 'Inducción de la Política de TI',
+  impresoras: 'Impresoras con ID',
+  wifi_mac: 'WiFi con MAC ADDRESS',
+}

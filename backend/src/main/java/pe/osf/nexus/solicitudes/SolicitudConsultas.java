@@ -65,7 +65,7 @@ public class SolicitudConsultas {
      */
     public record Fila(long id, String codigo, String personaNombre, String solicitante, String area, String estado, String estadoEtiqueta,
                        String resumen, String aprobadorActual, String filtro, String jefe, String gerente, String tecnico, LocalDateTime creadaEn,
-                       LocalDateTime esperaDesde, Long minutosEspera, boolean puedoAprobar) {
+                       LocalDateTime esperaDesde, Long minutosEspera, boolean puedoAprobar, String paraQuien) {
     }
 
     /**
@@ -202,7 +202,7 @@ public class SolicitudConsultas {
             END""";
 
     private static final String COLUMNAS_FILA = """
-            s.id, s.numero, s.persona_nombre, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
+            s.id, s.numero, s.persona_nombre, s.para_quien, s.estado, s.created_at, us.name AS solicitante, ar.nombre AS area,
             uf.name AS filtro, uj.name AS jefe, ug.name AS gerente, ut.name AS tecnico, s.filtro_id, s.jefe_id, s.gerente_id,
             """ + ESPERA_DESDE + " AS espera_desde,\n" + COLUMNAS_BLOQUES;
 
@@ -591,7 +591,7 @@ public class SolicitudConsultas {
         return new Fila(r.getLong("id"), OpcionesSolicitud.codigo(r.getLong("numero")), r.getString("persona_nombre"), r.getString("solicitante"),
                 r.getString("area"), estado.valor(), estado.etiqueta(), resumen(r), nombreAprobador(estado, filtro, jefe, gerente), filtro, jefe, gerente,
                 r.getString("tecnico"), fecha(r.getTimestamp("created_at")), esperaDesde, minutosEspera(esperaDesde),
-                aprobador != null && aprobador == actorId);
+                aprobador != null && aprobador == actorId, r.getString("para_quien"));
     }
 
     /** Minutos de oficina desde {@code desde} hasta ahora (null si no espera) */

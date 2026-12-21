@@ -293,6 +293,9 @@ class SolicitudTest extends PruebaIntegracion {
 
         // Sin el permiso de crear no hay formulario
         mvc.perform(get(API + "/formulario").header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+        // Para un ingreso, quien pide busca a la persona en RR.HH. por su documento
+        mvc.perform(get("/api/organizacion/personas/rrhh/12345678").header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/organizacion/personas/rrhh/12345678").header("Authorization", solicitante)).andExpect(status().isOk());
     }
 
     @Test
@@ -587,6 +590,28 @@ class SolicitudTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.puede.cancelar").value(false));
         assertThat(avisos()).hasSize(antes);
         accion(gerente, otra, "aprobar", "{}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void quienLaPidioOTiLeRecuerdanAlAprobadorSinInsistirCadaRato() throws Exception {
+        long id = crear(solicitante, PARA_MI_CORREO);
+
+        accion(extrano, id, "recordar", "{}").andExpect(status().isForbidden());
+        accion(solicitante, id, "recordar", "{}").andExpect(status().isOk());
+        assertThat(avisosDe(idGerente)).contains("recordatorio_aprobacion");
+        assertThat(bd.queryForObject("SELECT detalle FROM solicitud_historial WHERE solicitud_id = ? AND accion = 'recordatorio'", String.class, id))
+                .isEqualTo("Le recordó a Gina Gerente que tiene pendiente aprobarla.");
+
+        // Otra vez enseguida (aunque sea TI): se espera unas horas
+        accion(ti, id, "recordar", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.solicitud[0]").value("Ya se le recordó hace poco. Podrás volver a recordarle en unas horas."));
+        bd.update("UPDATE solicitudes SET recordatorio_aprobacion_at = recordatorio_aprobacion_at - interval '4 hours' WHERE id = ?", id);
+        accion(ti, id, "recordar", "{}").andExpect(status().isOk());
+
+        accion(gerente, id, "aprobar", "{}");
+        accion(solicitante, id, "recordar", "{}")
+                .andExpect(jsonPath("$.errors.solicitud[0]").value("La solicitud ya no espera aprobación."));
     }
 
     // ── Atención de TI ─────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { ArrowLeftRight, House, Laptop, Ticket } from 'lucide-react'
+import { ArrowLeftRight, FileCheck2, House, Laptop, Ticket } from 'lucide-react'
 
 /**
  * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
@@ -48,6 +48,8 @@ export const MENU: GrupoMenu[] = [
         icono: Ticket,
         permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
       },
+      // Sin permiso: cualquiera ve las que pidió o le toca aprobar
+      { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: FileCheck2 },
     ],
   },
 ]
