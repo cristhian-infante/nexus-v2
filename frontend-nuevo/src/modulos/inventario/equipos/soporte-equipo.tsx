@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  PanelRightOpen,
+  Eye,
   ChevronDown,
   CircleCheck,
   FileText,
@@ -1269,7 +1269,7 @@ function EnCurso({ tickets }: { tickets: TicketAbierto[] }) {
                 className="h-fit shrink-0"
                 onClick={() => abrir('ticket', String(t.id))}
               >
-                <PanelRightOpen aria-hidden />
+                <Eye aria-hidden />
                 Ver ticket
               </Button>
             </li>
