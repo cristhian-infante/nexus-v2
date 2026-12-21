@@ -93,6 +93,15 @@ export function NuevaSolicitud({
   )
 }
 
+/** "MARÍA QUISPE" (como viene de Planillas) → "María Quispe" */
+const nombrePropio = (texto: string) =>
+  texto
+    .toLocaleLowerCase('es')
+    .replace(
+      /(^|\s)(\p{L})/gu,
+      (_, espacio: string, letra: string) => espacio + letra.toLocaleUpperCase('es'),
+    )
+
 const BLOQUE_DEL_CAMPO = (campo: string): boolean =>
   campo === 'bloques' || LISTA_BLOQUES.some((b) => campo === b || campo.startsWith(`${b}.`))
 
@@ -158,7 +167,7 @@ function Formulario({
         `/api/organizacion/personas/rrhh/${encodeURIComponent(documento.trim())}`,
       )
       if (r.encontrado) {
-        const completo = [r.nombres, r.apellidos].filter(Boolean).join(' ')
+        const completo = nombrePropio([r.nombres, r.apellidos].filter(Boolean).join(' '))
         if (completo) setNombre(completo)
         if (r.cargo) setCargo(r.cargo)
         if (r.empresaId) setEmpresaId(r.empresaId)
@@ -167,7 +176,8 @@ function Formulario({
       return r
     },
     enabled: ingreso && documentoListo,
-    staleTime: Infinity,
+    // Sin guardarla: al volver a abrir el formulario, el mismo documento vuelve a llenar los datos
+    gcTime: 0,
     retry: false,
   })
 

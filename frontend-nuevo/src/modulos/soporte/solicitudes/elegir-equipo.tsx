@@ -71,18 +71,22 @@ export function ElegirEquipoDeTarea({
     queryFn: () => api.get<EquipoAsignable[]>('/api/inventario/asignaciones/equipos-asignables'),
     gcTime: 0,
   })
-  // La persona de la solicitud, ya elegida (se puede cambiar)
+  // La persona de la solicitud (por su id o, si aún no se vinculó, por su documento), ya elegida; se puede cambiar
   const buscada = useQuery({
     queryKey: ['personas', 'buscar', s.documento || s.personaNombre],
     queryFn: () =>
       api.get<PersonaEncontrada[]>('/api/organizacion/personas/buscar', {
         texto: s.documento || s.personaNombre,
       }),
-    enabled: s.personaId !== null,
+    enabled: s.personaId !== null || !!s.documento,
   })
   const [persona, setPersona] = useState<PersonaEncontrada | null | undefined>(undefined)
   const elegidaPersona =
-    persona !== undefined ? persona : (buscada.data?.find((p) => p.id === s.personaId) ?? null)
+    persona !== undefined
+      ? persona
+      : (buscada.data?.find(
+          (p) => p.id === s.personaId || (!!s.documento && p.numeroDocumento === s.documento),
+        ) ?? null)
 
   const [filtro, setFiltro] = useState('')
   const [equipo, setEquipo] = useState<EquipoAsignable | null>(null)

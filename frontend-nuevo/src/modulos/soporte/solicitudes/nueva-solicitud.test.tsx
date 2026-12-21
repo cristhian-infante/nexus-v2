@@ -60,8 +60,8 @@ function abrir() {
     if (url.includes('/rrhh/')) {
       return json({
         encontrado: true,
-        nombres: 'María',
-        apellidos: 'Quispe Rojas',
+        nombres: 'MARÍA',
+        apellidos: 'QUISPE ROJAS',
         empresaId: 1,
         sedeId: 5,
         cargo: 'Asistente de almacén',
