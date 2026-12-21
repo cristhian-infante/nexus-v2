@@ -34,6 +34,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { Seleccion } from '@/compartido/seleccion'
 import { Buscador } from '@/compartido/bandeja'
 import { useConfirmar } from '@/compartido/confirmar'
 import { Campo } from '@/compartido/panel'
@@ -57,6 +58,7 @@ import {
 } from './definiciones'
 import { FirmasDeTi } from './firmas'
 import { PersonasYUsuarios } from './personas'
+import { nombreApp } from '@/nucleo/marca'
 
 const ruta = getRouteApi('/con-sesion/configuracion/catalogos')
 
@@ -821,22 +823,15 @@ function CampoGenerico({
           onChange={(e) => alCambiar(e.target.value)}
         />
       ) : campo.tipo === 'opcion' ? (
-        <Select
-          value={valor ? String(valor) : undefined}
+        <Seleccion
+          id={id}
+          valor={valor ? String(valor) : ''}
           disabled={deshabilitado}
-          onValueChange={(v) => alCambiar(v)}
-        >
-          <SelectTrigger id={id} className="w-full" aria-invalid={!!error}>
-            <SelectValue placeholder={respuesta.isLoading ? 'Cargando…' : 'Elige'} />
-          </SelectTrigger>
-          <SelectContent>
-            {opciones.map((o) => (
-              <SelectItem key={o.valor} value={o.valor}>
-                {o.titulo}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          alCambiar={(v) => alCambiar(v)}
+          invalido={!!error}
+          placeholder={respuesta.isLoading ? 'Cargando…' : 'Elige'}
+          opciones={opciones.map((o) => ({ valor: o.valor, titulo: o.titulo }))}
+        />
       ) : campo.tipo === 'varias' ? (
         <div role="group" aria-label={campo.etiqueta} className="flex flex-wrap gap-1.5">
           {opciones.map((o) => {
@@ -962,7 +957,7 @@ function CambiarImagen({
       titulo: imagen.forma === 'logo' ? 'Quitar el logo' : 'Quitar la foto',
       mensaje:
         imagen.forma === 'logo'
-          ? 'Se borra el logo subido; si Nexus trae uno para su abreviatura, se usa ese.'
+          ? `Se borra el logo subido; si ${nombreApp()} trae uno para su abreviatura, se usa ese.`
           : 'Se borra la foto; los equipos de este modelo se quedan sin foto.',
       textoConfirmar: 'Quitar',
       peligroso: true,
@@ -1004,7 +999,7 @@ function CambiarImagen({
             ? propia
               ? 'Sale en sus etiquetas y actas.'
               : url
-                ? 'Usa el que trae Nexus. Puedes subir otro.'
+                ? `Usa el que trae ${nombreApp()}. Puedes subir otro.`
                 : 'Sin logo: sus etiquetas salen sin él.'
             : url
               ? 'La ven los equipos de este modelo que no tienen foto propia.'

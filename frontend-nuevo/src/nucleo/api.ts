@@ -1,3 +1,4 @@
+import { nombreApp } from '@/nucleo/marca'
 /**
  * Pedidos a la API de Nexus (el mismo backend de la versión actual). La sesión va en cookie (login con Microsoft en
  * el servidor) y el token CSRF que deja Spring en la cookie XSRF-TOKEN se devuelve en el encabezado X-XSRF-TOKEN.
@@ -46,7 +47,7 @@ export class ErrorApi extends Error {
         return 'El archivo es demasiado grande para el servidor (413).'
       case 502:
       case 503:
-        return `Nexus se está actualizando (${estado}). Espera unos segundos y vuelve a intentarlo.`
+        return `${nombreApp()} se está actualizando (${estado}). Espera unos segundos y vuelve a intentarlo.`
       default:
         return estado >= 500
           ? `Ocurrió un error en el servidor (${estado}). Inténtalo de nuevo; si sigue, avisa a TI.`
@@ -132,7 +133,9 @@ async function pedir<T>(
   if (!respuesta.ok) {
     throw await ErrorApi.desdeRespuesta(respuesta)
   }
-  return respuesta.status === 204 ? (undefined as T) : ((await respuesta.json()) as T)
+  // Un 200 sin cuerpo (p. ej. un método void del servidor) también es "listo, sin datos"
+  const texto = respuesta.status === 204 ? '' : await respuesta.text()
+  return (texto ? JSON.parse(texto) : undefined) as T
 }
 
 export const api = {

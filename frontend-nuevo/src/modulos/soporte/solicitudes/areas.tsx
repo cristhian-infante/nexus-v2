@@ -57,6 +57,7 @@ import {
   type VistaAreas,
   type VistaPreviaAd,
 } from './areas-modelo'
+import { nombreApp } from '@/nucleo/marca'
 
 const ruta = getRouteApi('/con-sesion/configuracion/areas')
 
@@ -449,7 +450,7 @@ function PanelArea({
         {area.gerenteRrhhSinUsuario && (
           <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-pretty text-amber-900 dark:text-amber-200">
             Según RR.HH., el gerente es {area.gerenteRrhhSinUsuario}, pero aún no tiene usuario en
-            Nexus: podrá aprobar cuando lo tenga.
+            {nombreApp()}: podrá aprobar cuando lo tenga.
           </p>
         )}
 
@@ -873,7 +874,7 @@ function ActualizarDesdeAd({
             {v.gerentesSinUsuario.length > 0 && (
               <section>
                 <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Gerentes sin usuario en Nexus
+                  Gerentes sin usuario en {nombreApp()}
                 </h3>
                 <p className="mb-1 text-xs text-pretty text-muted-foreground">
                   No se ponen como aprobadores hasta que tengan usuario.

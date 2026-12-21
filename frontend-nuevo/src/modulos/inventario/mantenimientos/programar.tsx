@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Seleccion } from '@/compartido/seleccion'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Campo } from '@/compartido/panel'
@@ -241,25 +242,17 @@ export function ProgramarMantenimiento({
               </Select>
             </Campo>
             <Campo etiqueta="Técnico" htmlFor="prog-tecnico" error={errores.tecnicoId}>
-              <Select
-                value={datos.tecnicoId ? String(datos.tecnicoId) : ''}
-                onValueChange={(v) => poner({ tecnicoId: Number(v) })}
-              >
-                <SelectTrigger
-                  id="prog-tecnico"
-                  className="w-full"
-                  aria-invalid={!!errores.tecnicoId || undefined}
-                >
-                  <SelectValue placeholder="Quién lo hará" />
-                </SelectTrigger>
-                <SelectContent>
-                  {opciones.data?.tecnicos.map((t) => (
-                    <SelectItem key={t.id} value={String(t.id)}>
-                      {t.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Seleccion
+                id="prog-tecnico"
+                valor={datos.tecnicoId ? String(datos.tecnicoId) : ''}
+                alCambiar={(v) => poner({ tecnicoId: Number(v) })}
+                invalido={!!errores.tecnicoId}
+                placeholder="Quién lo hará"
+                opciones={(opciones.data?.tecnicos ?? []).map((t) => ({
+                  valor: String(t.id),
+                  titulo: t.nombre,
+                }))}
+              />
             </Campo>
             <div className="grid grid-cols-2 gap-2">
               <Campo etiqueta="Desde" htmlFor="prog-inicio" error={errores.fechaInicio}>
@@ -316,19 +309,16 @@ export function ProgramarMantenimiento({
                     onChange={(e) => setBuscar(e.target.value)}
                   />
                 </div>
-                <Select value={sede} onValueChange={setSede}>
-                  <SelectTrigger className="w-36" aria-label="Sede">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todas">Todas las sedes</SelectItem>
-                    {sedes.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Seleccion
+                  className="w-36"
+                  aria-label="Sede"
+                  valor={sede}
+                  alCambiar={setSede}
+                  opciones={[
+                    { valor: 'todas', titulo: 'Todas las sedes' },
+                    ...sedes.map((s) => ({ valor: s, titulo: s })),
+                  ]}
+                />
               </div>
               <div className="flex items-center text-xs text-muted-foreground">
                 <span className="tabular-nums">

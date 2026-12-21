@@ -55,6 +55,7 @@ import {
   type UsuarioLibre,
   type VistaDirectorio,
 } from './personas-modelo'
+import { nombreApp } from '@/nucleo/marca'
 
 const ruta = getRouteApi('/con-sesion/configuracion/catalogos')
 const CONSULTA = ['catalogos', 'personas'] as const
@@ -338,7 +339,8 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
                 </span>
                 <p className="text-sm font-medium">Elige a alguien</p>
                 <p className="max-w-56 text-xs text-pretty text-muted-foreground">
-                  Se abren aquí sus datos y su usuario de Nexus: roles, estado y a quién está unido.
+                  Se abren aquí sus datos y su usuario de {nombreApp()}: roles, estado y a quién
+                  está unido.
                 </p>
               </div>
             </div>
@@ -364,7 +366,7 @@ function UsuarioDeLaPersona({ persona }: { persona: FilaDirectorio }) {
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-3">
       <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        Usuario de Nexus
+        Usuario de {nombreApp()}
       </h3>
       {persona.usuarioId ? (
         <Usuario
@@ -376,8 +378,8 @@ function UsuarioDeLaPersona({ persona }: { persona: FilaDirectorio }) {
       ) : (
         <>
           <p className="text-sm text-pretty text-muted-foreground">
-            No tiene usuario: entra a Nexus cuando ingrese con Microsoft, o se le une uno que no sea
-            de nadie.
+            No tiene usuario: entra a {nombreApp()} cuando ingrese con Microsoft, o se le une uno
+            que no sea de nadie.
           </p>
           {puede('organizacion.personas.asignar-usuario') && (
             <Button
@@ -426,7 +428,7 @@ function PanelUsuarioSinPersona({
         </p>
         <section className="flex flex-col gap-2 rounded-lg border p-3">
           <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Usuario de Nexus
+            Usuario de {nombreApp()}
           </h3>
           <Usuario
             usuarioId={usuario.id}
@@ -480,7 +482,7 @@ function Usuario({
     if (estaActivo) {
       const si = await confirmar({
         titulo: 'Desactivar el usuario',
-        mensaje: 'Ya no podrá entrar a Nexus hasta que se active de nuevo.',
+        mensaje: `Ya no podrá entrar a ${nombreApp()} hasta que se active de nuevo.`,
         textoConfirmar: 'Desactivar',
         peligroso: true,
       })
@@ -526,7 +528,7 @@ function Usuario({
       ) : d ? (
         <>
           <p className="text-xs text-muted-foreground">
-            {d.microsoft ? 'Cuenta de Microsoft' : 'Cuenta de Nexus'} ·{' '}
+            {d.microsoft ? 'Cuenta de Microsoft' : `Cuenta de ${nombreApp()}`} ·{' '}
             {d.activo ? 'activo' : 'inactivo'} · último ingreso:{' '}
             {d.ultimoIngreso ? fechaHora(d.ultimoIngreso) : 'sin registro'}
           </p>
@@ -609,7 +611,7 @@ function EditarRoles({ usuario, alCerrar }: { usuario: UsuarioDeNexus; alCerrar:
         <DialogHeader>
           <DialogTitle>Roles de {usuario.nombre}</DialogTitle>
           <DialogDescription>
-            Lo que puede hacer en Nexus. Los que tú no puedes dar salen bloqueados.
+            Lo que puede hacer en {nombreApp()}. Los que tú no puedes dar salen bloqueados.
           </DialogDescription>
         </DialogHeader>
         {roles.isError ? (

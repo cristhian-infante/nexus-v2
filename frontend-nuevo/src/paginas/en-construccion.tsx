@@ -1,5 +1,6 @@
 import { Construction } from 'lucide-react'
 import { useTituloDePantalla } from '@/nucleo/camino'
+import { nombreApp } from '@/nucleo/marca'
 
 /** Las pantallas del menú que todavía no tienen su módulo en la nueva versión */
 export function EnConstruccion({ titulo }: { titulo: string }) {
@@ -12,7 +13,7 @@ export function EnConstruccion({ titulo }: { titulo: string }) {
         <Construction className="size-8 text-muted-foreground" aria-hidden />
         <p className="font-medium">Este módulo todavía no está en la nueva versión</p>
         <p className="max-w-sm text-sm text-pretty text-muted-foreground">
-          Mientras tanto, úsalo en la versión actual de Nexus.
+          Mientras tanto, úsalo en la versión actual de {nombreApp()}.
         </p>
       </div>
     </div>

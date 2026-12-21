@@ -63,6 +63,7 @@ import {
   type DetalleSolicitud,
   type TareaSolicitud,
 } from './modelo'
+import { nombreApp } from '@/nucleo/marca'
 
 /** Una acción de la solicitud: el servidor responde la solicitud actualizada */
 type Hacer = (pedido: () => Promise<DetalleSolicitud>, aviso: string | null) => Promise<boolean>
@@ -541,7 +542,7 @@ function Historial({ d }: { d: DetalleSolicitud }) {
         <ol className="flex flex-col gap-1.5 border-l pl-3">
           {d.historial.map((h) => (
             <li key={h.id} className="text-xs text-pretty">
-              <span className="font-medium">{h.usuario ?? 'Nexus'}</span>{' '}
+              <span className="font-medium">{h.usuario ?? nombreApp()}</span>{' '}
               {ACCIONES[h.accion] ?? h.accion}
               {h.detalle ? `: ${h.detalle}` : ''}
               <span className="text-muted-foreground tabular-nums"> · {fechaHora(h.creadaEn)}</span>

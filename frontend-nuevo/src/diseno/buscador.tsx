@@ -15,6 +15,7 @@ import { api } from '@/nucleo/api'
 import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { useSesion } from '@/nucleo/sesion'
 import { menuVisible } from './navegacion'
+import { nombreApp } from '@/nucleo/marca'
 
 /** Lo que responde GET /api/buscar: grupos (equipos, personas, tickets, actas…) ya filtrados por permisos */
 interface ResultadoBusqueda {
@@ -88,7 +89,7 @@ export function Buscador() {
       <CommandDialog
         open={abierto}
         onOpenChange={setAbierto}
-        title="Buscar en Nexus"
+        title={`Buscar en ${nombreApp()}`}
         description="Busca un equipo, una persona, un ticket o una pantalla"
       >
         <Command>

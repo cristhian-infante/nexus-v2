@@ -6,6 +6,7 @@ import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
+import { nombreApp } from '@/nucleo/marca'
 
 const OPCIONES: { valor: Apariencia; titulo: string; detalle: string; icono: typeof Sun }[] = [
   { valor: 'light', titulo: 'Claro', detalle: 'Fondo claro siempre', icono: Sun },
@@ -37,7 +38,7 @@ export function Configuracion() {
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-semibold">Tema</h2>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            Cómo se ve Nexus en este navegador.
+            Cómo se ve {nombreApp()} en este navegador.
           </p>
           <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3 sm:grid-cols-3">
             {OPCIONES.map(({ valor, titulo, detalle, icono: Icono }) => (

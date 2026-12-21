@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
@@ -202,6 +204,7 @@ public class PersonasYUsuariosController {
 
     @PutMapping("/usuarios/{id}/roles")
     @PreAuthorize("hasAuthority('seguridad.usuarios.editar')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cambiarRoles(@PathVariable long id, @RequestBody Roles roles) {
         usuarios.asignarRoles(id, roles.roles() == null ? List.of() : roles.roles());
     }

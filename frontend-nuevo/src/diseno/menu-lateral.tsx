@@ -19,6 +19,7 @@ import {
 import { useSesion } from '@/nucleo/sesion'
 import type { ItemMenu } from './menu'
 import { menuVisible } from './navegacion'
+import { nombreApp } from '@/nucleo/marca'
 
 /** Menú lateral oscuro (identidad de ORVEX). En computadora se contrae a íconos; en el celular es una hoja. */
 export function MenuLateral({ activa }: { activa: string | undefined }) {
@@ -37,7 +38,7 @@ export function MenuLateral({ activa }: { activa: string | undefined }) {
             N
           </span>
           <span className="truncate font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
-            Nexus
+            {nombreApp()}
           </span>
         </Link>
       </SidebarHeader>

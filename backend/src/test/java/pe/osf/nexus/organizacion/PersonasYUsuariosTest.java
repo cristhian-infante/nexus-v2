@@ -102,7 +102,7 @@ class PersonasYUsuariosTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.ultimoIngreso").isEmpty());
         mvc.perform(get(API + "/roles").header("Authorization", ti)).andExpect(status().isOk());
         mvc.perform(put(API + "/usuarios/" + otro + "/roles").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"roles\":[]}")).andExpect(status().isOk());
+                .content("{\"roles\":[]}")).andExpect(status().isNoContent());
         mvc.perform(get(API + "/usuarios/" + otro).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
     }
 

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { pantallaDe } from '@/diseno/menu'
+import { nombreApp } from '@/nucleo/marca'
 
 /**
  * El camino real del usuario (docs/guia-nueva-version.md § 1.1 y 1.3). Cada entrada del historial del navegador
@@ -72,7 +73,7 @@ export function useTituloDePantalla(
     if (!titulo) {
       return
     }
-    document.title = `${titulo} · Nexus`
+    document.title = `${titulo} · ${nombreApp()}`
     const pantalla = pantallaDe(location.pathname)
     registrar(indiceActual(location.state), {
       href: location.href,
