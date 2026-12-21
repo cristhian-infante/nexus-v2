@@ -657,7 +657,14 @@ function Lista({
   }
 
   return (
-    <div className={cn('@container transition-opacity', atenuada && 'opacity-60')}>
+    <div
+      className={cn(
+        '@container transition-opacity',
+        atenuada && 'opacity-60',
+        // En móvil la barra de los marcados flota abajo: que no tape la última fila
+        !!marcados?.size && 'max-lg:pb-16',
+      )}
+    >
       {grupos.map((g, i) => {
         const { icono: Icono, tono } = ICONO_GRUPO[g.grupo]
         return (

@@ -66,7 +66,7 @@ export function BarraDeLote({
     <div
       role="toolbar"
       aria-label="Acciones para los tickets marcados"
-      className="flex flex-wrap items-center gap-1.5"
+      className="flex flex-wrap items-center gap-1.5 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-20 max-lg:z-30 max-lg:rounded-xl max-lg:border max-lg:bg-popover max-lg:p-2 max-lg:shadow-lg"
     >
       <input
         type="checkbox"
@@ -87,7 +87,7 @@ export function BarraDeLote({
             <ChevronDown className="text-muted-foreground" aria-hidden />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" align="start">
+        <PopoverContent className="w-80 p-0" align="start">
           <Command>
             <CommandInput placeholder="Buscar técnico" />
             <CommandList>

@@ -62,10 +62,12 @@ export function ElegirRespuesta({
             <CommandList>
               {respuestas.isPending ? (
                 <p className="p-3 text-sm text-muted-foreground">Cargando…</p>
+              ) : respuestas.data?.length === 0 ? (
+                <p className="p-3 text-sm text-pretty text-muted-foreground">
+                  Aún no hay respuestas rápidas. Guarda las que más escribes y úsalas con un clic.
+                </p>
               ) : (
-                <CommandEmpty>
-                  {respuestas.data?.length ? 'Nada coincide.' : 'Aún no hay respuestas rápidas.'}
-                </CommandEmpty>
+                <CommandEmpty>Nada coincide.</CommandEmpty>
               )}
               {!!respuestas.data?.length && (
                 <CommandGroup heading="Respuestas rápidas">
