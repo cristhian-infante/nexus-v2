@@ -69,6 +69,7 @@ public class EquipoController {
     private final HerramientasRemotas herramientasRemotas;
     private final AuditoriaConsultas auditoria;
     private final AtencionesDirectas atencionesDirectas;
+    private final pe.osf.nexus.tickets.TicketConsultas ticketConsultas;
 
     /** Filtros de selección múltiple, como en v1: "3,7" (separados por coma) o repetidos. */
     @GetMapping
@@ -213,6 +214,13 @@ public class EquipoController {
     @Transactional(readOnly = true)
     public List<EquipoConsultas.Atencion> atenciones(@PathVariable String etiqueta) {
         return consultas.atenciones(etiqueta);
+    }
+
+    /** Los tickets abiertos del equipo (en espera, en atención o esperando al usuario), con su plazo. */
+    @GetMapping("/{etiqueta}/tickets-abiertos")
+    @PreAuthorize("hasAuthority('inventario.equipos.ver-detalle')")
+    public List<pe.osf.nexus.tickets.TicketConsultas.Resumen> ticketsAbiertos(@PathVariable String etiqueta) {
+        return ticketConsultas.abiertosDelEquipo(etiqueta);
     }
 
     /** TI registra un soporte que hizo sin ticket (nadie lo reportó); responde el historial actualizado. */

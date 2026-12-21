@@ -12,6 +12,7 @@ import {
   Laptop,
   MapPin,
   Receipt,
+  Ticket,
   UserRound,
   Wrench,
 } from 'lucide-react'
@@ -24,7 +25,12 @@ import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
 import { useAccionesDelEquipo } from './acciones-ficha'
-import { consultaEquipo, consultaGarantias, motivoDelEstado } from './consultas'
+import {
+  consultaEquipo,
+  consultaGarantias,
+  consultaTicketsAbiertos,
+  motivoDelEstado,
+} from './consultas'
 import { EstadoDeEquipo } from './estado-equipo'
 import { AvisoDeGarantia } from './garantia-en-curso'
 import { HistorialEquipo } from './historial-equipo'
@@ -110,6 +116,9 @@ function FichaCargada({
   const { puede } = useSesion()
   const navigate = useNavigate()
   const garantias = useQuery(consultaGarantias(e.etiqueta))
+  const abiertos = useQuery(consultaTicketsAbiertos(e.etiqueta)).data ?? []
+  // Cada vez que se toca el aviso de tickets abiertos, la pestaña Soporte se abre de nuevo filtrada en "En curso"
+  const [vecesEnCurso, setVecesEnCurso] = useState(0)
   const caso = e.enGarantia ? (garantias.data?.find((g) => g.etapa !== 'CERRADO') ?? null) : null
   // Desde la lista se puede pedir "Registrar soporte": llega con la pestaña Soporte y el formulario abierto
   const router = useRouter()
@@ -162,6 +171,22 @@ function FichaCargada({
               <EstadoDeEquipo estado={e.estado} motivo={motivoDelEstado(e)} />
               {e.enGarantia && <Marca>Con el proveedor (garantía)</Marca>}
               {e.alquilado && <Marca>Alquilado</Marca>}
+              {abiertos.length > 0 && (
+                <Link
+                  to="/inventario/equipos/$etiqueta"
+                  params={{ etiqueta: e.etiqueta }}
+                  search={(previa) => ({ ...previa, pestana: 'soporte' })}
+                  replace
+                  resetScroll={false}
+                  onClick={() => setVecesEnCurso((n) => n + 1)}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+                >
+                  <Ticket className="size-3.5" aria-hidden />
+                  {abiertos.length === 1
+                    ? '1 ticket abierto'
+                    : `${abiertos.length} tickets abiertos`}
+                </Link>
+              )}
             </div>
           </div>
           {acciones.botones}
@@ -219,6 +244,8 @@ function FichaCargada({
         {pestana === 'evidencias' && <EvidenciasEquipo etiqueta={e.etiqueta} />}
         {pestana === 'soporte' && (
           <SoporteEquipo
+            key={vecesEnCurso}
+            origenInicial={vecesEnCurso ? 'curso' : 'todo'}
             etiqueta={e.etiqueta}
             pedirRegistro={pedirRegistro}
             alAtenderPedido={atenderPedido}

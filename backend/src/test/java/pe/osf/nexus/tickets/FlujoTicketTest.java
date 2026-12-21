@@ -89,6 +89,17 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$.puede.comentar").value(true))
                 .andExpect(jsonPath("$.puede.tomar").value(false));
 
+        // Mientras está abierto, la ficha del equipo lo muestra en curso con su estado y técnico
+        String abiertos = "/api/inventario/equipos/OSFLAP0007/tickets-abiertos";
+        mvc.perform(get(abiertos).header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(ticket))
+                .andExpect(jsonPath("$[0].estado").value("en_progreso"))
+                .andExpect(jsonPath("$[0].asignado").value("Usuario de prueba 2"))
+                .andExpect(jsonPath("$[0].sla.estado").exists());
+        mvc.perform(get(abiertos).header("Authorization", usuarioCon())).andExpect(status().isForbidden());
+
         // En atención: conversan
         comentar(reportante, ticket, "{\"cuerpo\":\"Se apaga sola\"}").andExpect(status().isOk());
         comentar(tecnico1, ticket, "{\"cuerpo\":\"Voy a revisarla\"}").andExpect(status().isOk());
@@ -107,6 +118,8 @@ class FlujoTicketTest extends BaseTickets {
                 .andExpect(jsonPath("$[0].problema").value("Ventilador obstruido, se apagaba por temperatura"))
                 .andExpect(jsonPath("$[0].solucion").value("Limpieza interna y cambio de pasta térmica"))
                 .andExpect(jsonPath("$[0].tecnico").value("Usuario de prueba 2"));
+        mvc.perform(get(abiertos).header("Authorization", usuarioCon("inventario.equipos.ver-detalle")))
+                .andExpect(jsonPath("$.length()").value(0));
 
         // Soporte hecho sin ticket: TI lo registra directo en el equipo y queda en el mismo historial
         String atenciones = "/api/inventario/equipos/OSFLAP0007/atenciones";

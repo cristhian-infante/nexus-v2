@@ -502,6 +502,29 @@ public class TicketConsultas {
                         .filter(v -> v != null && !v.isBlank()).collect(Collectors.joining(" · ")), List.of(), r.getBoolean("admite_remoto")));
     }
 
+    /**
+     * Los tickets abiertos de un equipo (en espera, en atención o esperando al usuario), del más reciente al más antiguo,
+     * con su plazo: se ven en la ficha del equipo mientras alguien lo atiende.
+     */
+    @Transactional(readOnly = true)
+    public List<Resumen> abiertosDelEquipo(String etiqueta) {
+        LocalDateTime ahora = Tickets.ahora();
+
+        return bd.query("""
+                SELECT t.*, c.nombre AS categoria_nombre, c.icono AS categoria_icono, cr.name AS creador_nombre, a.name AS asignado_nombre,
+                       s.nombre AS sede_nombre,
+                       (SELECT COUNT(*) FROM ticket_comentarios tc WHERE tc.ticket_id = t.id AND NOT tc.es_interno) AS respuestas
+                  FROM tickets t
+                  JOIN equipos e ON e.id = t.equipo_id
+                  LEFT JOIN users cr ON cr.id = t.creador_id
+                  LEFT JOIN ticket_categorias c ON c.id = t.categoria_id
+                  LEFT JOIN users a ON a.id = t.asignado_id
+                  LEFT JOIN sedes s ON s.id = t.sede_id
+                 WHERE e.etiqueta = :etiqueta AND t.estado IN\s""" + ACTIVOS + """
+                 ORDER BY t.created_at DESC, t.id DESC
+                """, new MapSqlParameterSource("etiqueta", etiqueta), (r, n) -> resumen(r, ahora));
+    }
+
     // ── Auxiliares ─────────────────────────────────────────────────────────────
 
     private static Resumen resumen(ResultSet r, LocalDateTime ahora) throws SQLException {

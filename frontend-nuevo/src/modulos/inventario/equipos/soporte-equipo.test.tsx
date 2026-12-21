@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { plazoDelTicket } from './modelo'
 import { SoporteEquipo } from './soporte-equipo'
 
 const json = (datos: unknown) =>
@@ -55,7 +56,12 @@ const garantia = {
   pendiente: null,
 }
 
-function abrir(permisos: string[], enviados: unknown[] = [], garantias: unknown[] = [garantia]) {
+function abrir(
+  permisos: string[],
+  enviados: unknown[] = [],
+  garantias: unknown[] = [garantia],
+  abiertos: unknown[] = [],
+) {
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
     if (opciones.method === 'PUT') {
       enviados.push(JSON.parse(String(opciones.body)))
@@ -68,6 +74,9 @@ function abrir(permisos: string[], enviados: unknown[] = [], garantias: unknown[
         conTicket,
         directa,
       ])
+    }
+    if (url.includes('/tickets-abiertos')) {
+      return json(abiertos)
     }
     return json(url.includes('/garantias') ? garantias : [conTicket, directa])
   })
@@ -116,6 +125,59 @@ describe('soporte del equipo', () => {
     // Sin permiso de atender: ni registrar ni editar
     expect(screen.queryByRole('button', { name: 'Registrar soporte' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar atención' })).not.toBeInTheDocument()
+  })
+
+  it('los tickets abiertos van arriba, en curso, con su plazo y el filtro propio', async () => {
+    const abierto = {
+      id: 12,
+      codigo: 'TIC-0012',
+      titulo: 'No carga mis documentos',
+      estado: 'en_progreso',
+      estadoEtiqueta: 'En atención',
+      prioridad: 'media',
+      prioridadEtiqueta: 'Media',
+      creador: 'Ana Ruiz',
+      asignado: 'Juan Pérez',
+      creadoEn: '2026-11-20T09:00:00',
+      sla: { estado: 'vencida', venceEn: '2020-01-01T00:00:00' },
+    }
+    abrir([], [], [garantia], [abierto])
+
+    const enCurso = within(await screen.findByRole('region', { name: 'Tickets en curso' }))
+    expect(enCurso.getByText('TIC-0012')).toBeInTheDocument()
+    expect(enCurso.getByText('En atención')).toBeInTheDocument()
+    expect(enCurso.getByText(/^Vencido hace/)).toBeInTheDocument()
+    expect(enCurso.getByText(/lo atiende Juan Pérez/)).toBeInTheDocument()
+    expect(screen.getByText(/^1 en curso · 1 con ticket/)).toBeInTheDocument()
+
+    // En curso: solo los abiertos; Sin ticket: ninguno
+    fireEvent.click(screen.getByRole('button', { name: 'En curso (1)' }))
+    expect(screen.getByText('TIC-0012')).toBeInTheDocument()
+    expect(screen.queryByText('TK-2026-0451')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sin ticket' }))
+    expect(screen.queryByText('TIC-0012')).not.toBeInTheDocument()
+  })
+
+  it('el plazo de un ticket abierto se lee en palabras', () => {
+    const ahora = new Date('2026-12-21T10:00:00')
+    expect(plazoDelTicket({ estado: 'a_tiempo', venceEn: '2026-12-21T13:00:00' }, ahora)).toEqual({
+      texto: 'Vence en 3 h',
+      tono: 'normal',
+    })
+    expect(plazoDelTicket({ estado: 'por_vencer', venceEn: '2026-12-21T10:20:00' }, ahora)).toEqual(
+      {
+        texto: 'Vence en 20 min',
+        tono: 'alerta',
+      },
+    )
+    expect(plazoDelTicket({ estado: 'vencida', venceEn: '2026-12-18T10:00:00' }, ahora)).toEqual({
+      texto: 'Vencido hace 3 días',
+      tono: 'vencido',
+    })
+    expect(plazoDelTicket({ estado: 'pausada', venceEn: null }, ahora)?.texto).toBe(
+      'Plazo en pausa',
+    )
+    expect(plazoDelTicket({ estado: 'sin_plazo', venceEn: null }, ahora)).toBeNull()
   })
 
   it('una garantía en sitio muestra la solución arriba y lo hecho en cada visita, y se corrige', async () => {

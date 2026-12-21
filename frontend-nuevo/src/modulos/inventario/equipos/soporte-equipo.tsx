@@ -2,14 +2,17 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
+  ArrowUpRight,
   ChevronDown,
   CircleCheck,
   FileText,
   Pencil,
   Plus,
   Search,
+  PauseCircle,
   ShieldCheck,
   Ticket,
+  Clock,
   Trash2,
   Wrench,
   X,
@@ -45,14 +48,18 @@ import {
   type AtencionEquipo,
   type CasoGarantia,
   type VisitaGarantia,
+  type TicketAbierto,
+  plazoDelTicket,
 } from './modelo'
-import { consultaGarantias } from './consultas'
+import { consultaGarantias, consultaTicketsAbiertos } from './consultas'
+import { urlVersionActual } from '@/nucleo/version-actual'
 import { Tarjeta } from './tarjeta'
 
-type Origen = 'todo' | 'ticket' | 'directa' | 'garantia'
+export type Origen = 'todo' | 'curso' | 'ticket' | 'directa' | 'garantia'
 
 const ORIGENES: { valor: Origen; titulo: string }[] = [
   { valor: 'todo', titulo: 'Todo' },
+  { valor: 'curso', titulo: 'En curso' },
   { valor: 'ticket', titulo: 'Con ticket' },
   { valor: 'directa', titulo: 'Sin ticket' },
   { valor: 'garantia', titulo: 'Garantías' },
@@ -82,8 +89,11 @@ export function SoporteEquipo({
   etiqueta,
   pedirRegistro = false,
   alAtenderPedido,
+  origenInicial = 'todo',
 }: {
   etiqueta: string
+  /** Con qué filtro abre: el aviso de la cabecera la abre en "En curso" */
+  origenInicial?: Origen
   /** Se pidió "Registrar soporte" desde fuera (el menú ⋯ o Ctrl+K): se abre el formulario y se avisa */
   pedirRegistro?: boolean
   alAtenderPedido?: () => void
@@ -98,11 +108,12 @@ export function SoporteEquipo({
     queryFn: () => api.get<AtencionEquipo[]>(`${base}/atenciones`),
   })
   const garantias = useQuery(consultaGarantias(etiqueta))
+  const abiertos = useQuery(consultaTicketsAbiertos(etiqueta))
   const [confirmar, dialogoConfirmar] = useConfirmar()
 
   const [texto, setTexto] = useState('')
   const buscado = useDeferredValue(texto.trim().toLowerCase())
-  const [origen, setOrigen] = useState<Origen>('todo')
+  const [origen, setOrigen] = useState<Origen>(origenInicial)
   const [mostrados, setMostrados] = useState(POR_PAGINA)
   const [formularioPropio, setFormulario] = useState<{ atencion: AtencionEquipo | null } | null>(
     null,
@@ -133,8 +144,17 @@ export function SoporteEquipo({
   ].sort((a, b) => b.fecha.localeCompare(a.fecha))
 
   const cuenta = (tipo: Entrada['tipo']) => entradas.filter((e) => e.tipo === tipo).length
+  const enCurso = abiertos.data ?? []
+  // Los abiertos van arriba con Todo, Con ticket y En curso; se buscan por código, título y técnico
+  const enCursoVisibles = ['todo', 'ticket', 'curso'].includes(origen)
+    ? enCurso.filter(
+        (t) =>
+          !buscado ||
+          [t.codigo, t.titulo, t.asignado].some((c) => c?.toLowerCase().includes(buscado)),
+      )
+    : []
   const filtradas = entradas.filter((e) => {
-    if (origen !== 'todo' && e.tipo !== origen) {
+    if (origen === 'curso' || (origen !== 'todo' && e.tipo !== origen)) {
       return false
     }
     if (!buscado) {
@@ -203,7 +223,7 @@ export function SoporteEquipo({
       icono={Wrench}
       subtitulo={
         !cargando &&
-        `${cuenta('ticket')} con ticket · ${cuenta('directa')} sin ticket · ${cuenta('garantia')} ${
+        `${enCurso.length ? `${enCurso.length} en curso · ` : ''}${cuenta('ticket')} con ticket · ${cuenta('directa')} sin ticket · ${cuenta('garantia')} ${
           cuenta('garantia') === 1 ? 'garantía' : 'garantías'
         }`
       }
@@ -233,7 +253,7 @@ export function SoporteEquipo({
           />
         </InputGroup>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por origen">
-          {ORIGENES.map((o) => (
+          {ORIGENES.filter((o) => o.valor !== 'curso' || enCurso.length > 0).map((o) => (
             <button
               key={o.valor}
               type="button"
@@ -249,7 +269,7 @@ export function SoporteEquipo({
                   : 'bg-background hover:bg-muted',
               )}
             >
-              {o.titulo}
+              {o.valor === 'curso' ? `En curso (${enCurso.length})` : o.titulo}
             </button>
           ))}
         </div>
@@ -271,7 +291,7 @@ export function SoporteEquipo({
             </div>
           ))}
         </div>
-      ) : visibles.length === 0 ? (
+      ) : visibles.length === 0 && enCursoVisibles.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
             {buscado || origen !== 'todo' ? (
@@ -290,32 +310,35 @@ export function SoporteEquipo({
           </p>
         </div>
       ) : (
-        <ul className="mt-2 divide-y">
-          {visibles.map((e) =>
-            e.tipo === 'garantia' ? (
-              <Garantia
-                key={e.clave}
-                caso={e.caso}
-                puedeCorregir={puede('inventario.equipos.cambiar-estado')}
-                alCambiar={() =>
-                  void queryClient.invalidateQueries({
-                    queryKey: consultaGarantias(etiqueta).queryKey,
-                  })
-                }
-              />
-            ) : (
-              <Atencion
-                key={e.clave}
-                atencion={e.atencion}
-                editable={e.tipo === 'directa' && puedeRegistrar}
-                urlFoto={urlFoto}
-                alEditar={() => setFormulario({ atencion: e.atencion })}
-                alBorrar={() => eliminar(e.atencion)}
-                alVerFoto={(indice) => setVisor({ atencion: e.atencion, indice })}
-              />
-            ),
-          )}
-        </ul>
+        <>
+          {enCursoVisibles.length > 0 && <EnCurso tickets={enCursoVisibles} />}
+          <ul className="mt-2 divide-y">
+            {visibles.map((e) =>
+              e.tipo === 'garantia' ? (
+                <Garantia
+                  key={e.clave}
+                  caso={e.caso}
+                  puedeCorregir={puede('inventario.equipos.cambiar-estado')}
+                  alCambiar={() =>
+                    void queryClient.invalidateQueries({
+                      queryKey: consultaGarantias(etiqueta).queryKey,
+                    })
+                  }
+                />
+              ) : (
+                <Atencion
+                  key={e.clave}
+                  atencion={e.atencion}
+                  editable={e.tipo === 'directa' && puedeRegistrar}
+                  urlFoto={urlFoto}
+                  alEditar={() => setFormulario({ atencion: e.atencion })}
+                  alBorrar={() => eliminar(e.atencion)}
+                  alVerFoto={(indice) => setVisor({ atencion: e.atencion, indice })}
+                />
+              ),
+            )}
+          </ul>
+        </>
       )}
 
       {filtradas.length > visibles.length && (
@@ -1157,5 +1180,93 @@ function BotonQuitar({ etiqueta, onClick }: { etiqueta: string; onClick: () => v
     >
       <X className="size-3.5" aria-hidden />
     </button>
+  )
+}
+
+const TONO_PLAZO = {
+  vencido: 'bg-red-500/10 text-red-700 dark:text-red-400',
+  alerta: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  normal: 'border text-muted-foreground',
+} as const
+
+const TONO_ESTADO: Record<TicketAbierto['estado'], string> = {
+  nuevo: 'border text-muted-foreground',
+  en_progreso: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
+  esperando_usuario: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+}
+
+/** Los tickets abiertos del equipo, arriba de la línea de tiempo: en qué van, su plazo y quién los atiende */
+function EnCurso({ tickets }: { tickets: TicketAbierto[] }) {
+  return (
+    <section
+      aria-label="Tickets en curso"
+      className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 pt-2"
+    >
+      <h3 className="text-[11px] font-medium tracking-wide text-amber-800 uppercase dark:text-amber-300">
+        En curso
+      </h3>
+      <ul className="divide-y divide-amber-500/20">
+        {tickets.map((t) => {
+          const plazo = plazoDelTicket(t.sla)
+          return (
+            <li key={t.id} className="flex gap-3 py-3">
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-background text-amber-700 dark:text-amber-400"
+                aria-hidden
+              >
+                <Ticket className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-sm font-medium">{t.codigo}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                      TONO_ESTADO[t.estado],
+                    )}
+                  >
+                    {t.estadoEtiqueta}
+                  </span>
+                  <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">
+                    Prioridad {t.prioridadEtiqueta.toLowerCase()}
+                  </span>
+                  {plazo && (
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
+                        TONO_PLAZO[plazo.tono],
+                      )}
+                    >
+                      {t.sla?.estado === 'pausada' ? (
+                        <PauseCircle className="size-3" aria-hidden />
+                      ) : (
+                        <Clock className="size-3" aria-hidden />
+                      )}
+                      {plazo.texto}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1 text-sm text-pretty">{t.titulo}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                  Abierto {fecha(t.creadoEn)}
+                  {t.creador ? ` por ${t.creador}` : ''}
+                  {' · '}
+                  {t.asignado ? `lo atiende ${t.asignado}` : 'sin técnico asignado'}
+                </p>
+              </div>
+              <a
+                href={urlVersionActual(`/soporte/tickets/${t.id}`)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-fit shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                Abrir ticket
+                <ArrowUpRight className="size-3.5" aria-hidden />
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
