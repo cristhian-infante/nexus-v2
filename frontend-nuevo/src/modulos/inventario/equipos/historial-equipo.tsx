@@ -110,12 +110,7 @@ export function HistorialEquipo({ e }: { e: DetalleEquipo }) {
             )
           })}
         </LineaDeTiempo>
-        <PanelDeActa
-          actaId={actaAbierta?.id ?? null}
-          persona={actaAbierta?.persona ?? null}
-          alCerrar={() => setActaAbierta(null)}
-          alVerDocumento={setDocumento}
-        />
+        <PanelDeActa actaId={actaAbierta?.id ?? null} alCerrar={() => setActaAbierta(null)} />
         <VisorDocumento documento={documento} alCerrar={() => setDocumento(null)} />
       </Tarjeta>
 

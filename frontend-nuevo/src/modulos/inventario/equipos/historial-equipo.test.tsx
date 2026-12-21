@@ -54,6 +54,7 @@ describe('historial de asignaciones', () => {
             codigo: 'ENT-0412',
             tipo: 'ENTREGA',
             estado: 'PENDIENTE',
+            snapshot: { persona: { nombres: 'Ignacio', apellidos: 'Tirado' } },
             checklist: { antivirus: true, vpn: false },
             firmas: [],
             evidencias: [],
@@ -85,8 +86,9 @@ describe('historial de asignaciones', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver el acta de entrega ENT-0412' }))
     expect(await screen.findByText('Falta la firma de Ignacio Tirado.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Ver el formato de entrega/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Recordar firma/ })).toBeInTheDocument()
+    // Es la misma acta de la bandeja de Actas: con su PDF y lo que le toca a TI
+    expect(screen.getByRole('button', { name: 'Ver PDF' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Recordar' })).toBeInTheDocument()
     expect(screen.getByText('Antivirus')).toBeInTheDocument()
   })
 })

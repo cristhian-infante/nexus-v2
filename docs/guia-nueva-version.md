@@ -137,7 +137,7 @@ elimina.
 | Base del proyecto (React, shadcn/ui, colores, sesión con Microsoft) | Hecho |
 | Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Hecho (el menú muestra solo los módulos construidos) |
 | Inventario: equipos | Construido (lista, ficha, acciones, soporte por ticket); falta la prueba del usuario |
-| Inventario: asignaciones y actas | Demo aprobado |
+| Inventario: actas (asignar, devolver y transferir van en la ficha del equipo) | Hecho |
 | Inventario: mantenimientos, bajas, catálogos | Pendiente |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
 | Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); falta Áreas y aprobadores en Configuración |

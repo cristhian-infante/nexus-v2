@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { FileCheck2, House, Laptop, Ticket } from 'lucide-react'
+import { FileCheck2, FileSignature, House, Laptop, Ticket } from 'lucide-react'
 
 /**
  * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
@@ -31,6 +31,8 @@ export const MENU: GrupoMenu[] = [
         icono: Laptop,
         permiso: 'inventario.equipos.ver',
       },
+      // Sin permiso: cada quien ve y firma sus actas; TI, todas
+      { titulo: 'Actas', ruta: '/inventario/actas', icono: FileSignature },
     ],
   },
   {

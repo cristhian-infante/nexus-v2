@@ -31,6 +31,8 @@ import { BandejaTickets } from '@/modulos/soporte/tickets/bandeja'
 import { validarBusquedaTickets } from '@/modulos/soporte/tickets/modelo'
 import { BandejaSolicitudes } from '@/modulos/soporte/solicitudes/bandeja'
 import { validarBusquedaSolicitudes } from '@/modulos/soporte/solicitudes/modelo'
+import { BandejaActas } from '@/modulos/inventario/actas/bandeja'
+import { validarBusquedaActas } from '@/modulos/inventario/actas/modelo'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -145,12 +147,39 @@ const solicitudes = createRoute({
   component: BandejaSolicitudes,
 })
 
+/** Equipos › Actas: TI les hace seguimiento; cualquiera ve y firma las suyas */
+const actas = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/actas',
+  validateSearch: validarBusquedaActas,
+  component: BandejaActas,
+})
+
+/** Los enlaces de los correos ya enviados (/inventario/actas/12, /inventario/actas/todas): abren la bandeja */
+const actaDeCorreo = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/actas/$id',
+  beforeLoad: ({ params, search }) => {
+    const id = Number(params.id)
+    const estado = (search as Record<string, unknown>).estado
+    throw redirect({
+      to: '/inventario/actas',
+      search:
+        Number.isInteger(id) && id > 0
+          ? { a: id }
+          : { vista: estado === 'PENDIENTE' ? 'PENDIENTE' : undefined },
+      replace: true,
+    })
+  },
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
   '/inventario/equipos',
   '/soporte/tickets',
   '/soporte/solicitudes',
+  '/inventario/actas',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -177,6 +206,8 @@ export const router = createRouter({
       fichaEquipo,
       tickets,
       solicitudes,
+      actas,
+      actaDeCorreo,
       ...enConstruccion,
     ]),
   ]),
