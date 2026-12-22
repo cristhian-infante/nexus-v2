@@ -50,11 +50,13 @@ public class LineaController {
         return lineas.listar(busqueda, operadorId, planId, empresaId, contratoId, estado, pagina, orden);
     }
 
-    /** Cuántas hay por estado y el gasto mensual por operador, para la cabecera del listado */
+    /** Cuántas hay por estado y el gasto mensual por operador, con los mismos filtros del listado */
     @GetMapping("/resumen")
     @PreAuthorize("hasAuthority('inventario.lineas.ver')")
-    public Lineas.Resumen resumen() {
-        return lineas.resumen();
+    public Lineas.Resumen resumen(@RequestParam(required = false) String busqueda, @RequestParam(required = false) Long operadorId,
+                                  @RequestParam(required = false) Long planId, @RequestParam(required = false) Long empresaId,
+                                  @RequestParam(required = false) Long contratoId, @RequestParam(required = false) String estado) {
+        return lineas.resumen(busqueda, operadorId, planId, empresaId, contratoId, estado);
     }
 
     /** Excel con todas las líneas del listado y sus filtros (lineas_{fecha}_{hora}.xlsx, hora de Lima) */

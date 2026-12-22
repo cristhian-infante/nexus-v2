@@ -57,8 +57,9 @@ export function BandejaLineas() {
   })
   useTituloDePantalla('Líneas móviles')
   const resumen = useQuery({
-    queryKey: ['lineas', 'resumen'],
-    queryFn: () => api.get<ResumenLineas>(`${API_LINEAS}/resumen`),
+    queryKey: ['lineas', 'resumen', filtros],
+    queryFn: () => api.get<ResumenLineas>(`${API_LINEAS}/resumen`, filtros),
+    placeholderData: (previo) => previo,
   })
   const opciones = useQuery({
     queryKey: ['lineas', 'opciones'],
@@ -103,14 +104,19 @@ export function BandejaLineas() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]">
-      {resumen.data && resumen.data.gasto.length > 0 && (
+      {resumen.data && (resumen.data.gasto.length > 0 || conFiltros) && (
         <dl
           aria-label="Gasto mensual"
           className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border bg-card px-4 py-2.5"
         >
-          {gastoTotal(resumen.data.gasto).map((g) => (
+          {(resumen.data.gasto.length
+            ? gastoTotal(resumen.data.gasto)
+            : [{ moneda: 'PEN', monto: 0 }]
+          ).map((g) => (
             <div key={g.moneda}>
-              <dt className="text-xs text-muted-foreground">Se paga al mes</dt>
+              <dt className="text-xs text-muted-foreground">
+                {conFiltros ? 'Al mes por lo filtrado' : 'Se paga al mes'}
+              </dt>
               <dd className="font-semibold tabular-nums">{dinero(g.monto, g.moneda)}</dd>
             </div>
           ))}

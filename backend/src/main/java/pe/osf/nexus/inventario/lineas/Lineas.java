@@ -124,19 +124,23 @@ public class Lineas {
                 filtros(busqueda, operadorId, planId, empresaId, contratoId, estado), pagina, (r, n) -> fila(r));
     }
 
+    /**
+     * Con los filtros del listado: cuántas hay en cada estado (sin contar el filtro de estado: son sus pestañas) y lo que
+     * se paga al mes por las del listado
+     */
     @Transactional(readOnly = true)
-    public Resumen resumen() {
+    public Resumen resumen(String busqueda, Long operadorId, Long planId, Long empresaId, Long contratoId, String estado) {
         var porEstado = new LinkedHashMap<String, Long>();
-        bd.query("SELECT estado, COUNT(*) AS lineas FROM lineas WHERE deleted_at IS NULL GROUP BY estado", r -> {
-            porEstado.put(r.getString("estado"), r.getLong("lineas"));
-        });
+        bd.query("SELECT l.estado, COUNT(*) AS lineas " + DESDE + " " + FILTROS + " GROUP BY l.estado",
+                filtros(busqueda, operadorId, planId, empresaId, contratoId, null), r -> {
+                    porEstado.put(r.getString("estado"), r.getLong("lineas"));
+                });
         var gasto = bd.query("""
                 SELECT o.id, o.nombre, p.moneda, COUNT(*) AS lineas,
                        SUM(CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END) AS monto
-                  FROM lineas l JOIN planes_linea p ON p.id = l.plan_id JOIN operadores o ON o.id = p.operador_id
-                 WHERE l.deleted_at IS NULL AND l.estado <> 'BAJA'
-                 GROUP BY o.id, o.nombre, p.moneda ORDER BY lineas DESC, o.nombre
-                """, (r, n) -> new Gasto(r.getLong("id"), r.getString("nombre"), r.getString("moneda"), r.getLong("lineas"), r.getBigDecimal("monto")));
+                """ + DESDE + " " + FILTROS + " AND l.estado <> 'BAJA' GROUP BY o.id, o.nombre, p.moneda ORDER BY lineas DESC, o.nombre",
+                filtros(busqueda, operadorId, planId, empresaId, contratoId, estado),
+                (r, n) -> new Gasto(r.getLong("id"), r.getString("nombre"), r.getString("moneda"), r.getLong("lineas"), r.getBigDecimal("monto")));
 
         return new Resumen(porEstado.values().stream().mapToLong(Long::longValue).sum(), porEstado, gasto);
     }

@@ -371,6 +371,16 @@ class LineasTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.porEstado.DISPONIBLE").value(2))
                 .andExpect(jsonPath("$.gasto[0].lineas").value(2))
                 .andExpect(jsonPath("$.gasto[0].monto").value(74.85));
+
+        // Con filtros: el estado elegido no cambia los números de las pestañas, solo lo que se paga
+        mvc.perform(get(API + "/resumen").param("busqueda", "950000003").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.gasto[0].lineas").value(1));
+        mvc.perform(get(API + "/resumen").param("estado", "BAJA").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.gasto").isEmpty());
+        mvc.perform(get(API + "/resumen").param("planId", "999999").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(0));
         mvc.perform(get(API + "/resumen").header("Authorization", usuarioCon("inventario.operadores.ver"))).andExpect(status().isForbidden());
     }
 }
