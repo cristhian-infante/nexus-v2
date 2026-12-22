@@ -43,6 +43,7 @@ import {
   porModelo,
   precioDe,
   sinProveedor,
+  soloTotal,
   type CompraEnLista,
   type DetalleCompra,
   type ItemDetalle,
@@ -113,7 +114,7 @@ export function FichaDeCompra({
   return (
     <>
       <header className="flex flex-wrap items-start gap-3 border-b p-4 pr-12 lg:pr-4">
-        <div className="min-w-0 flex-1 basis-52">
+        <div className="min-w-0 flex-1 basis-32">
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
             <span className="wrap-anywhere">{compra.numeroDocumento}</span>
             <Marca tono={alquiler ? 'pronto' : 'neutro'}>{alquiler ? 'Alquiler' : 'Compra'}</Marca>
@@ -227,26 +228,31 @@ export function FichaDeCompra({
 
 function Montos({ compra: c, alEditar }: { compra: DetalleCompra; alEditar?: () => void }) {
   const falta = diferenciaConSubtotal(c)
+  const sinIgv = soloTotal(c)
+  const contra = sinIgv ? 'total' : 'subtotal'
   return (
     <section aria-label="Montos" className="rounded-lg border p-3">
       <p className="text-xs text-muted-foreground">
-        Total {c.tipoCompra === 'ALQUILER' ? 'del alquiler' : 'pagado'}, con IGV
+        Total {c.tipoCompra === 'ALQUILER' ? 'del alquiler' : 'pagado'}
+        {!sinIgv && ', con IGV'}
       </p>
       <p className="text-2xl font-semibold tracking-tight tabular-nums">
         {dinero(c.total ?? 0, c.moneda)}
       </p>
       <p className="text-xs text-muted-foreground tabular-nums">
-        Subtotal {dinero(c.subtotal ?? 0, c.moneda)} · IGV {dinero(c.igv ?? 0, c.moneda)}
+        {sinIgv
+          ? 'Sin subtotal ni IGV registrados'
+          : `Subtotal ${dinero(c.subtotal ?? 0, c.moneda)} · IGV ${dinero(c.igv ?? 0, c.moneda)}`}
       </p>
       {falta === 0 ? (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
           <CircleCheck className="size-3.5" aria-hidden />
-          Los precios de los equipos cuadran con el subtotal
+          Los precios de los equipos cuadran con el {contra}
         </p>
       ) : (
         <p className="mt-2 text-xs text-pretty text-amber-800 dark:text-amber-300">
           Los equipos suman {dinero(Math.abs(falta), c.moneda)} {falta > 0 ? 'menos' : 'más'} que el
-          subtotal.{' '}
+          {contra}.{' '}
           {alEditar && (
             <button type="button" className="font-medium underline" onClick={alEditar}>
               Corregir
@@ -418,7 +424,7 @@ function GrupoDeEquipos({
         <p className="text-xs text-pretty text-muted-foreground tabular-nums">
           {[
             precio !== undefined &&
-              `${textoPrecio(precio)}${precio && items.length > 1 ? ' cada uno' : ''}${precio ? ', sin IGV' : ''}`,
+              `${textoPrecio(precio)}${precio && items.length > 1 ? ' cada uno' : ''}${precio && !soloTotal(compra) ? ', sin IGV' : ''}`,
             garantia !== undefined && textoGarantia(garantia),
             empresa !== undefined && (empresa ?? 'Sin empresa'),
           ]

@@ -90,7 +90,9 @@ export function Vacaciones() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight">Vacaciones</h1>
+        <h1 className="min-w-0 flex-1 basis-full text-xl sm:basis-0 font-semibold tracking-tight">
+          Vacaciones
+        </h1>
         {gestiona && (
           <Button variant="outline" onClick={() => setPanel('aprueba')}>
             <UserCheck aria-hidden />

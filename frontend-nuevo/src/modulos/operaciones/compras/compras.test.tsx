@@ -233,6 +233,24 @@ it('una compra sin proveedor se corrige sin obligar a ponerlo', async () => {
   })
 })
 
+it('una compra migrada solo con su total lo conserva al editarla', async () => {
+  const migrada = detalle({ subtotal: 0, igv: 0, total: 100 })
+  expect(diferenciaConSubtotal(migrada)).toBe(0)
+  mostrar(
+    enPanel(
+      <FormularioCompra
+        compra={migrada}
+        proveedores={[]}
+        alCambiar={vi.fn()}
+        alTerminar={vi.fn()}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await waitFor(() => expect(pedidos.some((p) => p.metodo === 'PUT')).toBe(true))
+  expect(pedidos.find((p) => p.metodo === 'PUT')!.cuerpo).toMatchObject({ subtotal: 100, igv: 0 })
+})
+
 it('la ficha junta los equipos iguales y pone la garantía a todos', async () => {
   mostrar(
     <FichaDeCompra

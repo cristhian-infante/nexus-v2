@@ -148,7 +148,8 @@ export function CalendarioDelEquipo({ alAbrir }: { alAbrir: (id: number) => void
                       !b.sigueDespues && 'rounded-r-md',
                     )
                     const estilo = { gridColumn: `${b.desde + 1} / ${b.hasta + 2}` }
-                    const texto = rangoCorto(fechaInicio, fechaFin)
+                    // En uno o dos días no entra el texto: queda en el aviso al pasar el cursor
+                    const texto = b.hasta - b.desde < 2 ? '' : rangoCorto(fechaInicio, fechaFin)
                     return id ? (
                       <button
                         key={id}

@@ -25,6 +25,7 @@ import {
   precioDe,
   redondear,
   sinProveedor,
+  soloTotal,
   sumar,
   type DetalleCompra,
   type EquipoComprable,
@@ -58,6 +59,8 @@ export function FormularioCompra({
   alTerminar: (id: number | null) => void
 }) {
   const pendiente = !!compra && sinProveedor(compra)
+  // Sin subtotal ni IGV: se parte del total, con IGV 0, para que al guardar no cambie
+  const sinSeparar = !!compra && soloTotal(compra)
   const [datos, setDatos] = useState({
     numeroDocumento: compra?.numeroDocumento ?? '',
     fechaCompra: compra?.fechaCompra ?? hoyLocal(),
@@ -66,13 +69,14 @@ export function FormularioCompra({
     proveedorTelefono: compra?.proveedorTelefono ?? '',
     tipoCompra: compra?.tipoCompra ?? ('COMPRA' as TipoCompra),
     moneda: compra?.moneda ?? ('PEN' as Moneda),
-    subtotal: alTexto(compra?.subtotal ?? null),
-    igv: alTexto(compra?.igv ?? null),
+    subtotal: alTexto((sinSeparar ? compra.total : compra?.subtotal) ?? null),
+    igv: sinSeparar ? '0' : alTexto(compra?.igv ?? null),
     condicionesGarantia: compra?.condicionesGarantia ?? '',
   })
   // El IGV sigue al subtotal (18 %) hasta que se escribe otro
   const [igvPropio, setIgvPropio] = useState(
-    () => !!compra && alTexto(compra.igv) !== igvPropuesto(alTexto(compra.subtotal)),
+    () =>
+      sinSeparar || (!!compra && alTexto(compra.igv) !== igvPropuesto(alTexto(compra.subtotal))),
   )
   const [documentos, setDocumentos] = useState(compra?.documentos ?? [])
   const [items, setItems] = useState<ItemEnFormulario[]>(() =>
@@ -139,7 +143,11 @@ export function FormularioCompra({
   return (
     <FormularioDePanel
       titulo={compra ? `Editar ${compra.numeroDocumento}` : 'Nueva compra'}
-      descripcion="Los precios de los equipos van sin IGV, como en la factura."
+      descripcion={
+        sinSeparar
+          ? 'Sus equipos suman el total registrado, sin separar el IGV.'
+          : 'Los precios de los equipos van sin IGV, como en la factura.'
+      }
       alEnviar={() => void enviar()}
       pie={
         <>
@@ -235,6 +243,7 @@ export function FormularioCompra({
         items={items}
         compraId={compra?.id ?? null}
         moneda={datos.moneda}
+        sinSeparar={sinSeparar}
         errores={errores}
         alCambiar={cambiarItems}
       />
@@ -312,6 +321,12 @@ export function FormularioCompra({
           />
         </Campo>
       </div>
+      {sinSeparar && (
+        <p className="text-sm text-pretty text-muted-foreground">
+          Esta compra llegó solo con su total ({dinero(compra.total ?? 0, compra.moneda)}). Si
+          tienes la factura a la mano, separa aquí el subtotal y el IGV.
+        </p>
+      )}
       <p className="flex items-baseline justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
         Total con IGV
         <span className="text-lg font-semibold tabular-nums">{dinero(total, datos.moneda)}</span>
@@ -346,12 +361,15 @@ function Equipos({
   items,
   compraId,
   moneda,
+  sinSeparar,
   errores,
   alCambiar,
 }: {
   items: ItemEnFormulario[]
   compraId: number | null
   moneda: Moneda
+  /** Migrada solo con su total: no se sabe si sus precios llevan IGV */
+  sinSeparar: boolean
   errores: Record<string, string>
   alCambiar: (nuevos: (previos: ItemEnFormulario[]) => ItemEnFormulario[]) => void
 }) {
@@ -448,7 +466,7 @@ function Equipos({
       {items.length > 1 && (
         <fieldset className="grid items-end gap-2 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_1fr_1.6fr_auto]">
           <legend className="sr-only">Poner lo mismo a varios equipos</legend>
-          <Campo etiqueta="Precio sin IGV" htmlFor="bloque-precio">
+          <Campo etiqueta={sinSeparar ? 'Precio' : 'Precio sin IGV'} htmlFor="bloque-precio">
             <Input
               id="bloque-precio"
               type="number"

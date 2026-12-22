@@ -124,9 +124,18 @@ export const redondear = (monto: number) => Math.round(monto * 100) / 100
 
 export const IGV = 0.18
 
-/** Cuánto les falta (positivo) o les sobra (negativo) a los equipos para sumar el subtotal; 0 si cuadran */
+/** Las compras migradas llegaron solo con el total, sin separar el IGV */
+export const soloTotal = (c: { subtotal: number | null; total: number | null }) =>
+  !c.subtotal && !!c.total
+
+/**
+ * Cuánto les falta (positivo) o les sobra (negativo) a los equipos para sumar el subtotal (o el total, si es lo único
+ * que hay); 0 si cuadran
+ */
 export const diferenciaConSubtotal = (c: DetalleCompra) =>
-  redondear((c.subtotal ?? 0) - sumar(c.items.map((i) => precioDe(i, c))))
+  redondear(
+    ((soloTotal(c) ? c.total : c.subtotal) ?? 0) - sumar(c.items.map((i) => precioDe(i, c))),
+  )
 
 /** "2024-01-31" + 1 mes → "2024-02-29": si el mes no tiene ese día, su último */
 export function sumarMeses(fecha: string, meses: number): string {

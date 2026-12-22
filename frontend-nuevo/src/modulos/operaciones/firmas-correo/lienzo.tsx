@@ -57,7 +57,9 @@ export function LienzoDeFirma({
     let vigente = true
     const dibujar = () => {
       if (!vigente || !ref.current) return
-      alDibujar?.(dibujarFirma(ref.current, fondo, campos, datos, ubicaciones, limiteTexto))
+      // En dos pasos: con ?.( ) y sin alDibujar, el dibujo ni se haría
+      const cajas = dibujarFirma(ref.current, fondo, campos, datos, ubicaciones, limiteTexto)
+      alDibujar?.(cajas)
     }
     dibujar()
     // Los íconos llegan aparte, cada uno en su color: al tenerlos se dibuja con ellos

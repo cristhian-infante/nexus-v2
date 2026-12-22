@@ -1,8 +1,10 @@
+import { createRef } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EditorDePlantilla } from './editor'
 import type { PlantillaFirma } from './firma'
+import { LienzoDeFirma } from './lienzo'
 
 const PLANTILLA: PlantillaFirma = {
   empresaId: 1,
@@ -41,6 +43,21 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('la firma se dibuja aunque nadie pida las cajas', () => {
+  render(
+    <LienzoDeFirma
+      ref={createRef<HTMLCanvasElement>()}
+      fondo={new Image()}
+      campos={PLANTILLA.campos}
+      datos={null}
+      ubicaciones={[]}
+      limiteTexto={null}
+      titulo="Firma"
+    />,
+  )
+  expect(dibujos).toBeGreaterThan(0)
 })
 
 it('se mueve un dato con las flechas y se guarda; dibujar no se repite sin fin', async () => {
