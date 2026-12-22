@@ -43,6 +43,8 @@ import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
 import { CATALOGOS, validarBusquedaCatalogos } from '@/modulos/configuracion/catalogos/definiciones'
+import { PESTANAS, validarBusquedaSeguridad } from '@/modulos/configuracion/seguridad/modelo'
+import { Seguridad } from '@/modulos/configuracion/seguridad/seguridad'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -163,6 +165,18 @@ const areas = createRoute({
   path: '/configuracion/areas',
   validateSearch: validarBusquedaAreas,
   component: conPermiso('soporte.solicitudes.configurar', 'Áreas y aprobadores', AreasYAprobadores),
+})
+
+/** Configuración › Seguridad: roles, usuarios desde Microsoft y auditoría */
+const seguridad = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/seguridad',
+  validateSearch: validarBusquedaSeguridad,
+  component: conPermiso(
+    PESTANAS.map((p) => p.permiso),
+    'Seguridad',
+    Seguridad,
+  ),
 })
 
 /** Configuración › Catálogos: cada uno con su permiso de ver */
@@ -319,6 +333,7 @@ export const router = createRouter({
       lineas,
       areas,
       catalogos,
+      seguridad,
       ...enConstruccion,
     ]),
   ]),

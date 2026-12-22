@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Building2, ChevronRight, Library, Monitor, Moon, Sun } from 'lucide-react'
+import { Building2, ChevronRight, Library, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react'
 import { catalogosVisibles } from '@/modulos/configuracion/catalogos/definiciones'
+import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
 import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
@@ -25,6 +26,7 @@ export function Configuracion() {
   const [apariencia, setApariencia] = useState(aparienciaGuardada)
   const { puede } = useSesion()
   const catalogos = catalogosVisibles(puede)
+  const seguridad = PESTANAS.filter((p) => puede(p.permiso))
 
   const elegir = (valor: Apariencia) => {
     setApariencia(valor)
@@ -61,7 +63,9 @@ export function Configuracion() {
           </div>
         </section>
 
-        {(puede('soporte.solicitudes.configurar') || catalogos.length > 0) && (
+        {(puede('soporte.solicitudes.configurar') ||
+          catalogos.length > 0 ||
+          seguridad.length > 0) && (
           <section className="rounded-xl border bg-card p-5">
             <h2 className="font-semibold">Administración</h2>
             <p className="mt-1 text-sm text-pretty text-muted-foreground">
@@ -93,6 +97,21 @@ export function Configuracion() {
                     <span className="block text-sm font-medium">Catálogos</span>
                     <span className="block text-xs text-pretty text-muted-foreground">
                       {catalogos.map((c) => c.titulo).join(', ')}.
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              )}
+              {seguridad.length > 0 && (
+                <Link
+                  to="/configuracion/seguridad"
+                  className="flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <ShieldCheck className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">Seguridad</span>
+                    <span className="block text-xs text-pretty text-muted-foreground">
+                      Roles y permisos, usuarios desde Microsoft y auditoría.
                     </span>
                   </span>
                   <ChevronRight className="size-4 text-muted-foreground" aria-hidden />

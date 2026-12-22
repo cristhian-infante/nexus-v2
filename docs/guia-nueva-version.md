@@ -143,7 +143,7 @@ elimina.
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
 | Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
 | Operaciones: compras, vacaciones, firmas de correo | Pendiente |
-| Seguridad y configuración | Pendiente |
+| Seguridad y configuración | Seguridad hecho en Configuración › Seguridad (roles con sus permisos por módulo y lo que cambia antes de guardar; usuarios desde Microsoft: revisar y aplicar; auditoría con antes y después e historial de cada registro); carga inicial y copias de seguridad, pendientes |
 | Inicio (dashboard) | Hecho (por hacer según el rol, mesa de ayuda, esperan tu aprobación, lo que pediste, tus equipos, inventario) |
 
 ## Decisiones pendientes
