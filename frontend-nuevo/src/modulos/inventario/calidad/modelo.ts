@@ -385,7 +385,7 @@ export function propuestaDeActa(f: SinActa): PropuestaDeActa {
     origen:
       f.precioCompra !== null
         ? `Su compra dice ${dinero(f.precioCompra, f.monedaCompra)}, que parece un error: escribe el precio.`
-        : 'Ni el modelo ni la compra tienen precio: escríbelo.',
+        : 'Ni el modelo ni la compra tienen precio: escríbelo si lo sabes.',
   }
 }
 
@@ -399,6 +399,14 @@ export const conCompraDudosa = (filas: SinActa[], precio: PrecioEnBloque) =>
         (f) =>
           (precio === 'COMPRA' || f.precioModelo === null) &&
           esPrecioDudoso(f.tipo, f.precioCompra, f.monedaCompra),
+      )
+
+/** Al generar varias: las que irían sin precio, porque no lo hay donde se eligió buscarlo */
+export const sinPrecioEnBloque = (filas: SinActa[], precio: PrecioEnBloque) =>
+  precio === 'FIJO'
+    ? []
+    : filas.filter(
+        (f) => f.precioCompra === null && (precio === 'COMPRA' || f.precioModelo === null),
       )
 
 export interface EquipoConMac {

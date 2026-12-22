@@ -96,7 +96,8 @@ export function CalidadDeDatos() {
           />
         )}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* relative: los campos ocultos de cada fila quedan dentro y no alargan la página */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {elegida.id === 'actas' ? (
           <SinActaFirmada
             buscado={busqueda.q}

@@ -25,6 +25,7 @@ import {
   API_SIN_ACTA,
   conCompraDudosa,
   propuestaDeActa,
+  sinPrecioEnBloque,
   TIPOS_DE_ENTREGA,
   type Moneda,
   type PrecioEnBloque,
@@ -588,6 +589,7 @@ export function GenerarVarias({
   const dudosas = conCompraDudosa(filas, precio)
   const van = filas.filter((f) => !dudosas.includes(f))
   // El servidor acepta hasta 100 por pedido
+  const sinPrecio = sinPrecioEnBloque(van, precio)
   const demasiadas = van.length > 100
 
   const enviar = async () => {
@@ -681,6 +683,12 @@ export function GenerarVarias({
         <p className="text-sm text-destructive">Se pueden generar hasta 100 a la vez.</p>
       )}
       {errores.asignacionIds && <p className="text-sm text-destructive">{errores.asignacionIds}</p>}
+      {sinPrecio.length > 0 && (
+        <p className="text-sm text-pretty text-muted-foreground">
+          {cuantos(sinPrecio.length, 'irá sin precio', 'irán sin precio')} porque no lo tienen
+          registrado: {sinPrecio.map((f) => f.equipo).join(', ')}.
+        </p>
+      )}
       {dudosas.length > 0 && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
           <p>

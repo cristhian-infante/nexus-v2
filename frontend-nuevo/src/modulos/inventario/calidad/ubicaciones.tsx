@@ -27,7 +27,7 @@ export function FijosSinUbicacion({
     <>
       <p className="border-b px-4 py-3 text-sm text-pretty text-muted-foreground">
         {conNota > 0 &&
-          `${cuantos(conNota, 'equipo tiene', 'equipos tienen')} una nota que parece un lugar: revísala y ponla como su ubicación. `}
+          `${cuantos(conNota, 'equipo tiene', 'equipos tienen')} una nota corta: si dice su lugar, ponla como su ubicación. `}
         {sinNota > 0 && (
           <>
             {cuantos(sinNota, 'no tiene', 'no tienen')} ninguna pista: ábrelos en{' '}

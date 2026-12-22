@@ -5,6 +5,7 @@ import {
   esPrecioDudoso,
   filtrar,
   propuestaDeActa,
+  sinPrecioEnBloque,
   validarBusquedaCalidad,
   type ModeloSinPrecio,
   type SinActa,
@@ -59,6 +60,19 @@ describe('precios dudosos', () => {
 })
 
 describe('lo que se propone para el acta', () => {
+  it('en bloque cuenta las que irían sin precio', () => {
+    const filas = [
+      fila({ id: 1 }),
+      fila({ id: 2, precioModelo: 900 }),
+      fila({ id: 3, precioCompra: 900 }),
+    ]
+    const ids = (precio: 'MODELO' | 'COMPRA' | 'FIJO') =>
+      sinPrecioEnBloque(filas, precio).map((f) => f.id)
+    expect(ids('MODELO')).toEqual([1])
+    expect(ids('COMPRA')).toEqual([1, 2])
+    expect(ids('FIJO')).toEqual([])
+  })
+
   it('usa el precio de la asignación, luego el del modelo y luego el de compra', () => {
     const f = fila({ precioReposicion: 900, precioModelo: 1200, precioCompra: 3000 })
     expect(propuestaDeActa(f).precio).toBe(900)
