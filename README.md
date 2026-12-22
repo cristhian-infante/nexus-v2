@@ -126,6 +126,14 @@ en cada carpeta.
 
 - `FRONTEND_URL` y `MICROSOFT_REDIRECT_URI` deben ser el dominio público de la v2 (y esa URI de
   retorno debe estar registrada en la app de Entra).
+- **Copias de seguridad** (Configuración › Datos): un `.zip` con la base y los archivos subidos, cada día y antes de cada
+  carga o borrado masivo. Necesita `NEXUS_TAREAS_ACTIVAS=true`. Quedan en `/archivos/copias` y, si se indica
+  `COPIAS_RED_HOST`, también en esa carpeta de red:
+  1. Montar la carpeta de red en el servidor (p. ej. en `/mnt/copias`) con permiso de escritura para el usuario `nexus` del
+     contenedor (`docker compose exec backend id` dice su número).
+  2. `COPIAS_RED_HOST=/mnt/copias` en el `.env`, `docker compose up -d` y "Probar conexión" en la pantalla.
+  3. Si la carpeta se desconecta y se vuelve a montar, reiniciar el backend para que la vea.
+  - `NEXUS_LLAVE_CIFRADO` no va en la copia: sin ella no se leen las claves de licencias. Guárdala aparte.
 - `ARCHIVOS_PATH` es la **misma carpeta** de archivos que usa v1 (`publico/` y `privado/`):
   evidencias, firmas, adjuntos de tickets y formatos de vacaciones.
 - `NEXUS_LLAVE_CIFRADO`: llave AES-256 (`base64:...`) de las claves de licencias guardadas en la base.

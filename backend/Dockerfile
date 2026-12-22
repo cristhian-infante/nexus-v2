@@ -22,6 +22,8 @@ RUN VERSION="${VERSION#v}" && ./mvnw -q -B package -DskipTests ${VERSION:+-Dnexu
 # ── 2. Imagen final: solo el JRE y el jar ─────────────────────────────────────
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
+# pg_dump y pg_restore para las copias de seguridad: de la misma versión que la base (postgres:18) o más nuevos
+RUN apk add --no-cache postgresql18-client
 RUN addgroup -S nexus && adduser -S nexus -G nexus \
     && mkdir -p /archivos && chown nexus:nexus /archivos
 COPY --from=compilacion /app/target/nexus-*.jar nexus.jar
@@ -30,6 +32,7 @@ COPY --from=compilacion /app/target/nexus-*.jar nexus.jar
 ENV TZ=America/Lima \
     PORT=8080 \
     ARCHIVOS_PATH=/archivos \
+    COPIAS_PG_BIN=/usr/libexec/postgresql18 \
     COOKIE_SEGURA=true \
     CABECERAS_PROXY=native
 

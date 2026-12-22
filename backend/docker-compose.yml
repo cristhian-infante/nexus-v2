@@ -9,7 +9,8 @@
 # - IMAGEN_BACKEND: la imagen de Docker Hub (la sube el pipeline o docker-imagenes.yml de la raíz)
 #   (p. ej. <usuario>/nexus_backend:latest); sin ella se compila aquí como nexus_backend:latest.
 # - ARCHIVOS_HOST (opcional): carpeta de esta máquina para fotos, firmas y adjuntos; si no, un volumen de Docker.
-# - Respaldos: los volúmenes nexus-v2-postgres y nexus-archivos.
+# - Copias de seguridad: las hace el backend (Configuración › Datos) en /archivos/copias, con NEXUS_TAREAS_ACTIVAS=true.
+#   COPIAS_RED_HOST (opcional): carpeta de red ya montada en esta máquina, donde se lleva también cada copia.
 
 services:
   backend:
@@ -24,8 +25,11 @@ services:
       DB_USERNAME: ${DB_USERNAME:-nexus}
       DB_PASSWORD: ${DB_PASSWORD:?Pon DB_PASSWORD en el .env}
       ARCHIVOS_PATH: /archivos
+      # Vacía si no hay COPIAS_RED_HOST: las copias quedan solo en el servidor
+      COPIAS_RED_PATH: ${COPIAS_RED_HOST:+/copias-red}
     volumes:
       - ${ARCHIVOS_HOST:-nexus-archivos}:/archivos
+      - ${COPIAS_RED_HOST:-nexus-copias-red}:/copias-red
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,5 +71,7 @@ networks:
 volumes:
   nexus-v2-postgres:
     name: nexus-v2-postgres
+  nexus-copias-red:
+    name: nexus-copias-red
   nexus-archivos:
     name: nexus-archivos
