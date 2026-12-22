@@ -162,7 +162,7 @@ function SeleccionConBuscador({
                   setAbierta(false)
                 }}
               >
-                <span className="min-w-0 flex-1 truncate">{o.titulo}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{o.titulo}</span>
                 {o.valor === valor && <Check className="size-4" aria-hidden />}
               </CommandItem>
             ))}

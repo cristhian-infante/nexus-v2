@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import type { Pagina } from '@/nucleo/pagina'
+import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { EditarLinea } from './acciones'
 import { DetalleDeLinea, InsigniaLinea, LogoOperador } from './detalle'
@@ -54,6 +55,7 @@ export function BandejaLineas() {
     queryFn: () => api.get<Pagina<Linea>>(API_LINEAS, { ...filtros, pagina: String(pagina) }),
     placeholderData: (previo) => previo,
   })
+  useTituloDePantalla('Líneas móviles')
   const resumen = useQuery({
     queryKey: ['lineas', 'resumen'],
     queryFn: () => api.get<ResumenLineas>(`${API_LINEAS}/resumen`),

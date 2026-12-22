@@ -52,7 +52,7 @@ export function Armazon() {
             <MenuUsuario />
           </div>
         </header>
-        <main className="min-w-0 flex-1 px-4 py-5 pb-24 md:px-6 md:pb-8">
+        <main className="min-w-0 flex-1 px-4 py-5 pb-24 md:px-6 md:pb-8 lg:pb-5">
           <Outlet />
         </main>
       </SidebarInset>
