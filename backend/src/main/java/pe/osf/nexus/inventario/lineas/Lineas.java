@@ -51,6 +51,7 @@ public class Lineas {
     private final OperadorController operadores;
     private final PlanLineaController planes;
     private final ContratoLineaController contratos;
+    private final ReservasDeLineas reservas;
 
     /** {@code equipoEtiqueta}: el equipo donde está el chip, por su etiqueta (si no llega {@code equipoId}) */
     public record Datos(String numero, Long planId, Long contratoId, Long empresaId, Boolean aplicaDescuento, String estado, String iccid,
@@ -62,7 +63,19 @@ public class Lineas {
                        boolean aplicaDescuento, Long empresaId, String empresa, String estado, Long contratoId, String contrato,
                        LocalDate venceContrato, Long equipoId, String equipo, Long personaId, String persona, String personaDocumento,
                        String iccid, LocalDate fechaActivacion, String observaciones, LocalDateTime actualizadoEn,
-                       String operadorLogoUrl) {
+                       String operadorLogoUrl, Reserva reserva) {
+    }
+
+    /** Para quién está apartada una línea RESERVADA; {@code equipo} es el celular con el que irá, si ya se sabe */
+    public record Reserva(long personaId, String persona, String personaDocumento, String paraQue, String paraQueTexto, String detalle,
+                          LocalDate hasta, boolean vencida, Long equipoId, String equipo, String reservadoPor, LocalDateTime reservadoEn) {
+    }
+
+    /** Cuántas líneas hay por estado y lo que se paga al mes por operador (sin las de baja) */
+    public record Resumen(long total, Map<String, Long> porEstado, List<Gasto> gasto) {
+    }
+
+    public record Gasto(long operadorId, String operador, String moneda, long lineas, BigDecimal monto) {
     }
 
     public record Historial(long id, Long personaId, String persona, String personaDocumento, Long equipoId, String equipo,
@@ -111,6 +124,23 @@ public class Lineas {
                 filtros(busqueda, operadorId, planId, empresaId, contratoId, estado), pagina, (r, n) -> fila(r));
     }
 
+    @Transactional(readOnly = true)
+    public Resumen resumen() {
+        var porEstado = new LinkedHashMap<String, Long>();
+        bd.query("SELECT estado, COUNT(*) AS lineas FROM lineas WHERE deleted_at IS NULL GROUP BY estado", r -> {
+            porEstado.put(r.getString("estado"), r.getLong("lineas"));
+        });
+        var gasto = bd.query("""
+                SELECT o.id, o.nombre, p.moneda, COUNT(*) AS lineas,
+                       SUM(CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END) AS monto
+                  FROM lineas l JOIN planes_linea p ON p.id = l.plan_id JOIN operadores o ON o.id = p.operador_id
+                 WHERE l.deleted_at IS NULL AND l.estado <> 'BAJA'
+                 GROUP BY o.id, o.nombre, p.moneda ORDER BY lineas DESC, o.nombre
+                """, (r, n) -> new Gasto(r.getLong("id"), r.getString("nombre"), r.getString("moneda"), r.getLong("lineas"), r.getBigDecimal("monto")));
+
+        return new Resumen(porEstado.values().stream().mapToLong(Long::longValue).sum(), porEstado, gasto);
+    }
+
     /** Columnas del Excel de líneas */
     public static final List<String> COLUMNAS_EXCEL = List.of("Número", "Estado", "Operador", "Plan", "Cargo mensual", "Moneda", "Con descuento",
             "Empresa", "Contrato", "Vence contrato", "Equipo", "Persona", "DNI", "Chip (ICCID)", "Activación", "Observaciones");
@@ -127,13 +157,15 @@ public class Lineas {
     }
 
     private static final Map<String, String> ESTADOS = Map.of("DISPONIBLE", "Disponible", "ASIGNADA", "Asignada", "SUSPENDIDA", "Suspendida",
-            "POR_TRASLADAR", "Por trasladar", "BAJA", "De baja");
+            "RESERVADA", "Reservada", "POR_TRASLADAR", "Por trasladar", "BAJA", "De baja");
 
     private static final String FILTROS = """
              WHERE l.deleted_at IS NULL
                AND (l.numero ILIKE :busqueda OR COALESCE(l.iccid, '') ILIKE :busqueda OR p.nombre ILIKE :busqueda
                     OR COALESCE(q.etiqueta, '') ILIKE :busqueda OR COALESCE(pe.numero_documento, '') ILIKE :busqueda
-                    OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :busqueda OR CONCAT(pe.apellidos, ' ', pe.nombres) ILIKE :busqueda)
+                    OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :busqueda OR CONCAT(pe.apellidos, ' ', pe.nombres) ILIKE :busqueda
+                    OR COALESCE(rp.numero_documento, '') ILIKE :busqueda OR CONCAT(rp.nombres, ' ', rp.apellidos) ILIKE :busqueda
+                    OR CONCAT(rp.apellidos, ' ', rp.nombres) ILIKE :busqueda)
                AND (CAST(:operador AS bigint) IS NULL OR p.operador_id = :operador)
                AND (CAST(:plan AS bigint) IS NULL OR l.plan_id = :plan)
                AND (CAST(:empresa AS bigint) IS NULL OR l.empresa_id = :empresa)
@@ -193,19 +225,21 @@ public class Lineas {
 
     /**
      * Para el buscador de "Asignar": primero las libres, luego las que están en otro equipo, las de otra persona y al
-     * final las que no se pueden elegir. Con {@code equipoId}, las de ese equipo cuentan como libres.
+     * final las que no se pueden elegir. Con {@code equipoId}, las de ese equipo cuentan como libres; con
+     * {@code personaId}, también las reservadas para esa persona (las de otra no se pueden elegir).
      */
     @Transactional(readOnly = true)
-    public List<Opcion> paraAsignar(String texto, Long equipoId) {
+    public List<Opcion> paraAsignar(String texto, Long equipoId, Long personaId) {
         String digitos = texto == null ? "" : texto.replaceAll("\\D", "");
-        var parametros = new MapSqlParameterSource("numero", "%" + digitos + "%").addValue("equipo", equipoId);
+        var parametros = new MapSqlParameterSource("numero", "%" + digitos + "%").addValue("equipo", equipoId).addValue("persona", personaId);
 
         return bd.query("""
                 SELECT l.id, l.numero, o.nombre AS operador, p.nombre AS plan, p.moneda, l.estado, l.equipo_id, q.etiqueta, q.estado AS equipo_estado,
                        CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END AS cargo,
-                       al.persona_id, TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) AS persona, al.fecha_asignacion,
+                       al.persona_id, CASE WHEN pe.id IS NOT NULL THEN TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) END AS persona, al.fecha_asignacion,
                        CASE WHEN l.estado = 'ASIGNADA' THEN 'ASIGNADA'
-                            WHEN l.estado <> 'DISPONIBLE' THEN 'NO_DISPONIBLE'
+                            WHEN l.estado = 'RESERVADA' AND rl.persona_id IS DISTINCT FROM CAST(:persona AS bigint) THEN 'NO_DISPONIBLE'
+                            WHEN l.estado NOT IN ('DISPONIBLE', 'RESERVADA') THEN 'NO_DISPONIBLE'
                             WHEN l.equipo_id IS NOT NULL AND l.equipo_id IS DISTINCT FROM CAST(:equipo AS bigint) THEN 'EN_OTRO_EQUIPO'
                             ELSE 'LIBRE' END AS situacion
                   FROM lineas l
@@ -214,8 +248,10 @@ public class Lineas {
                   LEFT JOIN equipos q ON q.id = l.equipo_id
                   LEFT JOIN asignaciones_lineas al ON al.linea_id = l.id AND al.fecha_devolucion IS NULL AND al.deleted_at IS NULL
                   LEFT JOIN personas pe ON pe.id = al.persona_id
+                  LEFT JOIN linea_reservas rl ON rl.linea_id = l.id AND rl.cerrada_en IS NULL
                  WHERE l.deleted_at IS NULL AND l.estado <> 'BAJA' AND l.numero LIKE :numero
-                 ORDER BY CASE WHEN l.equipo_id = CAST(:equipo AS bigint) THEN 0 WHEN l.estado = 'DISPONIBLE' AND l.equipo_id IS NULL THEN 1
+                 ORDER BY CASE WHEN l.estado = 'RESERVADA' AND rl.persona_id = CAST(:persona AS bigint) THEN 0
+                               WHEN l.equipo_id = CAST(:equipo AS bigint) THEN 0 WHEN l.estado = 'DISPONIBLE' AND l.equipo_id IS NULL THEN 1
                                WHEN l.estado = 'DISPONIBLE' THEN 2 WHEN l.estado = 'ASIGNADA' THEN 3 ELSE 4 END, l.numero
                  LIMIT 20
                 """, parametros, (r, n) -> new Opcion(r.getLong("id"), r.getString("numero"), r.getString("operador"), r.getString("plan"),
@@ -259,7 +295,7 @@ public class Lineas {
                 """, parametros);
     }
 
-    /** DISPONIBLE, POR_TRASLADAR, SUSPENDIDA o BAJA; nunca a ni desde ASIGNADA (eso es asignar y devolver) */
+    /** DISPONIBLE, POR_TRASLADAR, SUSPENDIDA o BAJA; nunca desde ASIGNADA (se devuelve) ni desde RESERVADA (se libera) */
     @Transactional
     public void cambiarEstado(long id, String estado) {
         var actual = bloquear(id);
@@ -268,6 +304,9 @@ public class Lineas {
         }
         if ("ASIGNADA".equals(actual.estado())) {
             throw new ErrorDeValidacion("estado", "La línea está asignada: primero devuélvela.");
+        }
+        if ("RESERVADA".equals(actual.estado())) {
+            throw new ErrorDeValidacion("estado", "La línea está reservada: primero libérala.");
         }
         bd.update("""
                 UPDATE lineas SET estado = :estado, equipo_id = CASE WHEN :estado = 'BAJA' THEN NULL ELSE equipo_id END,
@@ -278,8 +317,12 @@ public class Lineas {
 
     @Transactional
     public void eliminar(long id) {
-        if ("ASIGNADA".equals(bloquear(id).estado())) {
+        String estado = bloquear(id).estado();
+        if ("ASIGNADA".equals(estado)) {
             throw new ErrorDeValidacion("general", "La línea está asignada: primero devuélvela.");
+        }
+        if ("RESERVADA".equals(estado)) {
+            throw new ErrorDeValidacion("general", "La línea está reservada: primero libérala.");
         }
         bd.update("UPDATE lineas SET deleted_at = date_trunc('second', now()), eliminado_por = :usuario WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
@@ -343,8 +386,10 @@ public class Lineas {
             throw new ErrorDeValidacion("personaId", "La persona no está activa.");
         }
         var linea = bloquear(datos.lineaId());
+        // Reservada con un celular: el chip queda en él, salvo que ya esté en otro
+        Long equipo = linea.equipoId() == null ? reservas.equipoReservado(datos.lineaId()) : linea.equipoId();
 
-        return entregar(datos.lineaId(), datos.personaId(), linea.equipoId(), null,
+        return entregar(datos.lineaId(), datos.personaId(), equipo, null,
                 datos.fechaAsignacion() == null ? LocalDateTime.now() : datos.fechaAsignacion(), Boolean.TRUE.equals(datos.forzar()),
                 datos.motivoForzar(), Paginado.limpio(datos.observaciones()));
     }
@@ -403,6 +448,9 @@ public class Lineas {
         if (List.of("SUSPENDIDA", "BAJA", "POR_TRASLADAR").contains(linea.estado())) {
             throw new ErrorDeValidacion("lineas", "La línea " + linea.numero() + " está " + linea.estado().replace('_', ' ').toLowerCase()
                     + ": no se puede asignar.");
+        }
+        if ("RESERVADA".equals(linea.estado())) {
+            reservas.alEntregar(lineaId, linea.numero(), personaId);
         }
         var vigente = bd.query("""
                 SELECT al.id, al.persona_id, TRIM(CONCAT(pe.nombres, ' ', pe.apellidos)) AS persona
@@ -576,7 +624,11 @@ public class Lineas {
                    p.nombre AS plan, p.moneda,
                    CASE WHEN l.aplica_descuento AND p.cargo_con_descuento IS NOT NULL THEN p.cargo_con_descuento ELSE p.cargo_fijo END AS cargo,
                    e.razon_social AS empresa, c.codigo AS contrato, c.fecha_fin AS vence, q.etiqueta AS equipo,
-                   al.persona_id, TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) AS persona, pe.numero_documento""";
+                   al.persona_id, CASE WHEN pe.id IS NOT NULL THEN TRIM(CONCAT(pe.apellidos, ', ', pe.nombres)) END AS persona, pe.numero_documento,
+                   rl.persona_id AS reserva_persona_id, TRIM(CONCAT(rp.apellidos, ', ', rp.nombres)) AS reserva_persona,
+                   rp.numero_documento AS reserva_documento, rl.para_que AS reserva_para_que, rl.detalle AS reserva_detalle,
+                   rl.hasta AS reserva_hasta, COALESCE(rl.hasta < CURRENT_DATE, false) AS reserva_vencida, rl.equipo_id AS reserva_equipo_id,
+                   rq.etiqueta AS reserva_equipo, ru.name AS reservado_por, rl.reservado_en""";
 
     private static final String DESDE = """
             FROM lineas l
@@ -586,7 +638,11 @@ public class Lineas {
             LEFT JOIN contratos_linea c ON c.id = l.contrato_id
             LEFT JOIN equipos q ON q.id = l.equipo_id
             LEFT JOIN asignaciones_lineas al ON al.linea_id = l.id AND al.fecha_devolucion IS NULL AND al.deleted_at IS NULL
-            LEFT JOIN personas pe ON pe.id = al.persona_id""";
+            LEFT JOIN personas pe ON pe.id = al.persona_id
+            LEFT JOIN linea_reservas rl ON rl.linea_id = l.id AND rl.cerrada_en IS NULL
+            LEFT JOIN personas rp ON rp.id = rl.persona_id
+            LEFT JOIN equipos rq ON rq.id = rl.equipo_id
+            LEFT JOIN users ru ON ru.id = rl.reservado_por""";
 
     private static Fila fila(java.sql.ResultSet r) throws java.sql.SQLException {
         return new Fila(r.getLong("id"), r.getString("numero"), r.getLong("operador_id"), r.getString("operador"), r.getLong("plan_id"),
@@ -595,6 +651,15 @@ public class Lineas {
                 r.getString("contrato"), Paginado.fecha(r, "vence"), r.getObject("equipo_id", Long.class), r.getString("equipo"),
                 r.getObject("persona_id", Long.class), r.getString("persona"), r.getString("numero_documento"), r.getString("iccid"),
                 Paginado.fecha(r, "fecha_activacion"), r.getString("observaciones"), Paginado.fechaHora(r, "updated_at"),
-                OperadorController.logoUrl(r.getLong("operador_id"), r.getString("operador_logo"), r.getTimestamp("operador_actualizado")));
+                OperadorController.logoUrl(r.getLong("operador_id"), r.getString("operador_logo"), r.getTimestamp("operador_actualizado")), reserva(r));
+    }
+
+    private static Reserva reserva(java.sql.ResultSet r) throws java.sql.SQLException {
+        Long persona = r.getObject("reserva_persona_id", Long.class);
+
+        return persona == null ? null : new Reserva(persona, r.getString("reserva_persona"), r.getString("reserva_documento"),
+                r.getString("reserva_para_que"), ReservasDeLineas.PARA_QUE.get(r.getString("reserva_para_que")), r.getString("reserva_detalle"),
+                Paginado.fecha(r, "reserva_hasta"), r.getBoolean("reserva_vencida"), r.getObject("reserva_equipo_id", Long.class),
+                r.getString("reserva_equipo"), r.getString("reservado_por"), Paginado.fechaHora(r, "reservado_en"));
     }
 }

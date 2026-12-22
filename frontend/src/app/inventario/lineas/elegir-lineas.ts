@@ -168,7 +168,7 @@ export class ElegirLineas {
     const pedido = ++this.pedido;
     this.buscando.set(true);
     try {
-      const opciones = await this.http.get<OpcionLinea[]>('/api/inventario/lineas/para-asignar', { numero: texto, equipoId: this.equipoId() });
+      const opciones = await this.http.get<OpcionLinea[]>('/api/inventario/lineas/para-asignar', { numero: texto, equipoId: this.equipoId(), personaId: this.personaId() });
       if (pedido === this.pedido) {
         const elegidas = new Set(this.elegidas().map((e) => e.opcion.id));
         this.resultados.set(opciones.filter((o) => !elegidas.has(o.id)));
@@ -190,12 +190,15 @@ export class ElegirLineas {
   textoSituacion(opcion: OpcionLinea): string {
     switch (opcion.situacion) {
       case 'LIBRE':
-        return 'Disponible';
+        return opcion.estado === 'RESERVADA' ? 'Reservada para esta persona' : 'Disponible';
       case 'EN_OTRO_EQUIPO':
         return `En ${opcion.equipo}`;
       case 'ASIGNADA':
         return this.deOtraPersona(opcion) ? `La tiene ${opcion.persona}` : 'Ya es suya';
       default:
+        if (opcion.estado === 'RESERVADA') {
+          return 'Reservada para otra persona';
+        }
         return opcion.estado === 'POR_TRASLADAR' ? 'Por trasladar' : 'Suspendida';
     }
   }

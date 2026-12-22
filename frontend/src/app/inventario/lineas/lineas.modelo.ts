@@ -1,10 +1,11 @@
 /** Tipos y textos de las líneas móviles */
 
-export type EstadoLinea = 'DISPONIBLE' | 'ASIGNADA' | 'POR_TRASLADAR' | 'SUSPENDIDA' | 'BAJA';
+export type EstadoLinea = 'DISPONIBLE' | 'ASIGNADA' | 'RESERVADA' | 'POR_TRASLADAR' | 'SUSPENDIDA' | 'BAJA';
 
 export const ESTADOS_LINEA: Record<EstadoLinea, { nombre: string; clase: string }> = {
   DISPONIBLE: { nombre: 'Disponible', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
   ASIGNADA: { nombre: 'Asignada', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
+  RESERVADA: { nombre: 'Reservada', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300' },
   POR_TRASLADAR: { nombre: 'Por trasladar', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
   SUSPENDIDA: { nombre: 'Suspendida', clase: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
   BAJA: { nombre: 'De baja', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },

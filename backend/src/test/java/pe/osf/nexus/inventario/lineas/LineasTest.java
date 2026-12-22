@@ -290,4 +290,87 @@ class LineasTest extends PruebaIntegracion {
         assertThat(bd.queryForMap("SELECT forzada, motivo_forzada FROM asignaciones_lineas WHERE linea_id = ? AND persona_id = ?", numero, ana))
                 .containsEntry("forzada", true).containsEntry("motivo_forzada", "Beto ya no la usa");
     }
+
+    private ResultActions reservar(long linea, long persona, String extra) throws Exception {
+        return enviar(API + "/" + linea + "/reserva", "{\"personaId\":%d,\"paraQue\":\"INGRESO\"%s}".formatted(persona, extra), ti);
+    }
+
+    private ResultActions asignarSola(long linea, long persona) throws Exception {
+        return enviar(API + "/asignar", "{\"lineaId\":%d,\"personaId\":%d}".formatted(linea, persona), ti);
+    }
+
+    @Test
+    void reservaSoloLaLineaYSoloSeLaEntregaAEsaPersona() throws Exception {
+        long id = linea("950000001", "");
+        reservar(id, ana, ",\"detalle\":\"Ingresa en enero\",\"hasta\":\"2099-01-05\"").andExpect(status().isNoContent());
+
+        mvc.perform(get(API).param("estado", "RESERVADA").param("busqueda", "Ruiz").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.datos[0].persona").isEmpty())
+                .andExpect(jsonPath("$.datos[0].reserva.persona").value("Ruiz, Ana"))
+                .andExpect(jsonPath("$.datos[0].reserva.paraQueTexto").value("Ingreso de personal"))
+                .andExpect(jsonPath("$.datos[0].reserva.vencida").value(false))
+                .andExpect(jsonPath("$.datos[0].reserva.equipo").isEmpty());
+        mvc.perform(get(API + "/para-asignar").param("numero", "950000001").param("personaId", "" + ana).header("Authorization", ti))
+                .andExpect(jsonPath("$[0].situacion").value("LIBRE"));
+        mvc.perform(get(API + "/para-asignar").param("numero", "950000001").param("personaId", "" + beto).header("Authorization", ti))
+                .andExpect(jsonPath("$[0].situacion").value("NO_DISPONIBLE"));
+
+        // Apartada: no se reserva otra vez, no cambia de estado, no se elimina y no se le da a otro
+        reservar(id, beto, "").andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch(API + "/" + id + "/estado").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"SUSPENDIDA\"}")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(delete(API + "/" + id).header("Authorization", usuarioCon("inventario.lineas.eliminar"))).andExpect(status().isUnprocessableEntity());
+        asignarSola(id, beto).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errors.lineas[0]").value("La línea 950000001 está reservada para Ana Ruiz: libérala primero."));
+
+        asignarSola(id, ana).andExpect(status().isCreated());
+        mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.linea.estado").value("ASIGNADA"))
+                .andExpect(jsonPath("$.linea.reserva").isEmpty());
+        assertThat(bd.queryForObject("SELECT cierre FROM linea_reservas WHERE linea_id = ?", String.class, id)).isEqualTo("ASIGNADA");
+    }
+
+    @Test
+    void laReservaSeCambiaSeLiberaYPuedeIrConUnCelular() throws Exception {
+        long id = linea("950000002", "");
+        reservar(id, ana, ",\"equipoId\":" + laptop).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.equipoId").exists());
+        enviar(API + "/" + id + "/reserva", "{\"paraQue\":\"OTRO\",\"hasta\":\"2020-01-01\"}", ti).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errors.personaId").exists())
+                .andExpect(jsonPath("$.errors.detalle").exists())
+                .andExpect(jsonPath("$.errors.hasta").exists());
+        enviar(API + "/" + id + "/reserva", "{\"personaId\":%d,\"paraQue\":\"INGRESO\"}".formatted(ana), usuarioCon("inventario.lineas.ver"))
+                .andExpect(status().isForbidden());
+
+        reservar(id, ana, "").andExpect(status().isNoContent());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(API + "/" + id + "/reserva").header("Authorization", ti)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"personaId\":%d,\"paraQue\":\"REEMPLAZO\",\"equipoId\":%d}".formatted(beto, celular)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(API + "/" + id).header("Authorization", ti))
+                .andExpect(jsonPath("$.linea.reserva.persona").value("Paz, Beto"))
+                .andExpect(jsonPath("$.linea.reserva.equipo").value("OSFTLF0001"));
+
+        mvc.perform(delete(API + "/" + id + "/reserva").header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(delete(API + "/" + id + "/reserva").header("Authorization", ti)).andExpect(status().isUnprocessableEntity());
+        assertThat(bd.queryForObject("SELECT estado FROM lineas WHERE id = ?", String.class, id)).isEqualTo("DISPONIBLE");
+
+        // Con celular: al entregarla, el chip queda en él
+        reservar(id, ana, ",\"equipoId\":" + celular).andExpect(status().isNoContent());
+        asignarSola(id, ana).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT equipo_id FROM lineas WHERE id = ?", Long.class, id)).isEqualTo(celular);
+    }
+
+    @Test
+    void elResumenCuentaPorEstadoYSumaElGastoSinLasDeBaja() throws Exception {
+        linea("950000003", ",\"aplicaDescuento\":true");
+        linea("950000004", "");
+        linea("950000005", ",\"estado\":\"BAJA\"");
+
+        mvc.perform(get(API + "/resumen").header("Authorization", ti))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.porEstado.DISPONIBLE").value(2))
+                .andExpect(jsonPath("$.gasto[0].lineas").value(2))
+                .andExpect(jsonPath("$.gasto[0].monto").value(74.85));
+        mvc.perform(get(API + "/resumen").header("Authorization", usuarioCon("inventario.operadores.ver"))).andExpect(status().isForbidden());
+    }
 }

@@ -95,6 +95,7 @@ export class Lineas implements OnInit {
   protected readonly todosLosEstados: EstadoLinea[] = [
     'DISPONIBLE',
     'ASIGNADA',
+    'RESERVADA',
     'POR_TRASLADAR',
     'SUSPENDIDA',
     'BAJA',

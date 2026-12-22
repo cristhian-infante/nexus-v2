@@ -39,6 +39,7 @@ import pe.osf.nexus.inventario.lineas.Lineas.Opcion;
 public class LineaController {
 
     private final Lineas lineas;
+    private final ReservasDeLineas reservas;
 
     @GetMapping
     @PreAuthorize("hasAuthority('inventario.lineas.ver')")
@@ -47,6 +48,13 @@ public class LineaController {
                                @RequestParam(required = false) Long contratoId, @RequestParam(required = false) String estado,
                                @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) String orden) {
         return lineas.listar(busqueda, operadorId, planId, empresaId, contratoId, estado, pagina, orden);
+    }
+
+    /** Cuántas hay por estado y el gasto mensual por operador, para la cabecera del listado */
+    @GetMapping("/resumen")
+    @PreAuthorize("hasAuthority('inventario.lineas.ver')")
+    public Lineas.Resumen resumen() {
+        return lineas.resumen();
     }
 
     /** Excel con todas las líneas del listado y sus filtros (lineas_{fecha}_{hora}.xlsx, hora de Lima) */
@@ -74,8 +82,9 @@ public class LineaController {
     /** Buscador de "Asignar": con su situación (libre, en otro equipo, de otra persona) */
     @GetMapping("/para-asignar")
     @PreAuthorize("hasAuthority('inventario.lineas.asignar') or hasAuthority('inventario.asignaciones.asignar')")
-    public List<Opcion> paraAsignar(@RequestParam(required = false) String numero, @RequestParam(required = false) Long equipoId) {
-        return lineas.paraAsignar(numero, equipoId);
+    public List<Opcion> paraAsignar(@RequestParam(required = false) String numero, @RequestParam(required = false) Long equipoId,
+                                    @RequestParam(required = false) Long personaId) {
+        return lineas.paraAsignar(numero, equipoId, personaId);
     }
 
     @GetMapping("/del-equipo/{equipoId}")
@@ -128,6 +137,28 @@ public class LineaController {
     @PreAuthorize("hasAuthority('inventario.lineas.asignar')")
     public Map<String, Long> asignar(@RequestBody DatosAsignacionSola datos) {
         return Map.of("id", lineas.asignarSola(datos));
+    }
+
+    /** Aparta una línea disponible para una persona (con o sin equipo); la reserva quien puede asignarla */
+    @PostMapping("/{id}/reserva")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.lineas.asignar')")
+    public void reservar(@PathVariable long id, @RequestBody ReservasDeLineas.DatosReserva datos) {
+        reservas.reservar(id, datos);
+    }
+
+    @PutMapping("/{id}/reserva")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.lineas.asignar')")
+    public void cambiarReserva(@PathVariable long id, @RequestBody ReservasDeLineas.DatosReserva datos) {
+        reservas.cambiar(id, datos);
+    }
+
+    @DeleteMapping("/{id}/reserva")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('inventario.lineas.asignar')")
+    public void liberar(@PathVariable long id) {
+        reservas.liberar(id);
     }
 
     @PostMapping("/{id}/devolver")

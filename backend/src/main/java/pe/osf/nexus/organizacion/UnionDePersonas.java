@@ -37,6 +37,8 @@ public class UnionDePersonas {
     private static final List<String[]> REFERENCIAS = List.of(
             new String[] {"asignaciones", "persona_id"},
             new String[] {"asignaciones_lineas", "persona_id"},
+            new String[] {"equipo_reservas", "persona_id"},
+            new String[] {"linea_reservas", "persona_id"},
             new String[] {"mantenimientos", "persona_id"},
             new String[] {"firmas", "firmante_persona_id"},
             new String[] {"informes_baja", "firmante_persona_id"},

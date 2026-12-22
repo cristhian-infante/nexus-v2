@@ -37,6 +37,8 @@ import { BandejaBajas } from '@/modulos/inventario/bajas/bandeja'
 import { validarBusquedaBajas } from '@/modulos/inventario/bajas/modelo'
 import { BandejaMantenimientos } from '@/modulos/inventario/mantenimientos/bandeja'
 import { validarBusquedaMantenimientos } from '@/modulos/inventario/mantenimientos/modelo'
+import { BandejaLineas } from '@/modulos/inventario/lineas/bandeja'
+import { validarBusquedaLineas } from '@/modulos/inventario/lineas/modelo'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
@@ -262,6 +264,14 @@ const bajaDeAviso = createRoute({
   },
 })
 
+/** Inventario › Líneas móviles: por estado, con reservas y lo que se paga al mes */
+const lineas = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/lineas',
+  validateSearch: validarBusquedaLineas,
+  component: conPermiso('inventario.lineas.ver', 'Líneas móviles', BandejaLineas),
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
@@ -271,6 +281,7 @@ const CONSTRUIDAS = new Set([
   '/inventario/actas',
   '/inventario/mantenimientos',
   '/inventario/bajas',
+  '/inventario/lineas',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -305,6 +316,7 @@ export const router = createRouter({
       informeDeAviso,
       bajas,
       bajaDeAviso,
+      lineas,
       areas,
       catalogos,
       ...enConstruccion,
