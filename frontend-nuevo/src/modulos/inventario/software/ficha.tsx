@@ -511,6 +511,7 @@ function EquiposDelPrograma({
         {equipos.length > 0 && (
           <Buscador
             ref={null}
+            conAtajo={false}
             etiqueta="Buscar equipos"
             ejemplo="Equipo o persona"
             valor={buscado}

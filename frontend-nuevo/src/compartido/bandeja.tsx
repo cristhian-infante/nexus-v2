@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ export function Buscador({
   alCambiar,
   etiqueta,
   ejemplo,
+  conAtajo = true,
 }: {
   ref: React.Ref<HTMLInputElement>
   valor: string
@@ -36,7 +37,10 @@ export function Buscador({
   etiqueta: string
   /** El texto de ejemplo: "Buscar o ir a TIC-0012" */
   ejemplo: string
+  /** La tecla / lleva a él; el segundo buscador de una pantalla va sin ella */
+  conAtajo?: boolean
 }) {
+  const grupo = useRef<HTMLDivElement>(null)
   const [texto, setTexto] = useState(valor)
   useEffect(() => {
     if (texto.trim() === valor) return
@@ -44,8 +48,21 @@ export function Buscador({
     return () => clearTimeout(espera)
   }, [texto]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!conAtajo) return
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      const destino = e.target as HTMLElement
+      if (destino.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return
+      e.preventDefault()
+      grupo.current?.querySelector('input')?.focus()
+    }
+    document.addEventListener('keydown', alPulsar)
+    return () => document.removeEventListener('keydown', alPulsar)
+  }, [conAtajo])
+
   return (
-    <InputGroup className="h-8 w-full sm:w-64">
+    <InputGroup ref={grupo} className="h-8 w-full sm:w-64">
       <InputGroupAddon>
         <Search aria-hidden />
       </InputGroupAddon>
@@ -57,9 +74,11 @@ export function Buscador({
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
       />
-      <InputGroupAddon align="inline-end" className={cn(texto && 'hidden')}>
-        <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
-      </InputGroupAddon>
+      {conAtajo && (
+        <InputGroupAddon align="inline-end" className={cn(texto && 'hidden')}>
+          <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
+        </InputGroupAddon>
+      )}
     </InputGroup>
   )
 }
