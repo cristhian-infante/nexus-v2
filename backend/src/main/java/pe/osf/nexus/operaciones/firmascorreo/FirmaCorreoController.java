@@ -67,6 +67,16 @@ public class FirmaCorreoController {
         return firmas.subirFondo(empresaId, fondo);
     }
 
+    public record CopiaDePlantilla(Long desdeEmpresaId) {
+    }
+
+    /** Empieza la plantilla de una empresa con la de otra (fondo, letras, campos y direcciones) */
+    @PostMapping("/plantillas/{empresaId}/copiar")
+    @PreAuthorize("hasAuthority('operaciones.firmas-correo.gestionar')")
+    public Plantilla copiar(@PathVariable long empresaId, @RequestBody CopiaDePlantilla datos) {
+        return firmas.copiar(empresaId, datos.desdeEmpresaId());
+    }
+
     @PostMapping(path = "/plantillas/{empresaId}/fuentes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('operaciones.firmas-correo.gestionar')")
     public Plantilla subirFuente(@PathVariable long empresaId, @RequestPart(required = false) MultipartFile fuente,

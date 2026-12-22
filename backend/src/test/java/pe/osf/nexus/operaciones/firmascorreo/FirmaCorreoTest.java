@@ -71,6 +71,47 @@ class FirmaCorreoTest extends PruebaIntegracion {
     }
 
     @Test
+    void laPlantillaSeCopiaAOtraEmpresaConSusPropiosArchivos() throws Exception {
+        String origen = API + "/plantillas/" + empresa;
+        long otra = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('PLX LOGISTICS', 'PLX') RETURNING id", Long.class);
+        String copiar = API + "/plantillas/" + otra + "/copiar";
+        String desde = "{\"desdeEmpresaId\":%d}".formatted(empresa);
+
+        // Sin fondo no hay qué copiar
+        mvc.perform(post(copiar).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(desde))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.desdeEmpresaId").exists());
+
+        mvc.perform(multipart(origen + "/fondo").file(new MockMultipartFile("fondo", "osf.png", "image/png", PNG)).header("Authorization", ti));
+        mvc.perform(multipart(origen + "/fuentes").file(new MockMultipartFile("fuente", "Montserrat-Bold.ttf", "font/ttf", TTF)).header("Authorization", ti));
+        long fuente = bd.queryForObject("SELECT id FROM plantillas_firma_fuentes", Long.class);
+        mvc.perform(put(origen).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(campos(fuente, "#13304F")))
+                .andExpect(status().isOk());
+
+        mvc.perform(post(copiar).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(desde))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.empresa").value("PLX LOGISTICS"))
+                .andExpect(jsonPath("$.campos.length()").value(5))
+                .andExpect(jsonPath("$.anchoFinal").value(540))
+                .andExpect(jsonPath("$.limiteTexto").value(1180))
+                .andExpect(jsonPath("$.ubicaciones[0].direccion").value("Manuel Olguin 211"));
+        long fuenteCopiada = bd.queryForObject("SELECT MAX(id) FROM plantillas_firma_fuentes", Long.class);
+        assertThat(fuenteCopiada).isNotEqualTo(fuente);
+        mvc.perform(get(API + "/plantillas/" + otra).header("Authorization", ti)).andExpect(jsonPath("$.campos[0].fuenteId").value(fuenteCopiada));
+
+        // Quitar la letra o cambiar el fondo del original no toca la copia
+        mvc.perform(delete(origen + "/fuentes/" + fuente).header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(multipart(origen + "/fondo").file(new MockMultipartFile("fondo", "nuevo.png", "image/png", PNG)).header("Authorization", ti));
+        mvc.perform(get(API + "/fuentes/" + fuenteCopiada).header("Authorization", ti)).andExpect(status().isOk());
+        mvc.perform(get(API + "/plantillas/" + otra + "/fondo").header("Authorization", ti)).andExpect(status().isOk());
+
+        // Una plantilla ya armada no se pisa
+        mvc.perform(post(copiar).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(desde))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general").exists());
+    }
+
+    @Test
     void tiArmaLaPlantillaYCadaPersonaRecibeSuFirmaConSuCargoYLaDireccionDeSuSede() throws Exception {
         // Sin plantilla todavía
         mvc.perform(get(API + "/mia").header("Authorization", dahallana))

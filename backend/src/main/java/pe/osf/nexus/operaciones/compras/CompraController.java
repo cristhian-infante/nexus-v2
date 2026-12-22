@@ -78,6 +78,65 @@ public class CompraController {
         return pagina(" WHERE c.deleted_at IS NULL", Orden.sql(orden, ORDEN, "c.fecha_compra DESC, c.id DESC"), busqueda, pagina);
     }
 
+    /**
+     * Una compra en la lista completa: cuántos documentos tiene, a cuántos equipos les falta la garantía y los datos de sus
+     * equipos (etiqueta, serie y modelo), para encontrarla por cualquiera de ellos.
+     */
+    public record CompraEnLista(long id, String numeroDocumento, String tipoCompra, LocalDate fechaCompra, String proveedor, String moneda,
+                                BigDecimal total, int items, int documentos, int sinGarantia, String equipos) {
+    }
+
+    /** Todas las compras vigentes, de la más reciente a la más antigua (la nueva versión busca y filtra en pantalla). */
+    @GetMapping("/todas")
+    @PreAuthorize("hasAuthority('operaciones.compras.ver')")
+    public List<CompraEnLista> todas() {
+        return bd.getJdbcTemplate().query("""
+                SELECT c.id, c.numero_documento, c.tipo_compra, c.fecha_compra, c.proveedor, c.moneda, c.total, COALESCE(i.items, 0) AS items,
+                       (SELECT COUNT(*) FROM compra_documentos d WHERE d.compra_id = c.id) AS documentos,
+                       COALESCE(i.sin_garantia, 0) AS sin_garantia, i.equipos
+                  FROM compras c
+                  LEFT JOIN (SELECT ci.compra_id, COUNT(*) AS items, COUNT(*) FILTER (WHERE COALESCE(ci.garantia_meses, 0) = 0) AS sin_garantia,
+                                    string_agg(CONCAT_WS(' ', e.etiqueta, e.numero_serie, m.nombre), ' ') AS equipos
+                               FROM compra_items ci LEFT JOIN equipos e ON e.id = ci.equipo_id LEFT JOIN modelos m ON m.id = e.modelo_id
+                              GROUP BY ci.compra_id) i ON i.compra_id = c.id
+                 WHERE c.deleted_at IS NULL
+                 ORDER BY c.fecha_compra DESC, c.id DESC
+                """, (r, n) -> new CompraEnLista(r.getLong(1), r.getString(2), r.getString(3), r.getDate(4).toLocalDate(), r.getString(5),
+                r.getString(6), r.getBigDecimal(7), r.getInt(8), r.getInt(9), r.getInt(10), r.getString(11)));
+    }
+
+    public record ProveedorDeCompras(List<Long> compras, String proveedor) {
+    }
+
+    /** El mismo proveedor para varias compras */
+    @PatchMapping("/proveedor")
+    @PreAuthorize("hasAuthority('operaciones.compras.editar')")
+    public Map<String, Integer> ponerProveedor(@RequestBody ProveedorDeCompras datos) {
+        return Map.of("actualizadas", compras.ponerProveedor(datos.compras(), datos.proveedor()));
+    }
+
+    public record GarantiaDeCompra(Integer meses) {
+    }
+
+    /** La misma garantía para todos los equipos de la compra */
+    @PatchMapping("/{id}/garantia")
+    @PreAuthorize("hasAuthority('operaciones.compras.editar')")
+    public Detalle ponerGarantia(@PathVariable long id, @RequestBody GarantiaDeCompra datos) {
+        compras.ponerGarantia(id, datos.meses());
+
+        return detalle(id);
+    }
+
+    /** Agrega un PDF a los documentos de una compra ya registrada, sin volver a guardarla completa */
+    @PostMapping(path = "/{id}/documentos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('operaciones.compras.editar')")
+    public Detalle agregarDocumento(@PathVariable long id,
+            @org.springframework.web.bind.annotation.RequestPart(required = false) org.springframework.web.multipart.MultipartFile archivo) {
+        compras.agregarDocumento(id, archivo);
+
+        return detalle(id);
+    }
+
     @GetMapping("/papelera")
     @PreAuthorize("hasAuthority('operaciones.compras.ver-papelera')")
     public Pagina<FilaCompra> papelera(@RequestParam(required = false) String busqueda, @RequestParam(defaultValue = "1") int pagina) {

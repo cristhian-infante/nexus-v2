@@ -5,6 +5,7 @@ import { CircleCheck, Laptop, Plus, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
+import { MiFirmaDeCorreo } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { NuevaSolicitud } from '@/modulos/soporte/solicitudes/nueva-solicitud'
 import { NuevoTicket } from '@/modulos/soporte/tickets/nuevo-ticket'
 import { api, ErrorApi } from '@/nucleo/api'
@@ -162,6 +163,7 @@ export function Inicio() {
                 />
               )}
               {r.soporte && <LoQuePediste r={r} ahora={ahora} />}
+              <MiFirmaDeCorreo />
             </div>
           </div>
 

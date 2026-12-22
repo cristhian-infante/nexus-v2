@@ -139,6 +139,58 @@ public class Compras {
         guardarHijos(id, datos, limpios.documentos(), usuario);
     }
 
+    /**
+     * Pone el proveedor a varias compras de una vez (las que se migraron sin él). Solo cambia ese dato: no obliga a
+     * corregir antes los precios o los montos de una compra antigua, como sí lo hace editarla completa.
+     */
+    @Transactional
+    public int ponerProveedor(List<Long> compraIds, String proveedor) {
+        String nombre = texto(proveedor);
+        var errores = new LinkedHashMap<String, String>();
+        if (nombre == null) {
+            errores.put("proveedor", "Escribe el proveedor.");
+        } else if (nombre.length() > 255) {
+            errores.put("proveedor", "El proveedor no debe ser mayor que 255 caracteres.");
+        }
+        var ids = compraIds == null ? List.<Long>of() : compraIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            errores.put("compras", "Elige al menos una compra.");
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        for (long id : ids) {
+            existe(id);
+            bd.update("UPDATE compras SET proveedor = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                    nombre, UsuarioActual.id(), id);
+        }
+
+        return ids.size();
+    }
+
+    /** La misma garantía, en meses desde la compra, para todos sus equipos (null: sin garantía) */
+    @Transactional
+    public void ponerGarantia(long id, Integer meses) {
+        existe(id);
+        if (meses != null && (meses < 0 || meses > 240)) {
+            throw new ErrorDeValidacion("meses", "La garantía debe estar entre 0 y 240 meses.");
+        }
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE compra_items SET garantia_meses = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE compra_id = ?
+                """, meses, usuario, id);
+        bd.update("UPDATE compras SET actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?", usuario, id);
+    }
+
+    /** Sube un PDF y lo deja ya guardado entre los documentos de la compra */
+    @Transactional
+    public void agregarDocumento(long id, org.springframework.web.multipart.MultipartFile archivo) {
+        existe(id);
+        String url = subirArchivo(archivo).url();
+        bd.update("INSERT INTO compra_documentos (compra_id, url) VALUES (?, ?)", id, url);
+        bd.update("UPDATE compras SET actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?", UsuarioActual.id(), id);
+    }
+
     @Transactional
     public void enviarAPapelera(long id) {
         existe(id);

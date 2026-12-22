@@ -272,7 +272,7 @@ export function validarBusquedaCalidad(b: Record<string, unknown>): BusquedaCali
 }
 
 /** Sin tildes ni mayúsculas, para que "logistica" encuentre "LOGÍSTICA" */
-const normalizar = (texto: string) =>
+export const normalizar = (texto: string) =>
   texto
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')

@@ -3,6 +3,7 @@ package pe.osf.nexus.operaciones.compras;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -103,6 +104,57 @@ class CompraTest extends PruebaIntegracion {
         crear(compra("F009-2", "COMPRA", "PEN", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":100}".formatted(laptop2, empresa))
                 .replace("\"https://drive/f1.pdf\"", "\"/api/otra/cosa.pdf\""))
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void completaVariasComprasSinTenerQueGuardarlasDeNuevo() throws Exception {
+        // Como las migradas: sin proveedor, sin precio y con total 0 (editarlas completas exigiría corregir todo eso)
+        long vieja = bd.queryForObject("""
+                INSERT INTO compras (numero_documento, tipo_compra, fecha_compra, proveedor, moneda, subtotal, igv, total)
+                VALUES ('V-1', 'COMPRA', '2020-01-05', 'POR COMPLETAR', 'PEN', 0, 0, 0) RETURNING id
+                """, Long.class);
+        long otra = bd.queryForObject("""
+                INSERT INTO compras (numero_documento, tipo_compra, fecha_compra, proveedor, moneda, subtotal, igv, total)
+                VALUES ('V-2', 'COMPRA', '2021-01-05', 'POR COMPLETAR', 'PEN', 0, 0, 0) RETURNING id
+                """, Long.class);
+        bd.update("INSERT INTO compra_items (compra_id, equipo_id, empresa_id) VALUES (?, ?, ?), (?, ?, ?)", vieja, laptop, empresa, vieja, laptop2, empresa);
+
+        mvc.perform(patch(API + "/proveedor").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"compras\":[],\"proveedor\":\" \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.proveedor").exists())
+                .andExpect(jsonPath("$.errors.compras").exists());
+        mvc.perform(patch(API + "/proveedor").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"compras\":[%d,%d],\"proveedor\":\" Tech SAC \"}".formatted(vieja, otra)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualizadas").value(2));
+
+        mvc.perform(patch(API + "/" + vieja + "/garantia").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"meses\":-1}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(patch(API + "/" + vieja + "/garantia").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content("{\"meses\":36}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].garantiaMeses").value(36))
+                .andExpect(jsonPath("$.items[1].garantiaMeses").value(36));
+
+        var pdf = new org.springframework.mock.web.MockMultipartFile("archivo", "factura.pdf", "application/pdf", "%PDF-1.4 prueba".getBytes());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(API + "/" + vieja + "/documentos").file(pdf)
+                        .header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentos.length()").value(1));
+
+        // La lista completa: de la más reciente a la más antigua, y se encuentra por sus equipos
+        mvc.perform(get(API + "/todas").header("Authorization", ti))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].numeroDocumento").value("V-2"))
+                .andExpect(jsonPath("$[0].items").value(0))
+                .andExpect(jsonPath("$[1].proveedor").value("Tech SAC"))
+                .andExpect(jsonPath("$[1].items").value(2))
+                .andExpect(jsonPath("$[1].documentos").value(1))
+                .andExpect(jsonPath("$[1].sinGarantia").value(0))
+                .andExpect(jsonPath("$[1].equipos").value(org.hamcrest.Matchers.containsString("OSFLAP0002")));
+
+        String soloVer = usuarioCon("operaciones.compras.ver");
+        mvc.perform(patch(API + "/proveedor").header("Authorization", soloVer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"compras\":[%d],\"proveedor\":\"X\"}".formatted(vieja))).andExpect(status().isForbidden());
     }
 
     @Test

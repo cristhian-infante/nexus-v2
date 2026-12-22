@@ -1,0 +1,259 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { CompletarProveedores } from './completar'
+import { FichaDeCompra } from './ficha'
+import { FormularioCompra } from './formulario'
+import {
+  diferenciaConSubtotal,
+  garantiaDe,
+  itemParaGuardar,
+  proveedoresDe,
+  sumar,
+  sumarMeses,
+  validarBusquedaCompras,
+  type CompraEnLista,
+  type DetalleCompra,
+  type ItemDetalle,
+} from './modelo'
+
+let pedidos: { metodo: string; ruta: string; cuerpo: unknown }[]
+let respuestas: Record<string, unknown>
+
+beforeEach(() => {
+  pedidos = []
+  respuestas = { '/empresas': [] }
+  vi.stubGlobal('fetch', (ruta: string, opciones?: RequestInit) => {
+    pedidos.push({
+      metodo: opciones?.method ?? 'GET',
+      ruta,
+      cuerpo: typeof opciones?.body === 'string' ? JSON.parse(opciones.body) : undefined,
+    })
+    const clave = Object.keys(respuestas).find((r) => ruta.includes(r))
+    return Promise.resolve(new Response(JSON.stringify(clave ? respuestas[clave] : { id: 1 })))
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const compra = (id: number, mas: Partial<CompraEnLista> = {}): CompraEnLista => ({
+  id,
+  numeroDocumento: `F001-${id}`,
+  tipoCompra: 'COMPRA',
+  fechaCompra: '2024-03-10',
+  proveedor: 'POR COMPLETAR',
+  moneda: 'PEN',
+  total: 118,
+  items: 1,
+  documentos: 0,
+  sinGarantia: 1,
+  equipos: '',
+  ...mas,
+})
+
+const item = (equipoId: number, mas: Partial<ItemDetalle> = {}): ItemDetalle => ({
+  equipoId,
+  etiqueta: `OSF-LAP-${equipoId}`,
+  equipo: 'Lenovo ThinkPad',
+  numeroSerie: `S${equipoId}`,
+  empresaId: 1,
+  empresa: 'OSF',
+  precioCompraSoles: 50,
+  precioCompraDolares: null,
+  precioAlquilerSoles: null,
+  precioAlquilerDolares: null,
+  garantiaMeses: null,
+  observaciones: null,
+  tipoActivo: 'Laptop',
+  estado: 'disponible',
+  asignadoA: null,
+  reclamosGarantia: 0,
+  reclamoAbierto: false,
+  ...mas,
+})
+
+const detalle = (mas: Partial<DetalleCompra> = {}): DetalleCompra => ({
+  id: 1,
+  numeroDocumento: 'F001-1',
+  tipoCompra: 'COMPRA',
+  fechaCompra: '2024-01-31',
+  proveedor: 'POR COMPLETAR',
+  proveedorContacto: null,
+  proveedorTelefono: null,
+  moneda: 'PEN',
+  subtotal: 100,
+  igv: 18,
+  total: 118,
+  condicionesGarantia: null,
+  documentos: ['http://storage.osf.pe/compras/FACTURA%201.pdf'],
+  items: [item(1), item(2)],
+  creadoPor: null,
+  creadoEn: null,
+  ...mas,
+})
+
+function mostrar(contenido: React.ReactNode, permisos: string[] = [], d?: DetalleCompra) {
+  const cliente = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  })
+  cliente.setQueryData(['yo'], { id: 1, nombre: 'TI', correo: null, roles: [], permisos })
+  if (d) cliente.setQueryData(['compras', 'detalle', d.id], d)
+  render(<QueryClientProvider client={cliente}>{contenido}</QueryClientProvider>)
+}
+
+const enPanel = (contenido: React.ReactNode) => (
+  <Sheet open>
+    <SheetContent>{contenido}</SheetContent>
+  </Sheet>
+)
+
+it('las cuentas de la compra: centavos exactos, fin de mes y la garantía que vence antes', () => {
+  expect(sumar([0.1, 0.2, null])).toBe(0.3)
+  expect(sumarMeses('2024-01-31', 1)).toBe('2024-02-29')
+  expect(diferenciaConSubtotal(detalle())).toBe(0)
+  expect(garantiaDe(detalle(), '2026-01-01')).toBeNull()
+  const con = detalle({ items: [item(1, { garantiaMeses: 36 }), item(2, { garantiaMeses: 12 })] })
+  expect(garantiaDe(con, '2025-06-01')).toMatchObject({ meses: 12, vencida: true, distintas: true })
+  expect(proveedoresDe([compra(1), compra(2, { proveedor: 'Deltron' })])).toEqual(['Deltron'])
+  expect(validarBusquedaCompras({ q: 1234, c: '7', t: 'otro' })).toEqual({ q: '1234', c: 7 })
+})
+
+it('al cambiar de moneda, el precio pasa a su columna y no queda el anterior', () => {
+  const enFormulario = {
+    equipoId: 1,
+    etiqueta: 'a',
+    equipo: null,
+    numeroSerie: null,
+    empresaId: 1,
+    precio: '50',
+    garantia: '',
+    observaciones: ' ',
+    original: { ...item(1), precioAlquilerSoles: 9 },
+  }
+  expect(itemParaGuardar(enFormulario, 'COMPRA', 'USD', false)).toMatchObject({
+    precioCompraSoles: null,
+    precioCompraDolares: 50,
+    precioAlquilerSoles: null,
+    observaciones: null,
+  })
+  expect(itemParaGuardar(enFormulario, 'COMPRA', 'PEN', true)).toMatchObject({
+    precioCompraSoles: 50,
+    precioAlquilerSoles: 9,
+  })
+})
+
+it('se marcan varias compras y el proveedor se escribe una vez', async () => {
+  respuestas['/proveedor'] = { actualizadas: 2 }
+  mostrar(
+    enPanel(
+      <CompletarProveedores
+        compras={[compra(1), compra(2), compra(3), compra(4, { proveedor: 'Deltron' })]}
+        inicial={2}
+        alTerminar={vi.fn()}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar en 1' }))
+  expect(await screen.findByText('Escribe el proveedor.')).toBeTruthy()
+  expect(pedidos).toHaveLength(0)
+
+  fireEvent.click(screen.getByRole('checkbox', { name: /F001-3/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Deltron' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar en 2' }))
+  await waitFor(() => expect(pedidos).toHaveLength(1))
+  expect(pedidos[0]).toMatchObject({
+    metodo: 'PATCH',
+    ruta: '/api/operaciones/compras/proveedor',
+    cuerpo: { compras: [2, 3], proveedor: 'Deltron' },
+  })
+})
+
+it('una compra nueva propone el IGV, busca sus equipos y pone el precio a todos', async () => {
+  respuestas['/empresas'] = [{ id: 1, nombre: 'OSF' }]
+  respuestas['/equipos'] = [11, 12].map((id) => ({
+    id,
+    etiqueta: `OSF-LAP-${id}`,
+    descripcion: 'Lenovo ThinkPad',
+    numeroSerie: `S${id}`,
+    empresaId: 1,
+    modeloId: 1,
+  }))
+  const alTerminar = vi.fn()
+  mostrar(
+    enPanel(
+      <FormularioCompra
+        compra={null}
+        proveedores={[]}
+        alCambiar={vi.fn()}
+        alTerminar={alTerminar}
+      />,
+    ),
+  )
+  fireEvent.change(screen.getByLabelText('N.º de documento'), { target: { value: 'F9' } })
+  fireEvent.change(screen.getByLabelText('Proveedor'), { target: { value: 'Deltron' } })
+  fireEvent.change(screen.getByLabelText('Agregar equipos'), { target: { value: 'lenovo' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Agregar los 2' }))
+  fireEvent.change(screen.getByLabelText('Precio sin IGV'), { target: { value: '1000' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Poner a todos' }))
+  fireEvent.click(screen.getByRole('button', { name: /Usar lo que suman los equipos/ }))
+  expect(screen.getByLabelText('IGV')).toHaveProperty('value', '360')
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar compra' }))
+
+  await waitFor(() => expect(alTerminar).toHaveBeenCalledWith(1))
+  const envio = pedidos.find((p) => p.metodo === 'POST')!.cuerpo as Record<string, unknown>
+  expect(envio).toMatchObject({
+    numeroDocumento: 'F9',
+    proveedor: 'Deltron',
+    subtotal: 2000,
+    igv: 360,
+    items: [
+      { equipoId: 11, precioCompraSoles: 1000, empresaId: 1 },
+      { equipoId: 12, precioCompraSoles: 1000, empresaId: 1 },
+    ],
+  })
+})
+
+it('una compra sin proveedor se corrige sin obligar a ponerlo', async () => {
+  mostrar(
+    enPanel(
+      <FormularioCompra
+        compra={detalle()}
+        proveedores={[]}
+        alCambiar={vi.fn()}
+        alTerminar={vi.fn()}
+      />,
+    ),
+  )
+  expect(screen.getByLabelText('Proveedor')).toHaveProperty('value', '')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await waitFor(() => expect(pedidos.some((p) => p.metodo === 'PUT')).toBe(true))
+  expect(pedidos.find((p) => p.metodo === 'PUT')!.cuerpo).toMatchObject({
+    proveedor: 'POR COMPLETAR',
+    igv: 18,
+  })
+})
+
+it('la ficha junta los equipos iguales y pone la garantía a todos', async () => {
+  mostrar(
+    <FichaDeCompra
+      compra={compra(1)}
+      alEditar={vi.fn()}
+      alCompletar={vi.fn()}
+      alEliminar={vi.fn()}
+    />,
+    ['operaciones.compras.ver-detalles', 'operaciones.compras.editar'],
+    detalle(),
+  )
+  expect(screen.getByText('FACTURA 1.pdf')).toBeTruthy()
+  expect(screen.getByText(/cuadran con el subtotal/)).toBeTruthy()
+  expect(within(screen.getByLabelText('Equipos')).getByText('× 2')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Meses de garantía'), { target: { value: '36' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Poner a todos' }))
+  await waitFor(() =>
+    expect(pedidos).toContainEqual({
+      metodo: 'PATCH',
+      ruta: '/api/operaciones/compras/1/garantia',
+      cuerpo: { meses: 36 },
+    }),
+  )
+})

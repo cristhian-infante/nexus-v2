@@ -10,6 +10,9 @@ import {
   Smartphone,
   Ticket,
   Wrench,
+  MailPlus,
+  ReceiptText,
+  TreePalm,
 } from 'lucide-react'
 
 /**
@@ -90,6 +93,29 @@ export const MENU: GrupoMenu[] = [
       },
       // Sin permiso: cualquiera ve las que pidió o le toca aprobar
       { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: FileCheck2 },
+    ],
+  },
+  {
+    titulo: 'Operaciones',
+    items: [
+      {
+        titulo: 'Compras',
+        ruta: '/operaciones/compras',
+        icono: ReceiptText,
+        permiso: 'operaciones.compras.ver',
+      },
+      {
+        titulo: 'Vacaciones',
+        ruta: '/operaciones/vacaciones',
+        icono: TreePalm,
+        permiso: ['operaciones.vacaciones.ver', 'operaciones.vacaciones.colaborador'],
+      },
+      {
+        titulo: 'Firmas de correo',
+        ruta: '/operaciones/firmas-correo',
+        icono: MailPlus,
+        permiso: 'operaciones.firmas-correo.gestionar',
+      },
     ],
   },
 ]

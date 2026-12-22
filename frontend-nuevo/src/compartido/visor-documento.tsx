@@ -3,12 +3,30 @@ import { Download, ExternalLink, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { urlApi } from '@/nucleo/api'
+import { ErrorApi, urlApi } from '@/nucleo/api'
 
-/** Lo que se quiere ver: una ruta de la API (p. ej. el PDF de un acta) y su título */
+/** Lo que se quiere ver: una ruta de la API (p. ej. el PDF de un acta) o un enlace de otro sitio, y su título */
 export interface DocumentoAbierto {
   ruta: string
   titulo: string
+  /** Si lo que se ve no es el archivo (un Excel mostrado como página), de dónde se descarga el original */
+  descarga?: string
+}
+
+const esExterno = (ruta: string) => /^https?:/i.test(ruta)
+
+/** Los enlaces antiguos vienen como http://…: por https también responden y el navegador no los bloquea */
+const direccionDe = (ruta: string) =>
+  esExterno(ruta) ? ruta.replace(/^http:/i, 'https:') : urlApi(ruta)
+
+/** El nombre legible de un documento por su enlace: el último tramo de la ruta, sin codificar */
+export function nombreDeDocumento(enlace: string): string {
+  const tramo = enlace.split(/[?#]/)[0].split('/').filter(Boolean).at(-1) ?? enlace
+  try {
+    return decodeURIComponent(tramo)
+  } catch {
+    return tramo
+  }
 }
 
 /** El nombre que manda la API en Content-Disposition (inline; filename="acta-X.pdf"), si lo manda */
@@ -16,8 +34,9 @@ const nombreDeCabecera = (cabecera: string | null) =>
   /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cabecera ?? '')?.[1] ?? null
 
 /**
- * Muestra un PDF o una imagen de la API en un modal, sin salir de la pantalla. El archivo se pide con la sesión y se
- * muestra desde la memoria del navegador (así funciona aunque el servidor no deje mostrarlo dentro de otra página).
+ * Muestra un PDF, una imagen o una página de la API en un modal, sin salir de la pantalla. El archivo se pide con la
+ * sesión (a otro sitio, sin ella) y se muestra desde la memoria del navegador, así funciona aunque el servidor no deje
+ * mostrarlo dentro de otra página. Las páginas van en un marco sin scripts.
  */
 export function VisorDocumento({
   documento,
@@ -35,36 +54,55 @@ export function VisorDocumento({
   )
 }
 
+const nombreParaBajar = ({ titulo }: DocumentoAbierto) =>
+  /\.\w{2,5}$/.test(titulo) ? titulo : `${titulo}.pdf`
+
 function Contenido({ documento }: { documento: DocumentoAbierto }) {
-  const [archivo, setArchivo] = useState<{ url: string; tipo: string; nombre: string | null }>()
-  const [fallo, setFallo] = useState(false)
+  const [archivo, setArchivo] = useState<{
+    url: string
+    tipo: string
+    nombre: string | null
+    pagina: string | null
+  }>()
+  const [fallo, setFallo] = useState<string | null>(null)
+  const direccion = direccionDe(documento.ruta)
 
   useEffect(() => {
     let vigente = true
     let url: string | null = null
-    fetch(urlApi(documento.ruta), { credentials: 'include' })
+    fetch(direccion, { credentials: esExterno(documento.ruta) ? 'omit' : 'include' })
       .then(async (respuesta) => {
         if (!respuesta.ok) {
-          throw new Error(String(respuesta.status))
+          throw await ErrorApi.desdeRespuesta(respuesta)
         }
         const blob = await respuesta.blob()
+        const pagina = blob.type.startsWith('text/html') ? await blob.text() : null
         if (vigente) {
           url = URL.createObjectURL(blob)
           setArchivo({
             url,
             tipo: blob.type,
+            pagina,
             nombre: nombreDeCabecera(respuesta.headers.get('Content-Disposition')),
           })
         }
       })
-      .catch(() => vigente && setFallo(true))
+      .catch(
+        (e) =>
+          vigente &&
+          setFallo(
+            e instanceof ErrorApi && Object.keys(e.errores).length
+              ? e.message
+              : 'No se pudo cargar el documento.',
+          ),
+      )
     return () => {
       vigente = false
       if (url) {
         URL.revokeObjectURL(url)
       }
     }
-  }, [documento.ruta])
+  }, [documento.ruta, direccion])
 
   return (
     <>
@@ -76,12 +114,19 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
       <div className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-muted/40">
         {fallo ? (
           <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">
-            No se pudo cargar el documento.
+            {fallo}
           </div>
         ) : !archivo ? (
           <Skeleton className="h-full w-full rounded-none" aria-label="Cargando documento" />
         ) : archivo.tipo.startsWith('image/') ? (
           <img src={archivo.url} alt={documento.titulo} className="h-full w-full object-contain" />
+        ) : archivo.pagina !== null ? (
+          <iframe
+            srcDoc={archivo.pagina}
+            sandbox=""
+            title={documento.titulo}
+            className="h-full w-full border-0 bg-white"
+          />
         ) : (
           <iframe
             src={archivo.url}
@@ -92,17 +137,22 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" size="sm" asChild disabled={!archivo}>
-          <a href={archivo?.url} download={archivo?.nombre ?? `${documento.titulo}.pdf`}>
+          <a
+            href={documento.descarga ? urlApi(documento.descarga) : archivo?.url}
+            download={documento.descarga ? '' : (archivo?.nombre ?? nombreParaBajar(documento))}
+          >
             <Download aria-hidden />
             Descargar
           </a>
         </Button>
-        <Button variant="outline" size="sm" asChild>
-          <a href={archivo?.url ?? urlApi(documento.ruta)} target="_blank" rel="noreferrer">
-            <ExternalLink aria-hidden />
-            Abrir en otra pestaña
-          </a>
-        </Button>
+        {archivo?.pagina == null && (
+          <Button variant="outline" size="sm" asChild>
+            <a href={archivo?.url ?? direccion} target="_blank" rel="noreferrer">
+              <ExternalLink aria-hidden />
+              Abrir en otra pestaña
+            </a>
+          </Button>
+        )}
       </div>
     </>
   )

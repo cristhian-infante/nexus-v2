@@ -41,6 +41,12 @@ import { CalidadDeDatos } from '@/modulos/inventario/calidad/calidad'
 import { validarBusquedaCalidad } from '@/modulos/inventario/calidad/modelo'
 import { BandejaLineas } from '@/modulos/inventario/lineas/bandeja'
 import { validarBusquedaLineas } from '@/modulos/inventario/lineas/modelo'
+import { Compras } from '@/modulos/operaciones/compras/compras'
+import { validarBusquedaCompras } from '@/modulos/operaciones/compras/modelo'
+import { validarBusquedaFirmas } from '@/modulos/operaciones/firmas-correo/firma'
+import { FirmasDeCorreo } from '@/modulos/operaciones/firmas-correo/firmas'
+import { validarBusquedaVacaciones } from '@/modulos/operaciones/vacaciones/modelo'
+import { Vacaciones } from '@/modulos/operaciones/vacaciones/vacaciones'
 import { validarBusquedaSoftware } from '@/modulos/inventario/software/modelo'
 import { SoftwareYLicencias } from '@/modulos/inventario/software/software'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
@@ -310,6 +316,69 @@ const software = createRoute({
   ),
 })
 
+/** Operaciones › Compras: lo comprado y lo alquilado, con sus documentos y su garantía */
+const compras = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/compras',
+  validateSearch: validarBusquedaCompras,
+  component: conPermiso('operaciones.compras.ver', 'Compras', Compras),
+})
+
+/** Los enlaces a una compra (el buscador) la abren en la lista */
+const compraDeEnlace = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/compras/$id',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/operaciones/compras',
+      search: validarBusquedaCompras({ c: params.id }),
+      replace: true,
+    })
+  },
+})
+
+/** Operaciones › Vacaciones: la pantalla decide qué ve cada uno (quien aprueba puede llegar solo a una solicitud) */
+const vacaciones = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/vacaciones',
+  validateSearch: validarBusquedaVacaciones,
+  component: Vacaciones,
+})
+
+/** Los enlaces de los avisos ya enviados: a una solicitud, a las propias o a una propia */
+const vacacionDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/vacaciones/$id',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/operaciones/vacaciones',
+      search: validarBusquedaVacaciones(
+        params.id === 'mias' ? { vista: 'mias' } : { v: params.id },
+      ),
+      replace: true,
+    })
+  },
+})
+const vacacionMiaDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/vacaciones/mias/$id',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/operaciones/vacaciones',
+      search: validarBusquedaVacaciones({ vista: 'mias', v: params.id }),
+      replace: true,
+    })
+  },
+})
+
+/** Operaciones › Firmas de correo: la plantilla de cada empresa y la firma de cada persona */
+const firmasDeCorreo = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/operaciones/firmas-correo',
+  validateSearch: validarBusquedaFirmas,
+  component: conPermiso('operaciones.firmas-correo.gestionar', 'Firmas de correo', FirmasDeCorreo),
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
@@ -322,6 +391,9 @@ const CONSTRUIDAS = new Set([
   '/inventario/lineas',
   '/inventario/calidad-datos',
   '/software/licencias',
+  '/operaciones/compras',
+  '/operaciones/vacaciones',
+  '/operaciones/firmas-correo',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -359,6 +431,12 @@ export const router = createRouter({
       lineas,
       calidad,
       software,
+      compras,
+      compraDeEnlace,
+      vacaciones,
+      vacacionDeAviso,
+      vacacionMiaDeAviso,
+      firmasDeCorreo,
       areas,
       catalogos,
       seguridad,

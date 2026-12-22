@@ -183,6 +183,58 @@ public class FirmasCorreo {
         return plantilla(empresaId);
     }
 
+    /**
+     * Copia la plantilla de otra empresa a una que todavía no tiene: el fondo y las letras se copian como archivos propios
+     * (cambiar o borrar los de una no toca los de la otra) y los campos pasan a usar las letras copiadas.
+     */
+    @Transactional
+    public Plantilla copiar(long empresaId, Long desdeEmpresaId) {
+        if (desdeEmpresaId == null || desdeEmpresaId == empresaId) {
+            throw new ErrorDeValidacion("desdeEmpresaId", "Elige de qué otra empresa se copia.");
+        }
+        var origen = plantilla(desdeEmpresaId);
+        if (origen.fondoUrl() == null) {
+            throw new ErrorDeValidacion("desdeEmpresaId", "La firma de " + origen.empresa() + " todavía no tiene fondo.");
+        }
+        long plantillaId = asegurar(empresaId);
+        if (bd.queryForObject("SELECT ruta_fondo FROM plantillas_firma WHERE id = ? FOR UPDATE", String.class, plantillaId) != null) {
+            throw new ErrorDeValidacion("general", "Esta empresa ya tiene su plantilla: no se reemplaza con una copia.");
+        }
+
+        String rutaFondo = copiarArchivo(fondo(desdeEmpresaId), "fondo", empresaId);
+        var nuevas = new java.util.HashMap<Long, Long>();
+        for (Fuente fuente : origen.fuentes()) {
+            nuevas.put(fuente.id(), bd.queryForObject("INSERT INTO plantillas_firma_fuentes (plantilla_id, nombre, ruta) VALUES (?, ?, ?) RETURNING id",
+                    Long.class, plantillaId, fuente.nombre(), copiarArchivo(fuente(fuente.id()), "fuente", empresaId)));
+        }
+        var campos = origen.campos().stream().map(c -> conFuente(c, c.fuenteId() == null ? null : nuevas.get(c.fuenteId()))).toList();
+        bd.update("""
+                UPDATE plantillas_firma SET ruta_fondo = ?, campos = CAST(? AS jsonb), ancho_final = ?, ubicaciones = CAST(? AS jsonb), limite_texto = ?,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, rutaFondo, json.writeValueAsString(campos), origen.anchoFinal(), json.writeValueAsString(origen.ubicaciones()),
+                origen.limiteTexto(), UsuarioActual.id(), plantillaId);
+
+        return plantilla(empresaId);
+    }
+
+    private String copiarArchivo(Path archivo, String prefijo, long empresaId) {
+        String nombre = archivo.getFileName().toString();
+        String ruta = "firmas-correo/%s_%d_%s%s".formatted(prefijo, empresaId, UUID.randomUUID(), nombre.substring(nombre.lastIndexOf('.')));
+        try {
+            archivos.guardar(ruta, java.nio.file.Files.readAllBytes(archivo));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+
+        return ruta;
+    }
+
+    private static Campo conFuente(Campo c, Long fuenteId) {
+        return new Campo(c.id(), c.tipo(), c.texto(), c.x(), c.y(), c.tamano(), c.color(), c.negrita(), c.subrayado(), c.fondo(), fuenteId,
+                c.formato(), c.soloPrimerNombre(), c.anchoMaximo(), c.interlineado(), c.icono(), c.iconoColor(), c.soloPrimerApellido());
+    }
+
     /** Una fuente del diseño (TTF, OTF, WOFF o WOFF2); su nombre es el del archivo si no se da otro */
     @Transactional
     public Plantilla subirFuente(long empresaId, MultipartFile archivo, String nombre) {
@@ -215,10 +267,7 @@ public class FirmasCorreo {
         }
         bd.update("DELETE FROM plantillas_firma_fuentes WHERE id = ?", fuenteId);
         var plantilla = plantilla(empresaId);
-        var campos = plantilla.campos().stream().map(c -> c.fuenteId() != null && c.fuenteId() == fuenteId
-                ? new Campo(c.id(), c.tipo(), c.texto(), c.x(), c.y(), c.tamano(), c.color(), c.negrita(), c.subrayado(), c.fondo(), null,
-                c.formato(), c.soloPrimerNombre(), c.anchoMaximo(), c.interlineado(), c.icono(), c.iconoColor(), c.soloPrimerApellido())
-                : c).toList();
+        var campos = plantilla.campos().stream().map(c -> c.fuenteId() != null && c.fuenteId() == fuenteId ? conFuente(c, null) : c).toList();
         bd.update("UPDATE plantillas_firma SET campos = CAST(? AS jsonb), updated_at = date_trunc('second', now()) WHERE empresa_id = ?",
                 json.writeValueAsString(campos), empresaId);
         archivos.borrar(ruta);

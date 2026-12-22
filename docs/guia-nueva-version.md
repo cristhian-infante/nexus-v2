@@ -144,7 +144,7 @@ elimina.
 | Inventario: software y licencias | Hecho (una sola pantalla en vez de tres: cada programa con sus equipos y sus licencias; puestos usados, vencimientos, clave cifrada, dar o quitar la licencia por equipo; marcar los que necesitan licencia; unir los repetidos; logo y ficha técnica de las aplicaciones; papelera) |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
 | Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
-| Operaciones: compras, vacaciones, firmas de correo | Pendiente |
+| Operaciones: compras, vacaciones, firmas de correo | Compras hecho (lista con la compra al lado, completar el proveedor de varias a la vez, garantía a todos sus equipos, documentos en modal, IGV propuesto, papelera); Vacaciones hecho (mes del equipo, por aprobar con firma u observación, solicitar las propias, aviso si otro sale en esas fechas sin bloquear, quién aprueba); Firmas de correo hecho (empresas con su plantilla, firma de una persona o a mano, copiar imagen, editor, copiar la plantilla de otra empresa, "Mi firma" en Inicio). Falta la prueba del usuario |
 | Seguridad y configuración | Seguridad hecho en Configuración › Seguridad (roles con sus permisos por módulo y lo que cambia antes de guardar; usuarios desde Microsoft: revisar y aplicar; auditoría con antes y después e historial de cada registro); carga inicial y copias de seguridad, pendientes |
 | Inicio (dashboard) | Hecho (por hacer según el rol, mesa de ayuda, esperan tu aprobación, lo que pediste, tus equipos, inventario) |
 
