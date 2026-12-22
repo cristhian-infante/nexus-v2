@@ -193,10 +193,17 @@ public class InformesTecnicos {
         return new Preparado(datos, null);
     }
 
-    /** Agrega o reemplaza el informe de una asignación devuelta por avería (después de registrar la devolución) */
+    /**
+     * Agrega o reemplaza el informe de una asignación devuelta por avería (después de registrar la devolución). El que
+     * falta se puede agregar aunque el acta ya esté firmada; el que se firmó con ella (o el PDF subido) ya no se cambia.
+     */
     public void agregar(long asignacionId, DatosInformeTecnico datos, MultipartFile pdf) {
         if (!vista(asignacionId).puedeAgregar()) {
             throw new ErrorDeValidacion("informe", "El informe técnico va en las devoluciones por avería.");
+        }
+        InformeTecnico actual = informe(asignacionId);
+        if (actual != null && (actual.validacion() == null || VALIDADO.equals(actual.validacion()))) {
+            exigirActaSinFirmar(asignacionId);
         }
         var errores = new LinkedHashMap<String, String>();
         Preparado preparado = validar(datos, pdf, errores);

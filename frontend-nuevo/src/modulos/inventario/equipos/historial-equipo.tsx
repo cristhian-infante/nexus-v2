@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VisorDocumento, type DocumentoAbierto } from '@/compartido/visor-documento'
 import { api } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { PanelDeInforme } from '@/modulos/inventario/informe-tecnico/formulario'
 import { EstadoDeActa, PanelDeActa } from './acta-del-historial'
 import { Tarjeta } from './tarjeta'
 import type { Pagina } from '@/nucleo/pagina'
@@ -28,6 +29,13 @@ import {
 /** "12/11/2026 14:05" de una fecha y hora ISO */
 const fechaHora = (iso: string) => `${fecha(iso)} ${iso.slice(11, 16)}`.trim()
 
+/** En qué va la firma del informe redactado */
+const VALIDACION: Record<string, string> = {
+  PENDIENTE: 'por firmar',
+  VALIDADO: 'firmado',
+  RECHAZADO: 'no está de acuerdo',
+}
+
 /** Pestaña Historial de la ficha: asignaciones, estados, mantenimientos y cambios en los datos */
 export function HistorialEquipo({ e }: { e: DetalleEquipo }) {
   const { puede } = useSesion()
@@ -36,6 +44,8 @@ export function HistorialEquipo({ e }: { e: DetalleEquipo }) {
     null,
   )
   const [documento, setDocumento] = useState<DocumentoAbierto | null>(null)
+  /** La asignación cuyo informe técnico se está haciendo */
+  const [haciendo, setHaciendo] = useState<number | null>(null)
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -102,16 +112,41 @@ export function HistorialEquipo({ e }: { e: DetalleEquipo }) {
                     <FileText className="size-3.5 text-muted-foreground" aria-hidden />
                     <span className="font-medium">Informe técnico</span>
                     <span className="text-muted-foreground">
-                      · {a.informeOrigen === 'SUBIDO' ? 'PDF subido' : 'Redactado'}
+                      ·{' '}
+                      {a.informeOrigen === 'SUBIDO'
+                        ? 'PDF subido'
+                        : (VALIDACION[a.informeValidacion ?? ''] ?? 'Redactado')}
                     </span>
                   </button>
                 )}
+                {a.hasta &&
+                  a.motivoDevolucion === 'AVERIA' &&
+                  !a.informeOrigen &&
+                  !a.sinInformeTecnico && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText className="size-3.5" aria-hidden />
+                        Falta el informe técnico
+                      </span>
+                      {verInforme && puede('inventario.asignaciones.devolver') && (
+                        <Button size="sm" variant="outline" onClick={() => setHaciendo(a.id)}>
+                          Hacer el informe
+                        </Button>
+                      )}
+                    </div>
+                  )}
               </Hito>
             )
           })}
         </LineaDeTiempo>
         <PanelDeActa actaId={actaAbierta?.id ?? null} alCerrar={() => setActaAbierta(null)} />
         <VisorDocumento documento={documento} alCerrar={() => setDocumento(null)} />
+        <PanelDeInforme
+          abierto={haciendo !== null}
+          alCerrar={() => setHaciendo(null)}
+          asignacionId={haciendo ?? 0}
+          etiqueta={e.etiqueta}
+        />
       </Tarjeta>
 
       <Tarjeta titulo="Cambios de estado">

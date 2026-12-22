@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ErrorApi } from '@/nucleo/api'
 
 /** Lo que el servidor rechaza sin ser culpa de un campo: no hay dónde mostrarlo, va en el aviso */
-const SIN_CAMPO = ['general', 'estado', 'formato']
+const SIN_CAMPO = ['general', 'estado', 'formato', 'informe']
 
 /**
  * Guardar un cambio: el aviso, los errores de cada campo a su sitio y las consultas `claves` al día. Devuelve la

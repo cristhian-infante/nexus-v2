@@ -77,7 +77,12 @@ export function FirmarActa({
           `${API_ACTAS}/${acta.id}/informe-tecnico/validar`,
           { firma },
         )
-        alFirmar(informe, 'Informe técnico firmado. Ya puedes firmar el acta.')
+        alFirmar(
+          informe,
+          acta.estado === 'PENDIENTE'
+            ? 'Informe técnico firmado. Ya puedes firmar el acta.'
+            : 'Informe técnico firmado.',
+        )
       } else {
         const firmada = await api.post<DetalleActa>(`${API_ACTAS}/${acta.id}/aprobar`, {
           firma,

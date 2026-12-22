@@ -15,6 +15,13 @@ import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
+import { CamposDelInforme } from '@/modulos/inventario/informe-tecnico/formulario'
+import {
+  agregarInforme,
+  apiInforme,
+  borradorDe,
+  type VistaInforme,
+} from '@/modulos/inventario/informe-tecnico/modelo'
 import { CATEGORIAS_EVIDENCIA, ETIQUETAS_CHECKLIST, type DetalleEquipo } from './modelo'
 
 const API_ASIGNACIONES = '/api/inventario/asignaciones'
@@ -558,7 +565,7 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
 
 /**
  * Registrar la devolución: crea el acta de devolución; el equipo queda disponible, o inoperativo si vuelve por
- * avería (su informe técnico se agrega después en la asignación).
+ * avería (con su informe técnico ahora, para después o sin él).
  */
 export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar: () => void }) {
   const terminado = useAlTerminar(e.etiqueta, alTerminar)
@@ -580,10 +587,18 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
   const [fotos, setFotos] = useState<FotoDeActa[]>([])
   const [errores, setErrores] = useState<Record<string, string>>({})
   const averia = motivo === 'AVERIA'
+  const [cuandoInforme, setCuandoInforme] = useState<'AHORA' | 'DESPUES' | 'SIN'>('DESPUES')
+  const [informe, setInforme] = useState(() => borradorDe(null))
+  const conInforme = averia && cuandoInforme === 'AHORA'
+  // Solo las características que propone; si no llegan, el servidor pone las del modelo
+  const delEquipo = useQuery({
+    queryKey: ['asignaciones', 'informe', asignacionId],
+    queryFn: () => api.get<VistaInforme>(apiInforme(asignacionId)),
+    enabled: conInforme,
+  })
 
   const devolver = useMutation({
-    mutationFn: () => {
-      const datos = new FormData()
+    mutationFn: (datos: FormData) => {
       datos.append(
         'datos',
         parteJson({
@@ -597,7 +612,7 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
           accesorios,
           notas,
           devolverLineas: lineas.length ? devolverLineas : true,
-          sinInformeTecnico: false,
+          sinInformeTecnico: averia && cuandoInforme === 'SIN',
         }),
       )
       agregarFotos(datos, fotos)
@@ -608,18 +623,27 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
     },
     onSuccess: (resultado) =>
       terminado(
-        averia
+        averia && cuandoInforme === 'DESPUES'
           ? `Devolución registrada. El acta ${resultado.codigoActa} se podrá firmar cuando agregues el informe técnico.`
-          : `Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`,
+          : conInforme && informe.modo === 'REDACTAR'
+            ? `Devolución registrada con su informe técnico: la persona firma el informe y luego el acta ${resultado.codigoActa}.`
+            : `Devolución registrada. Acta ${resultado.codigoActa} pendiente de firma.`,
       ),
     onError: (error) => manejarError(error, setErrores),
   })
+
+  const registrar = () => {
+    const datos = new FormData()
+    const falta = conInforme ? agregarInforme(datos, informe) : null
+    setErrores(falta ?? {})
+    if (!falta) devolver.mutate(datos)
+  }
 
   return (
     <FormularioDePanel
       titulo={`Devolver ${e.etiqueta}`}
       descripcion={`${detalle.data?.persona.nombre ?? e.asignacionActual?.persona ?? 'La persona'} lo devuelve. Se crea el acta de devolución; el equipo queda disponible, o inoperativo si es por avería.`}
-      alEnviar={() => devolver.mutate()}
+      alEnviar={registrar}
       pie={<Pie cancelar={alTerminar} texto="Registrar devolución" ocupado={devolver.isPending} />}
     >
       <div className="grid gap-3 sm:grid-cols-2">
@@ -750,9 +774,27 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
       </Campo>
       <FotosDelActa fotos={fotos} setFotos={setFotos} error={errorDeFotos(errores)} />
       {averia && (
-        <p className="rounded-md bg-muted/60 p-3 text-xs text-pretty text-muted-foreground">
-          Por avería, el acta se firma cuando agregues el informe técnico en la asignación.
-        </p>
+        <Campo etiqueta="Informe técnico" error={errores.informe}>
+          <Opciones
+            nombre="informe-cuando"
+            columnas={3}
+            valor={cuandoInforme}
+            alElegir={setCuandoInforme}
+            opciones={[
+              { valor: 'AHORA', titulo: 'Hacerlo ahora', detalle: 'Redactarlo o subir su PDF.' },
+              { valor: 'DESPUES', titulo: 'Después', detalle: 'El acta espera hasta tenerlo.' },
+              { valor: 'SIN', titulo: 'Sin informe', detalle: 'El acta se firma sin él.' },
+            ]}
+          />
+        </Campo>
+      )}
+      {conInforme && (
+        <CamposDelInforme
+          borrador={informe}
+          alCambiar={setInforme}
+          caracteristicas={delEquipo.data?.cabecera.caracteristicas ?? null}
+          errores={errores}
+        />
       )}
     </FormularioDePanel>
   )

@@ -187,6 +187,14 @@ class InformeTecnicoTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.general[0]").value("Este informe técnico ya está validado."));
         mvc.perform(post(actas + "/aprobar").header("Authorization", usuario).contentType(MediaType.APPLICATION_JSON).content(FIRMA))
                 .andExpect(status().isOk());
+
+        // Con el acta firmada, el informe que firmó la persona ya no se reemplaza
+        mvc.perform(multipart(API + "/" + asignacion + "/informe-tecnico")
+                        .file(informe("{\"descripcion\":\"Otro diagnóstico distinto.\"}")).header("Authorization", ti))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.informe[0]").value("El acta de devolución ya se firmó: su informe técnico ya no se cambia."));
+        assertThat(bd.queryForObject("SELECT validacion FROM informes_tecnicos WHERE asignacion_id = ?", String.class, asignacion))
+                .isEqualTo("VALIDADO");
     }
 
     @Test

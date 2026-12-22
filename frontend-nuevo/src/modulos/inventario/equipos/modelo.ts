@@ -164,6 +164,8 @@ export interface AsignacionPasada {
   /** El informe técnico de la devolución por avería (null si no tiene) */
   informeOrigen?: 'REDACTADO' | 'SUBIDO' | null
   informeValidacion?: 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO' | null
+  /** TI decidió seguir sin él */
+  sinInformeTecnico?: boolean
   actas: {
     id: number
     codigo: string

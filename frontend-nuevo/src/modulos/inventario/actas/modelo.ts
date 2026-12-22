@@ -1,4 +1,5 @@
 import { api, type Pagina } from '@/nucleo/api'
+import type { InformeGuardado } from '@/modulos/inventario/informe-tecnico/modelo'
 import { ESTADO_DE_ACTA, TIPO_DE_ACTA } from '@/modulos/inventario/equipos/modelo'
 
 export const API_ACTAS = '/api/inventario/actas'
@@ -95,11 +96,7 @@ export interface VersionActa {
 
 /** GET /{id}/informe-tecnico: el informe de una devolución por avería, visto desde el acta */
 export interface InformeDelActa {
-  informe: {
-    id: number
-    validacion: 'PENDIENTE' | 'VALIDADO' | 'RECHAZADO' | null
-    motivoRechazo: string | null
-  } | null
+  informe: InformeGuardado | null
   /** Quien mira es el usuario del equipo (él valida el informe) */
   esUsuario: boolean
   /** Se devolvió por avería y TI aún no hace el informe: hasta entonces el acta no se firma */

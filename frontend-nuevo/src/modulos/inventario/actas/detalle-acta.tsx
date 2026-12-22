@@ -43,6 +43,7 @@ import {
   MOTIVOS_DEVOLUCION,
   TIPO_DE_ACTA,
 } from '@/modulos/inventario/equipos/modelo'
+import { TarjetaDelInforme } from '@/modulos/inventario/informe-tecnico/tarjeta'
 import { CorregirActa } from './corregir-acta'
 import { FirmarActa } from './firmar-acta'
 import {
@@ -279,11 +280,15 @@ function Avisos({
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [firmandoInforme, setFirmandoInforme] = useState(false)
   const pendiente = a.estado === 'PENDIENTE'
+  // TI también puede agregarlo con el acta ya firmada: igual lo firma
   const informePorValidar =
-    pendiente &&
+    a.estado !== 'ANULADO' &&
     a.esBeneficiario &&
     informe?.esUsuario &&
     informe.informe?.validacion === 'PENDIENTE'
+  // A la persona, su informe cuando ya no le toca firmarlo; a TI, siempre
+  const verInforme =
+    puede('inventario.asignaciones.devolver') || (!!informe?.informe && !informePorValidar)
   const corregida = (a.posteriores ?? []).at(-1)
 
   return (
@@ -325,20 +330,20 @@ function Avisos({
         </p>
       )}
 
-      {pendiente && informe?.falta && (
+      {pendiente && a.esBeneficiario && informe?.falta && (
         <Aviso tono="ambar">
-          {a.esBeneficiario
-            ? 'TI aún está preparando el informe técnico del equipo: podrás firmar el acta cuando te lo envíe.'
-            : 'Devolución por avería: la persona podrá firmar cuando el equipo tenga su informe técnico.'}
+          TI aún está preparando el informe técnico del equipo: podrás firmar el acta cuando te lo
+          envíe.
         </Aviso>
       )}
       {informePorValidar && (
         <div className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
           <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-            Primero firma el informe técnico
+            {pendiente ? 'Primero firma el informe técnico' : 'Firma el informe técnico'}
           </p>
           <p className="text-sm text-pretty text-amber-900/80 dark:text-amber-200/80">
-            TI revisó el equipo que devolviste. Léelo y fírmalo; luego podrás firmar el acta.
+            TI revisó el equipo que devolviste. Léelo y fírmalo
+            {pendiente ? '; luego podrás firmar el acta.' : '.'}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -364,35 +369,16 @@ function Avisos({
           </div>
         </div>
       )}
-      {pendiente && !a.esBeneficiario && informe?.informe?.validacion === 'RECHAZADO' && (
-        <Aviso tono="rojo">
-          La persona no aceptó el informe técnico
-          {informe.informe.motivoRechazo ? `: “${informe.informe.motivoRechazo}”` : '.'} Corrígelo
-          desde la asignación del equipo.
-        </Aviso>
+      {informe && (informe.falta || informe.sinInforme || informe.informe) && verInforme && (
+        <TarjetaDelInforme
+          actaId={a.id}
+          estadoDelActa={a.estado}
+          asignacionId={a.asignacionId}
+          etiqueta={a.snapshot?.equipo?.etiqueta ?? 'el equipo'}
+          informe={informe}
+          alVerDocumento={alVerDocumento}
+        />
       )}
-      {pendiente &&
-        !a.esBeneficiario &&
-        informe?.falta &&
-        puede('inventario.asignaciones.devolver') && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={async () => {
-              try {
-                await api.post(`/api/inventario/asignaciones/${a.asignacionId}/sin-informe-tecnico`)
-                const nuevo = await api.get<InformeDelActa>(`${API_ACTAS}/${a.id}/informe-tecnico`)
-                alCambiarInforme(nuevo)
-                toast.success('Listo: el acta ya no espera el informe y la persona puede firmarla.')
-              } catch (e) {
-                toast.error(ErrorApi.desde(e).message)
-              }
-            }}
-          >
-            Seguir sin informe técnico
-          </Button>
-        )}
 
       {firmandoInforme && (
         <FirmarActa
