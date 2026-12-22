@@ -17,6 +17,7 @@ import { Configuracion } from '@/paginas/configuracion'
 import { EnConstruccion } from '@/paginas/en-construccion'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
+import { ErrorDePantalla } from '@/paginas/error-de-pantalla'
 import { SinPermiso } from '@/paginas/sin-permiso'
 import { registrarVista } from '@/compartido/vista-rapida'
 import {
@@ -447,6 +448,8 @@ export const router = createRouter({
   defaultPreload: 'intent',
   // Una ficha que aún no existe en la nueva versión (p. ej. desde el buscador): se dice, sin romper
   defaultNotFoundComponent: () => <EnConstruccion titulo="Pantalla en construcción" />,
+  // El servidor no responde o la pantalla falló: nunca el aviso en inglés del enrutador
+  defaultErrorComponent: ErrorDePantalla,
   // Al volver atrás, cada pantalla regresa a la misma posición (docs/guia-nueva-version.md § 1.2)
   scrollRestoration: true,
 })

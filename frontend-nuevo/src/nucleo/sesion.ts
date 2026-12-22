@@ -1,3 +1,4 @@
+import { asegurarMarca } from '@/nucleo/marca'
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query'
 import { api } from './api'
 
@@ -15,7 +16,11 @@ export const INICIAR_SESION = '/oauth2/authorization/microsoft'
 
 export const consultaUsuario = queryOptions({
   queryKey: ['yo'],
-  queryFn: () => api.get<Usuario>('/api/yo'),
+  queryFn: async () => {
+    const usuario = await api.get<Usuario>('/api/yo')
+    await asegurarMarca()
+    return usuario
+  },
   staleTime: Infinity,
   retry: false,
 })

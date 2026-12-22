@@ -158,3 +158,66 @@
     opacity: 0.25;
   }
 }
+
+/* El robot de la pantalla "se está actualizando" */
+@media (prefers-reduced-motion: no-preference) {
+  .robot-flota {
+    animation: robot-flota 3.2s ease-in-out infinite;
+  }
+  .robot-llama {
+    animation: robot-llama 0.5s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: top;
+  }
+  .robot-ojos {
+    animation: robot-parpadeo 4s infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .robot-llave {
+    animation: robot-llave 1.6s ease-in-out infinite alternate;
+    transform-origin: 462px 150px;
+  }
+  .robot-luz {
+    animation: robot-luz 1.2s infinite;
+  }
+  .robot-luz-2 {
+    animation-delay: 0.2s;
+  }
+  .robot-luz-3 {
+    animation-delay: 0.4s;
+  }
+}
+@keyframes robot-flota {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes robot-llama {
+  to {
+    transform: scaleY(0.75);
+  }
+}
+@keyframes robot-parpadeo {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes robot-llave {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes robot-luz {
+  50% {
+    opacity: 0.25;
+  }
+}
