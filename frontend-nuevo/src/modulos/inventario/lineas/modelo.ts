@@ -182,6 +182,7 @@ export interface BusquedaLineas {
   q?: string
   estado?: EstadoLinea
   operador?: number
+  plan?: number
   empresa?: number
   contrato?: number
   pagina?: number
@@ -199,6 +200,7 @@ export function validarBusquedaLineas(b: Record<string, unknown>): BusquedaLinea
     q: b.q != null && String(b.q).trim() ? String(b.q) : undefined,
     estado: Object.hasOwn(ESTADOS_LINEA, String(b.estado)) ? (b.estado as EstadoLinea) : undefined,
     operador: entero(b.operador),
+    plan: entero(b.plan),
     empresa: entero(b.empresa),
     contrato: entero(b.contrato),
     pagina: pagina && pagina > 1 ? pagina : undefined,

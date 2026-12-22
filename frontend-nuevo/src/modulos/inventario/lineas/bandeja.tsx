@@ -45,6 +45,7 @@ export function BandejaLineas() {
   if (busqueda.q) filtros.busqueda = busqueda.q
   if (busqueda.estado) filtros.estado = busqueda.estado
   if (busqueda.operador) filtros.operadorId = String(busqueda.operador)
+  if (busqueda.plan) filtros.planId = String(busqueda.plan)
   if (busqueda.empresa) filtros.empresaId = String(busqueda.empresa)
   if (busqueda.contrato) filtros.contratoId = String(busqueda.contrato)
 
@@ -71,6 +72,19 @@ export function BandejaLineas() {
     navigate({ search: (previo) => ({ ...previo, pagina: p > 1 ? p : undefined }) })
   const abrir = (l: number | undefined) =>
     navigate({ search: (p) => ({ ...p, l }), replace: true, resetScroll: false })
+
+  /** Al cambiar de operador se quitan el plan y el contrato que son de otro */
+  const elegirOperador = (operador: number | undefined) => {
+    const deOtro = (lista: { id: number; operadorId: number }[] | undefined, id?: number) =>
+      !!operador && lista?.find((x) => x.id === id)?.operadorId !== operador
+    void filtrar({
+      operador,
+      ...(deOtro(opciones.data?.planes, busqueda.plan) ? { plan: undefined } : {}),
+      ...(deOtro(opciones.data?.contratos, busqueda.contrato) ? { contrato: undefined } : {}),
+    })
+  }
+  const delOperador = (x: { operadorId: number }) =>
+    !busqueda.operador || x.operadorId === busqueda.operador
 
   const b = lista.data
   const conFiltros = Object.keys(filtros).length > 0
@@ -166,17 +180,30 @@ export function BandejaLineas() {
                 </button>
               ))}
             </nav>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               <Seleccion
                 aria-label="Operador"
                 tamano="sm"
                 valor={busqueda.operador ? String(busqueda.operador) : ''}
-                alCambiar={(v) => filtrar({ operador: v ? Number(v) : undefined })}
+                alCambiar={(v) => elegirOperador(v ? Number(v) : undefined)}
                 opciones={[
                   { valor: '', titulo: 'Todos los operadores' },
                   ...(opciones.data?.operadores ?? []).map((o) => ({
                     valor: String(o.id),
                     titulo: o.nombre,
+                  })),
+                ]}
+              />
+              <Seleccion
+                aria-label="Plan"
+                tamano="sm"
+                valor={busqueda.plan ? String(busqueda.plan) : ''}
+                alCambiar={(v) => filtrar({ plan: v ? Number(v) : undefined })}
+                opciones={[
+                  { valor: '', titulo: 'Todos los planes' },
+                  ...(opciones.data?.planes ?? []).filter(delOperador).map((p) => ({
+                    valor: String(p.id),
+                    titulo: busqueda.operador ? p.nombre : `${p.operador} · ${p.nombre}`,
                   })),
                 ]}
               />
@@ -200,7 +227,7 @@ export function BandejaLineas() {
                 alCambiar={(v) => filtrar({ contrato: v ? Number(v) : undefined })}
                 opciones={[
                   { valor: '', titulo: 'Todos los contratos' },
-                  ...(opciones.data?.contratos ?? []).map((c) => ({
+                  ...(opciones.data?.contratos ?? []).filter(delOperador).map((c) => ({
                     valor: String(c.id),
                     titulo: c.codigo,
                   })),

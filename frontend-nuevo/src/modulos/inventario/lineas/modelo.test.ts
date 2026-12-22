@@ -43,11 +43,12 @@ describe('líneas móviles', () => {
 
   it('lee la URL sin romperse con valores raros', () => {
     expect(
-      validarBusquedaLineas({ q: 987654321, estado: 'RESERVADA', l: '7', pagina: '1' }),
+      validarBusquedaLineas({ q: 987654321, estado: 'RESERVADA', plan: '3', l: '7', pagina: '1' }),
     ).toEqual({
       q: '987654321',
       estado: 'RESERVADA',
       operador: undefined,
+      plan: 3,
       empresa: undefined,
       contrato: undefined,
       pagina: undefined,
