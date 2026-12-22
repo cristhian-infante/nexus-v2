@@ -39,6 +39,15 @@ const rutaEquipo = (etiqueta: string) => `/api/inventario/equipos/${encodeURICom
 const nombreDeModelo = (m: { fabricante: string | null; nombre: string }) =>
   [m.fabricante, m.nombre].filter(Boolean).join(' ')
 
+/** Su ficha en Software y licencias, donde se registra otra licencia o se une con el repetido */
+const VerPrograma = ({ id }: { id: number }) => (
+  <Button asChild size="sm" variant="outline">
+    <Link to="/software/licencias" search={{ p: id }}>
+      Ver programa
+    </Link>
+  </Button>
+)
+
 /** Las filas de cada revisión, con lo que las corrige en la misma fila (actas y ubicaciones van aparte) */
 export function FilasDeRevision({
   revision,
@@ -165,6 +174,7 @@ export function FilasDeRevision({
               <span className="text-sm text-destructive tabular-nums">
                 {cuantos(l.exceso, 'de más', 'de más')}
               </span>
+              <VerPrograma id={l.id} />
             </Fila>
           )}
         </Filas>
@@ -181,7 +191,9 @@ export function FilasDeRevision({
             <Fila
               titulo={s.registros.map((x) => `“${x.nombre}”`).join(' y ')}
               detalle={`${s.registros.length} registros del mismo software`}
-            />
+            >
+              <VerPrograma id={s.registros.at(-1)!.id} />
+            </Fila>
           )}
         </Filas>
       )

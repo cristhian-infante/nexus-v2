@@ -41,6 +41,8 @@ import { CalidadDeDatos } from '@/modulos/inventario/calidad/calidad'
 import { validarBusquedaCalidad } from '@/modulos/inventario/calidad/modelo'
 import { BandejaLineas } from '@/modulos/inventario/lineas/bandeja'
 import { validarBusquedaLineas } from '@/modulos/inventario/lineas/modelo'
+import { validarBusquedaSoftware } from '@/modulos/inventario/software/modelo'
+import { SoftwareYLicencias } from '@/modulos/inventario/software/software'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
@@ -296,6 +298,18 @@ const calidad = createRoute({
   component: conPermiso('inventario.equipos.editar', 'Calidad de datos', CalidadDeDatos),
 })
 
+/** Inventario › Software y licencias: los programas con sus equipos y sus licencias */
+const software = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/software/licencias',
+  validateSearch: validarBusquedaSoftware,
+  component: conPermiso(
+    ['inventario.aplicaciones.ver', 'inventario.sistemas-operativos.ver'],
+    'Software y licencias',
+    SoftwareYLicencias,
+  ),
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
@@ -307,6 +321,7 @@ const CONSTRUIDAS = new Set([
   '/inventario/bajas',
   '/inventario/lineas',
   '/inventario/calidad-datos',
+  '/software/licencias',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -343,6 +358,7 @@ export const router = createRouter({
       bajaDeAviso,
       lineas,
       calidad,
+      software,
       areas,
       catalogos,
       seguridad,

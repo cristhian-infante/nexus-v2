@@ -65,7 +65,8 @@ public class AsignacionLicencias {
 
     /**
      * Reparte las licencias con puestos libres entre las instalaciones sin licencia de ese software
-     * (o de todos los que tienen licencias activas, como el comando licencias:asignar de v1).
+     * (o de todos los que tienen licencias activas, como el comando licencias:asignar de v1). Las que
+     * siguen en una licencia vencida también esperan: al registrar la renovación pasan a la nueva.
      *
      * @return instalaciones asignadas por software_id
      */
@@ -77,8 +78,10 @@ public class AsignacionLicencias {
         var asignadas = new LinkedHashMap<Long, Integer>();
         for (Long id : softwares) {
             List<Long> filas = bd.queryForList("""
-                    SELECT id FROM equipo_software WHERE software_id = :software AND licencia_id IS NULL AND deleted_at IS NULL ORDER BY id
-                    """, new MapSqlParameterSource("software", id), Long.class);
+                    SELECT es.id FROM equipo_software es LEFT JOIN licencias l ON l.id = es.licencia_id
+                     WHERE es.software_id = :software AND es.deleted_at IS NULL AND (es.licencia_id IS NULL OR l.fecha_vencimiento < :hoy)
+                     ORDER BY es.id
+                    """, new MapSqlParameterSource("software", id).addValue("hoy", LocalDate.now()), Long.class);
             asignadas.put(id, filas.isEmpty() ? 0 : repartir(id, filas));
         }
 

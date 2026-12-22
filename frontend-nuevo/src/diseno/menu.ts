@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  AppWindow,
   FileCheck2,
   FileSignature,
   House,
@@ -46,6 +47,13 @@ export const MENU: GrupoMenu[] = [
         ruta: '/inventario/lineas',
         icono: Smartphone,
         permiso: 'inventario.lineas.ver',
+      },
+      // La misma ruta de los avisos de vencimiento ya enviados
+      {
+        titulo: 'Software y licencias',
+        ruta: '/software/licencias',
+        icono: AppWindow,
+        permiso: ['inventario.aplicaciones.ver', 'inventario.sistemas-operativos.ver'],
       },
       // Sin permiso: cada quien ve y firma sus actas; TI, todas
       { titulo: 'Actas', ruta: '/inventario/actas', icono: FileSignature },

@@ -85,6 +85,15 @@ public class Licencias {
         return pagina(" WHERE l.deleted_at IS NULL", Orden.sql(orden, ORDEN, "l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.id"), filtros, pagina);
     }
 
+    /** Todas las licencias de un programa: primero las activas y, de ellas, las que vencen antes. */
+    @Transactional(readOnly = true)
+    public List<Fila> deSoftware(long softwareId) {
+        return bd.query(SELECT_FILA + """
+                 WHERE l.deleted_at IS NULL AND l.software_id = :software
+                 ORDER BY l.estado DESC, l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.id
+                """, fechas(new MapSqlParameterSource("software", softwareId)), this::mapear);
+    }
+
     @Transactional(readOnly = true)
     public Pagina<Fila> papelera(Filtros filtros, int pagina) {
         return pagina(" WHERE l.deleted_at IS NOT NULL", "l.deleted_at DESC, l.id DESC", filtros, pagina);

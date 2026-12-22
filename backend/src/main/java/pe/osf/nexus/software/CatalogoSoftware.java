@@ -99,6 +99,13 @@ public class CatalogoSoftware {
         return new Pagina<>(filas, actual, POR_PAGINA, total, ultimaPagina(total));
     }
 
+    /** Todo el software de esos tipos, sin páginas: primero el instalado en más equipos (la nueva versión). */
+    @Transactional(readOnly = true)
+    public List<Fila> todos(List<TipoSoftware> tipos) {
+        return bd.query(SELECT_FILA + " WHERE s.deleted_at IS NULL AND s.tipo IN (:tipos) ORDER BY total_instalaciones DESC, s.nombre, s.version, s.id",
+                new MapSqlParameterSource("tipos", tipos.stream().map(TipoSoftware::valor).toList()), CatalogoSoftware::fila);
+    }
+
     @Transactional(readOnly = true)
     public Pagina<FilaPapelera> papelera(TipoSoftware tipo, String busqueda, int pagina) {
         var p = parametros(tipo, busqueda);
