@@ -34,12 +34,17 @@ export function MenuLateral({ activa }: { activa: string | undefined }) {
           className="flex items-center gap-2 px-1 py-1.5"
           onClick={() => setOpenMobile(false)}
         >
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-marca-claro text-sm font-bold text-sidebar">
-            N
-          </span>
-          <span className="truncate font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
-            {nombreApp()}
-          </span>
+          {/* Contraído, solo el símbolo */}
+          <img
+            src="/images/marca/logo-horizontal-blanco.png"
+            alt={nombreApp()}
+            className="h-7 w-auto group-data-[collapsible=icon]:hidden"
+          />
+          <img
+            src="/favicon-96x96.png"
+            alt={nombreApp()}
+            className="hidden size-7 shrink-0 rounded-md group-data-[collapsible=icon]:block"
+          />
         </Link>
       </SidebarHeader>
       <SidebarContent>

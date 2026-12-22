@@ -21,8 +21,12 @@ export function Portada({ motivo, enObra }: { motivo?: string; enObra: boolean }
     <main className="grid min-h-dvh place-items-center bg-[#0A1628] px-6 py-8 text-[#EAF3FA] sm:px-10">
       <div className="grid w-full max-w-6xl items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12">
         <div className="mx-auto w-full max-w-md lg:mx-0">
-          <p className="text-lg font-semibold tracking-tight text-[#5FD0E3]">{nombreApp()}</p>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:mt-8 lg:text-5xl">
+          <img
+            src="/images/marca/logo-horizontal-blanco.png"
+            alt={nombreApp()}
+            className="h-11 w-auto lg:h-14"
+          />
+          <h1 className="mt-8 text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:mt-12 lg:text-5xl">
             {enObra ? 'Estamos construyendo la nueva versión' : 'Todo TI en un solo lugar'}
           </h1>
           <p className="mt-4 text-base text-pretty text-[#A9BED0] lg:text-lg">
