@@ -17,6 +17,8 @@ import { Configuracion } from '@/paginas/configuracion'
 import { EnConstruccion } from '@/paginas/en-construccion'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
+import { Datos } from '@/modulos/configuracion/datos/datos'
+import { PESTANAS_DATOS, validarBusquedaDatos } from '@/modulos/configuracion/datos/modelo'
 import { ErrorDePantalla } from '@/paginas/error-de-pantalla'
 import { SinPermiso } from '@/paginas/sin-permiso'
 import { registrarVista } from '@/compartido/vista-rapida'
@@ -187,6 +189,18 @@ const seguridad = createRoute({
     PESTANAS.map((p) => p.permiso),
     'Seguridad',
     Seguridad,
+  ),
+})
+
+/** Configuración › Datos: copias de seguridad, carga inicial y limpieza */
+const datos = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/datos',
+  validateSearch: validarBusquedaDatos,
+  component: conPermiso(
+    PESTANAS_DATOS.flatMap((p) => p.permiso),
+    'Datos',
+    Datos,
   ),
 })
 
@@ -441,6 +455,7 @@ export const router = createRouter({
       areas,
       catalogos,
       seguridad,
+      datos,
       ...enConstruccion,
     ]),
   ]),

@@ -45,6 +45,11 @@ nexus:
   # Los permisos se releen en cada pedido, sin caché, para probar los cambios al instante
   seguridad:
     releer-permisos-segundos: 0
+  # Sin copias antes de cada carga o borrado; CopiasDeSeguridadTest las prueba en su propia carpeta
+  copias:
+    carpeta: target/copias-de-prueba
+    red: target/copias-de-prueba-red
+    antes-de-cambios: false
   archivos:
     uploads: target/archivos-de-prueba
     privados: target/archivos-privados-de-prueba

@@ -9,7 +9,7 @@ describe('auditoria.modelo', () => {
   });
 
   it('nombra cada acción de la auditoría', () => {
-    expect(Object.keys(ACCIONES)).toEqual(['CREO', 'EDITO', 'ELIMINO', 'RESTAURO']);
+    expect(Object.keys(ACCIONES)).toEqual(['CREO', 'EDITO', 'ELIMINO', 'RESTAURO', 'DESCARGO']);
     expect(ACCIONES.RESTAURO.nombre).toBe('Restauró');
   });
 });

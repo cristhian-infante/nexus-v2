@@ -50,6 +50,7 @@ final class CamposAuditados {
         tablas.put("checklist_seguridad", "Configuración de seguridad");
         tablas.put("firmas_usuarios", "Firma de usuario");
         tablas.put("ubicaciones", "Ubicación");
+        tablas.put("copias_seguridad", "Copia de seguridad");
 
         return tablas;
     }

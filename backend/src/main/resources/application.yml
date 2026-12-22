@@ -134,6 +134,16 @@ nexus:
     # Adjuntos de tickets: el disco "uploads_privados" de v1; solo se entregan validando permisos
     privados: ${UPLOADS_PRIVADOS_PATH:${ARCHIVOS_PATH:archivos}/privado}
 
+  # Copias de seguridad (la base y los archivos subidos). La del día la hace NEXUS_TAREAS_ACTIVAS.
+  copias:
+    carpeta: ${COPIAS_PATH:${ARCHIVOS_PATH:archivos}/copias}
+    # Una segunda carpeta, fuera de este servidor (de red). Vacía: solo se guardan aquí
+    red: ${COPIAS_RED_PATH:}
+    # Dónde están pg_dump y pg_restore (de la versión de la base o más nuevos); vacía: los instalados
+    pg-bin: ${COPIAS_PG_BIN:}
+    # Hacer una copia antes de cargar, borrar o vaciar
+    antes-de-cambios: true
+
   # Correos de las notificaciones. Sin MAIL_FROM_ADDRESS no se envían.
   # - graph (lo normal): por Microsoft Graph desde el buzón MAIL_FROM_ADDRESS, con la app de Entra del
   #   login y su permiso de aplicación Mail.Send (limitado a ese buzón en Exchange). Sale con el nombre del buzón.

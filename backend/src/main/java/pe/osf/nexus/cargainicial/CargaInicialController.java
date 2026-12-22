@@ -22,6 +22,8 @@ import pe.osf.nexus.cargainicial.CargaInicial.Estado;
 import pe.osf.nexus.cargainicial.CargaInicial.Resultado;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.copias.Copia;
+import pe.osf.nexus.copias.CopiasDeSeguridad;
 
 /**
  * Carga inicial desde la plantilla de Excel (sistema.carga-inicial, solo el Super Administrador):
@@ -39,6 +41,7 @@ public class CargaInicialController {
     private final EquiposInactivos inactivos;
     private final VaciadoTotal vaciado;
     private final ListasMicrosoft listas;
+    private final CopiasDeSeguridad copias;
 
     public record Confirmacion(String confirmacion) {
     }
@@ -69,6 +72,7 @@ public class CargaInicialController {
     public Resultado cargar(@RequestPart(required = false) MultipartFile archivo, @RequestParam(name = "progreso", required = false) String seguimiento)
             throws IOException {
         try (InputStream contenido = abrir(archivo)) {
+            copias.antesDe(Copia.Tipo.ANTES_CARGA);
             return carga.procesar(contenido, true, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento));
         }
     }
@@ -104,6 +108,9 @@ public class CargaInicialController {
     private ResultadoDeListas desdeListas(MultipartFile equipos, MultipartFile lineas, boolean guardar, String seguimiento) throws IOException {
         try (InputStream deEquipos = csv(equipos); InputStream deLineas = csv(lineas)) {
             var conversion = listas.convertir(deEquipos, deLineas);
+            if (guardar) {
+                copias.antesDe(Copia.Tipo.ANTES_CARGA);
+            }
             return new ResultadoDeListas(carga.procesarHojas(conversion.hojas(), guardar, ProgresoDeCarga.clave(UsuarioActual.id(), seguimiento)),
                     conversion.avisos());
         }
@@ -138,6 +145,9 @@ public class CargaInicialController {
     /** Borra para siempre los equipos inactivos; hay que escribir ELIMINAR */
     @PostMapping("/equipos-inactivos/eliminar")
     public EquiposInactivos.Resumen eliminarEquiposInactivos(@org.springframework.web.bind.annotation.RequestBody Confirmacion confirmacion) {
+        EquiposInactivos.exigirConfirmacion(confirmacion.confirmacion());
+        copias.antesDe(Copia.Tipo.ANTES_INACTIVOS);
+
         return inactivos.eliminar(confirmacion.confirmacion());
     }
 
@@ -150,6 +160,8 @@ public class CargaInicialController {
     /** Vacía la base (menos roles, permisos y catálogos base); quien lo hace queda como usuario 1, Super Administrador */
     @PostMapping("/vaciar")
     public void vaciar(@org.springframework.web.bind.annotation.RequestBody Confirmacion confirmacion) {
+        VaciadoTotal.exigirConfirmacion(confirmacion.confirmacion());
+        copias.antesDe(Copia.Tipo.ANTES_VACIAR);
         vaciado.vaciar(confirmacion.confirmacion(), UsuarioActual.id());
     }
 

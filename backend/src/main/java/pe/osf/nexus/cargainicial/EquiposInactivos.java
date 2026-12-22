@@ -53,12 +53,16 @@ public class EquiposInactivos {
                 r.getLong("informes"), r.getLong("mantenimientos"), r.getLong("compras")));
     }
 
-    /** Borra todo; devuelve lo que se borró. Los archivos (fotos, firmas) se borran solo si la transacción se confirma. */
-    @Transactional
-    public Resumen eliminar(String confirmacion) {
+    static void exigirConfirmacion(String confirmacion) {
         if (!CONFIRMACION.equals(confirmacion == null ? null : confirmacion.trim())) {
             throw new ErrorDeValidacion("confirmacion", "Escribe " + CONFIRMACION + " para confirmar.");
         }
+    }
+
+    /** Borra todo; devuelve lo que se borró. Los archivos (fotos, firmas) se borran solo si la transacción se confirma. */
+    @Transactional
+    public Resumen eliminar(String confirmacion) {
+        exigirConfirmacion(confirmacion);
         Resumen resumen = resumen();
         List<Long> equipos = bd.queryForList(EQUIPOS, Long.class);
         if (equipos.isEmpty()) {

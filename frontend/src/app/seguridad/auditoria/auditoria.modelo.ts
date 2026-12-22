@@ -8,7 +8,7 @@ export interface CambioAuditado {
   oculto: boolean;
 }
 
-export type AccionAuditoria = 'CREO' | 'EDITO' | 'ELIMINO' | 'RESTAURO';
+export type AccionAuditoria = 'CREO' | 'EDITO' | 'ELIMINO' | 'RESTAURO' | 'DESCARGO';
 
 /** Un registro de la auditoría (GET /api/auditoria y /api/inventario/equipos/{etiqueta}/cambios) */
 export interface MovimientoAuditoria {
@@ -40,6 +40,7 @@ export const ACCIONES: Record<AccionAuditoria, { nombre: string; clase: string; 
   EDITO: { nombre: 'Editó', clase: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', punto: 'bg-primary' },
   ELIMINO: { nombre: 'Eliminó', clase: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300', punto: 'bg-red-500' },
   RESTAURO: { nombre: 'Restauró', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300', punto: 'bg-amber-500' },
+  DESCARGO: { nombre: 'Descargó', clase: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300', punto: 'bg-slate-500' },
 };
 
 /** "—" para lo vacío */

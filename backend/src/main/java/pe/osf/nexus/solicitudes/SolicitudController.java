@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.copias.Copia;
+import pe.osf.nexus.copias.CopiasDeSeguridad;
 import pe.osf.nexus.inventario.asignaciones.Asignaciones.AsignacionActivaExistente;
 import pe.osf.nexus.solicitudes.ImportacionSolicitudes.Resultado;
 import pe.osf.nexus.solicitudes.SolicitudConsultas.Bandeja;
@@ -43,6 +45,7 @@ public class SolicitudController {
     private final Solicitudes solicitudes;
     private final SolicitudConsultas consultas;
     private final ImportacionSolicitudes importacion;
+    private final CopiasDeSeguridad copias;
 
     public record Redireccion(Long areaId) {
     }
@@ -51,11 +54,26 @@ public class SolicitudController {
     @PostMapping("/importar")
     @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
     public Resultado importar(@RequestPart(value = "archivo", required = false) MultipartFile archivo, Authentication autenticacion) throws IOException {
+        exigirCsv(archivo);
+        copias.antesDe(Copia.Tipo.ANTES_SOLICITUDES);
+
+        return importacion.importar(archivo.getInputStream(), Actor.de(autenticacion));
+    }
+
+    /** Qué pasaría al importar ese CSV, sin guardar nada */
+    @PostMapping("/importar/revisar")
+    @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
+    public Resultado revisarImportacion(@RequestPart(value = "archivo", required = false) MultipartFile archivo, Authentication autenticacion)
+            throws IOException {
+        exigirCsv(archivo);
+
+        return importacion.revisar(archivo.getInputStream(), Actor.de(autenticacion));
+    }
+
+    private static void exigirCsv(MultipartFile archivo) {
         if (archivo == null || archivo.isEmpty()) {
             throw new ErrorDeValidacion("archivo", "Elige el CSV de la lista de solicitudes.");
         }
-
-        return importacion.importar(archivo.getInputStream(), Actor.de(autenticacion));
     }
 
     /** Cuántas solicitudes vinieron de la lista de Microsoft (para borrarlas y volver a importar) */
@@ -69,6 +87,8 @@ public class SolicitudController {
     @PostMapping("/importadas/borrar")
     @PreAuthorize("hasAuthority('soporte.solicitudes.configurar')")
     public ImportacionSolicitudes.Importadas borrarImportadas() {
+        copias.antesDe(Copia.Tipo.ANTES_IMPORTADAS);
+
         return importacion.borrarImportadas();
     }
 

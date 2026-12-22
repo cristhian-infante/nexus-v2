@@ -240,7 +240,7 @@ export const cuantosCambios = (t: TotalesMicrosoft) =>
 
 // ── Auditoría ──
 
-export type AccionAuditoria = 'CREO' | 'EDITO' | 'ELIMINO' | 'RESTAURO'
+export type AccionAuditoria = 'CREO' | 'EDITO' | 'ELIMINO' | 'RESTAURO' | 'DESCARGO'
 
 export interface Movimiento {
   id: number
@@ -274,6 +274,7 @@ export const ACCIONES_AUDITORIA: Record<AccionAuditoria, { nombre: string; tono:
   EDITO: { nombre: 'Editó', tono: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
   ELIMINO: { nombre: 'Eliminó', tono: 'bg-destructive/10 text-destructive' },
   RESTAURO: { nombre: 'Restauró', tono: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+  DESCARGO: { nombre: 'Descargó', tono: 'bg-muted text-foreground' },
 }
 
 /** La etiqueta del equipo, si el movimiento es de uno que todavía existe (se abre en la vista rápida) */

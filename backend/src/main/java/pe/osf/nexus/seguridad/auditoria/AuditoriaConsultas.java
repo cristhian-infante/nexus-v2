@@ -45,7 +45,7 @@ public class AuditoriaConsultas {
     /**
      * Un registro de la auditoría.
      *
-     * @param accion   CREO, EDITO, ELIMINO o RESTAURO
+     * @param accion   CREO, EDITO, ELIMINO, RESTAURO o DESCARGO
      * @param usuario  nombre de quien lo hizo, o "Sistema" (tareas programadas, cargas, scripts)
      * @param registro etiqueta, código o nombre del registro
      * @param enlace   ruta de la pantalla del registro, si tiene (y aún existe)
@@ -315,6 +315,7 @@ public class AuditoriaConsultas {
                 case "CREO" -> "Registro nuevo";
                 case "ELIMINO" -> "Enviado a la papelera o eliminado";
                 case "RESTAURO" -> "Restaurado de la papelera";
+                case "DESCARGO" -> "Se descargó el archivo";
                 default -> null;
             };
         }

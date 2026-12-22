@@ -99,6 +99,18 @@ public class ImportacionSolicitudes {
         return antes;
     }
 
+    /** Lo mismo que {@link #importar}, pero al final se deshace: sirve para ver qué pasaría */
+    @Transactional
+    public Resultado revisar(InputStream csv, Actor actor) throws IOException {
+        // Punto de guardado propio: se deshace solo lo de la importación (también dentro de otra transacción, como en las pruebas)
+        bd.execute("SAVEPOINT revisar_importacion");
+        try {
+            return importar(csv, actor);
+        } finally {
+            bd.execute("ROLLBACK TO SAVEPOINT revisar_importacion");
+        }
+    }
+
     @Transactional
     public Resultado importar(InputStream csv, Actor actor) throws IOException {
         var filas = ListasMicrosoft.leerCsv(csv, "solicitudes", "Descripción");

@@ -46,12 +46,16 @@ public class VaciadoTotal {
         return conteo;
     }
 
-    /** Vacía todo y deja a quien lo hizo como usuario 1, Super Administrador. */
-    @Transactional
-    public void vaciar(String confirmacion, long usuarioId) {
+    static void exigirConfirmacion(String confirmacion) {
         if (!CONFIRMACION.equals(confirmacion == null ? null : confirmacion.trim())) {
             throw new ErrorDeValidacion("confirmacion", "Escribe " + CONFIRMACION + " para confirmar.");
         }
+    }
+
+    /** Vacía todo y deja a quien lo hizo como usuario 1, Super Administrador. */
+    @Transactional
+    public void vaciar(String confirmacion, long usuarioId) {
+        exigirConfirmacion(confirmacion);
         Map<String, Object> yo = Filas.primeraONula(bd.queryForList("""
                 SELECT name, email, entra_object_id, password FROM users WHERE id = ?
                 """, usuarioId));

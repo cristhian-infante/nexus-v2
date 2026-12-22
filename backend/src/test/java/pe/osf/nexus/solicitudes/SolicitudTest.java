@@ -514,6 +514,12 @@ class SolicitudTest extends PruebaIntegracion {
                 """;
 
         importar(solicitante, filas).andExpect(status().isForbidden());
+        // Revisar dice lo mismo que haría la importación, sin guardar nada
+        var revision = new org.springframework.mock.web.MockMultipartFile("archivo", "solicitudes.csv", "text/csv",
+                (CABECERA_LISTA + filas).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(API + "/importar/revisar").file(revision)
+                .header("Authorization", configurador)).andExpect(jsonPath("$.creadas").value(4)).andExpect(jsonPath("$.requierenAtencion").value(1));
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM solicitudes", Long.class)).isZero();
         importar(configurador, filas)
                 .andExpect(jsonPath("$.creadas").value(4))
                 .andExpect(jsonPath("$.requierenAtencion").value(1))
