@@ -11,8 +11,8 @@ import { useSesion } from '@/nucleo/sesion'
 import {
   API_CARGA,
   API_SOLICITUDES,
+  deLoQueSeVacia,
   deLosInactivos,
-  nombreDeTabla,
   PUEDE_CARGAR,
   PUEDE_SOLICITUDES,
   type Inactivos,
@@ -68,14 +68,11 @@ const limpiables = (): Limpiable[] => [
     permiso: PUEDE_CARGAR,
     titulo: 'Vaciar todo',
     detalle:
-      'Deja el sistema como recién instalado. Se quedan los roles y permisos; tendrás que volver a ingresar.',
+      'Deja el sistema como recién instalado. Se quedan los roles, los permisos, las opciones de tickets y solicitudes, y tu usuario; tendrás que volver a ingresar.',
     boton: `Vaciar ${nombreApp()}`,
     palabra: `VACIAR ${nombreApp().toUpperCase()}`,
     contar: async () =>
-      Object.entries(await api.get<Record<string, number>>(`${API_CARGA}/vaciar`))
-        .filter(([, n]) => n > 0)
-        .sort((a, b) => b[1] - a[1])
-        .map(([tabla, n]) => [nombreDeTabla(tabla), n]),
+      deLoQueSeVacia(await api.get<Record<string, number>>(`${API_CARGA}/vaciar`)),
     // La palabra que espera la API es fija; la que se escribe lleva el nombre del sistema
     borrar: () => api.post(`${API_CARGA}/vaciar`, { confirmacion: 'VACIAR NEXUS' }),
   },

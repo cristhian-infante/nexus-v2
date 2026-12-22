@@ -19,6 +19,7 @@ import {
   API_SOLICITUDES,
   avanceDe,
   csvDeProblemas,
+  nombreDeTabla,
   PUEDE_CARGAR,
   PUEDE_SOLICITUDES,
   textoDelProgreso,
@@ -323,7 +324,7 @@ function Revision({ resultado: r, alCargar }: { resultado: Resultado; alCargar: 
           </div>
           <Tabla
             columnas={['Hoja', 'Fila', 'Columna', 'Qué corregir']}
-            filas={r.problemas.map((p) => [p.hoja, p.fila, p.columna, p.mensaje])}
+            filas={r.problemas.map((p) => [nombreDeTabla(p.hoja), p.fila, p.columna, p.mensaje])}
             total={r.totalProblemas}
           />
         </>
@@ -334,7 +335,7 @@ function Revision({ resultado: r, alCargar }: { resultado: Resultado; alCargar: 
             filas={r.hojas
               .filter((h) => h.filas > 0)
               .map((h) => [
-                h.hoja,
+                nombreDeTabla(h.hoja),
                 h.filas,
                 h.cargadas,
                 h.actualizadas,

@@ -91,9 +91,12 @@ export function CopiasDeSeguridad() {
           icono={<HardDrive className="size-5" aria-hidden />}
           titulo="En el servidor"
           detalle={data.carpeta}
-          nota={`${data.copias.length} ${data.copias.length === 1 ? 'copia' : 'copias'} · ${tamano(
-            data.copias.reduce((suma, c) => suma + c.bytes, 0),
-          )}`}
+          nota={
+            data.copias.length > 0 &&
+            `${data.copias.length} ${data.copias.length === 1 ? 'copia' : 'copias'} · ${tamano(
+              data.copias.reduce((suma, c) => suma + c.bytes, 0),
+            )}`
+          }
         />
         <CarpetaDeRed
           estado={data}
@@ -199,7 +202,7 @@ function Lugar({
   icono: React.ReactNode
   titulo: string
   detalle?: string | null
-  nota?: string | null
+  nota?: string | null | false
   alerta?: boolean
   children?: React.ReactNode
 }) {

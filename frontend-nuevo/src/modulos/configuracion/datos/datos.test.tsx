@@ -5,7 +5,14 @@ import { fijarMarca } from '@/nucleo/marca'
 import { CargaInicial } from './carga'
 import { CopiasDeSeguridad } from './copias'
 import { Limpieza } from './limpieza'
-import { avanceDe, csvDeProblemas, PUEDE_CARGAR, situacion, type EstadoDeCopias } from './modelo'
+import {
+  deLoQueSeVacia,
+  avanceDe,
+  csvDeProblemas,
+  PUEDE_CARGAR,
+  situacion,
+  type EstadoDeCopias,
+} from './modelo'
 
 const responder = (datos: unknown, estado = 200) =>
   Promise.resolve(new Response(JSON.stringify(datos), { status: estado }))
@@ -61,6 +68,14 @@ it('calcula el avance y arma una lista que Excel no ejecuta', () => {
   expect(csvDeProblemas([{ hoja: 'A', fila: 2, columna: '=X', mensaje: 'di "ok"' }])).toContain(
     `"A","2","'=X","di ""ok"""`,
   )
+})
+
+it('al vaciar nombra lo reconocible y suma lo demás', () => {
+  expect(deLoQueSeVacia({ users: 5, model_has_roles: 5, equipos: 9, zonas: 0, jobs: 2 })).toEqual([
+    ['Equipos', 9],
+    ['Usuarios', 5],
+    ['Historiales y otros detalles', 7],
+  ])
 })
 
 it('hace una copia y muestra por dónde va', async () => {

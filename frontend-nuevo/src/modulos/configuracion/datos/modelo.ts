@@ -192,7 +192,7 @@ export function textoDelProgreso(p: Progreso | null): string {
   if (!p) return 'Preparando…'
   if (p.fase === 'LEYENDO') return 'Leyendo el archivo…'
   if (p.fase === 'TERMINANDO') return 'Terminando…'
-  return `${p.hoja ?? 'Procesando'} · ${p.filas} de ${p.totalFilas} filas (hoja ${p.numeroDeHoja} de ${p.hojas})`
+  return `${p.hoja ? nombreDeTabla(p.hoja) : 'Procesando'} · ${p.filas} de ${p.totalFilas} filas (hoja ${p.numeroDeHoja} de ${p.hojas})`
 }
 
 /** De 0 a 100: las hojas ya hechas y lo que va de la actual */
@@ -239,6 +239,50 @@ export const deLosInactivos = (r: Inactivos) =>
     ] as [string, number][]
   ).filter(([, n]) => n > 0)
 
-/** La tabla de la base, como se lee: equipos_software → Equipos software */
+/** Lo que la gente reconoce de la base; el resto (detalles, historiales, tablas internas) va sumado */
+const TABLAS: Record<string, string> = {
+  equipos: 'Equipos',
+  asignaciones: 'Asignaciones de equipos',
+  lineas: 'Líneas móviles',
+  asignaciones_lineas: 'Asignaciones de líneas',
+  personas: 'Personas',
+  users: 'Usuarios',
+  empresas: 'Empresas',
+  sedes: 'Sedes',
+  zonas: 'Zonas',
+  areas: 'Áreas',
+  cargos: 'Cargos',
+  tipo_activos: 'Tipos de activo',
+  fabricantes: 'Fabricantes',
+  modelos: 'Modelos',
+  operadores: 'Operadores',
+  planes_linea: 'Planes de líneas',
+  contratos_linea: 'Contratos de líneas',
+  proveedores: 'Proveedores',
+  software: 'Software',
+  equipo_software: 'Software de los equipos',
+  licencias: 'Licencias',
+  mantenimientos: 'Mantenimientos',
+  compras: 'Compras',
+  compra_items: 'Ítems de compras',
+  tickets: 'Tickets',
+  solicitudes: 'Solicitudes',
+  auditoria: 'Movimientos de la auditoría',
+}
+
+/** El nombre de una tabla o de una hoja de la plantilla (se llaman igual) */
 export const nombreDeTabla = (tabla: string) =>
-  (tabla.charAt(0).toUpperCase() + tabla.slice(1)).replaceAll('_', ' ')
+  TABLAS[tabla] ?? (tabla.charAt(0).toUpperCase() + tabla.slice(1)).replaceAll('_', ' ')
+
+/** Lo que se iría al vaciar: lo reconocible, de más a menos, y al final lo demás en una línea */
+export function deLoQueSeVacia(conteo: Record<string, number>): [string, number][] {
+  const filas = Object.entries(conteo).filter(([, n]) => n > 0)
+  const otras = filas.filter(([tabla]) => !TABLAS[tabla])
+  const principales = filas
+    .filter(([tabla]) => TABLAS[tabla])
+    .sort((a, b) => b[1] - a[1])
+    .map(([tabla, n]): [string, number] => [TABLAS[tabla], n])
+  return otras.length
+    ? [...principales, ['Historiales y otros detalles', otras.reduce((suma, [, n]) => suma + n, 0)]]
+    : principales
+}
