@@ -166,6 +166,24 @@ class CalidadDatosTest extends PruebaIntegracion {
     }
 
     @Test
+    void laListaCompletaTraeTodosYNoSoloLosPrimeros() throws Exception {
+        long tipo = bd.queryForObject("INSERT INTO tipo_activos (nombre, abreviatura) VALUES ('Laptop', 'LAP') RETURNING id", Long.class);
+        long lenovo = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        int total = CalidadDatos.LISTADOS + 3;
+        for (int i = 1; i <= total; i++) {
+            long modelo = bd.queryForObject("INSERT INTO modelos (nombre, tipo_activo_id, fabricante_id) VALUES (?, ?, ?) RETURNING id", Long.class, "Modelo " + i, tipo, lenovo);
+            bd.update("INSERT INTO equipos (etiqueta, tipo_activo_id, modelo_id) VALUES (?, ?, ?)", "OSFLAP%04d".formatted(i), tipo, modelo);
+        }
+
+        mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", ti))
+                .andExpect(jsonPath("$.modelosSinFoto.length()").value(CalidadDatos.LISTADOS))
+                .andExpect(jsonPath("$.totalModelosSinFoto").value(total));
+        mvc.perform(get("/api/inventario/calidad-datos").param("completo", "true").header("Authorization", ti))
+                .andExpect(jsonPath("$.modelosSinFoto.length()").value(total))
+                .andExpect(jsonPath("$.modelosSinPrecio.length()").value(total));
+    }
+
+    @Test
     void sinPermisoDeEditarNoVeLaRevision() throws Exception {
         mvc.perform(get("/api/inventario/calidad-datos").header("Authorization", usuarioCon("inventario.equipos.ver")))
                 .andExpect(status().isForbidden());

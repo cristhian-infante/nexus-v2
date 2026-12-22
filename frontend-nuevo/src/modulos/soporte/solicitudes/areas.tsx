@@ -711,7 +711,7 @@ function FormularioArea({
 }
 
 /** Elegir un usuario activo, buscando por nombre o correo (son cientos) */
-function ElegirUsuario({
+export function ElegirUsuario({
   etiqueta,
   usuarios,
   valor,

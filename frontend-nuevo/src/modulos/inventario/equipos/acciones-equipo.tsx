@@ -234,7 +234,13 @@ export function PanelDeAccion({
  * Las acciones de una fila de la lista: solo el ⋯, con las mismas de la ficha (arriba las del día a día: Asignar,
  * Devolver, Transferir…). Se hacen en el panel lateral sin salir de la lista; el equipo completo se trae al abrirlo.
  */
-export function AccionesDeFila({ fila, className }: { fila: FilaEquipo; className?: string }) {
+export function AccionesDeFila({
+  fila,
+  className,
+}: {
+  fila: Pick<FilaEquipo, 'etiqueta'>
+  className?: string
+}) {
   const { puede } = useSesion()
   const navigate = useNavigate()
   const [pedido, setPedido] = useState(false)

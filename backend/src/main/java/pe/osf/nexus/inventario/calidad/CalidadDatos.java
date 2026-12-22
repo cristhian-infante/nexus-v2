@@ -54,7 +54,7 @@ public class CalidadDatos {
      */
     public record SinActaFirmada(long id, String equipo, String persona, LocalDate fechaAsignacion, String acta, String codigoActa, Long actaId,
                                  String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, BigDecimal precioCompra,
-                                 String monedaCompra, BigDecimal precioModelo, String monedaModelo) {
+                                 String monedaCompra, BigDecimal precioModelo, String monedaModelo, String tipo) {
     }
 
     public record RegistroDeSoftware(long id, String nombre, String version) {
@@ -162,15 +162,24 @@ public class CalidadDatos {
     }
 
     public Resumen resumen() {
+        return resumen(LISTADOS);
+    }
+
+    /** Con las listas enteras, para buscar y corregir cualquiera (la nueva versión) */
+    public Resumen completo() {
+        return resumen(Integer.MAX_VALUE);
+    }
+
+    private Resumen resumen(int limite) {
         return new Resumen(revisionMac.contarEquiposConProblemas(), seriesRepetidas(), licenciasExcedidas(),
-                contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(), contar("m.id", MODELOS_SIN_FOTO),
-                sinAccesoRemoto(), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(),
+                contarSinActaFirmada(), softwareDuplicado(), DIAS_PARA_FIRMAR, modelosSinFoto(limite), contar("m.id", MODELOS_SIN_FOTO),
+                sinAccesoRemoto(limite), contar("e.id", SIN_ACCESO_REMOTO), areasSinGerente(), personasDuplicadas(limite),
                 bd.queryForObject("SELECT COUNT(*) FROM (SELECT 1 " + PERSONAS_DUPLICADAS + ") d", new MapSqlParameterSource(), Long.class),
-                asignadosSinPersona(), contar("a.id", ASIGNADOS_SIN_PERSONA),
-                cesadosConEquipos(), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(), contar("p.id", INGRESOS_SIN_EQUIPO),
-                contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(), contar("a.id", DEVOLUCIONES_SIN_INFORME),
-                preciosPorRevisar(), contar("m.id", PRECIOS_POR_REVISAR), modelosSinPrecio(), contar("m.id", MODELOS_SIN_PRECIO),
-                reservasPorRevisar(), contar("e.id", RESERVAS_POR_REVISAR));
+                asignadosSinPersona(limite), contar("a.id", ASIGNADOS_SIN_PERSONA),
+                cesadosConEquipos(limite), contar("p.id", CESADOS_CON_EQUIPOS), ingresosSinEquipo(limite), contar("p.id", INGRESOS_SIN_EQUIPO),
+                contar("p.id", NO_REQUIEREN_EQUIPO), devolucionesSinInforme(limite), contar("a.id", DEVOLUCIONES_SIN_INFORME),
+                preciosPorRevisar(limite), contar("m.id", PRECIOS_POR_REVISAR), modelosSinPrecio(limite), contar("m.id", MODELOS_SIN_PRECIO),
+                reservasPorRevisar(limite), contar("e.id", RESERVAS_POR_REVISAR));
     }
 
     /** Modelos activos con precio de reposición puesto o confirmado hace un año o más */
@@ -193,7 +202,7 @@ public class CalidadDatos {
     public static final int COMPRAS_PARA_SUGERIR = 5;
 
     /** Los de más equipos primero, con el precio sugerido de sus últimas compras */
-    public List<ModeloSinPrecio> modelosSinPrecio() {
+    public List<ModeloSinPrecio> modelosSinPrecio(int limite) {
         return bd.query("""
                 SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo,
                        (SELECT COUNT(*) FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL) AS equipos,
@@ -220,17 +229,17 @@ public class CalidadDatos {
                    AND EXISTS (SELECT 1 FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL)
                  ORDER BY equipos DESC, m.nombre
                  LIMIT :limite
-                """, new MapSqlParameterSource("compras", COMPRAS_PARA_SUGERIR).addValue("limite", LISTADOS),
+                """, new MapSqlParameterSource("compras", COMPRAS_PARA_SUGERIR).addValue("limite", limite),
                 (r, n) -> new ModeloSinPrecio(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"),
                         r.getLong("equipos"), r.getBigDecimal("precio"), r.getString("moneda"), r.getInt("compras")));
     }
 
     /** Los revisados hace más tiempo primero */
-    public List<PrecioPorRevisar> preciosPorRevisar() {
+    public List<PrecioPorRevisar> preciosPorRevisar(int limite) {
         return bd.query("""
                 SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo, m.precio_reposicion, m.moneda_reposicion, m.precio_actualizado_en,
                        (SELECT COUNT(*) FROM equipos e WHERE e.modelo_id = m.id AND e.deleted_at IS NULL) AS equipos
-                """ + PRECIOS_POR_REVISAR + " ORDER BY m.precio_actualizado_en NULLS FIRST, m.nombre LIMIT " + LISTADOS,
+                """ + PRECIOS_POR_REVISAR + " ORDER BY m.precio_actualizado_en NULLS FIRST, m.nombre LIMIT " + limite,
                 (r, n) -> new PrecioPorRevisar(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"),
                         r.getBigDecimal("precio_reposicion"), r.getString("moneda_reposicion"),
                         r.getTimestamp("precio_actualizado_en") == null ? null : r.getTimestamp("precio_actualizado_en").toLocalDateTime(),
@@ -249,11 +258,11 @@ public class CalidadDatos {
             """;
 
     /** Los que esperan hace más tiempo primero */
-    public List<DevolucionSinInforme> devolucionesSinInforme() {
+    public List<DevolucionSinInforme> devolucionesSinInforme(int limite) {
         return bd.query("""
                 SELECT a.id, e.etiqueta, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, a.fecha_devolucion,
                        COALESCE(NULLIF(TRIM(CONCAT(pu.nombres, ' ', pu.apellidos)), ''), u.name) AS recibido_por
-                """ + DEVOLUCIONES_SIN_INFORME + " ORDER BY a.fecha_devolucion, a.id LIMIT " + LISTADOS,
+                """ + DEVOLUCIONES_SIN_INFORME + " ORDER BY a.fecha_devolucion, a.id LIMIT " + limite,
                 (r, n) -> new DevolucionSinInforme(r.getLong("id"), r.getString("etiqueta"), r.getString("persona"),
                         r.getTimestamp("fecha_devolucion").toLocalDateTime(), r.getString("recibido_por")));
     }
@@ -278,17 +287,17 @@ public class CalidadDatos {
                               WHERE NULLIF(TRIM(x->>'codigo'), '') IS NOT NULL)
             """;
 
-    public List<ModeloSinFoto> modelosSinFoto() {
+    public List<ModeloSinFoto> modelosSinFoto(int limite) {
         return bd.query("""
                 SELECT m.id, m.nombre, f.nombre AS fabricante, t.nombre AS tipo, COUNT(e.id) AS equipos
-                """ + MODELOS_SIN_FOTO + " GROUP BY m.id, m.nombre, f.nombre, t.nombre ORDER BY equipos DESC, m.nombre LIMIT " + LISTADOS,
+                """ + MODELOS_SIN_FOTO + " GROUP BY m.id, m.nombre, f.nombre, t.nombre ORDER BY equipos DESC, m.nombre LIMIT " + limite,
                 (r, n) -> new ModeloSinFoto(r.getLong("id"), r.getString("nombre"), r.getString("fabricante"), r.getString("tipo"), r.getLong("equipos")));
     }
 
-    public List<SinAccesoRemoto> sinAccesoRemoto() {
+    public List<SinAccesoRemoto> sinAccesoRemoto(int limite) {
         return bd.query("""
                 SELECT DISTINCT ON (e.etiqueta) e.id, e.etiqueta, t.nombre AS tipo, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona
-                """ + SIN_ACCESO_REMOTO + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
+                """ + SIN_ACCESO_REMOTO + " ORDER BY e.etiqueta LIMIT " + limite,
                 (r, n) -> new SinAccesoRemoto(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"), r.getString("persona")));
     }
 
@@ -296,9 +305,9 @@ public class CalidadDatos {
     private static final String PERSONAS_DUPLICADAS = "FROM (SELECT p.apellidos, p.nombres, " + UnionDePersonas.claveDeNombreSql("p")
             + " AS clave FROM personas p WHERE p.deleted_at IS NULL) p WHERE p.clave IS NOT NULL GROUP BY p.clave HAVING COUNT(*) > 1";
 
-    public List<PersonaDuplicada> personasDuplicadas() {
+    public List<PersonaDuplicada> personasDuplicadas(int limite) {
         return bd.query("SELECT MIN(TRIM(CONCAT(p.apellidos, ', ', p.nombres))) AS nombre, COUNT(*) AS personas " + PERSONAS_DUPLICADAS
-                        + " ORDER BY nombre LIMIT " + LISTADOS,
+                        + " ORDER BY nombre LIMIT " + limite,
                 (r, n) -> new PersonaDuplicada(r.getString("nombre"), r.getLong("personas")));
     }
 
@@ -311,11 +320,11 @@ public class CalidadDatos {
            WHERE e.deleted_at IS NULL AND e.estado = 'RESERVADO' AND (r.id IS NULL OR r.hasta < CURRENT_DATE)
             """;
 
-    public List<ReservaPorRevisar> reservasPorRevisar() {
+    public List<ReservaPorRevisar> reservasPorRevisar(int limite) {
         return bd.query("""
                 SELECT e.id, e.etiqueta, t.nombre AS tipo, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona,
                        r.para_que, r.hasta
-                """ + RESERVAS_POR_REVISAR + " ORDER BY r.id IS NOT NULL, r.hasta, e.etiqueta LIMIT " + LISTADOS,
+                """ + RESERVAS_POR_REVISAR + " ORDER BY r.id IS NOT NULL, r.hasta, e.etiqueta LIMIT " + limite,
                 new MapSqlParameterSource(), (rs, n) -> new ReservaPorRevisar(rs.getLong("id"), rs.getString("etiqueta"), rs.getString("tipo"),
                         rs.getString("persona"), rs.getString("para_que") == null ? null
                         : pe.osf.nexus.inventario.equipos.Reservas.PARA_QUE.get(rs.getString("para_que")),
@@ -330,8 +339,8 @@ public class CalidadDatos {
            WHERE a.persona_id IS NULL AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
             """;
 
-    public List<AsignadoSinPersona> asignadosSinPersona() {
-        return bd.query("SELECT a.id, e.etiqueta, t.nombre AS tipo, a.fecha_asignacion " + ASIGNADOS_SIN_PERSONA + " ORDER BY e.etiqueta LIMIT " + LISTADOS,
+    public List<AsignadoSinPersona> asignadosSinPersona(int limite) {
+        return bd.query("SELECT a.id, e.etiqueta, t.nombre AS tipo, a.fecha_asignacion " + ASIGNADOS_SIN_PERSONA + " ORDER BY e.etiqueta LIMIT " + limite,
                 (r, n) -> new AsignadoSinPersona(r.getLong("id"), r.getString("etiqueta"), r.getString("tipo"),
                         r.getTimestamp("fecha_asignacion") == null ? null : r.getTimestamp("fecha_asignacion").toLocalDateTime()));
     }
@@ -355,9 +364,9 @@ public class CalidadDatos {
              AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.persona_id = p.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
             """.formatted(DIAS_INGRESO);
 
-    public List<CesadoConEquipos> cesadosConEquipos() {
+    public List<CesadoConEquipos> cesadosConEquipos(int limite) {
         return bd.query("SELECT p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, p.numero_documento, COUNT(*) AS equipos "
-                        + CESADOS_CON_EQUIPOS + " GROUP BY p.id ORDER BY equipos DESC, nombre LIMIT " + LISTADOS,
+                        + CESADOS_CON_EQUIPOS + " GROUP BY p.id ORDER BY equipos DESC, nombre LIMIT " + limite,
                 (r, n) -> new CesadoConEquipos(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("numero_documento"),
                         r.getLong("equipos")));
     }
@@ -388,9 +397,9 @@ public class CalidadDatos {
         return bd.update("UPDATE personas SET " + cambio + " WHERE id = :id AND deleted_at IS NULL", p) > 0;
     }
 
-    public List<IngresoSinEquipo> ingresosSinEquipo() {
+    public List<IngresoSinEquipo> ingresosSinEquipo(int limite) {
         return bd.query("SELECT DISTINCT ON (p.id) p.id, TRIM(CONCAT(p.apellidos, ', ', p.nombres)) AS nombre, c.nombre AS cargo,"
-                        + " p.fecha_ingreso AS desde " + INGRESOS_SIN_EQUIPO + " ORDER BY p.id LIMIT " + LISTADOS,
+                        + " p.fecha_ingreso AS desde " + INGRESOS_SIN_EQUIPO + " ORDER BY p.id LIMIT " + limite,
                 (r, n) -> new IngresoSinEquipo(r.getLong("id"), r.getString("nombre").replaceAll("^, |, $", ""), r.getString("cargo"),
                         r.getDate("desde") == null ? null : r.getDate("desde").toLocalDate()));
     }
@@ -481,7 +490,8 @@ public class CalidadDatos {
         List<SinActaFirmada> filas = bd.query("""
                 SELECT a.id, e.etiqueta, TRIM(CONCAT(p.nombres, ' ', COALESCE(p.apellidos, ''))) AS persona, a.fecha_asignacion,
                        ultima.estado_aprobacion, ultima.codigo_documento, ultima.id AS acta_id, a.tipo_asignacion, a.precio_reposicion,
-                       a.moneda_reposicion, compra.precio, compra.moneda, m.precio_reposicion AS precio_modelo, m.moneda_reposicion AS moneda_modelo
+                       a.moneda_reposicion, compra.precio, compra.moneda, m.precio_reposicion AS precio_modelo, m.moneda_reposicion AS moneda_modelo,
+                       (SELECT ta.nombre FROM tipo_activos ta WHERE ta.id = e.tipo_activo_id) AS tipo
                 """ + DESDE_SIN_ACTA + filtro
                 + " ORDER BY " + Orden.sql(orden, ORDEN_SIN_ACTA, "a.fecha_asignacion DESC, a.id DESC")
                 + " LIMIT :limite_filas OFFSET :desde", parametros, (r, n) -> new SinActaFirmada(r.getLong("id"), r.getString("etiqueta"),
@@ -489,7 +499,7 @@ public class CalidadDatos {
                 r.getTimestamp("fecha_asignacion").toLocalDateTime().toLocalDate(), r.getString("estado_aprobacion"), r.getString("codigo_documento"),
                 r.getObject("acta_id", Long.class), r.getString("tipo_asignacion"), r.getBigDecimal("precio_reposicion"),
                 r.getString("moneda_reposicion"), r.getBigDecimal("precio"), r.getString("moneda"), r.getBigDecimal("precio_modelo"),
-                r.getString("moneda_modelo")));
+                r.getString("moneda_modelo"), r.getString("tipo")));
 
         return new Pagina<>(filas, actual, POR_PAGINA_SIN_ACTA, total, ultima);
     }

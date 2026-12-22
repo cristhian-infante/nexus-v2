@@ -98,8 +98,8 @@ public class CalidadDatosController {
 
     @GetMapping("/calidad-datos")
     @Transactional(readOnly = true)
-    public Resumen resumen() {
-        return calidad.resumen();
+    public Resumen resumen(@RequestParam(defaultValue = "false") boolean completo) {
+        return completo ? calidad.completo() : calidad.resumen();
     }
 
     @GetMapping("/calidad-datos/sin-acta")

@@ -37,6 +37,8 @@ import { BandejaBajas } from '@/modulos/inventario/bajas/bandeja'
 import { validarBusquedaBajas } from '@/modulos/inventario/bajas/modelo'
 import { BandejaMantenimientos } from '@/modulos/inventario/mantenimientos/bandeja'
 import { validarBusquedaMantenimientos } from '@/modulos/inventario/mantenimientos/modelo'
+import { CalidadDeDatos } from '@/modulos/inventario/calidad/calidad'
+import { validarBusquedaCalidad } from '@/modulos/inventario/calidad/modelo'
 import { BandejaLineas } from '@/modulos/inventario/lineas/bandeja'
 import { validarBusquedaLineas } from '@/modulos/inventario/lineas/modelo'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
@@ -286,6 +288,14 @@ const lineas = createRoute({
   component: conPermiso('inventario.lineas.ver', 'Líneas móviles', BandejaLineas),
 })
 
+/** Inventario › Calidad de datos: lo que está mal o falta, para corregirlo ahí mismo */
+const calidad = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/calidad-datos',
+  validateSearch: validarBusquedaCalidad,
+  component: conPermiso('inventario.equipos.editar', 'Calidad de datos', CalidadDeDatos),
+})
+
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
   '/',
@@ -296,6 +306,7 @@ const CONSTRUIDAS = new Set([
   '/inventario/mantenimientos',
   '/inventario/bajas',
   '/inventario/lineas',
+  '/inventario/calidad-datos',
 ])
 
 /** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
@@ -331,6 +342,7 @@ export const router = createRouter({
       bajas,
       bajaDeAviso,
       lineas,
+      calidad,
       areas,
       catalogos,
       seguridad,
