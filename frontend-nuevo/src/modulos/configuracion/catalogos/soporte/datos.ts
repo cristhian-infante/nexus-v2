@@ -3,7 +3,12 @@ import { getRouteApi } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { api, ErrorApi } from '@/nucleo/api'
 import type { BusquedaCatalogos } from '../definiciones'
-import { API_SOPORTE, type CatalogosDeSoporte } from './modelo'
+import {
+  API_RESPONSABLES,
+  API_SOPORTE,
+  type CatalogosDeSoporte,
+  type ConfiguracionResponsables,
+} from './modelo'
 
 const ruta = getRouteApi('/con-sesion/configuracion/catalogos')
 
@@ -15,6 +20,13 @@ export const useCatalogosDeSoporte = (activo = true) =>
     enabled: activo,
     queryKey: CONSULTA_SOPORTE,
     queryFn: () => api.get<CatalogosDeSoporte>(API_SOPORTE),
+  })
+
+export const useResponsables = (activo = true) =>
+  useQuery({
+    enabled: activo,
+    queryKey: ['solicitudes', 'responsables'],
+    queryFn: () => api.get<ConfiguracionResponsables>(API_RESPONSABLES),
   })
 
 /** El elemento abierto al lado, en la dirección (?id=) */

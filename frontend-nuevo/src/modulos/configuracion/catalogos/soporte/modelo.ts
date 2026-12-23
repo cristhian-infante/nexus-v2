@@ -5,6 +5,7 @@
 export const API_SOPORTE = '/api/soporte/catalogos'
 export const API_OPCIONES = `${API_SOPORTE}/opciones-solicitud`
 export const PUEDE_CATALOGOS_SOPORTE = 'soporte.catalogos.gestionar'
+export const API_RESPONSABLES = '/api/soporte/solicitudes/responsables'
 export const PUEDE_RESPONSABLES = 'soporte.solicitudes.configurar'
 
 export interface Valor {
@@ -110,6 +111,21 @@ export interface OpcionDePedido {
   usos: number
   /** Viene desde el inicio: se desactiva, no se elimina */
   deSiempre: boolean
+}
+
+/** Quién atiende un tipo de pedido cuando la solicitud se aprueba; sin nadie, se avisa a todo TI */
+export interface ResponsableDeBloque {
+  bloque: string
+  titulo: string
+  responsableId: number | null
+  responsable: string | null
+  suplenteId: number | null
+  suplente: string | null
+}
+
+export interface ConfiguracionResponsables {
+  responsables: ResponsableDeBloque[]
+  tecnicos: Responsable[]
 }
 
 // ── Orden ──

@@ -40,6 +40,7 @@ describe('catálogos', () => {
       'remoto',
       'pedidos',
     ])
+    expect(conUno('soporte.solicitudes.configurar')).toEqual(['atienden'])
     expect(conUno('soporte.tickets.ver-todos')).toEqual(['respuestas'])
   })
 

@@ -3,7 +3,7 @@
  * una fila y qué campos tiene su formulario. La pantalla es una sola para todos.
  */
 
-import { API_SOPORTE, PUEDE_CATALOGOS_SOPORTE } from './soporte/modelo'
+import { API_SOPORTE, PUEDE_CATALOGOS_SOPORTE, PUEDE_RESPONSABLES } from './soporte/modelo'
 
 export type ClaveCatalogo =
   | 'empresas'
@@ -22,6 +22,7 @@ export type ClaveCatalogo =
   | 'respuestas'
   | 'remoto'
   | 'pedidos'
+  | 'atienden'
 
 export type Fila = { id: number; estado?: boolean } & Record<string, unknown>
 
@@ -623,6 +624,13 @@ export const CATALOGOS: Catalogo[] = [
   ),
   deSoporte('remoto', 'Acceso remoto', 'Soporte', 'programa'),
   deSoporte('pedidos', 'Qué se puede pedir', 'Solicitudes', 'opción'),
+  deSoporte(
+    'atienden',
+    'Atención de solicitudes',
+    'Solicitudes',
+    'responsable',
+    PUEDE_RESPONSABLES,
+  ),
 ]
 
 export const permisoDeVer = (c: Catalogo) => c.permisoDeVer ?? `${c.permisos}.ver`

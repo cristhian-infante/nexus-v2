@@ -10,10 +10,12 @@ import {
   errorDeTiempo,
   type CatalogosDeSoporte,
   type Categoria,
+  type ConfiguracionResponsables,
   type OpcionDePedido,
   type Parte,
   type Tecnico,
 } from './modelo'
+import { QuienAtiendeSolicitudes } from './atienden'
 import { CategoriasDeTickets } from './categorias'
 import { OpcionesDeSolicitud } from './opciones'
 import { RepartoDeTickets } from './reparto'
@@ -182,11 +184,28 @@ describe('pantallas', () => {
   let datos: CatalogosDeSoporte
   let opciones: OpcionDePedido[]
   let falla: object | null
+  let responsables: ConfiguracionResponsables
 
   beforeEach(() => {
     pedidos = []
     datos = base()
     falla = null
+    responsables = {
+      responsables: [
+        {
+          bloque: 'siga',
+          titulo: 'Accesos a SIGA',
+          responsableId: 1,
+          responsable: 'Técnico 1',
+          suplenteId: 2,
+          suplente: 'Técnico 2',
+        },
+      ],
+      tecnicos: [
+        { id: 1, nombre: 'Técnico 1' },
+        { id: 2, nombre: 'Técnico 2' },
+      ],
+    }
     abierto.id = undefined
     opciones = [
       { id: 1, tipo: 'ia', nombre: 'Claude', orden: 1, activo: true, usos: 2, deSiempre: true },
@@ -210,7 +229,7 @@ describe('pantallas', () => {
         return falla ? json(falla, 422) : json({ id: 9, message: 'ok' })
       }
       if (u.includes('opciones-solicitud')) return json(opciones)
-      if (u.includes('responsables')) return json({ responsables: [] })
+      if (u.includes('responsables')) return json(responsables)
       return json(datos)
     })
   })
@@ -313,6 +332,18 @@ describe('pantallas', () => {
         { prioridad: 'critica', horasRespuesta: 2, horasResolucion: 4 },
         { prioridad: 'baja', horasRespuesta: 24, horasResolucion: 72 },
       ],
+    })
+  })
+
+  it('solicitudes: si el suplente pasa a responsable, deja de ser suplente', async () => {
+    abrir(<QuienAtiendeSolicitudes />)
+    const responsable = await screen.findByLabelText('Responsable')
+    fireEvent.keyDown(responsable, { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'Técnico 2' }))
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    expect(pedidos[0]).toMatchObject({
+      metodo: 'PUT',
+      cuerpo: [{ bloque: 'siga', responsableId: 2, suplenteId: null }],
     })
   })
 

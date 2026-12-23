@@ -61,6 +61,7 @@ import {
 } from './definiciones'
 import { FirmasDeTi } from './firmas'
 import { PersonasYUsuarios } from './personas'
+import { QuienAtiendeSolicitudes } from './soporte/atienden'
 import { CategoriasDeTickets } from './soporte/categorias'
 import { useCatalogosDeSoporte } from './soporte/datos'
 import { huecosDelReparto } from './soporte/modelo'
@@ -200,6 +201,7 @@ const PROPIAS: Partial<Record<Catalogo['clave'], React.ReactNode>> = {
   respuestas: <RespuestasRapidas />,
   remoto: <AccesoRemoto />,
   pedidos: <OpcionesDeSolicitud />,
+  atienden: <QuienAtiendeSolicitudes />,
 }
 
 const GRUPOS = [

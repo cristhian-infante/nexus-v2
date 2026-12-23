@@ -10,17 +10,17 @@ import { Encabezado } from '@/diseno/encabezado'
 import { cn } from '@/lib/utils'
 import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
-import { useAlMomento } from './datos'
-import { alMover, API_OPCIONES, PUEDE_RESPONSABLES, type OpcionDePedido } from './modelo'
+import { useAlMomento, useResponsables } from './datos'
+import {
+  alMover,
+  API_OPCIONES,
+  PUEDE_RESPONSABLES,
+  type OpcionDePedido,
+  type ResponsableDeBloque,
+} from './modelo'
 import { Contenido, Mover } from './piezas'
 
-interface ResponsableDeBloque {
-  bloque: string
-  responsable: string | null
-  suplente: string | null
-}
-
-/** bloque: con qué nombre está su responsable en Áreas y aprobadores */
+/** bloque: con qué nombre está en Atención de solicitudes */
 const TIPOS: { tipo: string; titulo: string; bloque: string; icono: LucideIcon }[] = [
   { tipo: 'licencia', titulo: 'Licencias', bloque: 'correo', icono: KeyRound },
   { tipo: 'ia', titulo: 'Cuentas de IA', bloque: 'ia', icono: Sparkles },
@@ -35,12 +35,7 @@ export function OpcionesDeSolicitud() {
     queryKey: ['catalogos', 'opciones-solicitud'],
     queryFn: () => api.get<OpcionDePedido[]>(API_OPCIONES),
   })
-  const responsables = useQuery({
-    queryKey: ['solicitudes', 'responsables'],
-    queryFn: () =>
-      api.get<{ responsables: ResponsableDeBloque[] }>('/api/soporte/solicitudes/responsables'),
-    enabled: veResponsables,
-  })
+  const responsables = useResponsables(veResponsables)
   return (
     <>
       <Encabezado titulo="Qué se puede pedir" />
@@ -199,14 +194,15 @@ function GrupoDeOpciones({
           Lo atiende:{' '}
           <span className="font-medium text-foreground">
             {[responsable.responsable, responsable.suplente].filter(Boolean).join(' o ') ||
-              'cualquiera de TI'}
+              'todo TI'}
           </span>
           .{' '}
           <Link
-            to="/configuracion/areas"
+            to="/configuracion/catalogos"
+            search={{ c: 'atienden' }}
             className="text-primary underline underline-offset-2 hover:no-underline"
           >
-            Cambiar en Áreas y aprobadores
+            Cambiar
           </Link>
         </p>
       )}
