@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Outlet, useLocation } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import {
@@ -32,6 +32,7 @@ export function Armazon() {
   const [hoja, setHoja] = useState<HojaAbierta>(null)
   const [lugar, setLugar] = useState<HTMLElement | null>(null)
   const cerrar = () => setHoja(null)
+  const abrirEscaner = useCallback(() => setHoja('escaner'), [])
   // El módulo marcado en la barra es de donde empezó el camino (en la ficha de un equipo abierta desde
   // Tickets, queda marcado Tickets)
   const activa = pantallaDe(
@@ -52,47 +53,47 @@ export function Armazon() {
   const conMigas = activa !== '/' && camino.length > 1
 
   return (
-    <div
-      className="relative"
-      style={conMigas ? ({ '--alto-armazon': '10.5rem' } as CSSProperties) : undefined}
-    >
-      <Barra activa={activa} alAbrir={setHoja} />
-      <LugarDelEncabezado value={lugar}>
-        {/* La franja pasa por debajo de la barra; las hojas de la pantalla se montan sobre su borde */}
-        <div
-          data-franja
-          className="-mt-14 bg-(image:--franja) px-3.5 pt-17.5 pb-11.5 text-white md:px-6 print:mt-0 print:bg-none print:p-0 print:text-black"
-        >
-          {conMigas && (
-            <div className="flex h-7 items-center print:hidden">
-              <Migas camino={camino} />
-            </div>
-          )}
-          <div ref={setLugar} />
-        </div>
-        <main className="relative -mt-8 min-w-0 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pb-4 print:mt-0 print:p-0">
-          {activa === '/' ? (
-            <Outlet />
-          ) : (
-            <div className="lamina">
+    <AbrirEscaner value={abrirEscaner}>
+      <div
+        className="relative"
+        style={conMigas ? ({ '--alto-armazon': '10.5rem' } as CSSProperties) : undefined}
+      >
+        <Barra activa={activa} alAbrir={setHoja} />
+        <LugarDelEncabezado value={lugar}>
+          {/* La franja pasa por debajo de la barra; las hojas de la pantalla se montan sobre su borde */}
+          <div
+            data-franja
+            className="px-3.5 pt-2 pb-3.5 max-md:has-[>div:empty]:pb-0 md:-mt-14 md:bg-(image:--franja) md:px-6 md:pt-17.5 md:pb-11.5 md:text-white print:mt-0 print:bg-none print:p-0 print:text-black"
+          >
+            {conMigas && (
+              <div className="flex h-7 items-center print:hidden">
+                <Migas camino={camino} />
+              </div>
+            )}
+            <div ref={setLugar} />
+          </div>
+          <main className="relative min-w-0 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:-mt-8 md:px-6 md:pb-4 print:mt-0 print:p-0">
+            {activa === '/' ? (
               <Outlet />
-            </div>
-          )}
-        </main>
-      </LugarDelEncabezado>
-      <BarraMovil activa={activa} />
-      <AvisoEnVivo />
-      <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
-        <Todo alCerrar={cerrar} />
-      </Hoja>
-      <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
-        <MiPerfil alCerrar={cerrar} />
-      </PanelLateral>
-      <AbrirEscaner value={() => setHoja('escaner')}>
+            ) : (
+              <div className="lamina">
+                <Outlet />
+              </div>
+            )}
+          </main>
+        </LugarDelEncabezado>
+        <BarraMovil activa={activa} alAbrir={setHoja} />
+        <AvisoEnVivo />
+        <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
+          <Todo alCerrar={cerrar} />
+        </Hoja>
+        <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
+          <MiPerfil alCerrar={cerrar} />
+        </PanelLateral>
         <PanelVistaRapida />
-      </AbrirEscaner>
-      <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />
-    </div>
+        <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />
+      </div>
+    </AbrirEscaner>
   )
 }
 

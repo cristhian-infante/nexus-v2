@@ -25,10 +25,17 @@ export function Encabezado({
   const contenido = (
     <>
       <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em]">{titulo}</h1>
-        {detalle && <p className="text-sm opacity-80">{detalle}</p>}
+        {/* En el celular el título va grande, con el detalle debajo */}
+        <div className="min-w-[45%] flex-1 md:contents">
+          <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] md:text-[1.375rem]">
+            {titulo}
+          </h1>
+          {detalle && (
+            <p className="text-sm max-md:text-muted-foreground md:opacity-80">{detalle}</p>
+          )}
+        </div>
         {children && (
-          <div className="flex flex-wrap items-center gap-2 md:ml-auto print:hidden">
+          <div className="flex max-w-full flex-wrap items-center gap-2 md:ml-auto print:hidden">
             {children}
           </div>
         )}

@@ -187,7 +187,11 @@ export function BandejaActas() {
                     cambiar({ tipo: t === 'todos' ? undefined : (t as TipoActa), a: undefined })
                   }
                 >
-                  <SelectTrigger size="sm" className="h-8 w-auto gap-1" aria-label="Tipo de acta">
+                  <SelectTrigger
+                    size="sm"
+                    className="h-8 w-auto gap-1 max-md:order-1"
+                    aria-label="Tipo de acta"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

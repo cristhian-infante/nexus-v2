@@ -57,10 +57,14 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+// El perfil está arriba (computadora) y abajo (celular): se prueba el de arriba
+const perfilDeArriba = async () =>
+  within(await screen.findByRole('banner')).getByRole('button', { name: 'Tu perfil y opciones' })
+
 describe('la barra', () => {
   it('el menú de perfil cambia el tema sin cerrarse', async () => {
     abrir([])
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'Tu perfil y opciones' }), {
+    fireEvent.keyDown(await perfilDeArriba(), {
       key: 'Enter',
     })
     const tema = await screen.findByRole('menuitemradio', { name: 'Oscuro' })
@@ -95,17 +99,10 @@ describe('la barra', () => {
     expect(screen.queryByRole('menuitem', { name: /^Catálogos/ })).toBeNull()
   })
 
-  it('Escanear solo aparece para quien puede ver los equipos', async () => {
-    abrir(['inventario.equipos.ver', 'inventario.equipos.ver-detalle'])
-    fireEvent.click(await screen.findByRole('button', { name: 'Escanear un equipo' }))
-    expect(await screen.findByRole('dialog', { name: 'Escanear equipo' })).toBeInTheDocument()
-  })
-
   it('sin permisos de administración no aparece', async () => {
     abrir([])
     await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(screen.queryByRole('button', { name: 'Administración' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Escanear un equipo' })).toBeNull()
   })
 
   it('la campana dice cuántos avisos faltan leer y los abre al lado', async () => {
@@ -116,7 +113,7 @@ describe('la barra', () => {
 
   it('la barra dice el puesto, y el menú el puesto y debajo el área y la sede', async () => {
     abrir([])
-    const boton = await screen.findByRole('button', { name: 'Tu perfil y opciones' })
+    const boton = await perfilDeArriba()
     expect(await within(boton).findByText('Analista de TI')).toBeInTheDocument()
     expect(within(boton).queryByText('TI')).toBeNull()
     fireEvent.keyDown(boton, { key: 'Enter' })
@@ -126,7 +123,7 @@ describe('la barra', () => {
 
   it('en Mi perfil se ve la ficha y se elige por dónde llegan los avisos', async () => {
     abrir([])
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'Tu perfil y opciones' }), {
+    fireEvent.keyDown(await perfilDeArriba(), {
       key: 'Enter',
     })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))

@@ -4,18 +4,12 @@ import {
   Bell,
   ChevronDown,
   ChevronRight,
-  FileSignature,
-  House,
-  Laptop,
   LogOut,
   Monitor,
   Moon,
-  QrCode,
-  ReceiptText,
   Search,
   Settings,
   Sun,
-  Ticket,
   type LucideIcon,
 } from 'lucide-react'
 import {
@@ -34,17 +28,24 @@ import { useSesion } from '@/nucleo/sesion'
 import { MenuDeAvisos } from '@/paginas/lo-que-paso'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
+import {
+  IconoControl,
+  IconoGestion,
+  IconoInicio,
+  IconoInventario,
+  IconoSoporte,
+} from './iconos-barra'
 import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
 export type HojaAbierta = 'todo' | 'perfil' | 'escaner' | null
 
-const ICONO_AREA: Record<string, LucideIcon> = {
-  Soporte: Ticket,
-  Inventario: Laptop,
-  Control: FileSignature,
-  Gestión: ReceiptText,
+const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactElement> = {
+  Soporte: IconoSoporte,
+  Inventario: IconoInventario,
+  Control: IconoControl,
+  Gestión: IconoGestion,
 }
 
 const TEMAS: { valor: Apariencia; titulo: string; icono: LucideIcon }[] = [
@@ -53,8 +54,9 @@ const TEMAS: { valor: Apariencia; titulo: string; icono: LucideIcon }[] = [
   { valor: 'system', titulo: 'Sistema', icono: Monitor },
 ]
 
-const FOCO = 'outline-none focus-visible:ring-2 focus-visible:ring-white'
-const BOTON = `grid size-10 shrink-0 place-items-center rounded-lg text-white transition-colors hover:bg-white/10 aria-expanded:bg-white/16 ${FOCO}`
+const FOCO =
+  'outline-none focus-visible:ring-2 max-md:focus-visible:ring-ring md:focus-visible:ring-white'
+const BOTON = `grid size-10 shrink-0 place-items-center rounded-lg text-white transition-colors max-md:size-11 max-md:text-foreground max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/10 md:aria-expanded:bg-white/16 ${FOCO}`
 const AREA = `inline-flex h-9.5 items-center gap-1 rounded-lg px-2 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
 const AREA_ACTIVA = 'bg-white/16 text-white hover:bg-white/16 aria-expanded:bg-white/16'
 
@@ -73,12 +75,18 @@ export function Barra({ activa, alAbrir }: Props) {
   const administracion = areas.find((g) => g.titulo === ADMINISTRACION)
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-white/14 bg-(--barra) px-3.5 backdrop-blur-lg backdrop-saturate-150 md:gap-3 md:px-6 lg:gap-4 print:hidden">
-      <Link to="/" className={cn('shrink-0 rounded-md', FOCO)}>
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-0.5 bg-background/94 px-1.5 backdrop-blur-lg backdrop-saturate-150 md:gap-3 md:border-b md:border-white/14 md:bg-(--barra) md:px-6 lg:gap-4 print:hidden">
+      <Link
+        to="/"
+        className={cn(
+          'shrink-0 rounded-md max-md:absolute max-md:left-1/2 max-md:-translate-x-1/2',
+          FOCO,
+        )}
+      >
         <img
           src="/images/marca/logo-horizontal.png"
           alt={nombreApp()}
-          className="h-7.5 w-auto brightness-0 invert"
+          className="h-7.5 w-auto md:brightness-0 md:invert dark:brightness-0 dark:invert"
         />
       </Link>
       <nav aria-label="Navegación principal" className="hidden gap-0.5 md:flex">
@@ -104,13 +112,13 @@ export function Barra({ activa, alAbrir }: Props) {
           </MenuDeArea>
         ))}
       </nav>
-      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 max-sm:gap-0">
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 max-md:gap-0">
         <button
           type="button"
           aria-label="Buscar en todo el sistema (Ctrl+K)"
           onClick={() => alAbrir('todo')}
           className={cn(
-            'grid size-10 place-items-center rounded-lg text-white hover:bg-white/15 lg:mr-2 lg:flex lg:h-9 lg:w-full lg:max-w-78 lg:min-w-0 lg:gap-2.5 lg:border lg:border-white/26 lg:bg-white/8 lg:px-2.5 lg:text-sm lg:text-[#c9d8f0]',
+            'grid size-10 shrink-0 place-items-center rounded-lg text-white max-md:size-11 max-md:text-foreground max-md:mr-auto max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/15 lg:mr-2 lg:flex lg:h-9 lg:w-full lg:max-w-78 lg:min-w-0 lg:gap-2.5 lg:border lg:border-white/26 lg:bg-white/8 lg:px-2.5 lg:text-sm lg:text-[#c9d8f0]',
             FOCO,
           )}
         >
@@ -122,22 +130,16 @@ export function Barra({ activa, alAbrir }: Props) {
             Ctrl K
           </kbd>
         </button>
-        {puede('inventario.equipos.ver') && puede('inventario.equipos.ver-detalle') && (
-          <button
-            type="button"
-            aria-label="Escanear un equipo"
-            onClick={() => alAbrir('escaner')}
-            className={cn(BOTON, 'md:hidden')}
-          >
-            <QrCode className="size-5" aria-hidden />
-          </button>
-        )}
         {administracion && (
           <MenuDeArea area={administracion} activa={activa}>
             <button
               type="button"
               aria-label={ADMINISTRACION}
-              className={cn(BOTON, 'md:hidden', contiene(administracion, activa) && 'bg-white/16')}
+              className={cn(
+                BOTON,
+                'md:hidden',
+                contiene(administracion, activa) && 'max-md:text-primary',
+              )}
             >
               <Settings className="size-5" aria-hidden />
             </button>
@@ -152,7 +154,7 @@ export function Barra({ activa, alAbrir }: Props) {
             >
               <Bell className="size-5" aria-hidden />
               {sinLeer > 0 && (
-                <span className="absolute top-0.5 right-0 min-w-4.5 rounded-full bg-[#c9302a] px-1 text-center text-[11px] leading-4.5 font-semibold text-white">
+                <span className="absolute rounded-full bg-[#e0322b] max-md:top-2 max-md:right-2 max-md:size-2.5 max-md:text-[0] max-md:ring-2 max-md:ring-background md:top-0.5 md:right-0 md:min-w-4.5 md:bg-[#c9302a] md:px-1 md:text-center md:text-[11px] md:leading-4.5 md:font-semibold md:text-white">
                   {sinLeer > 99 ? '99+' : sinLeer}
                 </span>
               )}
@@ -175,7 +177,14 @@ export function Barra({ activa, alAbrir }: Props) {
 }
 
 /** Quien ingresó: su ficha, el tema y salir */
-function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
+function MenuDePerfil({
+  movil = false,
+  alVerPerfil,
+}: {
+  /** En el celular es la foto al final de la barra de abajo */
+  movil?: boolean
+  alVerPerfil: () => void
+}) {
   const { usuario } = useSesion()
   const ficha = usePerfil().data?.ficha
   // Quien no tiene puesto ni en RR.HH. ni en Microsoft ve su área
@@ -190,13 +199,14 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
           type="button"
           aria-label="Tu perfil y opciones"
           className={cn(
-            'group flex shrink-0 items-center gap-2.5 rounded-lg p-1 text-left leading-tight whitespace-nowrap text-white hover:bg-white/10 xl:pr-2.5',
+            'group flex shrink-0 items-center gap-2.5 rounded-lg p-1 text-left leading-tight whitespace-nowrap md:text-white md:hover:bg-white/10 xl:pr-2.5',
+            movil ? 'flex-1 justify-center self-stretch' : 'max-md:hidden',
             FOCO,
           )}
         >
           <Cara
             usuario={usuario}
-            className="size-8.5 bg-[#6db1ff] text-[0.8rem] text-[#0a2550] transition-shadow group-aria-expanded:ring-2 group-aria-expanded:ring-white group-aria-expanded:ring-offset-2 group-aria-expanded:ring-offset-[#0d2c62]"
+            className="size-7.5 shrink-0 bg-[#6db1ff] text-[0.8rem] text-[#0a2550] transition-shadow group-aria-expanded:ring-2 group-aria-expanded:ring-primary md:size-8.5 md:group-aria-expanded:ring-white md:group-aria-expanded:ring-offset-2 md:group-aria-expanded:ring-offset-[#0d2c62]"
           />
           <span className="hidden text-sm xl:block">
             <span className="block max-w-44 truncate font-medium">{usuario.nombre}</span>
@@ -206,7 +216,13 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
           </span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={10} collisionPadding={10} className="w-73">
+      <DropdownMenuContent
+        side={movil ? 'top' : 'bottom'}
+        align="end"
+        sideOffset={10}
+        collisionPadding={10}
+        className="w-73"
+      >
         <DropdownMenuItem onSelect={alVerPerfil} className={cn(opcion, 'py-2.5')}>
           <Cara usuario={usuario} className="size-11" />
           <span className="min-w-0 flex-1">
@@ -256,32 +272,38 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
 }
 
 /** En el celular las áreas van abajo, al alcance del pulgar; Administración, que se usa poco, queda arriba */
-export function BarraMovil({ activa }: Pick<Props, 'activa'>) {
+export function BarraMovil({ activa, alAbrir }: Props) {
   const { puede } = useSesion()
   const [abierta, setAbierta] = useState<string | null>(null)
   const areas = menuVisible(puede).filter((g) => g.titulo && g.titulo !== ADMINISTRACION)
-  const boton = `flex h-13.5 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[0.875rem] text-xs font-medium text-[#c3d3ec] transition-colors aria-expanded:bg-white/12 aria-expanded:text-white ${FOCO}`
-  const elegido =
-    'bg-white text-[#0b3f94] shadow-md aria-expanded:bg-white aria-expanded:text-[#0b3f94]'
+  const { tareas } = usePendientes()
+  // Solo una encendida: el área que se está mirando o, si no hay menú abierto, donde se está
+  const boton = (encendido: boolean) =>
+    cn(
+      'relative grid h-12 min-w-0 flex-1 place-items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring active:opacity-60',
+      encendido && 'bg-accent text-primary',
+    )
   return (
     <nav
       aria-label="Navegación del celular"
       className={cn(
-        'fixed inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 flex gap-0.5 rounded-[1.25rem] border border-white/18 bg-linear-to-b from-[#163a74]/86 to-[#081e44]/90 p-1.5 shadow-[0_16px_34px_-10px_rgb(5_20_52/.55)] backdrop-blur-xl md:hidden print:hidden',
+        'fixed inset-x-4 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 flex rounded-full border bg-card p-1.5 shadow-[0_10px_30px_-8px_rgb(10_37_80/.35)] md:hidden print:hidden',
         // Con un área abierta el resto se atenúa, pero la barra se puede seguir usando
         abierta && 'z-60',
       )}
     >
       <Link
         to="/"
+        aria-label="Inicio"
         aria-current={activa === '/' ? 'page' : undefined}
-        className={cn(boton, activa === '/' && elegido)}
+        className={boton(activa === '/' && !abierta)}
       >
-        <House className="size-5.5" aria-hidden />
-        Inicio
+        <IconoInicio encendido={activa === '/' && !abierta} />
       </Link>
       {areas.map((area) => {
-        const Icono = ICONO_AREA[area.titulo!] ?? Settings
+        const Icono = ICONO_AREA[area.titulo!] ?? IconoGestion
+        const encendido = abierta ? abierta === area.titulo : contiene(area, activa)
+        const espera = tareas.some((t) => contiene(area, t.destino.to))
         return (
           <MenuDeArea
             key={area.titulo}
@@ -292,13 +314,23 @@ export function BarraMovil({ activa }: Pick<Props, 'activa'>) {
               setAbierta((previa) => (abre ? area.titulo! : previa === area.titulo ? null : previa))
             }
           >
-            <button type="button" className={cn(boton, contiene(area, activa) && elegido)}>
-              <Icono className="size-5.5" aria-hidden />
-              {area.titulo}
+            <button
+              type="button"
+              aria-label={espera ? `${area.titulo}, con pendientes` : area.titulo}
+              className={boton(encendido)}
+            >
+              <Icono encendido={encendido} />
+              {espera && (
+                <span
+                  className="absolute top-2 left-[calc(50%+0.5rem)] size-2.5 rounded-full bg-[#e0322b] ring-2 ring-card"
+                  aria-hidden
+                />
+              )}
             </button>
           </MenuDeArea>
         )
       })}
+      <MenuDePerfil movil alVerPerfil={() => alAbrir('perfil')} />
     </nav>
   )
 }

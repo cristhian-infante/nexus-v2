@@ -71,7 +71,7 @@ export function FichaEquipo() {
   if (detalle.isError) {
     const error = ErrorApi.desde(detalle.error)
     return (
-      <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
+      <div data-suelta-movil className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
         <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
         <div className="grid place-items-center gap-2 py-16 text-center" role="alert">
           <AlertCircle className="size-6 text-muted-foreground" aria-hidden />
@@ -91,7 +91,7 @@ export function FichaEquipo() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
+    <div data-suelta-movil className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
       <Volver respaldo="/inventario/equipos" tituloRespaldo="Equipos" />
 
       {!e ? (
@@ -144,9 +144,9 @@ function FichaCargada({
 
   return (
     <>
-      <div className="-mx-4 -mt-4 border-b md:-mx-5 md:-mt-5">
-        <div className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
-          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent">
+      <div className="flex flex-col gap-2.5 md:-mx-5 md:-mt-5 md:block md:border-b">
+        <div data-heroe className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent max-md:rounded-2xl max-md:bg-white">
             {e.imagen ? (
               <img
                 src={urlApi(e.imagen.url)}
@@ -154,7 +154,11 @@ function FichaCargada({
                 className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
               />
             ) : (
-              <IconoDeEquipo tipo={e.tipoActivo?.nombre} alAbrir className="size-12 text-primary" />
+              <IconoDeEquipo
+                tipo={e.tipoActivo?.nombre}
+                alAbrir
+                className="size-12 text-primary max-md:text-[#0b55c4]"
+              />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -179,7 +183,7 @@ function FichaCargada({
                   replace
                   resetScroll={false}
                   onClick={() => setVecesEnCurso((n) => n + 1)}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-500/25 max-md:bg-[#ffd98a] max-md:text-[#5e3b00] md:dark:text-amber-300"
                 >
                   <Ticket className="size-3.5" aria-hidden />
                   {abiertos.length === 1
@@ -263,7 +267,7 @@ function FichaCargada({
 function DatosClave({ e, ubicacion }: { e: DetalleEquipo; ubicacion: UbicacionDelEquipo | null }) {
   const movil = e.categoriaActivo === 'MOVIL'
   return (
-    <dl className="grid grid-cols-2 border-t bg-muted/30 text-sm md:grid-cols-4">
+    <dl className="grid grid-cols-2 text-sm max-md:rounded-[1.25rem] max-md:border max-md:bg-card md:grid-cols-4 md:border-t md:bg-muted/30">
       <Celda icono={Hash} titulo={movil ? (e.imei2 ? 'IMEI 1 / IMEI 2' : 'IMEI') : 'N° de serie'}>
         <dd className="mt-1 truncate font-mono font-medium">{e.numeroSerie ?? '—'}</dd>
         {e.imei2 && <dd className="truncate font-mono font-medium">{e.imei2}</dd>}

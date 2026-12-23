@@ -33,7 +33,7 @@ export function AvisoEnVivo() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-2.5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:inset-x-6 md:top-17 md:bottom-auto md:justify-end"
+      className="pointer-events-none fixed inset-x-2.5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:inset-x-6 md:top-17 md:bottom-auto md:justify-end"
     >
       {aviso && (
         <div

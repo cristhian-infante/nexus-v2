@@ -8,7 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
-  FileSpreadsheet,
+  Download,
   SearchX,
 } from 'lucide-react'
 import { CuadroDeEquipo } from '@/compartido/icono-equipo'
@@ -25,12 +25,15 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { FiltroMultiple, type OpcionFiltro } from '@/compartido/filtro-multiple'
+import { BotonDeFiltros, FiltrosPuestos, Pildora } from '@/compartido/filtros-movil'
 import { verEntidad } from '@/compartido/vista-rapida'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import type { Pagina } from '@/nucleo/pagina'
+import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
-import { Search } from 'lucide-react'
+import { QrCode, Search } from 'lucide-react'
+import { useAbrirEscaner } from '@/compartido/abrir-escaner'
 import { type BusquedaEquipos, type Filtro, elegidos, hayFiltros, parametrosApi } from './busqueda'
 import { fecha } from '@/nucleo/formato'
 import { AccionesDeFila } from './acciones-equipo'
@@ -139,6 +142,14 @@ export function ListaEquipos() {
     },
   ]
 
+  // En el celular el estado va a la vista y los demás, en un panel
+  const estados = elegidos(busqueda.estado)
+  const grupos = filtros
+    .filter(({ filtro }) => filtro !== 'estado')
+    .map(({ filtro, ...f }) => ({ clave: filtro, ...f, elegidos: elegidos(busqueda[filtro]) }))
+  const alFiltrar = (clave: string, valores: string[]) =>
+    cambiar({ [clave]: valores.join(',') || undefined }, true)
+
   // Los marcados para las acciones en lote; se mantienen al cambiar de página
   const [marcados, setMarcados] = useState<Map<string, FilaEquipo>>(new Map())
   const alternar = (filas: FilaEquipo[], marcar: boolean) =>
@@ -160,7 +171,7 @@ export function ListaEquipos() {
   const pagina = lista.data
 
   return (
-    <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
+    <div data-suelta-movil className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
       <Encabezado
         titulo="Equipos"
         detalle={
@@ -168,10 +179,10 @@ export function ListaEquipos() {
           `${pagina.total.toLocaleString('es-PE')}${hayFiltros(busqueda) || busqueda.q ? ' coinciden' : ''}`
         }
       >
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" data-solo-icono asChild>
           <a href={urlApi(`${API_EQUIPOS}/exportar${exportar ? `?${exportar}` : ''}`)} download>
-            <FileSpreadsheet aria-hidden />
-            Exportar a Excel
+            <Download aria-hidden />
+            <span className="max-md:sr-only">Exportar a Excel</span>
           </a>
         </Button>
       </Encabezado>
@@ -181,27 +192,70 @@ export function ListaEquipos() {
           valor={busqueda.q ?? ''}
           alCambiar={(q) => cambiar({ q: q || undefined }, true)}
         />
-        {filtros.map(({ filtro, titulo, opciones }) => (
-          <FiltroMultiple
-            key={filtro}
-            titulo={titulo}
-            opciones={opciones}
-            elegidos={elegidos(busqueda[filtro])}
-            alCambiar={(valores) => cambiar({ [filtro]: valores.join(',') || undefined })}
-          />
-        ))}
-        {hayFiltros(busqueda) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8"
-            onClick={() =>
-              cambiar(Object.fromEntries(filtros.map(({ filtro }) => [filtro, undefined])))
-            }
-          >
-            Quitar filtros
-          </Button>
-        )}
+        <BotonDeFiltros
+          grupos={grupos}
+          alCambiar={alFiltrar}
+          alLimpiar={() =>
+            cambiar(Object.fromEntries(grupos.map(({ clave }) => [clave, undefined])), true)
+          }
+          verResultados={
+            !pagina
+              ? 'Ver equipos'
+              : pagina.total === 0
+                ? 'Ningún equipo coincide'
+                : `Ver ${pagina.total.toLocaleString('es-PE')} ${pagina.total === 1 ? 'equipo' : 'equipos'}`
+          }
+        />
+        <div
+          data-filtros
+          role="group"
+          aria-label="Estado"
+          className="max-md:w-[calc(100%+1.5rem)] md:hidden"
+        >
+          <Pildora puesta={!estados.length} alPulsar={() => cambiar({ estado: undefined })}>
+            Todos
+          </Pildora>
+          {filtros
+            .find(({ filtro }) => filtro === 'estado')!
+            .opciones.filter((o) => o.cantidad !== 0 || estados.includes(o.valor))
+            .map((o) => (
+              <Pildora
+                key={o.valor}
+                puesta={estados.includes(o.valor)}
+                punto={ESTADOS[o.valor as EstadoEquipo].punto}
+                cantidad={o.cantidad}
+                alPulsar={() =>
+                  cambiar({ estado: estados.includes(o.valor) ? undefined : o.valor })
+                }
+              >
+                {o.etiqueta}
+              </Pildora>
+            ))}
+        </div>
+        <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />
+        <div className="hidden md:contents">
+          {filtros.map(({ filtro, titulo, opciones }) => (
+            <FiltroMultiple
+              key={filtro}
+              titulo={titulo}
+              opciones={opciones}
+              elegidos={elegidos(busqueda[filtro])}
+              alCambiar={(valores) => cambiar({ [filtro]: valores.join(',') || undefined })}
+            />
+          ))}
+          {hayFiltros(busqueda) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8"
+              onClick={() =>
+                cambiar(Object.fromEntries(filtros.map(({ filtro }) => [filtro, undefined])))
+              }
+            >
+              Quitar filtros
+            </Button>
+          )}
+        </div>
       </div>
 
       {lista.isError && !pagina ? (
@@ -245,6 +299,8 @@ export function ListaEquipos() {
 
 /** Escribe y la lista se actualiza sola (sin llenar el historial: cada tecla reemplaza la dirección) */
 function BuscadorDeLista({ valor, alCambiar }: { valor: string; alCambiar: (q: string) => void }) {
+  const { puede } = useSesion()
+  const abrirEscaner = useAbrirEscaner()
   const [texto, setTexto] = useState(valor)
   // Si la búsqueda cambia desde fuera (Volver, Quitar búsqueda), el cuadro la toma
   const [valorPrevio, setValorPrevio] = useState(valor)
@@ -261,17 +317,30 @@ function BuscadorDeLista({ valor, alCambiar }: { valor: string; alCambiar: (q: s
   }, [texto]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <InputGroup className="h-8 w-full sm:w-72">
+    <InputGroup className="h-8 max-md:w-auto max-md:min-w-0 max-md:flex-1 md:w-72">
       <InputGroupAddon>
         <Search aria-hidden />
       </InputGroupAddon>
       <InputGroupInput
         type="search"
+        className="text-ellipsis"
         aria-label="Buscar equipos"
         placeholder="Etiqueta, serie, persona o DNI"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
       />
+      {abrirEscaner && puede('inventario.equipos.ver-detalle') && (
+        <InputGroupAddon align="inline-end" className="md:hidden">
+          <button
+            type="button"
+            aria-label="Escanear un equipo"
+            onClick={abrirEscaner}
+            className="grid size-10 place-items-center rounded-full text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-accent"
+          >
+            <QrCode className="size-5.5" aria-hidden />
+          </button>
+        </InputGroupAddon>
+      )}
     </InputGroup>
   )
 }
@@ -513,13 +582,13 @@ function ListaMovil({
     return (
       <div className="flex flex-col gap-2 md:hidden">
         {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-20 rounded-lg" />
+          <Skeleton key={i} className="h-22 rounded-[1.125rem]" />
         ))}
       </div>
     )
   }
   return (
-    <ul className="flex flex-col gap-2 md:hidden">
+    <ul className="flex flex-col gap-2.5 md:hidden">
       {filas.map((e) => (
         <li key={e.id} className="relative">
           <Link
@@ -527,7 +596,7 @@ function ListaMovil({
             search={(previo) => ({ ...previo, ver: verEntidad('equipo', e.etiqueta) })}
             state={(previo) => ({ ...previo, vistaAbiertaAqui: true })}
             className={cn(
-              'flex items-center gap-3 rounded-lg border p-3 pr-12 active:bg-muted',
+              'flex items-center gap-3 rounded-[1.125rem] border bg-card p-3.5 pr-12 transition-transform active:scale-[0.985]',
               abierto === verEntidad('equipo', e.etiqueta) && 'bg-muted',
             )}
           >

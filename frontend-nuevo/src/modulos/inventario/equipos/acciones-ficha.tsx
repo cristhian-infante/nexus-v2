@@ -74,7 +74,7 @@ export function useAccionesDelEquipo({
   const barraMovil = (principal || grupos.length > 0) && (
     <>
       <div className="h-14 md:hidden" aria-hidden />
-      <div className="fixed inset-x-2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-3xl border bg-popover p-2 shadow-lg md:hidden">
+      <div className="fixed inset-x-2 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-3xl border bg-popover p-2 shadow-lg md:hidden">
         {secundarias.map((a) => boton(a, 'outline', 'flex-1'))}
         {principal && boton(principal, 'default', 'flex-1')}
         {grupos.length > 0 && (

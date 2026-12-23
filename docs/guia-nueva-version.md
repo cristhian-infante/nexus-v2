@@ -97,11 +97,16 @@ elimina.
 
 ## 5. Celular
 
-- Barra inferior flotante con Inicio y las áreas; cada una abre sus módulos en fichas hacia arriba. Las listas en tarjetas. Los paneles suben desde
-  abajo.
+- Fondo claro, sin la franja azul. Arriba, la lupa a la izquierda, el logo al centro y los avisos a la derecha, sin
+  cajas alrededor. Abajo, una píldora flotante con Inicio, las áreas y la foto de quien ingresó: donde se está, el
+  ícono va relleno sobre un óvalo (`src/diseno/iconos-barra.tsx`) y un punto rojo marca las áreas con pendientes.
+- Cada área abre sus módulos en fichas hacia arriba. Las listas van en tarjetas sueltas; los paneles suben desde abajo.
+- Vistas en píldoras (la elegida, en azul con un halo) y filtros en una sola fila que se desliza (`data-filtros`). Si son muchos (Equipos), el
+  principal a la vista con sus cantidades y los demás en un panel (`src/compartido/filtros-movil.tsx`).
+- Nada se sale del ancho a 375 px: al agregar una pantalla, comprobarlo.
 - Objetivos táctiles de 44 px como mínimo; texto de campos en 16 px (si no, iOS hace zoom).
 - Acciones principales al alcance del pulgar (barra fija abajo en formularios).
-- Escanear (el QR de la barra, solo en el celular): lee la etiqueta, la serie o el IMEI y abre el equipo en su vista
+- Escanear (el QR del buscador de Equipos, solo en el celular): lee la etiqueta, la serie o el IMEI y abre el equipo en su vista
   rápida, con "Escanear otro". Usa el lector del navegador y, en iPhone, zxing (`src/compartido/camara.ts`). Pide https.
 
 ## 6. Diseño visual

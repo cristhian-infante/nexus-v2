@@ -1,12 +1,24 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
+  AlarmClock,
+  CalendarDays,
+  CalendarX2,
   CircleCheck,
+  ClipboardCheck,
   Clock,
+  FileSearch,
   FileSignature,
+  FileX2,
+  Inbox,
   Laptop,
+  MessageCircleReply,
+  ThumbsUp,
   Ticket,
   UserRound,
+  UserRoundCheck,
+  UserRoundPlus,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -44,6 +56,23 @@ const VERBOS: Record<string, string> = {
   confirmar: 'Confirmar',
 }
 
+/** Un ícono por pendiente: se reconoce sin leer */
+const ICONO_TAREA: Record<string, LucideIcon> = {
+  vencidos: AlarmClock,
+  sinAsignar: UserRoundPlus,
+  misAsignados: UserRoundCheck,
+  porAprobar: ClipboardCheck,
+  porAtender: Inbox,
+  actas: FileSignature,
+  mantenimientosPorFirmar: Wrench,
+  bajasPorFirmar: FileX2,
+  mantenimientosAtrasados: CalendarX2,
+  mantenimientosSemana: CalendarDays,
+  papel: FileSearch,
+  esperando: MessageCircleReply,
+  confirmar: ThumbsUp,
+}
+
 const TONO: Record<Tarea['tono'], string> = {
   urgente: 'bg-destructive/10 text-destructive',
   atencion: 'bg-chart-4/12 text-chart-4',
@@ -58,7 +87,7 @@ const EQUIPOS_A_LA_VISTA = 5
  */
 export function Inicio() {
   useTituloDePantalla('Inicio')
-  const { puede } = useSesion()
+  const { puede, usuario } = useSesion()
   const navigate = useNavigate()
   const [nuevoTicket, setNuevoTicket] = useState(false)
   const [nuevaSolicitud, setNuevaSolicitud] = useState(false)
@@ -74,7 +103,12 @@ export function Inicio() {
   return (
     <>
       <Encabezado
-        titulo="Inicio"
+        titulo={
+          <>
+            <span className="max-md:hidden">Inicio</span>
+            <span className="md:hidden">Hola, {usuario.nombre.split(' ')[0]}</span>
+          </>
+        }
         detalle={hoy[0].toUpperCase() + hoy.slice(1)}
         debajo={r && <Cifras r={r} veEquipos={puede('inventario.equipos.ver')} />}
       >
@@ -149,7 +183,7 @@ export function Contenido({
           {enMarcha && (
             <EnMarcha
               pestanas={pestanas}
-              className={pendientes ? 'lg:col-span-8' : 'lg:col-span-12'}
+              className={cn('max-md:order-1', pendientes ? 'lg:col-span-8' : 'lg:col-span-12')}
             />
           )}
           {pendientes && (
@@ -241,22 +275,33 @@ function Cifras({ r, veEquipos }: { r: ResumenInicio; veEquipos: boolean }) {
   ]
   if (cifras.length < 2) return null
   return (
-    <ul className="mt-4 mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/20 bg-white/15 sm:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
-      {cifras.map(({ titulo, valor, nota, icono: Icono, urgente, to, search }) => (
-        <li key={titulo} className="bg-[#1a3c78] dark:bg-[#1b3259]">
+    <ul
+      data-heroe
+      className="mt-4 mb-2 flex flex-wrap gap-px overflow-hidden rounded-xl border border-white/20 p-1.5 md:grid md:grid-cols-3 md:bg-white/15 md:p-0 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none"
+    >
+      {cifras.map(({ titulo, valor, nota, icono: Icono, urgente, to, search }, i) => (
+        <li
+          key={titulo}
+          className={cn(
+            'md:bg-[#1a3c78] md:dark:bg-[#1b3259]',
+            // En el celular la primera manda, con su avance; las demás van debajo
+            i === 0 ? 'basis-full' : 'grow basis-[30%]',
+          )}
+        >
           <Link
             to={to}
             search={search as never}
-            className="block h-full px-4 py-3 transition-colors outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
+            className="block h-full rounded-2xl px-2.5 py-2.5 transition-colors md:rounded-none md:px-4 md:py-3 outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
           >
             <span className="flex items-center gap-1.5 text-sm text-[#c9d8f0]">
-              <Icono className="size-4 shrink-0" aria-hidden />
-              <span className="truncate">{titulo}</span>
+              <Icono className={cn('size-4 shrink-0', i > 0 && 'max-md:hidden')} aria-hidden />
+              <span className={cn('truncate', i > 0 && 'max-md:text-xs')}>{titulo}</span>
             </span>
             <span className="mt-0.5 flex items-baseline gap-2">
               <b
                 className={cn(
-                  'text-2xl leading-tight font-semibold tabular-nums',
+                  'leading-tight font-semibold tabular-nums md:text-2xl',
+                  i === 0 ? 'text-[2.5rem]' : 'text-xl',
                   urgente && 'text-[#ffb4ad]',
                 )}
               >
@@ -264,6 +309,17 @@ function Cifras({ r, veEquipos }: { r: ResumenInicio; veEquipos: boolean }) {
               </b>
               {nota && <span className="truncate text-xs text-[#c9d8f0]">{nota}</span>}
             </span>
+            {i === 0 && soporte && soporte.abiertos > 0 && (
+              <span className="mt-2.5 mb-1 flex h-2.5 gap-1 md:hidden" aria-hidden>
+                {soporte.vencidos > 0 && (
+                  <span
+                    className="min-w-2 rounded-full bg-[#ffa199]"
+                    style={{ width: `${(soporte.vencidos / soporte.abiertos) * 100}%` }}
+                  />
+                )}
+                <span className="flex-1 rounded-full bg-[#8fd9b6]" />
+              </span>
+            )}
           </Link>
         </li>
       ))}
@@ -391,11 +447,14 @@ function Pendientes({ tareas, className }: { tareas: Tarea[]; className?: string
     <Tarjeta titulo="Pendientes" className={className}>
       <ul className="divide-y px-4">
         {tareas.map((t) => (
-          <li key={t.clave} className="flex min-h-14 items-center gap-3">
+          <li key={t.clave} className="flex min-h-14 items-center gap-3 max-md:min-h-16">
             <span
-              className={cn('grid size-8 shrink-0 place-items-center rounded-lg', TONO[t.tono])}
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-lg max-md:size-10.5 max-md:rounded-xl',
+                TONO[t.tono],
+              )}
             >
-              <IconoDeTarea ruta={t.destino.to} />
+              <IconoDeTarea tarea={t} />
             </span>
             <span className="min-w-0 flex-1 text-sm leading-snug text-pretty">{t.titulo}</span>
             <b className="font-semibold tabular-nums">{t.cantidad}</b>
@@ -415,10 +474,9 @@ function Pendientes({ tareas, className }: { tareas: Tarea[]; className?: string
   )
 }
 
-/** El mismo ícono de su módulo en la barra */
-function IconoDeTarea({ ruta }: { ruta: string }) {
-  const Icono = pantallaDe(ruta)?.icono ?? CircleCheck
-  return <Icono className="size-4.5" aria-hidden />
+function IconoDeTarea({ tarea }: { tarea: Tarea }) {
+  const Icono = ICONO_TAREA[tarea.clave] ?? pantallaDe(tarea.destino.to)?.icono ?? CircleCheck
+  return <Icono className="size-4.5 max-md:size-5.5" aria-hidden />
 }
 
 function PorAprobar({ solicitudes }: { solicitudes: ResumenInicio['mios']['porAprobar'] }) {
@@ -596,7 +654,6 @@ function Inventario({
   return (
     <Tarjeta
       titulo="Equipos por estado"
-      className="lg:col-span-6"
       extra={
         <span className="text-sm text-muted-foreground tabular-nums">
           {estadisticas.total} en total

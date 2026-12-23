@@ -189,7 +189,7 @@ export function BandejaLineas() {
                 </button>
               ))}
             </nav>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <div data-filtros className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               <Seleccion
                 aria-label="Operador"
                 tamano="sm"

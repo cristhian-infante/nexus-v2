@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import {
   AlarmClock,
   Archive,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -23,13 +22,6 @@ import {
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Atajo, Buscador } from '@/compartido/bandeja'
 import { hace, usePantallaAncha } from '@/compartido/pantalla'
@@ -48,6 +40,8 @@ import {
   VISTAS,
   grupoDeUrgencia,
   parametrosBandeja,
+  plazoDelTicket,
+  plazoUsado,
   type Bandeja,
   type BusquedaTickets,
   type GrupoUrgencia,
@@ -262,36 +256,6 @@ export function BandejaTickets() {
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            {esTi && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="-ml-2 h-8 px-2 text-lg font-semibold lg:hidden"
-                  >
-                    {titulo}
-                    <ChevronDown className="text-muted-foreground" aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
-                  <DropdownMenuRadioGroup
-                    value={vista}
-                    onValueChange={(v) =>
-                      cambiar({
-                        vista: v === 'mios' ? undefined : (v as VistaBandeja),
-                        t: undefined,
-                      })
-                    }
-                  >
-                    {VISTAS.map((v) => (
-                      <DropdownMenuRadioItem key={v.id} value={v.id}>
-                        {v.titulo}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
             <Buscador
               key={limpiezas}
               etiqueta="Buscar tickets"
@@ -301,6 +265,35 @@ export function BandejaTickets() {
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
             />
           </div>
+          {esTi && !ancha && (
+            <nav
+              aria-label="Vistas"
+              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+            >
+              {VISTAS.map((v) => {
+                const cuenta = b && cuentasDe(b)[v.id]
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-current={vista === v.id ? 'page' : undefined}
+                    onClick={() =>
+                      cambiar({ vista: v.id === 'mios' ? undefined : v.id, t: undefined })
+                    }
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                      vista === v.id
+                        ? 'bg-accent font-medium text-accent-foreground'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {v.titulo}
+                    {!!cuenta && <span className="text-xs tabular-nums opacity-80">{cuenta}</span>}
+                  </button>
+                )
+              })}
+            </nav>
+          )}
           {enLote.length > 0 && b ? (
             <BarraDeLote
               elegidos={enLote}
@@ -314,7 +307,7 @@ export function BandejaTickets() {
               }
             />
           ) : esTi ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div data-filtros className="flex flex-wrap items-center gap-1.5">
               <FiltroMultiple
                 titulo="Prioridad"
                 opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
@@ -505,6 +498,13 @@ export function BandejaTickets() {
   )
 }
 
+const cuentasDe = ({ resumen: r }: Bandeja): Partial<Record<VistaBandeja, number | null>> => ({
+  mios: r.asignados,
+  sin_asignar: r.sinAsignar,
+  vencidos: r.vencidos,
+  activos: r.activos,
+})
+
 /** Las vistas de trabajo, la carga del equipo y cómo va el día */
 function Vistas({
   bandeja: b,
@@ -518,12 +518,7 @@ function Vistas({
   alFiltrarResponsable: (id: number) => void
 }) {
   const r = b.resumen
-  const cuenta: Partial<Record<VistaBandeja, number | null>> = {
-    mios: r.asignados,
-    sin_asignar: r.sinAsignar,
-    vencidos: r.vencidos,
-    activos: r.activos,
-  }
+  const cuenta = cuentasDe(b)
   const maximo = Math.max(1, ...b.tecnicos.map((t) => t.activos))
   const aTiempo =
     r.resueltosHoy && r.resueltosHoyATiempo !== null
@@ -708,6 +703,8 @@ function Lista({
   )
 }
 
+const COLOR_PLAZO = { vencido: 'bg-destructive', alerta: 'bg-chart-4', normal: 'bg-primary' }
+
 function Fila({
   t,
   esTi,
@@ -727,6 +724,8 @@ function Fila({
   alMarcar?: () => void
 }) {
   const activo = ['nuevo', 'en_progreso', 'esperando_usuario'].includes(t.estado)
+  const plazo = esTi && activo ? plazoDelTicket(t.sla) : null
+  const usado = plazoUsado(t.creadoEn, t.sla)
   return (
     <li
       id={`ticket-${t.id}`}
@@ -792,6 +791,18 @@ function Fila({
           )}
           {esTi && <Avatar nombre={t.asignado} id={t.asignadoId} />}
         </span>
+        {/* En el celular, cuánto del plazo ya pasó */}
+        {plazo && usado !== null && (
+          <span
+            className="col-start-2 h-1.5 overflow-hidden rounded-full bg-muted md:hidden"
+            aria-hidden
+          >
+            <span
+              className={cn('block h-full rounded-full', COLOR_PLAZO[plazo.tono])}
+              style={{ width: `${Math.max(usado, 4)}%` }}
+            />
+          </span>
+        )}
       </button>
     </li>
   )

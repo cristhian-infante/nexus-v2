@@ -14,6 +14,7 @@ import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import { Avance } from './avance'
+import { cubreElDia, Dias } from './dias'
 import { DetalleDeProgramacion } from './detalle'
 import { InformeMantenimiento } from './informe'
 import {
@@ -48,6 +49,7 @@ export function BandejaMantenimientos() {
   const ve = puede('inventario.mantenimientos.ver')
   const programa = puede('inventario.mantenimientos.programar')
   const [programando, setProgramando] = useState(false)
+  const [dia, setDia] = useState<string | null>(null)
 
   const mios = useQuery({
     queryKey: ['mantenimientos', 'mios'],
@@ -112,6 +114,9 @@ export function BandejaMantenimientos() {
   ) : null
 
   const b = lista.data
+  // Solo si caben todas en una página: con más, un día podría parecer libre sin estarlo
+  const conDias = !ancha && vista === 'ACTIVAS' && !busqueda.q && !!b?.total && b.ultimaPagina <= 1
+  const filas = conDias && dia ? b.datos.filter((f) => cubreElDia(f, dia)) : (b?.datos ?? [])
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34rem)]">
       <Encabezado titulo={ve ? 'Mantenimientos' : 'Mis mantenimientos'}>
@@ -172,6 +177,11 @@ export function BandejaMantenimientos() {
               ))}
             </nav>
           )}
+          {conDias && (
+            <div className="md:hidden">
+              <Dias filas={b.datos} elegido={dia} alElegir={setDia} />
+            </div>
+          )}
           {enMios && porFirmar > 0 && (
             <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
               <Wrench className="size-4 shrink-0" aria-hidden />
@@ -211,9 +221,13 @@ export function BandejaMantenimientos() {
             <Cargando />
           ) : b.datos.length === 0 ? (
             <Vacio buscando={!!busqueda.q} vista={vista} />
+          ) : filas.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              No hay mantenimientos ese día.
+            </p>
           ) : (
             <ul className={cn('transition-opacity', lista.isPlaceholderData && 'opacity-60')}>
-              {b.datos.map((f) => (
+              {filas.map((f) => (
                 <FilaProgramacionEnLista
                   key={f.id}
                   f={f}
