@@ -41,6 +41,23 @@ public final class ChecklistEntrega {
     private ChecklistEntrega() {
     }
 
+    /** El ítem de la hoja oficial que dice esto, o null: es un punto que agregó TI al formato */
+    public static Item deTexto(String texto) {
+        return ITEMS.stream().filter(item -> item.texto().equals(texto)).findFirst().orElse(null);
+    }
+
+    /** Lo que dice un punto guardado, sea de la hoja oficial o agregado por TI */
+    public static String textoDe(String clave) {
+        return ITEMS.stream().filter(item -> item.clave().equals(clave)).findFirst().map(Item::texto).orElse(clave);
+    }
+
+    /** Con qué clave se guarda un punto del check list: la suya de siempre o, si lo agregó TI, su propio texto */
+    public static String claveDe(String texto) {
+        Item item = deTexto(texto);
+
+        return item == null ? texto : item.clave();
+    }
+
     /** Los ítems que admite un equipo de la categoría (COMPUTO, MOVIL...), todos sin marcar; sin categoría, los de cómputo */
     public static Map<String, Boolean> sinMarcar(String categoria) {
         String deEquipo = categoria == null ? "COMPUTO" : categoria;
@@ -60,11 +77,13 @@ public final class ChecklistEntrega {
         return checklist;
     }
 
+    private static final java.util.Set<String> DE_LAS_ANTIGUAS = java.util.Set.of("usuario_admin", "vpn", "office", "siga", "antivirus");
+
     /**
      * Acta anterior a este checklist: guardaba 5 claves (usuario_admin, vpn, office, siga, antivirus) y
      * el PDF marcaba fijas las otras 12. Así se firmó y así se sigue mostrando.
      */
     public static boolean esAntiguo(Map<String, ?> checklist) {
-        return checklist != null && checklist.containsKey("usuario_admin") && !checklist.containsKey("usuario_estandar");
+        return checklist != null && checklist.containsKey("usuario_admin") && DE_LAS_ANTIGUAS.containsAll(checklist.keySet());
     }
 }

@@ -478,7 +478,8 @@ public class Mantenimientos {
     private Map<String, Object> snapshot(long equipoId, Long personaId) {
         var datos = new LinkedHashMap<String, Object>();
         datos.put("equipo", bd.queryForMap("""
-                SELECT e.etiqueta, e.numero_serie, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, m.cpu, m.ram_gb, m.tipo_disco_duro,
+                SELECT e.etiqueta, e.numero_serie, COALESCE(t.categoria, 'COMPUTO') AS categoria, t.nombre AS tipo, f.nombre AS fabricante,
+                       m.nombre AS modelo, m.cpu, m.ram_gb, m.tipo_disco_duro,
                        m.disco_duro_gb, m.ssd_gb, e.nombre_pc, em.razon_social AS empresa, s.nombre AS sede,
                        (SELECT COALESCE(NULLIF(TRIM(so.nombre_mostrar), ''), TRIM(CONCAT(so.nombre, ' ', so.version)))
                           FROM equipo_software es JOIN software so ON so.id = es.software_id

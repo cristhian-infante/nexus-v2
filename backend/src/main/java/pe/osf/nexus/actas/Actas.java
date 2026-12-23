@@ -67,6 +67,7 @@ public class Actas {
     private final CierreDeVenta ventas;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
+    private final ListaDeEntrega listaDeEntrega;
 
     @Value("${nexus.frontend-url}")
     private String frontendUrl;
@@ -91,7 +92,7 @@ public class Actas {
     @Transactional
     public long crearEntrega(long asignacionId, Map<String, Boolean> checklist, String observacionesAdmin, boolean avisar) {
         sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
-        var checklistFinal = ChecklistEntrega.deCategoria(categoriaDelEquipo(asignacionId), checklist);
+        var checklistFinal = listaDeEntrega.deCategoria(categoriaDelEquipo(asignacionId), checklist);
 
         return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(checklistFinal)), observacionesAdmin, Map.of(),
                 avisar);
@@ -130,7 +131,7 @@ public class Actas {
     public long crearEntregaSinAviso(long asignacionId, String observacionesAdmin) {
         sinOtraActiva(asignacionId, ENTREGA, "Ya existe un acta de entrega activa para esta asignación.");
 
-        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(ChecklistEntrega.sinMarcar(categoriaDelEquipo(asignacionId)))),
+        return insertar(asignacionId, ENTREGA, Map.of("checklist_configuracion", json.writeValueAsString(listaDeEntrega.sinMarcar(categoriaDelEquipo(asignacionId)))),
                 observacionesAdmin, Map.of(), false);
     }
 
@@ -744,7 +745,8 @@ public class Actas {
             corregirEntrega(acta.asignacionId(), cambios, usuario);
         }
         if (ENTREGA.equals(acta.tipo()) && cambios.checklist() != null) {
-            var checklist = ChecklistEntrega.deCategoria(categoriaDelEquipo(acta.asignacionId()), cambios.checklist());
+            var checklist = listaDeEntrega.deCategoria(categoriaDelEquipo(acta.asignacionId()), cambios.checklist(),
+                    bd.queryForObject("SELECT created_at FROM actas WHERE id = ?", java.time.LocalDateTime.class, actaId));
             bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", json.writeValueAsString(checklist), actaId);
         }
         if (DEVOLUCION.equals(acta.tipo())) {
@@ -777,7 +779,7 @@ public class Actas {
 
     /** Los ítems del checklist que admite el equipo de la asignación, sin marcar (para el acta que se va a generar) */
     public Map<String, Boolean> checklistDeLaAsignacion(long asignacionId) {
-        return ChecklistEntrega.sinMarcar(categoriaDelEquipo(asignacionId));
+        return listaDeEntrega.sinMarcar(categoriaDelEquipo(asignacionId));
     }
 
     /**

@@ -1,17 +1,16 @@
 package pe.osf.nexus.inventario.asignaciones;
 
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Time;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,8 +18,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.DatosDeHoja;
+import pe.osf.nexus.formatos.DatosDeHoja.Firmante;
+import pe.osf.nexus.formatos.DatosDeHoja.Foto;
 import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.FotosDeHoja;
+import pe.osf.nexus.formatos.HojaDeBloques;
+import pe.osf.nexus.formatos.HojaPdf;
 import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.Procesos;
 import pe.osf.nexus.formatos.VersionFormato;
 
 /**
@@ -69,11 +75,13 @@ public class InformeTecnicoPdf implements MuestraDeFormato {
     private final InformesTecnicos informes;
     private final Archivos archivos;
     private final Formatos formatos;
+    private final FotosDeHoja fotos;
 
-    public InformeTecnicoPdf(InformesTecnicos informes, Archivos archivos, Formatos formatos) {
+    public InformeTecnicoPdf(InformesTecnicos informes, Archivos archivos, Formatos formatos, FotosDeHoja fotos) {
         this.informes = informes;
         this.archivos = archivos;
         this.formatos = formatos;
+        this.fotos = fotos;
     }
 
     /** El PDF del informe de la asignación: el subido tal cual o el redactado armado con el formato */
@@ -84,28 +92,26 @@ public class InformeTecnicoPdf implements MuestraDeFormato {
 
     public byte[] generar(long asignacionId) {
         Map<String, Object> i = informes.crudo(asignacionId);
-        String html = html(i, informes.firmaDelUsuario(asignacionId), formatos.vigente(CatalogoFormatos.TECNICO, i.get("created_at")));
+        VersionFormato formato = formatos.vigente(CatalogoFormatos.TECNICO, i.get("categoria"), i.get("created_at"));
+        String firmaDelUsuario = informes.firmaDelUsuario(asignacionId);
 
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el informe técnico de la asignación " + asignacionId, ex);
-        }
+        return HojaPdf.de(formato.porBloques() ? HojaDeBloques.html(formato, datosDeHoja(i, imagen((String) i.get("encargado_firma_ruta")),
+                imagen(firmaDelUsuario), fotos.deLaAsignacion(asignacionId, "DEVOLUCION",
+                        i.get("validado_en") instanceof Timestamp t ? t.toLocalDateTime() : null))) : html(i, firmaDelUsuario, formato));
     }
 
     @Override
-    public boolean arma(String clave) {
-        return CatalogoFormatos.TECNICO.equals(clave);
+    public boolean arma(String proceso) {
+        return CatalogoFormatos.TECNICO.equals(proceso);
     }
 
     @Override
-    public String muestra(VersionFormato version) {
+    public String muestra(VersionFormato version, boolean celular) {
         var i = new HashMap<String, Object>(Map.of("fecha", Date.valueOf(LocalDate.now()), "usuario_nombre", "Rosa Vega Quispe", "usuario_documento",
                 "45678912", "marca", "HP", "modelo", "ENVY x360", "serie", "5CD1234ABC", "caracteristicas", "Intel Core i5 / 16 GB RAM / Windows 11 Pro"));
+        if (celular) {
+            i.putAll(Map.of("marca", "Samsung", "modelo", "Galaxy A55", "serie", "R5CX10ABCDE", "caracteristicas", "8 GB RAM / Android 15"));
+        }
         i.put("resumen", "El equipo dejó de encender durante la jornada.");
         i.put("descripcion", "La batería no carga y el cargador no da voltaje.");
         i.put("actividades", "TRABAJO");
@@ -115,7 +121,43 @@ public class InformeTecnicoPdf implements MuestraDeFormato {
         i.put("ultimo_uso_hora", Time.valueOf("09:30:00"));
         i.put("encargado_nombre", "Luis Soto");
 
-        return MuestraDeFormato.conEstilos(html(i, null, version));
+        return MuestraDeFormato.conEstilos(version.porBloques() ? HojaDeBloques.html(version, datosDeHoja(i, DatosDeHoja.FIRMA_DE_MUESTRA,
+                DatosDeHoja.FIRMA_DE_MUESTRA, FotosDeHoja.DE_MUESTRA)) : html(i, null, version));
+    }
+
+    private static DatosDeHoja datosDeHoja(Map<String, Object> i, String firmaTi, String firmaUsuario, List<Foto> fotos) {
+        var datos = new LinkedHashMap<String, String>();
+        datos.put("nombre", texto(i.get("usuario_nombre")));
+        datos.put("dni", texto(i.get("usuario_documento")));
+        for (String clave : List.of("marca", "modelo", "serie", "caracteristicas", "resumen", "descripcion")) {
+            datos.put(clave, texto(i.get(clave)));
+        }
+        datos.put("fecha", i.get("fecha") instanceof Date d ? d.toLocalDate().format(DIA) : "");
+        datos.put("ti", texto(mayusculas(i.get("encargado_nombre"))));
+        datos.put("software", texto(i.get("software_reciente")));
+        datos.put("ultimo_dia", i.get("ultimo_uso_fecha") instanceof Date d ? d.toLocalDate().format(DIA_LARGO) : "");
+        datos.put("ultima_hora", i.get("ultimo_uso_hora") instanceof Time t ? t.toLocalTime().format(HORA) : "");
+
+        var sistema = new LinkedHashMap<String, String>();
+        sistema.put(Procesos.ACTIVIDADES, HojaDeBloques.tabla(opciones(InformesTecnicos.ACTIVIDADES, i.get("actividades"), i.get("actividades_otro"))));
+        sistema.put(Procesos.PROGRAMAS, HojaDeBloques.tabla(opciones(InformesTecnicos.PROGRAMAS, i.get("programas"), i.get("programas_otro"))));
+
+        return new DatosDeHoja(datos, Map.of(Procesos.TI, new Firmante(datos.get("ti"), firmaTi, null),
+                Procesos.PERSONA, new Firmante(texto(mayusculas(i.get("usuario_nombre"))), firmaUsuario, null)), sistema, Map.of(), fotos, null);
+    }
+
+    /** Cada opción con su X y, si lo hubo, lo que se especificó en "Otro" */
+    private static String opciones(Map<String, String> opciones, Object elegidas, Object otro) {
+        List<String> marcadas = InformesTecnicos.lista((String) elegidas);
+        var filas = new StringBuilder("<tr>");
+        opciones.forEach((codigo, texto) -> filas.append("<td>").append(e(texto)).append("</td><td class=\"x\">").append(marcadas.contains(codigo) ? "X" : "")
+                .append("</td>"));
+
+        return filas.append("</tr><tr><td colspan=\"").append(opciones.size() * 2).append("\">Otro: ").append(e(otro)).append("</td></tr>").toString();
+    }
+
+    private static String texto(Object valor) {
+        return valor == null ? "" : valor.toString();
     }
 
     private String html(Map<String, Object> i, String firmaDelUsuario, VersionFormato f) {
@@ -137,35 +179,35 @@ public class InformeTecnicoPdf implements MuestraDeFormato {
                 .append(e(i.get("serie"))).append("</td></tr></table>");
         html.append("<table class=\"datos\"><tr><td><b>Características:</b> ").append(e(i.get("caracteristicas"))).append("</td></tr></table>");
 
-        html.append("<h2").append(f.marca("titulo-resumen")).append(">").append(f.html("titulo-resumen")).append("</h2><div class=\"sangria\">").append(e(i.get("resumen"))).append("</div>");
+        html.append("<h2>").append(f.html("titulo-resumen")).append("</h2><div class=\"sangria\">").append(e(i.get("resumen"))).append("</div>");
 
-        html.append("<h2").append(f.marca("titulo-problema")).append(">").append(f.html("titulo-problema")).append("</h2>")
-                .append("<div").append(f.marca("problema")).append(">").append(f.html("problema")).append("</div>")
-                .append("<div").append(f.marca("diagnostico")).append(">").append(f.html("diagnostico")).append("</div>")
+        html.append("<h2>").append(f.html("titulo-problema")).append("</h2>")
+                .append("<div>").append(f.html("problema")).append("</div>")
+                .append("<div>").append(f.html("diagnostico")).append("</div>")
                 .append("<div class=\"caja\">").append(e(i.get("descripcion"))).append("</div>");
 
-        html.append("<h2").append(f.marca("titulo-uso")).append(">").append(f.html("titulo-uso")).append("</h2><div").append(f.marca("uso")).append(">").append(f.html("uso")).append("</div>")
-                .append("<div").append(f.marca("actividades")).append(">").append(f.html("actividades")).append("</div>");
+        html.append("<h2>").append(f.html("titulo-uso")).append("</h2><div>").append(f.html("uso")).append("</div>")
+                .append("<div>").append(f.html("actividades")).append("</div>");
         marcas(html, InformesTecnicos.ACTIVIDADES, InformesTecnicos.lista((String) i.get("actividades")), i.get("actividades_otro"));
 
-        html.append("<div style=\"margin-top:14px\"").append(f.marca("programas")).append(">").append(f.html("programas")).append("</div>");
+        html.append("<div style=\"margin-top:14px\">").append(f.html("programas")).append("</div>");
         marcas(html, InformesTecnicos.PROGRAMAS, InformesTecnicos.lista((String) i.get("programas")), i.get("programas_otro"));
 
-        html.append("<div style=\"margin-top:14px\"").append(f.marca("software")).append(">").append(f.html("software")).append("</div><div").append(f.marca("ultimo-dia")).append(">").append(f.html("ultimo-dia")).append("</div>")
+        html.append("<div style=\"margin-top:14px\">").append(f.html("software")).append("</div><div>").append(f.html("ultimo-dia")).append("</div>")
                 .append("<div class=\"caja\" style=\"min-height:40mm\">").append(e(i.get("software_reciente"))).append("</div>");
 
-        html.append("<div style=\"margin-top:12px\"").append(f.marca("ultimo-uso")).append(">").append(f.html("ultimo-uso")).append("</div>")
+        html.append("<div style=\"margin-top:12px\">").append(f.html("ultimo-uso")).append("</div>")
                 .append("<div>Fecha: <u>&#160;").append(i.get("ultimo_uso_fecha") instanceof Date d ? e(d.toLocalDate().format(DIA_LARGO)) : "&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;")
                 .append("&#160;</u>&#160;&#160;&#160;&#160; Hora: <u>&#160;")
                 .append(i.get("ultimo_uso_hora") instanceof Time t ? t.toLocalTime().format(HORA) : "&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;")
                 .append("&#160;</u></div>");
 
         html.append("<table class=\"firmas\"><tr><td><div class=\"imagen\">");
-        imagen(html, (String) i.get("encargado_firma_ruta"));
-        html.append("</div><div class=\"linea\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div><div class=\"nombre\"><b>").append(e(mayusculas(i.get("encargado_nombre"))))
+        ponerImagen(html, (String) i.get("encargado_firma_ruta"));
+        html.append("</div><div class=\"linea\">").append(f.html("firma-ti")).append("</div><div class=\"nombre\"><b>").append(e(mayusculas(i.get("encargado_nombre"))))
                 .append("</b></div></td><td><div class=\"imagen\">");
-        imagen(html, firmaDelUsuario);
-        html.append("</div><div class=\"linea\"").append(f.marca("firma-usuario")).append(">").append(f.html("firma-usuario")).append("</div><div class=\"nombre\">").append(e(mayusculas(i.get("usuario_nombre"))))
+        ponerImagen(html, firmaDelUsuario);
+        html.append("</div><div class=\"linea\">").append(f.html("firma-usuario")).append("</div><div class=\"nombre\">").append(e(mayusculas(i.get("usuario_nombre"))))
                 .append("</div></td></tr></table>");
 
         return html.append("</body></html>").toString();
@@ -181,17 +223,25 @@ public class InformeTecnicoPdf implements MuestraDeFormato {
                 .append("<tr><td class=\"otro\" colspan=\"").append(columnas).append("\">").append(e(otro)).append("</td></tr></table>");
     }
 
-    private void imagen(StringBuilder html, String ruta) {
+    /** Sin la imagen queda la línea para firmar a mano */
+    private void ponerImagen(StringBuilder html, String ruta) {
+        String imagen = imagen(ruta);
+        if (imagen != null) {
+            html.append("<img src=\"").append(imagen).append("\"/>");
+        }
+    }
+
+    /** Imagen del disco como data URI, o null si no está */
+    private String imagen(String ruta) {
         Path archivo = ruta == null ? null : archivos.buscar(ruta);
         if (archivo == null) {
-            return;
+            return null;
         }
         String tipo = archivo.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.jpe?g") ? "image/jpeg" : "image/png";
         try {
-            html.append("<img src=\"data:").append(tipo).append(";base64,").append(Base64.getEncoder().encodeToString(Files.readAllBytes(archivo)))
-                    .append("\"/>");
+            return "data:" + tipo + ";base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(archivo));
         } catch (IOException ex) {
-            // Sin la imagen queda la línea para firmar a mano
+            return null;
         }
     }
 

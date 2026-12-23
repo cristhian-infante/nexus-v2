@@ -296,8 +296,10 @@ public class InformesTecnicos {
                 INSERT INTO informes_tecnicos (asignacion_id, equipo_id, origen, fecha, ruta_archivo, usuario_nombre, usuario_documento, marca, modelo,
                                                serie, caracteristicas, resumen, descripcion, actividades, actividades_otro, programas, programas_otro,
                                                software_reciente, ultimo_uso_fecha, ultimo_uso_hora, encargado_id, encargado_nombre,
-                                               encargado_firma_ruta, validacion, created_at, updated_at, creado_por, actualizado_por)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()), ?, ?)
+                                               encargado_firma_ruta, validacion, created_at, updated_at, creado_por, actualizado_por,
+                                               categoria)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()), ?, ?,
+                        (SELECT COALESCE(t.categoria, 'COMPUTO') FROM equipos e LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id WHERE e.id = ?))
                 """, asignacionId, equipoId, d == null ? SUBIDO : REDACTADO, d == null || d.fecha() == null ? LocalDate.now() : d.fecha(), ruta,
                 c.usuarioNombre(), c.usuarioDocumento(), c.marca(), c.modelo(), c.serie(),
                 d == null || vacioANulo(d.caracteristicas()) == null ? c.caracteristicas() : d.caracteristicas().trim(),
@@ -306,7 +308,7 @@ public class InformesTecnicos {
                 d == null ? null : unir(d.programas()), d == null ? null : vacioANulo(d.programasOtro()),
                 d == null ? null : vacioANulo(d.softwareReciente()), d == null ? null : d.ultimoUsoFecha(),
                 d == null || d.ultimoUsoHora() == null ? null : Time.valueOf(d.ultimoUsoHora().withSecond(0).withNano(0)),
-                usuario, encargado.nombre(), encargado.rutaFirma(), d == null ? null : PENDIENTE, usuario, usuario);
+                usuario, encargado.nombre(), encargado.rutaFirma(), d == null ? null : PENDIENTE, usuario, usuario, equipoId);
         anteriores.forEach(this::borrarAlConfirmar);
     }
 

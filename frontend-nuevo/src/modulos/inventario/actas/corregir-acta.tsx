@@ -12,7 +12,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Campo, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
-import { ETIQUETAS_CHECKLIST, MOTIVOS_DEVOLUCION } from '@/modulos/inventario/equipos/modelo'
+import {
+  ETIQUETAS_CHECKLIST,
+  MOTIVOS_DEVOLUCION,
+  puntosDelChecklist,
+} from '@/modulos/inventario/equipos/modelo'
 import { API_ACTAS, type DetalleActa } from './modelo'
 
 type EstadoFisico = 'BUENO' | 'REGULAR' | 'DAÑADO'
@@ -36,10 +40,11 @@ export function CorregirActa({
   alReenviar: (id: number) => void
 }) {
   const entrega = acta.tipo === 'ENTREGA'
-  const [checklist, setChecklist] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      Object.keys(ETIQUETAS_CHECKLIST).map((clave) => [clave, !!acta.checklist?.[clave]]),
-    ),
+  const [checklist, setChecklist] = useState<Record<string, boolean>>(
+    // Un acta sin checklist se puede completar con los puntos de siempre
+    () =>
+      acta.checklist ??
+      Object.fromEntries(Object.keys(ETIQUETAS_CHECKLIST).map((clave) => [clave, false])),
   )
   const [observaciones, setObservaciones] = useState(acta.observacionesAdmin ?? '')
   const [motivo, setMotivo] = useState(acta.motivoDevolucion ?? '')
@@ -105,7 +110,7 @@ export function CorregirActa({
           {entrega ? (
             <Campo etiqueta="Se entregó configurado con" error={errores.checklist}>
               <div className="grid gap-1.5 sm:grid-cols-2">
-                {Object.entries(ETIQUETAS_CHECKLIST).map(([clave, etiqueta]) => (
+                {puntosDelChecklist(checklist).map(({ clave, etiqueta }) => (
                   <label key={clave} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

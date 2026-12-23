@@ -613,3 +613,10 @@ export const ETIQUETAS_CHECKLIST: Record<string, string> = {
   impresoras: 'Impresoras con ID',
   wifi_mac: 'WiFi con MAC ADDRESS',
 }
+
+/** Los puntos de una hoja de entrega con su texto: los que se agregan en Formatos ya vienen escritos en su clave */
+export const puntosDelChecklist = (checklist: Record<string, boolean> | null | undefined) =>
+  Object.keys(checklist ?? {}).map((clave) => ({
+    clave,
+    etiqueta: ETIQUETAS_CHECKLIST[clave] ?? clave,
+  }))

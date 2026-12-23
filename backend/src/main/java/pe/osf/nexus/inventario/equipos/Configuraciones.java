@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.actas.ChecklistEntrega;
+import pe.osf.nexus.actas.ListaDeEntrega;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +27,7 @@ public class Configuraciones {
 
     private final JdbcTemplate bd;
     private final JsonMapper json;
+    private final ListaDeEntrega listaDeEntrega;
 
     /** Un ítem del checklist con su texto de la hoja del acta */
     public record Item(String clave, String texto, boolean marcado) {
@@ -42,7 +44,7 @@ public class Configuraciones {
     @Transactional(readOnly = true)
     public Estado de(String etiqueta) {
         long equipoId = equipoId(etiqueta);
-        var marcados = ChecklistEntrega.sinMarcar(categoria(equipoId));
+        var marcados = listaDeEntrega.sinMarcar(categoria(equipoId));
 
         var fuentes = new ArrayList<Fuente>();
         bd.query("""
@@ -63,8 +65,8 @@ public class Configuraciones {
         fuentes.forEach(fuente -> fuente.marcados().forEach((clave, valor) -> marcados.computeIfPresent(clave, (c, anterior) -> valor)));
         Fuente ultima = fuentes.isEmpty() ? null : fuentes.getLast();
 
-        List<Item> items = ChecklistEntrega.ITEMS.stream().filter(item -> marcados.containsKey(item.clave()))
-                .map(item -> new Item(item.clave(), item.texto(), marcados.get(item.clave()))).toList();
+        List<Item> items = marcados.entrySet().stream()
+                .map(punto -> new Item(punto.getKey(), ChecklistEntrega.textoDe(punto.getKey()), punto.getValue())).toList();
 
         return ultima == null ? new Estado(items, null, null, null) : new Estado(items, ultima.fecha(), ultima.quien(), ultima.acta());
     }
@@ -73,7 +75,7 @@ public class Configuraciones {
     @Transactional
     public Estado guardar(String etiqueta, Map<String, Boolean> marcados) {
         long equipoId = equipoId(etiqueta);
-        var items = ChecklistEntrega.deCategoria(categoria(equipoId), marcados);
+        var items = listaDeEntrega.deCategoria(categoria(equipoId), marcados);
         Long usuario = UsuarioActual.id();
 
         bd.update("""

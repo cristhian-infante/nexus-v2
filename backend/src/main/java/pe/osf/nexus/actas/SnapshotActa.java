@@ -35,7 +35,7 @@ public class SnapshotActa {
 
         var equipo = new LinkedHashMap<String, Object>();
         var filasEquipo = bd.queryForList("""
-                SELECT e.id, e.etiqueta, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie, e.color,
+                SELECT e.id, e.etiqueta, COALESCE(t.categoria, 'COMPUTO') AS categoria, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, e.numero_serie, e.color,
                        m.cpu, m.ram_gb, m.disco_duro_gb, m.tipo_disco_duro, m.ssd_gb, m.gpu,
                        (SELECT COALESCE(NULLIF(TRIM(s.nombre_mostrar), ''), TRIM(REGEXP_REPLACE(CONCAT(s.nombre, ' ', s.version), '\\s+', ' ', 'g')))
                           FROM equipo_software es JOIN software s ON s.id = es.software_id
@@ -59,6 +59,8 @@ public class SnapshotActa {
         Object accesos = e.get("accesos_remotos");
         equipo.put("accesos_remotos", accesos == null ? List.of() : json.readValue(accesos.toString(), Object.class));
         equipo.put("notas_condicion", e.get("notas_condicion"));
+        // Con qué formato se abre el acta: si luego cambia el tipo del equipo, el acta sigue igual
+        equipo.put("categoria", e.get("categoria"));
         // Nuevo o usado (el campo "Estado" del acta); las asignaciones anteriores no lo guardan y el acta dice USADO
         if (a.get("condicion_equipo") != null) {
             equipo.put("estado", a.get("condicion_equipo"));

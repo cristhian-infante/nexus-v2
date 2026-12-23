@@ -1,7 +1,5 @@
 package pe.osf.nexus.actas.pdf;
 
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -22,11 +20,16 @@ import org.springframework.stereotype.Component;
 import pe.osf.nexus.actas.Actas;
 import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.FirmanteTi;
+import pe.osf.nexus.actas.ListaDeEntrega;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.Contenido;
+import pe.osf.nexus.formatos.DatosDeHoja;
 import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.FotosDeHoja;
+import pe.osf.nexus.formatos.HojaPdf;
 import pe.osf.nexus.formatos.MuestraDeFormato;
 import pe.osf.nexus.formatos.VersionFormato;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,7 +40,8 @@ import tools.jackson.databind.json.JsonMapper;
  * - ENTREGA: formato OSFC-TI-FT-04 v06 y, en la página 2, la constancia OSFC-TI-FT-05 v03.
  * - DEVOLUCION: el mismo OSFC-TI-FT-04, con los roles de las firmas al revés y sin constancia.
  * - VENTA: formato OSFC-TI-FT-06 v03 con la autorización de descuento en la página 2.
- * Los códigos, títulos, textos y el logo son los de la versión vigente cuando se creó el acta ({@link Formatos}).
+ * Eso es lo de siempre; si TI armó el formato por bloques ({@link Formatos}), la hoja es la de la versión vigente cuando se
+ * creó el acta.
  * Firma de TI: la que quedó guardada al crear el acta ({@link FirmanteTi}). Firma del colaborador: la que
  * dejó al aprobar el acta (v1 buscaba primero un tipo RECEPTOR que nunca existe).
  */
@@ -49,12 +53,14 @@ public class ActaPdf implements MuestraDeFormato {
     private final Archivos archivos;
     private final FirmanteTi firmantes;
     private final Formatos formatos;
+    private final FotosDeHoja fotos;
     private final String css;
 
-    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes, Formatos formatos) {
+    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes, Formatos formatos, FotosDeHoja fotos) {
         this.bd = bd;
         this.firmantes = firmantes;
         this.formatos = formatos;
+        this.fotos = fotos;
         this.json = json;
         this.archivos = archivos;
         this.css = new String(recurso("pdf/acta.css"), StandardCharsets.UTF_8);
@@ -70,25 +76,14 @@ public class ActaPdf implements MuestraDeFormato {
     }
 
     public byte[] generar(long actaId) {
-        String html = PlantillaActa.html(datos(actaId), css);
-
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
-            builder.toStream(salida);
-            builder.run();
-
-            return salida.toByteArray();
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo generar el PDF del acta " + actaId, e);
-        }
+        return HojaPdf.de(PlantillaActa.hojas(datos(actaId), css));
     }
 
     private PlantillaActa.Datos datos(long actaId) {
         Map<String, Object> acta = Filas.primeraONula(bd.queryForList("""
                 SELECT tipo_documento, codigo_documento, asignacion_id, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
                        observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, estado_fisico_equipo, costo_reparacion, moneda_reparacion,
-                       precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, firma_ti_ruta, firma_ti_nombre, created_at
+                       precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, firma_ti_ruta, firma_ti_nombre, created_at, fecha_aprobacion
                   FROM actas WHERE id = ? AND deleted_at IS NULL
                 """, actaId));
         if (acta == null) {
@@ -109,6 +104,11 @@ public class ActaPdf implements MuestraDeFormato {
         String tipo = acta.get("tipo_documento").toString();
         Object creada = acta.get("created_at");
 
+        Object categoria = mapa(snapshot.get("equipo")).get("categoria");
+        VersionFormato formato = formatos.vigente(claveDelFormato(tipo, venta), categoria, creada);
+        VersionFormato constancia = Actas.ENTREGA.equals(tipo) ? formatos.vigente(CatalogoFormatos.CONSTANCIA, categoria, creada) : null;
+        ConfiguracionInicial configuracion = checklistDelFormato(acta);
+
         Object personaId = persona.get("id");
         String rutaFirmaReceptor = Filas.primeraONula(bd.queryForList("""
                 SELECT ruta_imagen_firma FROM firmas
@@ -124,7 +124,7 @@ public class ActaPdf implements MuestraDeFormato {
                 mapa(snapshot.get("empresa")),
                 mapa(snapshot.get("sede")),
                 mapa(snapshot.get("asignacion")),
-                checklistDelFormato(acta),
+                configuracion.marcados(),
                 (String) acta.get("observaciones_admin"),
                 (String) acta.get("observaciones_usuario"),
                 (String) acta.get("motivo_devolucion"),
@@ -136,11 +136,19 @@ public class ActaPdf implements MuestraDeFormato {
                 (String) acta.get("moneda_venta"),
                 cronograma instanceof List<?> cuotas ? new ArrayList<>(cuotas) : List.of(),
                 venta,
-                formatos.vigente(claveDelFormato(tipo, venta), creada),
-                Actas.ENTREGA.equals(tipo) ? formatos.vigente(CatalogoFormatos.CONSTANCIA, creada) : null,
+                configuracion.puntos(),
+                formato,
+                constancia,
                 firmanteTi.rutaFirma() == null ? null : imagen(firmanteTi.rutaFirma()),
                 firmanteTi.nombre(),
-                rutaFirmaReceptor == null ? null : imagen(rutaFirmaReceptor));
+                rutaFirmaReceptor == null ? null : imagen(rutaFirmaReceptor),
+                Actas.VENTA.equals(tipo) || acta.get("asignacion_id") == null || !(llevaFotos(formato) || llevaFotos(constancia)) ? List.of()
+                        : fotos.deLaAsignacion(((Number) acta.get("asignacion_id")).longValue(), tipo,
+                                acta.get("fecha_aprobacion") instanceof Timestamp firmada ? firmada.toLocalDateTime() : null));
+    }
+
+    private static boolean llevaFotos(VersionFormato version) {
+        return version != null && version.porBloques() && version.contenido().bloques().stream().anyMatch(b -> Contenido.FOTOS.equals(b.tipo()));
     }
 
     private static String claveDelFormato(String tipo, Map<String, Object> venta) {
@@ -152,21 +160,24 @@ public class ActaPdf implements MuestraDeFormato {
     }
 
     @Override
-    public boolean arma(String clave) {
+    public boolean arma(String proceso) {
         return List.of(CatalogoFormatos.ENTREGA, CatalogoFormatos.CONSTANCIA, CatalogoFormatos.DEVOLUCION, CatalogoFormatos.VENTA,
-                CatalogoFormatos.VENTA_ABONO).contains(clave);
+                CatalogoFormatos.VENTA_ABONO).contains(proceso);
     }
 
     @Override
-    public String muestra(VersionFormato v) {
-        String clave = v.formato().clave();
+    public String muestra(VersionFormato v, boolean celular) {
+        String clave = v.formato().proceso();
         boolean constancia = CatalogoFormatos.CONSTANCIA.equals(clave);
         boolean venta = clave.startsWith(CatalogoFormatos.VENTA);
         LocalDate hoy = LocalDate.now();
+        String firma = v.porBloques() ? DatosDeHoja.FIRMA_DE_MUESTRA : null;
         var datos = new PlantillaActa.Datos(
                 venta ? Actas.VENTA : CatalogoFormatos.DEVOLUCION.equals(clave) ? Actas.DEVOLUCION : Actas.ENTREGA, "MUESTRA", hoy,
-                Map.of("tipo", "Laptop", "fabricante", "HP", "modelo", "ENVY x360", "numero_serie", "5CD1234ABC", "cpu", "Intel Core i5", "ram_gb", 16,
-                        "ssd_gb", 512, "sistema_operativo", "Windows 11 Pro"),
+                celular ? Map.of("tipo", "Celular", "fabricante", "Samsung", "modelo", "Galaxy A55", "numero_serie", "R5CX10ABCDE", "etiqueta", "OSFCEL0001",
+                        "sistema_operativo", "Android 15", "lineas", List.of(Map.of("numero", "987654321", "operador", "Claro", "iccid", "8951100000000000001")))
+                        : Map.of("tipo", "Laptop", "fabricante", "HP", "modelo", "ENVY x360", "numero_serie", "5CD1234ABC", "etiqueta", "OSFLAP0001", "cpu",
+                                "Intel Core i5", "ram_gb", 16, "ssd_gb", 512, "sistema_operativo", "Windows 11 Pro", "nombre_pc", "OSF-LAP-0001"),
                 Map.of("nombres", "Rosa", "apellidos", "Vega Quispe", "tipo_documento", "DNI", "numero_documento", "45678912", "cargo", "Analista"),
                 Map.of("razon_social", "Oceano Seafood S.A.", "ruc", "20123456789"), Map.of("nombre", "Paita", "localidad", "Paita"),
                 Map.of("motivo_asignacion", "ASIGNACION_DIRECTA", "precio_reposicion", "1200.00", "moneda_reposicion", "USD", "accesorios", "Cargador"),
@@ -174,10 +185,10 @@ public class ActaPdf implements MuestraDeFormato {
                 new BigDecimal("850.00"), "PEN",
                 List.of(Map.of("item", 1, "periodo", hoy.plusMonths(1).toString().substring(0, 7), "monto", "425.00"),
                         Map.of("item", 2, "periodo", hoy.plusMonths(2).toString().substring(0, 7), "monto", "425.00")),
-                Map.of("modalidad", CatalogoFormatos.VENTA_ABONO.equals(clave) ? "ABONO" : "PLANILLA"), constancia ? null : v, constancia ? v : null,
-                null, "LUIS SOTO", null);
+                Map.of("modalidad", CatalogoFormatos.VENTA_ABONO.equals(clave) ? "ABONO" : "PLANILLA"), null, constancia ? null : v, constancia ? v : null,
+                firma, "LUIS SOTO", firma, FotosDeHoja.DE_MUESTRA);
 
-        return MuestraDeFormato.conEstilos(constancia ? PlantillaActa.soloConstancia(datos, css) : PlantillaActa.html(datos, css));
+        return MuestraDeFormato.conEstilos(PlantillaActa.hojas(datos, css).getFirst());
     }
 
     /** Una imagen del disco uploads como data URI, o null si no está. */
@@ -199,26 +210,32 @@ public class ActaPdf implements MuestraDeFormato {
         return texto == null ? null : json.readValue(texto.toString(), Object.class);
     }
 
+    /** puntos: los del formato con que se entregó, si se armó por bloques; null, los de la hoja oficial */
+    private record ConfiguracionInicial(Map<String, Object> marcados, List<String> puntos) {
+    }
+
     /**
      * El checklist que va en la hoja. La devolución no lo guarda: muestra lo que se configuró en la
      * entrega de esa asignación. Si esa entrega es anterior al checklist por tipo de equipo: una
      * computadora se ve como se firmó entonces (las 12 fijas marcadas; VPN, Office, SIGA y antivirus
      * en blanco); otro equipo (un celular), sin marcas, porque no consta qué se le configuró.
      */
-    private Map<String, Object> checklistDelFormato(Map<String, Object> acta) {
+    private ConfiguracionInicial checklistDelFormato(Map<String, Object> acta) {
         Map<String, Object> propio = mapa(leer(acta.get("checklist")));
         if (!Actas.DEVOLUCION.equals(acta.get("tipo_documento")) || acta.get("asignacion_id") == null) {
-            return propio;
+            return new ConfiguracionInicial(propio, null);
         }
         long asignacionId = ((Number) acta.get("asignacion_id")).longValue();
-        String deLaEntrega = Filas.primeraONula(bd.queryForList("""
-                SELECT checklist_configuracion::text FROM actas
+        Map<String, Object> deLaEntrega = Filas.primeraONula(bd.queryForList("""
+                SELECT checklist_configuracion::text AS checklist, snapshot_datos->'equipo'->>'categoria' AS categoria, created_at FROM actas
                  WHERE asignacion_id = ? AND tipo_documento = 'ENTREGA' AND deleted_at IS NULL
                  ORDER BY (estado_aprobacion = 'APROBADO') DESC, id DESC LIMIT 1
-                """, String.class, asignacionId));
-        Map<String, Object> entrega = mapa(deLaEntrega == null ? null : leer(deLaEntrega));
-        if (deLaEntrega != null && !ChecklistEntrega.esAntiguo(entrega)) {
-            return entrega;
+                """, asignacionId));
+        Map<String, Object> entrega = mapa(deLaEntrega == null ? null : leer(deLaEntrega.get("checklist")));
+        List<String> puntos = deLaEntrega == null ? null
+                : ListaDeEntrega.puntos(formatos.vigente(CatalogoFormatos.ENTREGA, deLaEntrega.get("categoria"), deLaEntrega.get("created_at")));
+        if (puntos != null || deLaEntrega != null && !ChecklistEntrega.esAntiguo(entrega)) {
+            return new ConfiguracionInicial(entrega, puntos);
         }
         String categoria = Filas.primeraONula(bd.queryForList("""
                 SELECT COALESCE(t.categoria, 'COMPUTO') FROM asignaciones a
@@ -226,7 +243,8 @@ public class ActaPdf implements MuestraDeFormato {
                  WHERE a.id = ?
                 """, String.class, asignacionId));
 
-        return categoria == null || "COMPUTO".equals(categoria) ? new LinkedHashMap<>(Map.of("usuario_admin", false)) : new LinkedHashMap<>();
+        return new ConfiguracionInicial(categoria == null || "COMPUTO".equals(categoria) ? new LinkedHashMap<>(Map.of("usuario_admin", false))
+                : new LinkedHashMap<>(), null);
     }
 
     /**

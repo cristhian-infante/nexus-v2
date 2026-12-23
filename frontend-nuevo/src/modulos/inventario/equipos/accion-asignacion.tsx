@@ -22,7 +22,7 @@ import {
   borradorDe,
   type VistaInforme,
 } from '@/modulos/inventario/informe-tecnico/modelo'
-import { CATEGORIAS_EVIDENCIA, ETIQUETAS_CHECKLIST, type DetalleEquipo } from './modelo'
+import { CATEGORIAS_EVIDENCIA, puntosDelChecklist, type DetalleEquipo } from './modelo'
 
 const API_ASIGNACIONES = '/api/inventario/asignaciones'
 
@@ -276,11 +276,9 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
       })
     }
   }
-  const items = Object.keys(ETIQUETAS_CHECKLIST).filter(
-    (clave) => clave in (equipo?.checklistSugerido ?? {}),
-  )
+  const items = puntosDelChecklist(equipo?.checklistSugerido)
   const computo = equipo?.categoria === 'COMPUTO'
-  const todos = items.length > 0 && items.every((clave) => checklist[clave])
+  const todos = items.length > 0 && items.every(({ clave }) => checklist[clave])
 
   const asignar = useMutation({
     mutationFn: (confirmarDoble: boolean) => {
@@ -475,13 +473,13 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
                 type="button"
                 className="self-start text-xs font-medium text-primary hover:underline"
                 onClick={() =>
-                  setChecklist(Object.fromEntries(items.map((clave) => [clave, !todos])))
+                  setChecklist(Object.fromEntries(items.map(({ clave }) => [clave, !todos])))
                 }
               >
                 {todos ? 'Desmarcar todo' : 'Marcar todo'}
               </button>
               <div className="grid gap-1.5 sm:grid-cols-2">
-                {items.map((clave) => (
+                {items.map(({ clave, etiqueta }) => (
                   <label key={clave} className="flex cursor-pointer items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -491,7 +489,7 @@ export function AsignarEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar:
                         setChecklist((c) => ({ ...c, [clave]: evento.target.checked }))
                       }
                     />
-                    {ETIQUETAS_CHECKLIST[clave]}
+                    {etiqueta}
                   </label>
                 ))}
               </div>

@@ -1,9 +1,6 @@
 package pe.osf.nexus.inventario.bajas;
 
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
@@ -12,6 +9,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -19,8 +18,15 @@ import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.Marca;
 import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.DatosDeHoja;
+import pe.osf.nexus.formatos.DatosDeHoja.Firmante;
+import pe.osf.nexus.formatos.DatosDeHoja.Foto;
 import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.FotosDeHoja;
+import pe.osf.nexus.formatos.HojaDeBloques;
+import pe.osf.nexus.formatos.HojaPdf;
 import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.Procesos;
 import pe.osf.nexus.formatos.VersionFormato;
 
 /**
@@ -64,35 +70,32 @@ public class InformeBajaPdf implements MuestraDeFormato {
     private final InformesBaja informes;
     private final Archivos archivos;
     private final Formatos formatos;
+    private final FotosDeHoja fotos;
 
-    public InformeBajaPdf(InformesBaja informes, Archivos archivos, Formatos formatos) {
+    public InformeBajaPdf(InformesBaja informes, Archivos archivos, Formatos formatos, FotosDeHoja fotos) {
         this.informes = informes;
         this.archivos = archivos;
         this.formatos = formatos;
+        this.fotos = fotos;
     }
 
     public byte[] generar(long id) {
         Map<String, Object> i = informes.crudo(id);
-        String html = html(i, informes.leer(i.get("snapshot")), formatos.vigente(CatalogoFormatos.BAJA, i.get("created_at")));
+        Map<String, Object> equipo = informes.leer(i.get("snapshot"));
+        VersionFormato formato = formatos.vigente(CatalogoFormatos.BAJA, equipo.get("categoria"), i.get("created_at"));
 
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el PDF del informe de baja " + id, ex);
-        }
+        return HojaPdf.de(formato.porBloques() ? HojaDeBloques.html(formato, datosDeHoja(i, equipo, imagen((String) i.get("firma_ti_ruta")),
+                imagen((String) i.get("firma_ruta")), fotos.deLaBaja(((Number) i.get("equipo_id")).longValue(),
+                        i.get("firmado_en") instanceof Timestamp t ? t.toLocalDateTime() : null))) : html(i, equipo, formato));
     }
 
     @Override
-    public boolean arma(String clave) {
-        return CatalogoFormatos.BAJA.equals(clave);
+    public boolean arma(String proceso) {
+        return CatalogoFormatos.BAJA.equals(proceso);
     }
 
     @Override
-    public String muestra(VersionFormato version) {
+    public String muestra(VersionFormato version, boolean celular) {
         var i = new HashMap<String, Object>(Map.of("codigo", "BAJ-2026-0001", "sucursal", "Paita", "fecha_informe", Date.valueOf(LocalDate.now()),
                 "ubicacion", "Oficina de TI", "unidad_funcional", "Administración", "usuario_equipo", "Rosa Vega Quispe", "estado", InformesBaja.POR_FIRMAR));
         i.put("relacion_solicitud", "Baja por avería.");
@@ -101,8 +104,53 @@ public class InformeBajaPdf implements MuestraDeFormato {
         i.put("firma_ti_nombre", "LUIS SOTO");
         i.put("firmante_nombre", "CARMEN RÍOS");
 
-        return MuestraDeFormato.conEstilos(html(i, Map.of("tipo", "Laptop", "etiqueta", "OSFLAP0001", "fabricante", "HP", "modelo", "ENVY x360",
-                "numero_serie", "5CD1234ABC"), version));
+        Map<String, Object> equipo = celular
+                ? Map.of("tipo", "Celular", "etiqueta", "OSFCEL0001", "fabricante", "Samsung", "modelo", "Galaxy A55", "numero_serie", "R5CX10ABCDE")
+                : Map.of("tipo", "Laptop", "etiqueta", "OSFLAP0001", "fabricante", "HP", "modelo", "ENVY x360", "numero_serie", "5CD1234ABC");
+
+        return MuestraDeFormato.conEstilos(version.porBloques() ? HojaDeBloques.html(version, datosDeHoja(i, equipo, DatosDeHoja.FIRMA_DE_MUESTRA,
+                DatosDeHoja.FIRMA_DE_MUESTRA, FotosDeHoja.DE_MUESTRA)) : html(i, equipo, version));
+    }
+
+    private static DatosDeHoja datosDeHoja(Map<String, Object> i, Map<String, Object> s, String firmaTi, String firmaGerente, List<Foto> fotos) {
+        var datos = new LinkedHashMap<String, String>();
+        datos.put("tipo", texto(s.get("tipo")));
+        datos.put("marca", texto(s.get("fabricante")));
+        datos.put("modelo", texto(s.get("modelo")));
+        datos.put("serie", texto(s.get("numero_serie")));
+        datos.put("etiqueta", texto(s.get("etiqueta")));
+        datos.put("empresa", texto(s.get("empresa")));
+        datos.put("ubicacion", texto(i.get("ubicacion")));
+        datos.put("unidad", texto(i.get("unidad_funcional")));
+        datos.put("usuario", texto(i.get("usuario_equipo")));
+        datos.put("codigo", texto(i.get("codigo")));
+        datos.put("fecha", fecha(i.get("fecha_informe")));
+        datos.put("sucursal", texto(i.get("sucursal")));
+        datos.put("solicitud", texto(i.get("relacion_solicitud")));
+        datos.put("revision", texto(i.get("detalle_revision")));
+        datos.put("concepto", texto(i.get("concepto_tecnico")));
+        datos.put("ti", texto(i.get("firma_ti_nombre")));
+        datos.put("gerente", texto(i.get("firmante_nombre")));
+
+        return new DatosDeHoja(datos, Map.of(Procesos.TI, new Firmante(datos.get("ti"), firmaTi, null),
+                Procesos.GERENTE, new Firmante(datos.get("gerente"), firmaGerente, estadoDeLaFirma(i))), Map.of(), Map.of(), fotos, pie(i));
+    }
+
+    private static String estadoDeLaFirma(Map<String, Object> i) {
+        return switch ((String) i.get("estado")) {
+            case InformesBaja.FIRMADO -> "Firmado el " + fechaHora(i.get("firmado_en"));
+            case InformesBaja.RECHAZADO -> "Rechazado el " + fechaHora(i.get("rechazado_en"));
+            default -> "Pendiente de firma";
+        };
+    }
+
+    private static String pie(Map<String, Object> i) {
+        return "Documento generado por " + Marca.nombre() + " · " + i.get("codigo")
+                + (i.get("hash_documento") == null ? "" : " · Huella SHA-256: " + i.get("hash_documento"));
+    }
+
+    private static String texto(Object valor) {
+        return valor == null ? "" : valor.toString();
     }
 
     private String html(Map<String, Object> i, Map<String, Object> s, VersionFormato f) {
@@ -132,25 +180,15 @@ public class InformeBajaPdf implements MuestraDeFormato {
         if (firmaTi != null) {
             html.append("<img src=\"").append(firmaTi).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(i.get("firma_ti_nombre"))).append("</div><div class=\"rol\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div></td><td><div class=\"imagen\">");
+        html.append("</div><div class=\"linea\">").append(e(i.get("firma_ti_nombre"))).append("</div><div class=\"rol\">").append(f.html("firma-ti")).append("</div></td><td><div class=\"imagen\">");
         String firma = imagen((String) i.get("firma_ruta"));
         if (firma != null) {
             html.append("<img src=\"").append(firma).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(i.get("firmante_nombre"))).append("</div><div class=\"rol\"").append(f.marca("firma-gerente")).append(">").append(f.html("firma-gerente")).append("</div><div class=\"estado\">");
-        html.append(switch ((String) i.get("estado")) {
-            case InformesBaja.FIRMADO -> "Firmado el " + fechaHora(i.get("firmado_en"));
-            case InformesBaja.RECHAZADO -> "Rechazado el " + fechaHora(i.get("rechazado_en"));
-            default -> "Pendiente de firma";
-        });
-        html.append("</div></td></tr></table>");
+        html.append("</div><div class=\"linea\">").append(e(i.get("firmante_nombre"))).append("</div><div class=\"rol\">").append(f.html("firma-gerente")).append("</div><div class=\"estado\">");
+        html.append(estadoDeLaFirma(i)).append("</div></td></tr></table>");
 
-        html.append("<div class=\"pie\">Documento generado por " + Marca.nombre() + " · ").append(e(i.get("codigo")));
-        if (i.get("hash_documento") != null) {
-            html.append(" · Huella SHA-256: ").append(i.get("hash_documento"));
-        }
-
-        return html.append("</div></body></html>").toString();
+        return html.append("<div class=\"pie\">").append(e(pie(i))).append("</div></body></html>").toString();
     }
 
     private static void fila(StringBuilder html, String k1, Object v1, String k2, Object v2) {
@@ -159,7 +197,7 @@ public class InformeBajaPdf implements MuestraDeFormato {
     }
 
     private static void seccion(StringBuilder html, VersionFormato f, String titulo, Object texto, String clase) {
-        html.append("<table class=\"bloque\"><tr><td class=\"seccion\"").append(f.marca(titulo)).append(">").append(f.html(titulo)).append("</td></tr><tr><td class=\"").append(clase).append("\">")
+        html.append("<table class=\"bloque\"><tr><td class=\"seccion\">").append(f.html(titulo)).append("</td></tr><tr><td class=\"").append(clase).append("\">")
                 .append(e(texto)).append("</td></tr></table>");
     }
 

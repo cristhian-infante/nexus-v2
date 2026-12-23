@@ -226,13 +226,14 @@ class InformeBajaTest extends PruebaIntegracion {
         long id = bd.queryForObject("SELECT id FROM informes_baja", Long.class);
         bd.update("UPDATE informes_baja SET created_at = '2026-11-05 10:00:00' WHERE id = ?", id);
         bd.update("""
-                INSERT INTO formatos_versiones (formato, version, codigo, fecha_aprobacion, titulo, textos, nota)
-                VALUES ('baja', '02', 'OSFC-TI-FT-03', '2026-12-23', 'BAJA DE EQUIPOS', '{"concepto": "OPINIÓN TÉCNICA"}', 'Otro título')
+                INSERT INTO formatos_versiones (formato, version, codigo, fecha_aprobacion, titulo, contenido, nota)
+                VALUES ('baja', '02', 'OSFC-TI-FT-03', '2026-12-23', 'BAJA DE EQUIPOS', '{"encabezadoEnCadaHoja": false, "bloques": [
+                    {"tipo": "subtitulo", "texto": "OPINIÓN TÉCNICA"}, {"tipo": "datos", "filas": [{"etiqueta": "Serie:", "dato": "serie"}]}]}', 'Otro título')
                 """);
 
         assertThat(textoDelPdf(id)).contains("FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS", "Versión: 01", "CONCEPTO TÉCNICO");
         bd.update("UPDATE informes_baja SET created_at = '2099-01-01 10:00:00' WHERE id = ?", id);
-        assertThat(textoDelPdf(id)).contains("BAJA DE EQUIPOS", "Versión: 02", "OPINIÓN TÉCNICA", "RELACIÓN SOLICITUD").doesNotContain("CONCEPTO TÉCNICO");
+        assertThat(textoDelPdf(id)).contains("BAJA DE EQUIPOS", "Versión: 02", "OPINIÓN TÉCNICA", "Serie:").doesNotContain("CONCEPTO TÉCNICO");
     }
 
     private String textoDelPdf(long id) throws Exception {

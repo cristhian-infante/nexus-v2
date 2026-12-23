@@ -38,6 +38,8 @@ final class CamposAuditados {
         tablas.put("informes_baja", "Informe de baja");
         tablas.put("informes_tecnicos", "Informe técnico");
         tablas.put("formatos_versiones", "Versión de formato");
+        tablas.put("formatos_propios", "Formato");
+        tablas.put("formatos_uso", "Formato en uso");
         tablas.put("lineas", "Línea");
         tablas.put("asignaciones_lineas", "Asignación de línea");
         tablas.put("operadores", "Operador");
@@ -410,9 +412,9 @@ final class CamposAuditados {
             return marcados.toString();
         }
         var textos = new java.util.ArrayList<String>();
-        for (var item : pe.osf.nexus.actas.ChecklistEntrega.ITEMS) {
-            if (marcados.path(item.clave()).asBoolean(false)) {
-                textos.add(item.texto());
+        for (var punto : marcados.properties()) {
+            if (punto.getValue().asBoolean(false)) {
+                textos.add(pe.osf.nexus.actas.ChecklistEntrega.textoDe(punto.getKey()));
             }
         }
 

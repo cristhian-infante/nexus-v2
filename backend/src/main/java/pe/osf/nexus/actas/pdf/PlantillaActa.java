@@ -7,6 +7,7 @@ import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,12 @@ import java.util.stream.Stream;
 import pe.osf.nexus.actas.Actas;
 import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.MontoEnLetras;
+import pe.osf.nexus.formatos.Contenido;
+import pe.osf.nexus.formatos.DatosDeHoja;
+import pe.osf.nexus.formatos.DatosDeHoja.Firmante;
+import pe.osf.nexus.formatos.DatosDeHoja.Foto;
+import pe.osf.nexus.formatos.HojaDeBloques;
+import pe.osf.nexus.formatos.Procesos;
 import pe.osf.nexus.formatos.VersionFormato;
 
 /**
@@ -53,13 +60,20 @@ final class PlantillaActa {
     /**
      * Lo que necesita la plantilla: la fila del acta ya leída, el snapshot separado por partes, la versión del
      * formato con que se hizo (con su logo y sus textos; la constancia, solo en la entrega) y las firmas como data
-     * URI (o null si no hay).
+     * URI (o null si no hay). puntos: los del check list con que se entregó; null, los 17 de la hoja oficial.
      */
     record Datos(String tipo, String codigo, LocalDate fecha, Map<String, Object> equipo, Map<String, Object> persona,
                  Map<String, Object> empresa, Map<String, Object> sede, Map<String, Object> asignacion, Map<String, Object> checklist,
                  String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria, String estadoFisico,
                  BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
-                 Map<String, Object> venta, VersionFormato formato, VersionFormato constancia, String firmaTi, String nombreTi, String firmaReceptor) {
+                 Map<String, Object> venta, List<String> puntos, VersionFormato formato, VersionFormato constancia, String firmaTi, String nombreTi,
+                 String firmaReceptor, List<Foto> fotos) {
+
+        private Datos con(VersionFormato formato, VersionFormato constancia) {
+            return new Datos(tipo, codigo, fecha, equipo, persona, empresa, sede, asignacion, checklist, observacionesAdmin, observacionesUsuario,
+                    motivoDevolucion, causaAveria, estadoFisico, costoReparacion, monedaReparacion, precioVenta, monedaVenta, cronograma, venta, puntos, formato,
+                    constancia, firmaTi, nombreTi, firmaReceptor, fotos);
+        }
     }
 
     private record Firma(String titulo, String nombre, String imagen) {
@@ -104,6 +118,163 @@ final class PlantillaActa {
         return new PlantillaActa(datos, css).construir();
     }
 
+    /**
+     * El documento, en las hojas que TI armó por bloques o en las de siempre. La entrega y su constancia son dos formatos: si
+     * uno se armó por bloques, cada uno va con sus estilos.
+     */
+    static List<String> hojas(Datos datos, String css) {
+        VersionFormato formato = datos.formato();
+        VersionFormato constancia = datos.constancia();
+        boolean porBloques = formato != null && formato.porBloques() || constancia != null && constancia.porBloques();
+        if (!porBloques) {
+            return List.of(formato == null ? soloConstancia(datos, css) : html(datos, css));
+        }
+        var hojas = new ArrayList<String>();
+        if (formato != null) {
+            hojas.add(formato.porBloques() ? HojaDeBloques.html(formato, new PlantillaActa(datos, "").datosDeHoja()) : html(datos.con(formato, null), css));
+        }
+        if (constancia != null) {
+            hojas.add(constancia.porBloques() ? HojaDeBloques.html(constancia, new PlantillaActa(datos, "").datosDeHoja())
+                    : soloConstancia(datos.con(null, constancia), css));
+        }
+
+        return hojas;
+    }
+
+    /** Lo que esta acta pone en una hoja por bloques: las claves de {@link pe.osf.nexus.formatos.Procesos} */
+    private DatosDeHoja datosDeHoja() {
+        Map<String, Object> eq = d.equipo();
+        Map<String, Object> per = d.persona();
+        Map<String, Object> v = d.venta();
+        boolean venta = Actas.VENTA.equals(d.tipo());
+        boolean devolucion = Actas.DEVOLUCION.equals(d.tipo());
+        String dni = valor(per, "numero_documento", "");
+
+        var datos = new LinkedHashMap<String, String>();
+        datos.put("nombre", nombreReceptor);
+        datos.put("documento", dni.isEmpty() ? "" : valor(per, "tipo_documento", "DNI") + " N.º " + dni);
+        datos.put("dni", dni);
+        datos.put("cargo", valor(v, "cargo", valor(per, "cargo", "")));
+        datos.put("empresa", valor(d.empresa(), "razon_social", ""));
+        datos.put("ruc", valor(d.empresa(), "ruc", ""));
+        datos.put("sede", valor(d.sede(), "nombre", ""));
+        datos.put("ciudad", valor(v, "ciudad", valor(d.sede(), "localidad", "")));
+        datos.put("tipo", valor(eq, "tipo", ""));
+        datos.put("marca", valor(eq, "fabricante", ""));
+        datos.put("modelo", valor(eq, "modelo", ""));
+        datos.put("serie", valor(eq, "numero_serie", ""));
+        datos.put("etiqueta", valor(eq, "etiqueta", ""));
+        datos.put("equipo", descripcionDelEquipo());
+        datos.put("condicion", condicion());
+        datos.put("capacidad", capacidad());
+        datos.put("cpu", valor(eq, "cpu", ""));
+        datos.put("memoria", memoria);
+        datos.put("so", valor(eq, "sistema_operativo", ""));
+        datos.put("nombre_pc", valor(eq, "nombre_pc", ""));
+        datos.put("numero", valor(v, "numero", numeros()));
+        datos.put("iccid", iccids());
+        datos.put("accesorios", venta ? valor(v, "accesorios", "") : valor(d.asignacion(), "accesorios", "Cargador"));
+        datos.put("precio_reposicion", precioDeReposicion());
+        datos.put("precio_reparacion", precioDeReparacion());
+        datos.put("motivo", devolucion ? motivoDeDevolucion() : motivoDeEntrega());
+        datos.put("estado", venta ? valor(v, "estado", "Usado")
+                : estadoAlDevolver(d.motivoDevolucion(), d.estadoFisico(), valor(eq, "estado", "USADO")));
+        datos.put("imei", valor(v, "imei", ""));
+        datos.put("precio", precioDeVenta());
+        datos.put("fecha", dia + " / " + mes + " / " + anio);
+        datos.put("fecha_larga", fechaLarga());
+        datos.put("codigo", d.codigo());
+        datos.put("ti", d.nombreTi() == null ? "" : d.nombreTi());
+        datos.put("observaciones", lleno(d.observacionesAdmin()) ? d.observacionesAdmin() : "");
+        datos.put("observaciones_usuario", lleno(d.observacionesUsuario()) ? d.observacionesUsuario() : "");
+
+        var sistema = new LinkedHashMap<String, String>();
+        sistema.put(Procesos.EQUIPO_Y_ACCESORIOS, equipoYAccesorios());
+        sistema.put(Procesos.CONFIGURACION, HojaDeBloques.puntos("Check list de configuraciones iniciales del equipo", filasChecklist(d.checklist(), d.puntos())));
+        sistema.put(Procesos.CRONOGRAMA, d.cronograma().isEmpty() ? "" : HojaDeBloques.tabla(cronograma()));
+
+        var marcas = new LinkedHashMap<String, Boolean>();
+        d.checklist().forEach((punto, marcado) -> marcas.put(punto, !vacio(marcado)));
+
+        return new DatosDeHoja(datos, Map.of(
+                Procesos.PERSONA, new Firmante(nombreReceptor, d.firmaReceptor(), venta && !dni.isEmpty() ? "DNI: " + dni : null),
+                Procesos.TI, new Firmante(datos.get("ti"), d.firmaTi(), null)), sistema, marcas, d.fotos(), null);
+    }
+
+    private String equipoYAccesorios() {
+        Map<String, Object> eq = d.equipo();
+        var lista = new StringBuilder("<div class=\"lista\">a) ").append(e(mayusculas(valor(eq, "tipo", "EQUIPO")))).append(" ")
+                .append(e(mayusculas(valor(eq, "fabricante", "")))).append(" ").append(e(valor(eq, "modelo", "")));
+        char letra = 'b';
+        for (String accesorio : accesorios()) {
+            lista.append("<br/>").append(letra++).append(") ").append(e(accesorio));
+        }
+
+        return lista.append("</div>").toString();
+    }
+
+    private String cronograma() {
+        String simbolo = "USD".equals(d.monedaVenta()) ? "US$ " : "S/ ";
+        var filas = new StringBuilder("<tr><th style=\"width: 15%;\">Item</th><th>Periodo</th><th style=\"width: 30%;\">Monto</th></tr>");
+        BigDecimal total = BigDecimal.ZERO;
+        for (Object elemento : d.cronograma()) {
+            Map<String, Object> cuota = ActaPdf.mapa(elemento);
+            BigDecimal monto = decimal(cuota.get("monto"));
+            total = total.add(monto);
+            filas.append("<tr><td class=\"centro\">").append(e(texto(cuota.get("item")))).append("</td><td>").append(e(periodo(texto(cuota.get("periodo")))))
+                    .append("</td><td class=\"derecha\">").append(simbolo).append(numero(monto)).append("</td></tr>");
+        }
+
+        return filas.append("<tr><td colspan=\"2\" class=\"derecha\"><strong>Total</strong></td><td class=\"derecha\"><strong>").append(simbolo)
+                .append(numero(total)).append("</strong></td></tr>").toString();
+    }
+
+    private String fechaLarga() {
+        return d.fecha().getDayOfMonth() + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio;
+    }
+
+    private String precioDeReposicion() {
+        return vacio(d.asignacion().get("precio_reposicion")) ? ""
+                : valor(d.asignacion(), "moneda_reposicion", "USD") + " " + numero(decimal(d.asignacion().get("precio_reposicion")));
+    }
+
+    /** Solo si pagó el usuario */
+    private String precioDeReparacion() {
+        return d.costoReparacion() == null ? "" : (d.monedaReparacion() == null ? "PEN" : d.monedaReparacion()) + " " + numero(d.costoReparacion());
+    }
+
+    private String motivoDeEntrega() {
+        return legible(MOTIVOS, valor(d.asignacion(), "motivo_asignacion", ""));
+    }
+
+    private String motivoDeDevolucion() {
+        String motivo = legible(MOTIVOS_DEVOLUCION, d.motivoDevolucion() == null ? "" : d.motivoDevolucion());
+        String causa = d.causaAveria() == null ? null : CAUSAS_AVERIA.get(d.causaAveria());
+
+        return causa == null ? motivo : motivo + " – " + causa.toLowerCase(ES);
+    }
+
+    private static String legible(Map<String, String> nombres, String codigo) {
+        return nombres.getOrDefault(codigo, codigo.isEmpty() ? "" : primeraMayuscula(codigo.replace('_', ' ').toLowerCase(ES)));
+    }
+
+    private String numeros() {
+        return String.join(" / ", lineas(d.equipo()).stream().map(l -> valor(l, "numero", "") + (vacio(l.get("operador")) ? ""
+                : " (" + valor(l, "operador", "") + ")")).toList());
+    }
+
+    private String iccids() {
+        return String.join(" / ", lineas(d.equipo()).stream().map(l -> valor(l, "iccid", "")).filter(x -> !x.isEmpty()).toList());
+    }
+
+    private String capacidad() {
+        Map<String, Object> eq = d.equipo();
+
+        return valor(d.venta(), "capacidad", unir(" / ",
+                vacio(eq.get("ssd_gb")) ? null : texto(eq.get("ssd_gb")) + " GB SSD",
+                vacio(eq.get("disco_duro_gb")) ? null : texto(eq.get("disco_duro_gb")) + " GB HDD"));
+    }
+
     /** Solo la constancia (en el acta es la página 2 de la entrega) */
     static String soloConstancia(Datos datos, String css) {
         var plantilla = new PlantillaActa(datos, css);
@@ -131,7 +302,7 @@ final class PlantillaActa {
                 Map.entry("cargo", valor(d.venta(), "cargo", valor(per, "cargo", "________"))),
                 Map.entry("ciudad", valor(d.venta(), "ciudad", valor(d.sede(), "localidad", "Lima"))),
                 Map.entry("precio", precioDeVenta()),
-                Map.entry("fecha", d.fecha().getDayOfMonth() + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio));
+                Map.entry("fecha", fechaLarga()));
     }
 
     /** "LAPTOP HP ENVY x360" */
@@ -151,19 +322,77 @@ final class PlantillaActa {
     }
 
     private void parrafo(VersionFormato formato, String clave, boolean negrita) {
-        html.append("<div class=\"parrafo\"").append(formato.marca(clave)).append(">").append(formato.html(clave, datosDelTexto(), negrita)).append("</div>");
+        html.append("<div class=\"parrafo\">").append(formato.html(clave, datosDelTexto(), negrita)).append("</div>");
     }
 
     /**
      * Lo que acepta quien firma, en texto (sin el formato del PDF): las mismas cláusulas del documento con sus
      * datos (nombre, DNI, equipo, precio). Se lee antes de firmar, como los términos al instalar una aplicación.
-     * Si TI cambió un texto del formato, se lee el del documento, no la redacción de siempre.
+     * De una hoja armada por bloques se leen sus párrafos.
      */
     static List<ActaPdf.Seccion> terminos(Datos datos) {
         return new PlantillaActa(datos, "").secciones();
     }
 
+    /** Los párrafos de una hoja por bloques, agrupados por sus subtítulos (las fechas, a la derecha, no son condiciones) */
+    private List<ActaPdf.Seccion> deBloques(VersionFormato formato, String titulo) {
+        Map<String, String> datos = datosDeHoja().datos();
+        var secciones = new ArrayList<ActaPdf.Seccion>();
+        var parrafos = new ArrayList<String>();
+        String actual = titulo;
+        for (Contenido.Bloque b : formato.contenido().bloques()) {
+            if (Contenido.SUBTITULO.equals(b.tipo())) {
+                if (!parrafos.isEmpty()) {
+                    secciones.add(new ActaPdf.Seccion(actual, List.copyOf(parrafos)));
+                    parrafos.clear();
+                }
+                actual = HojaDeBloques.plano(b.textoONada(), datos);
+            } else if (Contenido.PARRAFO.equals(b.tipo()) && !"derecha".equals(b.alineacion())) {
+                parrafos.add(HojaDeBloques.plano(b.textoONada(), datos));
+            }
+        }
+        if (!parrafos.isEmpty()) {
+            secciones.add(new ActaPdf.Seccion(actual, List.copyOf(parrafos)));
+        }
+
+        return secciones;
+    }
+
+    /** Lo que se lee antes de firmar cuando alguna de las hojas se armó por bloques */
+    private List<ActaPdf.Seccion> seccionesPorBloques() {
+        VersionFormato formato = d.formato();
+        VersionFormato constancia = d.constancia();
+        boolean venta = Actas.VENTA.equals(d.tipo());
+        var delEquipo = new ArrayList<>(List.of(descripcionDelEquipo() + " (serie " + valor(d.equipo(), "numero_serie", "—") + ")."));
+        if (!venta && !precioDeReposicion().isEmpty()) {
+            delEquipo.add("Costo de reposición de este equipo: " + precioDeReposicion() + ".");
+        }
+        if (!d.cronograma().isEmpty()) {
+            delEquipo.add("El descuento es en " + d.cronograma().size() + (d.cronograma().size() == 1 ? " cuota" : " cuotas") + ", como dice el cronograma del acta.");
+        }
+        var secciones = new ArrayList<>(List.of(new ActaPdf.Seccion("Equipo", delEquipo)));
+        if (formato.porBloques()) {
+            secciones.addAll(deBloques(formato, venta ? "Compra del equipo" : Actas.DEVOLUCION.equals(d.tipo()) ? "Devolución del equipo" : "Entrega del equipo"));
+        } else {
+            secciones.add(new ActaPdf.Seccion("Responsabilidad sobre el equipo", List.of(notaLegal())));
+        }
+        if (constancia != null) {
+            secciones.addAll(constancia.porBloques() ? deBloques(constancia, "Constancia de entrega")
+                    : List.of(new ActaPdf.Seccion("Constancia de entrega", List.of(constancia.plano("recibe", datosDelTexto()),
+                            constancia.plano("responsabilidad", datosDelTexto()), constancia.plano("cese", datosDelTexto())))));
+        }
+
+        return secciones;
+    }
+
+    private String notaLegal() {
+        return NOTA_ENTRE_COMILLAS.matcher(d.formato().plano("nota", datosDelTexto())).replaceFirst("$1");
+    }
+
     private List<ActaPdf.Seccion> secciones() {
+        if (d.formato().porBloques() || d.constancia() != null && d.constancia().porBloques()) {
+            return seccionesPorBloques();
+        }
         Map<String, Object> eq = d.equipo();
         Map<String, Object> per = d.persona();
         String dni = valor(per, "numero_documento", "________");
@@ -177,9 +406,7 @@ final class PlantillaActa {
             boolean abono = "ABONO".equals(valor(v, "modalidad", "PLANILLA"));
             String precioTexto = precioDeVenta();
             String empresa = valor(d.empresa(), "razon_social", "________");
-            var compra = new ActaPdf.Seccion("Compra del equipo", formato.editado("compra")
-                    ? List.of(formato.plano("compra", datos), "Equipo: " + equipo + " (serie " + valor(eq, "numero_serie", "—") + ").")
-                    : List.of("Yo, " + nombreReceptor + ", identificado con DNI " + dni + ", de la empresa " + empresa
+            var compra = new ActaPdf.Seccion("Compra del equipo", List.of("Yo, " + nombreReceptor + ", identificado con DNI " + dni + ", de la empresa " + empresa
                     + ", deseo adquirir el equipo " + equipo + " (serie " + valor(eq, "numero_serie", "—") + ") por el precio pactado de " + precioTexto
                     + (abono ? ", el cual deberé abonar en las cuentas de la empresa adjuntando el voucher del depósito."
                             : ", que será descontado en planilla de acuerdo a la autorización de descuento.")));
@@ -188,30 +415,24 @@ final class PlantillaActa {
             }
             int cuotas = d.cronograma() == null ? 0 : d.cronograma().size();
             String enCuotas = cuotas + (cuotas == 1 ? " cuota" : " cuotas");
-            String autorizacion = formato.editado("autorizacion")
-                    ? formato.plano("autorizacion", datos) + (cuotas > 0 ? " " + enCuotas + ", como dice el cronograma del acta." : "")
-                    : "Acepto y autorizo a mi empleador a que se me descuente el monto de " + precioTexto
+            String autorizacion = "Acepto y autorizo a mi empleador a que se me descuente el monto de " + precioTexto
                             + (cuotas > 0 ? " en " + enCuotas + ", de acuerdo al cronograma del acta." : ".");
             return List.of(compra, new ActaPdf.Seccion("Autorización de descuento", List.of(autorizacion, formato.plano("integro", datos),
                     formato.plano("conformidad", datos), formato.plano("sin-vicios", datos))));
         }
 
-        String precio = vacio(d.asignacion().get("precio_reposicion")) ? null
-                : valor(d.asignacion(), "moneda_reposicion", "USD") + " " + numero(decimal(d.asignacion().get("precio_reposicion")));
-        String notaLegal = NOTA_ENTRE_COMILLAS.matcher(formato.plano("nota", datos)).replaceFirst("$1");
-        String costoDeReposicion = precio == null ? notaLegal : notaLegal + " Costo de reposición de este equipo: " + precio + ".";
+        String precio = precioDeReposicion();
+        String costoDeReposicion = precio.isEmpty() ? notaLegal() : notaLegal() + " Costo de reposición de este equipo: " + precio + ".";
 
         if (Actas.DEVOLUCION.equals(d.tipo())) {
             return List.of(new ActaPdf.Seccion("Devolución del equipo", List.of(
-                    (formato.editado("intro") ? formato.plano("intro", datos) + "\n" : "") + "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", hago la devolución al área de TI del equipo " + equipo
+                    "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", hago la devolución al área de TI del equipo " + equipo
                             + " (serie " + valor(eq, "numero_serie", "—") + "), en las condiciones descritas en el acta.",
                     costoDeReposicion)));
         }
 
         return List.of(
-                new ActaPdf.Seccion("Constancia de entrega", List.of(d.constancia().editado("recibe")
-                        ? d.constancia().plano("recibe", datos) + " " + equipo + " y " + String.join(", ", accesorios()) + "."
-                        : "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", dejo constancia de haber recibido el siguiente "
+                new ActaPdf.Seccion("Constancia de entrega", List.of("Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", dejo constancia de haber recibido el siguiente "
                                 + "equipo informático " + condicion() + ", perteneciente a Océano Corp. para la realización de mis funciones: " + equipo
                                 + " y " + String.join(", ", accesorios()) + ".")),
                 new ActaPdf.Seccion("Responsabilidad sobre el equipo", List.of(d.constancia().plano("responsabilidad", datos), costoDeReposicion)),
@@ -249,11 +470,6 @@ final class PlantillaActa {
         Map<String, Object> eq = d.equipo();
         Map<String, Object> asg = d.asignacion();
 
-        String precio = vacio(asg.get("precio_reposicion")) ? ""
-                : valor(asg, "moneda_reposicion", "USD") + " " + numero(decimal(asg.get("precio_reposicion")));
-        String motivoCrudo = valor(asg, "motivo_asignacion", "");
-        String motivo = MOTIVOS.getOrDefault(motivoCrudo, motivoCrudo.isEmpty() ? "" : primeraMayuscula(motivoCrudo.replace('_', ' ').toLowerCase(ES)));
-
         var filas = new LinkedHashMap<String, String>();
         filas.put("Descripción:", valor(eq, "tipo", ""));
         filas.put("Marca:", valor(eq, "fabricante", ""));
@@ -261,10 +477,8 @@ final class PlantillaActa {
         filas.put("Serie:", valor(eq, "numero_serie", ""));
         filas.put("Capacidad:", "");
         filas.put("Estado:", valor(eq, "estado", "USADO"));
-        List<Map<String, Object>> lineas = lineas(eq);
-        filas.put("Número:", String.join(" / ", lineas.stream().map(l -> valor(l, "numero", "") + (vacio(l.get("operador")) ? ""
-                : " (" + valor(l, "operador", "") + ")")).toList()));
-        filas.put("IMEI SIM CARD:", String.join(" / ", lineas.stream().map(l -> valor(l, "iccid", "")).filter(x -> !x.isEmpty()).toList()));
+        filas.put("Número:", numeros());
+        filas.put("IMEI SIM CARD:", iccids());
         filas.put("IMEI teléfono:", "");
         filas.put("Procesador:", valor(eq, "cpu", ""));
         filas.put("Memoria RAM Y HDD:", memoria);
@@ -274,20 +488,16 @@ final class PlantillaActa {
         filas.put("Accesorios:", valor(asg, "accesorios", "Cargador"));
 
         if (esDevolucion) {
-            String crudo = d.motivoDevolucion() == null ? "" : d.motivoDevolucion();
-            String motivoDevolucion = MOTIVOS_DEVOLUCION.getOrDefault(crudo, crudo.isEmpty() ? "" : primeraMayuscula(crudo.replace('_', ' ').toLowerCase(ES)));
-            String causa = d.causaAveria() == null ? null : CAUSAS_AVERIA.get(d.causaAveria());
-            // Misma fila del formato: en la devolución va el precio de reparación (solo si pagó el usuario)
-            filas.put("Precio de reparación del equipo:", d.costoReparacion() == null ? ""
-                    : (d.monedaReparacion() == null ? "PEN" : d.monedaReparacion()) + " " + numero(d.costoReparacion()));
-            filas.put("Motivo:", causa == null ? motivoDevolucion : motivoDevolucion + " – " + causa.toLowerCase(ES));
-            filas.put("Estado:", estadoAlDevolver(crudo, d.estadoFisico(), valor(eq, "estado", "USADO")));
+            // Misma fila del formato: en la devolución va el precio de reparación
+            filas.put("Precio de reparación del equipo:", precioDeReparacion());
+            filas.put("Motivo:", motivoDeDevolucion());
+            filas.put("Estado:", estadoAlDevolver(d.motivoDevolucion(), d.estadoFisico(), valor(eq, "estado", "USADO")));
         } else {
-            filas.put("Precio de reposición del equipo:", precio);
-            filas.put("Motivo:", motivo);
+            filas.put("Precio de reposición del equipo:", precioDeReposicion());
+            filas.put("Motivo:", motivoDeEntrega());
         }
 
-        List<Map.Entry<String, Boolean>> checklist = filasChecklist(d.checklist());
+        List<Map.Entry<String, Boolean>> checklist = filasChecklist(d.checklist(), d.puntos());
 
         // En la devolución entrega el colaborador y recibe TI
         Firma izquierda = esDevolucion
@@ -299,7 +509,7 @@ final class PlantillaActa {
 
         encabezado(d.formato());
         html.append("<div class=\"fecha\">Fecha: ").append(dia).append(" / ").append(mes).append(" / ").append(anio).append("</div>");
-        html.append("<div class=\"intro\"").append(d.formato().marca("intro")).append(">").append(d.formato().html("intro")).append("</div>");
+        html.append("<div class=\"intro\">").append(d.formato().html("intro")).append("</div>");
 
         html.append("<table class=\"columnas\"><tr><td class=\"col-izq\"><table class=\"tabla\"><thead><tr><th colspan=\"2\">Datos del Equipo</th></tr></thead><tbody>");
         filas.forEach(this::filaDato);
@@ -319,7 +529,7 @@ final class PlantillaActa {
         }
         html.append("</td></tr></table>");
 
-        html.append("<div class=\"nota-legal\"").append(d.formato().marca("nota")).append(">").append(d.formato().html("nota")).append("</div>");
+        html.append("<div class=\"nota-legal\">").append(d.formato().html("nota")).append("</div>");
 
         html.append("<table class=\"firmas\"><tbody><tr><td class=\"firma-col\">");
         bloqueFirma(izquierda);
@@ -372,16 +582,13 @@ final class PlantillaActa {
         String simbolo = "USD".equals(d.monedaVenta()) ? "US$" : "S/";
         String dni = valor(per, "numero_documento", "________");
         VersionFormato formato = d.formato();
-        String capacidad = valor(v, "capacidad", unir(" / ",
-                vacio(eq.get("ssd_gb")) ? null : texto(eq.get("ssd_gb")) + " GB SSD",
-                vacio(eq.get("disco_duro_gb")) ? null : texto(eq.get("disco_duro_gb")) + " GB HDD"));
 
         var filas = new LinkedHashMap<String, String>();
         filas.put("DESCRIPCIÓN:", valor(eq, "tipo", ""));
         filas.put("MARCA:", valor(eq, "fabricante", ""));
         filas.put("MODELO:", valor(eq, "modelo", ""));
         filas.put("SERIE:", valor(eq, "numero_serie", ""));
-        filas.put("CAPACIDAD:", capacidad);
+        filas.put("CAPACIDAD:", capacidad());
         filas.put("ESTADO:", valor(v, "estado", "Usado"));
         filas.put("NÚMERO:", valor(v, "numero", ""));
         filas.put("IMEI TELÉFONO:", valor(v, "imei", ""));
@@ -422,7 +629,7 @@ final class PlantillaActa {
         }
 
         // Autorización de descuento
-        html.append("<div class=\"pagina-2\"><div class=\"titulo-constancia\"").append(formato.marca("titulo-autorizacion")).append(">")
+        html.append("<div class=\"pagina-2\"><div class=\"titulo-constancia\">")
                 .append(formato.html("titulo-autorizacion")).append("</div>");
         parrafo(formato, "autorizacion", true);
 
@@ -525,9 +732,14 @@ final class PlantillaActa {
     /**
      * Las 17 filas de la hoja oficial, con "x" solo en lo que TI marcó. Las actas anteriores a este
      * checklist marcaban fijas las 12 que no guardaban: se siguen mostrando como se firmaron.
+     *
+     * @param puntos los del formato con que se entregó, si se armó por bloques; null, los de la hoja oficial
      */
-    static List<Map.Entry<String, Boolean>> filasChecklist(Map<String, Object> marcados) {
+    static List<Map.Entry<String, Boolean>> filasChecklist(Map<String, Object> marcados, List<String> puntos) {
         Map<String, Object> check = marcados == null ? Map.of() : marcados;
+        if (puntos != null) {
+            return puntos.stream().map(punto -> Map.entry(punto, !vacio(check.get(ChecklistEntrega.claveDe(punto))))).toList();
+        }
         boolean antiguo = ChecklistEntrega.esAntiguo(check);
         List<String> segunLoGuardado = List.of("vpn", "office", "siga", "antivirus");
 

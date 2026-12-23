@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import pe.osf.nexus.actas.ChecklistEntrega;
+import pe.osf.nexus.actas.ListaDeEntrega;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.inventario.catalogos.ModeloService;
@@ -54,6 +54,7 @@ public class AsignacionController {
     private final JdbcTemplate bd;
     private final InformesTecnicos informesTecnicos;
     private final InformeTecnicoPdf informeTecnicoPdf;
+    private final ListaDeEntrega listaDeEntrega;
 
     /** Equipo que se puede asignar, con el checklist sugerido para el acta: solo los ítems que admite su tipo. */
     /**
@@ -123,7 +124,7 @@ public class AsignacionController {
                  ORDER BY e.etiqueta
                 """, (r, n) -> {
             // Los ítems que admite su tipo; en cómputo se sugiere lo que ya consta en la ficha (VPN, Office, SIGA, antivirus)
-            var checklist = ChecklistEntrega.sinMarcar(r.getString("categoria"));
+            var checklist = listaDeEntrega.sinMarcar(r.getString("categoria"));
             if (checklist.containsKey("vpn")) {
                 checklist.put("vpn", r.getString("vpn") != null && !r.getString("vpn").isBlank());
                 checklist.put("office", r.getBoolean("office"));

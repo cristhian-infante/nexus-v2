@@ -11,25 +11,16 @@ const ANCHO_A4 = 794
 export function Hoja({
   html,
   titulo,
-  cambiados = [],
-  activo = null,
-  alElegir,
   className,
 }: {
   html: string
   titulo: string
-  /** Los textos que cambiaron, para resaltarlos */
-  cambiados?: string[]
-  activo?: string | null
-  /** Al hacer clic en un texto que se puede editar */
-  alElegir?: (clave: string) => void
   className?: string
 }) {
   const caja = useRef<HTMLDivElement>(null)
   const marco = useRef<HTMLIFrameElement>(null)
   const [disponible, setDisponible] = useState(0)
   const [medida, setMedida] = useState({ ancho: ANCHO_A4, alto: 1123 })
-  const resaltados = cambiados.join(' ')
 
   useEffect(() => {
     const elemento = caja.current
@@ -61,29 +52,6 @@ export function Hoja({
     const luego = window.setTimeout(medir, 120)
     return () => window.clearTimeout(luego)
   }, [html])
-
-  useEffect(() => {
-    const documento = marco.current?.contentDocument
-    if (!documento) return
-    const claves = new Set(resaltados.split(' '))
-    documento.querySelectorAll<HTMLElement>('[data-texto]').forEach((e) => {
-      e.classList.toggle('cambio', claves.has(e.dataset.texto ?? ''))
-      e.classList.toggle('activo', e.dataset.texto === activo)
-    })
-  }, [html, resaltados, activo])
-
-  useEffect(() => {
-    const documento = marco.current?.contentDocument
-    if (!documento || !alElegir) return
-    const elegir = (evento: Event) => {
-      const clave = (evento.target as Element | null)
-        ?.closest?.('[data-texto]')
-        ?.getAttribute('data-texto')
-      if (clave) alElegir(clave)
-    }
-    documento.addEventListener('click', elegir)
-    return () => documento.removeEventListener('click', elegir)
-  }, [html, alElegir])
 
   const escala = disponible ? Math.min(1, disponible / medida.ancho) : 1
   return (

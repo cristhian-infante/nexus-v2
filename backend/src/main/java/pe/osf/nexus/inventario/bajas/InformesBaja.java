@@ -164,6 +164,7 @@ public class InformesBaja {
         snapshot.put("modelo", e.get("modelo"));
         snapshot.put("numero_serie", e.get("numero_serie"));
         snapshot.put("empresa", e.get("empresa"));
+        snapshot.put("categoria", e.get("categoria"));
 
         long id = bd.queryForObject("""
                 INSERT INTO informes_baja (codigo, equipo_id, estado, fecha_informe, sucursal, ubicacion, unidad_funcional, usuario_equipo,
@@ -461,7 +462,7 @@ public class InformesBaja {
     private Map<String, Object> equipo(String etiqueta) {
         var e = Filas.primeraONula(bd.queryForList("""
                 SELECT e.id, e.etiqueta, e.estado, e.numero_serie, t.nombre AS tipo, f.nombre AS fabricante, m.nombre AS modelo, s.nombre AS sede,
-                       em.razon_social AS empresa
+                       em.razon_social AS empresa, COALESCE(t.categoria, 'COMPUTO') AS categoria
                   FROM equipos e
                   LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
                   LEFT JOIN fabricantes f ON f.id = e.fabricante_id

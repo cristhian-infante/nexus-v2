@@ -1,9 +1,6 @@
 package pe.osf.nexus.inventario.mantenimientos;
 
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
@@ -12,6 +9,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,8 +20,15 @@ import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Marca;
 import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.DatosDeHoja;
+import pe.osf.nexus.formatos.DatosDeHoja.Firmante;
+import pe.osf.nexus.formatos.DatosDeHoja.Foto;
 import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.FotosDeHoja;
+import pe.osf.nexus.formatos.HojaDeBloques;
+import pe.osf.nexus.formatos.HojaPdf;
 import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.Procesos;
 import pe.osf.nexus.formatos.VersionFormato;
 
 /**
@@ -81,12 +86,15 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
     private final Archivos archivos;
     private final MantenimientoConsultas consultas;
     private final Formatos formatos;
+    private final FotosDeHoja fotosDeHoja;
 
-    public InformeMantenimientoPdf(JdbcTemplate bd, Archivos archivos, MantenimientoConsultas consultas, Formatos formatos) {
+    public InformeMantenimientoPdf(JdbcTemplate bd, Archivos archivos, MantenimientoConsultas consultas, Formatos formatos,
+                                   FotosDeHoja fotosDeHoja) {
         this.bd = bd;
         this.archivos = archivos;
         this.consultas = consultas;
         this.formatos = formatos;
+        this.fotosDeHoja = fotosDeHoja;
     }
 
     public byte[] generar(long id) {
@@ -100,40 +108,86 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
                  WHERE mantenimiento_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png') ORDER BY created_at, id
                 """, id);
         // El informe existe desde que se envía: la programación puede ser de antes de publicar el formato
-        String html = html(m, fotos, formatos.vigente(CatalogoFormatos.MANTENIMIENTO, m.get("enviado_en")));
+        VersionFormato formato = formatos.vigente(CatalogoFormatos.MANTENIMIENTO, mapa(consultas.leer(m.get("snapshot")).get("equipo")).get("categoria"),
+                m.get("enviado_en"));
 
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el PDF del informe " + id, ex);
-        }
+        return HojaPdf.de(formato.porBloques() ? HojaDeBloques.html(formato, datosDeHoja(m, imagen((String) m.get("firma_ti_ruta"), null),
+                imagen((String) m.get("firma_cliente_ruta"), null), fotosDeHoja.de(fotos))) : html(m, fotos, formato));
     }
 
     @Override
-    public boolean arma(String clave) {
-        return CatalogoFormatos.MANTENIMIENTO.equals(clave);
+    public boolean arma(String proceso) {
+        return CatalogoFormatos.MANTENIMIENTO.equals(proceso);
     }
 
     @Override
-    public String muestra(VersionFormato version) {
+    public String muestra(VersionFormato version, boolean celular) {
         var hoy = LocalDate.now();
         var m = new HashMap<String, Object>(Map.of("codigo", "MAN-2026-0001", "tipo", "PREVENTIVO", "programacion", "Mantenimiento anual",
                 "fecha_mantenimiento", Date.valueOf(hoy), "fecha_programada", Date.valueOf(hoy), "enviado_en", Timestamp.valueOf(hoy.atTime(10, 0)),
                 "firma_ti_nombre", "LUIS SOTO", "descripcion", "Encendía con normalidad, con polvo en el ventilador.", "acciones_realizadas",
                 "Limpieza interna y actualización del sistema.", "observaciones_cliente", "Conforme."));
         m.put("tareas", "{\"limpieza_interna\": true, \"limpieza_externa\": true, \"sistema_operativo\": true}");
-        m.put("snapshot", """
-                {"equipo": {"etiqueta": "OSFLAP0001", "numero_serie": "5CD1234ABC", "tipo": "Laptop", "fabricante": "HP", "modelo": "ENVY x360",
-                            "cpu": "Intel Core i5", "ram_gb": 16, "ssd_gb": 512, "sistema_operativo": "Windows 11 Pro", "sede": "Paita",
-                            "empresa": "Oceano Seafood S.A."},
-                 "persona": {"nombre": "Rosa Vega Quispe", "tipo_documento": "DNI", "numero_documento": "45678912", "cargo": "Analista",
+        String equipo = celular ? """
+                {"etiqueta": "OSFCEL0001", "numero_serie": "R5CX10ABCDE", "tipo": "Celular", "fabricante": "Samsung", "modelo": "Galaxy A55",
+                 "ram_gb": 8, "sistema_operativo": "Android 15", "sede": "Paita", "empresa": "Oceano Seafood S.A."}""" : """
+                {"etiqueta": "OSFLAP0001", "numero_serie": "5CD1234ABC", "tipo": "Laptop", "fabricante": "HP", "modelo": "ENVY x360",
+                 "cpu": "Intel Core i5", "ram_gb": 16, "ssd_gb": 512, "sistema_operativo": "Windows 11 Pro", "sede": "Paita",
+                 "empresa": "Oceano Seafood S.A."}""";
+        m.put("snapshot", "{\"equipo\": " + equipo + """
+                , "persona": {"nombre": "Rosa Vega Quispe", "tipo_documento": "DNI", "numero_documento": "45678912", "cargo": "Analista",
                              "area": "Administración"}}""");
 
-        return MuestraDeFormato.conEstilos(html(m, List.of(Map.of("categoria", "FRONTAL")), version));
+        return MuestraDeFormato.conEstilos(version.porBloques() ? HojaDeBloques.html(version, datosDeHoja(m, DatosDeHoja.FIRMA_DE_MUESTRA,
+                DatosDeHoja.FIRMA_DE_MUESTRA, FotosDeHoja.DE_MUESTRA)) : html(m, List.of(Map.of("categoria", "FRONTAL")), version));
+    }
+
+    private DatosDeHoja datosDeHoja(Map<String, Object> m, String firmaTi, String firmaCliente, List<Foto> fotos) {
+        Map<String, Object> snapshot = consultas.leer(m.get("snapshot"));
+        Map<String, Object> equipo = mapa(snapshot.get("equipo"));
+        Map<String, Object> persona = mapa(snapshot.get("persona"));
+        var datos = new LinkedHashMap<String, String>();
+        datos.put("nombre", persona.isEmpty() ? "Equipo sin usuario asignado" : oNada(persona.get("nombre")));
+        datos.put("documento", (oNada(persona.get("tipo_documento")) + " " + oNada(persona.get("numero_documento"))).trim());
+        datos.put("cargo", oNada(persona.get("cargo")));
+        datos.put("area", oNada(persona.get("area")));
+        datos.put("etiqueta", oNada(equipo.get("etiqueta")));
+        datos.put("serie", oNada(equipo.get("numero_serie")));
+        datos.put("equipo", oNada(MantenimientoConsultas.descripcion(equipo)));
+        datos.put("nombre_pc", oNada(equipo.get("nombre_pc")));
+        datos.put("cpu", oNada(equipo.get("cpu")));
+        datos.put("memoria", oNada(hardware(equipo)));
+        datos.put("so", oNada(equipo.get("sistema_operativo")));
+        datos.put("empresa", oNada(equipo.get("empresa")));
+        datos.put("sede", oNada(equipo.get("sede")));
+        datos.put("codigo", oNada(m.get("codigo")));
+        datos.put("tipo_mantenimiento", TIPOS.getOrDefault(oNada(m.get("tipo")), oNada(m.get("tipo"))));
+        datos.put("programacion", oNada(m.get("programacion")));
+        datos.put("fecha", m.get("fecha_mantenimiento") == null ? "" : fecha(m.get("fecha_mantenimiento")));
+        datos.put("fecha_programada", m.get("fecha_programada") == null ? "" : fecha(m.get("fecha_programada")));
+        datos.put("ti", oNada(m.get("firma_ti_nombre")));
+        datos.put("encontrado", oNada(m.get("descripcion")));
+        datos.put("acciones", oNada(m.get("acciones_realizadas")));
+        datos.put("repuestos", oNada(m.get("repuestos_utilizados")));
+        datos.put("proximo", m.get("proximo_mantenimiento") == null ? "" : fecha(m.get("proximo_mantenimiento")));
+        datos.put("observaciones", oNada(m.get("observaciones_cliente")));
+
+        var hechas = consultas.tareas(m.get("tareas"));
+        String tareas = HojaDeBloques.puntos("", Mantenimientos.TAREAS.entrySet().stream().map(t -> Map.entry(t.getValue(), hechas.getOrDefault(t.getKey(), false))).toList());
+        Firmante cliente = persona.isEmpty() ? new Firmante("", null, "Equipo sin usuario asignado: no requiere conformidad.")
+                : new Firmante(datos.get("nombre"), firmaCliente, m.get("firmado_en") == null ? "Pendiente de firma" : "Firmado el " + fechaHora(m.get("firmado_en")));
+
+        return new DatosDeHoja(datos, Map.of(Procesos.TI, new Firmante(datos.get("ti"), firmaTi, null), Procesos.PERSONA, cliente),
+                Map.of(Procesos.TAREAS, tareas), Map.of(), fotos, pie(m));
+    }
+
+    private static String pie(Map<String, Object> m) {
+        return "Documento generado por " + Marca.nombre() + " · " + m.get("codigo")
+                + (m.get("hash_documento") == null ? "" : " · Huella SHA-256: " + m.get("hash_documento"));
+    }
+
+    private static String oNada(Object valor) {
+        return valor == null ? "" : valor.toString();
     }
 
     private String html(Map<String, Object> m, List<Map<String, Object>> fotos, VersionFormato f) {
@@ -155,7 +209,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
                 .append("</td></tr></table>");
 
         // Equipo
-        html.append("<div class=\"franja\"").append(f.marca("equipo")).append(">").append(f.html("equipo")).append("</div><table class=\"datos\">");
+        html.append("<div class=\"franja\">").append(f.html("equipo")).append("</div><table class=\"datos\">");
         fila(html, "Etiqueta", texto(equipo.get("etiqueta")), "N° de serie", texto(equipo.get("numero_serie")));
         fila(html, "Equipo", MantenimientoConsultas.descripcion(equipo), "Nombre del PC", texto(equipo.get("nombre_pc")));
         fila(html, "Procesador", texto(equipo.get("cpu")), "Memoria / disco", hardware(equipo));
@@ -164,7 +218,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
         html.append("</table>");
 
         // Usuario y técnico
-        html.append("<div class=\"franja\"").append(f.marca("usuario")).append(">").append(f.html("usuario")).append("</div><table class=\"datos\">");
+        html.append("<div class=\"franja\">").append(f.html("usuario")).append("</div><table class=\"datos\">");
         if (persona.isEmpty()) {
             fila(html, "Usuario", "Equipo sin usuario asignado", "Técnico", texto(m.get("firma_ti_nombre")));
         } else {
@@ -176,7 +230,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
         html.append("</table>");
 
         // Tareas
-        html.append("<div class=\"franja\"").append(f.marca("tareas")).append(">").append(f.html("tareas")).append("</div><table class=\"tareas\">");
+        html.append("<div class=\"franja\">").append(f.html("tareas")).append("</div><table class=\"tareas\">");
         var tareas = consultas.tareas(m.get("tareas"));
         var claves = List.copyOf(Mantenimientos.TAREAS.keySet());
         for (int i = 0; i < claves.size(); i += 2) {
@@ -195,14 +249,14 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
         html.append("</table>");
 
         // Diagnóstico y trabajo
-        html.append("<div class=\"franja\"").append(f.marca("trabajo")).append(">").append(f.html("trabajo")).append("</div>");
+        html.append("<div class=\"franja\">").append(f.html("trabajo")).append("</div>");
         bloque(html, f, "encontrado", (String) m.get("descripcion"));
         bloque(html, f, "acciones", (String) m.get("acciones_realizadas"));
         bloque(html, f, "repuestos", m.get("repuestos_utilizados") == null ? "Ninguno." : (String) m.get("repuestos_utilizados"));
         bloque(html, f, "proximo", m.get("proximo_mantenimiento") == null ? "Sin fecha recomendada." : fecha(m.get("proximo_mantenimiento")));
 
         if (!fotos.isEmpty()) {
-            html.append("<div class=\"franja\"").append(f.marca("evidencias")).append(">").append(f.html("evidencias")).append("</div><table class=\"fotos\">");
+            html.append("<div class=\"franja\">").append(f.html("evidencias")).append("</div><table class=\"fotos\">");
             for (int i = 0; i < fotos.size(); i += 2) {
                 html.append("<tr>");
                 for (int j = i; j < i + 2; j++) {
@@ -225,7 +279,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
 
         // Conformidad
         if (m.get("observaciones_cliente") != null) {
-            html.append("<div class=\"franja\"").append(f.marca("observaciones")).append(">").append(f.html("observaciones")).append("</div><div class=\"texto\">").append(e((String) m.get("observaciones_cliente")))
+            html.append("<div class=\"franja\">").append(f.html("observaciones")).append("</div><div class=\"texto\">").append(e((String) m.get("observaciones_cliente")))
                     .append("</div>");
         }
 
@@ -234,7 +288,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
         if (firmaTecnico != null) {
             html.append("<img src=\"").append(firmaTecnico).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(texto(m.get("firma_ti_nombre")))).append("</div><div class=\"rol\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div></td><td>");
+        html.append("</div><div class=\"linea\">").append(e(texto(m.get("firma_ti_nombre")))).append("</div><div class=\"rol\">").append(f.html("firma-ti")).append("</div></td><td>");
         if (persona.isEmpty()) {
             html.append("<div class=\"imagen\"></div><div class=\"sin-firma\">Equipo sin usuario asignado: no requiere conformidad.</div>");
         } else {
@@ -243,17 +297,12 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
             if (firmaCliente != null) {
                 html.append("<img src=\"").append(firmaCliente).append("\"/>");
             }
-            html.append("</div><div class=\"linea\">").append(e(texto(persona.get("nombre")))).append("</div><div class=\"rol\"").append(f.marca("firma-usuario")).append(">").append(f.html("firma-usuario"))
+            html.append("</div><div class=\"linea\">").append(e(texto(persona.get("nombre")))).append("</div><div class=\"rol\">").append(f.html("firma-usuario"))
                     .append(m.get("firmado_en") != null ? " · " + fechaHora(m.get("firmado_en")) : " · pendiente de firma").append("</div>");
         }
         html.append("</td></tr></table>");
 
-        html.append("<div class=\"pie-documento\">Documento generado por " + Marca.nombre() + " · ").append(e(codigo));
-        if (m.get("hash_documento") != null) {
-            html.append(" · Huella SHA-256: ").append(m.get("hash_documento"));
-        }
-
-        return html.append("</div></body></html>").toString();
+        return html.append("<div class=\"pie-documento\">").append(e(pie(m))).append("</div></body></html>").toString();
     }
 
     private static void fila(StringBuilder html, String k1, String v1, String k2, String v2) {
@@ -262,7 +311,7 @@ public class InformeMantenimientoPdf implements MuestraDeFormato {
     }
 
     private static void bloque(StringBuilder html, VersionFormato f, String titulo, String texto) {
-        html.append("<div class=\"subtitulo\"").append(f.marca(titulo)).append(">").append(f.html(titulo)).append("</div><div class=\"texto\">").append(e(nulo(texto))).append("</div>");
+        html.append("<div class=\"subtitulo\">").append(f.html(titulo)).append("</div><div class=\"texto\">").append(e(nulo(texto))).append("</div>");
     }
 
     private static String hardware(Map<String, Object> equipo) {

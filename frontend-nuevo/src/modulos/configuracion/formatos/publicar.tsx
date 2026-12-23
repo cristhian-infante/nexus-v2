@@ -25,6 +25,7 @@ export function PublicarVersion({
   versionActual,
   propuesta,
   pideCodigo = false,
+  aviso,
   guardando,
   errores,
   alPublicar,
@@ -35,13 +36,15 @@ export function PublicarVersion({
   /** Lo que ya dice el Excel subido */
   propuesta?: Partial<DatosDePublicacion>
   pideCodigo?: boolean
+  /** Lo que pasa con los demás formatos al publicar este */
+  aviso?: string
   guardando: boolean
   errores: Record<string, string>
   alPublicar: (datos: DatosDePublicacion) => void
   alCerrar: () => void
 }) {
   const [datos, setDatos] = useState<DatosDePublicacion>({
-    version: propuesta?.version ?? siguienteVersion(versionActual),
+    version: propuesta?.version ?? (versionActual ? siguienteVersion(versionActual) : '01'),
     aprobacion: propuesta?.aprobacion ?? hoy(),
     nota: '',
     codigo: propuesta?.codigo ?? '',
@@ -71,8 +74,8 @@ export function PublicarVersion({
           <DialogHeader>
             <DialogTitle>Publicar {nombre}</DialogTitle>
             <DialogDescription className="text-pretty">
-              Vale para los documentos que se creen desde ahora. Los anteriores se siguen abriendo
-              con la versión {versionActual}.
+              {aviso && `${aviso} `}
+              Vale para los documentos que se creen desde ahora: los que ya existen no cambian.
             </DialogDescription>
           </DialogHeader>
           {pideCodigo && (
@@ -112,7 +115,9 @@ export function PublicarVersion({
               id="publicar-nota"
               value={datos.nota}
               maxLength={300}
-              placeholder="El plazo de devolución pasa a 48 horas"
+              placeholder={
+                versionActual ? 'El plazo de devolución pasa a 48 horas' : 'Primera versión'
+              }
               onChange={(e) => poner({ nota: e.target.value })}
             />
           </Campo>

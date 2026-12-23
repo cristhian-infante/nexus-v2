@@ -87,7 +87,7 @@ public class FormatoVacaciones implements MuestraDeFormato {
         try {
             byte[] imagen = firmaDibujada != null ? firmaDibujada : firma == null ? null : Files.readAllBytes(firma);
 
-            return llenar(libro(formatos.actual(CatalogoFormatos.VACACIONES)), colaborador(userId), inicio, fin, solicitud, imagen);
+            return llenar(libro(formatos.actual(CatalogoFormatos.VACACIONES, null)), colaborador(userId), inicio, fin, solicitud, imagen);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo generar el formato de vacaciones", e);
         }
@@ -95,7 +95,7 @@ public class FormatoVacaciones implements MuestraDeFormato {
 
     /** El código de la versión vigente, para el nombre del archivo */
     public String codigo() {
-        return formatos.actual(CatalogoFormatos.VACACIONES).codigo();
+        return formatos.actual(CatalogoFormatos.VACACIONES, null).codigo();
     }
 
     /** El Excel vacío de una versión */
@@ -133,7 +133,7 @@ public class FormatoVacaciones implements MuestraDeFormato {
     }
 
     @Override
-    public String muestra(VersionFormato version) {
+    public String muestra(VersionFormato version, boolean celular) {
         return muestra(libro(version));
     }
 

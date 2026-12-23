@@ -8,16 +8,20 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.comun.ErrorDeValidacion;
@@ -25,11 +29,12 @@ import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.formatos.Formatos.Borrador;
 import pe.osf.nexus.formatos.Formatos.Detalle;
 import pe.osf.nexus.formatos.Formatos.Logo;
+import pe.osf.nexus.formatos.Formatos.Nuevo;
 import pe.osf.nexus.formatos.Formatos.Publicacion;
 import pe.osf.nexus.formatos.Formatos.Resumen;
 import pe.osf.nexus.operaciones.vacaciones.FormatoVacaciones;
 
-/** Administración → Formatos: cambiar lo que dicen las actas, los informes y el Excel de vacaciones, sin tocar código. */
+/** Administración → Formatos: armar las actas y los informes, y cambiar el Excel de vacaciones, sin tocar código. */
 @RestController
 @RequestMapping("/api/configuracion/formatos")
 @PreAuthorize("hasAuthority('configuracion.formatos.gestionar')")
@@ -45,9 +50,26 @@ public class FormatoController {
     public record Vista(String html) {
     }
 
+    public record OpcionDeProceso(String clave, String nombre) {
+    }
+
+    public record Nombre(String nombre) {
+    }
+
     @GetMapping
     public List<Resumen> lista() {
         return formatos.lista();
+    }
+
+    /** Cuándo se puede usar un formato nuevo: los documentos que sabe generar el sistema */
+    @GetMapping("/procesos")
+    public List<OpcionDeProceso> procesos() {
+        return Procesos.todos().stream().map(p -> new OpcionDeProceso(p.clave(), p.nombre())).toList();
+    }
+
+    @PostMapping
+    public Detalle crear(@RequestBody Nuevo nuevo) {
+        return formatos.crear(nuevo);
     }
 
     @GetMapping("/{clave}")
@@ -55,16 +77,47 @@ public class FormatoController {
         return formatos.detalle(clave);
     }
 
-    /** Cómo queda lo que se está escribiendo, con datos de ejemplo. No guarda nada. */
+    @PutMapping("/{clave}/nombre")
+    public Detalle cambiarNombre(@PathVariable String clave, @RequestBody Nombre datos) {
+        return formatos.cambiarNombre(clave, datos.nombre());
+    }
+
+    @DeleteMapping("/{clave}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable String clave) {
+        formatos.eliminar(clave);
+    }
+
+    @PostMapping("/{clave}/archivar")
+    public Detalle archivar(@PathVariable String clave) {
+        return formatos.archivar(clave);
+    }
+
+    @PostMapping("/{clave}/usar")
+    public Detalle volverAUsar(@PathVariable String clave) {
+        return formatos.volverAUsar(clave);
+    }
+
+    @PutMapping("/{clave}/borrador")
+    public Detalle guardarBorrador(@PathVariable String clave, @RequestBody Borrador borrador) {
+        return formatos.guardarBorrador(clave, borrador);
+    }
+
+    @DeleteMapping("/{clave}/borrador")
+    public Detalle descartarBorrador(@PathVariable String clave) {
+        return formatos.descartarBorrador(clave);
+    }
+
+    /** Cómo queda lo que se está armando, con datos de ejemplo. No guarda nada. */
     @PostMapping("/{clave}/vista")
-    public Vista vista(@PathVariable String clave, @RequestBody Borrador borrador) {
-        return vista(formatos.borrador(clave, borrador));
+    public Vista vista(@PathVariable String clave, @RequestBody Borrador borrador, @RequestParam(defaultValue = "false") boolean celular) {
+        return vista(formatos.borrador(clave, borrador), celular);
     }
 
     /** Una versión publicada; 0, la de origen */
     @GetMapping("/{clave}/versiones/{id}/vista")
     public Vista vistaDeVersion(@PathVariable String clave, @PathVariable long id) {
-        return vista(formatos.paraVer(clave, id));
+        return vista(formatos.paraVer(clave, id), false);
     }
 
     @PostMapping("/{clave}/versiones")
@@ -108,9 +161,9 @@ public class FormatoController {
         return formatos.publicarExcel(CatalogoFormatos.VACACIONES, new Publicacion(desde, version, aprobacion, nota, codigo, null, null, null), libro);
     }
 
-    private Vista vista(VersionFormato version) {
-        return new Vista(muestras.stream().filter(m -> m.arma(version.formato().clave())).findFirst()
-                .orElseThrow(() -> new NoEncontrado("Este formato no tiene vista previa.")).muestra(version));
+    private Vista vista(VersionFormato version, boolean celular) {
+        return new Vista(muestras.stream().filter(m -> m.arma(version.formato().proceso())).findFirst()
+                .orElseThrow(() -> new NoEncontrado("Este formato no tiene vista previa.")).muestra(version, celular));
     }
 
     private static byte[] bytes(MultipartFile archivo) {

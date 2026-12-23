@@ -18,7 +18,7 @@ import { Campo } from '@/compartido/panel'
 import { Seleccion } from '@/compartido/seleccion'
 import { api, ErrorApi } from '@/nucleo/api'
 import { cn } from '@/lib/utils'
-import { ETIQUETAS_CHECKLIST } from '@/modulos/inventario/equipos/modelo'
+import { puntosDelChecklist } from '@/modulos/inventario/equipos/modelo'
 import { API_SOLICITUDES, type DetalleSolicitud, type TareaSolicitud } from './modelo'
 
 /** Un equipo que se puede entregar (GET /api/inventario/asignaciones/equipos-asignables) */
@@ -110,14 +110,12 @@ export function ElegirEquipoDeTarea({
     .filter((e) => !texto || `${e.etiqueta} ${e.descripcion ?? ''}`.toLowerCase().includes(texto))
     .slice(0, 40)
   const computo = equipo?.categoria === 'COMPUTO'
-  const items = Object.keys(ETIQUETAS_CHECKLIST).filter(
-    (clave) => clave in (equipo?.checklistSugerido ?? {}),
-  )
+  const items = puntosDelChecklist(equipo?.checklistSugerido)
   // Un error que no es de un campo de aquí (p. ej. del acta o de la persona)
   const otroError =
     errores.general ??
     Object.entries(errores).find(([campo]) => !CAMPOS_PROPIOS.includes(campo))?.[1]
-  const todos = items.length > 0 && items.every((clave) => checklist[clave])
+  const todos = items.length > 0 && items.every(({ clave }) => checklist[clave])
 
   const elegir = (e: EquipoAsignable) => {
     setEquipo(e)
@@ -376,13 +374,13 @@ export function ElegirEquipoDeTarea({
                   type="button"
                   className="self-start text-xs font-medium text-primary hover:underline"
                   onClick={() =>
-                    setChecklist(Object.fromEntries(items.map((clave) => [clave, !todos])))
+                    setChecklist(Object.fromEntries(items.map(({ clave }) => [clave, !todos])))
                   }
                 >
                   {todos ? 'Desmarcar todo' : 'Marcar todo'}
                 </button>
                 <div className="grid gap-1.5 sm:grid-cols-2">
-                  {items.map((clave) => (
+                  {items.map(({ clave, etiqueta }) => (
                     <label key={clave} className="flex cursor-pointer items-center gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -390,7 +388,7 @@ export function ElegirEquipoDeTarea({
                         checked={!!checklist[clave]}
                         onChange={(e) => setChecklist((c) => ({ ...c, [clave]: e.target.checked }))}
                       />
-                      {ETIQUETAS_CHECKLIST[clave]}
+                      {etiqueta}
                     </label>
                   ))}
                 </div>

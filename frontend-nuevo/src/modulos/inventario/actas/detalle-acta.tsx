@@ -39,7 +39,7 @@ import { fecha, fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import {
-  ETIQUETAS_CHECKLIST,
+  puntosDelChecklist,
   MOTIVOS_DEVOLUCION,
   TIPO_DE_ACTA,
 } from '@/modulos/inventario/equipos/modelo'
@@ -423,11 +423,9 @@ function Contenido({
   alVerDocumento: (d: DocumentoAbierto) => void
 }) {
   const persona = personaDelActa(a)
-  const checklist = Object.keys(ETIQUETAS_CHECKLIST).filter(
-    (clave) => a.checklist && clave in a.checklist,
-  )
-  const hechos = checklist.filter((clave) => a.checklist?.[clave])
-  const faltan = checklist.filter((clave) => !a.checklist?.[clave])
+  const checklist = puntosDelChecklist(a.checklist)
+  const hechos = checklist.filter(({ clave }) => a.checklist?.[clave])
+  const faltan = checklist.filter(({ clave }) => !a.checklist?.[clave])
 
   return (
     <>
@@ -435,10 +433,10 @@ function Contenido({
         <Seccion titulo="Se entregó configurado con">
           {hechos.length > 0 ? (
             <ul className="grid gap-1 text-sm @sm:grid-cols-2">
-              {hechos.map((clave) => (
+              {hechos.map(({ clave, etiqueta }) => (
                 <li key={clave} className="flex items-start gap-1.5">
                   <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
-                  {ETIQUETAS_CHECKLIST[clave]}
+                  {etiqueta}
                 </li>
               ))}
             </ul>
@@ -447,7 +445,7 @@ function Contenido({
           )}
           {faltan.length > 0 && (
             <p className="mt-2 text-xs text-pretty text-muted-foreground">
-              Sin configurar: {faltan.map((clave) => ETIQUETAS_CHECKLIST[clave]).join(', ')}
+              Sin configurar: {faltan.map((punto) => punto.etiqueta).join(', ')}
             </p>
           )}
         </Seccion>

@@ -30,7 +30,9 @@ export function Versiones({ formato }: { formato: DetalleDeFormato }) {
             <div className="min-w-0 flex-1 basis-52">
               <p className="flex items-center gap-2 font-medium">
                 Versión {v.version}
-                {i === 0 && <Badge variant="secondary">En uso</Badge>}
+                {i === 0 && formato.estado === 'EN_USO' && (
+                  <Badge variant="secondary">En uso</Badge>
+                )}
               </p>
               <p className="text-sm break-words">{v.nota}</p>
               <p className="text-xs text-muted-foreground">

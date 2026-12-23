@@ -100,6 +100,11 @@ public class AuditoriaConsultas {
                       FROM informes_tecnicos i JOIN equipos e ON e.id = i.equipo_id WHERE i.id IN (:ids)
                     """),
             Map.entry("formatos_versiones", "SELECT id, CONCAT_WS(' · ', titulo, 'versión ' || version), NULL FROM formatos_versiones WHERE id IN (:ids)"),
+            Map.entry("formatos_propios", "SELECT id, nombre, NULL FROM formatos_propios WHERE id IN (:ids)"),
+            Map.entry("formatos_uso", """
+                    SELECT u.id, CONCAT_WS(' · ', COALESCE(p.nombre, (SELECT v.titulo FROM formatos_versiones v WHERE v.formato = u.formato ORDER BY v.id DESC LIMIT 1),
+                                                           u.formato, 'el de todos'), NULLIF(u.equipos, 'TODOS')), NULL
+                      FROM formatos_uso u LEFT JOIN formatos_propios p ON p.clave = u.formato WHERE u.id IN (:ids)"""),
             Map.entry("planes_linea", """
                     SELECT p.id, o.nombre || ' · ' || p.nombre, '/inventario/planes-linea'
                       FROM planes_linea p JOIN operadores o ON o.id = p.operador_id WHERE p.id IN (:ids)"""),
