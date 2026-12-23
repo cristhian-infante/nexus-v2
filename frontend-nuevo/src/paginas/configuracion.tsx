@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { catalogosVisibles } from '@/modulos/configuracion/catalogos/definiciones'
 import { PESTANAS_DATOS } from '@/modulos/configuracion/datos/modelo'
 import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
@@ -45,9 +46,9 @@ export function Configuracion() {
   }
 
   return (
-    <div className="w-full max-w-[120rem]">
-      <h1 className="text-2xl font-semibold tracking-tight">Configuración</h1>
-      <div className="mt-6 grid items-start gap-4 2xl:grid-cols-2">
+    <div data-suelta>
+      <Encabezado titulo="Configuración" />
+      <div className="grid items-start gap-4 2xl:grid-cols-2">
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-semibold">Tema</h2>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">

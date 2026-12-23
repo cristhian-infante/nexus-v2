@@ -147,7 +147,7 @@ function Fotos({ d, editable }: { d: DetalleInforme; editable: boolean }) {
   if (!editable && d.evidencias.length === 0) return null
   return (
     <section>
-      <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
         Fotos {d.evidencias.length > 0 && `(${d.evidencias.length})`}
       </h3>
       {d.evidencias.length > 0 && (
@@ -273,7 +273,7 @@ function EditarInforme({
                 className={cn(
                   'rounded-full border px-3 py-1 text-sm',
                   datos.tipo === t.valor
-                    ? 'border-transparent bg-foreground text-background'
+                    ? 'border-transparent bg-accent font-medium text-accent-foreground'
                     : 'hover:bg-muted',
                 )}
               >
@@ -429,9 +429,7 @@ function VerInforme({
           </div>
         </dl>
         <section>
-          <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Qué se hizo
-          </h3>
+          <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Qué se hizo</h3>
           <ul className="grid gap-x-4 gap-y-0.5 text-sm sm:grid-cols-2">
             {hechas.map((t) => (
               <li key={t.clave} className="flex items-start gap-1.5">
@@ -450,9 +448,7 @@ function VerInforme({
           ([titulo, texto]) =>
             texto && (
               <section key={titulo}>
-                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  {titulo}
-                </h3>
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">{titulo}</h3>
                 <p className="text-sm whitespace-pre-line">{texto}</p>
               </section>
             ),

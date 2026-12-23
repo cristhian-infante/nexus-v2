@@ -58,12 +58,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('la barra', () => {
+  it('el menú de perfil cambia el tema sin cerrarse', async () => {
+    abrir([])
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Tu perfil y opciones' }), {
+      key: 'Enter',
+    })
+    const tema = await screen.findByRole('menuitemcheckbox', { name: 'Tema oscuro' })
+    fireEvent.click(tema)
+    expect(document.documentElement).toHaveClass('dark')
+    expect(tema).toBeChecked()
+    fireEvent.click(tema)
+    expect(document.documentElement).not.toHaveClass('dark')
+  })
+
   it('muestra solo las áreas que el rol permite, con lo que hay por hacer en cada módulo', async () => {
     abrir(['soporte.tickets.crear'])
     const barra = await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(within(barra).queryByRole('button', { name: 'Inventario' })).toBeNull()
     fireEvent.keyDown(within(barra).getByRole('button', { name: 'Soporte' }), { key: 'Enter' })
-    expect(await screen.findByRole('menuitem', { name: 'Tickets' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /^Tickets/ })).toBeInTheDocument()
     expect(
       await screen.findByRole('menuitem', { name: /Solicitudes Solicitudes por aprobar: 2/ }),
     ).toBeInTheDocument()
@@ -77,7 +90,10 @@ describe('la barra', () => {
 
   it('en Mi perfil se ve la ficha y se elige por dónde llegan los avisos', async () => {
     abrir([])
-    fireEvent.click(await screen.findByRole('button', { name: 'Mi perfil' }))
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Tu perfil y opciones' }), {
+      key: 'Enter',
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
     expect(await screen.findByText('Analista de TI')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('switch', { name: 'Teams' }))
     await waitFor(() =>

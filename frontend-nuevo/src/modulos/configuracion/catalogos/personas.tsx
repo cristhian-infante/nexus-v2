@@ -14,6 +14,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -159,14 +160,20 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
 
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+      <Encabezado titulo="Personas">
+        {puede('organizacion.personas.crear') && (
+          <Button size="sm" className="h-8" onClick={() => abrir({ id: 'nuevo' })}>
+            <Plus aria-hidden />
+            Nueva persona
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label="Lista de personas y usuarios"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">Personas</h1>
-            <span className="flex-1" />
             <Buscador
               ref={buscador}
               etiqueta="Buscar personas y usuarios"
@@ -174,12 +181,6 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined, pagina: undefined }, true)}
             />
-            {puede('organizacion.personas.crear') && (
-              <Button size="sm" className="h-8" onClick={() => abrir({ id: 'nuevo' })}>
-                <Plus aria-hidden />
-                Nueva persona
-              </Button>
-            )}
           </div>
           <nav
             aria-label="Vistas"
@@ -194,9 +195,9 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
                   cambiar({ vista: v.id === 'todas' ? undefined : v.id, pagina: undefined })
                 }
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                   vista === v.id
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
@@ -365,9 +366,7 @@ function UsuarioDeLaPersona({ persona }: { persona: FilaDirectorio }) {
   const [uniendo, setUniendo] = useState(false)
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-3">
-      <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        Usuario de {nombreApp()}
-      </h3>
+      <h3 className="text-xs font-medium text-muted-foreground">Usuario de {nombreApp()}</h3>
       {persona.usuarioId ? (
         <Usuario
           usuarioId={persona.usuarioId}
@@ -427,9 +426,7 @@ function PanelUsuarioSinPersona({
           proveedor, déjalo así.
         </p>
         <section className="flex flex-col gap-2 rounded-lg border p-3">
-          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Usuario de {nombreApp()}
-          </h3>
+          <h3 className="text-xs font-medium text-muted-foreground">Usuario de {nombreApp()}</h3>
           <Usuario
             usuarioId={usuario.id}
             correo={usuario.correo}

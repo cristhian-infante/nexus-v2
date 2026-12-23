@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { Copy, Download, ImageUp, Mail, Pencil } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -64,12 +65,12 @@ export function FirmasDeCorreo() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+      <Encabezado titulo="Firmas de correo" />
       <section
         aria-label="Empresas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
-          <h1 className="text-lg font-semibold tracking-tight">Firmas de correo</h1>
           {ancha ? (
             <div className="[&>*]:sm:w-full">
               <Buscador

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { Plus, ReceiptText, SearchX, Trash2, TriangleAlert } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -122,32 +123,31 @@ export function Compras() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+      <Encabezado titulo="Compras">
+        {puede('operaciones.compras.ver-papelera') && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label="Papelera"
+            title="Papelera"
+            onClick={() => mostrar({ tipo: 'papelera' })}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        )}
+        {puede('operaciones.compras.crear') && (
+          <Button size="sm" className="h-8" onClick={() => mostrar({ tipo: 'nueva' })}>
+            <Plus aria-hidden />
+            Compra
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label="Lista de compras"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex items-center gap-1">
-            <h1 className="flex-1 text-lg font-semibold tracking-tight">Compras</h1>
-            {puede('operaciones.compras.ver-papelera') && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label="Papelera"
-                title="Papelera"
-                onClick={() => mostrar({ tipo: 'papelera' })}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            )}
-            {puede('operaciones.compras.crear') && (
-              <Button size="sm" className="h-8" onClick={() => mostrar({ tipo: 'nueva' })}>
-                <Plus aria-hidden />
-                Compra
-              </Button>
-            )}
-          </div>
           <div className="[&>*]:sm:w-full">
             <Buscador
               ref={buscador}
@@ -165,9 +165,9 @@ export function Compras() {
                 aria-current={busqueda.t === f ? 'page' : undefined}
                 onClick={() => cambiar({ t: f, c: undefined })}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-colors',
+                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors',
                   busqueda.t === f
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >

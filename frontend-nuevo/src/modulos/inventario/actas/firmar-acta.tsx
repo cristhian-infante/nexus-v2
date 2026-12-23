@@ -135,7 +135,7 @@ export function FirmarActa({
         {paso === 1 ? (
           <div className="flex flex-col gap-4">
             <section>
-              <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <h3 className="mb-1 text-xs font-medium text-muted-foreground">
                 {acta.tipo === 'DEVOLUCION' ? 'Devuelves' : 'Recibes'}
               </h3>
               <p className="text-sm font-medium">{equipoDelActa(acta) ?? '—'}</p>

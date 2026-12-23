@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Download, Plus, SearchX, Smartphone } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -104,6 +105,25 @@ export function BandejaLineas() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]">
+      <Encabezado titulo="Líneas móviles">
+        <Button asChild variant="outline" size="sm" className="h-8">
+          <a
+            download
+            href={urlApi(
+              `${API_LINEAS}/exportar${conFiltros ? `?${new URLSearchParams(filtros)}` : ''}`,
+            )}
+          >
+            <Download aria-hidden />
+            Excel
+          </a>
+        </Button>
+        {puede('inventario.lineas.crear') && (
+          <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
+            <Plus aria-hidden />
+            Nueva línea
+          </Button>
+        )}
+      </Encabezado>
       {resumen.data && (resumen.data.gasto.length > 0 || conFiltros) && (
         <dl
           aria-label="Gasto mensual"
@@ -138,8 +158,6 @@ export function BandejaLineas() {
         >
           <div className="flex flex-col gap-2 border-b p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-semibold tracking-tight">Líneas móviles</h1>
-              <span className="flex-1" />
               <Buscador
                 ref={buscador}
                 etiqueta="Buscar líneas"
@@ -147,23 +165,6 @@ export function BandejaLineas() {
                 valor={busqueda.q ?? ''}
                 alCambiar={(q) => filtrar({ q: q || undefined }, true)}
               />
-              <Button asChild variant="outline" size="sm" className="h-8">
-                <a
-                  download
-                  href={urlApi(
-                    `${API_LINEAS}/exportar${conFiltros ? `?${new URLSearchParams(filtros)}` : ''}`,
-                  )}
-                >
-                  <Download aria-hidden />
-                  Excel
-                </a>
-              </Button>
-              {puede('inventario.lineas.crear') && (
-                <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
-                  <Plus aria-hidden />
-                  Nueva línea
-                </Button>
-              )}
             </div>
             <nav aria-label="Estados" className="flex flex-wrap gap-1">
               {[undefined, ...estados].map((e) => (
@@ -173,9 +174,9 @@ export function BandejaLineas() {
                   aria-current={busqueda.estado === e ? 'page' : undefined}
                   onClick={() => filtrar({ estado: e })}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     busqueda.estado === e
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

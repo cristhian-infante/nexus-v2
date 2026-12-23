@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { CircleCheck, FileText, Laptop, PackageX, SearchX, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -81,14 +82,13 @@ export function BandejaBajas() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,32rem)]">
+      <Encabezado titulo="Informes de baja" />
       <section
         aria-label="Informes de baja"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">Informes de baja</h1>
-            <span className="flex-1" />
             {todos.length > 8 && (
               <Buscador
                 etiqueta="Buscar informes"
@@ -110,9 +110,9 @@ export function BandejaBajas() {
                 aria-current={vista === v.id ? 'page' : undefined}
                 onClick={() => cambiar({ vista: v.id, b: undefined })}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                   vista === v.id
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
@@ -395,9 +395,7 @@ function DetalleDeBaja({ id }: { id: number }) {
           ([titulo, texto]) =>
             texto && (
               <section key={titulo}>
-                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  {titulo}
-                </h3>
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">{titulo}</h3>
                 <p className="text-sm whitespace-pre-line">{texto}</p>
               </section>
             ),
@@ -418,9 +416,7 @@ function DetalleDeBaja({ id }: { id: number }) {
         )}
         {d.historial.length > 0 && (
           <section>
-            <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Historial
-            </h3>
+            <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Historial</h3>
             <ol className="flex flex-col gap-2 border-l pl-3">
               {d.historial.map((p, i) => (
                 <li key={i} className="text-sm">

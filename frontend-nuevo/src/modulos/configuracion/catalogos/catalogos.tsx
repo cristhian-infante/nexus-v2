@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -231,15 +232,20 @@ function PantallaCatalogo({ catalogo }: { catalogo: Catalogo }) {
 
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+      <Encabezado titulo={catalogo.titulo} detalle={b && b.total.toLocaleString('es-PE')}>
+        {!enPapelera && puede(`${catalogo.permisos}.crear`) && (
+          <Button size="sm" className="h-8" onClick={() => abrir('nuevo')}>
+            <Plus aria-hidden />
+            Nuev{genero} {catalogo.singular}
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label={`Lista de ${catalogo.titulo.toLowerCase()}`}
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">{catalogo.titulo}</h1>
-            {b && <span className="text-sm text-muted-foreground tabular-nums">{b.total}</span>}
-            <span className="flex-1" />
             <Buscador
               ref={buscador}
               etiqueta={`Buscar ${catalogo.titulo.toLowerCase()}`}
@@ -247,12 +253,6 @@ function PantallaCatalogo({ catalogo }: { catalogo: Catalogo }) {
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined, pagina: undefined }, true)}
             />
-            {!enPapelera && puede(`${catalogo.permisos}.crear`) && (
-              <Button size="sm" className="h-8" onClick={() => abrir('nuevo')}>
-                <Plus aria-hidden />
-                Nuev{genero} {catalogo.singular}
-              </Button>
-            )}
           </div>
           {catalogo.papelera && puede(`${catalogo.permisos}.ver-papelera`) && (
             <nav aria-label="Vistas" className="flex gap-1">
@@ -268,9 +268,9 @@ function PantallaCatalogo({ catalogo }: { catalogo: Catalogo }) {
                     cambiar({ papelera: v.papelera || undefined, pagina: undefined, id: undefined })
                   }
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     enPapelera === v.papelera
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

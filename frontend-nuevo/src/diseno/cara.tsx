@@ -15,7 +15,7 @@ export function Cara({
   return (
     <span
       className={cn(
-        'relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-145 from-[#3FA9F5] to-[#0E5FD8] text-sm font-semibold text-white',
+        'relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-primary-foreground',
         className,
       )}
     >

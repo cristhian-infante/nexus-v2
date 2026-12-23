@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/ibm-plex-sans';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    'Instrument Sans Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    'IBM Plex Sans Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-marca: var(--marca);
   --color-marca-claro: var(--marca-claro);
   --color-chart-5: var(--chart-5);
@@ -43,136 +43,333 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* La identidad sale del logo: ondas azules de fondo (diseno/ola.tsx) y paneles de vidrio encima. Claro y oscuro. */
+/* Sobria: una franja azul marino arriba, hojas sólidas debajo y vidrio solo en lo que flota. Claro y oscuro. */
 :root {
   color-scheme: light;
 
-  /* Lo que ocupan arriba la barra y abajo el margen (las bandejas llenan el resto); con migas crece en armazon.tsx */
-  --alto-armazon: 6.75rem;
+  /* Lo que ocupan la barra, el encabezado y el margen de abajo (las bandejas llenan el resto); con migas, armazon.tsx */
+  --alto-armazon: 8.75rem;
 
   --marca: #0a3c94;
   --marca-claro: #3fa9f5;
 
-  --vidrio: linear-gradient(165deg, rgb(255 255 255 / 0.93), rgb(255 255 255 / 0.76));
-  --vidrio-borde: rgb(255 255 255 / 0.85);
-  --vidrio-sombra: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 26px 50px -30px rgb(10 40 111 / 0.5);
-  /* Para lo que se lee mucho (listas y fichas): casi sólido */
-  --lamina: rgb(250 252 255 / 0.97);
+  --franja: linear-gradient(100deg, #081f45, #0d3170 62%, #14438f);
+  --barra: rgb(9 34 76 / 0.74);
+  --flotante: rgb(255 255 255 / 0.9);
+  --flotante-borde: rgb(255 255 255 / 0.7);
+  --flotante-sombra: 0 0 0 1px rgb(10 37 80 / 0.08), 0 18px 40px -8px rgb(8 25 60 / 0.32);
+  --hoja-sombra: 0 1px 2px rgb(10 37 80 / 0.05), 0 8px 20px -12px rgb(10 37 80 / 0.16);
 
-  --chart-1: #0f57e2;
-  --chart-2: #37a6ff;
-  --chart-3: oklch(0.6 0.13 165);
-  --chart-4: #d98a00;
-  --chart-5: #cb2a38;
-  --radius: 0.75rem;
-  --background: #eaf1fb;
-  --foreground: #0a1b3d;
+  --chart-1: #0b55c4;
+  --chart-2: #4a90e2;
+  --chart-3: #1a7046;
+  --chart-4: #b87206;
+  --chart-5: #b3261e;
+  --radius: 0.5rem;
+  --background: #f2f4f7;
+  --foreground: #152238;
   --card: #ffffff;
-  --card-foreground: #0a1b3d;
-  --popover: #fbfdff;
-  --popover-foreground: #0a1b3d;
-  --primary: #0f57e2;
+  --card-foreground: #152238;
+  --popover: #ffffff;
+  --popover-foreground: #152238;
+  --primary: #0b55c4;
   --primary-foreground: #ffffff;
-  --secondary: #e0eafb;
-  --secondary-foreground: #12305c;
-  --muted: #eef3fb;
-  --muted-foreground: #475a7f;
-  --accent: #e4edfd;
-  --accent-foreground: #12305c;
-  --destructive: #cb2a38;
-  --border: #d5dfee;
-  --input: #becce0;
-  --ring: #3f8cf5;
+  --secondary: #e8f0fc;
+  --secondary-foreground: #0d3170;
+  --muted: #f1f4f8;
+  --muted-foreground: #56627a;
+  --accent: #e8f0fc;
+  --accent-foreground: #0d3170;
+  --destructive: #b3261e;
+  --border: #d8dee7;
+  --input: #b7c1cf;
+  --ring: #3f7fdc;
 }
 
 .dark {
   color-scheme: dark;
 
-  --vidrio: linear-gradient(165deg, rgb(30 46 82 / 0.78), rgb(14 24 47 / 0.74));
-  --vidrio-borde: rgb(160 195 255 / 0.2);
-  --vidrio-sombra: inset 0 1px 0 rgb(190 215 255 / 0.14), 0 30px 60px -30px rgb(0 0 0);
-  --lamina: rgb(13 22 41 / 0.95);
+  --franja: linear-gradient(100deg, #0a1830, #10284f 62%, #163766);
+  --barra: rgb(11 24 48 / 0.74);
+  --flotante: rgb(24 35 54 / 0.9);
+  --flotante-borde: rgb(255 255 255 / 0.12);
+  --flotante-sombra: 0 18px 40px -8px rgb(0 0 0 / 0.6);
+  --hoja-sombra: none;
 
-  --chart-1: #69a8ff;
-  --chart-2: #8ccbff;
-  --chart-3: oklch(0.8 0.14 165);
-  --chart-4: #ffbc5c;
-  --chart-5: #ff7c80;
-  --background: #060b17;
-  --foreground: #f0f5ff;
-  --card: #101a30;
-  --card-foreground: #f0f5ff;
-  --popover: #131e36;
-  --popover-foreground: #f0f5ff;
-  --primary: #69a8ff;
-  --primary-foreground: #04122b;
-  --secondary: #1d2c4c;
-  --secondary-foreground: #f0f5ff;
-  --muted: #18243f;
-  --muted-foreground: #a3b3d3;
-  --accent: #1c2b4b;
-  --accent-foreground: #f0f5ff;
-  --destructive: #ff7c80;
-  --border: #243352;
-  --input: #354a72;
-  --ring: #69a8ff;
+  --chart-1: #74abff;
+  --chart-2: #a3c8ff;
+  --chart-3: #69cf9c;
+  --chart-4: #f2b75c;
+  --chart-5: #ff8d85;
+  --background: #0e141f;
+  --foreground: #e8edf5;
+  --card: #151d2b;
+  --card-foreground: #e8edf5;
+  --popover: #182336;
+  --popover-foreground: #e8edf5;
+  --primary: #74abff;
+  --primary-foreground: #08172f;
+  --secondary: #1b2f50;
+  --secondary-foreground: #d5e5ff;
+  --muted: #1c2738;
+  --muted-foreground: #a0adc2;
+  --accent: #1b2f50;
+  --accent-foreground: #d5e5ff;
+  --destructive: #ff8d85;
+  --border: #2a3649;
+  --input: #42516a;
+  --ring: #74abff;
 }
 
-@utility vidrio {
-  background: var(--vidrio);
-  border: 1px solid var(--vidrio-borde);
-  box-shadow: var(--vidrio-sombra);
-  backdrop-filter: blur(24px) saturate(1.6);
+/* Las hojas: lo que se lee va sólido */
+@utility hoja {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--hoja-sombra);
 }
 
-/* La barra de arriba: se lee en blanco también cuando debajo pasa una lista clara */
-@utility vidrio-azul {
-  background: linear-gradient(165deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06))
-    rgb(18 66 184 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.32);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    0 18px 40px -22px rgb(4 20 70 / 0.7);
-  backdrop-filter: blur(24px) saturate(1.6);
-  .dark & {
-    background-color: rgb(20 38 86 / 0.74);
-    border-color: rgb(160 195 255 / 0.24);
-  }
+/* El vidrio, solo para lo que flota: menús, avisos, el buscador */
+@utility flotante {
+  background: var(--flotante);
+  border: 1px solid var(--flotante-borde);
+  border-radius: 1rem;
+  box-shadow: var(--flotante-sombra);
+  backdrop-filter: blur(22px) saturate(1.6);
 }
 
-/* Las pantallas sin tarjetas propias (fichas, listas a todo el ancho) van sobre una lámina; las bandejas ya tienen las
-   suyas. Sin desenfoque: dentro de él, lo fijo a la ventana dejaría de estarlo. */
-.lamina:not(:has(> [class*='--alto-armazon'])) {
-  background: var(--lamina);
-  border: 1px solid var(--vidrio-borde);
-  border-radius: 1.25rem;
-  box-shadow: var(--vidrio-sombra);
+/* Las pantallas sin tarjetas propias van sobre una hoja; las bandejas y las marcadas `data-suelta` ya traen las suyas */
+.lamina:not(:has(> [class*='--alto-armazon'], > [data-suelta])) {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--hoja-sombra);
   padding: 1rem;
   @media (width >= 48rem) {
-    padding: 1.25rem 1.5rem 1.5rem;
+    padding: 1.25rem;
   }
   @media print {
     all: unset;
   }
 }
-
-/* Las bandejas: cada panel, con la misma forma que el resto de los vidrios */
-[class*='--alto-armazon'] > .bg-card {
-  border-color: var(--vidrio-borde);
-  border-radius: 1.25rem;
-  box-shadow: var(--vidrio-sombra);
+[class*='--alto-armazon'] .bg-card.rounded-xl,
+[data-suelta] .bg-card.rounded-xl {
+  box-shadow: var(--hoja-sombra);
 }
 
-/* Los paneles laterales flotan, como el resto de los vidrios */
+/* En la franja los botones van claros: el principal, blanco; los demás, de vidrio */
+[data-franja] [data-slot='button'] {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.28);
+  box-shadow: none;
+  height: 2.25rem;
+  &:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  &:focus-visible {
+    --tw-ring-color: rgb(255 255 255 / 0.7);
+    border-color: #fff;
+  }
+  &[data-variant='default'] {
+    color: #0b3f94;
+    background: #fff;
+    border-color: #fff;
+    &:hover {
+      background: #e9f0fb;
+    }
+  }
+}
+[data-franja] nav button {
+  color: rgb(255 255 255 / 0.8);
+  background: none;
+  &:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.12);
+  }
+  &[aria-current='page'] {
+    color: #fff;
+    background: rgb(255 255 255 / 0.2);
+  }
+}
+
+/* Todos los flotantes aparecen igual: crecen desde su botón y vuelven a él */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='popover-content'],
+[data-slot='select-content'] {
+  background: var(--flotante);
+  border: 1px solid var(--flotante-borde);
+  border-radius: 1rem;
+  box-shadow: var(--flotante-sombra);
+  backdrop-filter: blur(22px) saturate(1.6);
+  --tw-ring-shadow: 0 0 #0000;
+  &[data-state='open'] {
+    animation: flotante-abre 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  &[data-state='closed'] {
+    animation: flotante-cierra 0.14s ease-in forwards;
+  }
+  [data-slot='command'] {
+    background: none;
+  }
+}
+@keyframes flotante-abre {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6rem) scale(0.7);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes flotante-cierra {
+  to {
+    opacity: 0;
+    transform: translateY(-0.4rem) scale(0.8);
+  }
+}
+/* El buscador sale de su cuadro en la barra hacia el centro */
+@keyframes buscador-abre {
+  from {
+    opacity: 0;
+    transform: translate(16vw, -10vh) scale(0.5);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes buscador-cierra {
+  to {
+    opacity: 0;
+    transform: translate(16vw, -10vh) scale(0.6);
+  }
+}
+@media (width < 48rem) {
+  /* Los módulos de un área suben sobre la barra de abajo, y el resto se atenúa */
+  [data-menu-movil] {
+    background: color-mix(in srgb, var(--popover) 95%, transparent) !important;
+    border-radius: 1.25rem !important;
+    box-shadow:
+      0 24px 60px -10px rgb(5 20 52 / 0.5),
+      0 0 0 100vmax rgb(8 22 50 / 0.34) !important;
+  }
+  [data-menu-movil][data-state='open'] {
+    animation-name: sube !important;
+  }
+}
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.95);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+/* Los paneles laterales flotan, separados del borde */
 @media (width >= 48rem) {
   [data-slot='sheet-content'][data-side='right'] {
-    inset-block: 0.875rem;
-    right: 0.875rem;
+    inset-block: 0.75rem;
+    right: 0.75rem;
     height: auto;
-    border: 1px solid var(--vidrio-borde);
-    border-radius: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
     overflow: hidden;
     box-shadow: 0 30px 80px -20px rgb(3 10 30 / 0.55);
+  }
+}
+
+/* Los íconos hacen un gesto corto, una sola vez: al aparecer (.gesto-al-abrir) o al pasar el cursor por su fila */
+.gesto * {
+  transform-box: fill-box;
+}
+.gesto .tapa {
+  transform-origin: 50% 100%;
+}
+.gesto .vibra {
+  transform-origin: center;
+}
+.gesto .lleno {
+  fill: currentColor;
+  fill-opacity: 0.14;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gesto-al-abrir,
+  :is(tr, li, a, button, [role='menuitem']):hover > .gesto,
+  :is(tr, li, a, button):hover :is(td, span, div) > .gesto {
+    .tapa {
+      animation: gesto-abre 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+    .traza {
+      animation: gesto-traza 0.55s ease-out backwards;
+    }
+    .traza-2 {
+      animation-delay: 0.14s;
+    }
+    .luz {
+      animation: gesto-luz 0.7s 0.1s backwards;
+    }
+    .papel {
+      animation: gesto-sale 0.6s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    .vibra {
+      animation: gesto-vibra 0.5s ease-in-out;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot$='-content'],
+  [data-buscador] {
+    animation-duration: 1ms !important;
+  }
+}
+@keyframes gesto-abre {
+  from {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes gesto-traza {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes gesto-luz {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.2;
+  }
+}
+@keyframes gesto-sale {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@keyframes gesto-vibra {
+  20% {
+    transform: rotate(-9deg);
+  }
+  40% {
+    transform: rotate(8deg);
+  }
+  60% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(3deg);
   }
 }
 
@@ -182,6 +379,7 @@
   }
   body {
     @apply text-foreground;
+    font-variant-numeric: tabular-nums;
   }
   button:not(:disabled),
   [role='button']:not(:disabled) {

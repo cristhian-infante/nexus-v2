@@ -498,7 +498,7 @@ function EquiposDelPrograma({
                 className={cn(
                   'rounded-full px-2.5 py-1 text-xs tabular-nums transition-colors',
                   soloSin === solo
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted',
                 )}
               >

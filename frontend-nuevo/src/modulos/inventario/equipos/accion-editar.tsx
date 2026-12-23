@@ -246,7 +246,7 @@ function Formulario({
         </div>
       )}
 
-      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Equipo</p>
+      <p className="text-xs font-medium text-muted-foreground">Equipo</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Empresa" htmlFor="editar-empresa" error={errores.empresaId}>
           <Seleccion
@@ -350,7 +350,7 @@ function Formulario({
         />
       </Campo>
 
-      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <p className="text-xs font-medium text-muted-foreground">
         {categoria === 'COMPUTO' ? 'Red y PC' : 'Red'}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">

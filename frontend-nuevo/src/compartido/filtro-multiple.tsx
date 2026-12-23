@@ -1,5 +1,4 @@
-import { Check, PlusCircle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Check, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -12,7 +11,6 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
 
 export interface OpcionFiltro {
@@ -51,33 +49,25 @@ export function FiltroMultiple({
         <Button
           variant="outline"
           size="sm"
-          className={cn('h-8 border-dashed', elegidos.length > 0 && 'border-solid')}
+          className={cn(
+            'group h-8',
+            elegidos.length > 0 &&
+              'border-primary bg-accent text-primary hover:bg-accent hover:text-primary dark:border-primary dark:bg-accent',
+          )}
         >
-          <PlusCircle aria-hidden />
           {titulo}
           {elegidos.length > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 h-4" />
-              {elegidos.length > 2 ? (
-                <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                  {elegidos.length} elegidos
-                </Badge>
-              ) : (
-                nombres.map((nombre) => (
-                  <Badge
-                    key={nombre}
-                    variant="secondary"
-                    className="max-w-32 truncate rounded-sm px-1 font-normal"
-                  >
-                    {nombre}
-                  </Badge>
-                ))
-              )}
-            </>
+            <span className="max-w-44 truncate font-normal">
+              {elegidos.length > 2 ? `${elegidos.length} elegidos` : nombres.join(', ')}
+            </span>
           )}
+          <ChevronDown
+            className="size-3.5 transition-transform group-aria-expanded:rotate-180"
+            aria-hidden
+          />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
+      <PopoverContent className="w-68 p-1" align="start">
         <Command>
           {opciones.length > 7 && <CommandInput placeholder={titulo} />}
           <CommandList>

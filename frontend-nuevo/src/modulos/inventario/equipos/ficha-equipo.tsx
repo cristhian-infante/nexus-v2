@@ -9,13 +9,13 @@ import {
   History,
   Layers,
   LayoutGrid,
-  Laptop,
   MapPin,
   Receipt,
   Ticket,
   UserRound,
   Wrench,
 } from 'lucide-react'
+import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Volver } from '@/compartido/volver'
@@ -144,9 +144,9 @@ function FichaCargada({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="-mx-4 -mt-4 border-b md:-mx-5 md:-mt-5">
         <div className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
-          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent">
             {e.imagen ? (
               <img
                 src={urlApi(e.imagen.url)}
@@ -154,7 +154,7 @@ function FichaCargada({
                 className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
               />
             ) : (
-              <Laptop className="size-8 text-muted-foreground" aria-hidden />
+              <IconoDeEquipo tipo={e.tipoActivo?.nombre} alAbrir className="size-12 text-primary" />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -349,7 +349,7 @@ function Cargando() {
         </div>
       </div>
       <Skeleton className="h-10 w-full" />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Skeleton className="h-56 lg:col-span-2" />
         <Skeleton className="h-56" />
       </div>

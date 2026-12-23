@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, CircleCheck, Plus, SearchX, Wrench } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -113,16 +114,20 @@ export function BandejaMantenimientos() {
   const b = lista.data
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34rem)]">
+      <Encabezado titulo={ve ? 'Mantenimientos' : 'Mis mantenimientos'}>
+        {programa && (
+          <Button size="sm" onClick={() => setProgramando(true)}>
+            <Plus aria-hidden />
+            Programar
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label="Programaciones"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">
-              {ve ? 'Mantenimientos' : 'Mis mantenimientos'}
-            </h1>
-            <span className="flex-1" />
             {ve && !enMios && (
               <Buscador
                 etiqueta="Buscar programaciones"
@@ -131,12 +136,6 @@ export function BandejaMantenimientos() {
                 valor={busqueda.q ?? ''}
                 alCambiar={(q) => cambiar({ q: q || undefined }, true)}
               />
-            )}
-            {programa && (
-              <Button size="sm" onClick={() => setProgramando(true)}>
-                <Plus aria-hidden />
-                Programar
-              </Button>
             )}
           </div>
           {vistas.length > 0 && (
@@ -151,9 +150,9 @@ export function BandejaMantenimientos() {
                   aria-current={vista === v.id ? 'page' : undefined}
                   onClick={() => cambiar({ vista: v.id, p: undefined, i: undefined })}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     vista === v.id
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

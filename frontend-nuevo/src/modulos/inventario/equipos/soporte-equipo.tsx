@@ -510,9 +510,7 @@ function Atencion({
 
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div className="min-w-0 border-l-2 border-amber-400/70 pl-3">
-            <dt className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              Problema
-            </dt>
+            <dt className="text-[11px] font-medium text-muted-foreground">Problema</dt>
             <dd
               className={cn(
                 'mt-0.5 break-words whitespace-pre-line text-pretty',
@@ -523,9 +521,7 @@ function Atencion({
             </dd>
           </div>
           <div className="min-w-0 border-l-2 border-emerald-500/70 pl-3">
-            <dt className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              Solución
-            </dt>
+            <dt className="text-[11px] font-medium text-muted-foreground">Solución</dt>
             <dd
               className={cn(
                 'mt-0.5 break-words whitespace-pre-line text-pretty',

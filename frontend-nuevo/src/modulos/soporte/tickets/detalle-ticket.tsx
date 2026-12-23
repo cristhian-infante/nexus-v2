@@ -834,7 +834,7 @@ function Atender({
                   aria-selected={interna === o.valor}
                   onClick={() => setInterna(o.valor)}
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors',
+                    'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors',
                     interna === o.valor
                       ? o.valor
                         ? 'bg-amber-500/15 font-medium text-amber-800 dark:text-amber-300'

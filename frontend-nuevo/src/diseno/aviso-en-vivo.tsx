@@ -33,14 +33,14 @@ export function AvisoEnVivo() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-2.5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:inset-x-6 md:top-22 md:bottom-auto md:justify-end"
+      className="pointer-events-none fixed inset-x-2.5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:inset-x-6 md:top-17 md:bottom-auto md:justify-end"
     >
       {aviso && (
         <div
           key={aviso.titulo + aviso.mensaje}
           onPointerEnter={() => setEncima(true)}
           onPointerLeave={() => setEncima(false)}
-          className="pointer-events-auto flex w-full max-w-lg animate-in items-center gap-3 rounded-2xl border border-(--vidrio-borde) bg-popover py-2.5 pr-2.5 pl-4 text-popover-foreground shadow-2xl duration-300 fade-in-0 slide-in-from-bottom-6 md:slide-in-from-top-4 motion-reduce:animate-none"
+          className="pointer-events-auto flex w-full max-w-lg animate-in items-center gap-3 flotante py-2.5 pr-2.5 pl-4 text-popover-foreground duration-300 fade-in-0 slide-in-from-bottom-6 md:slide-in-from-top-4 motion-reduce:animate-none"
         >
           <BellRing className="size-5 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0 flex-1">

@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
+import { Encabezado } from '@/diseno/encabezado'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
@@ -20,8 +21,7 @@ export function Datos() {
 
   return (
     <div className="flex w-full max-w-[100rem] flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-lg font-semibold tracking-tight">Datos</h1>
+      <Encabezado titulo="Datos">
         <nav aria-label="Secciones de datos" className="flex flex-wrap gap-1">
           {visibles.map((p) => (
             <button
@@ -30,9 +30,9 @@ export function Datos() {
               aria-current={pestana === p.id ? 'page' : undefined}
               onClick={() => void navigate({ search: { p: p.id } })}
               className={cn(
-                'rounded-full px-3 py-1 text-sm transition-colors',
+                'rounded-md px-3 py-1 text-sm transition-colors',
                 pestana === p.id
-                  ? 'bg-foreground text-background'
+                  ? 'bg-accent font-medium text-accent-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
@@ -40,7 +40,7 @@ export function Datos() {
             </button>
           ))}
         </nav>
-      </div>
+      </Encabezado>
       {pestana === 'copias' && <CopiasDeSeguridad />}
       {pestana === 'carga' && <CargaInicial />}
       {pestana === 'limpieza' && <Limpieza />}

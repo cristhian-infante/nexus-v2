@@ -1,9 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { CircleCheck, FileCheck2, Laptop, Plus, Smartphone } from 'lucide-react'
+import {
+  CircleCheck,
+  Clock,
+  FileSignature,
+  Laptop,
+  Ticket,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Todo } from '@/diseno/todo'
+import { CuadroDeEquipo } from '@/compartido/icono-equipo'
+import { Encabezado } from '@/diseno/encabezado'
+import { pantallaDe } from '@/diseno/menu'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
 import { MiFirmaDeCorreo } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { NuevaSolicitud } from '@/modulos/soporte/solicitudes/nueva-solicitud'
@@ -15,14 +25,7 @@ import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import { Plazos } from './plazos'
 import { usePendientes } from './pendientes'
-import {
-  resumenDeTareas,
-  saludo,
-  type MiEquipo,
-  type ResumenInicio,
-  type Tarea,
-  type TicketResumido,
-} from './inicio-modelo'
+import type { MiEquipo, ResumenInicio, Tarea, TicketResumido } from './inicio-modelo'
 
 /** Lo que dice el botón de cada pendiente: lo que se va a hacer allí */
 const VERBOS: Record<string, string> = {
@@ -42,91 +45,79 @@ const VERBOS: Record<string, string> = {
 }
 
 const TONO: Record<Tarea['tono'], string> = {
-  urgente: 'bg-destructive',
-  atencion: 'bg-chart-4',
-  normal: 'bg-primary',
+  urgente: 'bg-destructive/10 text-destructive',
+  atencion: 'bg-chart-4/12 text-chart-4',
+  normal: 'bg-accent text-primary',
 }
 
 const EQUIPOS_A_LA_VISTA = 5
 
 /**
- * Inicio: el saludo y el buscador sobre las ondas; debajo, en vidrio, lo que está en marcha (los plazos de la mesa de
- * ayuda para TI, sus tickets, lo que espera su aprobación, lo que pidió, sus equipos), lo que le toca hacer y, para
- * quien puede verlo, cómo van la mesa de ayuda y el inventario.
+ * Inicio: en la franja, las cifras de la mesa de ayuda y del inventario (solo para quien puede verlas); debajo, los
+ * tickets por plazo y lo demás que está en marcha, lo que le toca hacer, los equipos por estado y los que tiene a cargo.
  */
 export function Inicio() {
   useTituloDePantalla('Inicio')
-  const { usuario, puede } = useSesion()
+  const { puede } = useSesion()
   const navigate = useNavigate()
   const [nuevoTicket, setNuevoTicket] = useState(false)
   const [nuevaSolicitud, setNuevaSolicitud] = useState(false)
-  const [horaDeEntrada] = useState(() => new Date().getHours())
   const { consulta, tareas } = usePendientes()
   const r = consulta.data
-  const acceso =
-    'inline-flex h-10 items-center gap-2 rounded-xl border border-white/30 bg-white/17 px-3.5 text-sm font-medium backdrop-blur-md outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white'
+  const hoy = new Date().toLocaleDateString('es-PE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
   return (
-    <div className="mx-auto w-full max-w-[100rem]">
-      <header className="relative z-20 grid items-end gap-x-12 gap-y-5 px-1 pt-5 pb-6 text-white md:pt-9 md:pb-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,33rem)]">
-        <div>
-          <h1 className="text-4xl leading-[1.03] font-semibold tracking-[-0.04em] text-balance md:text-5xl xl:text-[3.4rem]">
-            {saludo(horaDeEntrada)}, {usuario.nombre.split(' ')[0]}
-          </h1>
-          {r && (
-            <p className="mt-3 text-base text-pretty text-[#e1ebff] md:text-lg">
-              {resumenDeTareas(tareas)}
-            </p>
-          )}
-        </div>
-        <div>
-          <Todo enLinea />
-          {r && (r.acciones.crearTicket || r.acciones.crearSolicitud) && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {r.acciones.crearTicket && (
-                <button type="button" className={acceso} onClick={() => setNuevoTicket(true)}>
-                  <Plus className="size-4.5" aria-hidden />
-                  Nuevo ticket
-                </button>
-              )}
-              {r.acciones.crearSolicitud && (
-                <button type="button" className={acceso} onClick={() => setNuevaSolicitud(true)}>
-                  <FileCheck2 className="size-4.5" aria-hidden />
-                  Nueva solicitud
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
+    <>
+      <Encabezado
+        titulo="Inicio"
+        detalle={hoy[0].toUpperCase() + hoy.slice(1)}
+        debajo={r && <Cifras r={r} veEquipos={puede('inventario.equipos.ver')} />}
+      >
+        {r?.acciones.crearSolicitud && (
+          <Button variant="outline" onClick={() => setNuevaSolicitud(true)}>
+            Nueva solicitud
+          </Button>
+        )}
+        {r?.acciones.crearTicket && (
+          <Button onClick={() => setNuevoTicket(true)}>Nuevo ticket</Button>
+        )}
+      </Encabezado>
 
       {consulta.isError ? (
         <Tarjeta titulo="No se pudo cargar tu inicio">
-          <p className="text-sm text-muted-foreground" role="alert">
+          <p className="p-4 text-sm text-muted-foreground" role="alert">
             {ErrorApi.desde(consulta.error).message}
           </p>
         </Tarjeta>
       ) : !r ? (
         <div className="grid gap-4 lg:grid-cols-12">
-          <div className="vidrio h-96 rounded-3xl p-6 lg:col-span-8">
+          <div className="hoja h-96 p-5 lg:col-span-8">
             <Skeleton className="h-full" />
           </div>
-          <div className="vidrio h-96 rounded-3xl p-6 lg:col-span-4">
+          <div className="hoja h-96 p-5 lg:col-span-4">
             <Skeleton className="h-full" />
           </div>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
           {/* Para marcar vencidos: la hora en que llegaron los datos (se actualizan cada minuto) */}
-          <EnMarcha
-            r={r}
-            ahora={consulta.dataUpdatedAt}
-            veFicha={puede('inventario.equipos.ver-detalle')}
-          />
-          <TeToca tareas={tareas} />
-          {r.soporte && <MesaDeAyuda soporte={r.soporte} />}
+          <EnMarcha r={r} ahora={consulta.dataUpdatedAt} />
+          <Pendientes tareas={tareas} />
           {r.estadisticas && (
             <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
+          )}
+          {r.misEquipos.length > 0 && (
+            <Tarjeta titulo="A tu cargo" className="lg:col-span-6">
+              <MisEquipos
+                equipos={r.misEquipos}
+                veFicha={puede('inventario.equipos.ver-detalle')}
+              />
+            </Tarjeta>
           )}
           <div className="lg:col-span-6 empty:hidden">
             <MiFirmaDeCorreo />
@@ -144,7 +135,106 @@ export function Inicio() {
         alCerrar={() => setNuevaSolicitud(false)}
         alVer={(id) => navigate({ to: '/soporte/solicitudes', search: { vista: 'mias', s: id } })}
       />
-    </div>
+    </>
+  )
+}
+
+interface Cifra {
+  titulo: string
+  valor: number
+  nota?: string
+  icono: LucideIcon
+  urgente?: boolean
+  to: string
+  search: Record<string, string>
+}
+
+/** Las cifras del día, en vidrio sobre la franja: cada una lleva a su lista ya filtrada */
+function Cifras({ r, veEquipos }: { r: ResumenInicio; veEquipos: boolean }) {
+  const { soporte, estadisticas, mios } = r
+  const libres = estadisticas?.estados.find((e) => e.estado === 'DISPONIBLE')?.total ?? 0
+  const tickets = (vista: string) => ({ to: '/soporte/tickets', search: { vista } })
+  const cifras: Cifra[] = [
+    ...(soporte
+      ? [
+          {
+            titulo: 'Tickets abiertos',
+            valor: soporte.abiertos,
+            nota: soporte.creadosHoy === 1 ? '1 creado hoy' : `${soporte.creadosHoy} creados hoy`,
+            icono: Ticket,
+            ...tickets('activos'),
+          },
+          {
+            titulo: 'Vencidos',
+            valor: soporte.vencidos,
+            icono: Clock,
+            urgente: soporte.vencidos > 0,
+            ...tickets('vencidos'),
+          },
+          {
+            titulo: 'Sin asignar',
+            valor: soporte.sinAsignar,
+            icono: UserRound,
+            ...tickets('sin_asignar'),
+          },
+          {
+            titulo: 'Resueltos',
+            valor: soporte.resueltosSemana,
+            nota: 'en 7 días',
+            icono: CircleCheck,
+            ...tickets('cerrados'),
+          },
+          {
+            titulo: 'Actas por firmar',
+            valor: mios.actasPorFirmar,
+            icono: FileSignature,
+            to: '/inventario/actas',
+            search: { vista: 'MIAS' },
+          },
+        ]
+      : []),
+    ...(estadisticas && veEquipos
+      ? [
+          {
+            titulo: 'Equipos',
+            valor: estadisticas.total,
+            nota: `${libres} libres`,
+            icono: Laptop,
+            to: '/inventario/equipos',
+            search: {},
+          },
+        ]
+      : []),
+  ]
+  if (cifras.length < 2) return null
+  return (
+    <ul className="mt-4 mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/20 bg-white/15 sm:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
+      {cifras.map(({ titulo, valor, nota, icono: Icono, urgente, to, search }) => (
+        <li key={titulo} className="bg-[#1a3c78] dark:bg-[#1b3259]">
+          <Link
+            to={to}
+            search={search as never}
+            className="block h-full px-4 py-3 transition-colors outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
+          >
+            <span className="flex items-center gap-1.5 text-sm text-[#c9d8f0]">
+              <Icono className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{titulo}</span>
+            </span>
+            <span className="mt-0.5 flex items-baseline gap-2">
+              <b
+                className={cn(
+                  'text-2xl leading-tight font-semibold tabular-nums',
+                  urgente && 'text-[#ffb4ad]',
+                )}
+              >
+                {valor.toLocaleString('es-PE')}
+              </b>
+              {nota && <span className="truncate text-xs text-[#c9d8f0]">{nota}</span>}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -160,8 +250,8 @@ function Tarjeta({
   children: ReactNode
 }) {
   return (
-    <section className={cn('vidrio rounded-3xl p-5 md:px-6', className)}>
-      <div className="mb-3 flex flex-wrap items-baseline gap-2">
+    <section className={cn('hoja min-w-0 overflow-hidden', className)}>
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2">
         <h2 className="text-base font-semibold">{titulo}</h2>
         <span className="ml-auto">{extra}</span>
       </div>
@@ -178,12 +268,12 @@ interface Pestana {
 }
 
 /** El panel grande, en pestañas: solo las que tienen algo para quien mira */
-function EnMarcha({ r, ahora, veFicha }: { r: ResumenInicio; ahora: number; veFicha: boolean }) {
+function EnMarcha({ r, ahora }: { r: ResumenInicio; ahora: number }) {
   const [elegida, setElegida] = useState<string | null>(null)
-  const { soporte, mios, misEquipos } = r
+  const { soporte, mios } = r
   const pedidos = mios.tickets.length + mios.solicitudes.length
   const pestanas: Pestana[] = [
-    ...(soporte ? [{ id: 'plazos', titulo: 'Plazos', ver: () => <Plazos /> }] : []),
+    ...(soporte ? [{ id: 'plazos', titulo: 'Tickets por plazo', ver: () => <Plazos /> }] : []),
     ...(soporte?.cola.length
       ? [
           {
@@ -220,30 +310,17 @@ function EnMarcha({ r, ahora, veFicha }: { r: ResumenInicio; ahora: number; veFi
           },
         ]
       : []),
-    ...(misEquipos.length
-      ? [
-          {
-            id: 'equipos',
-            titulo: 'Tus equipos',
-            cuenta: misEquipos.length,
-            ver: () => <MisEquipos equipos={misEquipos} veFicha={veFicha} />,
-          },
-        ]
-      : []),
   ]
   const actual = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
 
   return (
-    <section
-      aria-label="En marcha"
-      className="vidrio min-w-0 overflow-hidden rounded-3xl lg:col-span-8"
-    >
+    <section aria-label="En marcha" className="hoja min-w-0 overflow-hidden lg:col-span-8">
       {actual ? (
         <>
           <div
             role="tablist"
             aria-label="En marcha"
-            className="flex gap-6 overflow-x-auto border-b px-5 [scrollbar-width:none] md:px-6"
+            className="flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none]"
           >
             {pestanas.map((p) => (
               <button
@@ -252,7 +329,7 @@ function EnMarcha({ r, ahora, veFicha }: { r: ResumenInicio; ahora: number; veFi
                 role="tab"
                 aria-selected={p === actual}
                 onClick={() => setElegida(p.id)}
-                className="-mb-px border-b-[3px] border-transparent pt-4.5 pb-3.5 font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
+                className="min-h-12 border-b-[3px] border-transparent pt-1 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
               >
                 {p.titulo}
                 {p.cuenta !== undefined && (
@@ -263,13 +340,17 @@ function EnMarcha({ r, ahora, veFicha }: { r: ResumenInicio; ahora: number; veFi
               </button>
             ))}
           </div>
-          <div role="tabpanel" aria-label={actual.titulo} className="min-h-72 px-5 py-2 md:px-6">
+          <div
+            role="tabpanel"
+            aria-label={actual.titulo}
+            className={cn('min-h-72', actual.id !== 'plazos' && 'px-4 py-1')}
+          >
             {actual.ver()}
           </div>
         </>
       ) : (
         <p className="px-6 py-16 text-center text-muted-foreground">
-          Aquí verás tus pedidos y los equipos que tengas a tu cargo.
+          Aquí verás lo que pidas y en qué va cada pedido.
         </p>
       )}
     </section>
@@ -277,9 +358,9 @@ function EnMarcha({ r, ahora, veFicha }: { r: ResumenInicio; ahora: number; veFi
 }
 
 /** Lo que espera algo de la persona: cada fila lleva a su lista ya filtrada */
-function TeToca({ tareas }: { tareas: Tarea[] }) {
+function Pendientes({ tareas }: { tareas: Tarea[] }) {
   return (
-    <Tarjeta titulo="Te toca" className="lg:col-span-4">
+    <Tarjeta titulo="Pendientes" className="lg:col-span-4">
       {tareas.length === 0 ? (
         <div className="grid justify-items-center gap-2 py-12 text-center">
           <CircleCheck className="size-10 text-chart-3" strokeWidth={1.5} aria-hidden />
@@ -287,14 +368,17 @@ function TeToca({ tareas }: { tareas: Tarea[] }) {
           <p className="text-sm text-muted-foreground">Lo nuevo aparecerá aquí.</p>
         </div>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y px-4">
           {tareas.map((t) => (
             <li key={t.clave} className="flex min-h-14 items-center gap-3">
-              <span className={cn('size-2.5 shrink-0 rounded-full', TONO[t.tono])} aria-hidden />
-              <span className="min-w-0 flex-1 text-sm leading-snug text-pretty">
-                {t.titulo} <b className="ml-1 font-semibold tabular-nums">{t.cantidad}</b>
+              <span
+                className={cn('grid size-8 shrink-0 place-items-center rounded-lg', TONO[t.tono])}
+              >
+                <IconoDeTarea ruta={t.destino.to} />
               </span>
-              <Button asChild variant={t.tono === 'urgente' ? 'default' : 'outline'} size="sm">
+              <span className="min-w-0 flex-1 text-sm leading-snug text-pretty">{t.titulo}</span>
+              <b className="font-semibold tabular-nums">{t.cantidad}</b>
+              <Button asChild variant="outline" size="sm">
                 <Link
                   to={t.destino.to}
                   search={t.destino.search as never}
@@ -311,32 +395,10 @@ function TeToca({ tareas }: { tareas: Tarea[] }) {
   )
 }
 
-function MesaDeAyuda({ soporte }: { soporte: NonNullable<ResumenInicio['soporte']> }) {
-  const cifras = [
-    { valor: soporte.abiertos, titulo: 'Abiertos', vista: 'activos' },
-    { valor: soporte.creadosHoy, titulo: 'Creados hoy', vista: 'activos' },
-    { valor: soporte.resueltosSemana, titulo: 'Resueltos en 7 días', vista: 'cerrados' },
-  ]
-  return (
-    <Tarjeta titulo="Mesa de ayuda" className="lg:col-span-6">
-      <ul className="grid grid-cols-3 divide-x">
-        {cifras.map((c) => (
-          <li key={c.titulo} className="px-4 first:pl-0 last:pr-0">
-            <Link
-              to="/soporte/tickets"
-              search={{ vista: c.vista } as never}
-              className="block rounded-lg outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="block text-4xl font-semibold tracking-tight tabular-nums md:text-5xl">
-                {c.valor}
-              </span>
-              <span className="mt-1.5 block text-sm text-muted-foreground">{c.titulo}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Tarjeta>
-  )
+/** El mismo ícono de su módulo en la barra */
+function IconoDeTarea({ ruta }: { ruta: string }) {
+  const Icono = pantallaDe(ruta)?.icono ?? CircleCheck
+  return <Icono className="size-4.5" aria-hidden />
 }
 
 function PorAprobar({ solicitudes }: { solicitudes: ResumenInicio['mios']['porAprobar'] }) {
@@ -379,7 +441,7 @@ function FilaTicket({
       <Link
         to="/soporte/tickets"
         search={search as never}
-        className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-primary/7"
+        className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{t.titulo}</span>
@@ -414,7 +476,7 @@ function LoQuePediste({ r, ahora }: { r: ResumenInicio; ahora: number }) {
           <Link
             to="/soporte/solicitudes"
             search={{ vista: 'mias', s: s.id }}
-            className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-primary/7"
+            className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">Solicitud para {s.persona}</span>
@@ -437,18 +499,22 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
   const visibles = todos ? ordenados : ordenados.slice(0, EQUIPOS_A_LA_VISTA)
   return (
     <>
-      <ul className="divide-y">
+      <ul className="divide-y px-4">
         {visibles.map((e) => {
-          const Icono = e.categoria === 'MOVIL' ? Smartphone : Laptop
           const contenido = (
             <>
-              <Icono className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <CuadroDeEquipo tipo={e.tipo} />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm">{e.etiqueta}</span>
+                <span className="block truncate text-sm font-medium">
+                  {[e.tipo, e.etiqueta].filter(Boolean).join(' ')}
+                </span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {[e.tipo, [e.fabricante, e.modelo].filter(Boolean).join(' '), e.lineaNumero]
+                  {[
+                    [e.fabricante, e.modelo].filter(Boolean).join(' '),
+                    e.lineaNumero && `línea ${e.lineaNumero}`,
+                  ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </span>
               </span>
               {e.actaPendiente && (
@@ -465,7 +531,7 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
                 <Link
                   to="/inventario/actas"
                   search={{ a: e.actaId }}
-                  className={cn(clase, 'hover:bg-primary/7')}
+                  className={cn(clase, 'hover:bg-muted/60')}
                 >
                   {contenido}
                 </Link>
@@ -473,7 +539,7 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
                 <Link
                   to="/inventario/equipos/$etiqueta"
                   params={{ etiqueta: e.etiqueta }}
-                  className={cn(clase, 'hover:bg-primary/7')}
+                  className={cn(clase, 'hover:bg-muted/60')}
                 >
                   {contenido}
                 </Link>
@@ -485,7 +551,7 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
         })}
       </ul>
       {equipos.length > visibles.length && (
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setTodos(true)}>
+        <Button variant="link" size="sm" className="mx-1 mb-1" onClick={() => setTodos(true)}>
           Ver los {equipos.length}
         </Button>
       )}
@@ -493,7 +559,10 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
   )
 }
 
-/** Una sola barra con los equipos por estado; cada estado lleva a la lista ya filtrada */
+/** "82 %"; lo que no llega a 1 no se redondea a cero */
+const porcentaje = (parte: number) => (parte < 0.01 ? '<1 %' : `${Math.round(parte * 100)} %`)
+
+/** Los equipos por estado, cada uno con su barra; lleva a la lista ya filtrada */
 function Inventario({
   estadisticas,
   enlaces,
@@ -514,23 +583,23 @@ function Inventario({
         </span>
       }
     >
-      <div className="mt-1 flex h-3 gap-0.5" role="img" aria-label="Equipos por estado">
-        {estados.map((e) => (
-          <span
-            key={e.estado}
-            title={`${info(e.estado).nombre}: ${e.total}`}
-            className={cn('min-w-1 rounded-sm', info(e.estado).punto)}
-            style={{ flex: `${e.total} 0 0` }}
-          />
-        ))}
-      </div>
-      <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
+      <ul className="py-2">
         {estados.map((e) => {
-          const texto = (
+          const clase =
+            'grid min-h-9 grid-cols-[8.5rem_minmax(0,1fr)_3rem_3rem] items-center gap-3 px-4 text-sm'
+          const contenido = (
             <>
-              <span className={cn('size-2.5 rounded-sm', info(e.estado).punto)} aria-hidden />
-              {info(e.estado).nombre}
-              <b className="ml-auto font-semibold text-foreground tabular-nums">{e.total}</b>
+              <span className="truncate">{info(e.estado).nombre}</span>
+              <span aria-hidden>
+                <span
+                  className={cn('block h-2 min-w-1 rounded-full', info(e.estado).punto)}
+                  style={{ width: `${(e.total / estados[0].total) * 100}%` }}
+                />
+              </span>
+              <b className="text-right font-semibold tabular-nums">{e.total}</b>
+              <span className="text-right text-muted-foreground tabular-nums">
+                {porcentaje(e.total / estadisticas.total)}
+              </span>
             </>
           )
           return (
@@ -539,12 +608,12 @@ function Inventario({
                 <Link
                   to="/inventario/equipos"
                   search={{ estado: e.estado }}
-                  className="flex min-h-9 items-center gap-2 text-sm hover:text-primary"
+                  className={cn(clase, 'hover:bg-muted/60')}
                 >
-                  {texto}
+                  {contenido}
                 </Link>
               ) : (
-                <span className="flex min-h-9 items-center gap-2 text-sm">{texto}</span>
+                <span className={clase}>{contenido}</span>
               )}
             </li>
           )

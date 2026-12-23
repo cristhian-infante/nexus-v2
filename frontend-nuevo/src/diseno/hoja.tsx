@@ -1,37 +1,27 @@
 import type { ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
-import { cn } from '@/lib/utils'
 
-/** La hoja que se abre bajo la barra (Buscar, Mi perfil); en el celular sube desde abajo. La barra se puede seguir usando. */
+/** El buscador: se abre grande y al centro, con el resto de la pantalla atenuado */
 export function Hoja({
   abierta,
   alCerrar,
   titulo,
-  className,
   children,
 }: {
   abierta: boolean
   alCerrar: () => void
   /** Para el lector de pantalla */
   titulo: string
-  className?: string
   children: ReactNode
 }) {
   return (
     <Dialog.Root open={abierta} onOpenChange={(a) => !a && alCerrar()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-30 bg-[#061226]/35 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#08163a]/42 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         <Dialog.Content
+          data-buscador
           aria-describedby={undefined}
-          onPointerDownOutside={(evento) => {
-            // La barra decide por su cuenta si cambia de hoja o la cierra
-            if ((evento.target as Element).closest('[data-barra]')) evento.preventDefault()
-          }}
-          className={cn(
-            'fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 max-h-[calc(100dvh-10.5rem)] w-[min(44rem,calc(100vw-1.25rem))] -translate-x-1/2 overflow-y-auto rounded-3xl border border-(--vidrio-borde) bg-popover p-4 text-popover-foreground shadow-2xl outline-none sm:p-5 md:top-22 md:bottom-auto md:max-h-[calc(100dvh-6.5rem)]',
-            'data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-6 md:data-open:slide-in-from-top-3 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-6 md:data-closed:slide-out-to-top-3 duration-200 motion-reduce:animate-none',
-            className,
-          )}
+          className="flotante fixed inset-x-3 top-17 z-50 mx-auto max-w-170 overflow-hidden text-popover-foreground outline-none data-closed:animate-[buscador-cierra_0.15s_ease-in_forwards] data-open:animate-[buscador-abre_0.3s_cubic-bezier(0.2,0.9,0.25,1)] md:top-[14vh]"
         >
           <Dialog.Title className="sr-only">{titulo}</Dialog.Title>
           {children}

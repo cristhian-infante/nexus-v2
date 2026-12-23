@@ -1012,9 +1012,7 @@ function SubirEnPapel({
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="@container">
-      <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {titulo}
-      </h3>
+      <h3 className="mb-2 text-xs font-medium text-muted-foreground">{titulo}</h3>
       {children}
     </section>
   )

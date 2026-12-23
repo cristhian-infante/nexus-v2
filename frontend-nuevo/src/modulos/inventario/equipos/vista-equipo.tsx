@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, ArrowRight, Bookmark, Laptop } from 'lucide-react'
+import { AlertCircle, ArrowRight, Bookmark } from 'lucide-react'
+import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -69,7 +70,7 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="grid h-36 place-items-center overflow-hidden rounded-lg bg-muted">
+            <div className="grid h-36 place-items-center overflow-hidden rounded-lg bg-accent">
               {e.imagen ? (
                 <img
                   src={urlApi(e.imagen.url)}
@@ -77,7 +78,11 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
                   className="h-full w-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
                 />
               ) : (
-                <Laptop className="size-10 text-muted-foreground" aria-hidden />
+                <IconoDeEquipo
+                  tipo={e.tipoActivo?.nombre}
+                  alAbrir
+                  className="size-16 text-primary"
+                />
               )}
             </div>
 

@@ -6,24 +6,21 @@ import {
   API_TICKETS,
   parametrosBandeja,
   plazoDelTicket,
+  plazoUsado,
   type Bandeja,
 } from '@/modulos/soporte/tickets/modelo'
+import { Avatar, IconoCategoria } from '@/modulos/soporte/tickets/piezas'
 import { api, ErrorApi } from '@/nucleo/api'
-import {
-  diasDeLaLinea,
-  LUGAR_DE_AHORA,
-  paraLaLinea,
-  tramosDePlazo,
-  type Tramo,
-} from './plazos-modelo'
+import { conPlazoCorriendo } from './plazos-modelo'
 
-const COLOR: Record<Tramo['tipo'], string> = {
-  usado: 'bg-linear-to-r from-[#1b5ce0] to-[#37a6ff]',
-  pasado: 'bg-destructive',
-  queda: 'bg-primary/12 inset-ring inset-ring-primary/35',
-}
+const TEXTO = {
+  vencido: 'text-destructive',
+  alerta: 'text-chart-4',
+  normal: '',
+} as const
+const BARRA = { vencido: 'bg-destructive', alerta: 'bg-chart-4', normal: 'bg-primary' } as const
 
-/** Los tickets abiertos de TI sobre una línea de tiempo: cuánto les queda y cuánto se pasaron. Se abren al lado. */
+/** Los tickets abiertos con su plazo corriendo: cuánto les queda o cuánto se pasaron. Se abren al lado. */
 export function Plazos() {
   const { abrir } = useVistaRapida()
   const parametros = parametrosBandeja({ vista: 'activos' }, true)
@@ -36,91 +33,90 @@ export function Plazos() {
 
   if (consulta.isError) {
     return (
-      <p role="alert" className="py-6 text-sm text-muted-foreground">
+      <p role="alert" className="p-4 text-sm text-muted-foreground">
         {ErrorApi.desde(consulta.error).message}
       </p>
     )
   }
-  if (!consulta.data) return <Skeleton className="my-4 h-72" />
-  const tickets = paraLaLinea(consulta.data.tickets.datos, ahora)
+  if (!consulta.data) return <Skeleton className="m-4 h-72" />
+  const tickets = conPlazoCorriendo(consulta.data.tickets.datos, ahora)
   if (tickets.length === 0) {
     return (
-      <p className="py-10 text-center text-sm text-muted-foreground">
+      <p className="px-4 py-12 text-center text-sm text-muted-foreground">
         Ningún ticket abierto tiene un plazo corriendo.
       </p>
     )
   }
   return (
-    <div className="relative pt-8 pb-1">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 left-0 sm:left-[calc(15rem+1rem)]"
-      >
-        {diasDeLaLinea(ahora).map((d) => (
-          <span key={d.lugar} className="absolute inset-y-0" style={{ left: `${d.lugar}%` }}>
-            {/* Cerca de "Ahora" el día no entra: queda su raya */}
-            {Math.abs(d.lugar - LUGAR_DE_AHORA) > 7 && (
-              <span
-                className={cn(
-                  'absolute top-2 -translate-x-1/2 text-xs whitespace-nowrap text-muted-foreground',
-                  Math.abs(d.lugar - LUGAR_DE_AHORA) < 14 && 'max-lg:hidden',
-                )}
-              >
-                {d.titulo}
-              </span>
-            )}
-            <span className="absolute top-8 bottom-0 w-px bg-border max-sm:hidden" />
-          </span>
-        ))}
-        <span className="absolute inset-y-0 z-1" style={{ left: `${LUGAR_DE_AHORA}%` }}>
-          <span className="absolute top-2 -translate-x-1/2 text-xs font-semibold">Ahora</span>
-          <span className="absolute top-8 bottom-0 w-0.5 -translate-x-1/2 bg-foreground max-sm:hidden" />
-        </span>
-      </div>
-      <ul>
+    <table className="w-full table-fixed text-sm">
+      <thead className="border-b bg-muted/60 text-left text-xs text-muted-foreground max-md:hidden">
+        <tr className="*:px-2 *:py-2.5 *:font-medium *:first:pl-4 *:last:pr-4">
+          <th className="w-24">Código</th>
+          <th>Asunto</th>
+          <th className="w-[17%] max-xl:hidden">Solicitante</th>
+          <th className="w-[23%]">Responsable</th>
+          <th className="w-24 max-2xl:hidden">Sede</th>
+          <th className="w-56">Plazo</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y">
         {tickets.map((t) => {
           const plazo = plazoDelTicket(t.sla, new Date(ahora))
+          const tono = plazo?.tono ?? 'normal'
           return (
-            <li key={t.id}>
-              <button
-                type="button"
-                onClick={() => abrir('ticket', String(t.id))}
-                className="-mx-2 grid w-[calc(100%+1rem)] items-center gap-x-4 gap-y-1.5 rounded-xl px-2 py-2 text-left outline-none hover:bg-primary/7 focus-visible:ring-2 focus-visible:ring-ring sm:h-14 sm:grid-cols-[15rem_minmax(0,1fr)]"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{t.titulo}</span>
+            <tr
+              key={t.id}
+              onClick={() => abrir('ticket', String(t.id))}
+              className="cursor-pointer transition-colors hover:bg-muted/60 max-md:grid max-md:grid-cols-[1fr_auto] max-md:px-4 max-md:py-2.5 md:h-12 md:*:px-2 md:*:first:pl-4 md:*:last:pr-4"
+            >
+              <td className="whitespace-nowrap text-muted-foreground max-md:row-start-2 max-md:mt-0.5 max-md:text-xs">
+                {t.codigo}
+              </td>
+              <td className="min-w-0 max-md:col-span-2">
+                <button
+                  type="button"
+                  title={t.titulo}
+                  className="flex w-full min-w-0 items-center gap-2.5 rounded text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <IconoCategoria
+                    icono={t.categoriaIcono}
+                    className="size-4.5 text-muted-foreground"
+                  />
+                  <span className="truncate">{t.titulo}</span>
+                </button>
+              </td>
+              <td className="truncate max-xl:hidden">{t.creador}</td>
+              <td className="max-md:hidden">
+                {t.asignado ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar nombre={t.asignado} id={t.asignadoId} />
+                    <span className="truncate">{t.asignado}</span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">Sin asignar</span>
+                )}
+              </td>
+              <td className="truncate max-2xl:hidden">{t.sede}</td>
+              <td className="max-md:text-xs">
+                <span className="flex items-center gap-2.5">
                   <span
-                    className={cn(
-                      'block truncate text-xs text-muted-foreground',
-                      plazo?.tono === 'vencido' && 'text-destructive',
-                    )}
+                    aria-hidden
+                    className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-border max-md:hidden"
                   >
+                    <span
+                      className={cn('block h-full rounded-full', BARRA[tono])}
+                      style={{ width: `${Math.max(plazoUsado(t.creadoEn, t.sla) ?? 0, 6)}%` }}
+                    />
+                  </span>
+                  <span className={cn('truncate whitespace-nowrap', TEXTO[tono])}>
                     {plazo?.texto}
-                    <span className="text-muted-foreground">
-                      {t.asignado ? `, ${t.asignado}` : ', sin asignar'}
-                    </span>
                   </span>
                 </span>
-                <span className="relative block h-6 overflow-hidden rounded-md" aria-hidden>
-                  {tramosDePlazo(t.creadoEn, t.sla!.venceEn!, ahora).map((tramo) => (
-                    <span
-                      key={tramo.tipo}
-                      className={cn(
-                        'absolute inset-y-0 first:rounded-l-md last:rounded-r-md',
-                        COLOR[tramo.tipo],
-                        tramo.tipo === 'usado' &&
-                          plazo?.tono === 'vencido' &&
-                          'bg-muted-foreground/40 bg-none',
-                      )}
-                      style={{ left: `${tramo.desde}%`, width: `${tramo.ancho}%` }}
-                    />
-                  ))}
-                </span>
-              </button>
-            </li>
+              </td>
+            </tr>
           )
         })}
-      </ul>
-    </div>
+      </tbody>
+    </table>
   )
 }

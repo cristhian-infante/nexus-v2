@@ -186,7 +186,7 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
           )}
           {grupos.map(({ evento, fotos }) => (
             <div key={evento}>
-              <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <h3 className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">
                 {nombreEvento(evento)}
               </h3>
               <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">

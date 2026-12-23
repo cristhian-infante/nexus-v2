@@ -167,9 +167,9 @@ export function UsuariosDeMicrosoft() {
                     aria-current={elegido ? 'page' : undefined}
                     onClick={() => setFiltro(a?.accion ?? null)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                      'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                       elegido
-                        ? 'bg-foreground text-background'
+                        ? 'bg-accent font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >

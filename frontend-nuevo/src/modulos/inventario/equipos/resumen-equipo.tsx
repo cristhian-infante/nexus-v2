@@ -38,7 +38,7 @@ export function ResumenEquipo({ e, puedeLiberar }: { e: DetalleEquipo; puedeLibe
   const liberar = useLiberarReserva(e.etiqueta)
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Tarjeta titulo="Información general" className="lg:col-span-2">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm md:grid-cols-3">
           <Dato titulo="Color" valor={e.color} />

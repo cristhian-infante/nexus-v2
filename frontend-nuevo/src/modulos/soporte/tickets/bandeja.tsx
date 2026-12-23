@@ -20,6 +20,7 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import {
@@ -230,6 +231,20 @@ export function BandejaTickets() {
           : 'lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]',
       )}
     >
+      <Encabezado
+        titulo={esTi ? 'Tickets' : titulo}
+        detalle={b && b.tickets.total.toLocaleString('es-PE')}
+      >
+        {puedeCrear && (
+          <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
+            <Plus aria-hidden />
+            Nuevo ticket
+            <kbd className="ml-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] opacity-70 sm:inline">
+              C
+            </kbd>
+          </Button>
+        )}
+      </Encabezado>
       {esTi && b && (
         <Vistas
           bandeja={b}
@@ -247,7 +262,6 @@ export function BandejaTickets() {
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight max-lg:sr-only">{titulo}</h1>
             {esTi && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -278,10 +292,6 @@ export function BandejaTickets() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {b ? b.tickets.total : ''}
-            </span>
-            <span className="flex-1" />
             <Buscador
               key={limpiezas}
               etiqueta="Buscar tickets"
@@ -290,15 +300,6 @@ export function BandejaTickets() {
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
             />
-            {puedeCrear && (
-              <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
-                <Plus aria-hidden />
-                Nuevo ticket
-                <kbd className="ml-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] opacity-70 sm:inline">
-                  C
-                </kbd>
-              </Button>
-            )}
           </div>
           {enLote.length > 0 && b ? (
             <BarraDeLote
@@ -536,7 +537,7 @@ function Vistas({
     >
       {(['mio', 'ti'] as const).map((grupo) => (
         <div key={grupo} className="flex flex-col gap-0.5">
-          <p className="px-2 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          <p className="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
             {grupo === 'mio' ? 'Mi trabajo' : 'Equipo de TI'}
           </p>
           {VISTAS.filter((v) => v.grupo === grupo).map((v) => {
@@ -576,7 +577,7 @@ function Vistas({
 
       {b.tecnicos.length > 0 && (
         <div className="mt-2 flex flex-col gap-1">
-          <p className="px-2 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          <p className="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
             Carga del equipo
           </p>
           {b.tecnicos.map((t) => (

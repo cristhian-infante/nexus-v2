@@ -11,6 +11,8 @@ import {
   FileSpreadsheet,
   SearchX,
 } from 'lucide-react'
+import { CuadroDeEquipo } from '@/compartido/icono-equipo'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -159,24 +161,20 @@ export function ListaEquipos() {
 
   return (
     <div className="mx-auto flex w-full max-w-[120rem] flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Equipos</h1>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {pagina
-              ? `${pagina.total.toLocaleString('es-PE')} ${pagina.total === 1 ? 'equipo' : 'equipos'}${
-                  hayFiltros(busqueda) || busqueda.q ? ' coinciden' : ''
-                }`
-              : ' '}
-          </p>
-        </div>
+      <Encabezado
+        titulo="Equipos"
+        detalle={
+          pagina &&
+          `${pagina.total.toLocaleString('es-PE')}${hayFiltros(busqueda) || busqueda.q ? ' coinciden' : ''}`
+        }
+      >
         <Button variant="outline" size="sm" asChild>
           <a href={urlApi(`${API_EQUIPOS}/exportar${exportar ? `?${exportar}` : ''}`)} download>
             <FileSpreadsheet aria-hidden />
             Exportar a Excel
           </a>
         </Button>
-      </div>
+      </Encabezado>
 
       <div className="flex flex-wrap items-center gap-2">
         <BuscadorDeLista
@@ -325,7 +323,7 @@ function TablaEquipos({
     alOrdenar(orden === clave ? `-${clave}` : orden === `-${clave}` ? undefined : clave)
 
   return (
-    <div className="hidden overflow-hidden rounded-lg border md:block">
+    <div className="-mx-5 hidden overflow-hidden border-y md:block">
       <Table className={cn('transition-opacity', cargando && filas && 'opacity-60')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -436,9 +434,14 @@ function FilaDeEquipo({
         />
       </TableCell>
       <TableCell className="align-top">
-        <EnlaceEquipo etiqueta={e.etiqueta} />
-        <div className="text-xs text-muted-foreground">
-          {e.numeroSerie ? `SN ${e.numeroSerie}` : 'Sin serie'}
+        <div className="flex items-center gap-3">
+          <CuadroDeEquipo tipo={e.tipoActivo} />
+          <div>
+            <EnlaceEquipo etiqueta={e.etiqueta} />
+            <div className="text-xs text-muted-foreground">
+              {e.numeroSerie ? `SN ${e.numeroSerie}` : 'Sin serie'}
+            </div>
+          </div>
         </div>
       </TableCell>
       <TableCell className="align-top">
@@ -524,20 +527,23 @@ function ListaMovil({
             search={(previo) => ({ ...previo, ver: verEntidad('equipo', e.etiqueta) })}
             state={(previo) => ({ ...previo, vistaAbiertaAqui: true })}
             className={cn(
-              'flex flex-col gap-1 rounded-lg border p-3 pr-12 active:bg-muted',
+              'flex items-center gap-3 rounded-lg border p-3 pr-12 active:bg-muted',
               abierto === verEntidad('equipo', e.etiqueta) && 'bg-muted',
             )}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-primary">{e.etiqueta}</span>
-              <EstadoDeEquipo estado={e.estado} />
-            </div>
-            <span className="truncate text-sm">{descripcion(e)}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {e.asignadoA ??
-                (e.reserva
-                  ? `Para ${e.reserva.persona ?? '—'}`
-                  : [e.sede, e.empresa].filter(Boolean).join(' · '))}
+            <CuadroDeEquipo tipo={e.tipoActivo} />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-medium text-primary">{e.etiqueta}</span>
+                <EstadoDeEquipo estado={e.estado} />
+              </span>
+              <span className="truncate text-sm">{descripcion(e)}</span>
+              <span className="truncate text-xs text-muted-foreground">
+                {e.asignadoA ??
+                  (e.reserva
+                    ? `Para ${e.reserva.persona ?? '—'}`
+                    : [e.sede, e.empresa].filter(Boolean).join(' · '))}
+              </span>
             </span>
           </Link>
           <AccionesDeFila fila={e} className="absolute top-2 right-2" />

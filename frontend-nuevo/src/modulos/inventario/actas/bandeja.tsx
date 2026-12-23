@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { getRouteApi } from '@tanstack/react-router'
 import { Bell, ChevronLeft, ChevronRight, CircleCheck, FileSignature, SearchX } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -171,14 +172,13 @@ export function BandejaActas() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
+      <Encabezado titulo={esTi ? 'Actas' : 'Mis actas'} />
       <section
         aria-label="Lista de actas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">{esTi ? 'Actas' : 'Mis actas'}</h1>
-            <span className="flex-1" />
             {esTi && !mias && (
               <>
                 <Select
@@ -221,9 +221,9 @@ export function BandejaActas() {
                   aria-current={vista === v.id ? 'page' : undefined}
                   onClick={() => cambiar({ vista: v.id, a: undefined })}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     vista === v.id
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

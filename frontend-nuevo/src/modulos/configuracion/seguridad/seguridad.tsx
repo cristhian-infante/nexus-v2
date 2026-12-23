@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
+import { Encabezado } from '@/diseno/encabezado'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { cn } from '@/lib/utils'
 import { useSesion } from '@/nucleo/sesion'
@@ -20,8 +21,7 @@ export function Seguridad() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-lg font-semibold tracking-tight">Seguridad</h1>
+      <Encabezado titulo="Seguridad">
         <nav aria-label="Secciones de seguridad" className="flex flex-wrap gap-1">
           {visibles.map((p) => (
             <button
@@ -30,9 +30,9 @@ export function Seguridad() {
               aria-current={pestana === p.id ? 'page' : undefined}
               onClick={() => void navigate({ search: { p: p.id } })}
               className={cn(
-                'rounded-full px-3 py-1 text-sm transition-colors',
+                'rounded-md px-3 py-1 text-sm transition-colors',
                 pestana === p.id
-                  ? 'bg-foreground text-background'
+                  ? 'bg-accent font-medium text-accent-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
@@ -40,7 +40,7 @@ export function Seguridad() {
             </button>
           ))}
         </nav>
-      </div>
+      </Encabezado>
       {pestana === 'roles' && <Roles />}
       {pestana === 'microsoft' && <UsuariosDeMicrosoft />}
       {pestana === 'auditoria' && <Auditoria />}

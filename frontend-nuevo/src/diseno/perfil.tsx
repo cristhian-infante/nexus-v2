@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { Fragment } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, FileSignature, Laptop, LogOut, Settings, Smartphone } from 'lucide-react'
+import { ChevronRight, FileSignature } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { cn } from '@/lib/utils'
 import { api, ErrorApi } from '@/nucleo/api'
-import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { usePendientes } from '@/paginas/pendientes'
@@ -30,30 +30,27 @@ interface Perfil {
   teamsDisponible: boolean
 }
 
-const TEMAS: { valor: Apariencia; titulo: string }[] = [
-  { valor: 'light', titulo: 'Claro' },
-  { valor: 'dark', titulo: 'Oscuro' },
-  { valor: 'system', titulo: 'Sistema' },
-]
-const EQUIPOS_A_LA_VISTA = 3
-
 /** Cierra la sesión del sistema y la de Microsoft (si no, al volver entraría solo con la misma cuenta). */
-async function salir() {
+export async function salir() {
   await api.post('/api/salir').catch(() => undefined)
   const volver = encodeURIComponent(window.location.origin)
   window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${volver}`
 }
 
-/** Mi perfil: quién soy, lo que tengo a mi cargo, por dónde me avisan, el tema y salir */
-export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
-  const { usuario, puede } = useSesion()
-  const cliente = useQueryClient()
-  const { consulta: inicio } = usePendientes()
-  const consulta = useQuery({
+/** La ficha de quien ingresó; la misma para el menú de la barra y para Mi perfil */
+export const usePerfil = () =>
+  useQuery({
     queryKey: ['perfil'],
     queryFn: () => api.get<Perfil>('/api/yo/perfil'),
     staleTime: 5 * 60_000,
   })
+
+/** Mi perfil, en un panel al lado: quién soy, lo que tengo a mi cargo y por dónde me avisan */
+export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
+  const { usuario, puede } = useSesion()
+  const cliente = useQueryClient()
+  const { consulta: inicio } = usePendientes()
+  const consulta = usePerfil()
   const perfil = consulta.data
   const avisos = useMutation({
     mutationFn: (valor: { correo: boolean; teams: boolean }) => api.put('/api/yo/avisos', valor),
@@ -64,47 +61,51 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
       ),
     onError: (error) => toast.error(ErrorApi.desde(error).message),
   })
-  const [tema, setTema] = useState(aparienciaGuardada)
   const equipos = inicio.data?.misEquipos ?? []
+  const datos = [
+    ['Empresa', perfil?.ficha.empresa],
+    ['Sede', perfil?.ficha.sede],
+    ['Área', perfil?.ficha.area],
+    ['Jefe', perfil?.ficha.jefe],
+    ['Correo', perfil?.ficha.correo ?? usuario.correo],
+    ['Ingresó', perfil?.ultimoIngreso && fechaHora(perfil.ultimoIngreso)],
+  ].filter(([, valor]) => valor)
   const veFicha = puede('inventario.equipos.ver-detalle')
 
   return (
-    <div className="grid gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
-      <section className="relative flex flex-col overflow-hidden rounded-2xl bg-linear-160 from-[#1c7bff] to-[#0a2c86] p-5 text-white">
-        <Cara
-          usuario={usuario}
-          className="size-20 bg-white from-white to-white text-2xl text-[#0E5FD8]"
-        />
-        <h2 className="mt-4 font-heading text-xl leading-tight font-bold text-balance md:mt-auto md:pt-8">
-          {usuario.nombre}
-        </h2>
-        <p className="mt-0.5 text-sm text-white/85">
-          {perfil?.ficha.cargo ?? usuario.roles.join(', ')}
-        </p>
-        <p className="mt-3 text-sm break-words text-white/85">
-          {perfil
-            ? [perfil.ficha.empresa, perfil.ficha.sede, perfil.ficha.area]
-                .filter(Boolean)
-                .map((dato) => (
-                  <span key={dato} className="block">
-                    {dato}
-                  </span>
-                ))
-            : usuario.correo}
-        </p>
-      </section>
+    <>
+      <SheetHeader className="border-b pr-12">
+        <div className="flex items-center gap-4">
+          <Cara usuario={usuario} className="size-16 text-xl" />
+          <div className="min-w-0">
+            <SheetTitle className="text-lg leading-tight font-semibold">
+              {usuario.nombre}
+            </SheetTitle>
+            <SheetDescription>{perfil?.ficha.cargo ?? usuario.roles.join(', ')}</SheetDescription>
+          </div>
+        </div>
+      </SheetHeader>
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
+        {datos.length > 0 && (
+          <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-y-2 text-sm">
+            {datos.map(([titulo, valor]) => (
+              <Fragment key={titulo}>
+                <dt className="text-muted-foreground">{titulo}</dt>
+                <dd className="break-words">{valor}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
 
-      <div className="flex min-w-0 flex-col gap-5">
         <section aria-labelledby="a-cargo">
-          <h2 id="a-cargo" className="font-heading text-lg font-bold">
+          <h2 id="a-cargo" className="font-semibold">
             Lo que tienes a tu cargo
           </h2>
           <ul className="mt-1 divide-y">
-            {equipos.slice(0, EQUIPOS_A_LA_VISTA).map((e) => {
-              const Icono = e.categoria === 'MOVIL' ? Smartphone : Laptop
+            {equipos.map((e) => {
               const contenido = (
                 <>
-                  <Icono className="size-5 shrink-0 text-primary" aria-hidden />
+                  <IconoDeEquipo tipo={e.tipo} className="text-primary" />
                   <span className="min-w-0 flex-1 truncate">
                     {[e.tipo, e.etiqueta].filter(Boolean).join(' ')}
                     {e.lineaNumero && (
@@ -145,15 +146,10 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
               </Link>
             </li>
           </ul>
-          {equipos.length > EQUIPOS_A_LA_VISTA && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Tienes {equipos.length} equipos; están todos en Inicio.
-            </p>
-          )}
         </section>
 
         <section aria-labelledby="avisame">
-          <h2 id="avisame" className="font-heading text-lg font-bold">
+          <h2 id="avisame" className="font-semibold">
             Avísame también por
           </h2>
           {consulta.isError ? (
@@ -181,50 +177,8 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
             </>
           )}
         </section>
-
-        <div role="radiogroup" aria-label="Tema" className="flex items-center gap-1 text-sm">
-          <span className="mr-auto font-heading text-lg font-bold">Tema</span>
-          {TEMAS.map(({ valor, titulo }) => (
-            <button
-              key={valor}
-              type="button"
-              role="radio"
-              aria-checked={tema === valor}
-              onClick={() => {
-                setTema(valor)
-                guardarApariencia(valor)
-              }}
-              className={cn(
-                'min-h-10 rounded-lg px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                tema === valor
-                  ? 'bg-primary font-medium text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-accent',
-              )}
-            >
-              {titulo}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
-          <Button asChild variant="outline">
-            <Link to="/configuracion" onClick={alCerrar}>
-              <Settings aria-hidden />
-              Configuración
-            </Link>
-          </Button>
-          <Button variant="outline" onClick={salir}>
-            <LogOut aria-hidden />
-            Cerrar sesión
-          </Button>
-          {perfil?.ultimoIngreso && (
-            <span className="text-xs text-muted-foreground sm:ml-auto">
-              Último ingreso: {fechaHora(perfil.ultimoIngreso)}
-            </span>
-          )}
-        </div>
       </div>
-    </div>
+    </>
   )
 }
 

@@ -503,9 +503,7 @@ export function IntervencionGarantia({
       }
     >
       <div className="rounded-lg bg-muted/40 p-3 text-sm">
-        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          Falla reportada
-        </p>
+        <p className="text-[11px] font-medium text-muted-foreground">Falla reportada</p>
         <p className="mt-0.5 whitespace-pre-line">{caso.falla}</p>
         {anteriores.length > 0 ? (
           <ol className="mt-2 flex flex-col gap-1.5 border-t pt-2" aria-label="Visitas anteriores">

@@ -133,9 +133,7 @@ export function DetalleDeProgramacion({
         )}
         {dias.map((dia) => (
           <section key={dia} className="mt-3">
-            <h3 className="px-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {fecha(dia)}
-            </h3>
+            <h3 className="px-4 pb-1 text-xs font-medium text-muted-foreground">{fecha(dia)}</h3>
             <ul>
               {d.equipos
                 .filter((e) => e.fecha === dia)

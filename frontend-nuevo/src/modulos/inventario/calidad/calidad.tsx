@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronDown, CircleCheck } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Buscador } from '@/compartido/bandeja'
@@ -121,18 +122,18 @@ export function CalidadDeDatos() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <Encabezado
+        titulo="Calidad de datos"
+        detalle={
+          r
+            ? `${pendientes.length} revisiones con pendientes, ${alDia.length} al día`
+            : 'Revisando el inventario…'
+        }
+      />
       <section
         aria-label="Revisiones"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <header className="border-b p-4">
-          <h1 className="text-lg font-semibold tracking-tight">Calidad de datos</h1>
-          <p className="text-xs text-pretty text-muted-foreground tabular-nums">
-            {r
-              ? `${pendientes.length} revisiones con pendientes · ${alDia.length} al día`
-              : 'Revisando el inventario…'}
-          </p>
-        </header>
         <nav aria-label="Revisiones" className="min-h-0 flex-1 overflow-y-auto p-2">
           {resumen.isError ? (
             <p role="alert" className="p-2 text-sm text-muted-foreground">

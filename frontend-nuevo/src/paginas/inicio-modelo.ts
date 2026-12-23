@@ -197,17 +197,3 @@ function tickets(search: Record<string, string>): Destino {
 function solicitudes(search: Record<string, string>): Destino {
   return { to: '/soporte/solicitudes', search }
 }
-
-/** "5 cosas por hacer; lo primero: tickets vencidos." o "Todo al día…" */
-export function resumenDeTareas(tareas: Tarea[]): string {
-  if (tareas.length === 0) return 'Todo al día: no tienes nada pendiente.'
-  const primera = tareas[0]
-  const cuantas = tareas.length === 1 ? 'Una cosa por hacer' : `${tareas.length} cosas por hacer`
-  return primera.tono === 'normal'
-    ? `${cuantas}.`
-    : `${cuantas}; lo primero: ${primera.titulo.toLowerCase()}.`
-}
-
-export function saludo(hora: number): string {
-  return hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'
-}

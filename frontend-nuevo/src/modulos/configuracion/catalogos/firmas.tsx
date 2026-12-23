@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { AlertTriangle, PenLine, Power, Trash2, Upload, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -75,12 +76,12 @@ export function FirmasDeTi({ catalogo }: { catalogo: Catalogo }) {
 
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+      <Encabezado titulo="Firmas de TI" />
       <section
         aria-label="Técnicos de TI"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-1 border-b p-3">
-          <h1 className="text-lg font-semibold tracking-tight">Firmas de TI</h1>
           <p className="text-sm text-pretty text-muted-foreground">
             Sale en las actas y en los informes de mantenimiento y de baja. Sin una firma activa, el
             técnico no puede enviarlos.
@@ -386,9 +387,9 @@ function PanelFirma({
                       setImagen(null)
                     }}
                     className={cn(
-                      'rounded-full px-3 py-1 text-sm transition-colors',
+                      'rounded-md px-3 py-1 text-sm transition-colors',
                       modo === valor
-                        ? 'bg-foreground text-background'
+                        ? 'bg-accent font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >

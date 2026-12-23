@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { AppWindow, Plus, SearchX, Trash2, TriangleAlert } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -87,32 +88,31 @@ export function SoftwareYLicencias() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+      <Encabezado titulo="Software y licencias">
+        {puede(PERMISOS_PAPELERA) && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label="Papelera"
+            title="Papelera"
+            onClick={() => setPanel('papelera')}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        )}
+        {puede(['inventario.aplicaciones.crear', 'inventario.sistemas-operativos.crear']) && (
+          <Button size="sm" className="h-8" onClick={() => setPanel('nuevo')}>
+            <Plus aria-hidden />
+            Programa
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label="Lista de programas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex items-center gap-1">
-            <h1 className="flex-1 text-lg font-semibold tracking-tight">Software y licencias</h1>
-            {puede(PERMISOS_PAPELERA) && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label="Papelera"
-                title="Papelera"
-                onClick={() => setPanel('papelera')}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            )}
-            {puede(['inventario.aplicaciones.crear', 'inventario.sistemas-operativos.crear']) && (
-              <Button size="sm" className="h-8" onClick={() => setPanel('nuevo')}>
-                <Plus aria-hidden />
-                Programa
-              </Button>
-            )}
-          </div>
           <div className="[&>*]:sm:w-full">
             <Buscador
               ref={buscador}
@@ -130,9 +130,9 @@ export function SoftwareYLicencias() {
                 aria-current={busqueda.t === f ? 'page' : undefined}
                 onClick={() => cambiar({ t: f, p: undefined })}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-colors',
+                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors',
                   busqueda.t === f
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >

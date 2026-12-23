@@ -96,19 +96,25 @@ elimina.
 
 ## 5. Celular
 
-- Barra inferior con Inicio y las áreas; cada una abre sus módulos hacia arriba. Las listas en tarjetas. Los paneles suben desde
+- Barra inferior flotante con Inicio y las áreas; cada una abre sus módulos en fichas hacia arriba. Las listas en tarjetas. Los paneles suben desde
   abajo.
 - Objetivos táctiles de 44 px como mínimo; texto de campos en 16 px (si no, iOS hace zoom).
 - Acciones principales al alcance del pulgar (barra fija abajo en formularios).
 
 ## 6. Diseño visual
 
-- La nueva versión tiene identidad propia, sacada del logo (colores y letra Instrument Sans en `frontend-nuevo/src/index.css`);
-  la de `CLAUDE.md` es la de la versión actual.
-- Ondas azules de fondo (`src/diseno/ola.tsx`) y vidrio encima: la barra de arriba (`src/diseno/barra.tsx`) lleva las áreas
-  con sus módulos, buscar, el tema, los avisos y Mi perfil. En el celular las áreas van abajo.
-- El vidrio (`vidrio`) es para la barra, Inicio y los paneles; lo que se lee mucho va casi sólido (`bg-card`, `lamina`).
-  Un título o texto suelto nunca va directo sobre las ondas, salvo el saludo de Inicio y las migas (en blanco).
+- La nueva versión tiene identidad propia, sacada del logo (colores y letra IBM Plex Sans en `frontend-nuevo/src/index.css`);
+  la de `CLAUDE.md` es la de la versión actual. Es sobria: nada se mueve si la persona no hizo algo.
+- Arriba, una franja azul marino con el título de la pantalla y sus botones en blanco; debajo, el contenido en hojas
+  sólidas (`hoja`, `lamina`) que se montan sobre el borde de la franja. El título, el total y las acciones de una
+  pantalla se escriben con `<Encabezado>` (`src/diseno/encabezado.tsx`), no con un `<h1>` propio. Los filtros y el
+  buscador de la lista se quedan en la hoja.
+- El vidrio (`flotante`) es solo para lo que flota: la barra, los menús, los avisos y el buscador. Todos los menús
+  comparten estilo y entrada: crecen desde el botón que los abrió (`index.css`); no se le pone otra a uno solo.
+- La barra (`src/diseno/barra.tsx`) lleva las áreas con sus módulos, el buscador (se abre al centro, también con Ctrl+K),
+  los avisos y el menú de quien ingresó: Mi perfil, el tema, Configuración y cerrar sesión.
+- Un equipo se muestra con el ícono de su tipo: `IconoDeEquipo` o `CuadroDeEquipo` (`src/compartido/icono-equipo.tsx`).
+  Hacen un gesto corto al pasar el cursor por su fila; con "reducir movimiento" quedan quietos.
 - Pulido: espaciados consistentes, transiciones solo para mostrar un cambio, foco visible, números tabulares en
   tablas y contadores, textos con `text-pretty`.
 - Accesibilidad: todo usable con teclado, contraste AA, etiquetas en los campos y en los botones que solo tienen ícono.

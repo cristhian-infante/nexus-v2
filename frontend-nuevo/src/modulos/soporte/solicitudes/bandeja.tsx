@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, CircleCheck, FileCheck2, Plus, SearchX } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -118,14 +119,23 @@ export function BandejaSolicitudes() {
         !primeraVez && 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]',
       )}
     >
+      <Encabezado titulo="Solicitudes">
+        {puedeCrear && !primeraVez && (
+          <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
+            <Plus aria-hidden />
+            Nueva solicitud
+            <kbd className="ml-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] opacity-70 sm:inline">
+              N
+            </kbd>
+          </Button>
+        )}
+      </Encabezado>
       <section
         aria-label="Lista de solicitudes"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">Solicitudes</h1>
-            <span className="flex-1" />
             {/* La primera vez no hay qué buscar y la invitación a pedir está al centro */}
             {!primeraVez && (
               <Buscador
@@ -135,15 +145,6 @@ export function BandejaSolicitudes() {
                 valor={busqueda.q ?? ''}
                 alCambiar={(q) => cambiar({ q: q || undefined }, true)}
               />
-            )}
-            {puedeCrear && !primeraVez && (
-              <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
-                <Plus aria-hidden />
-                Nueva solicitud
-                <kbd className="ml-1 hidden rounded border border-current/30 px-1 font-mono text-[10px] opacity-70 sm:inline">
-                  N
-                </kbd>
-              </Button>
             )}
           </div>
           {vistas.length > 1 && (
@@ -158,9 +159,9 @@ export function BandejaSolicitudes() {
                   aria-current={vista === v.id ? 'page' : undefined}
                   onClick={() => cambiar({ vista: v.id, s: undefined })}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     vista === v.id
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

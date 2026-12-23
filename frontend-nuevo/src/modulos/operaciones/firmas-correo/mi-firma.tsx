@@ -35,7 +35,7 @@ export function MiFirmaDeCorreo() {
   }
 
   return (
-    <section className="vidrio rounded-3xl p-5 md:px-6" aria-labelledby="mi-firma">
+    <section className="hoja p-4" aria-labelledby="mi-firma">
       <h2 id="mi-firma" className="mb-3 text-base font-semibold">
         Mi firma de correo
       </h2>

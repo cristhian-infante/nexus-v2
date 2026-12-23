@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -150,14 +151,29 @@ export function AreasYAprobadores() {
 
   return (
     <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
+      <Encabezado titulo="Áreas y aprobadores">
+        <Button variant="outline" size="sm" className="h-8" onClick={() => setActualizandoAd(true)}>
+          <RefreshCw aria-hidden />
+          Actualizar desde el AD
+        </Button>
+        <Button
+          size="sm"
+          className="h-8"
+          onClick={() => {
+            setCreando(true)
+            navigate({ search: (p) => ({ ...p, a: undefined }), replace: true })
+          }}
+        >
+          <Plus aria-hidden />
+          Nueva área
+        </Button>
+      </Encabezado>
       <section
         aria-label="Lista de áreas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">Áreas y aprobadores</h1>
-            <span className="flex-1" />
             <Buscador
               ref={buscador}
               etiqueta="Buscar áreas"
@@ -165,26 +181,6 @@ export function AreasYAprobadores() {
               valor={busqueda.q ?? ''}
               alCambiar={(q) => cambiar({ q: q || undefined }, true)}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8"
-              onClick={() => setActualizandoAd(true)}
-            >
-              <RefreshCw aria-hidden />
-              Actualizar desde el AD
-            </Button>
-            <Button
-              size="sm"
-              className="h-8"
-              onClick={() => {
-                setCreando(true)
-                navigate({ search: (p) => ({ ...p, a: undefined }), replace: true })
-              }}
-            >
-              <Plus aria-hidden />
-              Nueva área
-            </Button>
           </div>
           <nav
             aria-label="Vistas"
@@ -197,9 +193,9 @@ export function AreasYAprobadores() {
                 aria-current={vista === v.id ? 'page' : undefined}
                 onClick={() => cambiar({ vista: v.id })}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                   vista === v.id
-                    ? 'bg-foreground text-background'
+                    ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
@@ -455,7 +451,7 @@ function PanelArea({
         )}
 
         <section>
-          <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
             Quién aprueba, en orden
           </h3>
           <ol className="flex flex-col">
@@ -493,9 +489,7 @@ function PanelArea({
         </section>
 
         <section>
-          <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Personas del área
-          </h3>
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">Personas del área</h3>
           {personas.isError ? (
             <p className="text-sm text-muted-foreground">
               {ErrorApi.desde(personas.error).message}
@@ -848,7 +842,7 @@ function ActualizarDesdeAd({
             )}
             {v.areasNuevas.length > 0 && (
               <section>
-                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">
                   Áreas nuevas ({v.areasNuevas.length})
                 </h3>
                 <p className="text-pretty">{v.areasNuevas.join(' · ')}</p>
@@ -856,7 +850,7 @@ function ActualizarDesdeAd({
             )}
             {v.cambios.length > 0 && (
               <section>
-                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">
                   Jefes y gerentes propuestos ({v.cambios.length})
                 </h3>
                 <ul className="flex flex-col divide-y">
@@ -873,7 +867,7 @@ function ActualizarDesdeAd({
             )}
             {v.gerentesSinUsuario.length > 0 && (
               <section>
-                <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">
                   Gerentes sin usuario en {nombreApp()}
                 </h3>
                 <p className="mb-1 text-xs text-pretty text-muted-foreground">

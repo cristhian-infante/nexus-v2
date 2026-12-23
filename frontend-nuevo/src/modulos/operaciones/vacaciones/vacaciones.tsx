@@ -10,6 +10,7 @@ import {
   Signature,
   UserCheck,
 } from 'lucide-react'
+import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Buscador } from '@/compartido/bandeja'
@@ -88,11 +89,8 @@ export function Vacaciones() {
   if (!vista && !busqueda.v) return <SinPermiso titulo="Vacaciones" />
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 basis-full text-xl sm:basis-0 font-semibold tracking-tight">
-          Vacaciones
-        </h1>
+    <div data-suelta className="flex flex-col gap-4">
+      <Encabezado titulo="Vacaciones">
         {gestiona && (
           <Button variant="outline" onClick={() => setPanel('aprueba')}>
             <UserCheck aria-hidden />
@@ -105,7 +103,7 @@ export function Vacaciones() {
             Solicitar las mías
           </Button>
         )}
-      </header>
+      </Encabezado>
 
       {vista && (
         <>
@@ -119,9 +117,9 @@ export function Vacaciones() {
                   aria-current={v === vista ? 'page' : undefined}
                   onClick={() => cambiar({ vista: v, q: undefined, e: undefined })}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
                     v === vista
-                      ? 'bg-foreground text-background'
+                      ? 'bg-accent font-medium text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >

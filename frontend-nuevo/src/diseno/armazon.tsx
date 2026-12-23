@@ -8,26 +8,27 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { PanelLateral } from '@/compartido/panel'
 import { PanelVistaRapida } from '@/compartido/vista-rapida'
-import { cn } from '@/lib/utils'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { nombreApp } from '@/nucleo/marca'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
+import { LugarDelEncabezado } from './encabezado'
 import { Hoja } from './hoja'
 import { pantallaDe } from './menu'
-import { Ola } from './ola'
 import { MiPerfil } from './perfil'
 import { Todo } from './todo'
 
 /**
- * El armazón de todas las pantallas con sesión: el fondo de ondas, la barra de vidrio arriba (en el celular, las áreas
- * abajo) y la pantalla. El camino recorrido solo aparece cuando hay a dónde volver.
+ * El armazón de todas las pantallas con sesión: la barra arriba (en el celular, las áreas abajo), la franja azul con el
+ * encabezado de la pantalla y la pantalla. El camino recorrido solo aparece cuando hay a dónde volver.
  */
 export function Armazon() {
   const location = useLocation()
   const camino = useCamino()
   const [hoja, setHoja] = useState<HojaAbierta>(null)
+  const [lugar, setLugar] = useState<HTMLElement | null>(null)
   const cerrar = () => setHoja(null)
   // El módulo marcado en la barra es de donde empezó el camino (en la ficha de un equipo abierta desde
   // Tickets, queda marcado Tickets)
@@ -46,45 +47,45 @@ export function Armazon() {
     return () => window.removeEventListener('keydown', alPulsar)
   }, [])
 
-  const enInicio = activa === '/'
-  const conMigas = !enInicio && camino.length > 1
+  const conMigas = activa !== '/' && camino.length > 1
 
   return (
-    <div style={conMigas ? ({ '--alto-armazon': '8.5rem' } as CSSProperties) : undefined}>
-      <Ola corta={!enInicio} />
-      <Barra activa={activa} hoja={hoja} alAbrir={setHoja} />
-      {conMigas && (
-        <div className="flex h-10 items-center px-5 text-white md:px-8 print:hidden">
-          <Migas camino={camino} />
+    <div
+      className="relative"
+      style={conMigas ? ({ '--alto-armazon': '10.5rem' } as CSSProperties) : undefined}
+    >
+      <Barra activa={activa} alAbrir={setHoja} />
+      <LugarDelEncabezado value={lugar}>
+        {/* La franja pasa por debajo de la barra; las hojas de la pantalla se montan sobre su borde */}
+        <div
+          data-franja
+          className="-mt-14 bg-(image:--franja) px-3.5 pt-17.5 pb-11.5 text-white md:px-6 print:mt-0 print:bg-none print:p-0 print:text-black"
+        >
+          {conMigas && (
+            <div className="flex h-7 items-center print:hidden">
+              <Migas camino={camino} />
+            </div>
+          )}
+          <div ref={setLugar} />
         </div>
-      )}
-      <main
-        className={cn(
-          'min-w-0 px-3 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:px-6 md:pb-5 print:p-0',
-          !conMigas && 'pt-3.5',
-        )}
-      >
-        {enInicio ? (
-          <Outlet />
-        ) : (
-          <div className="lamina">
+        <main className="relative -mt-8 min-w-0 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pb-4 print:mt-0 print:p-0">
+          {activa === '/' ? (
             <Outlet />
-          </div>
-        )}
-      </main>
-      <BarraMovil activa={activa} alAbrir={setHoja} />
+          ) : (
+            <div className="lamina">
+              <Outlet />
+            </div>
+          )}
+        </main>
+      </LugarDelEncabezado>
+      <BarraMovil activa={activa} />
       <AvisoEnVivo />
       <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
         <Todo alCerrar={cerrar} />
       </Hoja>
-      <Hoja
-        abierta={hoja === 'perfil'}
-        alCerrar={cerrar}
-        titulo="Mi perfil"
-        className="md:right-6 md:left-auto md:translate-x-0"
-      >
+      <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
         <MiPerfil alCerrar={cerrar} />
-      </Hoja>
+      </PanelLateral>
       <PanelVistaRapida />
     </div>
   )
@@ -101,7 +102,7 @@ function Migas({ camino }: { camino: Entrada[] }) {
         <button
           type="button"
           onClick={() => irA(anterior)}
-          className="flex min-h-11 items-center gap-1 truncate text-sm font-medium"
+          className="flex min-h-9 items-center gap-1 truncate text-sm font-medium"
         >
           <ChevronLeft className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{anterior.titulo}</span>

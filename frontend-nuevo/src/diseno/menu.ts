@@ -22,6 +22,8 @@ import {
  */
 export interface ItemMenu {
   titulo: string
+  /** Qué se encuentra ahí, en pocas palabras */
+  descripcion?: string
   ruta?: string
   icono?: LucideIcon
   /** Con una lista, basta uno de ellos */
@@ -42,12 +44,18 @@ export const MENU: GrupoMenu[] = [
     items: [
       {
         titulo: 'Tickets',
+        descripcion: 'Incidentes y pedidos de ayuda',
         ruta: '/soporte/tickets',
         icono: Ticket,
         permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
       },
       // Sin permiso: cualquiera ve las que pidió o le toca aprobar
-      { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: FileCheck2 },
+      {
+        titulo: 'Solicitudes',
+        descripcion: 'Equipos, líneas y accesos',
+        ruta: '/soporte/solicitudes',
+        icono: FileCheck2,
+      },
     ],
   },
   {
@@ -55,12 +63,14 @@ export const MENU: GrupoMenu[] = [
     items: [
       {
         titulo: 'Equipos',
+        descripcion: 'Laptops, monitores, celulares',
         ruta: '/inventario/equipos',
         icono: Laptop,
         permiso: 'inventario.equipos.ver',
       },
       {
         titulo: 'Líneas móviles',
+        descripcion: 'Números, planes y reservas',
         ruta: '/inventario/lineas',
         icono: Smartphone,
         permiso: 'inventario.lineas.ver',
@@ -68,12 +78,14 @@ export const MENU: GrupoMenu[] = [
       // La misma ruta de los avisos de vencimiento ya enviados
       {
         titulo: 'Software y licencias',
+        descripcion: 'Programas y vencimientos',
         ruta: '/software/licencias',
         icono: AppWindow,
         permiso: ['inventario.aplicaciones.ver', 'inventario.sistemas-operativos.ver'],
       },
       {
         titulo: 'Calidad de datos',
+        descripcion: 'Lo que falta completar',
         ruta: '/inventario/calidad-datos',
         icono: ListChecks,
         permiso: 'inventario.equipos.editar',
@@ -84,10 +96,16 @@ export const MENU: GrupoMenu[] = [
     titulo: 'Control',
     items: [
       // Sin permiso: cada quien ve y firma sus actas; TI, todas
-      { titulo: 'Actas', ruta: '/inventario/actas', icono: FileSignature },
+      {
+        titulo: 'Actas',
+        descripcion: 'Entregas y devoluciones',
+        ruta: '/inventario/actas',
+        icono: FileSignature,
+      },
       // Sin permiso en la ruta: cada usuario firma el informe de su equipo (llega desde Inicio)
       {
         titulo: 'Mantenimientos',
+        descripcion: 'Programación e informes',
         ruta: '/inventario/mantenimientos',
         icono: Wrench,
         permiso: 'inventario.mantenimientos.ver',
@@ -95,6 +113,7 @@ export const MENU: GrupoMenu[] = [
       // TI ve todos; el gerente que firma llega desde Inicio
       {
         titulo: 'Informes de baja',
+        descripcion: 'Equipos que se retiran',
         ruta: '/inventario/bajas',
         icono: PackageX,
         permiso: 'inventario.equipos.ver-detalle',
@@ -106,18 +125,21 @@ export const MENU: GrupoMenu[] = [
     items: [
       {
         titulo: 'Compras',
+        descripcion: 'Facturas y órdenes',
         ruta: '/operaciones/compras',
         icono: ReceiptText,
         permiso: 'operaciones.compras.ver',
       },
       {
         titulo: 'Vacaciones',
+        descripcion: 'El calendario del equipo de TI',
         ruta: '/operaciones/vacaciones',
         icono: TreePalm,
         permiso: ['operaciones.vacaciones.ver', 'operaciones.vacaciones.colaborador'],
       },
       {
         titulo: 'Firmas de correo',
+        descripcion: 'La plantilla de cada empresa',
         ruta: '/operaciones/firmas-correo',
         icono: MailPlus,
         permiso: 'operaciones.firmas-correo.gestionar',
