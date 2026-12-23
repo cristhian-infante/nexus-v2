@@ -1,22 +1,27 @@
 package pe.osf.nexus.inventario.bajas;
 
-import pe.osf.nexus.comun.Marca;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.comun.Marca;
+import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.VersionFormato;
 
 /**
  * PDF del informe técnico de baja con el formato OSFC-TI-FT-03 (FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS, versión 01):
@@ -24,7 +29,7 @@ import pe.osf.nexus.comun.Archivos;
  * de la revisión y concepto técnico; y las firmas del técnico de TI y del gerente del área.
  */
 @Component
-public class InformeBajaPdf {
+public class InformeBajaPdf implements MuestraDeFormato {
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -58,29 +63,56 @@ public class InformeBajaPdf {
 
     private final InformesBaja informes;
     private final Archivos archivos;
-    private final String logo;
+    private final Formatos formatos;
 
-    public InformeBajaPdf(InformesBaja informes, Archivos archivos) {
+    public InformeBajaPdf(InformesBaja informes, Archivos archivos, Formatos formatos) {
         this.informes = informes;
         this.archivos = archivos;
-        try (InputStream entrada = InformeBajaPdf.class.getClassLoader().getResourceAsStream("pdf/oceanocorp.png")) {
-            this.logo = entrada == null ? null : "data:image/png;base64," + Base64.getEncoder().encodeToString(entrada.readAllBytes());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        this.formatos = formatos;
     }
 
     public byte[] generar(long id) {
         Map<String, Object> i = informes.crudo(id);
-        Map<String, Object> s = informes.leer(i.get("snapshot"));
+        String html = html(i, informes.leer(i.get("snapshot")), formatos.vigente(CatalogoFormatos.BAJA, i.get("created_at")));
+
+        try (var salida = new ByteArrayOutputStream()) {
+            var builder = new PdfRendererBuilder();
+            builder.withHtmlContent(html, null);
+            builder.toStream(salida);
+            builder.run();
+            return salida.toByteArray();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("No se pudo generar el PDF del informe de baja " + id, ex);
+        }
+    }
+
+    @Override
+    public boolean arma(String clave) {
+        return CatalogoFormatos.BAJA.equals(clave);
+    }
+
+    @Override
+    public String muestra(VersionFormato version) {
+        var i = new HashMap<String, Object>(Map.of("codigo", "BAJ-2026-0001", "sucursal", "Paita", "fecha_informe", Date.valueOf(LocalDate.now()),
+                "ubicacion", "Oficina de TI", "unidad_funcional", "Administración", "usuario_equipo", "Rosa Vega Quispe", "estado", InformesBaja.POR_FIRMAR));
+        i.put("relacion_solicitud", "Baja por avería.");
+        i.put("detalle_revision", "El equipo no enciende. Se revisó la fuente y la placa.");
+        i.put("concepto_tecnico", "La placa está dañada y su reparación cuesta más que el equipo.");
+        i.put("firma_ti_nombre", "LUIS SOTO");
+        i.put("firmante_nombre", "CARMEN RÍOS");
+
+        return MuestraDeFormato.conEstilos(html(i, Map.of("tipo", "Laptop", "etiqueta", "OSFLAP0001", "fabricante", "HP", "modelo", "ENVY x360",
+                "numero_serie", "5CD1234ABC"), version));
+    }
+
+    private String html(Map<String, Object> i, Map<String, Object> s, VersionFormato f) {
         var html = new StringBuilder("<html><head><meta charset=\"utf-8\"/><style>").append(CSS).append("</style></head><body>");
 
         html.append("<table class=\"cabecera\"><tr><td class=\"logo\" rowspan=\"3\">");
-        if (logo != null) {
-            html.append("<img src=\"").append(logo).append("\"/>");
-        }
-        html.append("</td><td class=\"titulo\" rowspan=\"3\">FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS</td><td class=\"meta\">Código:  OSFC-TI-FT-03</td></tr>")
-                .append("<tr><td class=\"meta\">Versión: 01</td></tr><tr><td class=\"meta\">Fecha de Aprobación: 30.03.2022</td></tr></table>");
+        html.append("<img src=\"").append(f.logo()).append("\"/>");
+        html.append("</td><td class=\"titulo\" rowspan=\"3\">").append(f.tituloHtml()).append("</td><td class=\"meta\">Código:  ").append(e(f.codigo())).append("</td></tr>")
+                .append("<tr><td class=\"meta\">Versión: ").append(e(f.version())).append("</td></tr><tr><td class=\"meta\">Fecha de Aprobación: ")
+                .append(f.aprobacionTexto()).append("</td></tr></table>");
 
         html.append("<table class=\"bloque\"><tr><td class=\"k\">SUCURSAL:</td><td class=\"v\">").append(e(i.get("sucursal")))
                 .append("</td><td class=\"k\">FECHA DE INFORME:</td><td class=\"v\">").append(fecha(i.get("fecha_informe"))).append("</td></tr></table>");
@@ -91,21 +123,21 @@ public class InformeBajaPdf {
         fila(html, "Ubicación:", i.get("ubicacion"), "Unidad funcional:", i.get("unidad_funcional"));
         html.append("<tr><td class=\"k\">Usuario:</td><td colspan=\"3\">").append(e(i.get("usuario_equipo"))).append("</td></tr></table>");
 
-        seccion(html, "RELACIÓN SOLICITUD", i.get("relacion_solicitud"), "texto-corto");
-        seccion(html, "DETALLE REVISIÓN DEL EQUIPO INFORMÁTICO", i.get("detalle_revision"), "texto");
-        seccion(html, "CONCEPTO TÉCNICO", i.get("concepto_tecnico"), "texto");
+        seccion(html, f, "solicitud", i.get("relacion_solicitud"), "texto-corto");
+        seccion(html, f, "revision", i.get("detalle_revision"), "texto");
+        seccion(html, f, "concepto", i.get("concepto_tecnico"), "texto");
 
         html.append("<table class=\"firmas\"><tr><td><div class=\"imagen\">");
         String firmaTi = imagen((String) i.get("firma_ti_ruta"));
         if (firmaTi != null) {
             html.append("<img src=\"").append(firmaTi).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(i.get("firma_ti_nombre"))).append("</div><div class=\"rol\">Técnico de TI</div></td><td><div class=\"imagen\">");
+        html.append("</div><div class=\"linea\">").append(e(i.get("firma_ti_nombre"))).append("</div><div class=\"rol\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div></td><td><div class=\"imagen\">");
         String firma = imagen((String) i.get("firma_ruta"));
         if (firma != null) {
             html.append("<img src=\"").append(firma).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(i.get("firmante_nombre"))).append("</div><div class=\"rol\">Firma del Gerente de Área</div><div class=\"estado\">");
+        html.append("</div><div class=\"linea\">").append(e(i.get("firmante_nombre"))).append("</div><div class=\"rol\"").append(f.marca("firma-gerente")).append(">").append(f.html("firma-gerente")).append("</div><div class=\"estado\">");
         html.append(switch ((String) i.get("estado")) {
             case InformesBaja.FIRMADO -> "Firmado el " + fechaHora(i.get("firmado_en"));
             case InformesBaja.RECHAZADO -> "Rechazado el " + fechaHora(i.get("rechazado_en"));
@@ -117,17 +149,8 @@ public class InformeBajaPdf {
         if (i.get("hash_documento") != null) {
             html.append(" · Huella SHA-256: ").append(i.get("hash_documento"));
         }
-        html.append("</div></body></html>");
 
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html.toString(), null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el PDF del informe de baja " + id, ex);
-        }
+        return html.append("</div></body></html>").toString();
     }
 
     private static void fila(StringBuilder html, String k1, Object v1, String k2, Object v2) {
@@ -135,8 +158,8 @@ public class InformeBajaPdf {
                 .append("</td><td class=\"v\">").append(e(v2)).append("</td></tr>");
     }
 
-    private static void seccion(StringBuilder html, String titulo, Object texto, String clase) {
-        html.append("<table class=\"bloque\"><tr><td class=\"seccion\">").append(e(titulo)).append("</td></tr><tr><td class=\"").append(clase).append("\">")
+    private static void seccion(StringBuilder html, VersionFormato f, String titulo, Object texto, String clase) {
+        html.append("<table class=\"bloque\"><tr><td class=\"seccion\"").append(f.marca(titulo)).append(">").append(f.html(titulo)).append("</td></tr><tr><td class=\"").append(clase).append("\">")
                 .append(e(texto)).append("</td></tr></table>");
     }
 

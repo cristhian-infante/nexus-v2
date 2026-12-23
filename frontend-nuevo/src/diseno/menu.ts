@@ -4,6 +4,7 @@ import {
   Building2,
   DatabaseBackup,
   FileCheck2,
+  FilePenLine,
   FileSignature,
   House,
   Laptop,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react'
 import { CATALOGOS } from '@/modulos/configuracion/catalogos/definiciones'
 import { PESTANAS_DATOS } from '@/modulos/configuracion/datos/modelo'
+import { PUEDE_FORMATOS } from '@/modulos/configuracion/formatos/modelo'
 import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
 
 /**
@@ -172,6 +174,13 @@ export const MENU: GrupoMenu[] = [
         ruta: '/configuracion/catalogos',
         icono: Library,
         permiso: CATALOGOS.map((c) => `${c.permisos}.ver`),
+      },
+      {
+        titulo: 'Formatos',
+        descripcion: 'Lo que dicen las actas y los informes',
+        ruta: '/configuracion/formatos',
+        icono: FilePenLine,
+        permiso: PUEDE_FORMATOS,
       },
       {
         titulo: 'Seguridad',

@@ -99,6 +99,7 @@ public class AuditoriaConsultas {
                     SELECT i.id, 'Informe técnico · ' || e.etiqueta, '/inventario/asignaciones/' || i.asignacion_id
                       FROM informes_tecnicos i JOIN equipos e ON e.id = i.equipo_id WHERE i.id IN (:ids)
                     """),
+            Map.entry("formatos_versiones", "SELECT id, CONCAT_WS(' · ', titulo, 'versión ' || version), NULL FROM formatos_versiones WHERE id IN (:ids)"),
             Map.entry("planes_linea", """
                     SELECT p.id, o.nombre || ' · ' || p.nombre, '/inventario/planes-linea'
                       FROM planes_linea p JOIN operadores o ON o.id = p.operador_id WHERE p.id IN (:ids)"""),

@@ -22,6 +22,9 @@ class InformeBajaTest extends PruebaIntegracion {
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
     private static final String FIRMA = FIRMA_DIBUJADA;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    InformeBajaPdf pdf;
+
     String ti;
     String gerente;
     String otro;
@@ -215,5 +218,26 @@ class InformeBajaTest extends PruebaIntegracion {
         bd.update("INSERT INTO asignaciones (equipo_id, persona_id, fecha_asignacion) VALUES (?, ?, '2026-10-20')", inoperativo, ana);
         darDeBaja(grace)
                 .andExpect(jsonPath("$.errors.general[0]").value("El equipo está asignado: registra su devolución antes de darlo de baja."));
+    }
+
+    @Test
+    void elInformeUsaElFormatoVigenteCuandoSeHizo() throws Exception {
+        darDeBaja(grace).andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM informes_baja", Long.class);
+        bd.update("UPDATE informes_baja SET created_at = '2026-11-05 10:00:00' WHERE id = ?", id);
+        bd.update("""
+                INSERT INTO formatos_versiones (formato, version, codigo, fecha_aprobacion, titulo, textos, nota)
+                VALUES ('baja', '02', 'OSFC-TI-FT-03', '2026-12-23', 'BAJA DE EQUIPOS', '{"concepto": "OPINIÓN TÉCNICA"}', 'Otro título')
+                """);
+
+        assertThat(textoDelPdf(id)).contains("FORMATO DE BAJA DE EQUIPOS INFORMÁTICOS", "Versión: 01", "CONCEPTO TÉCNICO");
+        bd.update("UPDATE informes_baja SET created_at = '2099-01-01 10:00:00' WHERE id = ?", id);
+        assertThat(textoDelPdf(id)).contains("BAJA DE EQUIPOS", "Versión: 02", "OPINIÓN TÉCNICA", "RELACIÓN SOLICITUD").doesNotContain("CONCEPTO TÉCNICO");
+    }
+
+    private String textoDelPdf(long id) throws Exception {
+        try (var documento = org.apache.pdfbox.Loader.loadPDF(pdf.generar(id))) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(documento).replaceAll("\\s+", " ");
+        }
     }
 }

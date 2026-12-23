@@ -89,8 +89,13 @@ public class FirmaFormato {
     /** {fila, columna} (desde 0) donde va la firma. */
     static int[] celdaDeFirma(Sheet hoja, String nombreFirmante) {
         // El formato de RR.HH. que genera Nexus: la firma del gerente o jefe tiene su lugar
-        if (FormatoVacaciones.esFormato(hoja)) {
+        if (FormatoVacaciones.esElDeOrigen(hoja)) {
             return FormatoVacaciones.CELDA_GERENTE.clone();
+        }
+        // El que RR.HH. haya cambiado después: su lugar sobre «Gerente del Área o Jefe de Área»
+        int[] gerente = LugaresVacaciones.en(hoja).firmaGerente();
+        if (gerente != null) {
+            return gerente;
         }
         // Primero la celda que nombra al jefe o gerente; si no hay, la de V°B°, aprobado por…
         for (Row fila : hoja) {

@@ -1,17 +1,17 @@
 package pe.osf.nexus.inventario.mantenimientos;
 
-import pe.osf.nexus.comun.Marca;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +20,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.Marca;
+import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.VersionFormato;
 
 /**
  * PDF del informe de mantenimiento (A4): encabezado con el logo y el código, datos del equipo y del
@@ -28,7 +33,7 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
  * enviar el informe (no cambia si después cambia el equipo o la persona).
  */
 @Component
-public class InformeMantenimientoPdf {
+public class InformeMantenimientoPdf implements MuestraDeFormato {
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -75,17 +80,13 @@ public class InformeMantenimientoPdf {
     private final JdbcTemplate bd;
     private final Archivos archivos;
     private final MantenimientoConsultas consultas;
-    private final String logo;
+    private final Formatos formatos;
 
-    public InformeMantenimientoPdf(JdbcTemplate bd, Archivos archivos, MantenimientoConsultas consultas) {
+    public InformeMantenimientoPdf(JdbcTemplate bd, Archivos archivos, MantenimientoConsultas consultas, Formatos formatos) {
         this.bd = bd;
         this.archivos = archivos;
         this.consultas = consultas;
-        try (InputStream entrada = InformeMantenimientoPdf.class.getClassLoader().getResourceAsStream("pdf/oceanocorp.png")) {
-            this.logo = entrada == null ? null : "data:image/png;base64," + Base64.getEncoder().encodeToString(entrada.readAllBytes());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        this.formatos = formatos;
     }
 
     public byte[] generar(long id) {
@@ -93,6 +94,49 @@ public class InformeMantenimientoPdf {
         if (m.get("enviado_en") == null) {
             throw new ErrorDeValidacion("general", "El informe aún no se envió.");
         }
+        // Evidencias (solo JPG y PNG, que el PDF puede mostrar)
+        var fotos = bd.queryForList("""
+                SELECT ruta_archivo, mime_type, categoria, notas FROM evidencias
+                 WHERE mantenimiento_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png') ORDER BY created_at, id
+                """, id);
+        // El informe existe desde que se envía: la programación puede ser de antes de publicar el formato
+        String html = html(m, fotos, formatos.vigente(CatalogoFormatos.MANTENIMIENTO, m.get("enviado_en")));
+
+        try (var salida = new ByteArrayOutputStream()) {
+            var builder = new PdfRendererBuilder();
+            builder.withHtmlContent(html, null);
+            builder.toStream(salida);
+            builder.run();
+            return salida.toByteArray();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("No se pudo generar el PDF del informe " + id, ex);
+        }
+    }
+
+    @Override
+    public boolean arma(String clave) {
+        return CatalogoFormatos.MANTENIMIENTO.equals(clave);
+    }
+
+    @Override
+    public String muestra(VersionFormato version) {
+        var hoy = LocalDate.now();
+        var m = new HashMap<String, Object>(Map.of("codigo", "MAN-2026-0001", "tipo", "PREVENTIVO", "programacion", "Mantenimiento anual",
+                "fecha_mantenimiento", Date.valueOf(hoy), "fecha_programada", Date.valueOf(hoy), "enviado_en", Timestamp.valueOf(hoy.atTime(10, 0)),
+                "firma_ti_nombre", "LUIS SOTO", "descripcion", "Encendía con normalidad, con polvo en el ventilador.", "acciones_realizadas",
+                "Limpieza interna y actualización del sistema.", "observaciones_cliente", "Conforme."));
+        m.put("tareas", "{\"limpieza_interna\": true, \"limpieza_externa\": true, \"sistema_operativo\": true}");
+        m.put("snapshot", """
+                {"equipo": {"etiqueta": "OSFLAP0001", "numero_serie": "5CD1234ABC", "tipo": "Laptop", "fabricante": "HP", "modelo": "ENVY x360",
+                            "cpu": "Intel Core i5", "ram_gb": 16, "ssd_gb": 512, "sistema_operativo": "Windows 11 Pro", "sede": "Paita",
+                            "empresa": "Oceano Seafood S.A."},
+                 "persona": {"nombre": "Rosa Vega Quispe", "tipo_documento": "DNI", "numero_documento": "45678912", "cargo": "Analista",
+                             "area": "Administración"}}""");
+
+        return MuestraDeFormato.conEstilos(html(m, List.of(Map.of("categoria", "FRONTAL")), version));
+    }
+
+    private String html(Map<String, Object> m, List<Map<String, Object>> fotos, VersionFormato f) {
         var html = new StringBuilder("<html><head><meta charset=\"utf-8\"/><style>").append(CSS).append("</style></head><body>");
         Map<String, Object> snapshot = consultas.leer(m.get("snapshot"));
         Map<String, Object> equipo = mapa(snapshot.get("equipo"));
@@ -101,10 +145,9 @@ public class InformeMantenimientoPdf {
 
         // Encabezado
         html.append("<table class=\"cabecera\"><tr><td class=\"logo\">");
-        if (logo != null) {
-            html.append("<img src=\"").append(logo).append("\"/>");
-        }
-        html.append("</td><td class=\"titulo\">INFORME DE MANTENIMIENTO<br/>DE EQUIPO INFORMÁTICO</td><td class=\"meta\">")
+        html.append("<img src=\"").append(f.logo()).append("\"/>");
+        html.append("</td><td class=\"titulo\">").append(f.tituloHtml()).append("</td><td class=\"meta\">")
+                .append(f.codigo().isEmpty() ? "" : "<div><b>Formato:</b> " + e(f.codigo()) + ", versión " + e(f.version()) + "</div>")
                 .append("<div><b>Código:</b> ").append(e(codigo)).append("</div>")
                 .append("<div><b>Tipo:</b> ").append(e(TIPOS.getOrDefault((String) m.get("tipo"), (String) m.get("tipo")))).append("</div>")
                 .append("<div><b>Fecha:</b> ").append(fecha(m.get("fecha_mantenimiento"))).append("</div>")
@@ -112,7 +155,7 @@ public class InformeMantenimientoPdf {
                 .append("</td></tr></table>");
 
         // Equipo
-        html.append("<div class=\"franja\">1. DATOS DEL EQUIPO</div><table class=\"datos\">");
+        html.append("<div class=\"franja\"").append(f.marca("equipo")).append(">").append(f.html("equipo")).append("</div><table class=\"datos\">");
         fila(html, "Etiqueta", texto(equipo.get("etiqueta")), "N° de serie", texto(equipo.get("numero_serie")));
         fila(html, "Equipo", MantenimientoConsultas.descripcion(equipo), "Nombre del PC", texto(equipo.get("nombre_pc")));
         fila(html, "Procesador", texto(equipo.get("cpu")), "Memoria / disco", hardware(equipo));
@@ -121,7 +164,7 @@ public class InformeMantenimientoPdf {
         html.append("</table>");
 
         // Usuario y técnico
-        html.append("<div class=\"franja\">2. USUARIO Y RESPONSABLE</div><table class=\"datos\">");
+        html.append("<div class=\"franja\"").append(f.marca("usuario")).append(">").append(f.html("usuario")).append("</div><table class=\"datos\">");
         if (persona.isEmpty()) {
             fila(html, "Usuario", "Equipo sin usuario asignado", "Técnico", texto(m.get("firma_ti_nombre")));
         } else {
@@ -133,7 +176,7 @@ public class InformeMantenimientoPdf {
         html.append("</table>");
 
         // Tareas
-        html.append("<div class=\"franja\">3. TAREAS REALIZADAS</div><table class=\"tareas\">");
+        html.append("<div class=\"franja\"").append(f.marca("tareas")).append(">").append(f.html("tareas")).append("</div><table class=\"tareas\">");
         var tareas = consultas.tareas(m.get("tareas"));
         var claves = List.copyOf(Mantenimientos.TAREAS.keySet());
         for (int i = 0; i < claves.size(); i += 2) {
@@ -152,19 +195,14 @@ public class InformeMantenimientoPdf {
         html.append("</table>");
 
         // Diagnóstico y trabajo
-        html.append("<div class=\"franja\">4. DIAGNÓSTICO Y TRABAJO REALIZADO</div>");
-        bloque(html, "Estado en que se encontró el equipo", (String) m.get("descripcion"));
-        bloque(html, "Acciones realizadas", (String) m.get("acciones_realizadas"));
-        bloque(html, "Repuestos o materiales utilizados", m.get("repuestos_utilizados") == null ? "Ninguno." : (String) m.get("repuestos_utilizados"));
-        bloque(html, "Próximo mantenimiento recomendado", m.get("proximo_mantenimiento") == null ? "Sin fecha recomendada." : fecha(m.get("proximo_mantenimiento")));
+        html.append("<div class=\"franja\"").append(f.marca("trabajo")).append(">").append(f.html("trabajo")).append("</div>");
+        bloque(html, f, "encontrado", (String) m.get("descripcion"));
+        bloque(html, f, "acciones", (String) m.get("acciones_realizadas"));
+        bloque(html, f, "repuestos", m.get("repuestos_utilizados") == null ? "Ninguno." : (String) m.get("repuestos_utilizados"));
+        bloque(html, f, "proximo", m.get("proximo_mantenimiento") == null ? "Sin fecha recomendada." : fecha(m.get("proximo_mantenimiento")));
 
-        // Evidencias (solo JPG y PNG, que el PDF puede mostrar)
-        var fotos = bd.queryForList("""
-                SELECT ruta_archivo, mime_type, categoria, notas FROM evidencias
-                 WHERE mantenimiento_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png') ORDER BY created_at, id
-                """, id);
         if (!fotos.isEmpty()) {
-            html.append("<div class=\"franja\">5. EVIDENCIAS FOTOGRÁFICAS</div><table class=\"fotos\">");
+            html.append("<div class=\"franja\"").append(f.marca("evidencias")).append(">").append(f.html("evidencias")).append("</div><table class=\"fotos\">");
             for (int i = 0; i < fotos.size(); i += 2) {
                 html.append("<tr>");
                 for (int j = i; j < i + 2; j++) {
@@ -187,7 +225,7 @@ public class InformeMantenimientoPdf {
 
         // Conformidad
         if (m.get("observaciones_cliente") != null) {
-            html.append("<div class=\"franja\">OBSERVACIONES DEL USUARIO</div><div class=\"texto\">").append(e((String) m.get("observaciones_cliente")))
+            html.append("<div class=\"franja\"").append(f.marca("observaciones")).append(">").append(f.html("observaciones")).append("</div><div class=\"texto\">").append(e((String) m.get("observaciones_cliente")))
                     .append("</div>");
         }
 
@@ -196,7 +234,7 @@ public class InformeMantenimientoPdf {
         if (firmaTecnico != null) {
             html.append("<img src=\"").append(firmaTecnico).append("\"/>");
         }
-        html.append("</div><div class=\"linea\">").append(e(texto(m.get("firma_ti_nombre")))).append("</div><div class=\"rol\">Técnico responsable</div></td><td>");
+        html.append("</div><div class=\"linea\">").append(e(texto(m.get("firma_ti_nombre")))).append("</div><div class=\"rol\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div></td><td>");
         if (persona.isEmpty()) {
             html.append("<div class=\"imagen\"></div><div class=\"sin-firma\">Equipo sin usuario asignado: no requiere conformidad.</div>");
         } else {
@@ -205,7 +243,7 @@ public class InformeMantenimientoPdf {
             if (firmaCliente != null) {
                 html.append("<img src=\"").append(firmaCliente).append("\"/>");
             }
-            html.append("</div><div class=\"linea\">").append(e(texto(persona.get("nombre")))).append("</div><div class=\"rol\">Conformidad del usuario")
+            html.append("</div><div class=\"linea\">").append(e(texto(persona.get("nombre")))).append("</div><div class=\"rol\"").append(f.marca("firma-usuario")).append(">").append(f.html("firma-usuario"))
                     .append(m.get("firmado_en") != null ? " · " + fechaHora(m.get("firmado_en")) : " · pendiente de firma").append("</div>");
         }
         html.append("</td></tr></table>");
@@ -214,17 +252,8 @@ public class InformeMantenimientoPdf {
         if (m.get("hash_documento") != null) {
             html.append(" · Huella SHA-256: ").append(m.get("hash_documento"));
         }
-        html.append("</div></body></html>");
 
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html.toString(), null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el PDF del informe " + id, ex);
-        }
+        return html.append("</div></body></html>").toString();
     }
 
     private static void fila(StringBuilder html, String k1, String v1, String k2, String v2) {
@@ -232,8 +261,8 @@ public class InformeMantenimientoPdf {
                 .append("</td><td class=\"v\">").append(e(nulo(v2))).append("</td></tr>");
     }
 
-    private static void bloque(StringBuilder html, String titulo, String texto) {
-        html.append("<div class=\"subtitulo\">").append(e(titulo)).append("</div><div class=\"texto\">").append(e(nulo(texto))).append("</div>");
+    private static void bloque(StringBuilder html, VersionFormato f, String titulo, String texto) {
+        html.append("<div class=\"subtitulo\"").append(f.marca(titulo)).append(">").append(f.html(titulo)).append("</div><div class=\"texto\">").append(e(nulo(texto))).append("</div>");
     }
 
     private static String hardware(Map<String, Object> equipo) {

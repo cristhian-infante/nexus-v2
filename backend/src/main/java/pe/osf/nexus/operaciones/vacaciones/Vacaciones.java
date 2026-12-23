@@ -205,7 +205,7 @@ public class Vacaciones {
         archivos.guardar(ruta, formato.generar(v.userId(), v.inicio(), v.fin(), LocalDate.now(), firma));
         bd.update("""
                 UPDATE vacaciones SET formato_ruta = ?, formato_nombre = ?, formato_subido_at = date_trunc('second', now()) WHERE id = ?
-                """, ruta, FormatoVacaciones.CODIGO + " Vacaciones " + v.codigo() + ".xlsx", id);
+                """, ruta, formato.codigo() + " Vacaciones " + v.codigo() + ".xlsx", id);
     }
 
     /** Si el usuario actual tiene firma registrada (si no, la dibuja al solicitar) */

@@ -3,20 +3,25 @@ package pe.osf.nexus.inventario.asignaciones;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Time;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.comun.Archivos;
+import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.VersionFormato;
 
 /**
  * PDF del informe técnico redactado en Nexus, con el formato OSFC-TI-FT-01 (INFORME TÉCNICO, versión 01): encabezado
@@ -25,7 +30,7 @@ import pe.osf.nexus.comun.Archivos;
  * diagnóstico (su firma registrada) y del usuario (con la que lo validó desde su acta de devolución).
  */
 @Component
-public class InformeTecnicoPdf {
+public class InformeTecnicoPdf implements MuestraDeFormato {
 
     private static final Locale ES = Locale.forLanguageTag("es-PE");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -63,16 +68,12 @@ public class InformeTecnicoPdf {
 
     private final InformesTecnicos informes;
     private final Archivos archivos;
-    private final String logo;
+    private final Formatos formatos;
 
-    public InformeTecnicoPdf(InformesTecnicos informes, Archivos archivos) {
+    public InformeTecnicoPdf(InformesTecnicos informes, Archivos archivos, Formatos formatos) {
         this.informes = informes;
         this.archivos = archivos;
-        try (InputStream entrada = InformeTecnicoPdf.class.getClassLoader().getResourceAsStream("pdf/oceanocorp.png")) {
-            this.logo = entrada == null ? null : "data:image/png;base64," + Base64.getEncoder().encodeToString(entrada.readAllBytes());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        this.formatos = formatos;
     }
 
     /** El PDF del informe de la asignación: el subido tal cual o el redactado armado con el formato */
@@ -83,14 +84,48 @@ public class InformeTecnicoPdf {
 
     public byte[] generar(long asignacionId) {
         Map<String, Object> i = informes.crudo(asignacionId);
+        String html = html(i, informes.firmaDelUsuario(asignacionId), formatos.vigente(CatalogoFormatos.TECNICO, i.get("created_at")));
+
+        try (var salida = new ByteArrayOutputStream()) {
+            var builder = new PdfRendererBuilder();
+            builder.withHtmlContent(html, null);
+            builder.toStream(salida);
+            builder.run();
+            return salida.toByteArray();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("No se pudo generar el informe técnico de la asignación " + asignacionId, ex);
+        }
+    }
+
+    @Override
+    public boolean arma(String clave) {
+        return CatalogoFormatos.TECNICO.equals(clave);
+    }
+
+    @Override
+    public String muestra(VersionFormato version) {
+        var i = new HashMap<String, Object>(Map.of("fecha", Date.valueOf(LocalDate.now()), "usuario_nombre", "Rosa Vega Quispe", "usuario_documento",
+                "45678912", "marca", "HP", "modelo", "ENVY x360", "serie", "5CD1234ABC", "caracteristicas", "Intel Core i5 / 16 GB RAM / Windows 11 Pro"));
+        i.put("resumen", "El equipo dejó de encender durante la jornada.");
+        i.put("descripcion", "La batería no carga y el cargador no da voltaje.");
+        i.put("actividades", "TRABAJO");
+        i.put("programas", "OFFICE");
+        i.put("software_reciente", "No.");
+        i.put("ultimo_uso_fecha", Date.valueOf(LocalDate.now()));
+        i.put("ultimo_uso_hora", Time.valueOf("09:30:00"));
+        i.put("encargado_nombre", "Luis Soto");
+
+        return MuestraDeFormato.conEstilos(html(i, null, version));
+    }
+
+    private String html(Map<String, Object> i, String firmaDelUsuario, VersionFormato f) {
         var html = new StringBuilder("<html><head><meta charset=\"utf-8\"/><style>").append(CSS).append("</style></head><body>");
 
         html.append("<div class=\"cabecera\"><table><tr><td class=\"logo\" rowspan=\"3\">");
-        if (logo != null) {
-            html.append("<img src=\"").append(logo).append("\"/>");
-        }
-        html.append("</td><td class=\"titulo\" rowspan=\"3\">INFORME TÉCNICO</td><td class=\"meta\"><b>Código:</b> OSFC-TI-FT-01</td></tr>")
-                .append("<tr><td class=\"meta\"><b>Versión:</b> 01</td></tr><tr><td class=\"meta\"><b>Fecha de Aprobación:</b> 22.12.2021</td></tr>")
+        html.append("<img src=\"").append(f.logo()).append("\"/>");
+        html.append("</td><td class=\"titulo\" rowspan=\"3\">").append(f.tituloHtml()).append("</td><td class=\"meta\"><b>Código:</b> ").append(e(f.codigo())).append("</td></tr>")
+                .append("<tr><td class=\"meta\"><b>Versión:</b> ").append(e(f.version())).append("</td></tr><tr><td class=\"meta\"><b>Fecha de Aprobación:</b> ")
+                .append(f.aprobacionTexto()).append("</td></tr>")
                 .append("</table></div>");
 
         html.append("<div class=\"fecha\">").append(i.get("fecha") instanceof Date d ? d.toLocalDate().format(DIA) : "").append("</div>");
@@ -102,24 +137,24 @@ public class InformeTecnicoPdf {
                 .append(e(i.get("serie"))).append("</td></tr></table>");
         html.append("<table class=\"datos\"><tr><td><b>Características:</b> ").append(e(i.get("caracteristicas"))).append("</td></tr></table>");
 
-        html.append("<h2>RESUMEN EJECUTIVO:</h2><div class=\"sangria\">").append(e(i.get("resumen"))).append("</div>");
+        html.append("<h2").append(f.marca("titulo-resumen")).append(">").append(f.html("titulo-resumen")).append("</h2><div class=\"sangria\">").append(e(i.get("resumen"))).append("</div>");
 
-        html.append("<h2>DESCRIPCIÓN DEL PROBLEMA:</h2>")
-                .append("<div>Por favor, describa detalladamente el problema que experimentó con su PC, incluyendo cualquier error o mensaje que aparezca en la pantalla.</div>")
-                .append("<div>Diagnóstico realizado por la Parte de TI de OSF.</div>")
+        html.append("<h2").append(f.marca("titulo-problema")).append(">").append(f.html("titulo-problema")).append("</h2>")
+                .append("<div").append(f.marca("problema")).append(">").append(f.html("problema")).append("</div>")
+                .append("<div").append(f.marca("diagnostico")).append(">").append(f.html("diagnostico")).append("</div>")
                 .append("<div class=\"caja\">").append(e(i.get("descripcion"))).append("</div>");
 
-        html.append("<h2>USO DE LA PC:</h2><div>Por favor, proporcione la siguiente información sobre su uso de la PC/Laptop:</div>")
-                .append("<div>¿Qué actividades realizaba en su PC cuando se produjo el problema?</div>");
+        html.append("<h2").append(f.marca("titulo-uso")).append(">").append(f.html("titulo-uso")).append("</h2><div").append(f.marca("uso")).append(">").append(f.html("uso")).append("</div>")
+                .append("<div").append(f.marca("actividades")).append(">").append(f.html("actividades")).append("</div>");
         marcas(html, InformesTecnicos.ACTIVIDADES, InformesTecnicos.lista((String) i.get("actividades")), i.get("actividades_otro"));
 
-        html.append("<div style=\"margin-top:14px\">¿Qué programas o aplicaciones estaba utilizando cuando se produjo el problema?</div>");
+        html.append("<div style=\"margin-top:14px\"").append(f.marca("programas")).append(">").append(f.html("programas")).append("</div>");
         marcas(html, InformesTecnicos.PROGRAMAS, InformesTecnicos.lista((String) i.get("programas")), i.get("programas_otro"));
 
-        html.append("<div style=\"margin-top:14px\">¿Realizó alguna actualización o instalación de software recientemente?</div><div>Último día de uso:</div>")
+        html.append("<div style=\"margin-top:14px\"").append(f.marca("software")).append(">").append(f.html("software")).append("</div><div").append(f.marca("ultimo-dia")).append(">").append(f.html("ultimo-dia")).append("</div>")
                 .append("<div class=\"caja\" style=\"min-height:40mm\">").append(e(i.get("software_reciente"))).append("</div>");
 
-        html.append("<div style=\"margin-top:12px\">Por favor, proporcione la fecha y hora del último día en que utilizó su PC sin problemas.</div>")
+        html.append("<div style=\"margin-top:12px\"").append(f.marca("ultimo-uso")).append(">").append(f.html("ultimo-uso")).append("</div>")
                 .append("<div>Fecha: <u>&#160;").append(i.get("ultimo_uso_fecha") instanceof Date d ? e(d.toLocalDate().format(DIA_LARGO)) : "&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;")
                 .append("&#160;</u>&#160;&#160;&#160;&#160; Hora: <u>&#160;")
                 .append(i.get("ultimo_uso_hora") instanceof Time t ? t.toLocalTime().format(HORA) : "&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;")
@@ -127,23 +162,13 @@ public class InformeTecnicoPdf {
 
         html.append("<table class=\"firmas\"><tr><td><div class=\"imagen\">");
         imagen(html, (String) i.get("encargado_firma_ruta"));
-        html.append("</div><div class=\"linea\">Encargado del Diagnóstico:</div><div class=\"nombre\"><b>").append(e(mayusculas(i.get("encargado_nombre"))))
+        html.append("</div><div class=\"linea\"").append(f.marca("firma-ti")).append(">").append(f.html("firma-ti")).append("</div><div class=\"nombre\"><b>").append(e(mayusculas(i.get("encargado_nombre"))))
                 .append("</b></div></td><td><div class=\"imagen\">");
-        imagen(html, informes.firmaDelUsuario(((Number) i.get("asignacion_id")).longValue()));
-        html.append("</div><div class=\"linea\">Usuario:</div><div class=\"nombre\">").append(e(mayusculas(i.get("usuario_nombre"))))
+        imagen(html, firmaDelUsuario);
+        html.append("</div><div class=\"linea\"").append(f.marca("firma-usuario")).append(">").append(f.html("firma-usuario")).append("</div><div class=\"nombre\">").append(e(mayusculas(i.get("usuario_nombre"))))
                 .append("</div></td></tr></table>");
 
-        html.append("</body></html>");
-
-        try (var salida = new ByteArrayOutputStream()) {
-            var builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html.toString(), null);
-            builder.toStream(salida);
-            builder.run();
-            return salida.toByteArray();
-        } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo generar el informe técnico de la asignación " + asignacionId, ex);
-        }
+        return html.append("</body></html>").toString();
     }
 
     /** La fila de opciones con su X, "Otro (especifique)" y lo que se especificó */

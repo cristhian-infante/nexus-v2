@@ -12,11 +12,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import pe.osf.nexus.actas.Actas;
 import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.MontoEnLetras;
+import pe.osf.nexus.formatos.VersionFormato;
 
 /**
  * El HTML (XHTML, como lo pide openhtmltopdf) de la vista pdf/acta.blade.php de v1 y su parcial
@@ -28,11 +30,6 @@ final class PlantillaActa {
 
     private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre",
             "octubre", "noviembre", "diciembre"};
-
-    private static final Map<String, String> FORMATO_ENTREGA = Map.of("codigo", "OSFC-TI-FT-04", "version", "06", "aprobacion", "17.05.2022");
-    private static final Map<String, String> FORMATO_CONSTANCIA = Map.of("codigo", "OSFC-TI-FT-05", "version", "03", "aprobacion", "30.03.2022");
-    private static final Map<String, String> FORMATO_VENTA = Map.of("codigo", "OSFC-TI-FT-06", "version", "03", "aprobacion", "12.05.2026");
-    private static final Map<String, String> FORMATO_VENTA_ABONO = Map.of("codigo", "OSF-TI-FT-06", "version", "01", "aprobacion", "24.02.2021");
 
     private static final Map<String, String> MOTIVOS = Map.of(
             "ASIGNACION_DIRECTA", "Asignación directa",
@@ -50,38 +47,19 @@ final class PlantillaActa {
             "FALLA_EQUIPO", "Falla del equipo",
             "ERROR_USUARIO", "Error del usuario");
 
-    // ── Cláusulas: las mismas en el PDF y en los términos que se leen antes de firmar ({@link #terminos})
-
-    private static final String NOTA_LEGAL_TEXTO = "Se hace del conocimiento del usuario que recibe el equipo informático que, si ocurre la "
-            + "pérdida o daño del mismo, el costo del equipo será descontado al trabajador. En caso de terceros será descontado en los pagos de la "
-            + "empresa a la cual pertenece. En caso de desvinculación de la empresa el usuario deberá devolver el equipo y accesorios del equipo en "
-            + "las siguiente 24 horas, caso contrario se descontará de su liquidación de beneficios sociales. Este corresponde al costo de "
-            + "REPOSICIÓN. El usuario al firmar el presente documento acepta responsablemente lo indicado.";
-    private static final String NOTA_LEGAL = "Nota: (*) \"" + NOTA_LEGAL_TEXTO + "\"";
-    private static final String RESPONSABILIDAD = "Queda estipulado que cualquier daño, robo o extravío, será de mi entera responsabilidad, por lo cual autorizo a que "
-            + "sea descontado de mi planilla de sueldo. Para el caso de usuarios terceros se le descontará en los pagos a la empresa a la cual pertenece. "
-            + "Asimismo, me comprometo una vez entregado el equipo informático asignado a colocar los accesorios de protección que sean correspondientes, "
-            + "los cuales los costos de los mismos correrán por mi parte.";
-    private static final String DEVOLUCION_AL_CESAR = "Si sucediera que sea cesado de la empresa o presente mi renuncia, desvinculándome totalmente, deberé devolver los "
-            + "equipos y accesorios de equipos que me hayan sido entregados en un plazo máximo de 24 horas, caso contrario autorizo a que el importe de los "
-            + "equipos se me descuente de la liquidación de beneficios sociales.";
-    private static final String DESCUENTO_INTEGRO = "Autorizo de manera expresa a mi empleador a descontar el íntegro del pago a razón de compra, de cualquier concepto "
-            + "que me corresponda percibir, ya sea de mi liquidación de beneficios sociales, utilidades, suma graciosa y/o de los importes que la empresa "
-            + "mantenga en custodia así como cualquier otro concepto de planilla de haberes liquidación de beneficios sociales.";
-    private static final String CONFORMIDAD = "Declaro expresamente mi conformidad con lo establecido en el presente documento.";
-    private static final String SIN_VICIOS = "Declaro además que en la declaración del mismo no ha mediado error, dolo, intimidación o cualquier otro hecho que "
-            + "pudiera ser considerado como causal de nulidad, por lo que valido cada uno de los términos que anteceden. En tal sentido, dejo constancia "
-            + "que la presente autorización tiene plena validez, no encontrándose afecto a ninguna causa de nulidad o anulabilidad.";
+    /** En los términos la nota legal se lee sin el «Nota: (*) "…"» con que va en la hoja */
+    private static final Pattern NOTA_ENTRE_COMILLAS = Pattern.compile("^Nota: \\(\\*\\) \"(.*)\"$", Pattern.DOTALL);
 
     /**
-     * Lo que necesita la plantilla: la fila del acta ya leída, el snapshot separado por partes y las
-     * imágenes como data URI (o null si no hay).
+     * Lo que necesita la plantilla: la fila del acta ya leída, el snapshot separado por partes, la versión del
+     * formato con que se hizo (con su logo y sus textos; la constancia, solo en la entrega) y las firmas como data
+     * URI (o null si no hay).
      */
     record Datos(String tipo, String codigo, LocalDate fecha, Map<String, Object> equipo, Map<String, Object> persona,
                  Map<String, Object> empresa, Map<String, Object> sede, Map<String, Object> asignacion, Map<String, Object> checklist,
                  String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria, String estadoFisico,
                  BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
-                 Map<String, Object> venta, String logo, String firmaTi, String nombreTi, String firmaReceptor) {
+                 Map<String, Object> venta, VersionFormato formato, VersionFormato constancia, String firmaTi, String nombreTi, String firmaReceptor) {
     }
 
     private record Firma(String titulo, String nombre, String imagen) {
@@ -126,9 +104,60 @@ final class PlantillaActa {
         return new PlantillaActa(datos, css).construir();
     }
 
+    /** Solo la constancia (en el acta es la página 2 de la entrega) */
+    static String soloConstancia(Datos datos, String css) {
+        var plantilla = new PlantillaActa(datos, css);
+        plantilla.abrir();
+        plantilla.constancia();
+
+        return plantilla.html.append("</body></html>").toString();
+    }
+
+    /** Los datos que se pueden usar en los textos ({@code {nombre}}), con lo que dice esta acta */
+    private Map<String, String> datosDelTexto() {
+        Map<String, Object> per = d.persona();
+        Map<String, Object> eq = d.equipo();
+        String dni = valor(per, "numero_documento", "________");
+
+        return Map.ofEntries(
+                Map.entry("nombre", nombreReceptor),
+                Map.entry("documento", valor(per, "tipo_documento", "DNI") + " N.º " + dni),
+                Map.entry("dni", dni),
+                Map.entry("equipo", descripcionDelEquipo()),
+                Map.entry("serie", valor(eq, "numero_serie", "—")),
+                Map.entry("condicion", condicion()),
+                Map.entry("empresa", valor(d.empresa(), "razon_social", "________")),
+                Map.entry("ruc", valor(d.empresa(), "ruc", "________")),
+                Map.entry("cargo", valor(d.venta(), "cargo", valor(per, "cargo", "________"))),
+                Map.entry("ciudad", valor(d.venta(), "ciudad", valor(d.sede(), "localidad", "Lima"))),
+                Map.entry("precio", precioDeVenta()),
+                Map.entry("fecha", d.fecha().getDayOfMonth() + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio));
+    }
+
+    /** "LAPTOP HP ENVY x360" */
+    private String descripcionDelEquipo() {
+        Map<String, Object> eq = d.equipo();
+
+        return unir(" ", mayusculas(valor(eq, "tipo", "EQUIPO")), mayusculas(valor(eq, "fabricante", "")), valor(eq, "modelo", "")).replaceAll(" +", " ").trim();
+    }
+
+    /** "S/ 1,250.50 (Mil doscientos cincuenta con 50/100 soles)", como los formatos de TI */
+    private String precioDeVenta() {
+        BigDecimal precio = d.precioVenta() == null ? BigDecimal.ZERO : d.precioVenta();
+        boolean dolares = "USD".equals(d.monedaVenta());
+
+        return (dolares ? "US$" : "S/") + " " + numero(precio) + " (" + primeraMayuscula(MontoEnLetras.convertir(precio).toLowerCase(ES)) + " "
+                + (dolares ? "dólares" : "soles") + ")";
+    }
+
+    private void parrafo(VersionFormato formato, String clave, boolean negrita) {
+        html.append("<div class=\"parrafo\"").append(formato.marca(clave)).append(">").append(formato.html(clave, datosDelTexto(), negrita)).append("</div>");
+    }
+
     /**
      * Lo que acepta quien firma, en texto (sin el formato del PDF): las mismas cláusulas del documento con sus
      * datos (nombre, DNI, equipo, precio). Se lee antes de firmar, como los términos al instalar una aplicación.
+     * Si TI cambió un texto del formato, se lee el del documento, no la redacción de siempre.
      */
     static List<ActaPdf.Seccion> terminos(Datos datos) {
         return new PlantillaActa(datos, "").secciones();
@@ -139,17 +168,18 @@ final class PlantillaActa {
         Map<String, Object> per = d.persona();
         String dni = valor(per, "numero_documento", "________");
         String documento = valor(per, "tipo_documento", "DNI");
-        String equipo = unir(" ", mayusculas(valor(eq, "tipo", "EQUIPO")), mayusculas(valor(eq, "fabricante", "")), valor(eq, "modelo", "")).replaceAll(" +", " ").trim();
+        String equipo = descripcionDelEquipo();
+        VersionFormato formato = d.formato();
+        Map<String, String> datos = datosDelTexto();
 
         if (Actas.VENTA.equals(d.tipo())) {
             Map<String, Object> v = d.venta();
             boolean abono = "ABONO".equals(valor(v, "modalidad", "PLANILLA"));
-            BigDecimal precio = d.precioVenta() == null ? BigDecimal.ZERO : d.precioVenta();
-            boolean dolares = "USD".equals(d.monedaVenta());
-            String precioTexto = (dolares ? "US$" : "S/") + " " + numero(precio) + " (" + primeraMayuscula(MontoEnLetras.convertir(precio).toLowerCase(ES))
-                    + " " + (dolares ? "dólares" : "soles") + ")";
+            String precioTexto = precioDeVenta();
             String empresa = valor(d.empresa(), "razon_social", "________");
-            var compra = new ActaPdf.Seccion("Compra del equipo", List.of("Yo, " + nombreReceptor + ", identificado con DNI " + dni + ", de la empresa " + empresa
+            var compra = new ActaPdf.Seccion("Compra del equipo", formato.editado("compra")
+                    ? List.of(formato.plano("compra", datos), "Equipo: " + equipo + " (serie " + valor(eq, "numero_serie", "—") + ").")
+                    : List.of("Yo, " + nombreReceptor + ", identificado con DNI " + dni + ", de la empresa " + empresa
                     + ", deseo adquirir el equipo " + equipo + " (serie " + valor(eq, "numero_serie", "—") + ") por el precio pactado de " + precioTexto
                     + (abono ? ", el cual deberé abonar en las cuentas de la empresa adjuntando el voucher del depósito."
                             : ", que será descontado en planilla de acuerdo a la autorización de descuento.")));
@@ -157,36 +187,44 @@ final class PlantillaActa {
                 return List.of(compra);
             }
             int cuotas = d.cronograma() == null ? 0 : d.cronograma().size();
-            return List.of(compra, new ActaPdf.Seccion("Autorización de descuento", List.of(
-                    "Acepto y autorizo a mi empleador a que se me descuente el monto de " + precioTexto + (cuotas > 0 ? " en " + cuotas
-                            + (cuotas == 1 ? " cuota" : " cuotas") + ", de acuerdo al cronograma del acta." : "."),
-                    DESCUENTO_INTEGRO, CONFORMIDAD, SIN_VICIOS)));
+            String enCuotas = cuotas + (cuotas == 1 ? " cuota" : " cuotas");
+            String autorizacion = formato.editado("autorizacion")
+                    ? formato.plano("autorizacion", datos) + (cuotas > 0 ? " " + enCuotas + ", como dice el cronograma del acta." : "")
+                    : "Acepto y autorizo a mi empleador a que se me descuente el monto de " + precioTexto
+                            + (cuotas > 0 ? " en " + enCuotas + ", de acuerdo al cronograma del acta." : ".");
+            return List.of(compra, new ActaPdf.Seccion("Autorización de descuento", List.of(autorizacion, formato.plano("integro", datos),
+                    formato.plano("conformidad", datos), formato.plano("sin-vicios", datos))));
         }
 
         String precio = vacio(d.asignacion().get("precio_reposicion")) ? null
                 : valor(d.asignacion(), "moneda_reposicion", "USD") + " " + numero(decimal(d.asignacion().get("precio_reposicion")));
-        String costoDeReposicion = precio == null ? NOTA_LEGAL_TEXTO : NOTA_LEGAL_TEXTO + " Costo de reposición de este equipo: " + precio + ".";
+        String notaLegal = NOTA_ENTRE_COMILLAS.matcher(formato.plano("nota", datos)).replaceFirst("$1");
+        String costoDeReposicion = precio == null ? notaLegal : notaLegal + " Costo de reposición de este equipo: " + precio + ".";
 
         if (Actas.DEVOLUCION.equals(d.tipo())) {
             return List.of(new ActaPdf.Seccion("Devolución del equipo", List.of(
-                    "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", hago la devolución al área de TI del equipo " + equipo
+                    (formato.editado("intro") ? formato.plano("intro", datos) + "\n" : "") + "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", hago la devolución al área de TI del equipo " + equipo
                             + " (serie " + valor(eq, "numero_serie", "—") + "), en las condiciones descritas en el acta.",
                     costoDeReposicion)));
         }
 
         return List.of(
-                new ActaPdf.Seccion("Constancia de entrega", List.of(
-                        "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", dejo constancia de haber recibido el siguiente "
+                new ActaPdf.Seccion("Constancia de entrega", List.of(d.constancia().editado("recibe")
+                        ? d.constancia().plano("recibe", datos) + " " + equipo + " y " + String.join(", ", accesorios()) + "."
+                        : "Yo, " + nombreReceptor + ", identificado (a) con " + documento + " N.º " + dni + ", dejo constancia de haber recibido el siguiente "
                                 + "equipo informático " + condicion() + ", perteneciente a Océano Corp. para la realización de mis funciones: " + equipo
                                 + " y " + String.join(", ", accesorios()) + ".")),
-                new ActaPdf.Seccion("Responsabilidad sobre el equipo", List.of(RESPONSABILIDAD, costoDeReposicion)),
-                new ActaPdf.Seccion("Si dejo la empresa", List.of(DEVOLUCION_AL_CESAR)));
+                new ActaPdf.Seccion("Responsabilidad sobre el equipo", List.of(d.constancia().plano("responsabilidad", datos), costoDeReposicion)),
+                new ActaPdf.Seccion("Si dejo la empresa", List.of(d.constancia().plano("cese", datos))));
+    }
+
+    private void abrir() {
+        html.append("<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"UTF-8\"/><title>Acta ").append(e(d.codigo()))
+                .append("</title><style>").append(css).append("</style></head><body>");
     }
 
     private String construir() {
-        html.append("<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"UTF-8\"/><title>Acta ").append(e(d.codigo()))
-                .append("</title><style>").append(css).append("</style></head><body>");
-
+        abrir();
         if (Actas.VENTA.equals(d.tipo())) {
             venta();
         } else {
@@ -259,12 +297,9 @@ final class PlantillaActa {
                 ? new Firma("Recibido por:", d.nombreTi(), d.firmaTi())
                 : new Firma("Recibido por:", nombreReceptor, d.firmaReceptor());
 
-        encabezado("FORMATO DE ESPECIFICACIONES DE " + (esDevolucion ? "DEVOLUCIÓN" : "ENTREGA") + " DE EQUIPO INFORMÁTICO", FORMATO_ENTREGA);
+        encabezado(d.formato());
         html.append("<div class=\"fecha\">Fecha: ").append(dia).append(" / ").append(mes).append(" / ").append(anio).append("</div>");
-        html.append("<div class=\"intro\">").append(esDevolucion
-                ? "El presente documento, hace constatar que se ha hecho la devolución de un equipo informático al área de TI, el cual se detalla a continuación:"
-                : "El presente documento, hace constatar que se ha hecho entrega de un equipo informático y se ha realizado las configuraciones iniciales, el cual se detalla a continuación:")
-                .append("</div>");
+        html.append("<div class=\"intro\"").append(d.formato().marca("intro")).append(">").append(d.formato().html("intro")).append("</div>");
 
         html.append("<table class=\"columnas\"><tr><td class=\"col-izq\"><table class=\"tabla\"><thead><tr><th colspan=\"2\">Datos del Equipo</th></tr></thead><tbody>");
         filas.forEach(this::filaDato);
@@ -284,7 +319,7 @@ final class PlantillaActa {
         }
         html.append("</td></tr></table>");
 
-        html.append("<div class=\"nota-legal\">").append(e(NOTA_LEGAL)).append("</div>");
+        html.append("<div class=\"nota-legal\"").append(d.formato().marca("nota")).append(">").append(d.formato().html("nota")).append("</div>");
 
         html.append("<table class=\"firmas\"><tbody><tr><td class=\"firma-col\">");
         bloqueFirma(izquierda);
@@ -292,22 +327,20 @@ final class PlantillaActa {
         bloqueFirma(derecha);
         html.append("</td></tr></tbody></table>");
 
-        if (!esDevolucion) {
+        // En la vista previa de la entrega no va: la constancia es otro formato
+        if (d.constancia() != null) {
             constancia();
         }
     }
 
     private void constancia() {
-        Map<String, Object> per = d.persona();
         Map<String, Object> eq = d.equipo();
+        VersionFormato formato = d.constancia();
 
-        html.append("<div class=\"pagina-2\">");
-        encabezado("CONSTANCIA DE ENTREGA DE EQUIPO INFORMÁTICO", FORMATO_CONSTANCIA);
-        html.append("<div class=\"titulo-constancia\">CONSTANCIA DE ENTREGA DE EQUIPO INFORMÁTICO</div>");
-        html.append("<div class=\"parrafo\">Yo, ").append(e(nombreReceptor)).append(" identificado (a) con ").append(e(valor(per, "tipo_documento", "DNI")))
-                .append(" N.º ").append(e(valor(per, "numero_documento", "________")))
-                .append(" dejo constancia de haber recibido el siguiente equipo informático ").append(e(condicion()))
-                .append(", perteneciente a Océano Corp. para la realización de mis funciones:</div>");
+        html.append(d.formato() == null ? "<div>" : "<div class=\"pagina-2\">");
+        encabezado(formato);
+        html.append("<div class=\"titulo-constancia\">").append(formato.tituloHtml()).append("</div>");
+        parrafo(formato, "recibe", false);
         html.append("<div class=\"lista\">a) ").append(e(mayusculas(valor(eq, "tipo", "EQUIPO")))).append(" ").append(e(mayusculas(valor(eq, "fabricante", ""))))
                 .append(" ").append(e(valor(eq, "modelo", "")));
         char letra = 'b';
@@ -315,8 +348,8 @@ final class PlantillaActa {
             html.append("<br/>").append(letra++).append(") ").append(e(accesorio));
         }
         html.append("</div>");
-        html.append("<div class=\"parrafo\">").append(e(RESPONSABILIDAD)).append("</div>");
-        html.append("<div class=\"parrafo\">").append(e(DEVOLUCION_AL_CESAR)).append("</div>");
+        parrafo(formato, "responsabilidad", false);
+        parrafo(formato, "cese", false);
 
         // La huella va vacía: v1 la buscaba en una columna que no existe
         html.append("<table class=\"fh\"><tr><td class=\"fh-izq\"><div class=\"etiqueta\">Firma y huella dactilar:</div><div class=\"firma-img\">");
@@ -336,21 +369,12 @@ final class PlantillaActa {
         Map<String, Object> per = d.persona();
         Map<String, Object> v = d.venta();
         boolean abono = "ABONO".equals(valor(v, "modalidad", "PLANILLA"));
-        BigDecimal precio = d.precioVenta() == null ? BigDecimal.ZERO : d.precioVenta();
-        boolean dolares = "USD".equals(d.monedaVenta());
-        String simbolo = dolares ? "US$" : "S/";
-        // "S/ 1,250.50 (Mil doscientos cincuenta con 50/100 soles)", como los formatos de TI
-        String precioTexto = simbolo + " " + numero(precio) + " (" + primeraMayuscula(MontoEnLetras.convertir(precio).toLowerCase(ES))
-                + " " + (dolares ? "dólares" : "soles") + ")";
+        String simbolo = "USD".equals(d.monedaVenta()) ? "US$" : "S/";
         String dni = valor(per, "numero_documento", "________");
-        String empresa = valor(d.empresa(), "razon_social", "________");
-        String ruc = valor(d.empresa(), "ruc", "________");
-        String cargo = valor(v, "cargo", valor(per, "cargo", "________"));
-        String ciudad = valor(v, "ciudad", valor(d.sede(), "localidad", "Lima"));
+        VersionFormato formato = d.formato();
         String capacidad = valor(v, "capacidad", unir(" / ",
                 vacio(eq.get("ssd_gb")) ? null : texto(eq.get("ssd_gb")) + " GB SSD",
                 vacio(eq.get("disco_duro_gb")) ? null : texto(eq.get("disco_duro_gb")) + " GB HDD"));
-        String fechaLarga = d.fecha().getDayOfMonth() + " de " + MESES[d.fecha().getMonthValue() - 1] + " de " + anio;
 
         var filas = new LinkedHashMap<String, String>();
         filas.put("DESCRIPCIÓN:", valor(eq, "tipo", ""));
@@ -366,15 +390,10 @@ final class PlantillaActa {
         filas.put("SISTEMA OPERATIVO:", valor(eq, "sistema_operativo", ""));
         filas.put("ACCESORIOS:", valor(v, "accesorios", ""));
 
-        encabezado("FORMATO DE VENTA DE EQUIPO TECNOLÓGICO", abono ? FORMATO_VENTA_ABONO : FORMATO_VENTA);
+        encabezado(formato);
         html.append("<div class=\"fecha\">Fecha: ").append(dia).append(" / ").append(mes).append(" / ").append(anio).append("</div>");
-        html.append("<div class=\"titulo-constancia\">FORMATO DE VENTA DE EQUIPO TECNOLÓGICO</div>");
-        html.append("<div class=\"parrafo\">Mediante el presente documento se deja constancia que el colaborador <strong>").append(e(nombreReceptor))
-                .append("</strong> identificado con DNI: <strong>").append(e(dni)).append("</strong> de la empresa <strong>").append(e(empresa))
-                .append("</strong> desea adquirir el equipo tecnológico descrito en la tabla 1, el precio pactado para la venta es de <strong>")
-                .append(e(precioTexto)).append("</strong>")
-                .append(abono ? ", el cual deberá abonar en las cuentas de la empresa adjuntando el voucher de dicho depósito.</div>"
-                        : ". Así mismo, el cual será descontado en planilla de acuerdo a la autorización de descuento.</div>");
+        html.append("<div class=\"titulo-constancia\">").append(formato.tituloHtml()).append("</div>");
+        parrafo(formato, "compra", true);
 
         html.append("<div style=\"font-weight: bold; font-size: 10pt; margin-bottom: 4px;\">TABLA 1: DATOS DEL EQUIPO</div>")
                 .append("<table class=\"tabla\" style=\"width: 75%; margin: 0 auto 12px auto;\"><thead><tr><th colspan=\"2\">Datos del Equipo</th></tr></thead><tbody>");
@@ -403,12 +422,9 @@ final class PlantillaActa {
         }
 
         // Autorización de descuento
-        html.append("<div class=\"pagina-2\"><div class=\"titulo-constancia\">AUTORIZACIÓN DE DESCUENTO</div>");
-        html.append("<div class=\"parrafo\">Yo <strong>").append(e(nombreReceptor)).append("</strong>, identificado con DNI N° <strong>").append(e(dni))
-                .append("</strong>, trabajador de la empresa <strong>").append(e(empresa)).append("</strong> con RUC <strong>").append(e(ruc))
-                .append("</strong>, y con el cargo de <strong>").append(e(cargo))
-                .append("</strong>, acepto y autorizo a mi empleador se me descuente el monto de <strong>").append(e(precioTexto))
-                .append("</strong> de acuerdo al siguiente cronograma:</div>");
+        html.append("<div class=\"pagina-2\"><div class=\"titulo-constancia\"").append(formato.marca("titulo-autorizacion")).append(">")
+                .append(formato.html("titulo-autorizacion")).append("</div>");
+        parrafo(formato, "autorizacion", true);
 
         html.append("<table class=\"tabla\" style=\"width: 70%; margin: 4px auto 14px auto;\"><thead><tr><th style=\"width: 15%;\">Item</th><th>Periodo</th>")
                 .append("<th style=\"width: 30%;\">Monto</th></tr></thead><tbody>");
@@ -424,10 +440,10 @@ final class PlantillaActa {
         html.append("<tr><td colspan=\"2\" style=\"text-align: right; font-weight: bold;\">Total</td><td style=\"text-align: right; font-weight: bold;\">")
                 .append(simbolo).append(" ").append(numero(total)).append("</td></tr></tbody></table>");
 
-        html.append("<div class=\"parrafo\">").append(e(DESCUENTO_INTEGRO)).append("</div>");
-        html.append("<div class=\"parrafo\">").append(e(CONFORMIDAD)).append("</div>");
-        html.append("<div class=\"parrafo\">").append(e(SIN_VICIOS)).append("</div>");
-        html.append("<div class=\"parrafo\">Firmo en señal de conformidad, en la ciudad de ").append(e(ciudad)).append(", al ").append(fechaLarga).append(".</div>");
+        parrafo(formato, "integro", false);
+        parrafo(formato, "conformidad", false);
+        parrafo(formato, "sin-vicios", false);
+        parrafo(formato, "cierre", false);
 
         html.append("<div style=\"margin-top: 16mm; width: 70mm;\"><div style=\"height: 20mm; text-align: center;\">");
         imagen(d.firmaReceptor(), "Firma", "max-height: 20mm; max-width: 100%;");
@@ -437,16 +453,12 @@ final class PlantillaActa {
 
     // ── Piezas comunes ───────────────────────────────────────────────────────────
 
-    private void encabezado(String titulo, Map<String, String> formato) {
+    private void encabezado(VersionFormato formato) {
         html.append("<table class=\"encabezado\"><tr><td class=\"logo\" rowspan=\"3\">");
-        if (d.logo() != null) {
-            imagen(d.logo(), "Oceano Corp", null);
-        } else {
-            html.append("<strong>OCEANO CORP</strong>");
-        }
-        html.append("</td><td class=\"titulo\" rowspan=\"3\">").append(e(titulo)).append("</td><td class=\"meta\"><strong>Código:</strong> ")
-                .append(formato.get("codigo")).append("</td></tr><tr><td class=\"meta\"><strong>Versión:</strong> ").append(formato.get("version"))
-                .append("</td></tr><tr><td class=\"meta\"><strong>Fecha de Aprobación:</strong> ").append(formato.get("aprobacion")).append("</td></tr></table>");
+        imagen(formato.logo(), "Oceano Corp", null);
+        html.append("</td><td class=\"titulo\" rowspan=\"3\">").append(formato.tituloHtml()).append("</td><td class=\"meta\"><strong>Código:</strong> ")
+                .append(e(formato.codigo())).append("</td></tr><tr><td class=\"meta\"><strong>Versión:</strong> ").append(e(formato.version()))
+                .append("</td></tr><tr><td class=\"meta\"><strong>Fecha de Aprobación:</strong> ").append(formato.aprobacionTexto()).append("</td></tr></table>");
     }
 
     private void filaDato(String etiqueta, String valor) {
@@ -475,27 +487,7 @@ final class PlantillaActa {
 
     /** Escapa un texto para el XHTML. */
     static String e(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        var salida = new StringBuilder(texto.length());
-        for (char c : texto.toCharArray()) {
-            switch (c) {
-                case '&' -> salida.append("&amp;");
-                case '<' -> salida.append("&lt;");
-                case '>' -> salida.append("&gt;");
-                case '"' -> salida.append("&quot;");
-                case '\'' -> salida.append("&#39;");
-                default -> {
-                    // Los caracteres de control no son válidos en XML
-                    if (c >= 0x20 || c == '\n' || c == '\r' || c == '\t') {
-                        salida.append(c);
-                    }
-                }
-            }
-        }
-
-        return salida.toString();
+        return VersionFormato.e(texto);
     }
 
     /** $arreglo['clave'] ?? $porDefecto */

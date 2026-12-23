@@ -57,6 +57,8 @@ import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo
 import { API_PYU, type UsuarioDeNexus } from '@/modulos/configuracion/catalogos/personas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
 import { CATALOGOS, validarBusquedaCatalogos } from '@/modulos/configuracion/catalogos/definiciones'
+import { Formatos } from '@/modulos/configuracion/formatos/formatos'
+import { PUEDE_FORMATOS, validarBusquedaFormatos } from '@/modulos/configuracion/formatos/modelo'
 import { PESTANAS, validarBusquedaSeguridad } from '@/modulos/configuracion/seguridad/modelo'
 import { Seguridad } from '@/modulos/configuracion/seguridad/seguridad'
 
@@ -232,6 +234,14 @@ const datos = createRoute({
     'Datos',
     Datos,
   ),
+})
+
+/** Administración › Formatos: los textos de las actas, los informes y el Excel de vacaciones */
+const formatos = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/formatos',
+  validateSearch: validarBusquedaFormatos,
+  component: conPermiso(PUEDE_FORMATOS, 'Formatos', Formatos),
 })
 
 /** Administración › Catálogos: cada uno con su permiso de ver */
@@ -487,6 +497,7 @@ const CONSTRUIDAS = new Set([
   '/configuracion/areas',
   '/configuracion/catalogos',
   '/configuracion/seguridad',
+  '/configuracion/formatos',
   '/configuracion/datos',
   '/',
   '/inventario/equipos',
@@ -552,6 +563,7 @@ export const router = createRouter({
       areas,
       catalogos,
       seguridad,
+      formatos,
       datos,
       ...enConstruccion,
     ]),

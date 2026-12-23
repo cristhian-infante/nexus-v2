@@ -25,6 +25,10 @@ import pe.osf.nexus.actas.FirmanteTi;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.formatos.CatalogoFormatos;
+import pe.osf.nexus.formatos.Formatos;
+import pe.osf.nexus.formatos.MuestraDeFormato;
+import pe.osf.nexus.formatos.VersionFormato;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -33,26 +37,27 @@ import tools.jackson.databind.json.JsonMapper;
  * - ENTREGA: formato OSFC-TI-FT-04 v06 y, en la página 2, la constancia OSFC-TI-FT-05 v03.
  * - DEVOLUCION: el mismo OSFC-TI-FT-04, con los roles de las firmas al revés y sin constancia.
  * - VENTA: formato OSFC-TI-FT-06 v03 con la autorización de descuento en la página 2.
+ * Los códigos, títulos, textos y el logo son los de la versión vigente cuando se creó el acta ({@link Formatos}).
  * Firma de TI: la que quedó guardada al crear el acta ({@link FirmanteTi}). Firma del colaborador: la que
  * dejó al aprobar el acta (v1 buscaba primero un tipo RECEPTOR que nunca existe).
  */
 @Component
-public class ActaPdf {
+public class ActaPdf implements MuestraDeFormato {
 
     private final JdbcTemplate bd;
     private final JsonMapper json;
     private final Archivos archivos;
     private final FirmanteTi firmantes;
+    private final Formatos formatos;
     private final String css;
-    private final String logo;
 
-    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes) {
+    public ActaPdf(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes, Formatos formatos) {
         this.bd = bd;
         this.firmantes = firmantes;
+        this.formatos = formatos;
         this.json = json;
         this.archivos = archivos;
         this.css = new String(recurso("pdf/acta.css"), StandardCharsets.UTF_8);
-        this.logo = "data:image/png;base64," + Base64.getEncoder().encodeToString(recurso("pdf/oceanocorp.png"));
     }
 
     /** Un bloque de los términos del acta: su título y sus párrafos. */
@@ -100,6 +105,10 @@ public class ActaPdf {
                 ? new FirmanteTi.Firmante((String) acta.get("firma_ti_ruta"), acta.get("firma_ti_nombre").toString())
                 : firmantes.de(acta.get("creado_por") == null ? null : ((Number) acta.get("creado_por")).longValue());
 
+        Map<String, Object> venta = mapa(snapshot.get("venta"));
+        String tipo = acta.get("tipo_documento").toString();
+        Object creada = acta.get("created_at");
+
         Object personaId = persona.get("id");
         String rutaFirmaReceptor = Filas.primeraONula(bd.queryForList("""
                 SELECT ruta_imagen_firma FROM firmas
@@ -107,7 +116,7 @@ public class ActaPdf {
                 """, String.class, actaId, personaId == null ? 0L : PlantillaActa.decimal(personaId).longValue()));
 
         return new PlantillaActa.Datos(
-                acta.get("tipo_documento").toString(),
+                tipo,
                 acta.get("codigo_documento").toString(),
                 fecha,
                 mapa(snapshot.get("equipo")),
@@ -126,11 +135,49 @@ public class ActaPdf {
                 (BigDecimal) acta.get("precio_venta"),
                 (String) acta.get("moneda_venta"),
                 cronograma instanceof List<?> cuotas ? new ArrayList<>(cuotas) : List.of(),
-                mapa(snapshot.get("venta")),
-                logo,
+                venta,
+                formatos.vigente(claveDelFormato(tipo, venta), creada),
+                Actas.ENTREGA.equals(tipo) ? formatos.vigente(CatalogoFormatos.CONSTANCIA, creada) : null,
                 firmanteTi.rutaFirma() == null ? null : imagen(firmanteTi.rutaFirma()),
                 firmanteTi.nombre(),
                 rutaFirmaReceptor == null ? null : imagen(rutaFirmaReceptor));
+    }
+
+    private static String claveDelFormato(String tipo, Map<String, Object> venta) {
+        if (Actas.VENTA.equals(tipo)) {
+            return "ABONO".equals(venta.get("modalidad")) ? CatalogoFormatos.VENTA_ABONO : CatalogoFormatos.VENTA;
+        }
+
+        return Actas.DEVOLUCION.equals(tipo) ? CatalogoFormatos.DEVOLUCION : CatalogoFormatos.ENTREGA;
+    }
+
+    @Override
+    public boolean arma(String clave) {
+        return List.of(CatalogoFormatos.ENTREGA, CatalogoFormatos.CONSTANCIA, CatalogoFormatos.DEVOLUCION, CatalogoFormatos.VENTA,
+                CatalogoFormatos.VENTA_ABONO).contains(clave);
+    }
+
+    @Override
+    public String muestra(VersionFormato v) {
+        String clave = v.formato().clave();
+        boolean constancia = CatalogoFormatos.CONSTANCIA.equals(clave);
+        boolean venta = clave.startsWith(CatalogoFormatos.VENTA);
+        LocalDate hoy = LocalDate.now();
+        var datos = new PlantillaActa.Datos(
+                venta ? Actas.VENTA : CatalogoFormatos.DEVOLUCION.equals(clave) ? Actas.DEVOLUCION : Actas.ENTREGA, "MUESTRA", hoy,
+                Map.of("tipo", "Laptop", "fabricante", "HP", "modelo", "ENVY x360", "numero_serie", "5CD1234ABC", "cpu", "Intel Core i5", "ram_gb", 16,
+                        "ssd_gb", 512, "sistema_operativo", "Windows 11 Pro"),
+                Map.of("nombres", "Rosa", "apellidos", "Vega Quispe", "tipo_documento", "DNI", "numero_documento", "45678912", "cargo", "Analista"),
+                Map.of("razon_social", "Oceano Seafood S.A.", "ruc", "20123456789"), Map.of("nombre", "Paita", "localidad", "Paita"),
+                Map.of("motivo_asignacion", "ASIGNACION_DIRECTA", "precio_reposicion", "1200.00", "moneda_reposicion", "USD", "accesorios", "Cargador"),
+                Map.of("office", true, "antivirus", true, "correo_mfa", true), null, null, "CESE", null, "BUENO", null, null,
+                new BigDecimal("850.00"), "PEN",
+                List.of(Map.of("item", 1, "periodo", hoy.plusMonths(1).toString().substring(0, 7), "monto", "425.00"),
+                        Map.of("item", 2, "periodo", hoy.plusMonths(2).toString().substring(0, 7), "monto", "425.00")),
+                Map.of("modalidad", CatalogoFormatos.VENTA_ABONO.equals(clave) ? "ABONO" : "PLANILLA"), constancia ? null : v, constancia ? v : null,
+                null, "LUIS SOTO", null);
+
+        return MuestraDeFormato.conEstilos(constancia ? PlantillaActa.soloConstancia(datos, css) : PlantillaActa.html(datos, css));
     }
 
     /** Una imagen del disco uploads como data URI, o null si no está. */
