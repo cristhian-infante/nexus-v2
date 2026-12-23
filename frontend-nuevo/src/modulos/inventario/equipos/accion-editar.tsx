@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { EntradaDeRed } from '@/compartido/entrada-de-red'
+import { errorDeIp, errorDeMac, formatearMac } from '@/compartido/red'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Seleccion } from '@/compartido/seleccion'
@@ -56,8 +58,8 @@ const camposDe = (e: DetalleEquipo): Campos => ({
   color: texto(e.color),
   notasCondicion: texto(e.notasCondicion),
   ip: texto(e.ip),
-  macWifi: texto(e.macWifi),
-  macEthernet: texto(e.macEthernet),
+  macWifi: formatearMac(texto(e.macWifi)),
+  macEthernet: formatearMac(texto(e.macEthernet)),
   nombrePc: texto(e.nombrePc),
   nombreUsuarioPc: texto(e.nombreUsuarioPc),
   dominio: texto(e.dominio),
@@ -96,6 +98,8 @@ export function EditarEquipo({
   return <Formulario e={detalle.data} opciones={opciones.data} alTerminar={alTerminar} />
 }
 
+type DatoDeRed = 'ip' | 'macWifi' | 'macEthernet'
+
 function Formulario({
   e,
   opciones,
@@ -113,6 +117,16 @@ function Formulario({
     setCampos((previos) => ({ ...previos, [campo]: valor }))
   const escribir = (campo: keyof Campos) => (evento: { target: { value: string } }) =>
     poner(campo)(evento.target.value)
+
+  // MAC e IP: se avisa al salir del campo, sin esperar a guardar
+  const [revisados, setRevisados] = useState<Partial<Record<DatoDeRed, boolean>>>({})
+  const errorDeRed = (campo: DatoDeRed) =>
+    errores[campo] ||
+    (revisados[campo] ? (campo === 'ip' ? errorDeIp : errorDeMac)(c[campo]) : undefined)
+  const escribirDeRed = (campo: DatoDeRed) => (valor: string) => {
+    poner(campo)(valor)
+    setErrores((previos) => ({ ...previos, [campo]: '' }))
+  }
 
   const tipo = opciones.tiposActivo.find((t) => String(t.id) === c.tipoActivoId)
   const categoria: CategoriaActivo =
@@ -373,13 +387,14 @@ function Formulario({
           </>
         )}
         {lleva('ip') && (
-          <Campo etiqueta="IP" htmlFor="editar-ip" error={errores.ip}>
-            <Input
+          <Campo etiqueta="IP" htmlFor="editar-ip" error={errorDeRed('ip')}>
+            <EntradaDeRed
+              tipo="ip"
               id="editar-ip"
-              className="font-mono"
-              inputMode="decimal"
               value={c.ip}
-              onChange={escribir('ip')}
+              aria-invalid={!!errorDeRed('ip')}
+              alCambiar={escribirDeRed('ip')}
+              onBlur={() => setRevisados((r) => ({ ...r, ip: true }))}
             />
           </Campo>
         )}
@@ -389,22 +404,30 @@ function Formulario({
           </Campo>
         )}
         {lleva('macWifi') && (
-          <Campo etiqueta="MAC WiFi" htmlFor="editar-mac-wifi" error={errores.macWifi}>
-            <Input
+          <Campo etiqueta="MAC WiFi" htmlFor="editar-mac-wifi" error={errorDeRed('macWifi')}>
+            <EntradaDeRed
+              tipo="mac"
               id="editar-mac-wifi"
-              className="font-mono"
               value={c.macWifi}
-              onChange={escribir('macWifi')}
+              aria-invalid={!!errorDeRed('macWifi')}
+              alCambiar={escribirDeRed('macWifi')}
+              onBlur={() => setRevisados((r) => ({ ...r, macWifi: true }))}
             />
           </Campo>
         )}
         {lleva('macEthernet') && (
-          <Campo etiqueta="MAC Ethernet" htmlFor="editar-mac-ethernet" error={errores.macEthernet}>
-            <Input
+          <Campo
+            etiqueta="MAC Ethernet"
+            htmlFor="editar-mac-ethernet"
+            error={errorDeRed('macEthernet')}
+          >
+            <EntradaDeRed
+              tipo="mac"
               id="editar-mac-ethernet"
-              className="font-mono"
               value={c.macEthernet}
-              onChange={escribir('macEthernet')}
+              aria-invalid={!!errorDeRed('macEthernet')}
+              alCambiar={escribirDeRed('macEthernet')}
+              onBlur={() => setRevisados((r) => ({ ...r, macEthernet: true }))}
             />
           </Campo>
         )}

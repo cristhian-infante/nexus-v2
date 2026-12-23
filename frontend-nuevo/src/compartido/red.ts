@@ -1,0 +1,46 @@
+/** Direcciones MAC e IP: cómo se escriben y qué les falta (las mismas reglas que valida el servidor al guardar) */
+
+export const EJEMPLO_MAC = 'AA:BB:CC:DD:EE:FF'
+export const EJEMPLO_IP = '192.168.1.10'
+
+const MAC_ENTERA =
+  /(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])|(?<![0-9a-f])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}(?![0-9a-f])/i
+const IP_ENTERA = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
+
+/** Al escribir: en mayúsculas y de dos en dos. Si se pega con texto alrededor ("MAC: aa-bb…"), se queda con la MAC */
+export const formatearMac = (valor: string) =>
+  (
+    (valor.match(MAC_ENTERA)?.[0] ?? valor)
+      .replace(/[^0-9a-f]/gi, '')
+      .toUpperCase()
+      .slice(0, 12)
+      .match(/.{1,2}/g) ?? []
+  ).join(':')
+
+/** Al escribir: hasta cuatro números; el punto se pone solo después de tres cifras y la coma vale como punto */
+export const formatearIp = (valor: string) =>
+  valor.match(IP_ENTERA)?.[0] ??
+  valor
+    .replace(/[,\s]/g, '.')
+    .replace(/[^\d.]/g, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^\./, '')
+    .replace(/\d{3}(?=\d)/g, '$&.')
+    .split('.')
+    .slice(0, 4)
+    .join('.')
+
+export function errorDeMac(valor: string): string | undefined {
+  const cifras = valor.replace(/[^0-9a-f]/gi, '').length
+  if (!valor || cifras === 12) return undefined
+  return `Está incompleta: van ${cifras} de 12 caracteres.`
+}
+
+export function errorDeIp(valor: string): string | undefined {
+  if (!valor) return undefined
+  const partes = valor.split('.')
+  if (partes.some((p) => Number(p) > 255)) return 'Cada número va de 0 a 255.'
+  if (partes.length < 4 || partes.some((p) => !p))
+    return `Está incompleta: son cuatro números, como ${EJEMPLO_IP}.`
+  return undefined
+}

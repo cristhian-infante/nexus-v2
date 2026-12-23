@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { ImagePlus, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { EntradaDeRed } from '@/compartido/entrada-de-red'
 import { useConfirmar } from '@/compartido/confirmar'
 import { Seleccion } from '@/compartido/seleccion'
 import { cn } from '@/lib/utils'
@@ -398,13 +399,13 @@ function CorregirMac({ e }: { e: EquipoConMac }) {
               <label htmlFor={`${id}-${campo}`} className="text-xs text-muted-foreground">
                 {campo === 'macWifi' ? 'Wi-Fi' : 'Cable (Ethernet)'}
               </label>
-              <Input
+              <EntradaDeRed
+                tipo="mac"
                 id={`${id}-${campo}`}
-                className="h-9 font-mono"
+                className="h-9"
                 value={datos[campo]}
-                placeholder="AA:BB:CC:DD:EE:FF"
                 aria-invalid={!!(errores[campo] ?? problema) || undefined}
-                onChange={(x) => setDatos({ ...datos, [campo]: x.target.value })}
+                alCambiar={(valor) => setDatos({ ...datos, [campo]: valor })}
               />
               {(errores[campo] || problema) && (
                 <p className="text-xs text-destructive">
