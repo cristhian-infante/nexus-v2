@@ -173,22 +173,95 @@ export function aQuienLeLlega(
 export const partesDe = (d: CatalogosDeSoporte, pregunta: string | null): Parte[] | null =>
   pregunta === 'modulo_siga' ? d.modulos : pregunta === 'aplicacion' ? d.aplicaciones : null
 
+/** Las palabras de cada pregunta: el módulo de SIGA o la aplicación */
+export const PARTES: Record<
+  string,
+  { ruta: string; titulo: string; uno: string; varios: string; aviso: string }
+> = {
+  modulo_siga: {
+    ruta: 'modulos-siga',
+    titulo: 'Módulos',
+    uno: 'módulo',
+    varios: 'módulos',
+    aviso: 'Al reportar se pregunta por el módulo.',
+  },
+  aplicacion: {
+    ruta: 'aplicaciones',
+    titulo: 'Aplicaciones',
+    uno: 'aplicación',
+    varios: 'aplicaciones',
+    aviso: 'Al reportar se pregunta por la aplicación.',
+  },
+}
+
+/** Lo que pide el servidor para guardar un módulo o una aplicación */
+export const datosDeParte = (d: CatalogosDeSoporte, pregunta: string, p: Partial<Parte>) => ({
+  nombre: p.nombre?.trim(),
+  estado: p.estado ?? true,
+  // Uno que ya no atiende tickets haría que el servidor rechace el cambio
+  responsables: (p.responsables ?? [])
+    .map((r) => r.id)
+    .filter((id) => d.tecnicos.some((t) => t.id === id)),
+  ...(pregunta === 'aplicacion' && {
+    descripcion: p.descripcion?.trim() || null,
+    plataforma: p.plataforma ?? 'web',
+    orden: p.orden ?? Math.max(0, ...d.aplicaciones.map((x) => x.orden ?? 0)) + 1,
+  }),
+})
+
 /**
- * Categorías activas cuyos tickets se quedan sin asignar. Las aplicaciones pueden repartirse solas si cada una tiene
- * responsable; SIGA no, porque también se reporta "actualización", que no es de ningún módulo.
+ * Lo de una categoría que depende del reparto, porque no tiene un responsable que lo reciba directo: null si no queda
+ * nada. En SIGA siempre queda la "actualización", que no es de ningún módulo.
  */
-export function sinQuienReciba(d: CatalogosDeSoporte): Categoria[] {
-  return d.categorias.filter((c) => {
-    if (!c.estado || d.tecnicos.some((t) => recibe(t) && t.categorias.includes(c.id))) return false
-    const apps = c.pregunta === 'aplicacion' ? d.aplicaciones.filter((a) => a.estado) : []
-    return !apps.length || apps.some((a) => !recibenDirecto(a, d.tecnicos).length)
+function loQueSeReparte(d: CatalogosDeSoporte, c: Categoria): string | null {
+  const partes = partesDe(d, c.pregunta)?.filter((p) => p.estado) ?? []
+  const sueltas = partes.filter((p) => !recibenDirecto(p, d.tecnicos).length)
+  if (!partes.length || sueltas.length === partes.length) return c.nombre
+  const [una, varias] = c.pregunta === 'modulo_siga' ? ['módulo', 'módulos'] : ['app', 'apps']
+  if (sueltas.length)
+    return `${c.nombre} (${sueltas.length} ${sueltas.length === 1 ? una : varias} sin responsable)`
+  return c.pregunta === 'modulo_siga' ? `${c.nombre} (actualizaciones)` : null
+}
+
+export interface Hueco {
+  categoria: Categoria
+  nombre: string
+  /** Las sedes que nadie cubre en esa categoría; null: nadie la atiende, en ninguna sede */
+  sedes: SedeZona[] | null
+}
+
+/** Los tickets que quedarían sin asignar: por categoría, porque nadie la atiende o nadie cubre algunas sedes */
+export function huecosDelReparto(d: CatalogosDeSoporte): Hueco[] {
+  return d.categorias.flatMap((c): Hueco[] => {
+    const nombre = c.estado ? loQueSeReparte(d, c) : null
+    if (!nombre) return []
+    const atienden = d.tecnicos.filter((t) => recibe(t) && t.categorias.includes(c.id))
+    if (!atienden.length) return [{ categoria: c, nombre, sedes: null }]
+    const sedes = d.sedes.filter((s) => !atienden.some((t) => cubre(t, s.zonaId)))
+    return sedes.length ? [{ categoria: c, nombre, sedes }] : []
   })
 }
 
-/** Sedes que no cubre ningún técnico que reciba tickets; vacío si nadie recibe (de eso ya se avisa aparte) */
-export function sedesSinCubrir(d: CatalogosDeSoporte): SedeZona[] {
-  const activos = d.tecnicos.filter((t) => recibe(t) && t.categorias.length > 0)
-  return activos.length ? d.sedes.filter((s) => !activos.some((t) => cubre(t, s.zonaId))) : []
+/** Una línea por cada grupo de categorías a las que les falta lo mismo */
+export function avisosDelReparto(d: CatalogosDeSoporte): string[] {
+  const grupos = new Map<string, { nombres: string[]; sedes: SedeZona[] | null }>()
+  for (const { nombre, sedes } of huecosDelReparto(d)) {
+    const clave = sedes ? sedes.map((s) => s.id).join() : 'nadie'
+    const grupo = grupos.get(clave)
+    if (grupo) grupo.nombres.push(nombre)
+    else grupos.set(clave, { nombres: [nombre], sedes })
+  }
+  return [...grupos.values()].map(({ nombres, sedes }) => {
+    if (!sedes) return `Nadie recibe ${enLista(nombres, 'ni')}.`
+    const cuales =
+      sedes.length <= 3
+        ? enLista(
+            sedes.map((s) => s.nombre),
+            'ni',
+          )
+        : `${sedes.length} de las ${d.sedes.length} sedes`
+    return `${enLista(nombres)}: nadie cubre ${cuales}.`
+  })
 }
 
 export const enLista = (nombres: string[], y = 'y') =>

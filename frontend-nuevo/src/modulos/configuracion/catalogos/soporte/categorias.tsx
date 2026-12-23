@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useConfirmar } from '@/compartido/confirmar'
@@ -18,15 +17,16 @@ import {
   alMover,
   API_SOPORTE,
   partesDe,
-  sinQuienReciba,
+  datosDeParte,
+  huecosDelReparto,
+  PARTES,
   type CatalogosDeSoporte,
   type Categoria,
   type Parte,
-  type Responsable,
-  type Tecnico,
   type Valor,
 } from './modelo'
 import { CabeceraDePanel, Etiqueta, FilaDeLista, ListaYPanel, Mover } from './piezas'
+import { QuienRecibe } from './quien-recibe'
 
 const API = `${API_SOPORTE}/categorias`
 const opciones = (valores: Valor[]) => valores.map((v) => ({ valor: v.value, titulo: v.label }))
@@ -43,33 +43,14 @@ const datosDe = (c: Omit<Categoria, 'id' | 'ticketsCount'>) => ({
   estado: c.estado,
 })
 
-/** Las palabras de cada pregunta: el módulo de SIGA o la aplicación */
-const PARTES: Record<
-  string,
-  { ruta: string; titulo: string; uno: string; varios: string; aviso: string }
-> = {
-  modulo_siga: {
-    ruta: 'modulos-siga',
-    titulo: 'Módulos',
-    uno: 'módulo',
-    varios: 'módulos',
-    aviso: 'Al reportar se pregunta por el módulo.',
-  },
-  aplicacion: {
-    ruta: 'aplicaciones',
-    titulo: 'Aplicaciones',
-    uno: 'aplicación',
-    varios: 'aplicaciones',
-    aviso: 'Al reportar se pregunta por la aplicación.',
-  },
-}
-
 /** Qué se puede reportar: las categorías de los tickets, como las ve quien reporta */
 export function CategoriasDeTickets() {
   const { id, abrir } = useAbierto()
   const { data, error } = useCatalogosDeSoporte()
   const abierta = data?.categorias.find((c) => c.id === id) ?? null
-  const olvidadas = data ? new Set(sinQuienReciba(data).map((c) => c.id)) : null
+  const olvidadas = data
+    ? new Map(huecosDelReparto(data).map((h) => [h.categoria.id, h.sedes]))
+    : null
 
   return (
     <>
@@ -123,7 +104,11 @@ export function CategoriasDeTickets() {
                             : c.ticketsCount > 0 &&
                               `${c.ticketsCount} ${c.ticketsCount === 1 ? 'ticket' : 'tickets'}`}
                         </span>
-                        {olvidadas?.has(c.id) && <Etiqueta aviso>Nadie la recibe</Etiqueta>}
+                        {olvidadas?.has(c.id) && (
+                          <Etiqueta aviso>
+                            {olvidadas.get(c.id) ? 'Faltan sedes' : 'Nadie la recibe'}
+                          </Etiqueta>
+                        )}
                       </FilaDeLista>
                     </li>
                   )
@@ -423,19 +408,7 @@ function PartesDeCategoria({
   const alMomento = useAlMomento()
   const [editando, setEditando] = useState<number | 'nuevo' | null>(null)
 
-  const cuerpo = (p: Partial<Parte>) => ({
-    nombre: p.nombre?.trim(),
-    estado: p.estado ?? true,
-    // Uno que ya no atiende tickets haría que el servidor rechace el cambio
-    responsables: (p.responsables ?? [])
-      .map((r) => r.id)
-      .filter((id) => datos.tecnicos.some((t) => t.id === id)),
-    ...(esApp && {
-      descripcion: p.descripcion?.trim() || null,
-      plataforma: p.plataforma ?? 'web',
-      orden: p.orden ?? Math.max(0, ...partes.map((x) => x.orden ?? 0)) + 1,
-    }),
-  })
+  const cuerpo = (p: Partial<Parte>) => datosDeParte(datos, pregunta, p)
 
   const formulario = (parte: Parte | null) => (
     <EditarParte
@@ -466,16 +439,7 @@ function PartesDeCategoria({
               >
                 {p.nombre}
               </span>
-              <QuienRecibe
-                parte={p}
-                tecnicos={datos.tecnicos}
-                alCambiar={(responsables) =>
-                  alMomento(
-                    () => api.put(`${api_}/${p.id}`, cuerpo({ ...p, responsables })),
-                    responsables.length ? 'Guardado: le llegan directo' : 'Guardado: según reparto',
-                  )
-                }
-              />
+              <QuienRecibe datos={datos} pregunta={pregunta} parte={p} />
               <Button
                 variant="ghost"
                 size="icon"
@@ -515,73 +479,6 @@ function PartesDeCategoria({
         </Button>
       )}
     </div>
-  )
-}
-
-function QuienRecibe({
-  parte,
-  tecnicos,
-  alCambiar,
-}: {
-  parte: Parte
-  tecnicos: Tecnico[]
-  alCambiar: (responsables: Responsable[]) => Promise<unknown>
-}) {
-  const [guardando, setGuardando] = useState(false)
-  const elegidos = parte.responsables
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 max-w-36 min-w-0 shrink justify-between font-normal"
-          aria-label={`Quién recibe ${parte.nombre}`}
-        >
-          <span className="truncate">
-            {elegidos.length === 0
-              ? 'Según reparto'
-              : elegidos.length === 1
-                ? elegidos[0].nombre
-                : `${elegidos.length} técnicos`}
-          </span>
-          <ChevronDown className="opacity-60" aria-hidden />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 gap-1 p-2">
-        {tecnicos.length === 0 && (
-          <p className="p-2 text-sm text-muted-foreground">Aún no hay técnicos de TI.</p>
-        )}
-        {tecnicos.map((t) => {
-          const si = elegidos.some((r) => r.id === t.id)
-          return (
-            <label
-              key={t.id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-            >
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={si}
-                disabled={guardando}
-                onChange={() => {
-                  setGuardando(true)
-                  void alCambiar(
-                    si
-                      ? elegidos.filter((r) => r.id !== t.id)
-                      : [...elegidos, { id: t.id, nombre: t.nombre }],
-                  ).finally(() => setGuardando(false))
-                }}
-              />
-              {t.nombre}
-            </label>
-          )
-        })}
-        <p className="px-2 pt-1 text-xs text-pretty text-muted-foreground">
-          Si marcas varios, le llega al que tenga menos pendientes.
-        </p>
-      </PopoverContent>
-    </Popover>
   )
 }
 

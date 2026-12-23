@@ -25,15 +25,16 @@ import { CONSULTA_SOPORTE, useAlMomento, useCatalogosDeSoporte, useRecargar } fr
 import {
   API_SOPORTE,
   aQuienLeLlega,
+  avisosDelReparto,
   enLista,
+  PARTES,
   partesDe,
   recibe,
-  sedesSinCubrir,
-  sinQuienReciba,
   type CatalogosDeSoporte,
   type Tecnico,
 } from './modelo'
 import { Contenido } from './piezas'
+import { QuienRecibe } from './quien-recibe'
 
 /**
  * Marcar casillas seguidas: cada cambio se ve al instante y se guarda en orden, uno detrás de otro (el servidor recibe
@@ -97,7 +98,12 @@ export function RepartoDeTickets() {
           className="min-h-0 min-w-0 overflow-y-auto rounded-xl border bg-card"
         >
           <Contenido error={error} cargando={!data}>
-            {data && <Cobertura datos={data} />}
+            {data && (
+              <div className="flex flex-col gap-4 p-4">
+                <Cobertura datos={data} />
+                {data.tecnicos.length > 0 && <PorParte datos={data} />}
+              </div>
+            )}
           </Contenido>
         </section>
         <aside className="min-h-0 overflow-y-auto rounded-xl border bg-card">
@@ -116,9 +122,8 @@ export function RepartoDeTickets() {
 }
 
 function Avisos({ datos }: { datos: CatalogosDeSoporte }) {
-  const olvidadas = sinQuienReciba(datos)
-  const sedes = sedesSinCubrir(datos)
-  if (!olvidadas.length && !sedes.length)
+  const avisos = avisosDelReparto(datos)
+  if (!avisos.length)
     return (
       <p className="rounded-lg bg-emerald-500/12 px-3 py-2.5 text-sm text-emerald-800 dark:text-emerald-300">
         Cada ticket nuevo tiene a quién llegarle: al que tenga menos pendientes.
@@ -128,31 +133,43 @@ function Avisos({ datos }: { datos: CatalogosDeSoporte }) {
     <div className="rounded-lg bg-amber-500/15 px-3 py-2.5 text-sm text-pretty text-amber-900 dark:text-amber-200">
       <p className="font-semibold">Hay tickets que quedan sin asignar</p>
       <ul className="mt-1 flex flex-col gap-1">
-        {olvidadas.length > 0 && (
-          <li>
-            Nadie recibe{' '}
-            {enLista(
-              olvidadas.map((c) => c.nombre),
-              'ni',
-            )}
-            .
-          </li>
-        )}
-        {sedes.length > 0 && (
-          <li>
-            {sedes.length === datos.sedes.length
-              ? 'Ninguna sede tiene quién la cubra.'
-              : sedes.length <= 3
-                ? `Nadie cubre ${enLista(
-                    sedes.map((s) => s.nombre),
-                    'ni',
-                  )}.`
-                : `Nadie cubre ${sedes.length} de las ${datos.sedes.length} sedes: los técnicos que reciben solo ven algunas zonas.`}
-          </li>
-        )}
+        {avisos.map((aviso) => (
+          <li key={aviso}>{aviso}</li>
+        ))}
       </ul>
     </div>
   )
+}
+
+/** Quién atiende cada módulo de SIGA y cada aplicación: se elige aquí mismo, sin ir a la categoría */
+function PorParte({ datos }: { datos: CatalogosDeSoporte }) {
+  return datos.categorias.map((c) => {
+    const partes = partesDe(datos, c.pregunta)?.filter((p) => p.estado)
+    if (!c.estado || !c.pregunta || !partes?.length) return null
+    const atienden = datos.tecnicos.filter((t) => recibe(t) && t.categorias.includes(c.id))
+    return (
+      <section key={c.id} aria-label={`${c.nombre}: quién atiende`} className="border-t pt-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <IconoCategoria icono={c.icono} className="size-4 text-primary" />
+          {c.nombre}: quién atiende cada {PARTES[c.pregunta].uno}
+        </h2>
+        <p className="mt-0.5 text-sm text-pretty text-muted-foreground">
+          A quien elijas le llega directo, de cualquier sede. «Según reparto»:{' '}
+          {atienden.length
+            ? `el que tenga menos pendientes entre ${enLista(atienden.map((t) => t.nombre))}, si cubre la sede.`
+            : 'nadie lo recibe por ahora.'}
+        </p>
+        <ul className="mt-2 grid gap-x-8 xl:grid-cols-2">
+          {partes.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 border-b py-2">
+              <span className="min-w-0 flex-1 text-sm break-words">{p.nombre}</span>
+              <QuienRecibe datos={datos} pregunta={c.pregunta ?? ''} parte={p} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  })
 }
 
 function Cobertura({ datos }: { datos: CatalogosDeSoporte }) {
@@ -180,7 +197,7 @@ function Cobertura({ datos }: { datos: CatalogosDeSoporte }) {
     )
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-3">
       <Avisos datos={datos} />
       {datos.tecnicos.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">

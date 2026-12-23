@@ -4,11 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   alMover,
   aQuienLeLlega,
+  avisosDelReparto,
   cuandoVence,
   enLista,
   errorDeTiempo,
-  sedesSinCubrir,
-  sinQuienReciba,
   type CatalogosDeSoporte,
   type Categoria,
   type OpcionDePedido,
@@ -124,15 +123,30 @@ describe('a quién le llega un ticket', () => {
   })
 
   it('avisa de las categorías que nadie recibe, salvo si cada app tiene a su responsable', () => {
-    expect(sinQuienReciba(base()).map((c) => c.nombre)).toEqual(['Aplicaciones'])
-    expect(sinQuienReciba(base({ aplicaciones: [app(5, [2])] }))).toEqual([])
-    expect(sinQuienReciba(base({ aplicaciones: [app(5, [2]), app(6, [])] }))).toHaveLength(1)
+    expect(avisosDelReparto(base())).toEqual(['Nadie recibe Aplicaciones.'])
+    expect(avisosDelReparto(base({ aplicaciones: [app(5, [2])] }))).toEqual([])
+    expect(avisosDelReparto(base({ aplicaciones: [app(5, [2]), app(6, [])] }))).toEqual([
+      'Nadie recibe Aplicaciones (1 app sin responsable).',
+    ])
   })
 
-  it('avisa de las sedes que nadie cubre', () => {
-    const d = base({ tecnicos: [tecnico(1, { zonas: [1] })] })
-    expect(sedesSinCubrir(d).map((s) => s.nombre)).toEqual(['Lima'])
-    expect(sedesSinCubrir(base())).toEqual([])
+  it('avisa por categoría de las sedes sin cubrir, aunque otro técnico cubra todas en lo suyo', () => {
+    const d = base({
+      tecnicos: [tecnico(1), tecnico(2, { categorias: [2], zonas: [1] })],
+    })
+    expect(avisosDelReparto(d)).toEqual(['Aplicaciones: nadie cubre Lima.'])
+    // Con responsable, la app ya no depende de la sede
+    expect(avisosDelReparto({ ...d, aplicaciones: [app(5, [2])] })).toEqual([])
+  })
+
+  it('en SIGA, con todos los módulos asignados, solo quedan las actualizaciones', () => {
+    const siga = (responsables: number[]) =>
+      base({
+        categorias: [categoria(3, 'SIGA', { grupo: 'apps', pregunta: 'modulo_siga' })],
+        modulos: [app(1, [2]), app(2, responsables)],
+      })
+    expect(avisosDelReparto(siga([]))).toEqual(['Nadie recibe SIGA (1 módulo sin responsable).'])
+    expect(avisosDelReparto(siga([2]))).toEqual(['Nadie recibe SIGA (actualizaciones).'])
   })
 })
 
@@ -222,6 +236,19 @@ describe('pantallas', () => {
       { disponible: true, zonas: [], categorias: [2] },
     ])
     expect(pedidos[0].url).toContain('/tecnicos/1')
+  })
+
+  it('reparto: ahí mismo se elige quién atiende cada módulo de SIGA', async () => {
+    datos = base({
+      categorias: [categoria(3, 'SIGA', { grupo: 'apps', pregunta: 'modulo_siga' })],
+      modulos: [{ id: 4, nombre: 'Almacén', estado: true, ticketsCount: 0, responsables: [] }],
+    })
+    abrir(<RepartoDeTickets />)
+    fireEvent.click(await screen.findByLabelText('Quién recibe Almacén'))
+    fireEvent.click(await screen.findByLabelText('Técnico 2'))
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    expect(pedidos[0].url).toContain('/modulos-siga/4')
+    expect(pedidos[0].cuerpo).toEqual({ nombre: 'Almacén', estado: true, responsables: [2] })
   })
 
   it('reparto: si el servidor no lo acepta, la casilla vuelve a como estaba', async () => {

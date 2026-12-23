@@ -63,7 +63,7 @@ import { FirmasDeTi } from './firmas'
 import { PersonasYUsuarios } from './personas'
 import { CategoriasDeTickets } from './soporte/categorias'
 import { useCatalogosDeSoporte } from './soporte/datos'
-import { sinQuienReciba } from './soporte/modelo'
+import { huecosDelReparto } from './soporte/modelo'
 import { OpcionesDeSolicitud } from './soporte/opciones'
 import { AccesoRemoto } from './soporte/remoto'
 import { RepartoDeTickets } from './soporte/reparto'
@@ -94,7 +94,7 @@ export function Catalogos() {
 
   // El punto del menú: hay tickets que se quedan sin asignar
   const soporte = useCatalogosDeSoporte(visibles.some((c) => c.clave === 'reparto'))
-  const avisaReparto = !!soporte.data && sinQuienReciba(soporte.data).length > 0
+  const avisaReparto = !!soporte.data && huecosDelReparto(soporte.data).length > 0
 
   const elegir = (clave: string) =>
     navigate({ search: { c: clave as BusquedaCatalogos['c'] }, replace: true })
