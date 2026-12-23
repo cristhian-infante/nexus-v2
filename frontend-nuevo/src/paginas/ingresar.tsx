@@ -45,7 +45,7 @@ export function Ingresar() {
 /** El fondo es una carta de navegación: las líneas de profundidad del mar (public/images/ingreso/carta.svg) */
 export function Portada({ motivo }: { motivo?: string }) {
   return (
-    <main className="grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] bg-[#081f45] bg-[url(/images/ingreso/carta.svg)] bg-cover text-white lg:grid-cols-[minmax(0,1fr)_minmax(24rem,31rem)] lg:grid-rows-1 dark:bg-[#0a1530]">
+    <main className="grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] bg-[#081f45] bg-[url(/images/ingreso/carta.svg)] bg-cover text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-1 dark:bg-[#0a1530]">
       <section className="flex min-w-0 flex-col justify-between gap-10 px-6 py-8 lg:p-14">
         <img
           src="/images/marca/logo-horizontal-blanco.png"
@@ -79,8 +79,8 @@ export function Portada({ motivo }: { motivo?: string }) {
         </ul>
       </section>
 
-      <section className="flex flex-col justify-center rounded-t-[1.75rem] bg-card px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_30px_80px_-20px_rgb(3_10_30/0.55)] lg:my-3 lg:mr-3 lg:rounded-[1.25rem] lg:p-14">
-        <h2 className="text-[1.65rem] font-semibold tracking-tight lg:text-[2rem]">
+      <section className="flex flex-col justify-center rounded-t-[1.75rem] bg-card px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_30px_80px_-20px_rgb(3_10_30/0.55)] lg:mr-14 lg:w-[26rem] lg:self-center lg:rounded-[1.25rem] lg:p-10">
+        <h2 className="text-[1.65rem] font-semibold tracking-tight lg:text-3xl">
           {saludo(new Date().getHours())}
         </h2>
         <p className="mt-2 text-base text-pretty text-muted-foreground">
