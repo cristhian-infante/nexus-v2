@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { ErrorApi } from '@/nucleo/api'
+import { api, ErrorApi } from '@/nucleo/api'
 import { consultaUsuario, guardarVolverA, tomarVolverA } from '@/nucleo/sesion'
 import { Armazon } from '@/diseno/armazon'
 import { PANTALLAS } from '@/diseno/menu'
@@ -53,6 +53,7 @@ import { validarBusquedaSoftware } from '@/modulos/inventario/software/modelo'
 import { SoftwareYLicencias } from '@/modulos/inventario/software/software'
 import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
+import { API_PYU, type UsuarioDeNexus } from '@/modulos/configuracion/catalogos/personas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
 import { CATALOGOS, validarBusquedaCatalogos } from '@/modulos/configuracion/catalogos/definiciones'
 import { PESTANAS, validarBusquedaSeguridad } from '@/modulos/configuracion/seguridad/modelo'
@@ -249,6 +250,64 @@ const actas = createRoute({
   path: '/inventario/actas',
   validateSearch: validarBusquedaActas,
   component: BandejaActas,
+})
+
+/**
+ * Las asignaciones no tienen pantalla propia: el buscador y el aviso del informe técnico (/inventario/asignaciones/12)
+ * abren el historial de su equipo, con sus actas y su informe.
+ */
+const asignacionDeEnlace = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/inventario/asignaciones/$id',
+  beforeLoad: async ({ params }) => {
+    const id = idDeEnlace(params.id)
+    const asignacion = id
+      ? await api
+          .get<{ equipo: { etiqueta: string | null } | null }>(`/api/inventario/asignaciones/${id}`)
+          .catch(() => null)
+      : null
+    const etiqueta = asignacion?.equipo?.etiqueta
+    if (etiqueta) {
+      throw redirect({
+        to: '/inventario/equipos/$etiqueta',
+        params: { etiqueta },
+        search: { pestana: 'historial' },
+        replace: true,
+      })
+    }
+    throw redirect({ to: '/inventario/equipos', search: {}, replace: true })
+  },
+})
+
+/** Los usuarios están con las personas: el buscador (/seguridad/usuarios/12) abre a la suya en Catálogos */
+const usuarioDeEnlace = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/seguridad/usuarios/$id',
+  beforeLoad: async ({ params }) => {
+    const id = idDeEnlace(params.id)
+    const usuario = id
+      ? await api.get<UsuarioDeNexus>(`${API_PYU}/usuarios/${id}`).catch(() => null)
+      : null
+    throw redirect({
+      to: '/configuracion/catalogos',
+      search: {
+        c: 'personas',
+        q: usuario?.correo ?? usuario?.nombre,
+        id: usuario?.personaId ?? undefined,
+        u: usuario && !usuario.personaId ? usuario.id : undefined,
+      },
+      replace: true,
+    })
+  },
+})
+
+/** El aviso de que la sincronización con Microsoft se detuvo */
+const usuariosDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/seguridad/usuarios',
+  beforeLoad: () => {
+    throw redirect({ to: '/configuracion/seguridad', search: { p: 'microsoft' }, replace: true })
+  },
 })
 
 /** Los enlaces de los correos ya enviados (/inventario/actas/12, /inventario/actas/todas): abren la bandeja */
@@ -462,6 +521,9 @@ export const router = createRouter({
     conSesion.addChildren([
       inicio,
       configuracion,
+      asignacionDeEnlace,
+      usuarioDeEnlace,
+      usuariosDeAviso,
       equipos,
       fichaEquipo,
       tickets,

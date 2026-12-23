@@ -46,9 +46,9 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
   })
   const encontrados = consulta.length >= 2 ? (busqueda?.grupos ?? []) : []
 
-  const ir = (ruta: string) => {
+  const ir = (ruta: string, search?: Record<string, string>) => {
     alCerrar()
-    navigate({ to: ruta })
+    navigate({ to: ruta, search } as never)
   }
 
   return (
@@ -92,12 +92,18 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
         )}
         {encontrados.map((grupo) => (
           <CommandGroup key={grupo.tipo} heading={grupo.etiqueta}>
-            {grupo.resultados.map((resultado) => (
+            {grupo.resultados.map((resultado, i) => (
               <CommandItem
-                key={resultado.tipo + resultado.codigo}
+                key={`${resultado.ruta}-${i}`}
                 // El servidor ya filtró: con el texto buscado en el valor, la lista no los vuelve a esconder
-                value={`${consulta} ${resultado.titulo} ${resultado.codigo}`}
-                onSelect={() => ir(resultado.ruta)}
+                value={`${consulta} ${resultado.titulo} ${resultado.ruta} ${i}`}
+                // Las licencias no traen a cuál van: se filtra la lista por su programa
+                onSelect={() =>
+                  ir(
+                    resultado.ruta,
+                    resultado.tipo === 'licencia' ? { q: resultado.titulo } : undefined,
+                  )
+                }
               >
                 <div className="min-w-0">
                   <div className="truncate">{resultado.titulo}</div>
