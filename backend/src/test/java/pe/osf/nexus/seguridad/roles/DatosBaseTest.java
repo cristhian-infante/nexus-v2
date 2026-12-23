@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import pe.osf.nexus.soporte.PruebaIntegracion;
 
 /**
@@ -23,6 +24,14 @@ class DatosBaseTest extends PruebaIntegracion {
 
     private int contar(String sql, Object... parametros) {
         return bd.queryForObject(sql, Integer.class, parametros);
+    }
+
+    /** Las pruebas solo corren db/migration: un número repetido en db/datos recién se vería al levantar el servidor */
+    @Test
+    void ningunaMigracionRepiteElNumeroDeOtra() throws IOException {
+        var archivos = new PathMatchingResourcePatternResolver().getResources("classpath:db/*/V*.sql");
+
+        assertThat(archivos).extracting(a -> a.getFilename().split("__")[0]).hasSizeGreaterThan(90).doesNotHaveDuplicates();
     }
 
     @Test
