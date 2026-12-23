@@ -15,6 +15,7 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react'
+import { FotoAmpliable } from '@/compartido/foto-ampliable'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -146,21 +147,22 @@ function FichaCargada({
     <>
       <div className="flex flex-col gap-2.5 md:-mx-5 md:-mt-5 md:block md:border-b">
         <div data-heroe className="flex flex-wrap items-start gap-4 p-4 sm:p-5">
-          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent max-md:rounded-2xl max-md:bg-white">
-            {e.imagen ? (
-              <img
-                src={urlApi(e.imagen.url)}
-                alt={`Foto de ${e.etiqueta}`}
-                className="size-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-              />
-            ) : (
+          {e.imagen ? (
+            <FotoAmpliable
+              url={urlApi(e.imagen.url)}
+              titulo={e.etiqueta}
+              detalle={[e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' ')}
+              className="size-24 rounded-xl max-md:rounded-2xl"
+            />
+          ) : (
+            <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent max-md:rounded-2xl max-md:bg-white">
               <IconoDeEquipo
                 tipo={e.tipoActivo?.nombre}
                 alAbrir
                 className="size-12 text-primary max-md:text-[#0b55c4]"
               />
-            )}
-          </div>
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <h1 className="font-mono text-2xl font-semibold tracking-tight">{e.etiqueta}</h1>
             <p className="text-sm text-muted-foreground">

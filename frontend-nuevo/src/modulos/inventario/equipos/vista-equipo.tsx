@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from '@tanstack/react-router'
 import { AlertCircle, ArrowRight, Bookmark, QrCode } from 'lucide-react'
+import { FotoAmpliable } from '@/compartido/foto-ampliable'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -74,21 +75,22 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="grid h-36 place-items-center overflow-hidden rounded-lg bg-accent">
-              {e.imagen ? (
-                <img
-                  src={urlApi(e.imagen.url)}
-                  alt={`Foto de ${e.etiqueta}`}
-                  className="h-full w-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-                />
-              ) : (
+            {e.imagen ? (
+              <FotoAmpliable
+                url={urlApi(e.imagen.url)}
+                titulo={e.etiqueta}
+                detalle={[e.fabricante?.nombre, e.modelo?.nombre].filter(Boolean).join(' ')}
+                className="h-44 w-full"
+              />
+            ) : (
+              <div className="grid h-36 place-items-center rounded-lg bg-accent">
                 <IconoDeEquipo
                   tipo={e.tipoActivo?.nombre}
                   alAbrir
                   className="size-16 text-primary"
                 />
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-1.5">
               <EstadoDeEquipo estado={e.estado} />

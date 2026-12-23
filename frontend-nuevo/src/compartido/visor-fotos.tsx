@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Download, Trash2, X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export interface FotoDelVisor {
   url: string
@@ -9,6 +10,8 @@ export interface FotoDelVisor {
   detalle?: string | null
   /** Nombre del archivo al descargarla */
   nombre?: string
+  /** Las fotos de modelo son pequeñas: se estiran para verlas en grande */
+  agrandar?: boolean
 }
 
 /**
@@ -114,7 +117,10 @@ export function VisorFotos({
                     key={foto.url}
                     src={foto.url}
                     alt={foto.titulo}
-                    className="max-h-[85%] max-w-[min(100%,64rem)] rounded-md object-contain shadow-2xl animate-in fade-in-0 zoom-in-95"
+                    className={cn(
+                      'max-h-[85%] max-w-[min(100%,64rem)] rounded-md object-contain shadow-2xl animate-in fade-in-0 zoom-in-95',
+                      foto.agrandar && 'size-[38rem] bg-white p-4',
+                    )}
                   />
                 </div>
                 {fotos.length > 1 && (

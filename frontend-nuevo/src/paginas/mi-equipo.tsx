@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FileSignature, FileText, Headset } from 'lucide-react'
+import { FotoAmpliable } from '@/compartido/foto-ampliable'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { type DocumentoAbierto, VisorDocumento } from '@/compartido/visor-documento'
 import { useVistaRapida, type PropsVista } from '@/compartido/vista-rapida'
@@ -111,17 +112,13 @@ export function VistaMiEquipo({ id: etiqueta }: PropsVista) {
     <>
       <SheetHeader className="border-b pr-12">
         <div className="flex items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-primary">
-            {e.imagen ? (
-              <img
-                src={urlApi(e.imagen)}
-                alt=""
-                className="size-full bg-white object-contain p-1"
-              />
-            ) : (
+          {e.imagen ? (
+            <FotoAmpliable url={urlApi(e.imagen)} titulo={nombre} className="size-20 rounded-xl" />
+          ) : (
+            <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-accent text-primary">
               <IconoDeEquipo tipo={e.tipo} alAbrir className="size-9" />
-            )}
-          </span>
+            </span>
+          )}
           <div className="min-w-0">
             <SheetTitle className="text-lg leading-tight font-semibold text-balance">
               {nombre}

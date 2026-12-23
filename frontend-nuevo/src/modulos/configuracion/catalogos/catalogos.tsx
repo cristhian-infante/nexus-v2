@@ -37,6 +37,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { FotoAmpliable } from '@/compartido/foto-ampliable'
 import { Seleccion } from '@/compartido/seleccion'
 import { Buscador } from '@/compartido/bandeja'
 import { useConfirmar } from '@/compartido/confirmar'
@@ -932,9 +933,9 @@ function Miniatura({
   return (
     <span
       className={cn(
-        'grid shrink-0 place-items-center overflow-hidden rounded-md border',
+        'grid shrink-0 grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-md border',
         grande ? 'size-14' : 'size-9',
-        imagen.forma === 'logo' ? 'bg-white p-1' : 'bg-muted',
+        url && rota !== url ? 'bg-white p-0.5' : 'bg-muted',
       )}
     >
       {url && rota !== url ? (
@@ -943,7 +944,7 @@ function Miniatura({
           alt=""
           loading="lazy"
           onError={() => setRota(url)}
-          className={cn('size-full', imagen.forma === 'logo' ? 'object-contain' : 'object-cover')}
+          className="size-full object-contain"
         />
       ) : (
         <span className="text-xs font-medium text-muted-foreground" aria-hidden>
@@ -1012,22 +1013,22 @@ function CambiarImagen({
 
   return (
     <div className="flex items-center gap-3 rounded-lg border p-3 sm:col-span-2">
-      <span
-        className={cn(
-          'grid shrink-0 place-items-center overflow-hidden rounded-md border',
-          imagen.forma === 'logo' ? 'h-16 w-28 bg-white p-2' : 'size-20 bg-muted',
-        )}
-      >
-        {url ? (
-          <img
-            src={url}
-            alt={imagen.forma === 'logo' ? 'Logo' : 'Foto del modelo'}
-            className={cn('size-full', imagen.forma === 'logo' ? 'object-contain' : 'object-cover')}
-          />
-        ) : (
+      {url ? (
+        <FotoAmpliable
+          url={url}
+          titulo={String(fila.nombre ?? (imagen.forma === 'logo' ? 'Logo' : 'Foto'))}
+          className={imagen.forma === 'logo' ? 'h-16 w-28' : 'size-24'}
+        />
+      ) : (
+        <span
+          className={cn(
+            'grid shrink-0 place-items-center rounded-md border bg-muted',
+            imagen.forma === 'logo' ? 'h-16 w-28' : 'size-24',
+          )}
+        >
           <ImageOff className="size-5 text-muted-foreground" aria-hidden />
-        )}
-      </span>
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">
           {imagen.forma === 'logo' ? 'Logo' : 'Foto'}
