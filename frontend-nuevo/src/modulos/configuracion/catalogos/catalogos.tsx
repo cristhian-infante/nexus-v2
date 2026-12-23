@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import {
   ArchiveRestore,
   Building2,
+  ClipboardList,
+  Headset,
   ImageOff,
   ImageUp,
   Laptop,
@@ -59,6 +61,14 @@ import {
 } from './definiciones'
 import { FirmasDeTi } from './firmas'
 import { PersonasYUsuarios } from './personas'
+import { CategoriasDeTickets } from './soporte/categorias'
+import { useCatalogosDeSoporte } from './soporte/datos'
+import { sinQuienReciba } from './soporte/modelo'
+import { OpcionesDeSolicitud } from './soporte/opciones'
+import { AccesoRemoto } from './soporte/remoto'
+import { RepartoDeTickets } from './soporte/reparto'
+import { RespuestasRapidas } from './soporte/respuestas'
+import { TiemposDeAtencion } from './soporte/tiempos'
 import { nombreApp } from '@/nucleo/marca'
 
 const ruta = getRouteApi('/con-sesion/configuracion/catalogos')
@@ -71,8 +81,8 @@ interface FilaPapelera {
 }
 
 /**
- * Administración › Catálogos: empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos y
- * firmas de TI en una sola pantalla. A la izquierda el catálogo, al centro su lista y a la derecha el que se edita.
+ * Administración › Catálogos: empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos,
+ * firmas de TI y los de Soporte y Solicitudes en una sola pantalla. A la izquierda el catálogo, al centro su lista y a la derecha el que se edita.
  */
 export function Catalogos() {
   useTituloDePantalla('Catálogos')
@@ -81,6 +91,10 @@ export function Catalogos() {
   const { puede } = useSesion()
   const visibles = catalogosVisibles(puede)
   const catalogo = catalogoDe(busqueda.c) ?? visibles[0] ?? null
+
+  // El punto del menú: hay tickets que se quedan sin asignar
+  const soporte = useCatalogosDeSoporte(visibles.some((c) => c.clave === 'reparto'))
+  const avisaReparto = !!soporte.data && sinQuienReciba(soporte.data).length > 0
 
   const elegir = (clave: string) =>
     navigate({ search: { c: clave as BusquedaCatalogos['c'] }, replace: true })
@@ -117,13 +131,21 @@ export function Catalogos() {
                     aria-current={c.clave === catalogo.clave ? 'page' : undefined}
                     onClick={() => elegir(c.clave)}
                     className={cn(
-                      'rounded-md px-2 py-1.5 text-left text-sm transition-colors',
+                      'flex items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors',
                       c.clave === catalogo.clave
                         ? 'bg-accent font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >
                     {c.titulo}
+                    {c.clave === 'reparto' && avisaReparto && (
+                      <span
+                        role="img"
+                        aria-label="Hay tickets que nadie recibe"
+                        title="Hay tickets que nadie recibe"
+                        className="size-2 shrink-0 rounded-full bg-amber-500"
+                      />
+                    )}
                   </button>
                 ))}
               </div>
@@ -156,7 +178,9 @@ export function Catalogos() {
             </SelectContent>
           </Select>
         </div>
-        {catalogo.clave === 'personas' ? (
+        {PROPIAS[catalogo.clave] ? (
+          <Fragment key={catalogo.clave}>{PROPIAS[catalogo.clave]}</Fragment>
+        ) : catalogo.clave === 'personas' ? (
           <PersonasYUsuarios key={catalogo.clave} catalogo={catalogo} />
         ) : catalogo.especial ? (
           <FirmasDeTi key={catalogo.clave} catalogo={catalogo} />
@@ -168,11 +192,23 @@ export function Catalogos() {
   )
 }
 
+/** Los que no siguen la lista y el formulario de siempre */
+const PROPIAS: Partial<Record<Catalogo['clave'], React.ReactNode>> = {
+  reportar: <CategoriasDeTickets />,
+  reparto: <RepartoDeTickets />,
+  tiempos: <TiemposDeAtencion />,
+  respuestas: <RespuestasRapidas />,
+  remoto: <AccesoRemoto />,
+  pedidos: <OpcionesDeSolicitud />,
+}
+
 const GRUPOS = [
   { titulo: 'Organización', icono: Building2 },
   { titulo: 'Equipos', icono: Laptop },
   { titulo: 'Líneas', icono: Smartphone },
   { titulo: 'Firmas', icono: PenLine },
+  { titulo: 'Soporte', icono: Headset },
+  { titulo: 'Solicitudes', icono: ClipboardList },
 ] as const
 
 /** La lista de un catálogo (o su papelera) con el panel del elegido */

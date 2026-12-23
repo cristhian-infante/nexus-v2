@@ -31,6 +31,18 @@ describe('catálogos', () => {
     ])
   })
 
+  it('los de Soporte y Solicitudes salen con su propio permiso', () => {
+    const conUno = (permiso: string) => catalogosVisibles((p) => p === permiso).map((c) => c.clave)
+    expect(conUno('soporte.catalogos.gestionar')).toEqual([
+      'reportar',
+      'reparto',
+      'tiempos',
+      'remoto',
+      'pedidos',
+    ])
+    expect(conUno('soporte.tickets.ver-todos')).toEqual(['respuestas'])
+  })
+
   it('las opciones salen de la respuesta o de una de sus listas', () => {
     expect(opcionesDe({ api: '/x' }, [{ id: 4, nombre: 'Laptop' }])).toEqual([
       { valor: '4', titulo: 'Laptop' },

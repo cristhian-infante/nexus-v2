@@ -3,6 +3,8 @@
  * una fila y qué campos tiene su formulario. La pantalla es una sola para todos.
  */
 
+import { API_SOPORTE, PUEDE_CATALOGOS_SOPORTE } from './soporte/modelo'
+
 export type ClaveCatalogo =
   | 'empresas'
   | 'sedes'
@@ -14,6 +16,12 @@ export type ClaveCatalogo =
   | 'planes'
   | 'contratos'
   | 'firmas'
+  | 'reportar'
+  | 'reparto'
+  | 'tiempos'
+  | 'respuestas'
+  | 'remoto'
+  | 'pedidos'
 
 export type Fila = { id: number; estado?: boolean } & Record<string, unknown>
 
@@ -40,13 +48,15 @@ export interface CampoCatalogo {
 export interface Catalogo {
   clave: ClaveCatalogo
   titulo: string
-  grupo: 'Organización' | 'Equipos' | 'Líneas' | 'Firmas'
+  grupo: 'Organización' | 'Equipos' | 'Líneas' | 'Firmas' | 'Soporte' | 'Solicitudes'
   /** "tipo de activo", para los mensajes */
   singular: string
   femenino?: boolean
   api: string
   /** Prefijo de los permisos: inventario.tipo-activos → .ver, .crear, .editar… */
   permisos: string
+  /** El permiso para verlo, si no es {permisos}.ver (Soporte usa uno solo para todo) */
+  permisoDeVer?: string
   /** Con papelera (eliminar la envía ahí); sin ella, eliminar es para siempre y solo si nada lo usa */
   papelera: boolean
   campos: CampoCatalogo[]
@@ -68,7 +78,7 @@ export interface Catalogo {
   estadoFijo?: boolean
   /** Su logo o foto: se ve en la lista y se cambia en el panel */
   imagen?: ImagenCatalogo
-  /** Pantalla propia (firmas de TI) */
+  /** Pantalla propia (firmas de TI, los de Soporte) */
   especial?: boolean
 }
 
@@ -118,6 +128,28 @@ const numero = (v: unknown) => (v === '' || v == null ? null : Number(v))
 const ref = (v: unknown) => (v as { id: number; nombre: string } | null) ?? null
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 const unir = (partes: unknown[]) => partes.filter(Boolean).join(' · ') || null
+
+/** Los de Soporte y Solicitudes tienen cada uno su pantalla (carpeta soporte/) */
+const deSoporte = (
+  clave: ClaveCatalogo,
+  titulo: string,
+  grupo: Catalogo['grupo'],
+  singular: string,
+  permisoDeVer = PUEDE_CATALOGOS_SOPORTE,
+): Catalogo => ({
+  clave,
+  titulo,
+  grupo,
+  singular,
+  api: API_SOPORTE,
+  permisos: 'soporte.catalogos',
+  permisoDeVer,
+  papelera: false,
+  campos: [],
+  especial: true,
+  nombre: (f) => String(f.nombre),
+  valores: () => ({}),
+})
 
 export const CATALOGOS: Catalogo[] = [
   {
@@ -579,14 +611,28 @@ export const CATALOGOS: Catalogo[] = [
     nombre: (f) => String(f.nombreMostrar),
     valores: () => ({}),
   },
+  deSoporte('reportar', 'Qué se puede reportar', 'Soporte', 'categoría'),
+  deSoporte('reparto', 'Reparto de tickets', 'Soporte', 'técnico'),
+  deSoporte('tiempos', 'Tiempos de atención', 'Soporte', 'tiempo'),
+  deSoporte(
+    'respuestas',
+    'Respuestas rápidas',
+    'Soporte',
+    'respuesta',
+    'soporte.tickets.ver-todos',
+  ),
+  deSoporte('remoto', 'Acceso remoto', 'Soporte', 'programa'),
+  deSoporte('pedidos', 'Qué se puede pedir', 'Solicitudes', 'opción'),
 ]
+
+export const permisoDeVer = (c: Catalogo) => c.permisoDeVer ?? `${c.permisos}.ver`
 
 export const catalogoDe = (clave: string | undefined) =>
   CATALOGOS.find((c) => c.clave === clave) ?? null
 
 /** Los catálogos que la persona puede ver, en el orden del menú */
 export const catalogosVisibles = (puede: (permiso: string) => boolean) =>
-  CATALOGOS.filter((c) => puede(`${c.permisos}.ver`))
+  CATALOGOS.filter((c) => puede(permisoDeVer(c)))
 
 export interface BusquedaCatalogos {
   /** El catálogo elegido */

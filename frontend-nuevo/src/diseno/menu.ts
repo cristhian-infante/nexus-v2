@@ -19,7 +19,7 @@ import {
   ReceiptText,
   TreePalm,
 } from 'lucide-react'
-import { CATALOGOS } from '@/modulos/configuracion/catalogos/definiciones'
+import { CATALOGOS, permisoDeVer } from '@/modulos/configuracion/catalogos/definiciones'
 import { PESTANAS_DATOS } from '@/modulos/configuracion/datos/modelo'
 import { PUEDE_FORMATOS } from '@/modulos/configuracion/formatos/modelo'
 import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
@@ -170,10 +170,10 @@ export const MENU: GrupoMenu[] = [
       },
       {
         titulo: 'Catálogos',
-        descripcion: 'Empresas, sedes, personas, modelos',
+        descripcion: 'Empresas, personas, modelos, soporte',
         ruta: '/configuracion/catalogos',
         icono: Library,
-        permiso: CATALOGOS.map((c) => `${c.permisos}.ver`),
+        permiso: CATALOGOS.map(permisoDeVer),
       },
       {
         titulo: 'Formatos',

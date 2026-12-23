@@ -56,7 +56,11 @@ import { AreasYAprobadores } from '@/modulos/soporte/solicitudes/areas'
 import { validarBusquedaAreas } from '@/modulos/soporte/solicitudes/areas-modelo'
 import { API_PYU, type UsuarioDeNexus } from '@/modulos/configuracion/catalogos/personas-modelo'
 import { Catalogos } from '@/modulos/configuracion/catalogos/catalogos'
-import { CATALOGOS, validarBusquedaCatalogos } from '@/modulos/configuracion/catalogos/definiciones'
+import {
+  CATALOGOS,
+  permisoDeVer,
+  validarBusquedaCatalogos,
+} from '@/modulos/configuracion/catalogos/definiciones'
 import { Formatos } from '@/modulos/configuracion/formatos/formatos'
 import { PUEDE_FORMATOS, validarBusquedaFormatos } from '@/modulos/configuracion/formatos/modelo'
 import { PESTANAS, validarBusquedaSeguridad } from '@/modulos/configuracion/seguridad/modelo'
@@ -249,11 +253,7 @@ const catalogos = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion/catalogos',
   validateSearch: validarBusquedaCatalogos,
-  component: conPermiso(
-    CATALOGOS.map((c) => `${c.permisos}.ver`),
-    'Catálogos',
-    Catalogos,
-  ),
+  component: conPermiso(CATALOGOS.map(permisoDeVer), 'Catálogos', Catalogos),
 })
 
 /** Equipos › Actas: TI les hace seguimiento; cualquiera ve y firma las suyas */
