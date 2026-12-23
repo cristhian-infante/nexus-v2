@@ -110,8 +110,11 @@ export function NuevoTicket({
   abierto,
   alCerrar,
   alVer,
+  equipo,
 }: {
   abierto: boolean
+  /** El equipo por el que pide ayuda, si lo pide desde él */
+  equipo?: number
   alCerrar: () => void
   /** Abre un ticket (el recién creado o uno parecido) */
   alVer: (id: number) => void
@@ -125,9 +128,14 @@ export function NuevoTicket({
 
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && alCerrar()}>
-      <DialogContent className="gap-0 sm:max-w-xl">
+      <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto sm:max-w-xl">
         {formulario.data ? (
-          <Formulario f={formulario.data} alCerrar={alCerrar} alVer={alVer} />
+          <Formulario
+            f={formulario.data}
+            equipoInicial={equipo}
+            alCerrar={alCerrar}
+            alVer={alVer}
+          />
         ) : (
           <DialogHeader>
             <DialogTitle>Nuevo ticket</DialogTitle>
@@ -143,10 +151,12 @@ export function NuevoTicket({
 
 function Formulario({
   f,
+  equipoInicial,
   alCerrar,
   alVer,
 }: {
   f: FormularioTicket
+  equipoInicial?: number
   alCerrar: () => void
   alVer: (id: number) => void
 }) {
@@ -158,7 +168,14 @@ function Formulario({
   const [moduloSigaId, setModuloSigaId] = useState<number | null>(null)
   const [actualizacionSiga, setActualizacionSiga] = useState<'erp' | 'test'>('erp')
   const [aplicacionId, setAplicacionId] = useState<number | null>(null)
-  const [equipoId, setEquipoId] = useState<number | null>(f.misEquipos[0]?.id ?? null)
+  const [equipoId, setEquipoId] = useState<number | null>(
+    (f.misEquipos.find((e) => e.id === equipoInicial) ?? f.misEquipos[0])?.id ?? null,
+  )
+  // Por su descripción; el código de inventario, solo para distinguir dos iguales
+  const nombreDe = (e: EquipoElegible) =>
+    f.misEquipos.some((o) => o.id !== e.id && o.descripcion === e.descripcion) || !e.descripcion
+      ? `${e.descripcion} (${e.etiqueta})`.trim()
+      : e.descripcion
   const [sedeId, setSedeId] = useState<number | null>(f.sedeUsuario)
   const [archivos, setArchivos] = useState<File[]>([])
   /** null: los accesos guardados del equipo están bien; una lista: los que escribió */
@@ -347,23 +364,29 @@ function Formulario({
             return (
               <section key={g.valor} aria-label={g.titulo} className="flex flex-col gap-2">
                 <h3 className="text-xs text-muted-foreground">{g.titulo}</h3>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {lista.map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => elegirCategoria(c)}
-                      title={c.descripcion ?? undefined}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted',
+                        'flex items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted',
                         categoria?.id === c.id && 'border-primary bg-primary/5',
                       )}
                     >
                       <IconoCategoria
                         icono={c.icono}
-                        className="size-4 shrink-0 text-muted-foreground"
+                        className="mt-0.5 size-4 shrink-0 text-primary"
                       />
-                      <span className="min-w-0 truncate">{c.nombre}</span>
+                      <span className="min-w-0">
+                        <span className="block font-medium">{c.nombre}</span>
+                        {c.descripcion && (
+                          <span className="mt-0.5 block text-xs text-pretty text-muted-foreground">
+                            {c.descripcion}
+                          </span>
+                        )}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -501,7 +524,7 @@ function Formulario({
               opciones={[
                 ...f.misEquipos.map((e) => ({
                   valor: String(e.id),
-                  titulo: `${e.etiqueta} · ${e.descripcion}`,
+                  titulo: nombreDe(e),
                   icono: true,
                 })),
                 { valor: '', titulo: 'No es de un equipo' },
@@ -534,7 +557,7 @@ function Formulario({
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <IconoCategoria icono={categoria.icono} className="size-3.5" />
               {categoria.nombre}
-              {equipo ? ` · ${equipo.etiqueta}` : ''}
+              {equipo ? ` · ${nombreDe(equipo)}` : ''}
               {archivos.length
                 ? ` · ${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}`
                 : ''}

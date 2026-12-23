@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { getRouteApi } from '@tanstack/react-router'
 import { Bell, ChevronLeft, ChevronRight, CircleCheck, FileSignature, SearchX } from 'lucide-react'
 import { toast } from 'sonner'
+import { SinNadaAun } from '@/compartido/sin-nada-aun'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,7 +60,7 @@ export function BandejaActas() {
   const mias = vista === 'MIAS'
 
   const parametros = mias
-    ? { estado: '', pagina: busqueda.pagina }
+    ? { estado: 'TODAS', pagina: busqueda.pagina }
     : {
         estado: vista === 'TODAS' ? undefined : vista,
         tipo: busqueda.tipo,
@@ -170,106 +171,116 @@ export function BandejaActas() {
       ]
     : []
 
+  // Aún no tiene ninguna: sin cabecera ni panel vacíos al lado
+  const sinNada = !esTi && b?.total === 0 && !busqueda.a
+
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
+    <div
+      className={cn(
+        'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
+        !sinNada && 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]',
+      )}
+    >
       <Encabezado titulo={esTi ? 'Actas' : 'Mis actas'} />
       <section
         aria-label="Lista de actas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {esTi && !mias && (
-              <>
-                <Select
-                  value={busqueda.tipo ?? 'todos'}
-                  onValueChange={(t) =>
-                    cambiar({ tipo: t === 'todos' ? undefined : (t as TipoActa), a: undefined })
-                  }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="h-8 w-auto gap-1 max-md:order-1"
-                    aria-label="Tipo de acta"
+        {(esTi || porFirmarMias > 0) && (
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {esTi && !mias && (
+                <>
+                  <Select
+                    value={busqueda.tipo ?? 'todos'}
+                    onValueChange={(t) =>
+                      cambiar({ tipo: t === 'todos' ? undefined : (t as TipoActa), a: undefined })
+                    }
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todos">Todos los tipos</SelectItem>
-                    {Object.entries(TIPO_DE_ACTA).map(([valor, titulo]) => (
-                      <SelectItem key={valor} value={valor}>
-                        {titulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Buscador
-                  etiqueta="Buscar actas"
-                  ejemplo="Persona, equipo o ENT-0041"
-                  ref={buscador}
-                  valor={busqueda.q ?? ''}
-                  alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-                />
-              </>
+                    <SelectTrigger
+                      size="sm"
+                      className="h-8 w-auto gap-1 max-md:order-1"
+                      aria-label="Tipo de acta"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todos">Todos los tipos</SelectItem>
+                      {Object.entries(TIPO_DE_ACTA).map(([valor, titulo]) => (
+                        <SelectItem key={valor} value={valor}>
+                          {titulo}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Buscador
+                    etiqueta="Buscar actas"
+                    ejemplo="Persona, equipo o ENT-0041"
+                    ref={buscador}
+                    valor={busqueda.q ?? ''}
+                    alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                  />
+                </>
+              )}
+            </div>
+            {vistas.length > 0 && (
+              <nav
+                aria-label="Vistas"
+                className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+              >
+                {vistas.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-current={vista === v.id ? 'page' : undefined}
+                    onClick={() => cambiar({ vista: v.id, a: undefined })}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                      vista === v.id
+                        ? 'bg-accent font-medium text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    {v.titulo}
+                    {!!v.cuenta && (
+                      <span
+                        className={cn(
+                          'text-xs tabular-nums',
+                          v.id === 'MIAS' && vista !== v.id && 'font-semibold text-amber-600',
+                          vista === v.id && 'opacity-80',
+                        )}
+                      >
+                        {v.cuenta}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {mias && porFirmarMias > 0 && (
+              <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+                <FileSignature className="size-4 shrink-0" aria-hidden />
+                <span>
+                  <span className="font-medium">
+                    Tienes {porFirmarMias} {porFirmarMias === 1 ? 'acta' : 'actas'} por firmar.
+                  </span>{' '}
+                  Así confirmas lo que recibiste o devolviste.
+                </span>
+              </p>
+            )}
+            {esTi && vista === 'PENDIENTE' && gestiona && (conteos.data?.pendientes ?? 0) > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start text-muted-foreground"
+                onClick={() => void recordarATodas()}
+              >
+                <Bell aria-hidden />
+                Recordar a todas
+              </Button>
             )}
           </div>
-          {vistas.length > 0 && (
-            <nav
-              aria-label="Vistas"
-              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-            >
-              {vistas.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  aria-current={vista === v.id ? 'page' : undefined}
-                  onClick={() => cambiar({ vista: v.id, a: undefined })}
-                  className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
-                    vista === v.id
-                      ? 'bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {v.titulo}
-                  {!!v.cuenta && (
-                    <span
-                      className={cn(
-                        'text-xs tabular-nums',
-                        v.id === 'MIAS' && vista !== v.id && 'font-semibold text-amber-600',
-                        vista === v.id && 'opacity-80',
-                      )}
-                    >
-                      {v.cuenta}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-          )}
-          {mias && porFirmarMias > 0 && (
-            <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-              <FileSignature className="size-4 shrink-0" aria-hidden />
-              <span>
-                <span className="font-medium">
-                  Tienes {porFirmarMias} {porFirmarMias === 1 ? 'acta' : 'actas'} por firmar.
-                </span>{' '}
-                Así confirmas lo que recibiste o devolviste.
-              </span>
-            </p>
-          )}
-          {esTi && vista === 'PENDIENTE' && gestiona && (conteos.data?.pendientes ?? 0) > 1 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start text-muted-foreground"
-              onClick={() => void recordarATodas()}
-            >
-              <Bell aria-hidden />
-              Recordar a todas
-            </Button>
-          )}
-        </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {bandeja.isError ? (
@@ -282,6 +293,12 @@ export function BandejaActas() {
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
+          ) : sinNada ? (
+            <SinNadaAun
+              icono={FileSignature}
+              titulo="Aún no tienes actas"
+              texto="Cuando TI te entregue o reciba un equipo, aquí verás su acta para firmarla."
+            />
           ) : filas.length === 0 ? (
             <Vacio buscando={!!busqueda.q} vista={vista} />
           ) : (
@@ -351,7 +368,7 @@ export function BandejaActas() {
         </footer>
       </section>
 
-      {ancha ? (
+      {sinNada ? null : ancha ? (
         <aside
           aria-label="Acta abierta"
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
@@ -433,9 +450,7 @@ function Fila({
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {mia
-              ? `${tipo}${f.etiqueta ? ` · ${f.etiqueta}` : ''} · ${fecha(f.creadaEn)}`
-              : `${tipo}${equipo ? ` · ${equipo}` : ''}`}
+            {mia ? `${tipo}, ${fecha(f.creadaEn)}` : `${tipo}${equipo ? ` · ${equipo}` : ''}`}
           </span>
         </span>
         <span className="flex flex-col items-end gap-1">

@@ -4,6 +4,7 @@ import {
   AlarmClock,
   CalendarDays,
   CalendarX2,
+  ChevronRight,
   CircleCheck,
   ClipboardCheck,
   Clock,
@@ -24,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CuadroDeEquipo } from '@/compartido/icono-equipo'
+import { useVistaRapida } from '@/compartido/vista-rapida'
 import { Encabezado } from '@/diseno/encabezado'
 import { pantallaDe } from '@/diseno/menu'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
@@ -37,7 +39,13 @@ import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import { Plazos } from './plazos'
 import { usePendientes } from './pendientes'
-import type { MiEquipo, ResumenInicio, Tarea, TicketResumido } from './inicio-modelo'
+import {
+  nombreDeEquipo,
+  type MiEquipo,
+  type ResumenInicio,
+  type Tarea,
+  type TicketResumido,
+} from './inicio-modelo'
 
 /** Lo que dice el botón de cada pendiente: lo que se va a hacer allí */
 const VERBOS: Record<string, string> = {
@@ -571,6 +579,7 @@ function LoQuePediste({ r, ahora }: { r: ResumenInicio; ahora: number }) {
 }
 
 function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolean }) {
+  const { abrir } = useVistaRapida()
   const [todos, setTodos] = useState(false)
   // Primero los que esperan la firma del acta
   const ordenados = [...equipos].sort((a, b) => Number(b.actaPendiente) - Number(a.actaPendiente))
@@ -584,11 +593,11 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
               <CuadroDeEquipo tipo={e.tipo} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">
-                  {[e.tipo, e.etiqueta].filter(Boolean).join(' ')}
+                  {veFicha ? [e.tipo, e.etiqueta].filter(Boolean).join(' ') : nombreDeEquipo(e)}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {[
-                    [e.fabricante, e.modelo].filter(Boolean).join(' '),
+                    veFicha ? [e.fabricante, e.modelo].filter(Boolean).join(' ') : e.tipo,
                     e.lineaNumero && `línea ${e.lineaNumero}`,
                   ]
                     .filter(Boolean)
@@ -605,7 +614,19 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
           const clase = '-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5'
           return (
             <li key={e.asignacionId}>
-              {e.actaPendiente && e.actaId ? (
+              {!veFicha ? (
+                <button
+                  type="button"
+                  onClick={() => abrir('mi-equipo', e.etiqueta)}
+                  className={cn(
+                    clase,
+                    'w-[calc(100%+1rem)] text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring',
+                  )}
+                >
+                  {contenido}
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </button>
+              ) : e.actaPendiente && e.actaId ? (
                 <Link
                   to="/inventario/actas"
                   search={{ a: e.actaId }}
@@ -613,7 +634,7 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
                 >
                   {contenido}
                 </Link>
-              ) : veFicha ? (
+              ) : (
                 <Link
                   to="/inventario/equipos/$etiqueta"
                   params={{ etiqueta: e.etiqueta }}
@@ -621,8 +642,6 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
                 >
                   {contenido}
                 </Link>
-              ) : (
-                <div className={clase}>{contenido}</div>
               )}
             </li>
           )

@@ -11,6 +11,7 @@ import {
   Inbox,
   List,
   MessageCircle,
+  Headset,
   Plus,
   PauseCircle,
   SearchX,
@@ -19,6 +20,7 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
+import { SinNadaAun } from '@/compartido/sin-nada-aun'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -216,20 +218,23 @@ export function BandejaTickets() {
     (c) => !busqueda.grupo || elegidos(busqueda.grupo).includes(c.grupo),
   )
 
+  // Aún no pidió ayuda nunca: la invitación, sin buscador ni panel vacíos
+  const sinNada = !esTi && b?.tickets.total === 0 && !hayFiltros && !busqueda.t
+
   return (
     <div
       className={cn(
         'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
         esTi
           ? 'lg:grid-cols-[13rem_minmax(0,1fr)_minmax(22rem,26rem)]'
-          : 'lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]',
+          : !sinNada && 'lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]',
       )}
     >
       <Encabezado
         titulo={esTi ? 'Tickets' : titulo}
-        detalle={b && b.tickets.total.toLocaleString('es-PE')}
+        detalle={b && !sinNada && b.tickets.total.toLocaleString('es-PE')}
       >
-        {puedeCrear && (
+        {puedeCrear && !sinNada && (
           <Button size="sm" className="h-8" onClick={() => setCreando(true)}>
             <Plus aria-hidden />
             Nuevo ticket
@@ -254,120 +259,124 @@ export function BandejaTickets() {
         aria-label="Lista de tickets"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Buscador
-              key={limpiezas}
-              etiqueta="Buscar tickets"
-              ejemplo="Buscar o ir a TIC-0012"
-              ref={buscador}
-              valor={busqueda.q ?? ''}
-              alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-            />
-          </div>
-          {esTi && !ancha && (
-            <nav
-              aria-label="Vistas"
-              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-            >
-              {VISTAS.map((v) => {
-                const cuenta = b && cuentasDe(b)[v.id]
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    aria-current={vista === v.id ? 'page' : undefined}
-                    onClick={() =>
-                      cambiar({ vista: v.id === 'mios' ? undefined : v.id, t: undefined })
-                    }
-                    className={cn(
-                      'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
-                      vista === v.id
-                        ? 'bg-accent font-medium text-accent-foreground'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {v.titulo}
-                    {!!cuenta && <span className="text-xs tabular-nums opacity-80">{cuenta}</span>}
-                  </button>
-                )
-              })}
-            </nav>
-          )}
-          {enLote.length > 0 && b ? (
-            <BarraDeLote
-              elegidos={enLote}
-              tecnicos={b.tecnicos}
-              todosMarcados={enLote.length === filas.length}
-              alMarcarTodos={(todos) =>
-                setMarcados(todos ? new Set(filas.map((t) => t.id)) : new Set())
-              }
-              alTerminar={(hechos) =>
-                setMarcados((previo) => new Set([...previo].filter((id) => !hechos.includes(id))))
-              }
-            />
-          ) : esTi ? (
-            <div data-filtros className="flex flex-wrap items-center gap-1.5">
-              <FiltroMultiple
-                titulo="Prioridad"
-                opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
-                elegidos={elegidos(busqueda.prioridad)}
-                alCambiar={(v) => cambiar({ prioridad: unir(v) })}
+        {!sinNada && (
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Buscador
+                key={limpiezas}
+                etiqueta="Buscar tickets"
+                ejemplo="Buscar o ir a TIC-0012"
+                ref={buscador}
+                valor={busqueda.q ?? ''}
+                alCambiar={(q) => cambiar({ q: q || undefined }, true)}
               />
-              {esTi && (
-                <FiltroMultiple
-                  titulo="Tipo"
-                  opciones={[
-                    { valor: 'soporte', etiqueta: 'Soporte técnico' },
-                    { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
-                  ]}
-                  elegidos={elegidos(busqueda.grupo)}
-                  alCambiar={(v) => cambiar({ grupo: unir(v) })}
-                />
-              )}
-              {categorias.length > 0 && (
-                <FiltroMultiple
-                  titulo="Categoría"
-                  opciones={categorias.map((c) => ({ valor: String(c.id), etiqueta: c.nombre }))}
-                  elegidos={elegidos(busqueda.categoria).slice(0, 1)}
-                  alCambiar={(v) => cambiar({ categoria: v.at(-1) })}
-                />
-              )}
-              {esTi && b && b.tecnicos.length > 0 && (
-                <FiltroMultiple
-                  titulo="Responsable"
-                  opciones={b.tecnicos.map((t) => ({ valor: String(t.id), etiqueta: t.name }))}
-                  elegidos={elegidos(busqueda.responsable)}
-                  alCambiar={(v) => cambiar({ responsable: unir(v) })}
-                />
-              )}
-              {esTi && (opciones.data?.sedes.length ?? 0) > 0 && (
-                <FiltroMultiple
-                  titulo="Sede"
-                  opciones={opciones.data!.sedes.map((s) => ({
-                    valor: String(s.id),
-                    etiqueta: s.nombre,
-                  }))}
-                  elegidos={elegidos(busqueda.sede)}
-                  alCambiar={(v) => cambiar({ sede: unir(v) })}
-                />
-              )}
-              {hayFiltros && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8"
-                  onClick={() => {
-                    setLimpiezas((n) => n + 1)
-                    navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
-                  }}
-                >
-                  Limpiar
-                </Button>
-              )}
             </div>
-          ) : null}
-        </div>
+            {esTi && !ancha && (
+              <nav
+                aria-label="Vistas"
+                className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+              >
+                {VISTAS.map((v) => {
+                  const cuenta = b && cuentasDe(b)[v.id]
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      aria-current={vista === v.id ? 'page' : undefined}
+                      onClick={() =>
+                        cambiar({ vista: v.id === 'mios' ? undefined : v.id, t: undefined })
+                      }
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                        vista === v.id
+                          ? 'bg-accent font-medium text-accent-foreground'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {v.titulo}
+                      {!!cuenta && (
+                        <span className="text-xs tabular-nums opacity-80">{cuenta}</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </nav>
+            )}
+            {enLote.length > 0 && b ? (
+              <BarraDeLote
+                elegidos={enLote}
+                tecnicos={b.tecnicos}
+                todosMarcados={enLote.length === filas.length}
+                alMarcarTodos={(todos) =>
+                  setMarcados(todos ? new Set(filas.map((t) => t.id)) : new Set())
+                }
+                alTerminar={(hechos) =>
+                  setMarcados((previo) => new Set([...previo].filter((id) => !hechos.includes(id))))
+                }
+              />
+            ) : esTi ? (
+              <div data-filtros className="flex flex-wrap items-center gap-1.5">
+                <FiltroMultiple
+                  titulo="Prioridad"
+                  opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
+                  elegidos={elegidos(busqueda.prioridad)}
+                  alCambiar={(v) => cambiar({ prioridad: unir(v) })}
+                />
+                {esTi && (
+                  <FiltroMultiple
+                    titulo="Tipo"
+                    opciones={[
+                      { valor: 'soporte', etiqueta: 'Soporte técnico' },
+                      { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
+                    ]}
+                    elegidos={elegidos(busqueda.grupo)}
+                    alCambiar={(v) => cambiar({ grupo: unir(v) })}
+                  />
+                )}
+                {categorias.length > 0 && (
+                  <FiltroMultiple
+                    titulo="Categoría"
+                    opciones={categorias.map((c) => ({ valor: String(c.id), etiqueta: c.nombre }))}
+                    elegidos={elegidos(busqueda.categoria).slice(0, 1)}
+                    alCambiar={(v) => cambiar({ categoria: v.at(-1) })}
+                  />
+                )}
+                {esTi && b && b.tecnicos.length > 0 && (
+                  <FiltroMultiple
+                    titulo="Responsable"
+                    opciones={b.tecnicos.map((t) => ({ valor: String(t.id), etiqueta: t.name }))}
+                    elegidos={elegidos(busqueda.responsable)}
+                    alCambiar={(v) => cambiar({ responsable: unir(v) })}
+                  />
+                )}
+                {esTi && (opciones.data?.sedes.length ?? 0) > 0 && (
+                  <FiltroMultiple
+                    titulo="Sede"
+                    opciones={opciones.data!.sedes.map((s) => ({
+                      valor: String(s.id),
+                      etiqueta: s.nombre,
+                    }))}
+                    elegidos={elegidos(busqueda.sede)}
+                    alCambiar={(v) => cambiar({ sede: unir(v) })}
+                  />
+                )}
+                {hayFiltros && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8"
+                    onClick={() => {
+                      setLimpiezas((n) => n + 1)
+                      navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
+                    }}
+                  >
+                    Limpiar
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {bandeja.isError ? (
@@ -380,6 +389,19 @@ export function BandejaTickets() {
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
+          ) : sinNada ? (
+            <SinNadaAun
+              icono={Headset}
+              titulo="Aún no tienes tickets"
+              texto="Si algo de tu equipo o de un sistema no funciona, cuéntanoslo. Aquí verás en qué va cada pedido."
+            >
+              {puedeCrear && (
+                <Button onClick={() => setCreando(true)}>
+                  <Plus aria-hidden />
+                  Nuevo ticket
+                </Button>
+              )}
+            </SinNadaAun>
           ) : filas.length === 0 ? (
             <Vacio hayFiltros={hayFiltros} esTi={esTi} />
           ) : (
@@ -460,7 +482,7 @@ export function BandejaTickets() {
         </footer>
       </section>
 
-      {ancha ? (
+      {sinNada ? null : ancha ? (
         <aside
           aria-label="Ticket abierto"
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

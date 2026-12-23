@@ -77,6 +77,24 @@ public class Panel {
                            boolean accesoRemoto, String lineaNumero, String lineaOperador, Long actaId, boolean actaPendiente) {
     }
 
+    /**
+     * Lo que ve quien tiene un equipo a su cargo, en palabras de la persona: sin precios, notas de TI, accesos remotos ni
+     * quién lo tuvo antes.
+     *
+     * @param disco                "512 GB SSD" (null si el modelo no lo dice)
+     * @param accesorios           los que se le entregaron con el equipo
+     * @param acta                 el acta de entrega vigente de su asignación
+     * @param proximoMantenimiento solo si hay uno programado
+     * @param tickets              los que la propia persona registró por este equipo, los últimos primero
+     */
+    public record ACargo(LocalDateTime desde, String categoria, String disco, String imei2, String lineaNumero, String lineaOperador, String lineaPlan,
+                         String accesorios, ActaDeEntrega acta, LocalDate ultimoMantenimiento, LocalDate proximoMantenimiento,
+                         List<TicketResumido> tickets) {
+    }
+
+    public record ActaDeEntrega(long id, boolean pendiente) {
+    }
+
     public record EquipoDeEstado(long id, String etiqueta, String tipo, String fabricante, String modelo, String numeroSerie, String nombrePc,
                                  String sede, String usuario, LocalDateTime asignadoDesde) {
     }
@@ -161,6 +179,47 @@ public class Panel {
                 r.getObject(4, Long.class), r.getString(5), r.getString(6), r.getString(7), fecha(r.getTimestamp(8)), r.getString("abreviatura"),
                 r.getString("categoria"), r.getString("nombre_pc"), r.getString("imagen"), r.getBoolean("acceso_remoto"), r.getString("linea_numero"),
                 r.getString("linea_operador"), r.getObject("acta_id", Long.class), r.getBoolean("acta_pendiente")));
+    }
+
+    /** El detalle de un equipo para quien lo tiene a su cargo hoy; null si no lo tiene. */
+    public ACargo aCargo(Lector lector, long equipoId) {
+        if (lector.personaId() == null) {
+            return null;
+        }
+        var p = new MapSqlParameterSource("persona", lector.personaId()).addValue("equipo", equipoId).addValue("usuario", lector.usuarioId())
+                .addValue("hoy", LocalDate.now());
+        var tickets = tickets("t.creador_id = :usuario AND t.equipo_id = :equipo", "t.updated_at DESC", p);
+
+        return Filas.primeraONula(bd.query("""
+                SELECT a.fecha_asignacion, COALESCE(t.categoria, 'COMPUTO') AS categoria,
+                       NULLIF(CONCAT_WS(' + ', CASE WHEN m.ssd_gb > 0 THEN m.ssd_gb || ' GB SSD' END,
+                                        CASE WHEN m.disco_duro_gb > 0 THEN TRIM(CONCAT(m.disco_duro_gb, ' GB ', m.tipo_disco_duro)) END), '') AS disco,
+                       NULLIF(TRIM(e.imei_2), '') AS imei_2, NULLIF(TRIM(a.accesorios), '') AS accesorios, e.ultimo_mantenimiento,
+                       (SELECT MIN(x.fecha_programada) FROM mantenimientos x JOIN programaciones_mantenimiento pr ON pr.id = x.programacion_id
+                         WHERE x.equipo_id = e.id AND x.estado = 'PENDIENTE' AND x.deleted_at IS NULL AND pr.cancelada_en IS NULL
+                           AND x.fecha_programada >= :hoy) AS proximo,
+                       li.numero, li.operador, li.plan, ac.id AS acta_id, ac.estado_aprobacion = 'PENDIENTE' AS acta_pendiente
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id
+                  LEFT JOIN tipo_activos t ON t.id = e.tipo_activo_id
+                  LEFT JOIN modelos m ON m.id = e.modelo_id
+                  LEFT JOIN LATERAL (SELECT l.numero, o.nombre AS operador, pl.nombre AS plan FROM lineas l JOIN planes_linea pl ON pl.id = l.plan_id
+                                       JOIN operadores o ON o.id = pl.operador_id
+                                      WHERE l.equipo_id = e.id AND l.deleted_at IS NULL ORDER BY l.id LIMIT 1) li ON true
+                  LEFT JOIN LATERAL (SELECT x.id, x.estado_aprobacion FROM actas x
+                                      WHERE x.asignacion_id = a.id AND x.tipo_documento = 'ENTREGA' AND x.deleted_at IS NULL
+                                        AND x.estado_aprobacion IN ('PENDIENTE', 'APROBADO')
+                                      ORDER BY x.id DESC LIMIT 1) ac ON true
+                 WHERE a.equipo_id = :equipo AND a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
+                   AND e.deleted_at IS NULL
+                 ORDER BY a.fecha_asignacion DESC LIMIT 1
+                """, p, (r, n) -> {
+            Long acta = r.getObject("acta_id", Long.class);
+
+            return new ACargo(fecha(r.getTimestamp("fecha_asignacion")), r.getString("categoria"), r.getString("disco"), r.getString("imei_2"),
+                    r.getString("numero"), r.getString("operador"), r.getString("plan"), r.getString("accesorios"),
+                    acta == null ? null : new ActaDeEntrega(acta, r.getBoolean("acta_pendiente")),
+                    r.getObject("ultimo_mantenimiento", LocalDate.class), r.getObject("proximo", LocalDate.class), tickets);
+        }));
     }
 
     private Map<String, Object> mios(Lector lector) {

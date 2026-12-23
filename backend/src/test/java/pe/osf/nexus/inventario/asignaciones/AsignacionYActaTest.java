@@ -140,6 +140,9 @@ class AsignacionYActaTest extends PruebaIntegracion {
         // Ana la ve en "mis actas"; TI no puede firmar por ella
         mvc.perform(get("/api/inventario/actas").header("Authorization", tokenAna))
                 .andExpect(jsonPath("$.datos[0].codigo").value(ENTREGA_1));
+        // TODAS no filtra por estado: ahí siguen las que ya firmó
+        mvc.perform(get("/api/inventario/actas").param("estado", "TODAS").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.datos[0].codigo").value(ENTREGA_1));
         mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"))
                 .andExpect(status().isForbidden());

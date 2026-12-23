@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, CircleCheck, Plus, SearchX, Wrench } from 'lucide-react'
+import { SinNadaAun } from '@/compartido/sin-nada-aun'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -117,8 +118,16 @@ export function BandejaMantenimientos() {
   // Solo si caben todas en una página: con más, un día podría parecer libre sin estarlo
   const conDias = !ancha && vista === 'ACTIVAS' && !busqueda.q && !!b?.total && b.ultimaPagina <= 1
   const filas = conDias && dia ? b.datos.filter((f) => cubreElDia(f, dia)) : (b?.datos ?? [])
+  // A su equipo nunca le hicieron uno: sin cabecera ni panel vacíos al lado
+  const sinNada = !ve && mios.data?.length === 0 && !abierto
+
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34rem)]">
+    <div
+      className={cn(
+        'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
+        !sinNada && 'lg:grid-cols-[minmax(0,1fr)_minmax(26rem,34rem)]',
+      )}
+    >
       <Encabezado titulo={ve ? 'Mantenimientos' : 'Mis mantenimientos'}>
         {programa && (
           <Button size="sm" onClick={() => setProgramando(true)}>
@@ -131,72 +140,80 @@ export function BandejaMantenimientos() {
         aria-label="Programaciones"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {ve && !enMios && (
-              <Buscador
-                etiqueta="Buscar programaciones"
-                ejemplo="Nombre, técnico o etiqueta"
-                ref={buscador}
-                valor={busqueda.q ?? ''}
-                alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-              />
+        {(ve || porFirmar > 0) && (
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {ve && !enMios && (
+                <Buscador
+                  etiqueta="Buscar programaciones"
+                  ejemplo="Nombre, técnico o etiqueta"
+                  ref={buscador}
+                  valor={busqueda.q ?? ''}
+                  alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                />
+              )}
+            </div>
+            {vistas.length > 0 && (
+              <nav
+                aria-label="Vistas"
+                className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+              >
+                {vistas.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-current={vista === v.id ? 'page' : undefined}
+                    onClick={() => cambiar({ vista: v.id, p: undefined, i: undefined })}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                      vista === v.id
+                        ? 'bg-accent font-medium text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    {v.titulo}
+                    {!!v.cuenta && (
+                      <span
+                        className={cn(
+                          'text-xs tabular-nums',
+                          v.aviso && vista !== v.id && 'font-semibold text-amber-600',
+                          vista === v.id && 'opacity-80',
+                        )}
+                      >
+                        {v.cuenta}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {conDias && (
+              <div className="md:hidden">
+                <Dias filas={b.datos} elegido={dia} alElegir={setDia} />
+              </div>
+            )}
+            {enMios && porFirmar > 0 && (
+              <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+                <Wrench className="size-4 shrink-0" aria-hidden />
+                <span>
+                  <span className="font-medium">
+                    Tienes {porFirmar} {porFirmar === 1 ? 'informe' : 'informes'} por firmar.
+                  </span>{' '}
+                  Así confirmas el mantenimiento de tu equipo.
+                </span>
+              </p>
             )}
           </div>
-          {vistas.length > 0 && (
-            <nav
-              aria-label="Vistas"
-              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-            >
-              {vistas.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  aria-current={vista === v.id ? 'page' : undefined}
-                  onClick={() => cambiar({ vista: v.id, p: undefined, i: undefined })}
-                  className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
-                    vista === v.id
-                      ? 'bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {v.titulo}
-                  {!!v.cuenta && (
-                    <span
-                      className={cn(
-                        'text-xs tabular-nums',
-                        v.aviso && vista !== v.id && 'font-semibold text-amber-600',
-                        vista === v.id && 'opacity-80',
-                      )}
-                    >
-                      {v.cuenta}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-          )}
-          {conDias && (
-            <div className="md:hidden">
-              <Dias filas={b.datos} elegido={dia} alElegir={setDia} />
-            </div>
-          )}
-          {enMios && porFirmar > 0 && (
-            <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-              <Wrench className="size-4 shrink-0" aria-hidden />
-              <span>
-                <span className="font-medium">
-                  Tienes {porFirmar} {porFirmar === 1 ? 'informe' : 'informes'} por firmar.
-                </span>{' '}
-                Así confirmas el mantenimiento de tu equipo.
-              </span>
-            </p>
-          )}
-        </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {enMios ? (
+          {sinNada ? (
+            <SinNadaAun
+              icono={Wrench}
+              titulo="Aún no tienes mantenimientos"
+              texto="Cuando TI le haga mantenimiento a tu equipo, aquí verás el informe para firmarlo."
+            />
+          ) : enMios ? (
             !mios.data ? (
               <Cargando />
             ) : mios.data.length === 0 ? (
@@ -268,7 +285,7 @@ export function BandejaMantenimientos() {
         )}
       </section>
 
-      {ancha ? (
+      {sinNada ? null : ancha ? (
         <aside
           aria-label="Programación abierta"
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

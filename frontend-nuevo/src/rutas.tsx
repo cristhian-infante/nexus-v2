@@ -20,6 +20,7 @@ import { Datos } from '@/modulos/configuracion/datos/datos'
 import { PESTANAS_DATOS, validarBusquedaDatos } from '@/modulos/configuracion/datos/modelo'
 import { ErrorDePantalla } from '@/paginas/error-de-pantalla'
 import { SinPermiso } from '@/paginas/sin-permiso'
+import { VistaMiEquipo } from '@/paginas/mi-equipo'
 import { registrarVista } from '@/compartido/vista-rapida'
 import {
   validarBusqueda as busquedaEquipos,
@@ -62,6 +63,7 @@ import { Seguridad } from '@/modulos/configuracion/seguridad/seguridad'
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
 registrarVista('ticket', VistaTicket)
+registrarVista('mi-equipo', VistaMiEquipo)
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },

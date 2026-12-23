@@ -49,6 +49,10 @@ export interface MiEquipo {
   actaPendiente: boolean
 }
 
+/** Como lo llama la persona: "Motorola Moto g05"; la etiqueta de inventario solo la conoce TI */
+export const nombreDeEquipo = (e: Pick<MiEquipo, 'tipo' | 'fabricante' | 'modelo'>): string =>
+  [e.fabricante, e.modelo].filter(Boolean).join(' ') || e.tipo || 'Equipo'
+
 export interface TicketResumido {
   id: number
   codigo: string

@@ -7,6 +7,8 @@ import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
+import { useVistaRapida } from '@/compartido/vista-rapida'
+import { nombreDeEquipo } from '@/paginas/inicio-modelo'
 import { cn } from '@/lib/utils'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fechaHora } from '@/nucleo/formato'
@@ -49,6 +51,7 @@ export const usePerfil = () =>
 export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
   const { usuario, puede } = useSesion()
   const cliente = useQueryClient()
+  const { abrir } = useVistaRapida()
   const { consulta: inicio } = usePendientes()
   const consulta = usePerfil()
   const perfil = consulta.data
@@ -107,7 +110,7 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
                 <>
                   <IconoDeEquipo tipo={e.tipo} className="text-primary" />
                   <span className="min-w-0 flex-1 truncate">
-                    {[e.tipo, e.etiqueta].filter(Boolean).join(' ')}
+                    {veFicha ? [e.tipo, e.etiqueta].filter(Boolean).join(' ') : nombreDeEquipo(e)}
                     {e.lineaNumero && (
                       <span className="text-muted-foreground">, línea {e.lineaNumero}</span>
                     )}
@@ -128,7 +131,17 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
                       <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                     </Link>
                   ) : (
-                    <div className={clase}>{contenido}</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        alCerrar()
+                        void abrir('mi-equipo', e.etiqueta)
+                      }}
+                      className={cn(clase, 'w-full text-left hover:text-primary')}
+                    >
+                      {contenido}
+                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                    </button>
                   )}
                 </li>
               )

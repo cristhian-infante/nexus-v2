@@ -98,12 +98,12 @@ public class ActaConsultas {
             "estado", "ac.estado_aprobacion",
             "fecha", "ac.created_at");
 
-    /** "Mis actas": las de asignaciones a la persona del usuario, por estado (PENDIENTE por defecto). */
+    /** "Mis actas": las de asignaciones a la persona del usuario, por estado (PENDIENTE por defecto; TODAS, sin filtrar: un estado vacío llega como el por defecto). */
     public Pagina<FilaActa> mias(Lector lector, String estado, int pagina, String orden) {
         if (lector.personaId() == null) {
             return new Pagina<>(List.of(), 1, POR_PAGINA_MIAS, 0, 1);
         }
-        var parametros = new MapSqlParameterSource("persona", lector.personaId()).addValue("estado", estado == null ? "" : estado);
+        var parametros = new MapSqlParameterSource("persona", lector.personaId()).addValue("estado", estado == null || estado.equals("TODAS") ? "" : estado);
 
         return pagina(" WHERE ac.deleted_at IS NULL AND a.persona_id = :persona AND (:estado = '' OR ac.estado_aprobacion = :estado)",
                 parametros, pagina, POR_PAGINA_MIAS, orden);

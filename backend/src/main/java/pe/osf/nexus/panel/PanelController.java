@@ -56,10 +56,12 @@ public class PanelController {
     /**
      * @param abreviaturaTipo LAP, PC, TLF… (el ícono si el modelo no tiene foto)
      * @param imagen          la foto de su modelo (null si no tiene)
+     * @param aCargo          lo suyo, si quien mira lo tiene a su cargo hoy (null si no)
      */
     public record EquipoDelEmpleado(long id, String etiqueta, String estado, String tipo, String fabricante, String modelo, String numeroSerie,
                                     String color, String nombrePc, String sistemaOperativo, String cpu, Integer ramGb,
-                                    List<AsignacionPropia> asignaciones, List<EvidenciaPropia> evidencias, String abreviaturaTipo, String imagen) {
+                                    List<AsignacionPropia> asignaciones, List<EvidenciaPropia> evidencias, String abreviaturaTipo, String imagen,
+                                    Panel.ACargo aCargo) {
     }
 
     @GetMapping
@@ -139,7 +141,7 @@ public class PanelController {
                 (String) e.get("fabricante"), (String) e.get("modelo"), (String) e.get("numero_serie"), (String) e.get("color"),
                 (String) e.get("nombre_pc"), (String) e.get("so"), (String) e.get("cpu"),
                 e.get("ram_gb") == null ? null : ((Number) e.get("ram_gb")).intValue(), asignaciones, evidencias, (String) e.get("abreviatura"),
-                (String) e.get("imagen"));
+                (String) e.get("imagen"), panel.aCargo(lector, equipoId));
     }
 
     /** Foto de una evidencia que el empleado puede ver en la ficha (misma regla que la ficha). */

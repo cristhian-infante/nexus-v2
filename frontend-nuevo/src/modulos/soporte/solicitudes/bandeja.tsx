@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, CircleCheck, FileCheck2, Plus, SearchX } from 'lucide-react'
+import { SinNadaAun } from '@/compartido/sin-nada-aun'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -134,54 +135,55 @@ export function BandejaSolicitudes() {
         aria-label="Lista de solicitudes"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* La primera vez no hay qué buscar y la invitación a pedir está al centro */}
-            {!primeraVez && (
-              <Buscador
-                etiqueta="Buscar solicitudes"
-                ejemplo="Persona o SOL-0031"
-                ref={buscador}
-                valor={busqueda.q ?? ''}
-                alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-              />
+        {!primeraVez && (
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {!primeraVez && (
+                <Buscador
+                  etiqueta="Buscar solicitudes"
+                  ejemplo="Persona o SOL-0031"
+                  ref={buscador}
+                  valor={busqueda.q ?? ''}
+                  alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                />
+              )}
+            </div>
+            {vistas.length > 1 && (
+              <nav
+                aria-label="Vistas"
+                className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+              >
+                {vistas.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-current={vista === v.id ? 'page' : undefined}
+                    onClick={() => cambiar({ vista: v.id, s: undefined })}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                      vista === v.id
+                        ? 'bg-accent font-medium text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    {v.titulo}
+                    {!!v.cuenta && (
+                      <span
+                        className={cn(
+                          'text-xs tabular-nums',
+                          v.id === 'sin_aprobador' && vista !== v.id && 'text-red-600',
+                          vista === v.id ? 'opacity-80' : '',
+                        )}
+                      >
+                        {v.cuenta}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
             )}
           </div>
-          {vistas.length > 1 && (
-            <nav
-              aria-label="Vistas"
-              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-            >
-              {vistas.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  aria-current={vista === v.id ? 'page' : undefined}
-                  onClick={() => cambiar({ vista: v.id, s: undefined })}
-                  className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
-                    vista === v.id
-                      ? 'bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {v.titulo}
-                  {!!v.cuenta && (
-                    <span
-                      className={cn(
-                        'text-xs tabular-nums',
-                        v.id === 'sin_aprobador' && vista !== v.id && 'text-red-600',
-                        vista === v.id ? 'opacity-80' : '',
-                      )}
-                    >
-                      {v.cuenta}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-          )}
-        </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {bandeja.isError ? (
@@ -392,20 +394,16 @@ function Vacio({
 }) {
   if (alCrear) {
     return (
-      <div className="flex flex-col items-center gap-2 px-6 py-20 text-center">
-        <span className="grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
-          <FileCheck2 className="size-6" aria-hidden />
-        </span>
-        <p className="mt-1 font-medium">Aún no tienes solicitudes</p>
-        <p className="max-w-sm text-sm text-pretty text-muted-foreground">
-          Pide accesos (correo, SIGA, SAP, IA) o equipos, para ti o para alguien que ingresa. Te
-          avisamos en cada paso.
-        </p>
-        <Button className="mt-3" onClick={alCrear}>
+      <SinNadaAun
+        icono={FileCheck2}
+        titulo="Aún no tienes solicitudes"
+        texto="Pide accesos (correo, SIGA, SAP, IA) o equipos, para ti o para alguien que ingresa. Te avisamos en cada paso."
+      >
+        <Button onClick={alCrear}>
           <Plus aria-hidden />
           Nueva solicitud
         </Button>
-      </div>
+      </SinNadaAun>
     )
   }
   const textos: Partial<Record<VistaSolicitudes, string>> = {

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { CircleCheck, FileText, Laptop, PackageX, SearchX, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { SinNadaAun } from '@/compartido/sin-nada-aun'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
@@ -80,72 +81,82 @@ export function BandejaBajas() {
   ]
   const panel = busqueda.b ? <DetalleDeBaja key={busqueda.b} id={busqueda.b} /> : null
 
+  // No hay ningún informe: sin vistas ni panel vacíos al lado
+  const sinNada = lista.data?.length === 0 && !busqueda.b
+
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,32rem)]">
+    <div
+      className={cn(
+        'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
+        !sinNada && 'lg:grid-cols-[minmax(0,1fr)_minmax(26rem,32rem)]',
+      )}
+    >
       <Encabezado titulo="Informes de baja" />
       <section
         aria-label="Informes de baja"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
-        <div className="flex flex-col gap-2 border-b p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {todos.length > 8 && (
-              <Buscador
-                etiqueta="Buscar informes"
-                ejemplo="Código, etiqueta o gerente"
-                ref={buscador}
-                valor={busqueda.q ?? ''}
-                alCambiar={(q) => cambiar({ q: q || undefined }, true)}
-              />
+        {!sinNada && (
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {todos.length > 8 && (
+                <Buscador
+                  etiqueta="Buscar informes"
+                  ejemplo="Código, etiqueta o gerente"
+                  ref={buscador}
+                  valor={busqueda.q ?? ''}
+                  alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                />
+              )}
+            </div>
+            <nav
+              aria-label="Vistas"
+              className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
+            >
+              {vistas.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-current={vista === v.id ? 'page' : undefined}
+                  onClick={() => cambiar({ vista: v.id, b: undefined })}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                    vista === v.id
+                      ? 'bg-accent font-medium text-accent-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {v.titulo}
+                  {!!cuentas[v.id] && (
+                    <span
+                      className={cn(
+                        'text-xs tabular-nums',
+                        vista === v.id && 'opacity-80',
+                        vista !== v.id &&
+                          (v.id === 'POR_FIRMAR' || v.id === 'RECHAZADO') &&
+                          'font-semibold text-amber-600',
+                      )}
+                    >
+                      {cuentas[v.id]}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
+            {!ti && cuentas.POR_FIRMAR > 0 && (
+              <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+                <PackageX className="size-4 shrink-0" aria-hidden />
+                <span>
+                  <span className="font-medium">
+                    Tienes {cuentas.POR_FIRMAR}{' '}
+                    {cuentas.POR_FIRMAR === 1 ? 'informe de baja' : 'informes de baja'} por firmar.
+                  </span>{' '}
+                  Revisa el motivo y fírmalo, o recházalo si algo no está bien.
+                </span>
+              </p>
             )}
           </div>
-          <nav
-            aria-label="Vistas"
-            className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-          >
-            {vistas.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                aria-current={vista === v.id ? 'page' : undefined}
-                onClick={() => cambiar({ vista: v.id, b: undefined })}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
-                  vista === v.id
-                    ? 'bg-accent font-medium text-accent-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                {v.titulo}
-                {!!cuentas[v.id] && (
-                  <span
-                    className={cn(
-                      'text-xs tabular-nums',
-                      vista === v.id && 'opacity-80',
-                      vista !== v.id &&
-                        (v.id === 'POR_FIRMAR' || v.id === 'RECHAZADO') &&
-                        'font-semibold text-amber-600',
-                    )}
-                  >
-                    {cuentas[v.id]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-          {!ti && cuentas.POR_FIRMAR > 0 && (
-            <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-              <PackageX className="size-4 shrink-0" aria-hidden />
-              <span>
-                <span className="font-medium">
-                  Tienes {cuentas.POR_FIRMAR}{' '}
-                  {cuentas.POR_FIRMAR === 1 ? 'informe de baja' : 'informes de baja'} por firmar.
-                </span>{' '}
-                Revisa el motivo y fírmalo, o recházalo si algo no está bien.
-              </span>
-            </p>
-          )}
-        </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {lista.isError ? (
@@ -158,6 +169,16 @@ export function BandejaBajas() {
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
+          ) : sinNada ? (
+            <SinNadaAun
+              icono={PackageX}
+              titulo="Aún no hay informes de baja"
+              texto={
+                ti
+                  ? 'Los equipos se dan de baja desde su ficha.'
+                  : 'Cuando TI te envíe un informe de baja para firmar, aparecerá aquí.'
+              }
+            />
           ) : filas.length === 0 ? (
             <Vacio buscando={!!busqueda.q} ti={ti} />
           ) : (
@@ -170,7 +191,7 @@ export function BandejaBajas() {
         </div>
       </section>
 
-      {ancha ? (
+      {sinNada ? null : ancha ? (
         <aside
           aria-label="Informe abierto"
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

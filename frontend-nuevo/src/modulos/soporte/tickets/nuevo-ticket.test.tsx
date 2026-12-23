@@ -8,7 +8,7 @@ const FORMULARIO: FormularioTicket = {
     {
       id: 1,
       nombre: 'Computadora',
-      descripcion: null,
+      descripcion: 'No enciende o está lenta.',
       grupo: 'soporte',
       pregunta: null,
       icono: 'laptop',
@@ -80,7 +80,7 @@ describe('nuevo ticket', () => {
   it('en tres pasos: de qué se trata, qué pasa y revisar; confirma el acceso remoto y dice el plazo', async () => {
     const { enviados, alVer } = abrir()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Computadora' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Computadora.*No enciende/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.getByText('Escribe un título corto para tu problema.')).toBeInTheDocument()
     expect(screen.getByText('Cuéntanos qué pasa.')).toBeInTheDocument()
@@ -90,7 +90,7 @@ describe('nuevo ticket', () => {
       target: { value: 'Desde hoy no enciende para nada.' },
     })
     // Su equipo viene elegido
-    expect(screen.getByRole('radio', { name: /OSFCMP0021/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: 'Laptop Lenovo' })).toHaveAttribute(
       'aria-checked',
       'true',
     )
@@ -134,7 +134,7 @@ describe('nuevo ticket', () => {
 
   it('si cambió su acceso remoto, se escribe y se envía para guardarlo en su equipo', async () => {
     const { enviados } = abrir()
-    fireEvent.click(await screen.findByRole('button', { name: 'Computadora' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Computadora.*No enciende/ }))
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Pantalla azul' } })
     fireEvent.change(screen.getByLabelText('¿Qué pasa?'), {
       target: { value: 'Se reinicia con pantalla azul.' },
@@ -160,7 +160,7 @@ describe('nuevo ticket', () => {
     const { alVer } = abrir({
       parecidos: [{ id: 11, codigo: 'TIC-00011', titulo: 'Fallo de cámara' }],
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Computadora' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Computadora.*No enciende/ }))
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'La cámara no va' } })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Agregar ahí' }, { timeout: 2000 }))

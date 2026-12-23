@@ -164,4 +164,42 @@ class PanelTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0002"));
     }
+
+    @Test
+    void quienTieneElEquipoVeLoSuyoSinLoQueEsDeTi() throws Exception {
+        long anaId = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba1@osf.pe'", Long.class);
+        long fabricante = bd.queryForObject("INSERT INTO fabricantes (nombre) VALUES ('Lenovo') RETURNING id", Long.class);
+        long modelo = bd.queryForObject("""
+                INSERT INTO modelos (nombre, fabricante_id, tipo_activo_id, ssd_gb, disco_duro_gb, tipo_disco_duro)
+                VALUES ('ThinkPad E15', ?, (SELECT id FROM tipo_activos WHERE abreviatura = 'LAP'), 512, 1000, 'HDD') RETURNING id
+                """, Long.class, fabricante);
+        bd.update("UPDATE equipos SET modelo_id = ?, notas_condicion = 'Solo para TI', accesos_remotos = '[{\"herramienta\":\"Rustdesk\",\"codigo\":\"clave-remota\"}]' WHERE id = ?",
+                modelo, laptop);
+        bd.update("UPDATE asignaciones SET accesorios = 'Cargador', precio_reposicion = 4321 WHERE equipo_id = ?", laptop);
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+        bd.update("INSERT INTO actas (asignacion_id, tipo_documento, codigo_documento, version, estado_aprobacion) VALUES (?, 'ENTREGA', 'AE-1', 1, 'PENDIENTE')", asignacion);
+        long categoria = bd.queryForObject("INSERT INTO ticket_categorias (nombre) VALUES ('Hardware') RETURNING id", Long.class);
+        usuarioCon("soporte.tickets.crear");
+        long otro = bd.queryForObject("SELECT id FROM users WHERE email = 'prueba2@osf.pe'", Long.class);
+        String ticket = "INSERT INTO tickets (grupo, numero, titulo, descripcion, estado, categoria_id, creador_id, equipo_id, created_at, updated_at) VALUES ('soporte', ?, ?, 'x', 'nuevo', ?, ?, ?, now(), now())";
+        bd.update(ticket, 1, "No enciende", categoria, anaId, laptop);
+        // De quien lo tuvo antes: no es suyo
+        bd.update(ticket, 2, "De otra persona", categoria, otro, laptop);
+
+        String respuesta = mvc.perform(get("/api/panel/equipos/OSFLAP0001").header("Authorization", tokenAna))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aCargo.disco").value("512 GB SSD + 1000 GB HDD"))
+                .andExpect(jsonPath("$.aCargo.accesorios").value("Cargador"))
+                .andExpect(jsonPath("$.aCargo.acta.pendiente").value(true))
+                .andExpect(jsonPath("$.aCargo.proximoMantenimiento").isEmpty())
+                .andExpect(jsonPath("$.aCargo.tickets.length()").value(1))
+                .andExpect(jsonPath("$.aCargo.tickets[0].titulo").value("No enciende"))
+                .andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(respuesta).doesNotContain("Solo para TI", "clave-remota", "4321");
+
+        // Al devolverlo deja de estar a su cargo
+        bd.update("UPDATE asignaciones SET fecha_devolucion = now() WHERE id = ?", asignacion);
+        mvc.perform(get("/api/panel/equipos/OSFLAP0001").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.aCargo").isEmpty());
+    }
 }
