@@ -7,7 +7,11 @@ import { CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/componen
 import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
-import { menuVisible } from './navegacion'
+import { CuadroDeEquipo } from '@/compartido/icono-equipo'
+import { useVistaRapida } from '@/compartido/vista-rapida'
+import { nombreDeEquipo, type MiEquipo } from '@/paginas/inicio-modelo'
+import { usePendientes } from '@/paginas/pendientes'
+import { buscaDeTodos, menuVisible } from './navegacion'
 
 /** Lo que responde GET /api/buscar: grupos (equipos, personas, tickets, actas…) ya filtrados por permisos */
 interface ResultadoBusqueda {
@@ -26,9 +30,14 @@ interface ResultadoBusqueda {
   }[]
 }
 
+/** Con qué se encuentra un equipo propio */
+const textoDeEquipo = (e: MiEquipo) =>
+  [nombreDeEquipo(e), e.tipo, e.lineaNumero, e.etiqueta].filter(Boolean).join(' ')
+
 /**
  * Un solo buscador de equipos, personas, tickets y actas (GET /api/buscar, desde 2 letras), pantallas y acciones de
  * donde se está. Se abre desde la barra o con Ctrl+K; mientras no se escribe, muestra a dónde se puede ir.
+ * A quien no es de TI el servidor solo le da lo suyo; sus equipos salen de Inicio, por su modelo, y abren "Mi equipo".
  */
 export function Todo({ alCerrar }: { alCerrar: () => void }) {
   const navigate = useNavigate()
@@ -44,7 +53,21 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
     placeholderData: keepPreviousData,
     staleTime: 10_000,
   })
-  const encontrados = consulta.length >= 2 ? (busqueda?.grupos ?? []) : []
+  const deTodos = buscaDeTodos(puede)
+  const veFicha = puede('inventario.equipos.ver-detalle')
+  const { abrir } = useVistaRapida()
+  const { consulta: inicio } = usePendientes()
+  const misEquipos = veFicha ? [] : (inicio.data?.misEquipos ?? [])
+  // La lista acepta letras salteadas ("hp" en "Smartphone"): aquí tiene que decirlo tal cual
+  const equiposQueCoinciden = misEquipos.filter((e) =>
+    textoDeEquipo(e).toLowerCase().includes(texto.trim().toLowerCase()),
+  )
+  const encontrados = (consulta.length >= 2 ? (busqueda?.grupos ?? []) : []).filter(
+    (g) => veFicha || g.tipo !== 'equipos',
+  )
+  /** "Acta de entrega · OSFCMP0158": la etiqueta solo la conoce TI */
+  const enSusPalabras = (titulo: string) =>
+    misEquipos.reduce((t, e) => t.replace(e.etiqueta, nombreDeEquipo(e)), titulo)
 
   const ir = (ruta: string, search?: Record<string, string>) => {
     alCerrar()
@@ -59,7 +82,11 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
           autoFocus
           value={texto}
           onValueChange={setTexto}
-          placeholder="Busca un equipo, una persona o un ticket"
+          placeholder={
+            deTodos
+              ? 'Busca un equipo, una persona o un ticket'
+              : 'Busca tus tickets, solicitudes, actas o equipos'
+          }
           className="h-full min-w-0 flex-1 bg-transparent text-[1.05rem] outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded-md border px-1.5 font-sans text-xs text-muted-foreground sm:inline">
@@ -68,7 +95,11 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
       </div>
       <CommandList className="max-h-none min-h-0 flex-1 overflow-y-auto p-2">
         <CommandEmpty>
-          {isFetching ? 'Buscando…' : 'Nada coincide. Prueba con la serie, el DNI o el nombre.'}
+          {isFetching
+            ? 'Buscando…'
+            : deTodos
+              ? 'Nada coincide. Prueba con la serie, el DNI o el nombre.'
+              : 'Nada tuyo coincide. Prueba con el número del ticket o el modelo de tu equipo.'}
         </CommandEmpty>
         {deAqui && deAqui.acciones.length > 0 && (
           <CommandGroup heading={`Hacer en ${deAqui.titulo}`}>
@@ -106,7 +137,7 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
                 }
               >
                 <div className="min-w-0">
-                  <div className="truncate">{resultado.titulo}</div>
+                  <div className="truncate">{enSusPalabras(resultado.titulo)}</div>
                   {resultado.subtitulo && (
                     <div className="truncate text-xs text-muted-foreground">
                       {resultado.subtitulo}
@@ -117,6 +148,28 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
             ))}
           </CommandGroup>
         ))}
+        {equiposQueCoinciden.length > 0 && (
+          <CommandGroup heading="Mis equipos">
+            {equiposQueCoinciden.map((e) => (
+              <CommandItem
+                key={e.asignacionId}
+                value={textoDeEquipo(e)}
+                onSelect={() => {
+                  alCerrar()
+                  abrir('mi-equipo', e.etiqueta)
+                }}
+              >
+                <CuadroDeEquipo tipo={e.tipo} />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{nombreDeEquipo(e)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {[e.tipo, e.lineaNumero && `línea ${e.lineaNumero}`].filter(Boolean).join(', ')}
+                  </span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         <CommandGroup heading={texto.trim() ? 'Pantallas' : 'Ir a'}>
           {grupos
             .flatMap((g) => g.items.map((item) => ({ ...item, grupo: g.titulo })))

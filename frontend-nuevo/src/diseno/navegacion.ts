@@ -20,3 +20,7 @@ export const iniciales = (nombre: string) =>
     .slice(0, 2)
     .map((parte) => parte[0]?.toUpperCase())
     .join('')
+
+/** ¿Encuentra lo de toda la empresa? A los demás, el buscador solo les da lo suyo (BusquedaGlobal) y así se les dice */
+export const buscaDeTodos = (puede: (permiso: string) => boolean) =>
+  ['inventario.equipos.ver-detalle', 'soporte.tickets.ver-todos'].some(puede)

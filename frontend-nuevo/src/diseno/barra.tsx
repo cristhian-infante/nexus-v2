@@ -36,7 +36,7 @@ import {
   IconoSoporte,
 } from './iconos-barra'
 import { ADMINISTRACION, type GrupoMenu } from './menu'
-import { menuVisible } from './navegacion'
+import { buscaDeTodos, menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
 export type HojaAbierta = 'todo' | 'perfil' | 'escaner' | null
@@ -124,7 +124,7 @@ export function Barra({ activa, alAbrir }: Props) {
         >
           <Search className="size-5 shrink-0 lg:size-4.5" aria-hidden />
           <span className="hidden flex-1 truncate text-left lg:block">
-            Buscar equipo, persona o ticket
+            {buscaDeTodos(puede) ? 'Buscar equipo, persona o ticket' : 'Buscar mis tickets y actas'}
           </span>
           <kbd className="hidden rounded border border-white/30 px-1.5 font-sans text-xs whitespace-nowrap xl:block">
             Ctrl K
