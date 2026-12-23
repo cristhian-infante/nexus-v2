@@ -59,6 +59,7 @@ import {
   type VistaPreviaAd,
 } from './areas-modelo'
 import { nombreApp } from '@/nucleo/marca'
+import { ApruebaVacaciones } from './aprueba-vacaciones'
 
 const ruta = getRouteApi('/con-sesion/configuracion/areas')
 
@@ -172,6 +173,7 @@ export function AreasYAprobadores() {
         aria-label="Lista de áreas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
+        <ApruebaVacaciones />
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Buscador

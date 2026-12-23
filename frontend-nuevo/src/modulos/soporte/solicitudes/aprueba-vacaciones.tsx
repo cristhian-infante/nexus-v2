@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { TreePalm } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useGuardar } from '@/compartido/guardar'
-import { Campo, FormularioDePanel } from '@/compartido/panel'
+import { Campo, FormularioDePanel, PanelLateral } from '@/compartido/panel'
 import { Seleccion } from '@/compartido/seleccion'
 import { api, ErrorApi } from '@/nucleo/api'
-import { useSesion } from '@/nucleo/sesion'
-import { API_VACACIONES } from './modelo'
+import { API_VACACIONES } from '@/modulos/operaciones/vacaciones/modelo'
 
 interface Persona {
   id: number
@@ -18,16 +18,51 @@ interface Configuracion {
   candidatos: Persona[]
 }
 
+const consulta = {
+  queryKey: ['vacaciones', 'aprobacion'],
+  queryFn: () => api.get<Configuracion>(`${API_VACACIONES}/aprobacion`),
+}
+
+/** Quién aprueba las vacaciones del equipo de TI: es una sola persona para todos, no una por área */
+export function ApruebaVacaciones() {
+  const { data, error } = useQuery(consulta)
+  const [abierto, setAbierto] = useState(false)
+  const { aprobador, suplente, aprobadorDeVacaciones } = data?.actual ?? {}
+  return (
+    <section
+      aria-label="Vacaciones del equipo de TI"
+      className="flex items-center gap-3 border-b p-3 max-md:mb-3 max-md:rounded-2xl max-md:border max-md:bg-card"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+        <TreePalm className="size-4.5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-semibold">Vacaciones del equipo de TI</h2>
+        <p className="text-sm text-pretty text-muted-foreground">
+          {error
+            ? ErrorApi.desde(error).message
+            : !data
+              ? 'Cargando…'
+              : aprobador
+                ? `Aprueba ${aprobador.nombre}${aprobadorDeVacaciones ? ' (hoy de vacaciones)' : ''}. ${suplente ? `Suplente: ${suplente.nombre}` : 'Sin suplente'}`
+                : 'Aprueba cualquiera con permiso'}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" disabled={!data} onClick={() => setAbierto(true)}>
+        Cambiar
+      </Button>
+      <PanelLateral abierto={abierto} alCerrar={() => setAbierto(false)}>
+        {abierto && <QuienAprueba alTerminar={() => setAbierto(false)} />}
+      </PanelLateral>
+    </section>
+  )
+}
+
 /** A quién le llegan las solicitudes de vacaciones y quién lo reemplaza */
-export function QuienAprueba({ alTerminar }: { alTerminar: () => void }) {
-  const { puede } = useSesion()
-  const { data, error } = useQuery({
-    queryKey: ['vacaciones', 'aprobacion'],
-    queryFn: () => api.get<Configuracion>(`${API_VACACIONES}/aprobacion`),
-  })
+function QuienAprueba({ alTerminar }: { alTerminar: () => void }) {
+  const { data, error } = useQuery(consulta)
   const [cambios, setCambios] = useState<{ aprobador?: string; suplente?: string }>({})
   const { guardando, errores, guardar } = useGuardar('vacaciones')
-  const cambia = puede(['operaciones.vacaciones.eliminar', 'soporte.solicitudes.configurar'])
 
   const actual = data?.actual
   const aprobador = cambios.aprobador ?? String(actual?.aprobador?.id ?? '')
@@ -55,24 +90,18 @@ export function QuienAprueba({ alTerminar }: { alTerminar: () => void }) {
 
   return (
     <FormularioDePanel
-      titulo="Quién aprueba"
+      titulo="Quién aprueba las vacaciones"
       descripcion="Las solicitudes de vacaciones le llegan solo a esta persona; si está de vacaciones, a su suplente."
-      alEnviar={() => (cambia ? void enviar() : alTerminar())}
+      alEnviar={() => void enviar()}
       pie={
-        cambia ? (
-          <>
-            <Button type="button" variant="outline" className="flex-1" onClick={alTerminar}>
-              Cancelar
-            </Button>
-            <Button type="submit" className="flex-1" disabled={guardando || !data}>
-              {guardando ? 'Guardando…' : 'Guardar'}
-            </Button>
-          </>
-        ) : (
-          <Button type="submit" variant="outline" className="flex-1">
-            Cerrar
+        <>
+          <Button type="button" variant="outline" className="flex-1" onClick={alTerminar}>
+            Cancelar
           </Button>
-        )
+          <Button type="submit" className="flex-1" disabled={guardando || !data}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </Button>
+        </>
       }
     >
       {!data ? (
@@ -93,7 +122,6 @@ export function QuienAprueba({ alTerminar }: { alTerminar: () => void }) {
           <Campo etiqueta="Aprueba" htmlFor="vacacion-aprobador" error={errores.aprobadorId}>
             <Seleccion
               id="vacacion-aprobador"
-              disabled={!cambia}
               valor={aprobador}
               alCambiar={(id) =>
                 setCambios({ aprobador: id, suplente: !id || id === suplente ? '' : suplente })
@@ -109,7 +137,7 @@ export function QuienAprueba({ alTerminar }: { alTerminar: () => void }) {
           >
             <Seleccion
               id="vacacion-suplente"
-              disabled={!cambia || !aprobador}
+              disabled={!aprobador}
               valor={suplente}
               alCambiar={(id) => setCambios({ aprobador, suplente: id })}
               opciones={[

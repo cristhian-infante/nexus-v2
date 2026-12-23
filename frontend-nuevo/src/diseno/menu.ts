@@ -163,7 +163,7 @@ export const MENU: GrupoMenu[] = [
     items: [
       {
         titulo: 'Áreas y aprobadores',
-        descripcion: 'Quién aprueba en cada área',
+        descripcion: 'Quién aprueba solicitudes y vacaciones',
         ruta: '/configuracion/areas',
         icono: Building2,
         permiso: 'soporte.solicitudes.configurar',

@@ -8,7 +8,6 @@ import {
   Eye,
   MessageSquareWarning,
   Signature,
-  UserCheck,
 } from 'lucide-react'
 import { BotonDeFiltros, FiltrosPuestos } from '@/compartido/filtros-movil'
 import { Encabezado } from '@/diseno/encabezado'
@@ -45,7 +44,6 @@ import {
   type VistaVacaciones,
 } from './modelo'
 import { AvisoDeCruce, EstadoDeVacaciones } from './piezas'
-import { QuienAprueba } from './quien-aprueba'
 import { SolicitarVacaciones } from './solicitar'
 
 const ruta = getRouteApi('/con-sesion/operaciones/vacaciones')
@@ -62,7 +60,7 @@ export function Vacaciones() {
   const busqueda = ruta.useSearch() as BusquedaVacaciones
   const navigate = ruta.useNavigate()
   const { puede } = useSesion()
-  const [panel, setPanel] = useState<'solicitar' | 'aprueba' | null>(null)
+  const [solicitando, setSolicitando] = useState(false)
   const [accion, setAccion] = useState<AccionDeVacaciones | null>(null)
   const gestiona = puede(PERMISO_VER)
   const colaborador = puede(PERMISO_COLABORADOR)
@@ -92,14 +90,8 @@ export function Vacaciones() {
   return (
     <div data-suelta className="flex flex-col gap-4">
       <Encabezado titulo="Vacaciones">
-        {gestiona && (
-          <Button variant="outline" onClick={() => setPanel('aprueba')}>
-            <UserCheck aria-hidden />
-            Quién aprueba
-          </Button>
-        )}
         {colaborador && (
-          <Button onClick={() => setPanel('solicitar')}>
+          <Button onClick={() => setSolicitando(true)}>
             <CalendarPlus aria-hidden />
             Solicitar las mías
           </Button>
@@ -150,12 +142,11 @@ export function Vacaciones() {
           />
         )}
       </PanelLateral>
-      <PanelLateral abierto={!!panel} alCerrar={() => setPanel(null)}>
-        {panel === 'aprueba' && <QuienAprueba alTerminar={() => setPanel(null)} />}
-        {panel === 'solicitar' && (
+      <PanelLateral abierto={solicitando} alCerrar={() => setSolicitando(false)}>
+        {solicitando && (
           <SolicitarVacaciones
             alTerminar={(id) => {
-              setPanel(null)
+              setSolicitando(false)
               if (id) abrir(id)
             }}
           />
