@@ -89,7 +89,7 @@ export function Catalogos() {
   }
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)] lg:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[11rem_minmax(0,1fr)]">
       <nav
         aria-label="Catálogos"
         className="hidden min-h-0 flex-col overflow-y-auto rounded-xl border bg-card py-2 lg:flex"

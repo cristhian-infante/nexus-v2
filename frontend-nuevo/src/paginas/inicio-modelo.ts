@@ -86,6 +86,8 @@ export interface Tarea {
   titulo: string
   tono: 'urgente' | 'atencion' | 'normal'
   destino: Destino
+  /** Solo se espera a otros (lo que uno pidió): se muestra en "Lo que pediste", no como algo por cerrar */
+  espera?: boolean
 }
 
 const ORDEN = { urgente: 0, atencion: 1, normal: 2 } as const
@@ -103,8 +105,9 @@ export function tareasDe(r: ResumenInicio): Tarea[] {
     titulo: string,
     tono: Tarea['tono'],
     destino: Destino,
+    espera?: boolean,
   ) => {
-    if (cantidad) t.push({ clave, cantidad, titulo, tono, destino })
+    if (cantidad) t.push({ clave, cantidad, titulo, tono, destino, ...(espera && { espera }) })
   }
   if (r.soporte) {
     const s = r.soporte
@@ -174,13 +177,14 @@ export function tareasDe(r: ResumenInicio): Tarea[] {
       'atencion',
       tickets({}),
     )
-    poner('ticketsActivos', r.mios.ticketsActivos, 'Tickets abiertos', 'normal', tickets({}))
+    poner('ticketsActivos', r.mios.ticketsActivos, 'Tickets abiertos', 'normal', tickets({}), true)
     poner(
       'enCurso',
       r.mios.solicitudesEnCurso,
       r.mios.solicitudesEnCurso === 1 ? 'Solicitud en curso' : 'Solicitudes en curso',
       'normal',
       solicitudes({ vista: 'mias' }),
+      true,
     )
   }
   return t.sort((a, b) => ORDEN[a.tono] - ORDEN[b.tono])

@@ -120,7 +120,7 @@ export function CalidadDeDatos() {
   )
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)] lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[17rem_minmax(0,1fr)]">
       <section
         aria-label="Revisiones"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

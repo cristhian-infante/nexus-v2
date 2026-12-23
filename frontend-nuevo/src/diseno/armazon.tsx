@@ -1,6 +1,6 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from '@tanstack/react-router'
-import { ChevronLeft, LogOut, Settings } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,57 +8,75 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { PanelVistaRapida } from '@/compartido/vista-rapida'
-import { api } from '@/nucleo/api'
+import { cn } from '@/lib/utils'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
-import { useSesion } from '@/nucleo/sesion'
-import { BarraMovil } from './barra-movil'
-import { Buscador } from './buscador'
+import { nombreApp } from '@/nucleo/marca'
+import { AvisoEnVivo } from './aviso-en-vivo'
+import { Hoja } from './hoja'
 import { pantallaDe } from './menu'
-import { MenuLateral } from './menu-lateral'
-import { iniciales } from './navegacion'
+import { Muelle, type HojaAbierta } from './muelle'
+import { MiPerfil } from './perfil'
+import { Todo } from './todo'
 
-/** El armazón de todas las pantallas con sesión: menú lateral, barra superior, contenido y barra del celular. */
+/**
+ * El armazón de todas las pantallas con sesión: arriba el logo y el camino, en medio la pantalla a todo el ancho y
+ * abajo la barra (el anillo del día, los módulos fijados, Todo y Mi perfil), igual en la computadora y en el celular.
+ */
 export function Armazon() {
   const location = useLocation()
   const camino = useCamino()
-  // El módulo marcado en el menú es de donde empezó el camino (en la ficha de un equipo abierta desde
+  const [hoja, setHoja] = useState<HojaAbierta>(null)
+  const cerrar = () => setHoja(null)
+  // El módulo marcado en la barra es de donde empezó el camino (en la ficha de un equipo abierta desde
   // Tickets, queda marcado Tickets)
   const activa = pantallaDe(
     camino[0] ? new URL(camino[0].href, window.location.origin).pathname : location.pathname,
   )?.ruta
 
+  useEffect(() => {
+    const alPulsar = (evento: KeyboardEvent) => {
+      if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {
+        evento.preventDefault()
+        setHoja((actual) => (actual === 'todo' ? null : 'todo'))
+      }
+    }
+    window.addEventListener('keydown', alPulsar)
+    return () => window.removeEventListener('keydown', alPulsar)
+  }, [])
+
   return (
-    <SidebarProvider>
-      <MenuLateral activa={activa} />
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
-          <SidebarTrigger
-            className="hidden md:inline-flex"
-            aria-label="Mostrar u ocultar el menú"
+    <>
+      <header className="flex h-14 items-center gap-4 px-4 md:px-6 print:hidden">
+        <Link
+          to="/"
+          onClick={cerrar}
+          className={cn(
+            'shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            camino.length > 1 && 'max-md:hidden',
+          )}
+        >
+          <img
+            src="/images/marca/logo-horizontal.png"
+            alt={nombreApp()}
+            className="h-8 w-auto md:h-9"
           />
-          <Migas camino={camino} />
-          <div className="ml-auto flex items-center gap-2">
-            <Buscador />
-            <MenuUsuario />
-          </div>
-        </header>
-        <main className="min-w-0 flex-1 px-4 py-5 pb-24 md:px-6 md:pb-8 lg:pb-5">
-          <Outlet />
-        </main>
-      </SidebarInset>
-      <BarraMovil activa={activa} />
+        </Link>
+        {activa !== '/' && <Migas camino={camino} />}
+      </header>
+      <main className="min-w-0 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 lg:pb-[5.25rem] print:p-0">
+        <Outlet />
+      </main>
+      <Muelle activa={activa} hoja={hoja} alAbrir={setHoja} />
+      <AvisoEnVivo />
+      <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
+        <Todo alCerrar={cerrar} />
+      </Hoja>
+      <Hoja abierta={hoja === 'perfil'} alCerrar={cerrar} titulo="Mi perfil">
+        <MiPerfil alCerrar={cerrar} />
+      </Hoja>
       <PanelVistaRapida />
-    </SidebarProvider>
+    </>
   )
 }
 
@@ -107,46 +125,5 @@ function Migas({ camino }: { camino: Entrada[] }) {
         </BreadcrumbList>
       </Breadcrumb>
     </>
-  )
-}
-
-function MenuUsuario() {
-  const { usuario } = useSesion()
-
-  /** Cierra la sesión de Nexus y la de Microsoft (si no, al volver entraría solo con la misma cuenta). */
-  const salir = async () => {
-    await api.post('/api/salir').catch(() => undefined)
-    const volver = encodeURIComponent(window.location.origin)
-    window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${volver}`
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className="grid size-9 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring"
-        aria-label="Tu cuenta"
-      >
-        {iniciales(usuario.nombre)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate text-sm font-medium">{usuario.nombre}</div>
-          {usuario.correo && (
-            <div className="truncate text-xs text-muted-foreground">{usuario.correo}</div>
-          )}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/configuracion">
-            <Settings aria-hidden />
-            Configuración
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={salir}>
-          <LogOut aria-hidden />
-          Cerrar sesión
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

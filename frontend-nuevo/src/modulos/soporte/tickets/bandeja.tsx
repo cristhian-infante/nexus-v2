@@ -224,7 +224,7 @@ export function BandejaTickets() {
   return (
     <div
       className={cn(
-        'grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]',
+        'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
         esTi
           ? 'lg:grid-cols-[13rem_minmax(0,1fr)_minmax(22rem,26rem)]'
           : 'lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]',

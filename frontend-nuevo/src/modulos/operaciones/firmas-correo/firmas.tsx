@@ -63,7 +63,7 @@ export function FirmasDeCorreo() {
   const abrir = (empresa: number) => void navigate({ search: { empresa }, resetScroll: false })
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)] lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
       <section
         aria-label="Empresas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

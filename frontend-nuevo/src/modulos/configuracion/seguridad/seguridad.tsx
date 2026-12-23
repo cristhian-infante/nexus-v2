@@ -19,7 +19,7 @@ export function Seguridad() {
   const pestana = (visibles.find((p) => p.id === busqueda.p) ?? visibles[0]).id
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold tracking-tight">Seguridad</h1>
         <nav aria-label="Secciones de seguridad" className="flex flex-wrap gap-1">

@@ -103,7 +103,7 @@ export function BandejaLineas() {
   )
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]">
       {resumen.data && (resumen.data.gasto.length > 0 || conFiltros) && (
         <dl
           aria-label="Gasto mensual"

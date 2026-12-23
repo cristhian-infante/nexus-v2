@@ -114,7 +114,7 @@ export function BandejaSolicitudes() {
   return (
     <div
       className={cn(
-        'grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)]',
+        'grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))]',
         !primeraVez && 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]',
       )}
     >

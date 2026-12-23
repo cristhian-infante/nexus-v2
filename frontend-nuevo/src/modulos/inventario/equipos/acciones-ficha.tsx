@@ -73,8 +73,8 @@ export function useAccionesDelEquipo({
   /** Fija abajo en el celular, sobre la barra de accesos */
   const barraMovil = (principal || grupos.length > 0) && (
     <>
-      <div className="h-16 md:hidden" aria-hidden />
-      <div className="fixed inset-x-0 bottom-[calc(2.75rem+1px+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-background/95 p-2 backdrop-blur md:hidden">
+      <div className="h-14 md:hidden" aria-hidden />
+      <div className="fixed inset-x-2 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-3xl border bg-popover p-2 shadow-lg md:hidden">
         {secundarias.map((a) => boton(a, 'outline', 'flex-1'))}
         {principal && boton(principal, 'default', 'flex-1')}
         {grupos.length > 0 && (

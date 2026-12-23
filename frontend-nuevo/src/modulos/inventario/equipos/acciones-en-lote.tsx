@@ -72,7 +72,7 @@ export function BarraDeMarcados({
 
   return (
     <>
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-2 pl-3 shadow-sm backdrop-blur md:bottom-3">
+      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-2 pl-3 shadow-sm backdrop-blur">
         <span className="text-sm font-medium tabular-nums">
           {marcados.length} {marcados.length === 1 ? 'equipo marcado' : 'equipos marcados'}
         </span>

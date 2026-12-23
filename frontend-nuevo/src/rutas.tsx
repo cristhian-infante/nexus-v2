@@ -172,6 +172,31 @@ const solicitudes = createRoute({
   component: BandejaSolicitudes,
 })
 
+/** Los enlaces de los avisos y correos (/soporte/tickets/12, /soporte/solicitudes/12): abren la bandeja con eso al lado */
+const idDeEnlace = (id: string) => (/^[1-9]\d*$/.test(id) ? Number(id) : undefined)
+const ticketDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/soporte/tickets/$id',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/soporte/tickets',
+      search: { t: idDeEnlace(params.id) },
+      replace: true,
+    })
+  },
+})
+const solicitudDeAviso = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/soporte/solicitudes/$id',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/soporte/solicitudes',
+      search: { s: idDeEnlace(params.id) },
+      replace: true,
+    })
+  },
+})
+
 /** Configuración › Áreas y aprobadores de las solicitudes */
 const areas = createRoute({
   getParentRoute: () => conSesion,
@@ -434,7 +459,9 @@ export const router = createRouter({
       equipos,
       fichaEquipo,
       tickets,
+      ticketDeAviso,
       solicitudes,
+      solicitudDeAviso,
       actas,
       actaDeCorreo,
       mantenimientos,

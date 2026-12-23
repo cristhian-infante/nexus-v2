@@ -170,7 +170,7 @@ export function BandejaActas() {
     : []
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-3.5rem-2.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
+    <div className="grid gap-3 lg:h-[calc(100dvh-var(--alto-armazon))] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)]">
       <section
         aria-label="Lista de actas"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"

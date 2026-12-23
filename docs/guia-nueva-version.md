@@ -103,14 +103,17 @@ elimina.
 
 ## 6. Diseño visual
 
-- La identidad de ORVEX no cambia (Inter y los colores, ahora en `frontend-nuevo/src/index.css`), como dice `CLAUDE.md`.
+- La nueva versión tiene identidad propia, sacada del logo (colores y tipo de letra Red Hat en `frontend-nuevo/src/index.css`);
+  la de `CLAUDE.md` es la de la versión actual.
+- No hay menú lateral ni campana: la barra de abajo (`src/diseno/muelle.tsx`) lleva el anillo del día, los módulos que cada
+  quien fija, Todo y Mi perfil. El anillo tiene un tramo por cada cosa que toca hacer y se cierra al resolverla.
 - Pulido: espaciados consistentes, transiciones solo para mostrar un cambio, foco visible, números tabulares en
   tablas y contadores, textos con `text-pretty`.
 - Accesibilidad: todo usable con teclado, contraste AA, etiquetas en los campos y en los botones que solo tienen ícono.
 
 ## 7. Cómo se migra
 
-- Primero se construyen las piezas compartidas: el armazón (menú lateral, barra de celular), `Volver`, el panel de vista
+- Primero se construyen las piezas compartidas: el armazón (la barra de abajo), `Volver`, el panel de vista
   rápida con URL y la restauración de scroll. Después se construye **módulo por módulo**, empezando por el más usado.
 - Cada pantalla se escribe de nuevo. Se puede mirar cómo lo hacía `frontend/` (qué datos pide a la API, qué permisos
   revisa), pero no se copia.

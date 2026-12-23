@@ -1,23 +1,23 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/red-hat-display';
+@import '@fontsource-variable/red-hat-text';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Inter Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Red Hat Display Variable', var(--font-sans);
+  --font-sans:
+    'Red Hat Text Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-marca: var(--marca);
   --color-marca-claro: var(--marca-claro);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  --color-muelle: var(--muelle);
+  --color-muelle-claro: var(--muelle-claro);
+  --color-anillo-urgente: #ef5b43;
+  --color-anillo-espera: #ffb224;
+  --color-anillo-curso: var(--anillo-curso);
+  --color-anillo-cerrado: var(--anillo-cerrado);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -50,85 +50,77 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Identidad de ORVEX: los mismos colores de la versión actual (frontend/src/styles.css), claro y oscuro */
+/* La identidad sale del logo: el azul de su anillo sobre un fondo de bruma; la barra, azul noche. Claro y oscuro. */
 :root {
   color-scheme: light;
 
-  /* Inter (incluida en Nexus); la del sistema solo si no llegara a cargar */
+  /* Lo que ocupan arriba el logo y abajo la barra (las bandejas llenan el resto de la pantalla) */
+  --alto-armazon: 9.25rem;
 
-  /* Identidad de Oceano: azul océano (#0B3A5B, el de los reportes) con acentos turquesa */
-  --marca: oklch(0.36 0.075 240);
-  --marca-claro: oklch(0.72 0.12 210);
+  --marca: #0a3c94;
+  --marca-claro: #3fa9f5;
+  --muelle: #0a1d3a;
+  --muelle-claro: #1b355c;
+  --anillo-curso: #aebfd4;
+  --anillo-cerrado: #0e5fd8;
 
-  --chart-1: oklch(0.45 0.1 240);
-  --chart-2: oklch(0.68 0.12 200);
-  --chart-3: oklch(0.75 0.14 160);
-  --chart-4: oklch(0.8 0.15 80);
-  --chart-5: oklch(0.65 0.18 30);
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.004 240);
-  --foreground: oklch(0.2 0.03 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 250);
-  --primary: oklch(0.38 0.085 240);
-  --primary-foreground: oklch(0.985 0.005 240);
-  --secondary: oklch(0.955 0.012 235);
-  --secondary-foreground: oklch(0.3 0.05 245);
-  --muted: oklch(0.96 0.008 240);
-  --muted-foreground: oklch(0.52 0.025 250);
-  --accent: oklch(0.95 0.02 225);
-  --accent-foreground: oklch(0.3 0.06 245);
-  --destructive: oklch(0.577 0.215 27.325);
-  --border: oklch(0.915 0.012 240);
-  --input: oklch(0.89 0.015 240);
-  --ring: oklch(0.6 0.11 225);
-  /* Menú lateral oscuro, como el ingreso de v1 (#0A1628) */
-  --sidebar: oklch(0.22 0.045 255);
-  --sidebar-foreground: oklch(0.9 0.015 240);
-  --sidebar-primary: oklch(0.75 0.12 205);
-  --sidebar-primary-foreground: oklch(0.2 0.04 255);
-  --sidebar-accent: oklch(0.29 0.05 250);
-  --sidebar-accent-foreground: oklch(0.98 0.005 240);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.6 0.11 225);
+  --chart-1: #0e5fd8;
+  --chart-2: #3fa9f5;
+  --chart-3: oklch(0.68 0.14 160);
+  --chart-4: #ffb224;
+  --chart-5: #ef5b43;
+  --radius: 0.875rem;
+  --background: #e9f0f8;
+  --foreground: #0a1d3a;
+  --card: #ffffff;
+  --card-foreground: #0a1d3a;
+  --popover: #ffffff;
+  --popover-foreground: #0a1d3a;
+  --primary: #0e5fd8;
+  --primary-foreground: #ffffff;
+  --secondary: #dce8f6;
+  --secondary-foreground: #12305c;
+  --muted: #edf3fa;
+  --muted-foreground: #50637e;
+  --accent: #dfeafa;
+  --accent-foreground: #12305c;
+  --destructive: oklch(0.55 0.2 28);
+  --border: #cfdbe9;
+  --input: #bccbdd;
+  --ring: #3fa9f5;
 }
 
 .dark {
   color-scheme: dark;
 
-  --chart-1: oklch(0.65 0.13 235);
-  --chart-2: oklch(0.72 0.12 195);
+  --muelle: #1a3355;
+  --muelle-claro: #2a4a75;
+  --anillo-curso: #48648c;
+  --anillo-cerrado: #2f83ee;
+
+  --chart-1: #5aaeff;
+  --chart-2: #8ccbff;
   --chart-3: oklch(0.75 0.14 160);
-  --chart-4: oklch(0.8 0.15 80);
-  --chart-5: oklch(0.68 0.18 30);
-  --background: oklch(0.17 0.025 255);
-  --foreground: oklch(0.95 0.008 240);
-  --card: oklch(0.21 0.03 255);
-  --card-foreground: oklch(0.95 0.008 240);
-  --popover: oklch(0.21 0.03 255);
-  --popover-foreground: oklch(0.95 0.008 240);
-  --primary: oklch(0.72 0.12 215);
-  --primary-foreground: oklch(0.18 0.03 255);
-  --secondary: oklch(0.27 0.035 255);
-  --secondary-foreground: oklch(0.95 0.008 240);
-  --muted: oklch(0.26 0.03 255);
-  --muted-foreground: oklch(0.7 0.02 245);
-  --accent: oklch(0.28 0.04 250);
-  --accent-foreground: oklch(0.95 0.008 240);
-  --destructive: oklch(0.68 0.19 22);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.65 0.11 220);
-  --sidebar: oklch(0.15 0.03 258);
-  --sidebar-foreground: oklch(0.9 0.015 240);
-  --sidebar-primary: oklch(0.75 0.12 205);
-  --sidebar-primary-foreground: oklch(0.18 0.03 255);
-  --sidebar-accent: oklch(0.25 0.04 252);
-  --sidebar-accent-foreground: oklch(0.98 0.005 240);
-  --sidebar-border: oklch(1 0 0 / 7%);
-  --sidebar-ring: oklch(0.65 0.11 220);
+  --chart-4: #ffb224;
+  --chart-5: #f5806c;
+  --background: #081426;
+  --foreground: #eef4fc;
+  --card: #10223d;
+  --card-foreground: #eef4fc;
+  --popover: #132846;
+  --popover-foreground: #eef4fc;
+  --primary: #5aaeff;
+  --primary-foreground: #06162c;
+  --secondary: #1d3759;
+  --secondary-foreground: #eef4fc;
+  --muted: #18304f;
+  --muted-foreground: #a3b6cf;
+  --accent: #1d3759;
+  --accent-foreground: #eef4fc;
+  --destructive: oklch(0.7 0.18 24);
+  --border: #24405f;
+  --input: #35557b;
+  --ring: #5aaeff;
 }
 
 @layer base {

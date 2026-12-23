@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 
 /**
- * Menú lateral: solo los módulos ya construidos en la nueva versión. Se ordena módulo por módulo
+ * Los módulos por área (la hoja "Todo" y los que se fijan en la barra): solo los ya construidos en la nueva versión. Se ordena módulo por módulo
  * (docs/guia-nueva-version.md § 7): cada uno, al construirse, define aquí su lugar, su ícono y su permiso. Lo que aún
  * no está se sigue usando en la versión actual. Sin permiso, lo ve cualquiera con sesión.
  */
@@ -36,9 +36,23 @@ export interface GrupoMenu {
 }
 
 export const MENU: GrupoMenu[] = [
+  { items: [{ titulo: 'Inicio', ruta: '/', icono: House }] },
   {
+    titulo: 'Soporte',
     items: [
-      { titulo: 'Inicio', ruta: '/', icono: House },
+      {
+        titulo: 'Tickets',
+        ruta: '/soporte/tickets',
+        icono: Ticket,
+        permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
+      },
+      // Sin permiso: cualquiera ve las que pidió o le toca aprobar
+      { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: FileCheck2 },
+    ],
+  },
+  {
+    titulo: 'Inventario',
+    items: [
       {
         titulo: 'Equipos',
         ruta: '/inventario/equipos',
@@ -58,6 +72,17 @@ export const MENU: GrupoMenu[] = [
         icono: AppWindow,
         permiso: ['inventario.aplicaciones.ver', 'inventario.sistemas-operativos.ver'],
       },
+      {
+        titulo: 'Calidad de datos',
+        ruta: '/inventario/calidad-datos',
+        icono: ListChecks,
+        permiso: 'inventario.equipos.editar',
+      },
+    ],
+  },
+  {
+    titulo: 'Control',
+    items: [
       // Sin permiso: cada quien ve y firma sus actas; TI, todas
       { titulo: 'Actas', ruta: '/inventario/actas', icono: FileSignature },
       // Sin permiso en la ruta: cada usuario firma el informe de su equipo (llega desde Inicio)
@@ -74,29 +99,10 @@ export const MENU: GrupoMenu[] = [
         icono: PackageX,
         permiso: 'inventario.equipos.ver-detalle',
       },
-      {
-        titulo: 'Calidad de datos',
-        ruta: '/inventario/calidad-datos',
-        icono: ListChecks,
-        permiso: 'inventario.equipos.editar',
-      },
     ],
   },
   {
-    titulo: 'Mesa de ayuda',
-    items: [
-      {
-        titulo: 'Tickets',
-        ruta: '/soporte/tickets',
-        icono: Ticket,
-        permiso: ['soporte.tickets.ver-todos', 'soporte.tickets.crear'],
-      },
-      // Sin permiso: cualquiera ve las que pidió o le toca aprobar
-      { titulo: 'Solicitudes', ruta: '/soporte/solicitudes', icono: FileCheck2 },
-    ],
-  },
-  {
-    titulo: 'Operaciones',
+    titulo: 'Gestión',
     items: [
       {
         titulo: 'Compras',
