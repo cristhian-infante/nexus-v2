@@ -15,9 +15,6 @@ let conocida = false
 
 export const nombreApp = () => nombre
 
-/** La frase que acompaña al nombre (APP_ESLOGAN) */
-export const esloganApp = () => eslogan
-
 export function fijarMarca(datos: { nombre?: string | null; eslogan?: string | null }) {
   nombre = datos.nombre?.trim() || NOMBRE
   eslogan = datos.eslogan?.trim() || ESLOGAN

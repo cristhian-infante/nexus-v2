@@ -624,18 +624,6 @@
   }
 }
 
-/* Portada de ingreso: la pieza que cuelga de la grúa y su luz */
-@keyframes ingreso-carga {
-  50% {
-    transform: translate(43px, 25px);
-  }
-}
-@keyframes ingreso-luz {
-  50% {
-    opacity: 0.25;
-  }
-}
-
 /* El robot de la pantalla "se está actualizando" */
 @media (prefers-reduced-motion: no-preference) {
   .robot-flota {
