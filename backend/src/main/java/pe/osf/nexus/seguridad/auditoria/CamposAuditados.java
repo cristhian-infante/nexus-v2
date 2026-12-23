@@ -147,6 +147,7 @@ final class CamposAuditados {
             Map.entry("password_changed_at", "Contraseña cambiada"),
             Map.entry("entra_object_id", "Cuenta de Microsoft"),
             Map.entry("area_ad", "Área (Microsoft)"),
+            Map.entry("cargo_ad", "Cargo (Microsoft)"),
             Map.entry("jefe_ad_nombre", "Jefe (Microsoft)"),
             Map.entry("jefe_ad_correo", "Correo del jefe (Microsoft)"),
             Map.entry("nombre", "Nombre"),

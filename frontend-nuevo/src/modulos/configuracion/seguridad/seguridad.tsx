@@ -10,7 +10,7 @@ import { Roles } from './roles'
 
 const ruta = getRouteApi('/con-sesion/configuracion/seguridad')
 
-/** Configuración › Seguridad: roles y permisos, usuarios desde Microsoft y auditoría, cada uno con su permiso */
+/** Administración › Seguridad: roles y permisos, usuarios desde Microsoft y auditoría, cada uno con su permiso */
 export function Seguridad() {
   useTituloDePantalla('Seguridad')
   const busqueda = ruta.useSearch() as BusquedaSeguridad

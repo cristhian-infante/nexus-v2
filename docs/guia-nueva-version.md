@@ -89,7 +89,8 @@ elimina.
   celular; paginación abajo; estado vacío que invita a la acción.
 - **Ficha:** encabezado con identificador, estado y acciones (una principal y "Más acciones"); el contenido en
   secciones; línea de tiempo cuando el registro tiene un recorrido (actas, solicitudes, vacaciones).
-- **Configuración:** los aprobadores y responsables de todo el sistema se eligen en un solo lugar (Áreas y
+- **Sin tarjetas vacías:** en Inicio solo se dibuja lo que tiene contenido; si no hay nada, una línea "Estás al día".
+- **Administración:** los aprobadores y responsables de todo el sistema se eligen en un solo lugar (Áreas y
   aprobadores), no en franjas dentro de cada módulo.
 - **Carga:** esqueletos con la forma del contenido, no "Cargando...".
 - **Errores:** dicen qué pasó y cómo seguir, junto al campo o la sección, nunca solo un aviso que desaparece.
@@ -112,7 +113,8 @@ elimina.
 - El vidrio (`flotante`) es solo para lo que flota: la barra, los menús, los avisos y el buscador. Todos los menús
   comparten estilo y entrada: crecen desde el botón que los abrió (`index.css`); no se le pone otra a uno solo.
 - La barra (`src/diseno/barra.tsx`) lleva las áreas con sus módulos, el buscador (se abre al centro, también con Ctrl+K),
-  los avisos y el menú de quien ingresó: Mi perfil, el tema, Configuración y cerrar sesión.
+  los avisos y el menú de quien ingresó: Mi perfil, el tema y cerrar
+  sesión. Lo que se configura para toda la empresa va en el área Administración (en el celular, el engranaje de arriba).
 - Un equipo se muestra con el ícono de su tipo: `IconoDeEquipo` o `CuadroDeEquipo` (`src/compartido/icono-equipo.tsx`).
   Hacen un gesto corto al pasar el cursor por su fila; con "reducir movimiento" quedan quietos.
 - Pulido: espaciados consistentes, transiciones solo para mostrar un cambio, foco visible, números tabulares en
@@ -149,12 +151,12 @@ elimina.
 | Armazón y piezas compartidas (menú, `Volver`, vista rápida, scroll) | Hecho (el menú muestra solo los módulos construidos) |
 | Inventario: equipos | Construido (lista, ficha, acciones, soporte por ticket); falta la prueba del usuario |
 | Inventario: actas (asignar, devolver y transferir van en la ficha del equipo) | Hecho. El informe técnico de una devolución por avería se hace, corrige o quita en el acta (`inventario/informe-tecnico`), y también al devolver, en el historial del equipo y en Calidad de datos |
-| Inventario: mantenimientos, bajas, catálogos | Mantenimientos hecho (programar en 2 pasos con fechas repartidas, avance por equipo, informe con tareas y fotos, firma o rechazo del usuario en "Míos"); Informes de baja hecho (por estado, firmas, PDF, firmar/rechazar el gerente, corregir y reenviar TI); Catálogos hecho en Configuración › Catálogos (empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos: buscar, crear, editar, desactivar, eliminar si nada lo usa, papelera, "Ver equipos"; Firmas de TI: cada técnico con su firma dibujada o subida, activarla, aviso si nadie tiene una activa) |
+| Inventario: mantenimientos, bajas, catálogos | Mantenimientos hecho (programar en 2 pasos con fechas repartidas, avance por equipo, informe con tareas y fotos, firma o rechazo del usuario en "Míos"); Informes de baja hecho (por estado, firmas, PDF, firmar/rechazar el gerente, corregir y reenviar TI); Catálogos hecho en Administración › Catálogos (empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos: buscar, crear, editar, desactivar, eliminar si nada lo usa, papelera, "Ver equipos"; Firmas de TI: cada técnico con su firma dibujada o subida, activarla, aviso si nadie tiene una activa) |
 | Inventario: líneas móviles | Hecho (por estado con sus cuentas, gasto mensual por operador, línea al lado con contrato e historial; asignar, devolver, editar, Excel; reservar para una persona con o sin equipo) |
 | Inventario: calidad de datos | Hecho (17 revisiones por urgencia, lista completa con búsqueda y corrección en la misma fila: serie, MAC, gerente, acceso remoto, precio, foto, ubicación; cesados con sus equipos; actas pendientes una por una o varias, o subir la firmada; informe técnico de averías). Un precio de laptop o PC menor de S/ 100 se marca dudoso y no se usa solo. Licencias excedidas y software repetido llevan a su ficha en Software y licencias |
 | Inventario: software y licencias | Hecho (una sola pantalla en vez de tres: cada programa con sus equipos y sus licencias; puestos usados, vencimientos, clave cifrada, dar o quitar la licencia por equipo; marcar los que necesitan licencia; unir los repetidos; logo y ficha técnica de las aplicaciones; papelera) |
 | Soporte: tickets | Hecho (bandeja, detalle al lado, respuestas rápidas, acciones en lote, nuevo ticket) |
-| Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Configuración hecho |
+| Soporte: solicitudes | Hecho (bandeja por rol, aprobación paso a paso con Recordar, tareas de TI con Elegir equipo, nueva solicitud en 3 pasos con Planillas); Áreas y aprobadores en Administración hecho |
 | Operaciones: compras, vacaciones, firmas de correo | Compras hecho (lista con la compra al lado, completar el proveedor de varias a la vez, garantía a todos sus equipos, documentos en modal, IGV propuesto, papelera); Vacaciones hecho (mes del equipo, por aprobar con firma u observación, solicitar las propias, aviso si otro sale en esas fechas sin bloquear, quién aprueba); Firmas de correo hecho (empresas con su plantilla, firma de una persona o a mano, copiar imagen, editor, copiar la plantilla de otra empresa, "Mi firma" en Inicio). Falta la prueba del usuario |
 | Seguridad y configuración | Seguridad hecho en Configuración › Seguridad (roles con sus permisos por módulo y lo que cambia antes de guardar; usuarios desde Microsoft: revisar y aplicar; auditoría con antes y después e historial de cada registro); carga inicial, copias de seguridad y limpieza en Configuración › Datos (copia diaria en el servidor y en una carpeta de red, copia obligatoria antes de cargar o borrar, revisar antes de cargar). Falta la prueba del usuario |
 | Inicio (dashboard) | Hecho (por hacer según el rol, mesa de ayuda, esperan tu aprobación, lo que pediste, tus equipos, inventario) |

@@ -63,11 +63,11 @@ describe('la barra', () => {
     fireEvent.keyDown(await screen.findByRole('button', { name: 'Tu perfil y opciones' }), {
       key: 'Enter',
     })
-    const tema = await screen.findByRole('menuitemcheckbox', { name: 'Tema oscuro' })
+    const tema = await screen.findByRole('menuitemradio', { name: 'Oscuro' })
     fireEvent.click(tema)
     expect(document.documentElement).toHaveClass('dark')
     expect(tema).toBeChecked()
-    fireEvent.click(tema)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Claro' }))
     expect(document.documentElement).not.toHaveClass('dark')
   })
 
@@ -82,10 +82,39 @@ describe('la barra', () => {
     ).toBeInTheDocument()
   })
 
+  it('Administración solo aparece con sus permisos, y en el celular en el engranaje de arriba', async () => {
+    abrir(['seguridad.roles.ver'])
+    const barra = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    const abajo = screen.getByRole('navigation', { name: 'Navegación del celular' })
+    expect(within(abajo).queryByRole('button', { name: 'Administración' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Administración' })).toHaveLength(2)
+    fireEvent.keyDown(within(barra).getByRole('button', { name: 'Administración' }), {
+      key: 'Enter',
+    })
+    expect(await screen.findByRole('menuitem', { name: /^Seguridad/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /^Catálogos/ })).toBeNull()
+  })
+
+  it('sin permisos de administración no aparece', async () => {
+    abrir([])
+    await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(screen.queryByRole('button', { name: 'Administración' })).toBeNull()
+  })
+
   it('la campana dice cuántos avisos faltan leer y los abre al lado', async () => {
     abrir([])
     fireEvent.click(await screen.findByRole('button', { name: 'Avisos: 3 sin leer' }))
     expect(await screen.findByRole('dialog', { name: 'Avisos' })).toBeInTheDocument()
+  })
+
+  it('la barra dice el puesto, y el menú el puesto y debajo el área y la sede', async () => {
+    abrir([])
+    const boton = await screen.findByRole('button', { name: 'Tu perfil y opciones' })
+    expect(await within(boton).findByText('Analista de TI')).toBeInTheDocument()
+    expect(within(boton).queryByText('TI')).toBeNull()
+    fireEvent.keyDown(boton, { key: 'Enter' })
+    const perfil = await screen.findByRole('menuitem', { name: /Analista de TI/ })
+    expect(within(perfil).getByText('TI, Paita')).toBeInTheDocument()
   })
 
   it('en Mi perfil se ve la ficha y se elige por dónde llegan los avisos', async () => {
@@ -94,7 +123,9 @@ describe('la barra', () => {
       key: 'Enter',
     })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
-    expect(await screen.findByText('Analista de TI')).toBeInTheDocument()
+    expect(
+      await within(await screen.findByRole('dialog')).findByText('Analista de TI'),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('switch', { name: 'Teams' }))
     await waitFor(() =>
       expect(pedidos).toHaveBeenCalledWith(

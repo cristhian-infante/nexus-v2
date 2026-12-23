@@ -93,12 +93,15 @@ class PersonasYUsuariosTest extends PruebaIntegracion {
         usuarioCon();
         long otro = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
 
+        bd.update("UPDATE users SET cargo_ad = 'Analista de TI' WHERE id = ?", otro);
+
         for (int vez = 0; vez < 2; vez++) {
             mvc.perform(put(API + "/usuarios/" + otro + "/estado").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"activo\":false}")).andExpect(jsonPath("$.activo").value(false));
         }
         mvc.perform(get(API + "/usuarios/" + otro).header("Authorization", ti))
                 .andExpect(jsonPath("$.activo").value(false))
+                .andExpect(jsonPath("$.cargoMicrosoft").value("Analista de TI"))
                 .andExpect(jsonPath("$.ultimoIngreso").isEmpty());
         mvc.perform(get(API + "/roles").header("Authorization", ti)).andExpect(status().isOk());
         mvc.perform(put(API + "/usuarios/" + otro + "/roles").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)

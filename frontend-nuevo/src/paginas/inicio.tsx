@@ -104,25 +104,8 @@ export function Inicio() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {/* Para marcar vencidos: la hora en que llegaron los datos (se actualizan cada minuto) */}
-          <EnMarcha r={r} ahora={consulta.dataUpdatedAt} />
-          <Pendientes tareas={tareas} />
-          {r.estadisticas && (
-            <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
-          )}
-          {r.misEquipos.length > 0 && (
-            <Tarjeta titulo="A tu cargo" className="lg:col-span-6">
-              <MisEquipos
-                equipos={r.misEquipos}
-                veFicha={puede('inventario.equipos.ver-detalle')}
-              />
-            </Tarjeta>
-          )}
-          <div className="lg:col-span-6 empty:hidden">
-            <MiFirmaDeCorreo />
-          </div>
-        </div>
+        // Para marcar vencidos: la hora en que llegaron los datos (se actualizan cada minuto)
+        <Contenido r={r} ahora={consulta.dataUpdatedAt} tareas={tareas} />
       )}
 
       <NuevoTicket
@@ -136,6 +119,56 @@ export function Inicio() {
         alVer={(id) => navigate({ to: '/soporte/solicitudes', search: { vista: 'mias', s: id } })}
       />
     </>
+  )
+}
+
+/** Solo las tarjetas que tienen algo para quien mira: lo que no hay no deja un hueco */
+export function Contenido({
+  r,
+  ahora,
+  tareas,
+}: {
+  r: ResumenInicio
+  ahora: number
+  tareas: Tarea[]
+}) {
+  const { puede } = useSesion()
+  const pestanas = pestanasDe(r, ahora)
+  const enMarcha = pestanas.length > 0
+  const pendientes = tareas.length > 0
+  return (
+    <div className="flex flex-col gap-4">
+      {!enMarcha && !pendientes && (
+        <p className="hoja flex items-center gap-3 p-4 text-sm">
+          <CircleCheck className="size-5 shrink-0 text-chart-3" aria-hidden />
+          Estás al día. Cuando pidas algo, aquí verás en qué va.
+        </p>
+      )}
+      {(enMarcha || pendientes) && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          {enMarcha && (
+            <EnMarcha
+              pestanas={pestanas}
+              className={pendientes ? 'lg:col-span-8' : 'lg:col-span-12'}
+            />
+          )}
+          {pendientes && (
+            <Pendientes tareas={tareas} className={enMarcha ? 'lg:col-span-4' : 'lg:col-span-12'} />
+          )}
+        </div>
+      )}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] items-start gap-4 empty:hidden">
+        {r.estadisticas && (
+          <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
+        )}
+        {r.misEquipos.length > 0 && (
+          <Tarjeta titulo="A tu cargo">
+            <MisEquipos equipos={r.misEquipos} veFicha={puede('inventario.equipos.ver-detalle')} />
+          </Tarjeta>
+        )}
+        <MiFirmaDeCorreo />
+      </div>
+    </div>
   )
 }
 
@@ -267,12 +300,11 @@ interface Pestana {
   ver: () => ReactNode
 }
 
-/** El panel grande, en pestañas: solo las que tienen algo para quien mira */
-function EnMarcha({ r, ahora }: { r: ResumenInicio; ahora: number }) {
-  const [elegida, setElegida] = useState<string | null>(null)
+/** Las pestañas del panel grande: solo las que tienen algo para quien mira */
+function pestanasDe(r: ResumenInicio, ahora: number): Pestana[] {
   const { soporte, mios } = r
   const pedidos = mios.tickets.length + mios.solicitudes.length
-  const pestanas: Pestana[] = [
+  return [
     ...(soporte ? [{ id: 'plazos', titulo: 'Tickets por plazo', ver: () => <Plazos /> }] : []),
     ...(soporte?.cola.length
       ? [
@@ -311,86 +343,74 @@ function EnMarcha({ r, ahora }: { r: ResumenInicio; ahora: number }) {
         ]
       : []),
   ]
+}
+
+function EnMarcha({ pestanas, className }: { pestanas: Pestana[]; className?: string }) {
+  const [elegida, setElegida] = useState<string | null>(null)
   const actual = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
 
   return (
-    <section aria-label="En marcha" className="hoja min-w-0 overflow-hidden lg:col-span-8">
-      {actual ? (
-        <>
-          <div
-            role="tablist"
-            aria-label="En marcha"
-            className="flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none]"
+    <section aria-label="En marcha" className={cn('hoja min-w-0 overflow-hidden', className)}>
+      <div
+        role="tablist"
+        aria-label="En marcha"
+        className="flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none]"
+      >
+        {pestanas.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p === actual}
+            onClick={() => setElegida(p.id)}
+            className="min-h-12 border-b-[3px] border-transparent pt-1 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
           >
-            {pestanas.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={p === actual}
-                onClick={() => setElegida(p.id)}
-                className="min-h-12 border-b-[3px] border-transparent pt-1 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
-              >
-                {p.titulo}
-                {p.cuenta !== undefined && (
-                  <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
-                    {p.cuenta}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div
-            role="tabpanel"
-            aria-label={actual.titulo}
-            className={cn('min-h-72', actual.id !== 'plazos' && 'px-4 py-1')}
-          >
-            {actual.ver()}
-          </div>
-        </>
-      ) : (
-        <p className="px-6 py-16 text-center text-muted-foreground">
-          Aquí verás lo que pidas y en qué va cada pedido.
-        </p>
-      )}
+            {p.titulo}
+            {p.cuenta !== undefined && (
+              <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+                {p.cuenta}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        aria-label={actual.titulo}
+        className={cn(actual.id !== 'plazos' && 'px-4 py-1')}
+      >
+        {actual.ver()}
+      </div>
     </section>
   )
 }
 
 /** Lo que espera algo de la persona: cada fila lleva a su lista ya filtrada */
-function Pendientes({ tareas }: { tareas: Tarea[] }) {
+function Pendientes({ tareas, className }: { tareas: Tarea[]; className?: string }) {
   return (
-    <Tarjeta titulo="Pendientes" className="lg:col-span-4">
-      {tareas.length === 0 ? (
-        <div className="grid justify-items-center gap-2 py-12 text-center">
-          <CircleCheck className="size-10 text-chart-3" strokeWidth={1.5} aria-hidden />
-          <p className="font-medium">Todo al día</p>
-          <p className="text-sm text-muted-foreground">Lo nuevo aparecerá aquí.</p>
-        </div>
-      ) : (
-        <ul className="divide-y px-4">
-          {tareas.map((t) => (
-            <li key={t.clave} className="flex min-h-14 items-center gap-3">
-              <span
-                className={cn('grid size-8 shrink-0 place-items-center rounded-lg', TONO[t.tono])}
+    <Tarjeta titulo="Pendientes" className={className}>
+      <ul className="divide-y px-4">
+        {tareas.map((t) => (
+          <li key={t.clave} className="flex min-h-14 items-center gap-3">
+            <span
+              className={cn('grid size-8 shrink-0 place-items-center rounded-lg', TONO[t.tono])}
+            >
+              <IconoDeTarea ruta={t.destino.to} />
+            </span>
+            <span className="min-w-0 flex-1 text-sm leading-snug text-pretty">{t.titulo}</span>
+            <b className="font-semibold tabular-nums">{t.cantidad}</b>
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to={t.destino.to}
+                search={t.destino.search as never}
+                aria-label={`${VERBOS[t.clave] ?? 'Ver'}: ${t.titulo}`}
               >
-                <IconoDeTarea ruta={t.destino.to} />
-              </span>
-              <span className="min-w-0 flex-1 text-sm leading-snug text-pretty">{t.titulo}</span>
-              <b className="font-semibold tabular-nums">{t.cantidad}</b>
-              <Button asChild variant="outline" size="sm">
-                <Link
-                  to={t.destino.to}
-                  search={t.destino.search as never}
-                  aria-label={`${VERBOS[t.clave] ?? 'Ver'}: ${t.titulo}`}
-                >
-                  {VERBOS[t.clave] ?? 'Ver'}
-                </Link>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+                {VERBOS[t.clave] ?? 'Ver'}
+              </Link>
+            </Button>
+          </li>
+        ))}
+      </ul>
     </Tarjeta>
   )
 }

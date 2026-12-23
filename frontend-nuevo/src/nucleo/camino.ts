@@ -61,14 +61,10 @@ function indiceActual(estado: unknown): number {
 
 /**
  * Cada pantalla dice su título: va a la pestaña del navegador y al camino. Las pantallas del menú empiezan un camino
- * solas; una que no está en el menú pero tampoco cuelga de otra (Configuración) lo pide con raiz.
+ * solas.
  */
-export function useTituloDePantalla(
-  titulo: string | undefined,
-  opciones: { raiz?: boolean } = {},
-): void {
+export function useTituloDePantalla(titulo: string | undefined): void {
   const location = useLocation()
-  const { raiz = false } = opciones
   useEffect(() => {
     if (!titulo) {
       return
@@ -78,9 +74,9 @@ export function useTituloDePantalla(
     registrar(indiceActual(location.state), {
       href: location.href,
       titulo,
-      raiz: raiz || (!!pantalla && pantalla.ruta === location.pathname),
+      raiz: !!pantalla && pantalla.ruta === location.pathname,
     })
-  }, [titulo, raiz, location.href, location.pathname, location.state])
+  }, [titulo, location.href, location.pathname, location.state])
 }
 
 /**

@@ -69,9 +69,9 @@ public class PersonasYUsuariosController {
                        String sede, String cargo, boolean estado, Long usuarioId, String usuarioCorreo, Boolean usuarioActivo, long equipos) {
     }
 
-    /** {@code ultimoIngreso}: el último ingreso con Microsoft (null: nunca) */
+    /** {@code ultimoIngreso}: el último ingreso con Microsoft (null: nunca); {@code cargoMicrosoft}: su puesto en Microsoft */
     public record UsuarioDeNexus(long id, String nombre, String correo, boolean activo, boolean microsoft, LocalDateTime ultimoIngreso,
-                                 Long personaId, List<Rol> roles) {
+                                 String cargoMicrosoft, Long personaId, List<Rol> roles) {
     }
 
     /** {@code asignable}: quien edita puede darlo o quitarlo */
@@ -173,11 +173,11 @@ public class PersonasYUsuariosController {
                 """, parametros, (r, n) -> new Rol(r.getLong(1), r.getString(2), asignables.contains(r.getLong(1))));
 
         return bd.query("""
-                SELECT id, name, email, estado, entra_object_id IS NOT NULL AS microsoft, entra_ultimo_login_at, persona_id
+                SELECT id, name, email, estado, entra_object_id IS NOT NULL AS microsoft, entra_ultimo_login_at, cargo_ad, persona_id
                   FROM users WHERE id = :id AND deleted_at IS NULL
                 """, parametros, (r, n) -> new UsuarioDeNexus(r.getLong("id"), r.getString("name"), r.getString("email"), r.getBoolean("estado"),
                 r.getBoolean("microsoft"), r.getTimestamp("entra_ultimo_login_at") == null ? null
-                : r.getTimestamp("entra_ultimo_login_at").toLocalDateTime(), r.getObject("persona_id", Long.class), roles))
+                : r.getTimestamp("entra_ultimo_login_at").toLocalDateTime(), r.getString("cargo_ad"), r.getObject("persona_id", Long.class), roles))
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("El usuario no existe."));
     }
 

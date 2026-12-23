@@ -1,5 +1,5 @@
 /**
- * Los catálogos de Configuración › Catálogos: cada uno dice su API, sus permisos (inventario.{recurso}.*), cómo se ve
+ * Los catálogos de Administración › Catálogos: cada uno dice su API, sus permisos (inventario.{recurso}.*), cómo se ve
  * una fila y qué campos tiene su formulario. La pantalla es una sola para todos.
  */
 

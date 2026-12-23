@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
-import { Search, Settings } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
 import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { api } from '@/nucleo/api'
@@ -134,10 +134,6 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
                 </CommandItem>
               )
             })}
-          <CommandItem value="Configuración tema" onSelect={() => ir('/configuracion')}>
-            <Settings className="size-5! text-primary!" aria-hidden />
-            <span className="font-medium">Configuración</span>
-          </CommandItem>
         </CommandGroup>
       </CommandList>
     </Command>

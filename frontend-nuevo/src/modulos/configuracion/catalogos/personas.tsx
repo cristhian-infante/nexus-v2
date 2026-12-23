@@ -9,6 +9,7 @@ import {
   Link2Off,
   Plus,
   Power,
+  RefreshCw,
   SearchX,
   UserRound,
   UsersRound,
@@ -42,10 +43,12 @@ import { fechaHora } from '@/nucleo/formato'
 import type { Pagina } from '@/nucleo/pagina'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
+import { UsuariosDeMicrosoft } from '../seguridad/microsoft'
 import { PanelCatalogo } from './catalogos'
 import type { BusquedaCatalogos, Catalogo, Fila } from './definiciones'
 import {
   API_PYU,
+  compararCargos,
   estadoDelUsuario,
   iniciales,
   rolesAGuardar,
@@ -97,6 +100,7 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
   const vista: VistaDirectorio = busqueda.vista ?? 'todas'
   const pagina = busqueda.pagina ?? 1
   const veUsuarios = puede('seguridad.usuarios.ver')
+  const [sincronizando, setSincronizando] = useState(false)
 
   const lista = useQuery({
     queryKey: [...CONSULTA, 'lista', vista, busqueda.q ?? '', pagina],
@@ -161,6 +165,17 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
       <Encabezado titulo="Personas">
+        {veUsuarios && puede('seguridad.usuarios.crear') && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8"
+            onClick={() => setSincronizando(true)}
+          >
+            <RefreshCw aria-hidden />
+            Sincronizar
+          </Button>
+        )}
         {puede('organizacion.personas.crear') && (
           <Button size="sm" className="h-8" onClick={() => abrir({ id: 'nuevo' })}>
             <Plus aria-hidden />
@@ -168,6 +183,15 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
           </Button>
         )}
       </Encabezado>
+      <Dialog open={sincronizando} onOpenChange={setSincronizando}>
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl [&_section]:rounded-none [&_section]:border-0 [&_section>header]:pr-14">
+          <DialogTitle className="sr-only">Sincronizar con Microsoft</DialogTitle>
+          <DialogDescription className="sr-only">
+            Se revisan los cambios y después se aplican.
+          </DialogDescription>
+          <UsuariosDeMicrosoft />
+        </DialogContent>
+      </Dialog>
       <section
         aria-label="Lista de personas y usuarios"
         className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
@@ -373,6 +397,7 @@ function UsuarioDeLaPersona({ persona }: { persona: FilaDirectorio }) {
           correo={persona.usuarioCorreo}
           activo={!!persona.usuarioActivo}
           personaId={persona.id}
+          cargo={persona.cargo}
         />
       ) : (
         <>
@@ -432,6 +457,7 @@ function PanelUsuarioSinPersona({
             correo={usuario.correo}
             activo={usuario.estado}
             personaId={null}
+            cargo={null}
           />
         </section>
       </div>
@@ -450,17 +476,66 @@ function PanelUsuarioSinPersona({
   )
 }
 
+/** Su puesto en Microsoft y si dice lo mismo que su ficha: así TI sabe si avisar a RR.HH. o corregir el AD */
+export function PuestoDeMicrosoft({
+  puesto,
+  cargo,
+  conPersona,
+}: {
+  puesto: string | null
+  cargo: string | null
+  conPersona: boolean
+}) {
+  const comparacion = compararCargos(cargo, puesto)
+  const falta = comparacion === 'faltaEnMicrosoft'
+  return (
+    <div className="flex flex-col gap-1 border-y py-2">
+      <p className="text-xs text-muted-foreground">Puesto en Microsoft</p>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={cn(falta && 'text-muted-foreground')}>{falta ? 'Sin dato' : puesto}</span>
+        {conPersona && comparacion === 'iguales' && (
+          <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+            Igual que en su ficha
+          </span>
+        )}
+        {conPersona && comparacion === 'distintos' && (
+          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
+            No coincide
+          </span>
+        )}
+      </p>
+      {falta ? (
+        <p className="text-xs text-pretty text-muted-foreground">
+          Llega cuando ingresa o al sincronizar. Si sigue sin dato, falta ponerlo en el AD.
+        </p>
+      ) : conPersona && comparacion === 'distintos' ? (
+        <p className="text-xs text-pretty text-muted-foreground">
+          Su ficha dice “{cargo}”. Si la ficha está mal, avisa a RR.HH.; si no, corrige el puesto en
+          el AD.
+        </p>
+      ) : conPersona && comparacion === 'faltaEnFicha' ? (
+        <p className="text-xs text-pretty text-muted-foreground">
+          Su ficha no tiene cargo: avisa a RR.HH. o elígelo arriba.
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /** El usuario: cuenta, último ingreso, roles, activar o desactivar y separarlo de la persona */
 function Usuario({
   usuarioId,
   correo,
   activo,
   personaId,
+  cargo,
 }: {
   usuarioId: number
   correo: string | null
   activo: boolean
   personaId: number | null
+  /** El de su ficha, para compararlo con el de Microsoft */
+  cargo: string | null
 }) {
   const queryClient = useQueryClient()
   const { puede } = useSesion()
@@ -529,6 +604,13 @@ function Usuario({
             {d.activo ? 'activo' : 'inactivo'} · último ingreso:{' '}
             {d.ultimoIngreso ? fechaHora(d.ultimoIngreso) : 'sin registro'}
           </p>
+          {d.microsoft && (
+            <PuestoDeMicrosoft
+              puesto={d.cargoMicrosoft}
+              cargo={cargo}
+              conPersona={personaId != null}
+            />
+          )}
           <div className="flex flex-wrap gap-1">
             {d.roles.length ? (
               d.roles.map((r) => (

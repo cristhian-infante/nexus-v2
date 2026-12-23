@@ -72,7 +72,7 @@ const VISTAS: { id: VistaAreas; titulo: string }[] = [
 ]
 
 /**
- * Configuración › Áreas y aprobadores: quién aprueba las solicitudes de cada área (filtro, jefe y gerente, en ese
+ * Administración › Áreas y aprobadores: quién aprueba las solicitudes de cada área (filtro, jefe y gerente, en ese
  * orden). Se abre en las que no tienen a nadie, que es lo que hay que arreglar.
  */
 export function AreasYAprobadores() {

@@ -10,7 +10,7 @@ import { PESTANAS_DATOS, type BusquedaDatos } from './modelo'
 
 const ruta = getRouteApi('/con-sesion/configuracion/datos')
 
-/** Configuración › Datos: copias de seguridad, carga inicial y limpieza, cada una con su permiso */
+/** Administración › Datos: copias de seguridad, carga inicial y limpieza, cada una con su permiso */
 export function Datos() {
   useTituloDePantalla('Datos')
   const busqueda = ruta.useSearch() as BusquedaDatos

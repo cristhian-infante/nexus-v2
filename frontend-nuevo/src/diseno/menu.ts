@@ -1,12 +1,16 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   AppWindow,
+  Building2,
+  DatabaseBackup,
   FileCheck2,
   FileSignature,
   House,
   Laptop,
+  Library,
   ListChecks,
   PackageX,
+  ShieldCheck,
   Smartphone,
   Ticket,
   Wrench,
@@ -14,6 +18,9 @@ import {
   ReceiptText,
   TreePalm,
 } from 'lucide-react'
+import { CATALOGOS } from '@/modulos/configuracion/catalogos/definiciones'
+import { PESTANAS_DATOS } from '@/modulos/configuracion/datos/modelo'
+import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
 
 /**
  * Los módulos por área (la barra de arriba y el buscador): solo los ya construidos. Se ordena módulo por módulo
@@ -36,6 +43,9 @@ export interface GrupoMenu {
   titulo?: string
   items: ItemMenu[]
 }
+
+/** El área de lo que se configura para toda la empresa; en el celular va arriba, en el engranaje */
+export const ADMINISTRACION = 'Administración'
 
 export const MENU: GrupoMenu[] = [
   { items: [{ titulo: 'Inicio', ruta: '/', icono: House }] },
@@ -143,6 +153,39 @@ export const MENU: GrupoMenu[] = [
         ruta: '/operaciones/firmas-correo',
         icono: MailPlus,
         permiso: 'operaciones.firmas-correo.gestionar',
+      },
+    ],
+  },
+  {
+    titulo: ADMINISTRACION,
+    items: [
+      {
+        titulo: 'Áreas y aprobadores',
+        descripcion: 'Quién aprueba en cada área',
+        ruta: '/configuracion/areas',
+        icono: Building2,
+        permiso: 'soporte.solicitudes.configurar',
+      },
+      {
+        titulo: 'Catálogos',
+        descripcion: 'Empresas, sedes, personas, modelos',
+        ruta: '/configuracion/catalogos',
+        icono: Library,
+        permiso: CATALOGOS.map((c) => `${c.permisos}.ver`),
+      },
+      {
+        titulo: 'Seguridad',
+        descripcion: 'Roles, Microsoft y auditoría',
+        ruta: '/configuracion/seguridad',
+        icono: ShieldCheck,
+        permiso: PESTANAS.map((p) => p.permiso),
+      },
+      {
+        titulo: 'Datos',
+        descripcion: 'Copias, carga inicial y limpieza',
+        ruta: '/configuracion/datos',
+        icono: DatabaseBackup,
+        permiso: PESTANAS_DATOS.flatMap((p) => p.permiso),
       },
     ],
   },

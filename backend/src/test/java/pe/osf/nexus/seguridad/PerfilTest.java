@@ -28,6 +28,23 @@ class PerfilTest extends PruebaIntegracion {
     }
 
     @Test
+    void sinCargoEnRrhhMuestraElDeMicrosoft() throws Exception {
+        String token = usuarioCon();
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos, numero_documento) VALUES ('José', 'Benites', '44556677') RETURNING id",
+                Long.class);
+        bd.update("UPDATE users SET persona_id = ?, cargo_ad = 'Asistente de Almacén' WHERE email = 'prueba1@osf.pe'", persona);
+
+        mvc.perform(get("/api/yo/perfil").header("Authorization", token))
+                .andExpect(jsonPath("$.ficha.cargo").value("Asistente de Almacén"));
+
+        long cargo = bd.queryForObject("INSERT INTO cargos (nombre, estado) VALUES ('ASISTENTE DE LOGÍSTICA', true) RETURNING id", Long.class);
+        bd.update("UPDATE personas SET cargo_id = ? WHERE id = ?", cargo, persona);
+
+        mvc.perform(get("/api/yo/perfil").header("Authorization", token))
+                .andExpect(jsonPath("$.ficha.cargo").value("ASISTENTE DE LOGÍSTICA"));
+    }
+
+    @Test
     void elPerfilLlevaLoDeRrhhYSuGerenteSinDatosSensibles() throws Exception {
         String token = usuarioCon();
         long empresa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura) VALUES ('OCEANO SEAFOOD S.A.', 'OSF') RETURNING id", Long.class);

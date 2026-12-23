@@ -81,7 +81,7 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
             <SheetTitle className="text-lg leading-tight font-semibold">
               {usuario.nombre}
             </SheetTitle>
-            <SheetDescription>{perfil?.ficha.cargo ?? usuario.roles.join(', ')}</SheetDescription>
+            <SheetDescription>{perfil?.ficha.cargo ?? perfil?.ficha.area}</SheetDescription>
           </div>
         </div>
       </SheetHeader>
@@ -166,14 +166,13 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
                 ocupado={avisos.isPending}
                 alCambiar={(correo) => avisos.mutate({ correo, teams: perfil.avisarTeams })}
               />
-              {perfil.teamsDisponible && (
-                <Interruptor
-                  titulo="Teams"
-                  activo={perfil.avisarTeams}
-                  ocupado={avisos.isPending}
-                  alCambiar={(teams) => avisos.mutate({ correo: perfil.avisarCorreo, teams })}
-                />
-              )}
+              <Interruptor
+                titulo="Teams"
+                nota={perfil.teamsDisponible ? undefined : 'No está configurado en este servidor'}
+                activo={perfil.teamsDisponible && perfil.avisarTeams}
+                ocupado={avisos.isPending || !perfil.teamsDisponible}
+                alCambiar={(teams) => avisos.mutate({ correo: perfil.avisarCorreo, teams })}
+              />
             </>
           )}
         </section>
@@ -184,18 +183,24 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
 
 function Interruptor({
   titulo,
+  nota,
   activo,
   ocupado,
   alCambiar,
 }: {
   titulo: string
+  /** Por qué no se puede usar */
+  nota?: string
   activo: boolean
   ocupado: boolean
   alCambiar: (activo: boolean) => void
 }) {
   return (
     <label className="flex min-h-10 cursor-pointer items-center justify-between text-sm">
-      {titulo}
+      <span>
+        {titulo}
+        {nota && <span className="block text-xs text-muted-foreground">{nota}</span>}
+      </span>
       <Switch checked={activo} disabled={ocupado} onCheckedChange={alCambiar} />
     </label>
   )

@@ -38,6 +38,8 @@ export interface UsuarioDeNexus {
   activo: boolean
   microsoft: boolean
   ultimoIngreso: string | null
+  /** Su puesto en Microsoft: llega al ingresar o al sincronizar */
+  cargoMicrosoft: string | null
   personaId: number | null
   roles: RolDeUsuario[]
 }
@@ -54,6 +56,24 @@ export function estadoDelUsuario(f: FilaDirectorio): 'activo' | 'inactivo' | 'si
   if (f.tipo === 'USUARIO') return 'sinPersona'
   if (f.usuarioId == null) return 'sin'
   return f.usuarioActivo ? 'activo' : 'inactivo'
+}
+
+const parejo = (cargo: string) =>
+  cargo
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+/** Si el cargo de la ficha y el puesto de Microsoft dicen lo mismo (sin contar mayúsculas, tildes ni espacios) */
+export function compararCargos(
+  ficha: string | null,
+  microsoft: string | null,
+): 'iguales' | 'distintos' | 'faltaEnFicha' | 'faltaEnMicrosoft' {
+  if (!microsoft?.trim()) return 'faltaEnMicrosoft'
+  if (!ficha?.trim()) return 'faltaEnFicha'
+  return parejo(ficha) === parejo(microsoft) ? 'iguales' : 'distintos'
 }
 
 /** Las iniciales para el círculo: "Quispe Rojas, Rosa" → "QR" */

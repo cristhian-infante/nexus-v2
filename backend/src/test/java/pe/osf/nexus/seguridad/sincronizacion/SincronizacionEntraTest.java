@@ -73,6 +73,7 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         datos.put("mail", correo);
         datos.put("userPrincipalName", correo);
         datos.put("department", "Tecnología de la Información");
+        datos.put("jobTitle", "Analista de TI");
         datos.put("employeeType", "Empleado");
         datos.put("accountEnabled", true);
         datos.put("userType", "Member");
@@ -143,6 +144,7 @@ class SincronizacionEntraTest extends PruebaIntegracion {
         assertThat(ana.get("jefe_ad_nombre")).isEqualTo("Jefa TI");
         assertThat(ana.get("jefe_ad_correo")).isEqualTo("jefa.ti@osf.pe");
         assertThat(ana.get("area_ad")).isEqualTo("Tecnología de la Información");
+        assertThat(ana.get("cargo_ad")).isEqualTo("Analista de TI");
         assertThat(rolesDe(((Number) ana.get("id")).longValue())).containsExactly("Empleado");
 
         var persona = bd.queryForMap("""
@@ -207,7 +209,7 @@ class SincronizacionEntraTest extends PruebaIntegracion {
 
         assertThat(primera.cambios().getFirst().accion()).isEqualTo("actualizado");
         assertThat(primera.cambios().getFirst().detalle())
-                .isEqualTo("Nombre: Ana Paz (OSF-SUR) → Ana Paz Rojas · Correo: Ana.Paz@osf.pe → ana.paz@osf.pe · Área: Sistemas → Tecnología de la Información");
+                .isEqualTo("Nombre: Ana Paz (OSF-SUR) → Ana Paz Rojas · Correo: Ana.Paz@osf.pe → ana.paz@osf.pe · Área: Sistemas → Tecnología de la Información · Cargo: — → Analista de TI");
         var fila = bd.queryForMap("SELECT * FROM users WHERE id = ?", ana);
         assertThat(fila.get("entra_object_id")).isEqualTo("id-ana");
         assertThat(fila.get("password")).isNull();

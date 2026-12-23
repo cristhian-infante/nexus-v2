@@ -94,8 +94,8 @@ class RolesDesdeEntraTest extends PruebaIntegracion {
     @Test
     void enLaSincronizacionUnCambioDeGrupoSeReportaComoActualizacion() {
         long ana = bd.queryForObject("""
-                INSERT INTO users (name, email, estado, must_change_password, entra_object_id, area_ad, created_at, updated_at)
-                VALUES ('Ana Paz Rojas', 'ana.paz@osf.pe', true, false, 'id-ana', 'Tecnología de la Información', now(), now()) RETURNING id
+                INSERT INTO users (name, email, estado, must_change_password, entra_object_id, area_ad, cargo_ad, created_at, updated_at)
+                VALUES ('Ana Paz Rojas', 'ana.paz@osf.pe', true, false, 'id-ana', 'Tecnología de la Información', 'Analista de TI', now(), now()) RETURNING id
                 """, Long.class);
         bd.update("INSERT INTO model_has_roles (role_id, model_type, model_id) VALUES (?, ?, ?)", jefeTi, Usuario.MODELO_V1, ana);
         when(directorio.cuentas()).thenReturn(List.of(SincronizacionEntraTest.cuenta("id-ana", "Ana", "Paz Rojas")));

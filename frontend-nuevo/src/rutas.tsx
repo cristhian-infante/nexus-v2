@@ -13,7 +13,6 @@ import { consultaUsuario, guardarVolverA, tomarVolverA } from '@/nucleo/sesion'
 import { Armazon } from '@/diseno/armazon'
 import { PANTALLAS } from '@/diseno/menu'
 import { useSesion } from '@/nucleo/sesion'
-import { Configuracion } from '@/paginas/configuracion'
 import { EnConstruccion } from '@/paginas/en-construccion'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
@@ -132,10 +131,13 @@ function conPermiso(
 }
 
 const inicio = createRoute({ getParentRoute: () => conSesion, path: '/', component: Inicio })
+/** Lo que tenía está en el área Administración y en el menú de perfil (el tema) */
 const configuracion = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion',
-  component: Configuracion,
+  beforeLoad: () => {
+    throw redirect({ to: '/', replace: true })
+  },
 })
 
 /** Inventario › Equipos (docs/guia-nueva-version.md § 7) */
@@ -197,7 +199,7 @@ const solicitudDeAviso = createRoute({
   },
 })
 
-/** Configuración › Áreas y aprobadores de las solicitudes */
+/** Administración › Áreas y aprobadores de las solicitudes */
 const areas = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion/areas',
@@ -205,7 +207,7 @@ const areas = createRoute({
   component: conPermiso('soporte.solicitudes.configurar', 'Áreas y aprobadores', AreasYAprobadores),
 })
 
-/** Configuración › Seguridad: roles, usuarios desde Microsoft y auditoría */
+/** Administración › Seguridad: roles, usuarios desde Microsoft y auditoría */
 const seguridad = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion/seguridad',
@@ -217,7 +219,7 @@ const seguridad = createRoute({
   ),
 })
 
-/** Configuración › Datos: copias de seguridad, carga inicial y limpieza */
+/** Administración › Datos: copias de seguridad, carga inicial y limpieza */
 const datos = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion/datos',
@@ -229,7 +231,7 @@ const datos = createRoute({
   ),
 })
 
-/** Configuración › Catálogos: cada uno con su permiso de ver */
+/** Administración › Catálogos: cada uno con su permiso de ver */
 const catalogos = createRoute({
   getParentRoute: () => conSesion,
   path: '/configuracion/catalogos',
@@ -421,6 +423,10 @@ const firmasDeCorreo = createRoute({
 
 /** Las pantallas ya construidas (no van a "en construcción") */
 const CONSTRUIDAS = new Set([
+  '/configuracion/areas',
+  '/configuracion/catalogos',
+  '/configuracion/seguridad',
+  '/configuracion/datos',
   '/',
   '/inventario/equipos',
   '/soporte/tickets',

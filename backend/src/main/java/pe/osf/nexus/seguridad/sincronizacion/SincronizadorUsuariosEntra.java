@@ -371,16 +371,17 @@ public class SincronizadorUsuariosEntra {
 
         return bd.queryForObject("""
                 INSERT INTO users (name, email, password, estado, must_change_password, entra_object_id, email_verified_at, area_ad,
-                                   jefe_ad_nombre, jefe_ad_correo, creado_por, actualizado_por, created_at, updated_at)
-                VALUES (?, ?, NULL, true, false, ?, date_trunc('second', now()), ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
+                                   cargo_ad, jefe_ad_nombre, jefe_ad_correo, creado_por, actualizado_por, created_at, updated_at)
+                VALUES (?, ?, NULL, true, false, ?, date_trunc('second', now()), ?, ?, ?, ?, ?, ?, date_trunc('second', now()), date_trunc('second', now()))
                 RETURNING id
                 """, Long.class, CuentaEntra.recortar(cuenta.nombreCompleto(), 255), cuenta.correo(), cuenta.objectId(),
-                CuentaEntra.recortar(cuenta.departamento(), 150), jefe == null ? null : jefe.nombre(), jefe == null ? null : jefe.correo(), actor, actor);
+                CuentaEntra.recortar(cuenta.departamento(), 150), CuentaEntra.recortar(cuenta.cargo(), 150),
+                jefe == null ? null : jefe.nombre(), jefe == null ? null : jefe.correo(), actor, actor);
     }
 
     /**
      * Fija el Object ID, quita la contraseña local (solo se entra con Microsoft, como v1) y actualiza
-     * nombre, área y jefe; el correo solo si no lo usa otro usuario (ni uno eliminado: el índice único
+     * nombre, área, cargo y jefe; el correo solo si no lo usa otro usuario (ni uno eliminado: el índice único
      * los incluye). updated_at solo cambia si algo cambió.
      */
     private long actualizar(long id, CuentaEntra cuenta) {
@@ -388,20 +389,22 @@ public class SincronizadorUsuariosEntra {
                 "SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = ? AND id <> ?)", Boolean.class, cuenta.correo(), id));
         String nombre = CuentaEntra.recortar(cuenta.nombreCompleto(), 255);
         String area = CuentaEntra.recortar(cuenta.departamento(), 150);
+        String cargo = CuentaEntra.recortar(cuenta.cargo(), 150);
         String jefeNombre = cuenta.jefe() == null ? null : cuenta.jefe().nombre();
         String jefeCorreo = cuenta.jefe() == null ? null : cuenta.jefe().correo();
 
         bd.update("""
                 UPDATE users
                    SET entra_object_id = ?, password = NULL, must_change_password = false, name = ?,
-                       email = CASE WHEN ? THEN ? ELSE email END, area_ad = ?, jefe_ad_nombre = ?, jefe_ad_correo = ?,
+                       email = CASE WHEN ? THEN ? ELSE email END, area_ad = ?, cargo_ad = ?, jefe_ad_nombre = ?, jefe_ad_correo = ?,
                        actualizado_por = ?, updated_at = date_trunc('second', now())
                  WHERE id = ?
                    AND (entra_object_id IS DISTINCT FROM ? OR password IS NOT NULL OR must_change_password OR name IS DISTINCT FROM ?
-                        OR (? AND email IS DISTINCT FROM ?) OR area_ad IS DISTINCT FROM ? OR jefe_ad_nombre IS DISTINCT FROM ?
+                        OR (? AND email IS DISTINCT FROM ?) OR area_ad IS DISTINCT FROM ? OR cargo_ad IS DISTINCT FROM ?
+                        OR jefe_ad_nombre IS DISTINCT FROM ?
                         OR jefe_ad_correo IS DISTINCT FROM ?)
-                """, cuenta.objectId(), nombre, correoLibre, cuenta.correo(), area, jefeNombre, jefeCorreo, UsuarioActual.id(), id,
-                cuenta.objectId(), nombre, correoLibre, cuenta.correo(), area, jefeNombre, jefeCorreo);
+                """, cuenta.objectId(), nombre, correoLibre, cuenta.correo(), area, cargo, jefeNombre, jefeCorreo, UsuarioActual.id(), id,
+                cuenta.objectId(), nombre, correoLibre, cuenta.correo(), area, cargo, jefeNombre, jefeCorreo);
 
         return id;
     }
@@ -441,10 +444,11 @@ public class SincronizadorUsuariosEntra {
 
     private Foto foto(long id) {
         var campos = new LinkedHashMap<String, String>();
-        Long personaId = bd.queryForObject("SELECT name, email, area_ad, jefe_ad_nombre, persona_id FROM users WHERE id = ?", (r, n) -> {
+        Long personaId = bd.queryForObject("SELECT name, email, area_ad, cargo_ad, jefe_ad_nombre, persona_id FROM users WHERE id = ?", (r, n) -> {
             campos.put("Nombre", r.getString("name"));
             campos.put("Correo", r.getString("email"));
             campos.put("Área", r.getString("area_ad"));
+            campos.put("Cargo", r.getString("cargo_ad"));
             campos.put("Jefe", r.getString("jefe_ad_nombre"));
             return r.getObject("persona_id", Long.class);
         }, id);

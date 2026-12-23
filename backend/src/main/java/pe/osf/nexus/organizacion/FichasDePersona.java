@@ -27,6 +27,7 @@ public class FichasDePersona {
      * @param nombreCompleto nombres y apellidos como los tiene RR.HH.
      * @param correo         el corporativo (Microsoft); sin usuario, el de la persona
      * @param area           el área de RR.HH. (o, si no tiene, el departamento de Microsoft)
+     * @param cargo          el de RR.HH. (o, si no tiene, el de Microsoft)
      * @param jefe           el supervisor de RR.HH. (o, si no tiene, el jefe de Microsoft)
      * @param jefeCorreo     el correo de ese jefe: el de su usuario o, si no tiene, el de su persona (o el de Microsoft)
      * @param gerente        el gerente de RR.HH.: aprueba sus solicitudes
@@ -81,7 +82,7 @@ public class FichasDePersona {
                        COALESCE(NULLIF(trim(p.departamento), ''), u.area_ad) AS area, COALESCE(p.supervisor_nombre, u.jefe_ad_nombre) AS jefe,
                        CASE WHEN p.supervisor_nombre IS NOT NULL THEN (SELECT COALESCE(uj.email, pj.correo) FROM personas pj LEFT JOIN users uj ON uj.persona_id = pj.id AND uj.deleted_at IS NULL WHERE pj.numero_documento = trim(p.supervisor_documento) AND pj.deleted_at IS NULL ORDER BY uj.estado DESC NULLS LAST, uj.id LIMIT 1) ELSE u.jefe_ad_correo END AS jefe_correo,
                        CASE WHEN NULLIF(trim(p.gerente_documento), '') IS NOT NULL THEN (SELECT COALESCE(uj.email, pj.correo) FROM personas pj LEFT JOIN users uj ON uj.persona_id = pj.id AND uj.deleted_at IS NULL WHERE pj.numero_documento = trim(p.gerente_documento) AND pj.deleted_at IS NULL ORDER BY uj.estado DESC NULLS LAST, uj.id LIMIT 1) END AS gerente_correo,
-                       p.tipo_documento, p.numero_documento, c.nombre AS cargo, em.id AS empresa_id, em.razon_social, em.abreviatura,
+                       p.tipo_documento, p.numero_documento, COALESCE(c.nombre, u.cargo_ad) AS cargo, em.id AS empresa_id, em.razon_social, em.abreviatura,
                        em.ruta_logo, em.updated_at AS empresa_actualizada, s.nombre AS sede,
                        CASE WHEN NULLIF(trim(p.gerente_documento), '') IS NOT NULL THEN NULLIF(trim(p.gerente_nombre), '') END AS gerente,
                        EXISTS (SELECT 1 FROM users ug JOIN personas pg ON pg.id = ug.persona_id AND pg.deleted_at IS NULL

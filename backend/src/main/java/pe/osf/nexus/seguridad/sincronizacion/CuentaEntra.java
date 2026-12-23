@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
  * @param nombreMostrar  displayName sin el sufijo de empresa y sede
  * @param documento      faxNumber sin espacios, solo si tiene de 8 a 12 dígitos (DNI o carnet de extranjería)
  * @param codigoEmpleado employeeId ("Id. de empleado"), por si RR.HH. se consulta con él
+ * @param cargo          jobTitle: el cargo en Microsoft
  * @param empresa        empresa del sufijo del displayName: "OSF" en "Ana Paz (OSF-SUR)"
  * @param nombreEmpresa  companyName del AD
  * @param tieneBuzon     Graph trae mail (las cuentas sin buzón no se sincronizan)
@@ -32,6 +33,7 @@ public record CuentaEntra(
         String codigoEmpleado,
         String tipoEmpleado,
         String departamento,
+        String cargo,
         String empresa,
         String nombreEmpresa,
         boolean habilitada,
@@ -63,6 +65,7 @@ public record CuentaEntra(
                 texto(datos.get("employeeId")),
                 texto(datos.get("employeeType")),
                 texto(datos.get("department")),
+                texto(datos.get("jobTitle")),
                 sufijo.find() ? sufijo.group(1) : null,
                 texto(datos.get("companyName")),
                 // Si Graph no envía el campo se asume habilitada

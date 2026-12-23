@@ -35,81 +35,86 @@ export function MiFirmaDeCorreo() {
   }
 
   return (
-    <section className="hoja p-4" aria-labelledby="mi-firma">
-      <h2 id="mi-firma" className="mb-3 text-base font-semibold">
+    <section className="hoja min-w-0" aria-labelledby="mi-firma">
+      <h2
+        id="mi-firma"
+        className="flex min-h-12 items-center border-b px-4 text-base font-semibold"
+      >
         Mi firma de correo
       </h2>
-      <button
-        type="button"
-        title="Ver en grande"
-        className="block w-full cursor-zoom-in overflow-hidden rounded-lg border bg-white"
-        style={{ maxWidth: plantilla.anchoFinal ?? 540 }}
-        onClick={() => setGrande(lienzo.current?.toDataURL('image/png') ?? null)}
-      >
-        <LienzoDeFirma
-          ref={lienzo}
-          fondo={fondo.data}
-          campos={plantilla.campos}
-          datos={datos}
-          ubicaciones={plantilla.ubicaciones}
-          limiteTexto={plantilla.limiteTexto}
-          titulo="Tu firma de correo"
-        />
-      </button>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}>
-          <Copy aria-hidden />
-          Copiar imagen
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void descargarFirma(lienzo.current, datos, plantilla.anchoFinal)}
+      <div className="p-4">
+        <button
+          type="button"
+          title="Ver en grande"
+          className="block w-full cursor-zoom-in overflow-hidden rounded-lg border bg-white"
+          style={{ maxWidth: plantilla.anchoFinal ?? 540 }}
+          onClick={() => setGrande(lienzo.current?.toDataURL('image/png') ?? null)}
         >
-          <Download aria-hidden />
-          Descargar
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setNombre(nombre === null ? (datos?.nombreFirma ?? '') : null)}
-        >
-          <Pencil aria-hidden />
-          Cambiar nombre
-        </Button>
-      </div>
-      {nombre !== null && (
-        <form
-          noValidate
-          className="mt-3 flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void guardarNombre()
-          }}
-        >
-          <Campo
-            etiqueta="Nombre en tu firma"
-            htmlFor="mi-firma-nombre"
-            error={errores.nombre}
-            ayuda="Por ejemplo, un nombre y un apellido. Vacío usa tu nombre completo."
-          >
-            <Input
-              id="mi-firma-nombre"
-              maxLength={100}
-              placeholder={`${datos?.nombres ?? ''} ${datos?.apellidos ?? ''}`.trim()}
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-            />
-          </Campo>
-          <Button type="submit" size="sm" className="self-start" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar nombre'}
+          <LienzoDeFirma
+            ref={lienzo}
+            fondo={fondo.data}
+            campos={plantilla.campos}
+            datos={datos}
+            ubicaciones={plantilla.ubicaciones}
+            limiteTexto={plantilla.limiteTexto}
+            titulo="Tu firma de correo"
+          />
+        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}>
+            <Copy aria-hidden />
+            Copiar imagen
           </Button>
-        </form>
-      )}
-      <p className="mt-3 text-xs text-pretty text-muted-foreground">
-        En Outlook: Configuración › Cuentas › Firmas › Nueva firma, y pega la imagen. Si un dato
-        está mal, pide a RR.HH. que lo corrija: aquí se actualiza solo.
-      </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void descargarFirma(lienzo.current, datos, plantilla.anchoFinal)}
+          >
+            <Download aria-hidden />
+            Descargar
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setNombre(nombre === null ? (datos?.nombreFirma ?? '') : null)}
+          >
+            <Pencil aria-hidden />
+            Cambiar nombre
+          </Button>
+        </div>
+        {nombre !== null && (
+          <form
+            noValidate
+            className="mt-3 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void guardarNombre()
+            }}
+          >
+            <Campo
+              etiqueta="Nombre en tu firma"
+              htmlFor="mi-firma-nombre"
+              error={errores.nombre}
+              ayuda="Por ejemplo, un nombre y un apellido. Vacío usa tu nombre completo."
+            >
+              <Input
+                id="mi-firma-nombre"
+                maxLength={100}
+                placeholder={`${datos?.nombres ?? ''} ${datos?.apellidos ?? ''}`.trim()}
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+              />
+            </Campo>
+            <Button type="submit" size="sm" className="self-start" disabled={guardando}>
+              {guardando ? 'Guardando…' : 'Guardar nombre'}
+            </Button>
+          </form>
+        )}
+        <p className="mt-3 text-xs text-pretty text-muted-foreground">
+          En Outlook: Configuración › Cuentas › Firmas › Nueva firma, y pega la imagen. Si un dato
+          está mal, pide a RR.HH. que lo corrija: aquí se actualiza solo.
+        </p>
+      </div>
       <Dialog open={!!grande} onOpenChange={(abierto) => !abierto && setGrande(null)}>
         <DialogContent className="sm:max-w-5xl">
           <DialogTitle>Tu firma de correo</DialogTitle>

@@ -71,7 +71,7 @@ interface FilaPapelera {
 }
 
 /**
- * Configuración › Catálogos: empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos y
+ * Administración › Catálogos: empresas, sedes, personas, tipos, fabricantes, modelos, operadores, planes, contratos y
  * firmas de TI en una sola pantalla. A la izquierda el catálogo, al centro su lista y a la derecha el que se edita.
  */
 export function Catalogos() {

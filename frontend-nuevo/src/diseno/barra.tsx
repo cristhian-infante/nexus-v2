@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   Bell,
   ChevronDown,
@@ -8,10 +8,12 @@ import {
   House,
   Laptop,
   LogOut,
+  Monitor,
   Moon,
   ReceiptText,
   Search,
   Settings,
+  Sun,
   Ticket,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,14 +26,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { guardarApariencia } from '@/nucleo/apariencia'
+import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { useAvisos } from '@/nucleo/avisos'
 import { nombreApp } from '@/nucleo/marca'
 import { useSesion } from '@/nucleo/sesion'
 import { MenuDeAvisos } from '@/paginas/lo-que-paso'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
-import type { GrupoMenu } from './menu'
+import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
@@ -44,9 +46,15 @@ const ICONO_AREA: Record<string, LucideIcon> = {
   Gestión: ReceiptText,
 }
 
+const TEMAS: { valor: Apariencia; titulo: string; icono: LucideIcon }[] = [
+  { valor: 'light', titulo: 'Claro', icono: Sun },
+  { valor: 'dark', titulo: 'Oscuro', icono: Moon },
+  { valor: 'system', titulo: 'Sistema', icono: Monitor },
+]
+
 const FOCO = 'outline-none focus-visible:ring-2 focus-visible:ring-white'
 const BOTON = `grid size-10 shrink-0 place-items-center rounded-lg text-white transition-colors hover:bg-white/10 aria-expanded:bg-white/16 ${FOCO}`
-const AREA = `inline-flex h-9.5 items-center gap-1 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
+const AREA = `inline-flex h-9.5 items-center gap-1 rounded-lg px-2 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
 const AREA_ACTIVA = 'bg-white/16 text-white hover:bg-white/16 aria-expanded:bg-white/16'
 
 interface Props {
@@ -61,9 +69,10 @@ export function Barra({ activa, alAbrir }: Props) {
   const { sinLeer } = useAvisos()
   const [avisos, setAvisos] = useState(false)
   const areas = menuVisible(puede).filter((g) => g.titulo)
+  const administracion = areas.find((g) => g.titulo === ADMINISTRACION)
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-white/14 bg-(--barra) px-3.5 backdrop-blur-lg backdrop-saturate-150 md:gap-4 md:px-6 print:hidden">
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-white/14 bg-(--barra) px-3.5 backdrop-blur-lg backdrop-saturate-150 md:gap-3 md:px-6 lg:gap-4 print:hidden">
       <Link to="/" className={cn('shrink-0 rounded-md', FOCO)}>
         <img
           src="/images/marca/logo-horizontal.png"
@@ -112,6 +121,17 @@ export function Barra({ activa, alAbrir }: Props) {
             Ctrl K
           </kbd>
         </button>
+        {administracion && (
+          <MenuDeArea area={administracion} activa={activa}>
+            <button
+              type="button"
+              aria-label={ADMINISTRACION}
+              className={cn(BOTON, 'md:hidden', contiene(administracion, activa) && 'bg-white/16')}
+            >
+              <Settings className="size-5" aria-hidden />
+            </button>
+          </MenuDeArea>
+        )}
         <Popover open={avisos} onOpenChange={setAvisos}>
           <PopoverTrigger asChild>
             <button
@@ -143,22 +163,17 @@ export function Barra({ activa, alAbrir }: Props) {
   )
 }
 
-/** Quien ingresó: su ficha, el tema, la configuración y salir */
+/** Quien ingresó: su ficha, el tema y salir */
 function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
   const { usuario } = useSesion()
   const ficha = usePerfil().data?.ficha
-  const navigate = useNavigate()
-  const [oscuro, setOscuro] = useState(() => document.documentElement.classList.contains('dark'))
+  // Quien no tiene puesto ni en RR.HH. ni en Microsoft ve su área
+  const puesto = ficha?.cargo ?? ficha?.area
+  const lugar = [ficha?.area, ficha?.sede].filter(Boolean).join(', ')
+  const [tema, setTema] = useState(aparienciaGuardada)
   const opcion = 'min-h-11 gap-3 rounded-[0.625rem] px-2.5 font-medium'
-  const icono = 'size-5! text-primary!'
   return (
-    <DropdownMenu
-      modal={false}
-      // El tema también se cambia en Configuración: al abrir, el interruptor dice el que está puesto
-      onOpenChange={(abre) =>
-        abre && setOscuro(document.documentElement.classList.contains('dark'))
-      }
-    >
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -174,8 +189,8 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
           />
           <span className="hidden text-sm xl:block">
             <span className="block max-w-44 truncate font-medium">{usuario.nombre}</span>
-            {ficha?.area && (
-              <span className="block max-w-44 truncate text-xs text-[#b9c8e0]">{ficha.area}</span>
+            {puesto && (
+              <span className="block max-w-44 truncate text-xs text-[#b9c8e0]">{puesto}</span>
             )}
           </span>
         </button>
@@ -185,45 +200,40 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
           <Cara usuario={usuario} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.94rem] font-semibold">{usuario.nombre}</span>
+            {ficha?.cargo && <span className="block truncate text-xs">{ficha.cargo}</span>}
             <span className="block truncate text-xs font-normal text-muted-foreground">
-              {[ficha?.area, ficha?.sede].filter(Boolean).join(', ') || 'Ver mi perfil'}
+              {lugar || 'Ver mi perfil'}
             </span>
           </span>
           <ChevronRight className="text-muted-foreground" aria-hidden />
         </DropdownMenuItem>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
-        <DropdownMenuItem
-          role="menuitemcheckbox"
-          aria-checked={oscuro}
-          onSelect={(evento) => {
-            // Se queda abierto: se ve el cambio y se puede volver atrás
-            evento.preventDefault()
-            guardarApariencia(oscuro ? 'light' : 'dark')
-            setOscuro(!oscuro)
-          }}
-          className={opcion}
+        <p id="tema" className="px-2.5 pt-1 text-xs text-muted-foreground">
+          Tema
+        </p>
+        <div
+          role="group"
+          aria-labelledby="tema"
+          className="m-1.5 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
         >
-          <Moon className={icono} aria-hidden />
-          <span className="flex-1">Tema oscuro</span>
-          <span
-            aria-hidden
-            className={cn(
-              'h-6 w-10 rounded-full p-[3px] transition-colors',
-              oscuro ? 'bg-primary' : 'bg-input',
-            )}
-          >
-            <span
-              className={cn(
-                'block size-4.5 rounded-full bg-white transition-transform',
-                oscuro && 'translate-x-4',
-              )}
-            />
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate({ to: '/configuracion' })} className={opcion}>
-          <Settings className={icono} aria-hidden />
-          Configuración
-        </DropdownMenuItem>
+          {TEMAS.map(({ valor, titulo, icono: Icono }) => (
+            <DropdownMenuItem
+              key={valor}
+              role="menuitemradio"
+              aria-checked={tema === valor}
+              onSelect={(evento) => {
+                // Se queda abierto: se ve el cambio y se puede volver atrás
+                evento.preventDefault()
+                guardarApariencia(valor)
+                setTema(valor)
+              }}
+              className="min-h-10 justify-center gap-1.5 px-1 text-xs font-medium aria-checked:bg-card aria-checked:text-primary aria-checked:shadow-xs"
+            >
+              <Icono className="size-4! text-current!" aria-hidden />
+              {titulo}
+            </DropdownMenuItem>
+          ))}
+        </div>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
         <DropdownMenuItem variant="destructive" onSelect={salir} className={opcion}>
           <LogOut className="size-5!" aria-hidden />
@@ -234,11 +244,11 @@ function MenuDePerfil({ alVerPerfil }: { alVerPerfil: () => void }) {
   )
 }
 
-/** En el celular las áreas van abajo, al alcance del pulgar */
+/** En el celular las áreas van abajo, al alcance del pulgar; Administración, que se usa poco, queda arriba */
 export function BarraMovil({ activa }: Pick<Props, 'activa'>) {
   const { puede } = useSesion()
   const [abierta, setAbierta] = useState<string | null>(null)
-  const areas = menuVisible(puede).filter((g) => g.titulo)
+  const areas = menuVisible(puede).filter((g) => g.titulo && g.titulo !== ADMINISTRACION)
   const boton = `flex h-13.5 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[0.875rem] text-xs font-medium text-[#c3d3ec] transition-colors aria-expanded:bg-white/12 aria-expanded:text-white ${FOCO}`
   const elegido =
     'bg-white text-[#0b3f94] shadow-md aria-expanded:bg-white aria-expanded:text-[#0b3f94]'
