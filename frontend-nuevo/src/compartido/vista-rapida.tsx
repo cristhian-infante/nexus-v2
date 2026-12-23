@@ -26,11 +26,11 @@ export function useVistaRapida() {
   const navigate = useNavigate()
   const router = useRouter()
   return {
-    abrir: (tipo: string, id: string) =>
+    abrir: (tipo: string, id: string, opciones?: { escaneado?: boolean }) =>
       navigate({
         to: '.',
         search: (previo) => ({ ...previo, ver: verEntidad(tipo, id) }),
-        state: (previo) => ({ ...previo, vistaAbiertaAqui: true }),
+        state: (previo) => ({ ...previo, vistaAbiertaAqui: true, escaneado: opciones?.escaneado }),
       }),
     /** Cerrar = atrás si se abrió desde esta pantalla (no queda en el historial); si se entró con el enlace, quitar ?ver */
     cerrar: () => {

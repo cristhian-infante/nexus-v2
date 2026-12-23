@@ -10,6 +10,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  QrCode,
   ReceiptText,
   Search,
   Settings,
@@ -37,7 +38,7 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
-export type HojaAbierta = 'todo' | 'perfil' | null
+export type HojaAbierta = 'todo' | 'perfil' | 'escaner' | null
 
 const ICONO_AREA: Record<string, LucideIcon> = {
   Soporte: Ticket,
@@ -103,7 +104,7 @@ export function Barra({ activa, alAbrir }: Props) {
           </MenuDeArea>
         ))}
       </nav>
-      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 max-sm:gap-0">
         <button
           type="button"
           aria-label="Buscar en todo el sistema (Ctrl+K)"
@@ -121,6 +122,16 @@ export function Barra({ activa, alAbrir }: Props) {
             Ctrl K
           </kbd>
         </button>
+        {puede('inventario.equipos.ver') && puede('inventario.equipos.ver-detalle') && (
+          <button
+            type="button"
+            aria-label="Escanear un equipo"
+            onClick={() => alAbrir('escaner')}
+            className={cn(BOTON, 'md:hidden')}
+          >
+            <QrCode className="size-5" aria-hidden />
+          </button>
+        )}
         {administracion && (
           <MenuDeArea area={administracion} activa={activa}>
             <button

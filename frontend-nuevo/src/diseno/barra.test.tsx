@@ -95,10 +95,17 @@ describe('la barra', () => {
     expect(screen.queryByRole('menuitem', { name: /^Catálogos/ })).toBeNull()
   })
 
+  it('Escanear solo aparece para quien puede ver los equipos', async () => {
+    abrir(['inventario.equipos.ver', 'inventario.equipos.ver-detalle'])
+    fireEvent.click(await screen.findByRole('button', { name: 'Escanear un equipo' }))
+    expect(await screen.findByRole('dialog', { name: 'Escanear equipo' })).toBeInTheDocument()
+  })
+
   it('sin permisos de administración no aparece', async () => {
     abrir([])
     await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(screen.queryByRole('button', { name: 'Administración' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Escanear un equipo' })).toBeNull()
   })
 
   it('la campana dice cuántos avisos faltan leer y los abre al lado', async () => {

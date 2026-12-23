@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { AlertCircle, ArrowRight, Bookmark } from 'lucide-react'
+import { Link, useLocation } from '@tanstack/react-router'
+import { AlertCircle, ArrowRight, Bookmark, QrCode } from 'lucide-react'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { PropsVista } from '@/compartido/vista-rapida'
+import { useAbrirEscaner } from '@/compartido/abrir-escaner'
+import { useVistaRapida, type PropsVista } from '@/compartido/vista-rapida'
 import { ErrorApi, urlApi } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
 import { fecha } from '@/nucleo/formato'
@@ -25,6 +26,9 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
   const [reservando, setReservando] = useState(false)
   const puedeCambiarEstado = puede('inventario.equipos.cambiar-estado') && !!e && !e.enGarantia
   const liberar = useLiberarReserva(etiqueta)
+  const { cerrar } = useVistaRapida()
+  const abrirEscaner = useAbrirEscaner()
+  const escaneado = (useLocation().state as { escaneado?: boolean }).escaneado
 
   if (reservando) {
     return <ReservarEquipo etiqueta={etiqueta} alTerminar={() => setReservando(false)} />
@@ -171,6 +175,18 @@ export function VistaEquipo({ id: etiqueta }: PropsVista) {
             <ArrowRight aria-hidden />
           </Link>
         </Button>
+        {escaneado && abrirEscaner && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              cerrar()
+              abrirEscaner()
+            }}
+          >
+            <QrCode aria-hidden />
+            Escanear otro
+          </Button>
+        )}
       </SheetFooter>
     </>
   )

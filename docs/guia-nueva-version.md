@@ -101,6 +101,8 @@ elimina.
   abajo.
 - Objetivos táctiles de 44 px como mínimo; texto de campos en 16 px (si no, iOS hace zoom).
 - Acciones principales al alcance del pulgar (barra fija abajo en formularios).
+- Escanear (el QR de la barra, solo en el celular): lee la etiqueta, la serie o el IMEI y abre el equipo en su vista
+  rápida, con "Escanear otro". Usa el lector del navegador y, en iPhone, zxing (`src/compartido/camara.ts`). Pide https.
 
 ## 6. Diseño visual
 

@@ -8,9 +8,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { AbrirEscaner } from '@/compartido/abrir-escaner'
 import { PanelLateral } from '@/compartido/panel'
 import { PanelVistaRapida } from '@/compartido/vista-rapida'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
+import { Escaner } from '@/modulos/inventario/equipos/escaner'
 import { nombreApp } from '@/nucleo/marca'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
@@ -86,7 +88,10 @@ export function Armazon() {
       <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
         <MiPerfil alCerrar={cerrar} />
       </PanelLateral>
-      <PanelVistaRapida />
+      <AbrirEscaner value={() => setHoja('escaner')}>
+        <PanelVistaRapida />
+      </AbrirEscaner>
+      <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />
     </div>
   )
 }
