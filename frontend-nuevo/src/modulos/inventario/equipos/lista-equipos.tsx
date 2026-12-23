@@ -198,13 +198,7 @@ export function ListaEquipos() {
           alLimpiar={() =>
             cambiar(Object.fromEntries(grupos.map(({ clave }) => [clave, undefined])), true)
           }
-          verResultados={
-            !pagina
-              ? 'Ver equipos'
-              : pagina.total === 0
-                ? 'Ningún equipo coincide'
-                : `Ver ${pagina.total.toLocaleString('es-PE')} ${pagina.total === 1 ? 'equipo' : 'equipos'}`
-          }
+          resultados={{ total: pagina?.total, uno: 'equipo', varios: 'equipos' }}
         />
         <div
           data-filtros

@@ -163,6 +163,7 @@ export function Compras() {
                 key={f ?? 'todas'}
                 type="button"
                 aria-current={busqueda.t === f ? 'page' : undefined}
+                data-vacia={(f && lista.data && !todas.some(FILTROS[f].pasa)) || undefined}
                 onClick={() => cambiar({ t: f, c: undefined })}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors',

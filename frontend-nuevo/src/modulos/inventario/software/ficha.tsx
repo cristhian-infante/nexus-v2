@@ -496,7 +496,7 @@ function EquiposDelPrograma({
                 aria-pressed={soloSin === solo}
                 onClick={() => setSoloSin(solo)}
                 className={cn(
-                  'rounded-full px-2.5 py-1 text-xs tabular-nums transition-colors',
+                  'rounded-full px-2.5 py-1 text-xs tabular-nums transition-colors max-md:h-10 max-md:px-3.5 max-md:text-sm',
                   soloSin === solo
                     ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-muted',

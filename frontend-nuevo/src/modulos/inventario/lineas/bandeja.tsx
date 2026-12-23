@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Download, Plus, SearchX, Smartphone } from 'lucide-react'
+import { BotonDeFiltros, FiltrosPuestos } from '@/compartido/filtros-movil'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -90,6 +91,56 @@ export function BandejaLineas() {
   const delOperador = (x: { operadorId: number }) =>
     !busqueda.operador || x.operadorId === busqueda.operador
 
+  const elegido = (id: number | undefined) => (id ? [String(id)] : [])
+  const grupos = [
+    {
+      clave: 'operador',
+      titulo: 'Operador',
+      todos: 'Todos los operadores',
+      opciones: (opciones.data?.operadores ?? []).map((o) => ({
+        valor: String(o.id),
+        etiqueta: o.nombre,
+      })),
+      elegidos: elegido(busqueda.operador),
+    },
+    {
+      clave: 'plan',
+      titulo: 'Plan',
+      todos: 'Todos los planes',
+      opciones: (opciones.data?.planes ?? []).filter(delOperador).map((p) => ({
+        valor: String(p.id),
+        etiqueta: busqueda.operador ? p.nombre : `${p.operador} · ${p.nombre}`,
+      })),
+      elegidos: elegido(busqueda.plan),
+    },
+    {
+      clave: 'empresa',
+      titulo: 'Empresa',
+      todos: 'Todas las empresas',
+      opciones: (opciones.data?.empresas ?? []).map((e) => ({
+        valor: String(e.id),
+        etiqueta: e.nombre,
+      })),
+      elegidos: elegido(busqueda.empresa),
+    },
+    {
+      clave: 'contrato',
+      titulo: 'Contrato',
+      todos: 'Todos los contratos',
+      opciones: (opciones.data?.contratos ?? []).filter(delOperador).map((c) => ({
+        valor: String(c.id),
+        etiqueta: c.codigo,
+      })),
+      elegidos: elegido(busqueda.contrato),
+    },
+  ]
+  // De cada uno se elige uno solo: el último
+  const alFiltrar = (clave: string, valores: string[]) => {
+    const id = Number(valores.at(-1)) || undefined
+    if (clave === 'operador') elegirOperador(id)
+    else void filtrar({ [clave]: id })
+  }
+
   const b = lista.data
   const conFiltros = Object.keys(filtros).length > 0
   const panel = busqueda.l ? (
@@ -133,7 +184,7 @@ export function BandejaLineas() {
             ? gastoTotal(resumen.data.gasto)
             : [{ moneda: 'PEN', monto: 0 }]
           ).map((g) => (
-            <div key={g.moneda}>
+            <div key={g.moneda} className="max-md:w-full">
               <dt className="text-xs text-muted-foreground">
                 {conFiltros ? 'Al mes por lo filtrado' : 'Se paga al mes'}
               </dt>
@@ -164,6 +215,20 @@ export function BandejaLineas() {
                 ejemplo="Número, persona o equipo"
                 valor={busqueda.q ?? ''}
                 alCambiar={(q) => filtrar({ q: q || undefined }, true)}
+                className="min-w-0 max-md:flex-1"
+              />
+              <BotonDeFiltros
+                grupos={grupos}
+                alCambiar={alFiltrar}
+                alLimpiar={() =>
+                  void filtrar({
+                    operador: undefined,
+                    plan: undefined,
+                    empresa: undefined,
+                    contrato: undefined,
+                  })
+                }
+                resultados={{ total: b?.total, uno: 'línea', varios: 'líneas' }}
               />
             </div>
             <nav aria-label="Estados" className="flex flex-wrap gap-1">
@@ -172,6 +237,7 @@ export function BandejaLineas() {
                   key={e ?? 'todas'}
                   type="button"
                   aria-current={busqueda.estado === e ? 'page' : undefined}
+                  data-vacia={(e && resumen.data && !resumen.data.porEstado[e]) || undefined}
                   onClick={() => filtrar({ estado: e })}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
@@ -189,59 +255,21 @@ export function BandejaLineas() {
                 </button>
               ))}
             </nav>
-            <div data-filtros className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              <Seleccion
-                aria-label="Operador"
-                tamano="sm"
-                valor={busqueda.operador ? String(busqueda.operador) : ''}
-                alCambiar={(v) => elegirOperador(v ? Number(v) : undefined)}
-                opciones={[
-                  { valor: '', titulo: 'Todos los operadores' },
-                  ...(opciones.data?.operadores ?? []).map((o) => ({
-                    valor: String(o.id),
-                    titulo: o.nombre,
-                  })),
-                ]}
-              />
-              <Seleccion
-                aria-label="Plan"
-                tamano="sm"
-                valor={busqueda.plan ? String(busqueda.plan) : ''}
-                alCambiar={(v) => filtrar({ plan: v ? Number(v) : undefined })}
-                opciones={[
-                  { valor: '', titulo: 'Todos los planes' },
-                  ...(opciones.data?.planes ?? []).filter(delOperador).map((p) => ({
-                    valor: String(p.id),
-                    titulo: busqueda.operador ? p.nombre : `${p.operador} · ${p.nombre}`,
-                  })),
-                ]}
-              />
-              <Seleccion
-                aria-label="Empresa"
-                tamano="sm"
-                valor={busqueda.empresa ? String(busqueda.empresa) : ''}
-                alCambiar={(v) => filtrar({ empresa: v ? Number(v) : undefined })}
-                opciones={[
-                  { valor: '', titulo: 'Todas las empresas' },
-                  ...(opciones.data?.empresas ?? []).map((e) => ({
-                    valor: String(e.id),
-                    titulo: e.nombre,
-                  })),
-                ]}
-              />
-              <Seleccion
-                aria-label="Contrato"
-                tamano="sm"
-                valor={busqueda.contrato ? String(busqueda.contrato) : ''}
-                alCambiar={(v) => filtrar({ contrato: v ? Number(v) : undefined })}
-                opciones={[
-                  { valor: '', titulo: 'Todos los contratos' },
-                  ...(opciones.data?.contratos ?? []).filter(delOperador).map((c) => ({
-                    valor: String(c.id),
-                    titulo: c.codigo,
-                  })),
-                ]}
-              />
+            <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />
+            <div className="hidden gap-2 md:grid md:grid-cols-2 xl:grid-cols-4">
+              {grupos.map((g) => (
+                <Seleccion
+                  key={g.clave}
+                  aria-label={g.titulo}
+                  tamano="sm"
+                  valor={g.elegidos[0] ?? ''}
+                  alCambiar={(v) => alFiltrar(g.clave, v ? [v] : [])}
+                  opciones={[
+                    { valor: '', titulo: g.todos },
+                    ...g.opciones.map((o) => ({ valor: o.valor, titulo: o.etiqueta })),
+                  ]}
+                />
+              ))}
             </div>
           </div>
 

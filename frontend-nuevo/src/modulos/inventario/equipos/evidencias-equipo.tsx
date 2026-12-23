@@ -173,7 +173,7 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
                   aria-pressed={filtro === e}
                   onClick={() => setFiltro(e)}
                   className={cn(
-                    'rounded-full border px-3 py-1 text-xs transition-colors',
+                    'rounded-full border px-3 py-1 text-xs transition-colors max-md:h-10 max-md:px-3.5 max-md:text-sm',
                     filtro === e
                       ? 'border-primary bg-primary text-primary-foreground'
                       : 'bg-background hover:bg-muted',

@@ -4,6 +4,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { Bell, ChevronLeft, ChevronRight, CircleCheck, FileSignature, SearchX } from 'lucide-react'
 import { toast } from 'sonner'
 import { SinNadaAun } from '@/compartido/sin-nada-aun'
+import { BotonDeFiltros, FiltrosPuestos } from '@/compartido/filtros-movil'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import {
@@ -171,6 +172,17 @@ export function BandejaActas() {
       ]
     : []
 
+  const grupos = [
+    {
+      clave: 'tipo',
+      titulo: 'Tipo de acta',
+      opciones: Object.entries(TIPO_DE_ACTA).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+      elegidos: busqueda.tipo ? [busqueda.tipo] : [],
+    },
+  ]
+  const alFiltrar = (_: string, valores: string[]) =>
+    void cambiar({ tipo: valores.at(-1) as TipoActa | undefined, a: undefined })
+
   // Aún no tiene ninguna: sin cabecera ni panel vacíos al lado
   const sinNada = !esTi && b?.total === 0 && !busqueda.a
 
@@ -199,7 +211,7 @@ export function BandejaActas() {
                   >
                     <SelectTrigger
                       size="sm"
-                      className="h-8 w-auto gap-1 max-md:order-1"
+                      className="h-8 w-auto gap-1 max-md:hidden"
                       aria-label="Tipo de acta"
                     >
                       <SelectValue />
@@ -219,6 +231,13 @@ export function BandejaActas() {
                     ref={buscador}
                     valor={busqueda.q ?? ''}
                     alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                    className="min-w-0 max-md:flex-1"
+                  />
+                  <BotonDeFiltros
+                    grupos={grupos}
+                    alCambiar={alFiltrar}
+                    alLimpiar={() => alFiltrar('tipo', [])}
+                    resultados={{ total: b?.total, uno: 'acta', varios: 'actas' }}
                   />
                 </>
               )}
@@ -257,6 +276,7 @@ export function BandejaActas() {
                 ))}
               </nav>
             )}
+            {esTi && !mias && <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />}
             {mias && porFirmarMias > 0 && (
               <p className="flex items-center gap-2.5 rounded-lg bg-amber-500/12 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
                 <FileSignature className="size-4 shrink-0" aria-hidden />

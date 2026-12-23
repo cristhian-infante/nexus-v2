@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BotonDeFiltros, FiltrosPuestos, type GrupoDeFiltro } from '@/compartido/filtros-movil'
 import { Buscador } from '@/compartido/bandeja'
 import { usePantallaAncha } from '@/compartido/pantalla'
 import { Seleccion } from '@/compartido/seleccion'
 import { useVistaRapida } from '@/compartido/vista-rapida'
 import { cn } from '@/lib/utils'
 import { api, ErrorApi } from '@/nucleo/api'
-import { fechaHora } from '@/nucleo/formato'
+import { fecha, fechaHora } from '@/nucleo/formato'
 import type { Pagina } from '@/nucleo/pagina'
 import { useSesion } from '@/nucleo/sesion'
 import {
@@ -90,6 +91,49 @@ export function Auditoria() {
     />
   ) : null
 
+  const grupos: GrupoDeFiltro[] = [
+    {
+      clave: 'tabla',
+      titulo: 'Datos',
+      opciones: (opciones.data?.tablas ?? []).map((t) => ({ valor: t.valor, etiqueta: t.nombre })),
+      elegidos: busqueda.tabla ? [busqueda.tabla] : [],
+    },
+    {
+      clave: 'usuario',
+      titulo: 'Quién',
+      opciones: (opciones.data?.usuarios ?? []).map((u) => ({
+        valor: String(u.id),
+        etiqueta: u.nombre,
+      })),
+      elegidos: busqueda.usuario === undefined ? [] : [String(busqueda.usuario)],
+    },
+    ...(['desde', 'hasta'] as const).map((campo) => {
+      const dia = busqueda[campo]
+      const titulo = campo === 'desde' ? 'Desde' : 'Hasta'
+      return {
+        clave: campo,
+        titulo,
+        opciones: dia ? [{ valor: dia, etiqueta: `${titulo} el ${fecha(dia)}` }] : [],
+        elegidos: dia ? [dia] : [],
+        campo: (
+          <Input
+            type="date"
+            aria-label={titulo}
+            className="h-8 min-w-0 flex-1 max-md:h-11 max-md:flex-none"
+            min={campo === 'hasta' ? busqueda.desde : undefined}
+            max={campo === 'desde' ? busqueda.hasta : undefined}
+            value={dia ?? ''}
+            onChange={(e) => filtrar({ [campo]: e.target.value || undefined }, true)}
+          />
+        ),
+      }
+    }),
+  ]
+  const alFiltrar = (clave: string, valores: string[]) => {
+    const valor = valores.at(-1)
+    void filtrar({ [clave]: clave === 'usuario' && valor ? Number(valor) : valor })
+  }
+
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
       <section
@@ -106,10 +150,26 @@ export function Auditoria() {
               ejemplo="Persona, valor o etiqueta"
               valor={busqueda.q ?? ''}
               alCambiar={(q) => filtrar({ q: q || undefined }, true)}
+              className="min-w-0 max-md:flex-1"
             />
-            <span className="flex-1" />
+            {!busqueda.registro && (
+              <BotonDeFiltros
+                grupos={grupos}
+                alCambiar={alFiltrar}
+                alLimpiar={() =>
+                  void filtrar({
+                    tabla: undefined,
+                    usuario: undefined,
+                    desde: undefined,
+                    hasta: undefined,
+                  })
+                }
+                resultados={{ total: b?.total, uno: 'movimiento', varios: 'movimientos' }}
+              />
+            )}
+            <span className="flex-1 max-md:hidden" />
             {b && (
-              <span className="text-sm text-muted-foreground tabular-nums">
+              <span className="text-sm text-muted-foreground tabular-nums max-md:w-full max-md:pl-1">
                 {b.total.toLocaleString('en-US')} {b.total === 1 ? 'movimiento' : 'movimientos'}
               </span>
             )}
@@ -132,50 +192,34 @@ export function Auditoria() {
               </Button>
             </p>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              <Seleccion
-                aria-label="Datos"
-                tamano="sm"
-                valor={busqueda.tabla ?? ''}
-                alCambiar={(tabla) => filtrar({ tabla: tabla || undefined })}
-                opciones={[
-                  { valor: '', titulo: 'Todos los datos' },
-                  ...(opciones.data?.tablas ?? []).map((t) => ({
-                    valor: t.valor,
-                    titulo: t.nombre,
-                  })),
-                ]}
-              />
-              <Seleccion
-                aria-label="Quién"
-                tamano="sm"
-                valor={busqueda.usuario === undefined ? '' : String(busqueda.usuario)}
-                alCambiar={(u) => filtrar({ usuario: u === '' ? undefined : Number(u) })}
-                opciones={[
-                  { valor: '', titulo: 'Todos' },
-                  ...(opciones.data?.usuarios ?? []).map((u) => ({
-                    valor: String(u.id),
-                    titulo: u.nombre,
-                  })),
-                ]}
-              />
-              {(['desde', 'hasta'] as const).map((campo) => (
-                <label
-                  key={campo}
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  {campo === 'desde' ? 'Desde' : 'Hasta'}
-                  <Input
-                    type="date"
-                    className="h-8 min-w-0 flex-1"
-                    min={campo === 'hasta' ? busqueda.desde : undefined}
-                    max={campo === 'desde' ? busqueda.hasta : undefined}
-                    value={busqueda[campo] ?? ''}
-                    onChange={(e) => filtrar({ [campo]: e.target.value || undefined }, true)}
-                  />
-                </label>
-              ))}
-            </div>
+            <>
+              <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />
+              <div className="hidden gap-2 md:grid md:grid-cols-2 xl:grid-cols-4">
+                {grupos.map((g) =>
+                  g.campo ? (
+                    <label
+                      key={g.clave}
+                      className="flex items-center gap-2 text-sm text-muted-foreground"
+                    >
+                      {g.titulo}
+                      {g.campo}
+                    </label>
+                  ) : (
+                    <Seleccion
+                      key={g.clave}
+                      aria-label={g.titulo}
+                      tamano="sm"
+                      valor={g.elegidos[0] ?? ''}
+                      alCambiar={(v) => alFiltrar(g.clave, v ? [v] : [])}
+                      opciones={[
+                        { valor: '', titulo: g.clave === 'tabla' ? 'Todos los datos' : 'Todos' },
+                        ...g.opciones.map((o) => ({ valor: o.valor, titulo: o.etiqueta })),
+                      ]}
+                    />
+                  ),
+                )}
+              </div>
+            </>
           )}
         </div>
 

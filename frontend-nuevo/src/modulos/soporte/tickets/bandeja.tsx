@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { SinNadaAun } from '@/compartido/sin-nada-aun'
+import { BotonDeFiltros, FiltrosPuestos } from '@/compartido/filtros-movil'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -218,6 +219,51 @@ export function BandejaTickets() {
     (c) => !busqueda.grupo || elegidos(busqueda.grupo).includes(c.grupo),
   )
 
+  const deCatalogo = (lista: { id: number; nombre: string }[] | undefined) =>
+    (lista ?? []).map((x) => ({ valor: String(x.id), etiqueta: x.nombre }))
+  const grupos = [
+    {
+      clave: 'prioridad',
+      titulo: 'Prioridad',
+      opciones: PRIORIDADES.map((x) => ({ valor: x.valor, etiqueta: x.titulo })),
+      elegidos: elegidos(busqueda.prioridad),
+    },
+    {
+      clave: 'grupo',
+      titulo: 'Tipo',
+      opciones: [
+        { valor: 'soporte', etiqueta: 'Soporte técnico' },
+        { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
+      ],
+      elegidos: elegidos(busqueda.grupo),
+    },
+    {
+      clave: 'categoria',
+      titulo: 'Categoría',
+      opciones: deCatalogo(categorias),
+      elegidos: elegidos(busqueda.categoria).slice(0, 1),
+    },
+    {
+      clave: 'responsable',
+      titulo: 'Responsable',
+      opciones: (b?.tecnicos ?? []).map((t) => ({ valor: String(t.id), etiqueta: t.name })),
+      elegidos: elegidos(busqueda.responsable),
+    },
+    {
+      clave: 'sede',
+      titulo: 'Sede',
+      opciones: deCatalogo(opciones.data?.sedes),
+      elegidos: elegidos(busqueda.sede),
+    },
+  ].filter((g) => g.opciones.length > 0)
+  // La categoría admite una sola: la última elegida
+  const alFiltrar = (clave: string, v: string[]) =>
+    void cambiar({ [clave]: clave === 'categoria' ? v.at(-1) : unir(v) })
+  const limpiar = () => {
+    setLimpiezas((n) => n + 1)
+    void navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
+  }
+
   // Aún no pidió ayuda nunca: la invitación, sin buscador ni panel vacíos
   const sinNada = !esTi && b?.tickets.total === 0 && !hayFiltros && !busqueda.t
 
@@ -269,7 +315,16 @@ export function BandejaTickets() {
                 ref={buscador}
                 valor={busqueda.q ?? ''}
                 alCambiar={(q) => cambiar({ q: q || undefined }, true)}
+                className="min-w-0 max-md:flex-1"
               />
+              {esTi && (
+                <BotonDeFiltros
+                  grupos={grupos}
+                  alCambiar={alFiltrar}
+                  alLimpiar={limpiar}
+                  resultados={{ total: b?.tickets.total, uno: 'ticket', varios: 'tickets' }}
+                />
+              )}
             </div>
             {esTi && !ancha && (
               <nav
@@ -315,65 +370,25 @@ export function BandejaTickets() {
                 }
               />
             ) : esTi ? (
-              <div data-filtros className="flex flex-wrap items-center gap-1.5">
-                <FiltroMultiple
-                  titulo="Prioridad"
-                  opciones={PRIORIDADES.map((p) => ({ valor: p.valor, etiqueta: p.titulo }))}
-                  elegidos={elegidos(busqueda.prioridad)}
-                  alCambiar={(v) => cambiar({ prioridad: unir(v) })}
-                />
-                {esTi && (
-                  <FiltroMultiple
-                    titulo="Tipo"
-                    opciones={[
-                      { valor: 'soporte', etiqueta: 'Soporte técnico' },
-                      { valor: 'apps', etiqueta: 'SIGA y aplicaciones' },
-                    ]}
-                    elegidos={elegidos(busqueda.grupo)}
-                    alCambiar={(v) => cambiar({ grupo: unir(v) })}
-                  />
-                )}
-                {categorias.length > 0 && (
-                  <FiltroMultiple
-                    titulo="Categoría"
-                    opciones={categorias.map((c) => ({ valor: String(c.id), etiqueta: c.nombre }))}
-                    elegidos={elegidos(busqueda.categoria).slice(0, 1)}
-                    alCambiar={(v) => cambiar({ categoria: v.at(-1) })}
-                  />
-                )}
-                {esTi && b && b.tecnicos.length > 0 && (
-                  <FiltroMultiple
-                    titulo="Responsable"
-                    opciones={b.tecnicos.map((t) => ({ valor: String(t.id), etiqueta: t.name }))}
-                    elegidos={elegidos(busqueda.responsable)}
-                    alCambiar={(v) => cambiar({ responsable: unir(v) })}
-                  />
-                )}
-                {esTi && (opciones.data?.sedes.length ?? 0) > 0 && (
-                  <FiltroMultiple
-                    titulo="Sede"
-                    opciones={opciones.data!.sedes.map((s) => ({
-                      valor: String(s.id),
-                      etiqueta: s.nombre,
-                    }))}
-                    elegidos={elegidos(busqueda.sede)}
-                    alCambiar={(v) => cambiar({ sede: unir(v) })}
-                  />
-                )}
-                {hayFiltros && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8"
-                    onClick={() => {
-                      setLimpiezas((n) => n + 1)
-                      navigate({ search: { vista: busqueda.vista, t: busqueda.t }, replace: true })
-                    }}
-                  >
-                    Limpiar
-                  </Button>
-                )}
-              </div>
+              <>
+                <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />
+                <div className="hidden flex-wrap items-center gap-1.5 md:flex">
+                  {grupos.map((g) => (
+                    <FiltroMultiple
+                      key={g.clave}
+                      titulo={g.titulo}
+                      opciones={g.opciones}
+                      elegidos={g.elegidos}
+                      alCambiar={(v) => alFiltrar(g.clave, v)}
+                    />
+                  ))}
+                  {hayFiltros && (
+                    <Button variant="ghost" size="sm" className="h-8" onClick={limpiar}>
+                      Limpiar
+                    </Button>
+                  )}
+                </div>
+              </>
             ) : null}
           </div>
         )}

@@ -17,6 +17,8 @@ export interface GrupoDeFiltro {
   titulo: string
   opciones: OpcionFiltro[]
   elegidos: string[]
+  /** En vez de opciones, un campo propio (una fecha) */
+  campo?: React.ReactNode
 }
 
 interface Props {
@@ -68,11 +70,11 @@ export function BotonDeFiltros({
   grupos,
   alCambiar,
   alLimpiar,
-  verResultados,
+  resultados: { total, uno, varios },
 }: Props & {
   alLimpiar: () => void
-  /** Lo que dice el botón que cierra: "Ver 57 equipos" */
-  verResultados: string
+  /** Para el botón que cierra: "Ver 57 equipos" */
+  resultados: { total: number | undefined; uno: string; varios: string }
 }) {
   const [abierto, setAbierto] = useState(false)
   const puestos = grupos.reduce((suma, g) => suma + g.elegidos.length, 0)
@@ -120,7 +122,11 @@ export function BotonDeFiltros({
         </div>
         <div className="border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Button className="h-12 w-full rounded-full text-base" onClick={() => setAbierto(false)}>
-            {verResultados}
+            {total === undefined
+              ? `Ver ${varios}`
+              : total === 0
+                ? 'Nada coincide'
+                : `Ver ${total.toLocaleString('es-PE')} ${total === 1 ? uno : varios}`}
           </Button>
         </div>
       </SheetContent>
@@ -129,7 +135,7 @@ export function BotonDeFiltros({
 }
 
 function Grupo({
-  grupo: { titulo, opciones, elegidos },
+  grupo: { titulo, opciones, elegidos, campo },
   alCambiar,
 }: {
   grupo: GrupoDeFiltro
@@ -145,6 +151,14 @@ function Grupo({
   const visibles = buscado
     ? conFilas.filter((o) => sinTildes(o.etiqueta).includes(buscado)).slice(0, AL_BUSCAR)
     : conFilas.filter((o, i) => !conBuscador || i < A_LA_VISTA || elegidos.includes(o.valor))
+  if (campo) {
+    return (
+      <section aria-label={titulo} className="flex flex-col gap-2.5">
+        <h3 className="font-semibold">{titulo}</h3>
+        {campo}
+      </section>
+    )
+  }
   if (!conFilas.length) {
     return null
   }

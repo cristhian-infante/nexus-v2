@@ -29,6 +29,7 @@ export function Buscador({
   etiqueta,
   ejemplo,
   conAtajo = true,
+  className,
 }: {
   ref: React.Ref<HTMLInputElement>
   valor: string
@@ -39,6 +40,7 @@ export function Buscador({
   ejemplo: string
   /** La tecla / lleva a él; el segundo buscador de una pantalla va sin ella */
   conAtajo?: boolean
+  className?: string
 }) {
   const grupo = useRef<HTMLDivElement>(null)
   const [texto, setTexto] = useState(valor)
@@ -62,7 +64,7 @@ export function Buscador({
   }, [conAtajo])
 
   return (
-    <InputGroup ref={grupo} className="h-8 w-full sm:w-64">
+    <InputGroup ref={grupo} className={cn('h-8 w-full sm:w-64', className)}>
       <InputGroupAddon>
         <Search aria-hidden />
       </InputGroupAddon>

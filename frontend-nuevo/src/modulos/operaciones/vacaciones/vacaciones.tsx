@@ -10,6 +10,7 @@ import {
   Signature,
   UserCheck,
 } from 'lucide-react'
+import { BotonDeFiltros, FiltrosPuestos } from '@/compartido/filtros-movil'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -305,6 +306,16 @@ function Todas({
     setPagina(1)
     alCambiar(cambios)
   }
+  const grupos = [
+    {
+      clave: 'e',
+      titulo: 'Estado',
+      opciones: ESTADOS_DEL_FILTRO.map((e) => ({ valor: e, etiqueta: ESTADOS[e].titulo })),
+      elegidos: busqueda.e ? [busqueda.e] : [],
+    },
+  ]
+  const alFiltrar = (_: string, valores: string[]) =>
+    filtrarPor({ e: valores.at(-1) as EstadoVacacion | undefined })
   return (
     <>
       <div className="flex flex-wrap gap-2 border-b p-3">
@@ -314,18 +325,28 @@ function Todas({
           ejemplo="Persona, DNI o código"
           valor={busqueda.q ?? ''}
           alCambiar={(q) => filtrarPor({ q: q || undefined })}
+          className="min-w-0 max-md:flex-1"
         />
-        <Seleccion
-          aria-label="Estado"
-          tamano="sm"
-          className="w-full sm:w-44"
-          valor={busqueda.e ?? ''}
-          alCambiar={(e) => filtrarPor({ e: (e || undefined) as EstadoVacacion | undefined })}
-          opciones={[
-            { valor: '', titulo: 'Todos los estados' },
-            ...ESTADOS_DEL_FILTRO.map((e) => ({ valor: e, titulo: ESTADOS[e].titulo })),
-          ]}
+        <BotonDeFiltros
+          grupos={grupos}
+          alCambiar={alFiltrar}
+          alLimpiar={() => alFiltrar('e', [])}
+          resultados={{ total: data?.total, uno: 'solicitud', varios: 'solicitudes' }}
         />
+        <FiltrosPuestos grupos={grupos} alCambiar={alFiltrar} />
+        <div className="max-md:hidden">
+          <Seleccion
+            aria-label="Estado"
+            tamano="sm"
+            className="w-44"
+            valor={busqueda.e ?? ''}
+            alCambiar={(e) => filtrarPor({ e: (e || undefined) as EstadoVacacion | undefined })}
+            opciones={[
+              { valor: '', titulo: 'Todos los estados' },
+              ...ESTADOS_DEL_FILTRO.map((e) => ({ valor: e, titulo: ESTADOS[e].titulo })),
+            ]}
+          />
+        </div>
       </div>
       {!data ? (
         <Cargando error={error} />

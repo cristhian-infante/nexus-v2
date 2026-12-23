@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useState, type CSSProperties, useRef } from 'react'
 import { Outlet, useLocation } from '@tanstack/react-router'
+import { useElegidaALaVista } from './elegida-a-la-vista'
 import { ChevronLeft } from 'lucide-react'
 import {
   Breadcrumb,
@@ -28,6 +29,8 @@ import { Todo } from './todo'
  */
 export function Armazon() {
   const location = useLocation()
+  const contenido = useRef<HTMLElement>(null)
+  useElegidaALaVista(contenido)
   const camino = useCamino()
   const [hoja, setHoja] = useState<HojaAbierta>(null)
   const [lugar, setLugar] = useState<HTMLElement | null>(null)
@@ -72,7 +75,10 @@ export function Armazon() {
             )}
             <div ref={setLugar} />
           </div>
-          <main className="relative min-w-0 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:-mt-8 md:px-6 md:pb-4 print:mt-0 print:p-0">
+          <main
+            ref={contenido}
+            className="relative min-w-0 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:-mt-8 md:px-6 md:pb-4 print:mt-0 print:p-0"
+          >
             {activa === '/' ? (
               <Outlet />
             ) : (
