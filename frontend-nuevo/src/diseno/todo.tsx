@@ -2,13 +2,12 @@ import { useDeferredValue, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
-import { Pin, Search, Settings } from 'lucide-react'
+import { Search, Settings } from 'lucide-react'
 import { CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
 import { cn } from '@/lib/utils'
 import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
-import { useFijados } from './fijados'
 import type { GrupoMenu } from './menu'
 import { menuVisible } from './navegacion'
 
@@ -30,10 +29,17 @@ interface ResultadoBusqueda {
 }
 
 /**
- * Todo el sistema en una hoja: los módulos por área (el pin los pone en la barra) y, al escribir, un solo buscador de
- * equipos, personas, tickets, actas (GET /api/buscar, desde 2 letras), pantallas y acciones de donde se está.
+ * Un solo buscador de equipos, personas, tickets y actas (GET /api/buscar, desde 2 letras), pantallas y acciones de
+ * donde se está. En Inicio va a la vista (`enLinea`) y sus resultados caen debajo; en el resto, en una hoja (Ctrl+K),
+ * con los módulos por área mientras no se escribe.
  */
-export function Todo({ alCerrar }: { alCerrar: () => void }) {
+export function Todo({
+  alCerrar = () => undefined,
+  enLinea = false,
+}: {
+  alCerrar?: () => void
+  enLinea?: boolean
+}) {
   const navigate = useNavigate()
   const { puede } = useSesion()
   const grupos = menuVisible(puede)
@@ -50,19 +56,34 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
   const encontrados = consulta.length >= 2 ? (busqueda?.grupos ?? []) : []
 
   const ir = (ruta: string) => {
+    setTexto('')
     alCerrar()
     navigate({ to: ruta })
   }
 
   return (
-    <Command label="Buscar en todo el sistema">
-      <div className="flex h-13 items-center gap-3 rounded-full bg-muted px-5 focus-within:ring-2 focus-within:ring-ring">
+    <Command
+      label="Buscar en todo el sistema"
+      className="relative text-foreground"
+      onKeyDown={(evento) => evento.key === 'Escape' && enLinea && setTexto('')}
+      onBlur={(evento) => {
+        if (enLinea && !evento.currentTarget.contains(evento.relatedTarget)) setTexto('')
+      }}
+    >
+      <div
+        className={cn(
+          'flex items-center gap-3 px-5 focus-within:ring-2',
+          enLinea
+            ? 'vidrio h-15 rounded-[1.2rem] focus-within:ring-white/70'
+            : 'h-13 rounded-2xl bg-muted focus-within:ring-ring',
+        )}
+      >
         <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
         <Command.Input
-          autoFocus
+          autoFocus={!enLinea}
           value={texto}
           onValueChange={setTexto}
-          placeholder="Busca un equipo, una persona, un ticket o una pantalla"
+          placeholder="Busca un equipo, una persona o un ticket"
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded-md border bg-popover px-1.5 font-sans text-xs text-muted-foreground md:inline">
@@ -71,9 +92,18 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
       </div>
 
       {!texto.trim() ? (
-        <Modulos grupos={grupos} alCerrar={alCerrar} />
+        !enLinea && <Modulos grupos={grupos} alCerrar={alCerrar} />
       ) : (
-        <CommandList className="mt-3 max-h-[min(28rem,55dvh)]">
+        <CommandList
+          // Sin quitarle el foco al cuadro al elegir con el mouse
+          onMouseDown={(evento) => evento.preventDefault()}
+          className={cn(
+            'max-h-[min(28rem,55dvh)]',
+            enLinea
+              ? 'absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-2xl'
+              : 'mt-3',
+          )}
+        >
           <CommandEmpty>
             {isFetching ? 'Buscando…' : 'Nada coincide. Prueba con la serie, el DNI o el nombre.'}
           </CommandEmpty>
@@ -146,64 +176,36 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
 }
 
 function Modulos({ grupos, alCerrar }: { grupos: GrupoMenu[]; alCerrar: () => void }) {
-  const conTitulo = grupos.filter((g) => g.titulo)
-  const { fijados, alternar } = useFijados(conTitulo.flatMap((g) => g.items.map((i) => i.ruta!)))
+  const enlace =
+    'flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
   return (
     <>
-      <div
-        className={cn(
-          'mt-5 grid grid-cols-2 gap-x-3 gap-y-5',
-          conTitulo.length > 3 ? 'md:grid-cols-4' : 'md:grid-cols-3',
-        )}
-      >
-        {conTitulo.map((grupo) => (
-          <section key={grupo.titulo} aria-label={grupo.titulo} className="min-w-0">
-            <h3 className="mb-1.5 px-2 text-sm font-medium text-muted-foreground">
-              {grupo.titulo}
-            </h3>
-            <ul>
-              {grupo.items.map((item) => {
-                const fijado = fijados.includes(item.ruta!)
-                const Icono = item.icono
-                return (
-                  <li key={item.ruta} className="flex items-center rounded-xl hover:bg-accent">
-                    <Link
-                      to={item.ruta}
-                      onClick={alCerrar}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {Icono && <Icono className="size-5 shrink-0 text-primary" aria-hidden />}
-                      <span className="leading-tight">{item.titulo}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      aria-pressed={fijado}
-                      aria-label={`Fijar ${item.titulo} en la barra`}
-                      title={fijado ? 'Quitar de la barra' : 'Fijar en la barra'}
-                      onClick={() => alternar(item.ruta!)}
-                      className="hidden size-10 shrink-0 place-items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid"
-                    >
-                      <Pin
-                        aria-hidden
-                        className={cn(
-                          'size-4',
-                          fijado ? 'fill-primary text-primary' : 'text-muted-foreground/50',
-                        )}
-                      />
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
+      <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4">
+        {grupos
+          .filter((g) => g.titulo)
+          .map((grupo) => (
+            <section key={grupo.titulo} aria-label={grupo.titulo} className="min-w-0">
+              <h3 className="mb-1.5 px-2 text-sm font-medium text-muted-foreground">
+                {grupo.titulo}
+              </h3>
+              <ul>
+                {grupo.items.map((item) => {
+                  const Icono = item.icono
+                  return (
+                    <li key={item.ruta}>
+                      <Link to={item.ruta} onClick={alCerrar} className={enlace}>
+                        {Icono && <Icono className="size-5 shrink-0 text-primary" aria-hidden />}
+                        <span className="leading-tight">{item.titulo}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
       </div>
-      <div className="mt-4 border-t pt-2">
-        <Link
-          to="/configuracion"
-          onClick={alCerrar}
-          className="inline-flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-        >
+      <div className="mt-4 flex border-t pt-2">
+        <Link to="/configuracion" onClick={alCerrar} className={enlace}>
           <Settings className="size-5 text-primary" aria-hidden />
           Configuración
         </Link>

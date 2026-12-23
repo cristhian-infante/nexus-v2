@@ -35,11 +35,8 @@ export function MiFirmaDeCorreo() {
   }
 
   return (
-    <section className="rounded-xl border bg-card p-4" aria-labelledby="mi-firma">
-      <h2
-        id="mi-firma"
-        className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
-      >
+    <section className="vidrio rounded-3xl p-5 md:px-6" aria-labelledby="mi-firma">
+      <h2 id="mi-firma" className="mb-3 text-base font-semibold">
         Mi firma de correo
       </h2>
       <button

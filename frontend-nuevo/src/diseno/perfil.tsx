@@ -70,11 +70,7 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
 
   return (
     <div className="grid gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
-      <section className="relative flex flex-col overflow-hidden rounded-2xl bg-linear-160 from-[#0E5FD8] to-[#0A3C94] p-5 text-white">
-        <span
-          className="absolute -top-16 -right-20 size-52 rounded-full border-[2.2rem] border-white/12"
-          aria-hidden
-        />
+      <section className="relative flex flex-col overflow-hidden rounded-2xl bg-linear-160 from-[#1c7bff] to-[#0a2c86] p-5 text-white">
         <Cara
           usuario={usuario}
           className="size-20 bg-white from-white to-white text-2xl text-[#0E5FD8]"
@@ -199,7 +195,7 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
                 guardarApariencia(valor)
               }}
               className={cn(
-                'min-h-10 rounded-full px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-10 rounded-lg px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 tema === valor
                   ? 'bg-primary font-medium text-primary-foreground'
                   : 'text-muted-foreground hover:bg-accent',

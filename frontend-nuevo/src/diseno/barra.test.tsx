@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alternar } from './fijados'
 import { Armazon } from './armazon'
 
 const RESUMEN = {
@@ -58,23 +57,22 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('la barra de abajo', () => {
-  it('dice cuánto falta por cerrar y cuántos avisos faltan leer, y muestra solo lo que el rol permite', async () => {
+describe('la barra', () => {
+  it('muestra solo las áreas que el rol permite, con lo que hay por hacer en cada módulo', async () => {
     abrir(['soporte.tickets.crear'])
+    const barra = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(within(barra).queryByRole('button', { name: 'Inventario' })).toBeNull()
+    fireEvent.keyDown(within(barra).getByRole('button', { name: 'Soporte' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Tickets' })).toBeInTheDocument()
     expect(
-      await screen.findByRole('link', { name: 'Inicio: 1 por cerrar y 3 avisos sin leer' }),
+      await screen.findByRole('menuitem', { name: /Solicitudes Solicitudes por aprobar: 2/ }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Tickets' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Equipos' })).toBeNull()
   })
 
-  it('desde Todo se fija un módulo y aparece en la barra', async () => {
-    abrir(['operaciones.compras.ver'])
-    const barra = await screen.findByRole('navigation', { name: 'Navegación principal' })
-    expect(within(barra).queryByText('Compras')).toBeNull()
-    fireEvent.click(within(barra).getByRole('button', { name: /^Todo/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Fijar Compras en la barra' }))
-    expect(within(barra).getByText('Compras')).toBeInTheDocument()
+  it('la campana dice cuántos avisos faltan leer y los abre al lado', async () => {
+    abrir([])
+    fireEvent.click(await screen.findByRole('button', { name: 'Avisos: 3 sin leer' }))
+    expect(await screen.findByRole('dialog', { name: 'Avisos' })).toBeInTheDocument()
   })
 
   it('en Mi perfil se ve la ficha y se elige por dónde llegan los avisos', async () => {
@@ -90,12 +88,5 @@ describe('la barra de abajo', () => {
       ),
     )
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Teams' })).toBeChecked())
-  })
-})
-
-describe('fijar módulos', () => {
-  it('con la barra llena, el nuevo entra en lugar del último; y se puede quitar', () => {
-    expect(alternar(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['a', 'b', 'c', 'd', 'f'])
-    expect(alternar(['a', 'b'], 'a')).toEqual(['b'])
   })
 })

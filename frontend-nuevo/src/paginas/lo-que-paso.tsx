@@ -28,37 +28,13 @@ const ICONOS: Record<string, LucideIcon> = {
   vacacion: TreePalm,
   licencia: AppWindow,
 }
-const A_LA_VISTA = 3
 
-/** Los avisos que ya no piden nada o que cuentan qué cambió: los últimos en Inicio y todos en un panel */
-export function LoQuePaso() {
-  const { avisos, sinLeer } = useAvisos()
-  const [todos, setTodos] = useState(false)
-  if (avisos.length === 0) return null
+/** Los avisos, del más nuevo al más antiguo: se abre desde la campana de la barra */
+export function PanelDeAvisos({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
   return (
-    <section aria-labelledby="lo-que-paso" className="mt-6">
-      <div className="flex items-center gap-3">
-        <h2 id="lo-que-paso" className="font-heading text-xl font-bold">
-          Lo que pasó
-        </h2>
-        {sinLeer > 0 && (
-          <span className="text-sm text-muted-foreground tabular-nums">{sinLeer} sin leer</span>
-        )}
-        <Button variant="link" size="sm" className="ml-auto" onClick={() => setTodos(true)}>
-          Ver todo
-        </Button>
-      </div>
-      <ul className="mt-1 grid gap-x-6 md:grid-cols-3">
-        {avisos.slice(0, A_LA_VISTA).map((a) => (
-          <li key={a.id} className="min-w-0">
-            <FilaAviso aviso={a} />
-          </li>
-        ))}
-      </ul>
-      <PanelLateral abierto={todos} alCerrar={() => setTodos(false)}>
-        <TodosLosAvisos alAbrir={() => setTodos(false)} />
-      </PanelLateral>
-    </section>
+    <PanelLateral abierto={abierto} alCerrar={alCerrar}>
+      <TodosLosAvisos alAbrir={alCerrar} />
+    </PanelLateral>
   )
 }
 
@@ -69,7 +45,7 @@ function TodosLosAvisos({ alAbrir }: { alAbrir: () => void }) {
   return (
     <>
       <SheetHeader className="border-b pr-12">
-        <SheetTitle className="font-heading text-xl font-bold">Lo que pasó</SheetTitle>
+        <SheetTitle className="font-heading text-xl font-semibold">Avisos</SheetTitle>
         <SheetDescription>{sinLeer ? `${sinLeer} sin leer` : 'Ya leíste todo.'}</SheetDescription>
         <div className="flex flex-wrap items-center gap-1">
           {[false, true].map((valor) => (
@@ -105,7 +81,7 @@ function TodosLosAvisos({ alAbrir }: { alAbrir: () => void }) {
           <ul className="divide-y">
             {avisos.map((a) => (
               <li key={a.id}>
-                <FilaAviso aviso={a} completo alAbrir={alAbrir} />
+                <FilaAviso aviso={a} alAbrir={alAbrir} />
               </li>
             ))}
           </ul>
@@ -128,39 +104,22 @@ function TodosLosAvisos({ alAbrir }: { alAbrir: () => void }) {
   )
 }
 
-function FilaAviso({
-  aviso,
-  completo = false,
-  alAbrir,
-}: {
-  aviso: Aviso
-  completo?: boolean
-  alAbrir?: () => void
-}) {
+function FilaAviso({ aviso, alAbrir }: { aviso: Aviso; alAbrir: () => void }) {
   const abrir = useAbrirAviso()
   const Icono = ICONOS[aviso.modulo] ?? Bell
   return (
     <button
       type="button"
       onClick={() => {
-        alAbrir?.()
+        alAbrir()
         abrir(aviso)
       }}
       className="-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-xl px-2 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icono className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
       <span className="min-w-0 flex-1 text-sm">
-        <span className={cn('block', !completo && 'truncate', !aviso.leida && 'font-semibold')}>
-          {aviso.titulo}
-        </span>
-        <span
-          className={cn(
-            'text-xs text-muted-foreground',
-            completo ? 'block text-pretty' : 'line-clamp-2',
-          )}
-        >
-          {aviso.mensaje}
-        </span>
+        <span className={cn('block', !aviso.leida && 'font-semibold')}>{aviso.titulo}</span>
+        <span className="block text-xs text-pretty text-muted-foreground">{aviso.mensaje}</span>
         <span className="block text-xs text-muted-foreground">{haceCuanto(aviso.creadaEn)}</span>
       </span>
       {!aviso.leida && (

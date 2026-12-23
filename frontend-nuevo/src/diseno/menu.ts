@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 
 /**
- * Los módulos por área (la hoja "Todo" y los que se fijan en la barra): solo los ya construidos en la nueva versión. Se ordena módulo por módulo
+ * Los módulos por área (la barra de arriba y el buscador): solo los ya construidos. Se ordena módulo por módulo
  * (docs/guia-nueva-version.md § 7): cada uno, al construirse, define aquí su lugar, su ícono y su permiso. Lo que aún
  * no está se sigue usando en la versión actual. Sin permiso, lo ve cualquiera con sesión.
  */

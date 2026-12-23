@@ -106,7 +106,7 @@ export interface AvisoEnVivo {
 }
 
 /**
- * Escucha los avisos del servidor (/api/eventos) mientras la pestaña está abierta: actualiza la lista y el anillo y
+ * Escucha los avisos del servidor (/api/eventos) mientras la pestaña está abierta: actualiza la lista y los pendientes y
  * entrega el aviso para mostrarlo. Los "silenciosos" son el acuse de lo que uno mismo acaba de hacer: no se muestran.
  */
 export function useAvisosEnVivo(alLlegar: (aviso: AvisoEnVivo) => void): void {

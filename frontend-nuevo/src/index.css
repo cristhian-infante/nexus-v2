@@ -1,23 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/red-hat-display';
-@import '@fontsource-variable/red-hat-text';
+@import '@fontsource-variable/instrument-sans';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: 'Red Hat Display Variable', var(--font-sans);
+  --font-heading: var(--font-sans);
   --font-sans:
-    'Red Hat Text Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    'Instrument Sans Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-marca: var(--marca);
   --color-marca-claro: var(--marca-claro);
-  --color-muelle: var(--muelle);
-  --color-muelle-claro: var(--muelle-claro);
-  --color-anillo-urgente: #ef5b43;
-  --color-anillo-espera: #ffb224;
-  --color-anillo-curso: var(--anillo-curso);
-  --color-anillo-cerrado: var(--anillo-cerrado);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -50,77 +43,137 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* La identidad sale del logo: el azul de su anillo sobre un fondo de bruma; la barra, azul noche. Claro y oscuro. */
+/* La identidad sale del logo: ondas azules de fondo (diseno/ola.tsx) y paneles de vidrio encima. Claro y oscuro. */
 :root {
   color-scheme: light;
 
-  /* Lo que ocupan arriba el logo y abajo la barra (las bandejas llenan el resto de la pantalla) */
-  --alto-armazon: 9.25rem;
+  /* Lo que ocupan arriba la barra y abajo el margen (las bandejas llenan el resto); con migas crece en armazon.tsx */
+  --alto-armazon: 6.75rem;
 
   --marca: #0a3c94;
   --marca-claro: #3fa9f5;
-  --muelle: #0a1d3a;
-  --muelle-claro: #1b355c;
-  --anillo-curso: #aebfd4;
-  --anillo-cerrado: #0e5fd8;
 
-  --chart-1: #0e5fd8;
-  --chart-2: #3fa9f5;
-  --chart-3: oklch(0.68 0.14 160);
-  --chart-4: #ffb224;
-  --chart-5: #ef5b43;
-  --radius: 0.875rem;
-  --background: #e9f0f8;
-  --foreground: #0a1d3a;
+  --vidrio: linear-gradient(165deg, rgb(255 255 255 / 0.93), rgb(255 255 255 / 0.76));
+  --vidrio-borde: rgb(255 255 255 / 0.85);
+  --vidrio-sombra: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 26px 50px -30px rgb(10 40 111 / 0.5);
+  /* Para lo que se lee mucho (listas y fichas): casi sólido */
+  --lamina: rgb(250 252 255 / 0.97);
+
+  --chart-1: #0f57e2;
+  --chart-2: #37a6ff;
+  --chart-3: oklch(0.6 0.13 165);
+  --chart-4: #d98a00;
+  --chart-5: #cb2a38;
+  --radius: 0.75rem;
+  --background: #eaf1fb;
+  --foreground: #0a1b3d;
   --card: #ffffff;
-  --card-foreground: #0a1d3a;
-  --popover: #ffffff;
-  --popover-foreground: #0a1d3a;
-  --primary: #0e5fd8;
+  --card-foreground: #0a1b3d;
+  --popover: #fbfdff;
+  --popover-foreground: #0a1b3d;
+  --primary: #0f57e2;
   --primary-foreground: #ffffff;
-  --secondary: #dce8f6;
+  --secondary: #e0eafb;
   --secondary-foreground: #12305c;
-  --muted: #edf3fa;
-  --muted-foreground: #50637e;
-  --accent: #dfeafa;
+  --muted: #eef3fb;
+  --muted-foreground: #475a7f;
+  --accent: #e4edfd;
   --accent-foreground: #12305c;
-  --destructive: oklch(0.55 0.2 28);
-  --border: #cfdbe9;
-  --input: #bccbdd;
-  --ring: #3fa9f5;
+  --destructive: #cb2a38;
+  --border: #d5dfee;
+  --input: #becce0;
+  --ring: #3f8cf5;
 }
 
 .dark {
   color-scheme: dark;
 
-  --muelle: #1a3355;
-  --muelle-claro: #2a4a75;
-  --anillo-curso: #48648c;
-  --anillo-cerrado: #2f83ee;
+  --vidrio: linear-gradient(165deg, rgb(30 46 82 / 0.78), rgb(14 24 47 / 0.74));
+  --vidrio-borde: rgb(160 195 255 / 0.2);
+  --vidrio-sombra: inset 0 1px 0 rgb(190 215 255 / 0.14), 0 30px 60px -30px rgb(0 0 0);
+  --lamina: rgb(13 22 41 / 0.95);
 
-  --chart-1: #5aaeff;
+  --chart-1: #69a8ff;
   --chart-2: #8ccbff;
-  --chart-3: oklch(0.75 0.14 160);
-  --chart-4: #ffb224;
-  --chart-5: #f5806c;
-  --background: #081426;
-  --foreground: #eef4fc;
-  --card: #10223d;
-  --card-foreground: #eef4fc;
-  --popover: #132846;
-  --popover-foreground: #eef4fc;
-  --primary: #5aaeff;
-  --primary-foreground: #06162c;
-  --secondary: #1d3759;
-  --secondary-foreground: #eef4fc;
-  --muted: #18304f;
-  --muted-foreground: #a3b6cf;
-  --accent: #1d3759;
-  --accent-foreground: #eef4fc;
-  --destructive: oklch(0.7 0.18 24);
-  --border: #24405f;
-  --input: #35557b;
-  --ring: #5aaeff;
+  --chart-3: oklch(0.8 0.14 165);
+  --chart-4: #ffbc5c;
+  --chart-5: #ff7c80;
+  --background: #060b17;
+  --foreground: #f0f5ff;
+  --card: #101a30;
+  --card-foreground: #f0f5ff;
+  --popover: #131e36;
+  --popover-foreground: #f0f5ff;
+  --primary: #69a8ff;
+  --primary-foreground: #04122b;
+  --secondary: #1d2c4c;
+  --secondary-foreground: #f0f5ff;
+  --muted: #18243f;
+  --muted-foreground: #a3b3d3;
+  --accent: #1c2b4b;
+  --accent-foreground: #f0f5ff;
+  --destructive: #ff7c80;
+  --border: #243352;
+  --input: #354a72;
+  --ring: #69a8ff;
+}
+
+@utility vidrio {
+  background: var(--vidrio);
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: var(--vidrio-sombra);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+/* La barra de arriba: se lee en blanco también cuando debajo pasa una lista clara */
+@utility vidrio-azul {
+  background: linear-gradient(165deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06))
+    rgb(18 66 184 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.32);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 18px 40px -22px rgb(4 20 70 / 0.7);
+  backdrop-filter: blur(24px) saturate(1.6);
+  .dark & {
+    background-color: rgb(20 38 86 / 0.74);
+    border-color: rgb(160 195 255 / 0.24);
+  }
+}
+
+/* Las pantallas sin tarjetas propias (fichas, listas a todo el ancho) van sobre una lámina; las bandejas ya tienen las
+   suyas. Sin desenfoque: dentro de él, lo fijo a la ventana dejaría de estarlo. */
+.lamina:not(:has(> [class*='--alto-armazon'])) {
+  background: var(--lamina);
+  border: 1px solid var(--vidrio-borde);
+  border-radius: 1.25rem;
+  box-shadow: var(--vidrio-sombra);
+  padding: 1rem;
+  @media (width >= 48rem) {
+    padding: 1.25rem 1.5rem 1.5rem;
+  }
+  @media print {
+    all: unset;
+  }
+}
+
+/* Las bandejas: cada panel, con la misma forma que el resto de los vidrios */
+[class*='--alto-armazon'] > .bg-card {
+  border-color: var(--vidrio-borde);
+  border-radius: 1.25rem;
+  box-shadow: var(--vidrio-sombra);
+}
+
+/* Los paneles laterales flotan, como el resto de los vidrios */
+@media (width >= 48rem) {
+  [data-slot='sheet-content'][data-side='right'] {
+    inset-block: 0.875rem;
+    right: 0.875rem;
+    height: auto;
+    border: 1px solid var(--vidrio-borde);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    box-shadow: 0 30px 80px -20px rgb(3 10 30 / 0.55);
+  }
 }
 
 @layer base {
@@ -128,14 +181,14 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
   }
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
   }
 }
 

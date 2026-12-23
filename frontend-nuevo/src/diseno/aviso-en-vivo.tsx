@@ -12,7 +12,7 @@ import {
 
 const VISIBLE_MS = 9_000
 
-/** El aviso que acaba de llegar, sobre la barra. Se va solo y queda en "Lo que pasó"; con el cursor encima, espera. */
+/** El aviso que acaba de llegar, bajo la barra (en el celular, sobre el menú). Se va solo y queda en Avisos; con el cursor encima, espera. */
 export function AvisoEnVivo() {
   const router = useRouter()
   const abrir = useAbrirAviso()
@@ -33,19 +33,19 @@ export function AvisoEnVivo() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-2 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center"
+      className="pointer-events-none fixed inset-x-2.5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:inset-x-6 md:top-22 md:bottom-auto md:justify-end"
     >
       {aviso && (
         <div
           key={aviso.titulo + aviso.mensaje}
           onPointerEnter={() => setEncima(true)}
           onPointerLeave={() => setEncima(false)}
-          className="pointer-events-auto flex w-full max-w-xl animate-in items-center gap-3 rounded-[1.9rem] bg-muelle py-2 pr-2 pl-5 text-white shadow-[0_14px_36px_-12px_rgb(6_22_48/0.6)] duration-300 fade-in-0 slide-in-from-bottom-8 zoom-in-75 motion-reduce:animate-none"
+          className="pointer-events-auto flex w-full max-w-lg animate-in items-center gap-3 rounded-2xl border border-(--vidrio-borde) bg-popover py-2.5 pr-2.5 pl-4 text-popover-foreground shadow-2xl duration-300 fade-in-0 slide-in-from-bottom-6 md:slide-in-from-top-4 motion-reduce:animate-none"
         >
-          <BellRing className="size-5 shrink-0 text-[#3FA9F5]" aria-hidden />
+          <BellRing className="size-5 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{aviso.titulo || 'Aviso nuevo'}</p>
-            <p className="line-clamp-2 text-xs text-[#B9CDE6]">{aviso.mensaje}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground">{aviso.mensaje}</p>
           </div>
           {rutaDeAviso(aviso.url) && (
             <button
@@ -58,7 +58,7 @@ export function AvisoEnVivo() {
                 abrir(guardado ?? aviso)
                 setAviso(null)
               }}
-              className="h-10 shrink-0 rounded-full bg-white px-5 text-sm font-semibold text-[#0A1D3A] outline-none focus-visible:ring-2 focus-visible:ring-[#3FA9F5]"
+              className="h-10 shrink-0 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Abrir
             </button>
@@ -67,7 +67,7 @@ export function AvisoEnVivo() {
             type="button"
             aria-label="Quitar el aviso"
             onClick={() => setAviso(null)}
-            className="grid size-10 shrink-0 place-items-center rounded-full outline-none hover:bg-muelle-claro focus-visible:ring-2 focus-visible:ring-[#3FA9F5]"
+            className="grid size-10 shrink-0 place-items-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-4.5" aria-hidden />
           </button>

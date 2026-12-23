@@ -1,25 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rutaDeAviso, yaLoVe } from '@/nucleo/avisos'
-import { haceCuanto } from './hace-cuanto'
-import { anotarDia } from './pendientes'
-
-const actas = { clave: 'actas', titulo: 'Actas por firmar' }
-const vencidos = { clave: 'vencidos', titulo: 'Tickets vencidos' }
-
-describe('el anillo del día', () => {
-  it('lo que estuvo pendiente hoy y ya no está quedó cerrado; si vuelve, se abre otra vez', () => {
-    const primera = anotarDia(null, '2026-12-22', [actas, vencidos])
-    expect(primera.cerradas).toEqual({})
-    const segunda = anotarDia(primera.dia, '2026-12-22', [vencidos])
-    expect(segunda.cerradas).toEqual({ actas: 'Actas por firmar' })
-    expect(anotarDia(segunda.dia, '2026-12-22', [actas, vencidos]).cerradas).toEqual({})
-  })
-
-  it('al día siguiente empieza de nuevo', () => {
-    const ayer = anotarDia(null, '2026-12-21', [actas]).dia
-    expect(anotarDia(ayer, '2026-12-22', []).cerradas).toEqual({})
-  })
-})
+import { rutaDeAviso, yaLoVe } from './avisos'
+import { haceCuanto } from '@/paginas/hace-cuanto'
 
 describe('los avisos', () => {
   it('se abren en este mismo sitio aunque traigan el dominio de otro', () => {

@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useState } from 'react'
-import { Link, Outlet, useLocation } from '@tanstack/react-router'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { Outlet, useLocation } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import {
   Breadcrumb,
@@ -13,15 +13,16 @@ import { cn } from '@/lib/utils'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { nombreApp } from '@/nucleo/marca'
 import { AvisoEnVivo } from './aviso-en-vivo'
+import { Barra, BarraMovil, type HojaAbierta } from './barra'
 import { Hoja } from './hoja'
 import { pantallaDe } from './menu'
-import { Muelle, type HojaAbierta } from './muelle'
+import { Ola } from './ola'
 import { MiPerfil } from './perfil'
 import { Todo } from './todo'
 
 /**
- * El armazón de todas las pantallas con sesión: arriba el logo y el camino, en medio la pantalla a todo el ancho y
- * abajo la barra (el anillo del día, los módulos fijados, Todo y Mi perfil), igual en la computadora y en el celular.
+ * El armazón de todas las pantallas con sesión: el fondo de ondas, la barra de vidrio arriba (en el celular, las áreas
+ * abajo) y la pantalla. El camino recorrido solo aparece cuando hay a dónde volver.
  */
 export function Armazon() {
   const location = useLocation()
@@ -45,76 +46,82 @@ export function Armazon() {
     return () => window.removeEventListener('keydown', alPulsar)
   }, [])
 
+  const enInicio = activa === '/'
+  const conMigas = !enInicio && camino.length > 1
+
   return (
-    <>
-      <header className="flex h-14 items-center gap-4 px-4 md:px-6 print:hidden">
-        <Link
-          to="/"
-          onClick={cerrar}
-          className={cn(
-            'shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            camino.length > 1 && 'max-md:hidden',
-          )}
-        >
-          <img
-            src="/images/marca/logo-horizontal.png"
-            alt={nombreApp()}
-            className="h-8 w-auto md:h-9"
-          />
-        </Link>
-        {activa !== '/' && <Migas camino={camino} />}
-      </header>
-      <main className="min-w-0 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 lg:pb-[5.25rem] print:p-0">
-        <Outlet />
+    <div style={conMigas ? ({ '--alto-armazon': '8.5rem' } as CSSProperties) : undefined}>
+      <Ola corta={!enInicio} />
+      <Barra activa={activa} hoja={hoja} alAbrir={setHoja} />
+      {conMigas && (
+        <div className="flex h-10 items-center px-5 text-white md:px-8 print:hidden">
+          <Migas camino={camino} />
+        </div>
+      )}
+      <main
+        className={cn(
+          'min-w-0 px-3 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:px-6 md:pb-5 print:p-0',
+          !conMigas && 'pt-3.5',
+        )}
+      >
+        {enInicio ? (
+          <Outlet />
+        ) : (
+          <div className="lamina">
+            <Outlet />
+          </div>
+        )}
       </main>
-      <Muelle activa={activa} hoja={hoja} alAbrir={setHoja} />
+      <BarraMovil activa={activa} alAbrir={setHoja} />
       <AvisoEnVivo />
       <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
         <Todo alCerrar={cerrar} />
       </Hoja>
-      <Hoja abierta={hoja === 'perfil'} alCerrar={cerrar} titulo="Mi perfil">
+      <Hoja
+        abierta={hoja === 'perfil'}
+        alCerrar={cerrar}
+        titulo="Mi perfil"
+        className="md:right-6 md:left-auto md:translate-x-0"
+      >
         <MiPerfil alCerrar={cerrar} />
       </Hoja>
       <PanelVistaRapida />
-    </>
+    </div>
   )
 }
 
-/** Las migas con el camino real. En el celular, solo "‹ Volver a …" (o el título si no hay a dónde volver). */
+/** Las migas con el camino real. En el celular, solo "‹ Volver a …". */
 function Migas({ camino }: { camino: Entrada[] }) {
   const irA = useIrAEntrada()
-  const actual = camino[camino.length - 1]
-  const anterior = camino.length > 1 ? camino[camino.length - 2] : null
+  const anterior = camino[camino.length - 2]
 
   return (
     <>
       <div className="min-w-0 md:hidden">
-        {anterior ? (
-          <button
-            type="button"
-            onClick={() => irA(anterior)}
-            className="flex min-h-11 items-center gap-1 truncate text-sm font-medium"
-          >
-            <ChevronLeft className="size-4 shrink-0" aria-hidden />
-            <span className="truncate">{anterior.titulo}</span>
-          </button>
-        ) : (
-          <span className="truncate text-base font-semibold">{actual?.titulo}</span>
-        )}
+        <button
+          type="button"
+          onClick={() => irA(anterior)}
+          className="flex min-h-11 items-center gap-1 truncate text-sm font-medium"
+        >
+          <ChevronLeft className="size-4 shrink-0" aria-hidden />
+          <span className="truncate">{anterior.titulo}</span>
+        </button>
       </div>
       <Breadcrumb className="hidden min-w-0 md:block">
-        <BreadcrumbList className="flex-nowrap">
+        <BreadcrumbList className="flex-nowrap text-white/80">
           {camino.map((entrada, posicion) => (
             <Fragment key={entrada.indice}>
               {posicion > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem className="min-w-0">
                 {posicion === camino.length - 1 ? (
-                  <BreadcrumbPage className="truncate">{entrada.titulo}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate font-medium text-white">
+                    {entrada.titulo}
+                  </BreadcrumbPage>
                 ) : (
                   <button
                     type="button"
                     onClick={() => irA(entrada)}
-                    className="truncate transition-colors hover:text-foreground"
+                    className="truncate transition-colors hover:text-white"
                   >
                     {entrada.titulo}
                   </button>

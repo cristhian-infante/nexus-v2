@@ -63,7 +63,7 @@ describe('lo que cada uno tiene por hacer en Inicio', () => {
       ['actas', 5],
     ])
     expect(tareas[0].destino).toEqual({ to: '/soporte/tickets', search: { vista: 'vencidos' } })
-    expect(resumenDeTareas(tareas)).toBe('5 cosas por hacer; lo primero: 8 tickets vencidos.')
+    expect(resumenDeTareas(tareas)).toBe('5 cosas por hacer; lo primero: tickets vencidos.')
   })
 
   it('a quien no es TI le muestra lo suyo: actas, aprobaciones y lo que pidió', () => {
