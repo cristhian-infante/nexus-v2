@@ -131,8 +131,8 @@ elimina.
 - Pulido: espaciados consistentes, transiciones solo para mostrar un cambio, foco visible, números tabulares en
   tablas y contadores, textos con `text-pretty`.
 - Accesibilidad: todo usable con teclado, contraste AA, etiquetas en los campos y en los botones que solo tienen ícono.
-- **Ingreso:** el fondo es una carta de navegación quieta (`public/images/ingreso/carta.svg`), con una hoja que trae el único
-  botón. Los avisos salen encima del botón y la ayuda se abre ahí mismo.
+- **Ingreso:** el fondo es una carta de navegación quieta (`public/images/ingreso/carta.svg`), con una tarjeta de vidrio que
+  trae el único botón. Los avisos salen encima del botón y la ayuda se abre ahí mismo.
 
 ## 7. Cómo se migra
 
