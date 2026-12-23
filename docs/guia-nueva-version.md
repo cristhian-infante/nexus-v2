@@ -90,8 +90,8 @@ elimina.
 - **Ficha:** encabezado con identificador, estado y acciones (una principal y "Más acciones"); el contenido en
   secciones; línea de tiempo cuando el registro tiene un recorrido (actas, solicitudes, vacaciones).
 - **Sin tarjetas vacías:** en Inicio solo se dibuja lo que tiene contenido; si no hay nada, una línea "Estás al día".
-- **Palabras de quien lee:** a quien no es de TI, su equipo se le nombra por el modelo (`nombreDeEquipo`), no por la
-  etiqueta de inventario. El código, la serie y el IMEI van al final, en "Si TI te lo pide" (`src/paginas/mi-equipo.tsx`).
+- **Palabras de quien lee:** lo que cada uno tiene a su cargo (en Inicio y en Mi perfil, también TI) se nombra por el modelo
+  (`nombreDeEquipo`), no por la etiqueta de inventario. El código, la serie y el IMEI van al final, en "Si TI te lo pide" (`src/paginas/mi-equipo.tsx`).
 - **Filtros en el celular:** una sola fila que se desliza (las vistas o el estado); todo lo demás va en `BotonDeFiltros`,
   junto al buscador, con `FiltrosPuestos` debajo. Nunca dos filas. La vista elegida se centra sola.
 - **Administración:** los aprobadores y responsables de todo el sistema se eligen en un solo lugar (Áreas y

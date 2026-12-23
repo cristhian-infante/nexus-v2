@@ -592,12 +592,10 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
             <>
               <CuadroDeEquipo tipo={e.tipo} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {veFicha ? [e.tipo, e.etiqueta].filter(Boolean).join(' ') : nombreDeEquipo(e)}
-                </span>
+                <span className="block truncate text-sm font-medium">{nombreDeEquipo(e)}</span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {[
-                    veFicha ? [e.fabricante, e.modelo].filter(Boolean).join(' ') : e.tipo,
+                    e.tipo !== nombreDeEquipo(e) && e.tipo,
                     e.lineaNumero && `línea ${e.lineaNumero}`,
                   ]
                     .filter(Boolean)

@@ -110,7 +110,7 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
                 <>
                   <IconoDeEquipo tipo={e.tipo} className="text-primary" />
                   <span className="min-w-0 flex-1 truncate">
-                    {veFicha ? [e.tipo, e.etiqueta].filter(Boolean).join(' ') : nombreDeEquipo(e)}
+                    {nombreDeEquipo(e)}
                     {e.lineaNumero && (
                       <span className="text-muted-foreground">, línea {e.lineaNumero}</span>
                     )}
