@@ -14,6 +14,7 @@ import { PanelLateral } from '@/compartido/panel'
 import { PanelVistaRapida } from '@/compartido/vista-rapida'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { Escaner } from '@/modulos/inventario/equipos/escaner'
+import { Novedades } from '@/modulos/novedades/novedades'
 import { nombreApp } from '@/nucleo/marca'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
@@ -95,6 +96,9 @@ export function Armazon() {
         </Hoja>
         <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
           <MiPerfil alCerrar={cerrar} />
+        </PanelLateral>
+        <PanelLateral abierto={hoja === 'novedades'} alCerrar={cerrar}>
+          <Novedades alCerrar={cerrar} />
         </PanelLateral>
         <PanelVistaRapida />
         <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />

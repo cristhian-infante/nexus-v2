@@ -1,0 +1,228 @@
+import {
+  AppWindow,
+  ArrowLeftRight,
+  Bell,
+  Building2,
+  CalendarDays,
+  DatabaseBackup,
+  FilePenLine,
+  FileSignature,
+  House,
+  Image,
+  Laptop,
+  LayoutPanelTop,
+  Library,
+  ListChecks,
+  LogIn,
+  Network,
+  PackageX,
+  PanelRight,
+  ReceiptText,
+  RefreshCw,
+  ScanLine,
+  Search,
+  ShieldCheck,
+  Smartphone,
+  UserRound,
+  UsersRound,
+} from 'lucide-react'
+import { ANTERIORES } from './anteriores'
+import type { VersionPublicada } from './modelo'
+
+/**
+ * Lo que cambió en cada versión; la primera es la más reciente. Al publicar, cada cambio que se note agrega aquí el
+ * suyo (con `desde` si es una corrección, p. ej. '4.0.1') y se pone la fecha. El número que corre lo da el backend.
+ */
+export const VERSIONES: VersionPublicada[] = [
+  {
+    version: '4.0',
+    fecha: null,
+    titulo: '{app}, completamente renovado',
+    resumen: 'Pantallas nuevas, más rápidas y pensadas también para el celular.',
+    cambios: [
+      {
+        tipo: 'nuevo',
+        icono: Laptop,
+        texto: 'Mi equipo: mira los datos de lo que tienes a tu cargo, por su modelo.',
+        enlace: '/',
+      },
+      {
+        tipo: 'nuevo',
+        icono: ScanLine,
+        texto: 'Escanea la etiqueta, la serie o el IMEI desde el celular para abrir la ficha.',
+        permiso: 'inventario.equipos.ver',
+        enlace: '/inventario/equipos',
+      },
+      {
+        tipo: 'nuevo',
+        icono: FilePenLine,
+        texto:
+          'Arma los formatos de actas e informes en la misma hoja, elige dónde va cada firma y crea formatos propios.',
+        permiso: 'configuracion.formatos.gestionar',
+        enlace: '/configuracion/formatos',
+      },
+      {
+        tipo: 'nuevo',
+        icono: Smartphone,
+        texto:
+          'Reserva una línea para una persona, con equipo o sin él, y filtra las líneas por plan.',
+        permiso: 'inventario.lineas.ver',
+        enlace: '/inventario/lineas',
+      },
+      {
+        tipo: 'nuevo',
+        icono: UsersRound,
+        texto: 'Elige quién atiende cada módulo de SIGA y cada aplicación.',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/configuracion/catalogos?c=reparto',
+      },
+      {
+        tipo: 'nuevo',
+        icono: DatabaseBackup,
+        texto: 'Copias de seguridad de los datos y los archivos, también en una carpeta de red.',
+        permiso: 'sistema.copias-seguridad',
+        enlace: '/configuracion/datos',
+      },
+      {
+        tipo: 'nuevo',
+        icono: RefreshCw,
+        texto: 'Trae a los usuarios y su puesto desde Microsoft.',
+        permiso: 'seguridad.usuarios.ver',
+        enlace: '/configuracion/seguridad?p=microsoft',
+      },
+      {
+        tipo: 'mejorado',
+        icono: LayoutPanelTop,
+        texto: 'El menú está arriba, por áreas, y deja más espacio para trabajar.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: House,
+        texto: 'Inicio muestra solo lo que te toca hacer.',
+        enlace: '/',
+      },
+      {
+        tipo: 'mejorado',
+        icono: PanelRight,
+        texto: 'Todo se abre en un panel al lado, sin perder la lista donde estabas.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Search,
+        texto: 'El buscador se abre con Ctrl K y encuentra tus tickets y tus actas.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Bell,
+        texto: 'La campana te muestra los avisos en el momento en que llegan.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Smartphone,
+        texto:
+          'En el celular funciona como una app: barra abajo, listas en tarjetas y filtros en un panel.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: LogIn,
+        texto: 'El ingreso tiene una portada nueva, con ayuda para entrar.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: UserRound,
+        texto: 'Tu perfil se abre desde tu foto: tus datos, tus equipos y por dónde te avisamos.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: FileSignature,
+        texto: 'En Actas ves las que te toca firmar y también las que ya firmaste.',
+        enlace: '/inventario/actas',
+      },
+      {
+        tipo: 'mejorado',
+        icono: UsersRound,
+        texto: 'Personas y usuarios están en una sola lista, con sus roles y sus equipos.',
+        permiso: 'organizacion.personas.ver',
+        enlace: '/configuracion/catalogos?c=personas',
+      },
+      {
+        tipo: 'mejorado',
+        icono: ArrowLeftRight,
+        texto:
+          'Los equipos se asignan, devuelven y transfieren desde su ficha: ya no hay una pantalla aparte.',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/equipos',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Library,
+        texto:
+          'Los catálogos están juntos en Administración, también los de soporte y solicitudes.',
+        permiso: 'soporte.catalogos.gestionar',
+        enlace: '/configuracion/catalogos',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Building2,
+        texto: 'Quién aprueba las vacaciones se elige en Áreas y aprobadores.',
+        permiso: 'soporte.solicitudes.configurar',
+        enlace: '/configuracion/areas',
+      },
+      {
+        tipo: 'mejorado',
+        icono: CalendarDays,
+        texto: 'Los mantenimientos y sus informes están en una sola pantalla.',
+        permiso: 'inventario.mantenimientos.ver',
+        enlace: '/inventario/mantenimientos',
+      },
+      {
+        tipo: 'mejorado',
+        icono: PackageX,
+        texto: 'El informe de baja se revisa y se firma sin salir de la lista.',
+        permiso: 'inventario.equipos.ver-detalle',
+        enlace: '/inventario/bajas',
+      },
+      {
+        tipo: 'mejorado',
+        icono: AppWindow,
+        texto: 'Programas y licencias están en una sola pantalla, y los repetidos se pueden unir.',
+        permiso: ['inventario.aplicaciones.ver', 'inventario.sistemas-operativos.ver'],
+        enlace: '/software/licencias',
+      },
+      {
+        tipo: 'mejorado',
+        icono: ListChecks,
+        texto: 'Calidad de datos ordena lo que falta por urgencia y se corrige en la misma fila.',
+        permiso: 'inventario.equipos.editar',
+        enlace: '/inventario/calidad-datos',
+      },
+      {
+        tipo: 'mejorado',
+        icono: ReceiptText,
+        texto:
+          'Completa el proveedor de varias compras a la vez y da la garantía a todos sus equipos.',
+        permiso: 'operaciones.compras.ver',
+        enlace: '/operaciones/compras',
+      },
+      {
+        tipo: 'mejorado',
+        icono: ShieldCheck,
+        texto: 'Los permisos de cada rol se ven agrupados por módulo.',
+        permiso: 'seguridad.roles.ver',
+        enlace: '/configuracion/seguridad',
+      },
+      {
+        tipo: 'corregido',
+        icono: Network,
+        texto: 'La MAC y la IP se escriben siempre con su formato correcto.',
+        permiso: 'inventario.equipos.editar',
+      },
+      {
+        tipo: 'corregido',
+        icono: Image,
+        texto: 'La foto del equipo se ve entera y se amplía al tocarla.',
+      },
+    ],
+  },
+  ...ANTERIORES,
+]

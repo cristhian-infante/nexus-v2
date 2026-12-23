@@ -9,6 +9,7 @@ import {
   Moon,
   Search,
   Settings,
+  Sparkles,
   Sun,
   type LucideIcon,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { useAvisos } from '@/nucleo/avisos'
+import { useNovedades } from '@/modulos/novedades/modelo'
 import { nombreApp } from '@/nucleo/marca'
 import { useSesion } from '@/nucleo/sesion'
 import { MenuDeAvisos } from '@/paginas/lo-que-paso'
@@ -39,7 +41,7 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { buscaDeTodos, menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
-export type HojaAbierta = 'todo' | 'perfil' | 'escaner' | null
+export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'escaner' | null
 
 const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactElement> = {
   Soporte: IconoSoporte,
@@ -170,22 +172,23 @@ export function Barra({ activa, alAbrir }: Props) {
             <MenuDeAvisos alAbrir={() => setAvisos(false)} />
           </PopoverContent>
         </Popover>
-        <MenuDePerfil alVerPerfil={() => alAbrir('perfil')} />
+        <MenuDePerfil alAbrir={alAbrir} />
       </div>
     </header>
   )
 }
 
-/** Quien ingresó: su ficha, el tema y salir */
+/** Quien ingresó: su ficha, el tema, qué cambió en el sistema y salir */
 function MenuDePerfil({
   movil = false,
-  alVerPerfil,
+  alAbrir,
 }: {
   /** En el celular es la foto al final de la barra de abajo */
   movil?: boolean
-  alVerPerfil: () => void
+  alAbrir: Props['alAbrir']
 }) {
   const { usuario } = useSesion()
+  const { version, hayNuevas } = useNovedades()
   const ficha = usePerfil().data?.ficha
   // Quien no tiene puesto ni en RR.HH. ni en Microsoft ve su área
   const puesto = ficha?.cargo ?? ficha?.area
@@ -197,17 +200,22 @@ function MenuDePerfil({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Tu perfil y opciones"
+          aria-label={hayNuevas ? 'Tu perfil y opciones, con novedades' : 'Tu perfil y opciones'}
           className={cn(
             'group flex shrink-0 items-center gap-2.5 rounded-lg p-1 text-left leading-tight whitespace-nowrap md:text-white md:hover:bg-white/10 xl:pr-2.5',
             movil ? 'flex-1 justify-center self-stretch' : 'max-md:hidden',
             FOCO,
           )}
         >
-          <Cara
-            usuario={usuario}
-            className="size-7.5 shrink-0 bg-[#6db1ff] text-[0.8rem] text-[#0a2550] transition-shadow group-aria-expanded:ring-2 group-aria-expanded:ring-primary md:size-8.5 md:group-aria-expanded:ring-white md:group-aria-expanded:ring-offset-2 md:group-aria-expanded:ring-offset-[#0d2c62]"
-          />
+          <span className="relative">
+            <Cara
+              usuario={usuario}
+              className="size-7.5 shrink-0 bg-[#6db1ff] text-[0.8rem] text-[#0a2550] transition-shadow group-aria-expanded:ring-2 group-aria-expanded:ring-primary md:size-8.5 md:group-aria-expanded:ring-white md:group-aria-expanded:ring-offset-2 md:group-aria-expanded:ring-offset-[#0d2c62]"
+            />
+            {hayNuevas && (
+              <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-[#e0322b] ring-2 ring-card md:ring-[#0d2c62]" />
+            )}
+          </span>
           <span className="hidden text-sm xl:block">
             <span className="block max-w-44 truncate font-medium">{usuario.nombre}</span>
             {puesto && (
@@ -223,7 +231,7 @@ function MenuDePerfil({
         collisionPadding={10}
         className="w-73"
       >
-        <DropdownMenuItem onSelect={alVerPerfil} className={cn(opcion, 'py-2.5')}>
+        <DropdownMenuItem onSelect={() => alAbrir('perfil')} className={cn(opcion, 'py-2.5')}>
           <Cara usuario={usuario} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.94rem] font-semibold">{usuario.nombre}</span>
@@ -262,6 +270,18 @@ function MenuDePerfil({
           ))}
         </div>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
+        <DropdownMenuItem onSelect={() => alAbrir('novedades')} className={opcion}>
+          <Sparkles className="size-5!" aria-hidden />
+          <span className="flex-1">Novedades</span>
+          {hayNuevas && (
+            <span aria-label="Sin ver" role="img" className="size-2 rounded-full bg-[#e0322b]" />
+          )}
+          {version && (
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">
+              {version}
+            </span>
+          )}
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={salir} className={opcion}>
           <LogOut className="size-5!" aria-hidden />
           <span className="text-foreground">Cerrar sesión</span>
@@ -330,7 +350,7 @@ export function BarraMovil({ activa, alAbrir }: Props) {
           </MenuDeArea>
         )
       })}
-      <MenuDePerfil movil alVerPerfil={() => alAbrir('perfil')} />
+      <MenuDePerfil movil alAbrir={alAbrir} />
     </nav>
   )
 }

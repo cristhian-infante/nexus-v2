@@ -155,7 +155,7 @@ elimina.
   - [ ] Se ve bien en 375 px y en escritorio, en claro y oscuro.
   - [ ] Esqueletos de carga, estado vacío y errores en su lugar.
   - [ ] Se revisó en el navegador, no solo compilando.
-  - [ ] Novedades y ayuda actualizadas.
+  - [ ] Novedades (`src/modulos/novedades/datos.ts`; la fecha se pone al publicar) y ayuda actualizadas.
 
 ### Inventario por módulo
 

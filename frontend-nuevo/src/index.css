@@ -624,6 +624,49 @@
   }
 }
 
+/* Barras de desplazamiento: finas, sin flechas ni fondo. En el celular se quedan las suyas, que no ocupan lugar */
+@layer base {
+  @media (pointer: fine) {
+    * {
+      --barra: color-mix(in oklab, var(--muted-foreground) 38%, transparent);
+    }
+    *::-webkit-scrollbar {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    *::-webkit-scrollbar-button {
+      display: none;
+    }
+    /* El borde transparente la deja fina a la vista, pero fácil de agarrar */
+    *::-webkit-scrollbar-thumb {
+      min-height: 2.5rem;
+      min-width: 2.5rem;
+      border: 0.25rem solid transparent;
+      border-radius: 999px;
+      background: var(--barra) content-box;
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      border-width: 0.1875rem;
+      background-color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+    }
+    *::-webkit-scrollbar-thumb:active {
+      border-width: 0.1875rem;
+      background-color: var(--primary);
+    }
+    /* Firefox no conoce lo de arriba */
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--barra) transparent;
+      }
+    }
+  }
+}
+
 /* Portada de ingreso: la carta de navegación, con aguas claras detrás de la tarjeta para que se note el vidrio */
 .ingreso {
   background:

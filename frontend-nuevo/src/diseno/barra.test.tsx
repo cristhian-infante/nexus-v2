@@ -23,6 +23,7 @@ const PERFIL = {
   teamsDisponible: true,
 }
 const pedidos = vi.fn()
+let novedadesVistas = '4.0.0'
 
 function abrir(permisos: string[]) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -41,6 +42,7 @@ function abrir(permisos: string[]) {
 beforeEach(() => {
   localStorage.clear()
   pedidos.mockReset()
+  novedadesVistas = '4.0.0'
   vi.stubGlobal('fetch', async (url: string, opciones?: RequestInit) => {
     pedidos(opciones?.method ?? 'GET', String(url), opciones?.body)
     const cuerpo = String(url).includes('/api/panel')
@@ -49,7 +51,9 @@ beforeEach(() => {
         ? PERFIL
         : String(url).includes('/api/notificaciones')
           ? { sinLeer: 3, hayMas: false, notificaciones: [] }
-          : {}
+          : String(url).includes('/api/novedades')
+            ? { version: '4.0.0', versionVista: novedadesVistas }
+            : {}
     return new Response(JSON.stringify(cuerpo), {
       headers: { 'Content-Type': 'application/json' },
     })
@@ -62,6 +66,17 @@ const perfilDeArriba = async () =>
   within(await screen.findByRole('banner')).getByRole('button', { name: 'Tu perfil y opciones' })
 
 describe('la barra', () => {
+  it('avisa en la foto que hay novedades sin ver y las abre desde el menú, con la versión', async () => {
+    novedadesVistas = '3.0.11'
+    abrir([])
+    const foto = await within(await screen.findByRole('banner')).findByRole('button', {
+      name: 'Tu perfil y opciones, con novedades',
+    })
+    fireEvent.keyDown(foto, { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Novedades.*4\.0\.0/ }))
+    await screen.findByText('Usas la versión 4.0.0')
+  })
+
   it('el menú de perfil cambia el tema sin cerrarse', async () => {
     abrir([])
     fireEvent.keyDown(await perfilDeArriba(), {
