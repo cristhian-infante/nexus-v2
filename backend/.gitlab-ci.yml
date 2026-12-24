@@ -25,6 +25,8 @@ backend:pruebas:
     paths:
       - .m2/repository
   script:
+    # pg_dump y pg_restore, para las pruebas de las copias de seguridad (la misma versión que la base)
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client-18
     - cd backend
     - chmod +x mvnw
     - ./mvnw -B test

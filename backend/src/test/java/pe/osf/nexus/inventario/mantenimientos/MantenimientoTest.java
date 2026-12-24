@@ -138,7 +138,7 @@ class MantenimientoTest extends PruebaIntegracion {
                         .content("{\"motivo\":\"No cambiaron la pasta térmica que se pidió\"}"))
                 .andExpect(jsonPath("$.estado").value("RECHAZADO"))
                 .andExpect(jsonPath("$.puedeFirmar").value(false));
-        assertThat(bd.queryForObject("SELECT data::json->>'titulo' FROM notifications WHERE notifiable_id = ? ORDER BY created_at DESC LIMIT 1",
+        assertThat(bd.queryForObject("SELECT data::json->>'titulo' FROM notifications WHERE notifiable_id = ? ORDER BY cmin::text::bigint DESC LIMIT 1",
                 String.class, tiId)).isEqualTo("Informe de mantenimiento rechazado");
         llenar(informe).andExpect(status().isOk());
         mvc.perform(post(API + "/informes/" + informe + "/enviar").header("Authorization", ti))
