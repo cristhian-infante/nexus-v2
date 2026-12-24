@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, CirclePlay } from 'lucide-react'
 import { urlApi } from '@/nucleo/api'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { nombreApp } from '@/nucleo/marca'
 import { cn } from '@/lib/utils'
+import { COMO_INGRESAR } from './guia/capitulos'
+import { VentanaGuia } from './guia/video-guia'
 
 const ruta = getRouteApi('/ingresar')
 
@@ -44,6 +47,7 @@ export function Ingresar() {
 
 /** Siempre oscura: el fondo es una carta de navegación (.ingreso, en index.css) y la tarjeta es vidrio sobre ella */
 export function Portada({ motivo }: { motivo?: string }) {
+  const [guia, setGuia] = useState(false)
   return (
     <main className="grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] ingreso text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-1">
       <section className="flex min-w-0 flex-col justify-between gap-10 px-6 py-8 lg:p-14">
@@ -104,7 +108,15 @@ export function Portada({ motivo }: { motivo?: string }) {
           <LogoMicrosoft />
           Ingresar con Microsoft
         </a>
-        <details className="group mt-6 border-t border-white/20 pt-3">
+        <button
+          type="button"
+          onClick={() => setGuia(true)}
+          className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md font-medium text-[#d3e0f3] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <CirclePlay className="size-5" aria-hidden />
+          ¿Primera vez? Mira cómo se usa
+        </button>
+        <details className="group mt-3 border-t border-white/20 pt-3">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-md font-medium focus-visible:outline-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
             ¿No puedes ingresar?
             <ChevronDown
@@ -122,6 +134,7 @@ export function Portada({ motivo }: { motivo?: string }) {
           </dl>
         </details>
       </section>
+      <VentanaGuia abierta={guia} alCerrar={() => setGuia(false)} desde={COMO_INGRESAR} />
     </main>
   )
 }

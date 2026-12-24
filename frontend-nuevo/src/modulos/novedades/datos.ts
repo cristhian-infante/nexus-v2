@@ -44,7 +44,8 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'nuevo',
         icono: PlayCircle,
-        texto: 'Los empleados tienen en su Inicio un video que enseña a usar {app}, paso a paso.',
+        texto:
+          'Un video enseña a usar {app}, paso a paso: está al ingresar, en el Inicio de los empleados y en el menú de tu foto.',
         enlace: '/',
       },
       {

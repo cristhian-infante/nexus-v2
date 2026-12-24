@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { Portada, saludo } from './ingresar'
@@ -23,4 +23,13 @@ it('solo muestra el aviso cuando algo impidió entrar, y siempre deja ingresar c
   expect(
     screen.getByRole('link', { name: 'Ingresar con Microsoft' }).getAttribute('href'),
   ).toContain(INICIAR_SESION)
+})
+
+it('antes de ingresar se puede ver cómo se usa, desde la parte de cómo ingresar', () => {
+  render(<Portada />)
+  fireEvent.click(screen.getByRole('button', { name: '¿Primera vez? Mira cómo se usa' }))
+  expect(screen.getByRole('button', { name: /^Cómo ingresar/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
 })

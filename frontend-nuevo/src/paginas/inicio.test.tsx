@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Contenido } from './inicio'
 import type { ResumenInicio, Tarea } from './inicio-modelo'
@@ -88,27 +88,36 @@ it('lo que tengo a mi cargo se nombra por el modelo, también para TI', async ()
   expect(screen.queryByText(/OSFCMP0158/)).toBeNull()
 })
 
-it('el video de cómo se usa se abre aquí mismo, salta a cada parte y, ya visto, pasa al final', async () => {
+it('el video de cómo se usa se abre aquí mismo y salta a cada parte', async () => {
   const ver = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
   abrir(VACIO)
-  const alDia = await screen.findByText(/Estás al día/)
-  const boton = screen.getByRole('button', { name: 'Ver video' })
-  // Aún no lo vio: va primero
-  expect(boton.compareDocumentPosition(alDia) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-  fireEvent.click(boton)
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver video' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Firmar un acta/ }))
   expect(document.querySelector('video')!.currentTime).toBeGreaterThan(0)
   expect(ver).toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+})
+
+it('el video se puede ocultar, deshacer, y oculto ya no vuelve a salir', async () => {
+  const ocultar = { name: 'Ocultar el video de mi Inicio' }
+  abrir(VACIO)
+  fireEvent.click(await screen.findByRole('button', ocultar))
+  expect(screen.getByRole('status')).toHaveTextContent('en el menú de tu foto')
+  fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', ocultar))
+  // Si no hace nada, el aviso se va solo; con el mouse encima, espera
+  fireEvent.mouseEnter(screen.getByRole('status'))
+  act(() => vi.advanceTimersByTime(20_000))
+  fireEvent.mouseLeave(screen.getByRole('status'))
+  act(() => vi.advanceTimersByTime(8_000))
+  expect(screen.queryByRole('status')).toBeNull()
+  vi.useRealTimers()
   cleanup()
 
   abrir(VACIO)
-  const alDiaDespues = await screen.findByText(/Estás al día/)
-  const botonDespues = screen.getByRole('button', { name: 'Ver video' })
-  expect(
-    alDiaDespues.compareDocumentPosition(botonDespues) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
+  await screen.findByText(/Estás al día/)
+  expect(screen.queryByRole('button', { name: 'Ver video' })).toBeNull()
+  expect(screen.queryByText(/Video oculto/)).toBeNull()
 })
 
 it('TI no ve el video del empleado', async () => {

@@ -77,6 +77,13 @@ describe('la barra', () => {
     await screen.findByText('Usas la versión 4.0.0')
   })
 
+  it('el video de cómo se usa siempre se abre desde el menú de perfil', async () => {
+    abrir([])
+    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Cómo se usa/ }))
+    expect(await screen.findByRole('list', { name: 'Partes del video' })).toBeInTheDocument()
+  })
+
   it('el menú de perfil cambia el tema sin cerrarse', async () => {
     abrir([])
     fireEvent.keyDown(await perfilDeArriba(), {

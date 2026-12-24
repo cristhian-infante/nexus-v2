@@ -16,6 +16,7 @@ import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { Escaner } from '@/modulos/inventario/equipos/escaner'
 import { Novedades } from '@/modulos/novedades/novedades'
 import { nombreApp } from '@/nucleo/marca'
+import { VentanaGuia } from '@/paginas/guia/video-guia'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
 import { LugarDelEncabezado } from './encabezado'
@@ -100,6 +101,7 @@ export function Armazon() {
         <PanelLateral abierto={hoja === 'novedades'} alCerrar={cerrar}>
           <Novedades alCerrar={cerrar} />
         </PanelLateral>
+        <VentanaGuia abierta={hoja === 'guia'} alCerrar={cerrar} />
         <PanelVistaRapida />
         <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />
       </div>

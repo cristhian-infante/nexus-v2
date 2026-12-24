@@ -7,6 +7,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  CirclePlay,
   Search,
   Settings,
   Sparkles,
@@ -41,7 +42,7 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { buscaDeTodos, menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
-export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'escaner' | null
+export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'guia' | 'escaner' | null
 
 const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactElement> = {
   Soporte: IconoSoporte,
@@ -270,6 +271,10 @@ function MenuDePerfil({
           ))}
         </div>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
+        <DropdownMenuItem onSelect={() => alAbrir('guia')} className={opcion}>
+          <CirclePlay className="size-5!" aria-hidden />
+          Cómo se usa {nombreApp()}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => alAbrir('novedades')} className={opcion}>
           <Sparkles className="size-5!" aria-hidden />
           <span className="flex-1">Novedades</span>

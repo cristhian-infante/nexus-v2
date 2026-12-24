@@ -14,6 +14,9 @@ export const CAPITULOS = [
   { titulo: 'Para terminar', inicio: 214.1 },
 ]
 
+/** Donde empieza el video para quien todavía no ingresa */
+export const COMO_INGRESAR = CAPITULOS[1].inicio
+
 /** En segundos */
 export const DURACION = 223
 
