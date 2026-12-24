@@ -2,6 +2,11 @@
 spring:
   datasource:
     url: ${DB_TEST_URL:jdbc:postgresql://127.0.0.1:5432/nexus_v2_test}
+    # Cada configuración distinta de prueba deja su grupo de conexiones abierto: que guarde una y no diez, o se llega al
+    # límite de PostgreSQL (100)
+    hikari:
+      minimum-idle: 1
+      idle-timeout: 10000
   flyway:
     clean-disabled: false
     # Sin db/datos: cada prueba crea sus roles y catálogos (DatosBaseTest prueba ese script aparte)
