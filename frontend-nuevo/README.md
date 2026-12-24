@@ -1,8 +1,8 @@
-# Nexus: nueva versión del frontend (en construcción)
+# Nexus: frontend (versión 4)
 
-Frontend nuevo en **React**, hecho desde cero con las reglas de `../docs/guia-nueva-version.md`. **No está en
-producción**: el que usan los usuarios sigue siendo `../frontend` (Angular), que solo recibe los arreglos y pedidos del
-día a día. Cuando esta versión esté lista, la reemplaza. El backend es el mismo para las dos.
+Frontend nuevo en **React**, hecho desde cero con las reglas de `../docs/guia-nueva-version.md`. **En producción
+desde el 23/12/2026**: reemplaza a `../frontend` (Angular, versión 3), que queda para poder volver. El backend es el mismo
+para las dos.
 
 ## Stack
 

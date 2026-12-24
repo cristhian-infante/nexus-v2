@@ -33,10 +33,9 @@ se despliega: `README.md`. Abre las sesiones en esta carpeta: el `AGENTS.md` de 
 
 ## Diseño (plugins instalados)
 
-**Nueva versión en curso, en otra carpeta:** `frontend-nuevo/` (React + shadcn/ui + TanStack, puerto 4300; ver su
-README) sigue las reglas de `docs/guia-nueva-version.md`. `frontend/` (Angular) es la versión en producción: solo recibe
-los arreglos y pedidos del día a día, sin rediseños. Un pedido va en `frontend/`, salvo que el usuario diga que es para
-la nueva versión. Las reglas de diseño de abajo valen para las dos (en React, los componentes son los de shadcn/ui).
+**La versión en producción (4, desde el 23/12/2026):** `frontend-nuevo/` (React + shadcn/ui + TanStack, puerto 4300; ver su
+README) sigue las reglas de `docs/guia-nueva-version.md`. `frontend/` (Angular) es la versión 3: queda para poder
+volver (`CARPETA_FRONTEND` en `.gitlab-ci.yml`) y no recibe cambios. Los pedidos van en `frontend-nuevo/`. Las reglas de diseño de abajo valen para las dos (en React, los componentes son los de shadcn/ui).
 
 Antes de crear o rediseñar una pantalla, un diálogo o un componente visible, carga la skill que corresponda:
 

@@ -37,7 +37,7 @@ import type { VersionPublicada } from './modelo'
 export const VERSIONES: VersionPublicada[] = [
   {
     version: '4.0',
-    fecha: null,
+    fecha: '2026-12-23',
     titulo: '{app}, completamente renovado',
     resumen: 'Pantallas nuevas, más rápidas y pensadas también para el celular.',
     cambios: [
