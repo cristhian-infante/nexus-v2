@@ -105,7 +105,8 @@ class CopiasDeSeguridadTest extends PruebaIntegracion {
         }
         mvc.perform(get(API).header("Authorization", admin)).andExpect(jsonPath("$.red").value("NO_DISPONIBLE"))
                 .andExpect(jsonPath("$.falloDeRed").value("La carpeta de red no está conectada."))
-                .andExpect(jsonPath("$.copias[0].tipo").value("ANTES_CARGA")).andExpect(jsonPath("$.copias[0].enRed").value(false));
+                // Por su tipo y no por su lugar: las dos copias pueden salir en el mismo segundo
+                .andExpect(jsonPath("$.copias[?(@.tipo == 'ANTES_CARGA')].enRed").value(false));
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data LIKE '%carpeta de red%'", Integer.class)).isEqualTo(1);
     }
 

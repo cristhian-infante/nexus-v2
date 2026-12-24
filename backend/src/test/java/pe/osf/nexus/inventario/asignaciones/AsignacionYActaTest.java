@@ -100,8 +100,10 @@ class AsignacionYActaTest extends PruebaIntegracion {
         asignar(celular, "").andExpect(status().isCreated()).andExpect(jsonPath("$.solicitudVinculada").isEmpty());
     }
 
-    /** Título del último aviso de la campana de un usuario de prueba (por su correo). */
-    /** El último creado: created_at guarda segundos, así que se ordena por el turno de la orden en la transacción (cmin) */
+    /**
+     * Título del último aviso de la campana de un usuario de prueba (por su correo). created_at es el mismo en toda la
+     * transacción: el orden lo da el turno de cada orden en ella (cmin).
+     */
     private String ultimoAviso(String correo) {
         return bd.queryForObject("""
                 SELECT data::json->>'titulo' FROM notifications n JOIN users u ON u.id = n.notifiable_id
