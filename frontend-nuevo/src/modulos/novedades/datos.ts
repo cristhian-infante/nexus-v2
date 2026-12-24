@@ -17,6 +17,7 @@ import {
   Network,
   PackageX,
   PanelRight,
+  PlayCircle,
   ReceiptText,
   RefreshCw,
   ScanLine,
@@ -40,6 +41,12 @@ export const VERSIONES: VersionPublicada[] = [
     titulo: '{app}, completamente renovado',
     resumen: 'Pantallas nuevas, más rápidas y pensadas también para el celular.',
     cambios: [
+      {
+        tipo: 'nuevo',
+        icono: PlayCircle,
+        texto: 'Los empleados tienen en su Inicio un video que enseña a usar {app}, paso a paso.',
+        enlace: '/',
+      },
       {
         tipo: 'nuevo',
         icono: Laptop,

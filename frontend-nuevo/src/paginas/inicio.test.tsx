@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Contenido } from './inicio'
 import type { ResumenInicio, Tarea } from './inicio-modelo'
@@ -40,12 +40,16 @@ beforeEach(() => {
     async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }),
   )
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
 
 it('sin pedidos ni pendientes dice que está al día, sin tarjetas vacías', async () => {
   abrir(VACIO)
   expect(await screen.findByText(/Estás al día/)).toBeInTheDocument()
-  expect(screen.queryByRole('heading')).toBeNull()
+  // Solo queda el video de cómo se usa
+  expect(screen.getAllByRole('heading')).toHaveLength(1)
   expect(screen.queryByRole('tablist')).toBeNull()
 })
 
@@ -82,4 +86,37 @@ it('lo que tengo a mi cargo se nombra por el modelo, también para TI', async ()
   expect(await screen.findByText('HP ENVY x360')).toBeInTheDocument()
   expect(screen.getByText('Laptop')).toBeInTheDocument()
   expect(screen.queryByText(/OSFCMP0158/)).toBeNull()
+})
+
+it('el video de cómo se usa se abre aquí mismo, salta a cada parte y, ya visto, pasa al final', async () => {
+  const ver = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  abrir(VACIO)
+  const alDia = await screen.findByText(/Estás al día/)
+  const boton = screen.getByRole('button', { name: 'Ver video' })
+  // Aún no lo vio: va primero
+  expect(boton.compareDocumentPosition(alDia) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  fireEvent.click(boton)
+  fireEvent.click(await screen.findByRole('button', { name: /^Firmar un acta/ }))
+  expect(document.querySelector('video')!.currentTime).toBeGreaterThan(0)
+  expect(ver).toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  cleanup()
+
+  abrir(VACIO)
+  const alDiaDespues = await screen.findByText(/Estás al día/)
+  const botonDespues = screen.getByRole('button', { name: 'Ver video' })
+  expect(
+    alDiaDespues.compareDocumentPosition(botonDespues) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+it('TI no ve el video del empleado', async () => {
+  abrir({
+    ...VACIO,
+    soporte: { cola: [], misAsignados: 0 },
+    misEquipos: [{ asignacionId: 1, etiqueta: 'A', tipo: 'Laptop', actaPendiente: false }],
+  } as unknown as ResumenInicio)
+  expect(await screen.findByText('A tu cargo')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Ver video' })).toBeNull()
 })

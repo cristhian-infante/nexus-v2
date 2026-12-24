@@ -37,6 +37,7 @@ import { useTituloDePantalla } from '@/nucleo/camino'
 import { fecha, fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
+import { VideoGuia, yaVioLaGuia } from './guia/video-guia'
 import { Plazos } from './plazos'
 import { usePendientes } from './pendientes'
 import {
@@ -174,12 +175,16 @@ export function Contenido({
   ahora: number
   tareas: Tarea[]
 }) {
-  const { puede } = useSesion()
+  const { puede, usuario } = useSesion()
+  // Primero, hasta que lo vea; después queda al final, sin quitarle el lugar a lo pendiente
+  const [guiaVista] = useState(() => yaVioLaGuia(usuario.id))
+  const guia = !r.soporte && <VideoGuia usuario={usuario.id} />
   const pestanas = pestanasDe(r, ahora)
   const enMarcha = pestanas.length > 0
   const pendientes = tareas.length > 0
   return (
     <div className="flex flex-col gap-4">
+      {!guiaVista && guia}
       {!enMarcha && !pendientes && (
         <p className="hoja flex items-center gap-3 p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-chart-3" aria-hidden />
@@ -210,6 +215,7 @@ export function Contenido({
         )}
         <MiFirmaDeCorreo />
       </div>
+      {guiaVista && guia}
     </div>
   )
 }
