@@ -7,6 +7,9 @@
 # Docker Hub) y DOCKERHUB_TOKEN (un access token de Docker Hub con permiso Read & Write; marcada como Masked).
 # Con este archivo GitLab deja de usar Auto DevOps.
 #
+# Lo que cambió se mira contra la subida anterior a main. Si un pipeline falla y el arreglo toca solo una carpeta, el
+# siguiente no construye la otra: correrlo completo con New pipeline en main (a mano corren todos los trabajos).
+#
 # QUÉ FRONTEND SE PUBLICA: CARPETA_FRONTEND, aquí abajo. "frontend-nuevo" es la versión 4 (React); "frontend", la 3
 # (Angular). Las dos salen como la misma imagen (nexus_frontend): en el servidor no cambia nada.
 # Para volver a la anterior: poner "frontend" y subirlo a main; o, sin tocar el código, crear la variable
