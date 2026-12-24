@@ -1,0 +1,25 @@
+# Nexus v2 · Frontend nuevo (React): tipos, estilo y pruebas. Lo incluye el .gitlab-ci.yml de la raíz, que también
+# construye la imagen (frontend:imagen).
+
+frontend-nuevo:pruebas:
+  stage: pruebas
+  image: node:24-alpine
+  cache:
+    key:
+      files:
+        - frontend-nuevo/package-lock.json
+    paths:
+      - frontend-nuevo/.npm
+  script:
+    - cd frontend-nuevo
+    - npm ci --ignore-scripts --cache .npm --prefer-offline
+    - npx tsc -b
+    - npm run lint
+    - npm test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: &frontend-nuevo-cambios
+        - frontend-nuevo/**/*
+        - .gitlab-ci.yml
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *frontend-nuevo-cambios

@@ -1,0 +1,36 @@
+/**
+ * Las direcciones de la versión anterior que aquí son otra pantalla: siguen en favoritos, correos y avisos ya enviados.
+ * Las que solo cambian de número ($id) están con su módulo, en rutas.tsx.
+ */
+export const RUTAS_ANTERIORES: Record<string, { to: string; search?: Record<string, unknown> }> = {
+  '/soporte/tickets/nuevo': { to: '/soporte/tickets', search: { nuevo: true } },
+  '/soporte/solicitudes/areas': { to: '/configuracion/areas' },
+  '/soporte/catalogos': { to: '/configuracion/catalogos' },
+  '/soporte/reportes': { to: '/soporte/tickets' },
+  '/inventario/equipos/nuevo': { to: '/inventario/equipos' },
+  '/inventario/equipos/lote': { to: '/inventario/equipos' },
+  '/inventario/equipos/revision-mac': { to: '/inventario/calidad-datos', search: { r: 'macs' } },
+  '/inventario/asignaciones': { to: '/inventario/equipos' },
+  '/inventario/garantias': { to: '/operaciones/compras' },
+  '/inventario/personas': { to: '/configuracion/catalogos', search: { c: 'personas' } },
+  '/inventario/tipo-activos': { to: '/configuracion/catalogos', search: { c: 'tipos' } },
+  '/inventario/fabricantes': { to: '/configuracion/catalogos', search: { c: 'fabricantes' } },
+  '/inventario/modelos': { to: '/configuracion/catalogos', search: { c: 'modelos' } },
+  '/inventario/empresas': { to: '/configuracion/catalogos', search: { c: 'empresas' } },
+  '/inventario/sedes': { to: '/configuracion/catalogos', search: { c: 'sedes' } },
+  '/inventario/operadores': { to: '/configuracion/catalogos', search: { c: 'operadores' } },
+  '/inventario/planes-linea': { to: '/configuracion/catalogos', search: { c: 'planes' } },
+  '/inventario/contratos-linea': { to: '/configuracion/catalogos', search: { c: 'contratos' } },
+  '/inventario/firmas-usuarios': { to: '/configuracion/catalogos', search: { c: 'firmas' } },
+  '/software/sistemas-operativos': { to: '/software/licencias' },
+  '/software/aplicaciones': { to: '/software/licencias' },
+  '/seguridad/roles': { to: '/configuracion/seguridad', search: { p: 'roles' } },
+  '/seguridad/auditoria': { to: '/configuracion/seguridad', search: { p: 'auditoria' } },
+  '/sistema/carga-inicial': { to: '/configuracion/datos' },
+  '/dashboard/equipos/$etiqueta': { to: '/' },
+  '/settings/profile': { to: '/' },
+  '/perfil': { to: '/' },
+  '/novedades': { to: '/' },
+  '/ayuda': { to: '/' },
+  '/ayuda/$seccion': { to: '/' },
+}

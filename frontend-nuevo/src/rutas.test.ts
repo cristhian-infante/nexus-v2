@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PANTALLAS } from './diseno/menu'
 // Con una ruta repetida, el enrutador falla al armarse (al importarlo) y la aplicación queda en blanco
 import { queryClient, router } from './rutas'
+import { RUTAS_ANTERIORES } from './rutas-anteriores'
 
 const RESPUESTAS: Record<string, unknown> = {
   '/api/inventario/asignaciones/1808': { id: 1808, equipo: { etiqueta: 'PLXTLF0170' } },
@@ -37,6 +38,17 @@ it('cada pantalla del menú tiene su ruta', () => {
   }
 })
 
+it.each(Object.entries(RUTAS_ANTERIORES))(
+  'la dirección %s de la versión anterior abre una pantalla de esta',
+  async (ruta, { to, search = {} }) => {
+    await router.navigate({ href: ruta.replace(/\$\w+/, 'x') } as never)
+    await router.load()
+    expect(router.state.location.pathname).toBe(to)
+    // Lo que pide sobrevive a la validación de la pantalla de destino
+    expect(router.state.location.search).toMatchObject(search)
+  },
+)
+
 it.each([
   ['/inventario/asignaciones/1808', '/inventario/equipos/PLXTLF0170', { pestana: 'historial' }],
   ['/inventario/asignaciones/9', '/inventario/equipos', {}],
@@ -51,8 +63,12 @@ it.each([
     { c: 'personas', q: 'sala@empresa.pe', u: 5 },
   ],
   ['/seguridad/usuarios', '/configuracion/seguridad', { p: 'microsoft' }],
+  ['/soporte/tickets/nuevo', '/soporte/tickets', { nuevo: true }],
+  ['/soporte/tickets/12', '/soporte/tickets', { t: 12 }],
+  ['/inventario/actas/todas?estado=PENDIENTE', '/inventario/actas', { vista: 'PENDIENTE' }],
+  ['/inventario/calidad-datos?seccion=precios', '/inventario/calidad-datos', { r: 'precios' }],
 ])('el enlace %s abre %s', async (enlace, ruta, busqueda) => {
-  await router.navigate({ to: enlace } as never)
+  await router.navigate({ href: enlace } as never)
   await router.load()
   expect(router.state.location.pathname).toBe(ruta)
   expect(router.state.location.search).toMatchObject(busqueda)

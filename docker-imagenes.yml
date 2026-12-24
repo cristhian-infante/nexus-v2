@@ -6,6 +6,7 @@
 #
 # - ETIQUETA (opcional): la etiqueta de las imágenes (latest por defecto), p. ej. ETIQUETA=v2.1.0.
 # - VERSION (opcional): la versión que ve el usuario en Nexus (pie del menú, Novedades); sin ella, la del pom.xml.
+# - CARPETA_FRONTEND (opcional): frontend-nuevo (la versión 4, por defecto) o frontend (la 3, Angular).
 # En PowerShell las variables se ponen antes: $env:DOCKERHUB_USUARIO="<usuario>"
 # Solo construye: para levantar Nexus se usan los docker-compose.yml de backend/ y frontend/.
 
@@ -20,4 +21,4 @@ services:
   frontend:
     image: ${DOCKERHUB_USUARIO:?Pon DOCKERHUB_USUARIO (el usuario u organización de Docker Hub)}/nexus_frontend:${ETIQUETA:-latest}
     build:
-      context: frontend
+      context: ${CARPETA_FRONTEND:-frontend-nuevo}

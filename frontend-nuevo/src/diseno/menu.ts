@@ -200,7 +200,7 @@ export const MENU: GrupoMenu[] = [
   },
 ]
 
-/** Todas las pantallas del menú, en una lista (para el buscador y las rutas aún en construcción) */
+/** Todas las pantallas del menú, en una lista (para el buscador) */
 export interface Pantalla {
   titulo: string
   ruta: string

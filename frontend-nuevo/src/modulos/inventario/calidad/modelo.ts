@@ -265,7 +265,8 @@ export interface BusquedaCalidad {
 export function validarBusquedaCalidad(b: Record<string, unknown>): BusquedaCalidad {
   const pagina = Number(b.pagina)
   return {
-    r: REVISIONES.find((x) => x.id === b.r)?.id,
+    // Los avisos de precios ya enviados llegan con ?seccion=precios
+    r: REVISIONES.find((x) => x.id === (b.r ?? b.seccion))?.id,
     q: b.q != null && String(b.q).trim() ? String(b.q) : undefined,
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
   }

@@ -530,7 +530,16 @@ export function BandejaTickets() {
           </SheetContent>
         </Sheet>
       )}
-      <NuevoTicket abierto={creando} alCerrar={() => setCreando(false)} alVer={abrir} />
+      <NuevoTicket
+        abierto={creando || (puedeCrear && !!busqueda.nuevo)}
+        alCerrar={() => {
+          setCreando(false)
+          if (busqueda.nuevo) {
+            void navigate({ search: (p) => ({ ...p, nuevo: undefined }), replace: true })
+          }
+        }}
+        alVer={abrir}
+      />
     </div>
   )
 }

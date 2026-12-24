@@ -287,6 +287,8 @@ export interface BusquedaTickets {
   pagina?: number
   /** El ticket abierto al lado */
   t?: number
+  /** Llega con el formulario de nuevo ticket abierto (el acceso directo de la app en el celular) */
+  nuevo?: true
 }
 
 const texto = (valor: unknown) =>
@@ -306,6 +308,7 @@ export function validarBusquedaTickets(search: Record<string, unknown>): Busqued
     sede: texto(search.sede),
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
     t: Number.isInteger(abierto) && abierto > 0 ? abierto : undefined,
+    nuevo: search.nuevo === true || search.nuevo === 'true' ? true : undefined,
   }
 }
 

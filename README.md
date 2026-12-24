@@ -98,6 +98,10 @@ cambió; en `main` se construye su imagen y se sube a Docker Hub con las etiquet
 tag de git, con la etiqueta del tag. Necesita las variables de CI/CD `DOCKERHUB_USUARIO` y `DOCKERHUB_TOKEN`
 (access token de Docker Hub, Read & Write) y un runner con `privileged = true` (Docker dentro de Docker).
 
+**Qué frontend se publica:** la variable `CARPETA_FRONTEND` de `.gitlab-ci.yml`: `frontend-nuevo` (versión 4, React) o
+`frontend` (versión 3, Angular). La imagen es la misma (`nexus_frontend`), así que el servidor no cambia. El
+`docker-compose.yml` del servidor sigue siendo el de `frontend/`.
+
 **Subir las imágenes a mano** (desde la raíz, después de `docker login`):
 
 ```bash

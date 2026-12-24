@@ -11,9 +11,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { api, ErrorApi } from '@/nucleo/api'
 import { consultaUsuario, guardarVolverA, tomarVolverA } from '@/nucleo/sesion'
 import { Armazon } from '@/diseno/armazon'
-import { PANTALLAS } from '@/diseno/menu'
 import { useSesion } from '@/nucleo/sesion'
-import { EnConstruccion } from '@/paginas/en-construccion'
+import { NoEncontrada } from '@/paginas/no-encontrada'
 import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
 import { Datos } from '@/modulos/configuracion/datos/datos'
@@ -65,6 +64,7 @@ import { Formatos } from '@/modulos/configuracion/formatos/formatos'
 import { PUEDE_FORMATOS, validarBusquedaFormatos } from '@/modulos/configuracion/formatos/modelo'
 import { PESTANAS, validarBusquedaSeguridad } from '@/modulos/configuracion/seguridad/modelo'
 import { Seguridad } from '@/modulos/configuracion/seguridad/seguridad'
+import { RUTAS_ANTERIORES } from './rutas-anteriores'
 
 /** Las vistas rápidas de cada entidad (?ver=tipo:id) */
 registrarVista('equipo', VistaEquipo)
@@ -492,41 +492,16 @@ const firmasDeCorreo = createRoute({
   component: conPermiso('operaciones.firmas-correo.gestionar', 'Firmas de correo', FirmasDeCorreo),
 })
 
-/** Las pantallas ya construidas (no van a "en construcción") */
-const CONSTRUIDAS = new Set([
-  '/configuracion/areas',
-  '/configuracion/catalogos',
-  '/configuracion/seguridad',
-  '/configuracion/formatos',
-  '/configuracion/datos',
-  '/',
-  '/inventario/equipos',
-  '/soporte/tickets',
-  '/soporte/solicitudes',
-  '/inventario/actas',
-  '/inventario/mantenimientos',
-  '/inventario/bajas',
-  '/inventario/lineas',
-  '/inventario/calidad-datos',
-  '/software/licencias',
-  '/operaciones/compras',
-  '/operaciones/vacaciones',
-  '/operaciones/firmas-correo',
-])
-
-/** Las pantallas del menú que aún no se construyen en la nueva versión (una por ruta; si una no pide permiso, la ruta tampoco) */
-const enConstruccion = [
-  ...new Set(PANTALLAS.map((p) => p.ruta).filter((ruta) => !CONSTRUIDAS.has(ruta))),
-].map((ruta) => {
-  const variantes = PANTALLAS.filter((p) => p.ruta === ruta)
-  const permiso = variantes.some((p) => !p.permiso) ? undefined : variantes[0].permiso
-  const titulo = variantes[0].titulo
-  return createRoute({
+/** Las direcciones de la versión anterior: abren lo mismo aquí */
+const anteriores = Object.entries(RUTAS_ANTERIORES).map(([ruta, { to, search = {} }]) =>
+  createRoute({
     getParentRoute: () => conSesion,
     path: ruta,
-    component: conPermiso(permiso, titulo, () => <EnConstruccion titulo={titulo} />),
-  })
-})
+    beforeLoad: () => {
+      throw redirect({ to, search, replace: true } as never)
+    },
+  }),
+)
 
 export const router = createRouter({
   routeTree: raiz.addChildren([
@@ -565,13 +540,12 @@ export const router = createRouter({
       seguridad,
       formatos,
       datos,
-      ...enConstruccion,
+      ...anteriores,
     ]),
   ]),
   context: { queryClient },
   defaultPreload: 'intent',
-  // Una ficha que aún no existe en la nueva versión (p. ej. desde el buscador): se dice, sin romper
-  defaultNotFoundComponent: () => <EnConstruccion titulo="Pantalla en construcción" />,
+  defaultNotFoundComponent: NoEncontrada,
   // El servidor no responde o la pantalla falló: nunca el aviso en inglés del enrutador
   defaultErrorComponent: ErrorDePantalla,
   // Al volver atrás, cada pantalla regresa a la misma posición (docs/guia-nueva-version.md § 1.2)

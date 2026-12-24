@@ -5,6 +5,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { cargarConfiguracion } from '@/nucleo/api'
 import { aplicarApariencia } from '@/nucleo/apariencia'
 import { cargarMarca } from '@/nucleo/marca'
+import { registrarServiceWorker } from '@/nucleo/service-worker'
 import { queryClient, router } from '@/rutas'
 import './index.css'
 
@@ -21,4 +22,5 @@ cargarConfiguracion()
       </StrictMode>,
     ),
   )
+  .then(registrarServiceWorker)
   .catch((error) => console.error(error))

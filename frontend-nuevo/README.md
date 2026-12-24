@@ -25,4 +25,5 @@ día a día. Cuando esta versión esté lista, la reemplaza. El backend es el mi
 - Login: Microsoft siempre vuelve a la versión actual (:4200). La sesión vale para las dos (la cookie es de
   `localhost`), así que después de ingresar abre http://localhost:4300.
 - Pruebas: `npm test`. Compilación: `npm run build`. Formato: `npm run format` (prettier, sin punto y coma).
-- No tiene pipeline ni despliegue todavía: el CI solo mira `frontend/`.
+- Publicación: la imagen `nexus_frontend` se construye de la carpeta que diga `CARPETA_FRONTEND` en el `.gitlab-ci.yml` de
+  la raíz. Con `frontend` se vuelve a la versión Angular.
