@@ -62,6 +62,8 @@ export interface TicketResumido {
   estado: string
   estadoEtiqueta: string
   prioridad: string | null
+  categoria: string | null
+  icono: string | null
   venceResolucionAt: string | null
   actualizadoAt: string | null
 }

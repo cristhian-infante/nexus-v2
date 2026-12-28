@@ -1,231 +1,106 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import {
-  ArrowDown,
-  ArrowUp,
-  CircleCheck,
-  Monitor,
-  Ticket,
-  TriangleAlert,
-  UsersRound,
-  type LucideIcon,
-} from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useSesion } from '@/nucleo/sesion'
 import type { ResumenInicio } from './inicio-modelo'
-import {
-  abiertosPorDia,
-  cambio,
-  consultaTendencia,
-  puntosDeCurva,
-  resueltosPorSemana,
-  type Cambio,
-} from './tendencia'
+import { abiertosPorDia, cambio, consultaTendencia, resueltosPorSemana } from './tendencia'
 
-interface Cifra {
-  titulo: string
-  valor: number
-  icono: LucideIcon
-  /** El color del ícono y de su dibujo */
-  color: string
-  fondo: string
-  nota?: string
-  /** Contra el día o la semana anterior; `bueno` dice si conviene que suba */
-  cambio?: Cambio & { bueno: boolean }
-  /** Su curva de los últimos 14 días */
-  curva?: number[]
-  /** Qué parte es de un total, de 0 a 1: para lo que no tiene historia */
-  parte?: number
-  to: string
-  search: Record<string, string>
-}
+/** Hasta aquí cada ticket tiene su tramo en la barra; con más, serían rayitas */
+const TRAMOS = 24
+const VENCIDO = 'bg-[#dc3a35]'
+const A_TIEMPO = 'bg-[#27a566]'
 
-/** Las cifras del día: cada una lleva a su lista ya filtrada */
-export function Cifras({ r }: { r: ResumenInicio }) {
+const ENLACE =
+  'rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring [&>b]:text-base [&>b]:font-semibold [&>b]:text-foreground'
+
+/** Cómo va soporte, en una frase, con un tramo por ticket: en rojo los vencidos */
+export function ResumenDeSoporte({ soporte }: { soporte: NonNullable<ResumenInicio['soporte']> }) {
   const { puede } = useSesion()
-  const { soporte, estadisticas } = r
-  const { data } = useQuery({
-    ...consultaTendencia,
-    enabled: !!soporte && puede('soporte.reportes.ver'),
-  })
+  const { data } = useQuery({ ...consultaTendencia, enabled: puede('soporte.reportes.ver') })
   const dias = data?.reporte?.serie.agrupacion === 'dia' ? data.reporte.serie.puntos : []
-  const abiertos = dias.length > 1 && soporte ? abiertosPorDia(dias, soporte.abiertos) : null
+  const { abiertos, vencidos, sinAsignar, resueltosSemana } = soporte
+  const deAyer =
+    dias.length > 1 ? cambio(abiertos, abiertosPorDia(dias, abiertos).at(-2)!, 'ayer').texto : null
   const semanas = dias.length > 1 ? resueltosPorSemana(dias) : null
-  const libres = estadisticas?.estados.find((e) => e.estado === 'DISPONIBLE')?.total ?? 0
-  const deAbiertos = (n: number) => (soporte?.abiertos ? n / soporte.abiertos : 0)
-  const tickets = (vista: string) => ({ to: '/soporte/tickets', search: { vista } })
+  const deLaSemana = semanas && cambio(semanas.esta, semanas.anterior, 'semana').texto
+  const vista = (v: string) => ({ to: '/soporte/tickets', search: { vista: v } as never })
+  const frase = !abiertos
+    ? 'No hay tickets abiertos'
+    : !vencidos
+      ? `${abiertos} ${abiertos === 1 ? 'ticket abierto, a tiempo' : 'tickets abiertos, ninguno vencido'}`
+      : `${vencidos} de ${abiertos} ${abiertos === 1 ? 'ticket' : 'tickets'} ${vencidos === 1 ? 'está vencido' : 'están vencidos'}`
 
-  const cifras: Cifra[] = [
-    ...(soporte
-      ? [
-          {
-            titulo: 'Tickets abiertos',
-            valor: soporte.abiertos,
-            icono: Ticket,
-            color: 'text-[#1877f2] dark:text-[#6db1ff]',
-            fondo: 'bg-[#1877f2]/12',
-            ...(abiertos
-              ? {
-                  curva: abiertos,
-                  cambio: { ...cambio(soporte.abiertos, abiertos.at(-2)!, 'ayer'), bueno: false },
-                }
-              : { nota: `${soporte.creadosHoy} creados hoy` }),
-            ...tickets('activos'),
-          },
-          {
-            titulo: 'Vencidos',
-            valor: soporte.vencidos,
-            icono: TriangleAlert,
-            color: 'text-[#dc2f2f] dark:text-[#ff8d85]',
-            fondo: 'bg-[#dc2f2f]/12',
-            nota: `de ${soporte.abiertos} abiertos`,
-            parte: deAbiertos(soporte.vencidos),
-            ...tickets('vencidos'),
-          },
-          {
-            titulo: 'Sin asignar',
-            valor: soporte.sinAsignar,
-            icono: UsersRound,
-            color: 'text-[#d9720b] dark:text-[#f7ab5e]',
-            fondo: 'bg-[#f08a24]/14',
-            nota: `de ${soporte.abiertos} abiertos`,
-            parte: deAbiertos(soporte.sinAsignar),
-            ...tickets('sin_asignar'),
-          },
-          {
-            titulo: 'Resueltos',
-            valor: soporte.resueltosSemana,
-            icono: CircleCheck,
-            color: 'text-[#12894d] dark:text-[#69cf9c]',
-            fondo: 'bg-[#16a35c]/13',
-            ...(semanas
-              ? {
-                  curva: dias.map((d) => d.resueltos),
-                  cambio: { ...cambio(semanas.esta, semanas.anterior, 'semana'), bueno: true },
-                }
-              : { nota: 'en 7 días' }),
-            ...tickets('cerrados'),
-          },
-        ]
-      : []),
-    ...(estadisticas && puede('inventario.equipos.ver')
-      ? [
-          {
-            titulo: 'Equipos',
-            valor: estadisticas.total,
-            icono: Monitor,
-            color: 'text-[#6d35e0] dark:text-[#b79bff]',
-            fondo: 'bg-[#7c4dff]/13',
-            nota: `${libres} disponibles`,
-            parte: estadisticas.total ? 1 - libres / estadisticas.total : 0,
-            to: '/inventario/equipos',
-            search: {},
-          },
-        ]
-      : []),
-  ]
-  if (cifras.length < 2) return null
   return (
-    <ul
-      aria-label="Cifras del día"
-      className="grid gap-3 max-xl:grid-cols-3 max-md:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:gap-4"
+    <section
+      aria-label="Soporte"
+      className="hoja flex h-full min-w-0 flex-col justify-between gap-2.5 px-4 py-3.5"
     >
-      {cifras.map(({ titulo, valor, icono: Icono, color, fondo, to, search, ...c }) => (
-        <li key={titulo} className="min-w-0 max-md:last:odd:col-span-2">
-          <Link
-            to={to}
-            search={search as never}
-            className="hoja relative flex h-full min-w-0 items-start gap-3 overflow-hidden p-3 max-md:gap-2 outline-none transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span
-              className={cn(
-                'grid size-11 shrink-0 place-items-center rounded-xl max-md:size-8 max-md:rounded-lg max-md:[&>svg]:size-5',
-                fondo,
-                color,
-              )}
-            >
-              <Icono className="size-6" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{titulo}</span>
-              <span className="flex items-end justify-between gap-2">
-                <b className="text-[1.75rem] leading-tight font-bold tabular-nums">
-                  {valor.toLocaleString('es-PE')}
-                </b>
-                {c.curva ? (
-                  <Curva valores={c.curva} className={color} />
-                ) : (
-                  c.parte !== undefined && <Anillo parte={c.parte} className={color} />
-                )}
-              </span>
-              {c.cambio ? (
+      <div className="flex flex-wrap items-baseline gap-x-2.5">
+        <h2 className="text-lg leading-tight font-semibold">{frase}</h2>
+        {deAyer && <span className="text-sm text-muted-foreground">{deAyer}</span>}
+        <Link
+          {...vista(vencidos ? 'vencidos' : 'activos')}
+          className="ml-auto rounded text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {vencidos ? 'Ver vencidos' : 'Ver tickets'}
+        </Link>
+      </div>
+      {abiertos > 0 && (
+        <div className="flex gap-1" aria-hidden>
+          {abiertos <= TRAMOS ? (
+            Array.from({ length: abiertos }, (_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-full ${i < vencidos ? VENCIDO : A_TIEMPO}`}
+              />
+            ))
+          ) : (
+            <>
+              {vencidos > 0 && (
                 <span
-                  className={cn(
-                    'flex items-center gap-1 text-xs whitespace-nowrap max-md:-ml-10',
-                    c.cambio.sube === null
-                      ? 'text-muted-foreground'
-                      : c.cambio.sube === c.cambio.bueno
-                        ? 'text-chart-3'
-                        : 'text-destructive',
-                  )}
-                >
-                  {c.cambio.sube !== null &&
-                    (c.cambio.sube ? (
-                      <ArrowUp className="size-3.5" aria-hidden />
-                    ) : (
-                      <ArrowDown className="size-3.5" aria-hidden />
-                    ))}
-                  {c.cambio.texto}
-                </span>
-              ) : (
-                <span className="block truncate text-xs text-muted-foreground max-md:-ml-10">
-                  {c.nota}
-                </span>
+                  className={`h-1.5 min-w-1.5 rounded-full ${VENCIDO}`}
+                  style={{ flexGrow: vencidos }}
+                />
               )}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+              {vencidos < abiertos && (
+                <span
+                  className={`h-1.5 min-w-1.5 rounded-full ${A_TIEMPO}`}
+                  style={{ flexGrow: abiertos - vencidos }}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+        <Link {...vista('sin_asignar')} className={ENLACE}>
+          <b>{sinAsignar}</b> sin asignar
+        </Link>
+        <Link {...vista('cerrados')} className={ENLACE}>
+          <b>{resueltosSemana}</b> {resueltosSemana === 1 ? 'resuelto' : 'resueltos'} en 7 días
+          {deLaSemana && <span className="max-[90rem]:hidden">, {deLaSemana}</span>}
+        </Link>
+      </div>
+    </section>
   )
 }
 
-/** Los últimos 14 días en una línea; el número y su cambio ya están escritos */
-function Curva({ valores, className }: { valores: number[]; className: string }) {
-  const linea = puntosDeCurva(valores)
-    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(' L')
+/** Cuántos equipos hay y cuántos están libres; lleva a la lista */
+export function ResumenDeEquipos({
+  estadisticas,
+}: {
+  estadisticas: NonNullable<ResumenInicio['estadisticas']>
+}) {
+  const libres = estadisticas.estados.find((e) => e.estado === 'DISPONIBLE')?.total ?? 0
   return (
-    <svg
-      viewBox="0 0 100 40"
-      preserveAspectRatio="none"
-      className={cn('h-9 w-[45%] max-w-24 min-w-10', className)}
-      aria-hidden
+    <Link
+      to="/inventario/equipos"
+      className="hoja flex h-full min-w-0 flex-col justify-between px-4 py-3.5 outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <path d={`M${linea} L100,40 L0,40 Z`} fill="currentColor" opacity="0.13" />
-      <path
-        d={`M${linea}`}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  )
-}
-
-function Anillo({ parte, className }: { parte: number; className: string }) {
-  const lleno = Math.min(Math.max(parte, 0), 1) * 100
-  return (
-    <svg viewBox="0 0 36 36" className={cn('size-9 shrink-0 -rotate-90', className)} aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth="5">
-        <circle cx="18" cy="18" r="14" opacity="0.15" />
-        {lleno > 0 && (
-          <circle cx="18" cy="18" r="14" pathLength="100" strokeDasharray={`${lleno} 100`} />
-        )}
-      </g>
-    </svg>
+      <span className="text-sm text-muted-foreground">Equipos</span>
+      <b className="text-2xl leading-tight font-semibold tabular-nums">
+        {estadisticas.total.toLocaleString('es-PE')}
+      </b>
+      <span className="text-sm text-muted-foreground">{libres} disponibles</span>
+    </Link>
   )
 }

@@ -70,7 +70,7 @@ export function AvisoDeFirma({ usuario }: { usuario: number }) {
   return (
     <>
       {actual && actual !== vista && (
-        <div className="hoja flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
+        <div className="hoja flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-1.5 text-sm">
           <Mail className="size-5 shrink-0 text-primary" aria-hidden />
           <p className="min-w-0 flex-1 basis-48">
             <b className="font-semibold">
@@ -81,7 +81,7 @@ export function AvisoDeFirma({ usuario }: { usuario: number }) {
             </span>
           </p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => {
               setAbierta(true)

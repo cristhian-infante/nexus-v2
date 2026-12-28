@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Contenido } from './inicio'
 import type { ResumenInicio, Tarea } from './inicio-modelo'
@@ -143,7 +143,7 @@ it('TI no ve el video del empleado', async () => {
   expect(screen.queryByRole('button', { name: 'Ver video' })).toBeNull()
 })
 
-it('TI ve sus cifras y los plazos con su parte, sin repetir los vencidos en los pendientes', async () => {
+it('TI ve cómo va soporte y los plazos con su parte, sin repetir los vencidos en los pendientes', async () => {
   const ticket = (id: number, estado: string, horas: number) => ({
     id,
     codigo: `TIC-${id}`,
@@ -192,13 +192,18 @@ it('TI ve sus cifras y los plazos con su parte, sin repetir los vencidos en los 
     ['soporte.reportes.ver'],
   )
   // Hoy se crearon 2 y se resolvió 1: ayer había uno menos
-  expect(await screen.findByText('+1 vs. ayer')).toBeInTheDocument()
+  const soporte = await screen.findByRole('region', { name: 'Soporte' })
+  expect(await within(soporte).findByText(/\+1 vs\. ayer/)).toBeInTheDocument()
+  expect(soporte).toHaveTextContent('1 de 3 tickets está vencido')
+  expect(within(soporte).getByRole('link', { name: 'Ver vencidos' })).toHaveAttribute(
+    'href',
+    '/soporte/tickets?vista=vencidos',
+  )
   expect(await screen.findByText('92%')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Próximos a vencer\s*1\s*10%/ })).toBeInTheDocument()
-  const prioridad = screen.getByRole('region', { name: 'Atención prioritaria' })
-  expect(prioridad).toHaveTextContent('1 vencido')
-  expect(prioridad).toHaveTextContent('Actas en papel por revisar')
-  expect(prioridad).not.toHaveTextContent('Tickets vencidos')
+  const porHacer = screen.getByRole('region', { name: 'Por hacer' })
+  expect(porHacer).toHaveTextContent('Actas en papel por revisar')
+  expect(porHacer).not.toHaveTextContent('Tickets vencidos')
 })
 
 it('un ticket sin asignar se toma desde Inicio; el que ya tiene responsable, no', async () => {
@@ -267,15 +272,22 @@ it('un técnico ve primero sus tickets; quien reparte, los de todos', async () =
     titulo: 'Mi ticket',
     estado: 'nuevo',
     estadoEtiqueta: 'Nuevo',
+    categoria: 'Correo',
+    icono: null,
+    venceResolucionAt: '1969-12-01T10:00:00',
   }
+  const enEspera = { ...mio, id: 6, codigo: 'TIC-6', estado: 'esperando_usuario' }
   const r = {
     ...VACIO,
-    soporte: { ...SOPORTE, misAsignados: 1, cola: [mio] },
+    soporte: { ...SOPORTE, misAsignados: 1, cola: [mio, enEspera] },
   } as unknown as ResumenInicio
   const elegida = async (name: RegExp) =>
     expect(await screen.findByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
   abrir(r)
   await elegida(/Tus tickets/)
+  // El que espera al usuario tiene el plazo en pausa: no se da por vencido
+  expect(screen.getByRole('link', { name: /TIC-5/ })).toHaveTextContent('Vencido hace')
+  expect(screen.getByRole('link', { name: /TIC-6/ })).toHaveTextContent('Plazo en pausa')
   cleanup()
   abrir(r, [], ['soporte.tickets.repartir'])
   await elegida(/Por atender/)

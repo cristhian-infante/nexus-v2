@@ -36,3 +36,10 @@ export function contarPlazos(
   const porVencer = de('por_vencer')
   return { vencidos, por_vencer: porVencer, resto: Math.max(total - vencidos - porVencer, 0) }
 }
+
+/** El color del plazo según cuánto apura */
+export const TONO_PLAZO = {
+  vencido: 'text-destructive',
+  alerta: 'text-chart-4',
+  normal: 'text-muted-foreground',
+} as const

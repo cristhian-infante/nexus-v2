@@ -48,10 +48,10 @@ export function DonaDePlazos() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex min-w-0 flex-1 items-center gap-4 p-4 max-sm:gap-3">
-        <div className="relative grid size-32 shrink-0 place-items-center max-sm:size-28">
+      <div className="flex min-w-0 flex-1 items-center gap-4 px-4 py-2 max-sm:gap-3">
+        <div className="relative grid size-24 shrink-0 place-items-center">
           <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden>
-            <circle cx="60" cy="60" r="49" fill="none" strokeWidth="19" className="stroke-muted" />
+            <circle cx="60" cy="60" r="49" fill="none" strokeWidth="13" className="stroke-muted" />
             {TRAMOS.map(({ id, trazo }, i) => {
               if (!cuentas[id]) return null
               const parte = parteDe(cuentas[id])
@@ -63,7 +63,7 @@ export function DonaDePlazos() {
                   cy="60"
                   r="49"
                   fill="none"
-                  strokeWidth="19"
+                  strokeWidth="13"
                   pathLength="100"
                   strokeDasharray={`${parte} ${100 - parte}`}
                   strokeDashoffset={-antes}
@@ -73,8 +73,8 @@ export function DonaDePlazos() {
             })}
           </svg>
           <span className="text-center">
-            <b className="block text-3xl leading-none font-bold tabular-nums">{data.total}</b>
-            <span className="text-sm">en total</span>
+            <b className="block text-2xl leading-none font-semibold tabular-nums">{data.total}</b>
+            <span className="text-xs text-muted-foreground">en total</span>
           </span>
         </div>
         <ul className="min-w-0 flex-1">
@@ -83,11 +83,11 @@ export function DonaDePlazos() {
               <Link
                 to="/soporte/tickets"
                 search={{ vista } as never}
-                className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_2rem_2.75rem] items-center gap-2.5 rounded-lg px-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid min-h-8 grid-cols-[auto_minmax(0,1fr)_2rem_2.75rem] items-center gap-2.5 rounded-lg px-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className={cn('size-3 rounded-full', punto)} aria-hidden />
+                <span className={cn('size-2.5 rounded-full', punto)} aria-hidden />
                 <span className="leading-tight">{titulo}</span>
-                <b className="text-right text-base font-bold tabular-nums">{cuentas[id]}</b>
+                <b className="text-right font-semibold tabular-nums">{cuentas[id]}</b>
                 <span className="text-right text-muted-foreground tabular-nums">
                   {Math.round(parteDe(cuentas[id]))}%
                 </span>
@@ -107,7 +107,7 @@ function Cumplimiento() {
   const valor = data?.reporte?.kpis.cumplimientoResolucion
   if (valor === undefined || valor === null) return null
   return (
-    <p className="border-t px-4 py-2.5 text-sm text-muted-foreground">
+    <p className="px-4 pb-3 text-sm text-muted-foreground">
       <b className="font-semibold text-foreground">{Math.round(valor)}%</b> resuelto a tiempo en 2
       semanas
     </p>

@@ -70,7 +70,7 @@ export function VideoGuia({ usuario }: { usuario: number }) {
           <p className="flex-1 text-pretty">
             Video oculto. Lo encuentras cuando quieras en el menú de tu foto.
           </p>
-          <Button variant="outline" onClick={() => ocultar(false)}>
+          <Button variant="secondary" className="rounded-full px-4" onClick={() => ocultar(false)}>
             Deshacer
           </Button>
         </div>
@@ -88,7 +88,7 @@ export function VideoGuia({ usuario }: { usuario: number }) {
           tabIndex={-1}
           aria-hidden
           onClick={() => setAbierto(true)}
-          className="relative aspect-video w-32 shrink-0 cursor-pointer overflow-hidden rounded-lg"
+          className="relative aspect-video w-32 shrink-0 cursor-pointer overflow-hidden rounded-2xl"
         >
           <img src={portada} alt="" className="size-full object-cover" />
           <span className="absolute inset-0 grid place-items-center bg-[#081c40]/35">
@@ -107,7 +107,11 @@ export function VideoGuia({ usuario }: { usuario: number }) {
               </span>
             </p>
           </div>
-          <Button variant="outline" className="shrink-0" onClick={() => setAbierto(true)}>
+          <Button
+            variant="secondary"
+            className="shrink-0 rounded-full px-4"
+            onClick={() => setAbierto(true)}
+          >
             Ver video
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Bell, ChevronDown, Search, Settings } from 'lucide-react'
 import {
@@ -40,9 +40,9 @@ const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactEleme
 
 const FOCO =
   'outline-none focus-visible:ring-2 max-md:focus-visible:ring-ring md:focus-visible:ring-white'
-const BOTON = `grid size-10 shrink-0 place-items-center rounded-lg text-white transition-colors max-md:size-11 max-md:text-foreground max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/10 md:aria-expanded:bg-white/16 ${FOCO}`
-const AREA = `inline-flex h-9.5 items-center gap-1 rounded-lg px-2 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
-const AREA_ACTIVA = 'bg-[#1259cc] text-white hover:bg-[#1259cc] aria-expanded:bg-[#1259cc]'
+const BOTON = `grid size-10 shrink-0 place-items-center rounded-full text-white transition-colors max-md:size-11 max-md:text-foreground max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/10 md:aria-expanded:bg-white/16 ${FOCO}`
+const AREA = `inline-flex h-9.5 items-center gap-1 rounded-full px-2.5 md:max-lg:px-1.5 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
+const AREA_ACTIVA = 'bg-white/18 text-white hover:bg-white/22 aria-expanded:bg-white/22'
 
 interface Props {
   /** La ruta del módulo donde se está */
@@ -55,11 +55,17 @@ export function Barra({ activa, alAbrir }: Props) {
   const { puede } = useSesion()
   const { sinLeer } = useAvisos()
   const [avisos, setAvisos] = useState(false)
+  const bajo = useBajo()
   const areas = menuVisible(puede).filter((g) => g.titulo)
   const administracion = areas.find((g) => g.titulo === ADMINISTRACION)
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-0.5 bg-background/94 px-1.5 backdrop-blur-lg backdrop-saturate-150 md:gap-3 md:border-b md:border-white/14 md:bg-(--barra) md:px-6 lg:gap-4 print:hidden">
+    <header
+      className={cn(
+        'sticky top-0 z-40 flex h-14 items-center gap-0.5 bg-background/94 px-1.5 max-md:backdrop-blur-lg max-md:backdrop-saturate-150 md:gap-3 md:px-6 lg:gap-4 print:hidden',
+        bajo ? 'md:bg-(--barra) md:backdrop-blur-lg' : 'md:bg-transparent',
+      )}
+    >
       <Link
         to="/"
         className={cn(
@@ -73,7 +79,7 @@ export function Barra({ activa, alAbrir }: Props) {
           className="h-7.5 w-auto md:brightness-0 md:invert dark:brightness-0 dark:invert"
         />
       </Link>
-      <nav aria-label="Navegación principal" className="hidden gap-0.5 md:flex">
+      <nav aria-label="Navegación principal" className="hidden shrink-0 gap-0.5 md:flex">
         <Link
           to="/"
           aria-current={activa === '/' ? 'page' : undefined}
@@ -102,17 +108,16 @@ export function Barra({ activa, alAbrir }: Props) {
           aria-label="Buscar en todo el sistema (Ctrl+K)"
           onClick={() => alAbrir('todo')}
           className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-lg text-white max-md:size-11 max-md:text-foreground max-md:mr-auto max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/15 lg:mr-2 lg:flex lg:h-9 lg:w-full lg:max-w-78 lg:min-w-0 lg:gap-2.5 lg:border lg:border-white/26 lg:bg-white/8 lg:px-2.5 lg:text-sm lg:text-[#c9d8f0]',
+            'grid size-10 shrink-0 place-items-center rounded-full text-white max-md:size-11 max-md:text-foreground max-md:mr-auto max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/15 lg:mr-2 lg:flex lg:h-9 lg:w-full lg:max-w-78 lg:min-w-0 lg:shrink lg:gap-2.5 lg:bg-white/12 lg:px-3.5 lg:text-sm lg:text-[#c9d8f0]',
             FOCO,
           )}
         >
           <Search className="size-5 shrink-0 lg:size-4.5" aria-hidden />
-          <span className="hidden flex-1 truncate text-left lg:block">
+          <span className="hidden flex-1 text-left lg:block min-[90rem]:hidden">Buscar</span>
+          <span className="hidden flex-1 truncate text-left min-[90rem]:block">
             {buscaDeTodos(puede) ? 'Buscar equipo, persona o ticket' : 'Buscar mis tickets y actas'}
           </span>
-          <kbd className="hidden rounded border border-white/30 px-1.5 font-sans text-xs whitespace-nowrap xl:block">
-            Ctrl K
-          </kbd>
+          <kbd className="hidden font-sans text-xs whitespace-nowrap xl:block">Ctrl K</kbd>
         </button>
         {administracion && (
           <MenuDeArea area={administracion} activa={activa}>
@@ -160,6 +165,18 @@ export function Barra({ activa, alAbrir }: Props) {
   )
 }
 
+/** ¿Ya se bajó en la pantalla? Arriba del todo la barra deja ver la franja; al bajar necesita su propio fondo */
+function useBajo(): boolean {
+  const [bajo, setBajo] = useState(false)
+  useEffect(() => {
+    const mirar = () => setBajo(window.scrollY > 4)
+    mirar()
+    window.addEventListener('scroll', mirar, { passive: true })
+    return () => window.removeEventListener('scroll', mirar)
+  }, [])
+  return bajo
+}
+
 /** La foto de quien ingresó: abre la ventana con su perfil, su configuración, la ayuda y salir */
 function MenuDePerfil({
   movil = false,
@@ -180,7 +197,7 @@ function MenuDePerfil({
         type="button"
         aria-label={hayNuevas ? 'Tu perfil y opciones, con novedades' : 'Tu perfil y opciones'}
         className={cn(
-          'group flex shrink-0 items-center gap-2.5 rounded-lg p-1 text-left leading-tight whitespace-nowrap md:text-white md:hover:bg-white/10 xl:pr-2.5',
+          'group flex shrink-0 items-center gap-2.5 rounded-full p-1 text-left leading-tight whitespace-nowrap md:text-white md:hover:bg-white/10 xl:pr-2.5',
           movil ? 'flex-1 justify-center self-stretch' : 'max-md:hidden',
           FOCO,
         )}

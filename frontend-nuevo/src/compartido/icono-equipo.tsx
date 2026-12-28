@@ -147,7 +147,7 @@ export function IconoDeEquipo({
   )
 }
 
-/** El mismo ícono en su cuadro celeste, para las listas */
+/** El mismo ícono en su círculo celeste, para las listas */
 export function CuadroDeEquipo({
   tipo,
   className,
@@ -158,7 +158,7 @@ export function CuadroDeEquipo({
   return (
     <span
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary',
+        'grid size-9 shrink-0 place-items-center rounded-full bg-accent text-primary',
         className,
       )}
     >

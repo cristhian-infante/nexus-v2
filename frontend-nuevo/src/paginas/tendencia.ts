@@ -63,14 +63,3 @@ export const resueltosPorSemana = (dias: Dia[]) => ({
   esta: sumar(dias.slice(-7), 'resueltos'),
   anterior: sumar(dias.slice(-14, -7), 'resueltos'),
 })
-
-/** Los puntos de una curva en un lienzo de 100 × 40, con aire arriba y abajo */
-export function puntosDeCurva(valores: number[]): [number, number][] {
-  const max = Math.max(...valores)
-  const min = Math.min(...valores)
-  const alto = max - min || 1
-  return valores.map((v, i) => [
-    (i / Math.max(valores.length - 1, 1)) * 100,
-    max === min ? 30 : 34 - ((v - min) / alto) * 28,
-  ])
-}

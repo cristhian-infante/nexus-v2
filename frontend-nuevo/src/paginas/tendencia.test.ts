@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { abiertosPorDia, cambio, puntosDeCurva, resueltosPorSemana } from './tendencia'
+import { abiertosPorDia, cambio, resueltosPorSemana } from './tendencia'
 
 const dia = (creados: number, resueltos: number) => ({ fecha: '', creados, resueltos })
 
@@ -16,8 +16,4 @@ it('compara con lo anterior, y dice cuando no cambió', () => {
 it('suma los resueltos de esta semana y de la anterior', () => {
   const dias = [...Array(7).fill(dia(0, 1)), ...Array(7).fill(dia(0, 2))]
   expect(resueltosPorSemana(dias)).toEqual({ esta: 14, anterior: 7 })
-})
-
-it('una curva sin cambios es una línea recta', () => {
-  expect(puntosDeCurva([2, 2, 2]).map(([, y]) => y)).toEqual([30, 30, 30])
 })
