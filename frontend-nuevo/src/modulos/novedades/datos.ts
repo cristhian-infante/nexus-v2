@@ -65,6 +65,15 @@ export const VERSIONES: VersionPublicada[] = [
         desde: '4.0.1',
       },
       {
+        tipo: 'mejorado',
+        icono: ReceiptText,
+        texto:
+          'Al registrar una compra, un equipo que aún no existe se registra ahí mismo: escribe o escanea su serie o su IMEI.',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras',
+        desde: '4.0.1',
+      },
+      {
         tipo: 'nuevo',
         icono: ScanLine,
         texto: 'Escanea la etiqueta, la serie o el IMEI desde el celular para abrir la ficha.',

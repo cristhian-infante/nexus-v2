@@ -208,7 +208,7 @@ public class ComprasDeEquipos {
         String campo = Compras.campoDePrecio(tipo, moneda);
 
         return new Compras.Item(equipo.id(), equipo.empresaId(), "precioCompraSoles".equals(campo) ? precio : null, "precioCompraDolares".equals(campo) ? precio : null,
-                "precioAlquilerSoles".equals(campo) ? precio : null, "precioAlquilerDolares".equals(campo) ? precio : null, garantia, null);
+                "precioAlquilerSoles".equals(campo) ? precio : null, "precioAlquilerDolares".equals(campo) ? precio : null, garantia, null, null);
     }
 
     private static BigDecimal suma(Map<Long, BigDecimal> precios) {
@@ -224,9 +224,13 @@ public class ComprasDeEquipos {
     }
 
     private static void exigirPermiso(String permiso) {
+        exigirPermiso(permiso, "No tienes permiso para registrar compras.");
+    }
+
+    static void exigirPermiso(String permiso, String mensaje) {
         var autenticacion = SecurityContextHolder.getContext().getAuthentication();
         if (autenticacion == null || autenticacion.getAuthorities().stream().noneMatch(a -> permiso.equals(a.getAuthority()))) {
-            throw new AccessDeniedException("No tienes permiso para registrar compras.");
+            throw new AccessDeniedException(mensaje);
         }
     }
 }

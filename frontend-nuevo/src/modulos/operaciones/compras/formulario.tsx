@@ -1,22 +1,33 @@
 import { useDeferredValue, useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { FileText, Link2, Search, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Plus, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { hoyLocal } from '@/compartido/formulario'
 import { useGuardar } from '@/compartido/guardar'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { Seleccion } from '@/compartido/seleccion'
-import {
-  nombreDeDocumento,
-  VisorDocumento,
-  type DocumentoAbierto,
-} from '@/compartido/visor-documento'
 import { dinero, filtrar } from '@/modulos/inventario/calidad/modelo'
+import { CuadroDeEquipo } from '@/compartido/icono-equipo'
+import { usePantallaAncha } from '@/compartido/pantalla'
+import { PanelCatalogo } from '@/modulos/configuracion/catalogos/catalogos'
+import { catalogoDe } from '@/modulos/configuracion/catalogos/definiciones'
+import { buscarPorCodigo } from '@/modulos/inventario/equipos/buscar-codigo'
+import { CamaraDeCodigos } from '@/modulos/inventario/equipos/registro/camara-de-codigos'
 import { api, ErrorApi } from '@/nucleo/api'
+import { useSesion } from '@/nucleo/sesion'
+import { Documentos } from './documentos'
+import {
+  borradorDeEquipo,
+  BotonDeCamara,
+  FormularioDeEquipoNuevo,
+  sirveDeModelo,
+  useOpcionesDeEquipo,
+} from './equipo-nuevo'
 import {
   aNumero,
   API_COMPRAS,
@@ -27,13 +38,15 @@ import {
   sinProveedor,
   soloTotal,
   sumar,
+  type BorradorDeEquipo,
   type DetalleCompra,
   type EquipoComprable,
+  type EquipoPorCrear,
   type ItemEnFormulario,
   type Moneda,
   type TipoCompra,
 } from './modelo'
-import { EntradaProveedor, SubirPdf } from './piezas'
+import { EntradaProveedor } from './piezas'
 
 const FILAS_A_LA_VISTA = 20
 
@@ -97,7 +110,11 @@ export function FormularioCompra({
       },
     })),
   )
-  const { guardando, errores, guardar } = useGuardar('compras', 'equipos')
+  const { guardando, errores, setErrores, guardar } = useGuardar('compras', 'equipos')
+  const queryClient = useQueryClient()
+  // El equipo sin registrar que se está llenando
+  const [nuevo, setNuevo] = useState<BorradorDeEquipo | null>(null)
+  const [creandoModelo, setCreandoModelo] = useState(false)
 
   const cambiar = (cambios: Partial<typeof datos>) => {
     alCambiar()
@@ -119,6 +136,11 @@ export function FormularioCompra({
   const total = redondear(subtotal + (aNumero(datos.igv) ?? 0))
 
   const enviar = async () => {
+    if (nuevo) {
+      toast.error(`Falta agregar el equipo ${nuevo.serie}, o cancélalo.`)
+      return
+    }
+    const porCrear = items.filter((i) => i.nuevo).length
     const igualQueAntes =
       !!compra && compra.tipoCompra === datos.tipoCompra && compra.moneda === datos.moneda
     const envio = {
@@ -135,9 +157,37 @@ export function FormularioCompra({
         compra
           ? api.put<{ id: number }>(`${API_COMPRAS}/${compra.id}`, envio)
           : api.post<{ id: number }>(API_COMPRAS, envio),
-      compra ? 'Compra actualizada.' : 'Compra registrada.',
+      `${compra ? 'Compra actualizada' : 'Compra registrada'}${
+        porCrear ? ` con ${porCrear === 1 ? '1 equipo nuevo' : `${porCrear} equipos nuevos`}` : ''
+      }.`,
     )
     if (listo) alTerminar(listo.respuesta.id)
+  }
+
+  if (creandoModelo) {
+    return (
+      <>
+        <SheetTitle className="sr-only">Crear un modelo</SheetTitle>
+        <SheetDescription className="sr-only">Al crearlo queda elegido.</SheetDescription>
+        <PanelCatalogo
+          catalogo={catalogoDe('modelos')!}
+          fila={null}
+          alCerrar={() => setCreandoModelo(false)}
+          alCrear={(id) => {
+            void queryClient
+              .invalidateQueries({ queryKey: ['equipos', 'opciones'] })
+              .then(
+                () =>
+                  id &&
+                  setNuevo(
+                    (n) => n && { ...n, segundo: '', grupo: { ...n.grupo, modeloId: String(id) } },
+                  ),
+              )
+            setCreandoModelo(false)
+          }}
+        />
+      </>
+    )
   }
 
   return (
@@ -246,6 +296,22 @@ export function FormularioCompra({
         sinSeparar={sinSeparar}
         errores={errores}
         alCambiar={cambiarItems}
+        alCorregir={(equipoId) =>
+          // Los errores del servidor van por su número de fila: al corregir una, los suyos ya no valen
+          setErrores((previos) => {
+            const fila = `items.${items.findIndex((i) => i.equipoId === equipoId)}`
+            return Object.fromEntries(
+              Object.entries(previos).filter(([c]) => c !== fila && !c.startsWith(`${fila}.`)),
+            )
+          })
+        }
+        alquiler={datos.tipoCompra === 'ALQUILER'}
+        nuevo={nuevo}
+        alCambiarNuevo={(n) => {
+          alCambiar()
+          setNuevo(n)
+        }}
+        alCrearModelo={() => setCreandoModelo(true)}
       />
 
       <div className="grid items-start gap-4 sm:grid-cols-3">
@@ -364,6 +430,11 @@ function Equipos({
   sinSeparar,
   errores,
   alCambiar,
+  alCorregir,
+  alquiler,
+  nuevo,
+  alCambiarNuevo,
+  alCrearModelo,
 }: {
   items: ItemEnFormulario[]
   compraId: number | null
@@ -372,7 +443,15 @@ function Equipos({
   sinSeparar: boolean
   errores: Record<string, string>
   alCambiar: (nuevos: (previos: ItemEnFormulario[]) => ItemEnFormulario[]) => void
+  alCorregir: (equipoId: number) => void
+  alquiler: boolean
+  /** El equipo sin registrar que se está llenando */
+  nuevo: BorradorDeEquipo | null
+  alCambiarNuevo: (nuevo: BorradorDeEquipo | null) => void
+  alCrearModelo: () => void
 }) {
+  // Después de agregar uno se sigue con el siguiente, sin volver a tocar el buscador
+  const [seguir, setSeguir] = useState(false)
   const empresas = useQuery({
     queryKey: ['compras', 'empresas'],
     queryFn: () => api.get<{ id: number; nombre: string }[]>(`${API_COMPRAS}/empresas`),
@@ -421,41 +500,85 @@ function Equipos({
     setBloque({ precio: '', garantia: '', empresa: '' })
   }
 
+  const agregarNuevo = (equipo: EquipoPorCrear, descripcion: string) => {
+    const { id, empresaId } = equipo.borrador
+    const datosDelEquipo = {
+      nuevo: equipo,
+      etiqueta: equipo.codigos.serie,
+      equipo: descripcion,
+      numeroSerie: equipo.codigos.serie,
+      empresaId: Number(empresaId),
+    }
+    if (id !== null) alCorregir(id)
+    alCambiar((previos) => {
+      if (id !== null)
+        return previos.map((i) => (i.equipoId === id ? { ...i, ...datosDelEquipo } : i))
+      const igual = previos.find((i) => i.equipo === descripcion)
+      return [
+        ...previos,
+        {
+          ...datosDelEquipo,
+          equipoId: Math.min(0, ...previos.map((i) => i.equipoId)) - 1,
+          precio: igual?.precio ?? '',
+          garantia: igual?.garantia ?? '',
+          observaciones: '',
+          original: null,
+        },
+      ]
+    })
+    alCambiarNuevo(null)
+    setSeguir(id === null)
+  }
+
   return (
     <section aria-label="Equipos de la compra" className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">
         Equipos{' '}
         <span className="font-normal text-muted-foreground tabular-nums">{items.length || ''}</span>
       </h3>
-      <AgregarEquipos
-        elegidos={items}
-        compraId={compraId}
-        alCambiar={(equipos, agregar) =>
-          alCambiar((previos) => {
-            const ids = new Set(equipos.map((e) => e.id))
-            if (!agregar) return previos.filter((i) => !ids.has(i.equipoId))
-            const nuevos = equipos.filter((e) => !previos.some((i) => i.equipoId === e.id))
-            return [
-              ...previos,
-              ...nuevos.map((e) => {
-                // Con otro del mismo modelo, empieza con su precio y su garantía
-                const igual = previos.find((i) => i.equipo && i.equipo === e.descripcion)
-                return {
-                  equipoId: e.id,
-                  etiqueta: e.etiqueta,
-                  equipo: e.descripcion,
-                  numeroSerie: e.numeroSerie,
-                  empresaId: e.empresaId ?? igual?.empresaId ?? null,
-                  precio: igual?.precio ?? '',
-                  garantia: igual?.garantia ?? '',
-                  observaciones: '',
-                  original: null,
-                }
-              }),
-            ]
-          })
-        }
-      />
+      {nuevo ? (
+        <FormularioDeEquipoNuevo
+          borrador={nuevo}
+          alquiler={alquiler}
+          items={items}
+          alCambiar={(cambios) => alCambiarNuevo({ ...nuevo, ...cambios })}
+          alAgregar={agregarNuevo}
+          alCancelar={() => alCambiarNuevo(null)}
+          alCrearModelo={alCrearModelo}
+        />
+      ) : (
+        <AgregarEquipos
+          elegidos={items}
+          compraId={compraId}
+          enfocar={seguir}
+          alRegistrar={alCambiarNuevo}
+          alCambiar={(equipos, agregar) =>
+            alCambiar((previos) => {
+              const ids = new Set(equipos.map((e) => e.id))
+              if (!agregar) return previos.filter((i) => !ids.has(i.equipoId))
+              const nuevos = equipos.filter((e) => !previos.some((i) => i.equipoId === e.id))
+              return [
+                ...previos,
+                ...nuevos.map((e) => {
+                  // Con otro del mismo modelo, empieza con su precio y su garantía
+                  const igual = previos.find((i) => i.equipo && i.equipo === e.descripcion)
+                  return {
+                    equipoId: e.id,
+                    etiqueta: e.etiqueta,
+                    equipo: e.descripcion,
+                    numeroSerie: e.numeroSerie,
+                    empresaId: e.empresaId ?? igual?.empresaId ?? null,
+                    precio: igual?.precio ?? '',
+                    garantia: igual?.garantia ?? '',
+                    observaciones: '',
+                    original: null,
+                  }
+                }),
+              ]
+            })
+          }
+        />
+      )}
       {errores.items && <p className="text-sm text-destructive">{errores.items}</p>}
       {conError > 0 && (
         <p className="text-sm text-destructive">
@@ -527,16 +650,48 @@ function Equipos({
             <li key={item.equipoId} className="flex flex-col gap-2 px-3 py-2.5">
               <div className="flex items-start gap-2">
                 <span className="min-w-0 flex-1 text-sm">
-                  <span className="font-medium">{item.etiqueta}</span>
+                  <span className="font-medium wrap-anywhere">{item.etiqueta}</span>
+                  {item.nuevo && (
+                    <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+                      Nuevo
+                    </span>
+                  )}
                   <span className="block text-xs text-muted-foreground">
-                    {[item.equipo, item.numeroSerie].filter(Boolean).join(' · ')}
+                    {[
+                      item.equipo,
+                      item.nuevo
+                        ? item.nuevo.codigos.macWifi || item.nuevo.codigos.imei2
+                        : item.numeroSerie,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </span>
+                {item.nuevo && !nuevo && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    aria-label={`Corregir ${item.etiqueta}`}
+                    onClick={() =>
+                      alCambiarNuevo({
+                        ...item.nuevo!.borrador,
+                        id: item.equipoId,
+                        empresaId: String(item.empresaId ?? ''),
+                      })
+                    }
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className="size-7"
+                  // Mientras se corrige no se quita: al guardarlo ya no estaría
+                  disabled={!!nuevo && nuevo.id === item.equipoId}
                   aria-label={`Quitar ${item.etiqueta}`}
                   onClick={() => alCambiar((previos) => previos.filter((_, n) => n !== indice))}
                 >
@@ -611,18 +766,28 @@ function Equipos({
   )
 }
 
-/** Buscar equipos que no están en otra compra: marcarlos los agrega */
+/** ¿Parece una serie o un IMEI? Para no ofrecer registrar "thinkpad" */
+const esCodigo = (texto: string) => /^[A-Z0-9][A-Z0-9./-]{4,}$/i.test(texto) && /\d/.test(texto)
+
+/** Buscar equipos que no están en otra compra: marcarlos los agrega. Un código que no existe se puede registrar aquí. */
 function AgregarEquipos({
   elegidos,
   compraId,
+  enfocar,
   alCambiar,
+  alRegistrar,
 }: {
   elegidos: ItemEnFormulario[]
   compraId: number | null
+  enfocar: boolean
   alCambiar: (equipos: EquipoComprable[], agregar: boolean) => void
+  alRegistrar: (nuevo: BorradorDeEquipo) => void
 }) {
+  const { puede } = useSesion()
+  const ancha = usePantallaAncha()
   const [texto, setTexto] = useState('')
   const [buscado, setBuscado] = useState('')
+  const [conCamara, setConCamara] = useState(false)
   useEffect(() => {
     const espera = setTimeout(() => setBuscado(texto.trim()), 250)
     return () => clearTimeout(espera)
@@ -635,196 +800,186 @@ function AgregarEquipos({
     enabled: pedido.length >= 2,
   })
   const ids = new Set(elegidos.map((i) => i.equipoId))
-  const lista = pedido.length >= 2 ? encontrados.data : undefined
+  const yaEsta = elegidos.some((i) => i.nuevo && mismoCodigo(i.nuevo.codigos.serie, pedido))
+  const puedeRegistrar = puede('inventario.equipos.crear') && puede('inventario.equipos.ver')
+  const sinResultados = pedido.length >= 2 && encontrados.data?.length === 0 && !yaEsta
+  // Sin resultados: puede no estar registrado, o estarlo y tener ya su compra
+  const registrado = useQuery({
+    queryKey: ['compras', 'registrado', compraId, pedido],
+    queryFn: async () => {
+      const etiqueta = await buscarPorCodigo(pedido)
+      if (!etiqueta) return { etiqueta: null, equipos: [] }
+      const equipos = await api.get<EquipoComprable[]>(`${API_COMPRAS}/equipos`, {
+        etiquetas: etiqueta,
+        compraId,
+      })
+      return { etiqueta, equipos }
+    },
+    enabled: sinResultados && puedeRegistrar && esCodigo(pedido),
+  })
+  const opciones = useOpcionesDeEquipo(puedeRegistrar)
+  const sinRegistrar =
+    sinResultados && esCodigo(pedido) && registrado.data?.etiqueta === null && !!opciones.data
+  const anterior = elegidos.findLast((i) => i.nuevo && sirveDeModelo(pedido, i.nuevo))
+
+  // La serie leída puede traer un prefijo de la marca: el equipo aparece igual
+  const lista =
+    pedido.length < 2
+      ? undefined
+      : sinResultados && registrado.data?.equipos.length
+        ? registrado.data.equipos
+        : encontrados.data
   const sinAgregar = lista?.filter((e) => !ids.has(e.id)) ?? []
+  const alDia = texto.trim() === pedido
+
   return (
     <div className="flex flex-col gap-1.5">
-      <InputGroup>
-        <InputGroupAddon>
-          <Search aria-hidden />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          autoComplete="off"
-          aria-label="Agregar equipos"
-          placeholder="Agregar equipos: etiqueta, serie o modelo"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter busca: no envía la compra a medio llenar
-            if (e.key === 'Enter') e.preventDefault()
+      <div className="flex gap-2">
+        <InputGroup>
+          <InputGroupAddon>
+            <Search aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            autoComplete="off"
+            autoFocus={enfocar && ancha}
+            aria-label="Agregar equipos"
+            placeholder="Etiqueta, serie, IMEI o modelo"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              // No envía la compra a medio llenar: agrega el único que coincide, o registra el que falta
+              e.preventDefault()
+              if (!alDia) setBuscado(texto.trim())
+              else if (sinAgregar.length === 1) {
+                alCambiar(sinAgregar, true)
+                setTexto('')
+              } else if (sinRegistrar) alRegistrar(borradorDeEquipo(pedido, opciones.data))
+            }}
+          />
+        </InputGroup>
+        <BotonDeCamara abierta={conCamara} alAlternar={() => setConCamara(!conCamara)} />
+      </div>
+      {conCamara && (
+        <CamaraDeCodigos
+          pide="la serie, el IMEI o la etiqueta"
+          alElegir={(codigo) => {
+            setTexto(codigo)
+            setBuscado(codigo)
+            setConCamara(false)
           }}
         />
-      </InputGroup>
+      )}
       {encontrados.isError && (
         <p role="alert" className="text-sm text-destructive">
           {ErrorApi.desde(encontrados.error).message}
         </p>
       )}
-      {lista &&
-        (lista.length === 0 ? (
-          <p className="text-xs text-pretty text-muted-foreground">
-            Ninguno sin compra coincide. Los que ya están en otra compra no aparecen.
-          </p>
-        ) : (
-          <div className="rounded-lg border">
-            <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
-              <span className="flex-1">
-                {lista.length >= 30
-                  ? 'Los primeros 30: escribe más para acotar'
-                  : `${lista.length} sin compra`}
-              </span>
-              {sinAgregar.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => alCambiar(sinAgregar, true)}
-                >
-                  Agregar los {sinAgregar.length}
-                </Button>
-              )}
-            </div>
-            <ul className="max-h-56 divide-y overflow-y-auto" aria-label="Equipos encontrados">
-              {lista.map((e) => (
-                <li key={e.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/60">
-                    <input
-                      type="checkbox"
-                      className="size-4 shrink-0 accent-primary"
-                      checked={ids.has(e.id)}
-                      onChange={(ev) => alCambiar([e], ev.target.checked)}
-                    />
-                    <span className="min-w-0 text-sm">
-                      <span className="block font-medium">{e.etiqueta}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {[e.descripcion, e.numeroSerie].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-    </div>
-  )
-}
-
-/** Los PDF subidos y los enlaces de la compra */
-export function Documentos({
-  documentos,
-  error,
-  alCambiar,
-}: {
-  documentos: string[]
-  error?: string
-  alCambiar: (nuevos: (previos: string[]) => string[]) => void
-}) {
-  const [abierto, setAbierto] = useState<DocumentoAbierto | null>(null)
-  const [subiendo, setSubiendo] = useState(false)
-  const [enlace, setEnlace] = useState<string | null>(null)
-  const [problema, setProblema] = useState<string | null>(null)
-
-  const agregar = (nuevo: string) =>
-    alCambiar((previos) => (previos.includes(nuevo) ? previos : [...previos, nuevo]))
-
-  const subir = async (archivos: File[]) => {
-    setSubiendo(true)
-    setProblema(null)
-    try {
-      for (const archivo of archivos) {
-        const envio = new FormData()
-        envio.append('archivo', archivo)
-        agregar((await api.post<{ url: string }>(`${API_COMPRAS}/archivos`, envio)).url)
-      }
-    } catch (e) {
-      const fallo = ErrorApi.desde(e)
-      setProblema(fallo.errores.archivo ?? fallo.message)
-    } finally {
-      setSubiendo(false)
-    }
-  }
-
-  const agregarEnlace = () => {
-    const limpio = enlace?.trim() ?? ''
-    if (!/^https?:\/\/\S+\.\S+/i.test(limpio)) {
-      setProblema('Pega el enlace completo, con https://')
-      return
-    }
-    agregar(limpio)
-    setEnlace(null)
-    setProblema(null)
-  }
-
-  return (
-    <section aria-label="Documentos de la compra" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="flex-1 text-sm font-medium">Documentos</h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setEnlace(enlace === null ? '' : null)}
-        >
-          <Link2 aria-hidden />
-          Pegar enlace
-        </Button>
-        <SubirPdf varios subiendo={subiendo} alElegir={(a) => void subir(a)} />
-      </div>
-      {enlace !== null && (
-        <div className="flex gap-2">
-          <Input
-            type="url"
-            aria-label="Enlace del documento"
-            placeholder="https://…"
-            value={enlace}
-            onChange={(e) => setEnlace(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                agregarEnlace()
-              }
-            }}
-          />
-          <Button type="button" variant="outline" onClick={agregarEnlace}>
-            Agregar
-          </Button>
-        </div>
+      {yaEsta && lista?.length === 0 && (
+        <p className="text-sm text-muted-foreground">Ese equipo ya está en esta compra.</p>
       )}
-      {(problema ?? error) && <p className="text-sm text-destructive">{problema ?? error}</p>}
-      {documentos.length === 0 ? (
-        <p className="text-sm text-muted-foreground">La factura, la orden de compra o la guía.</p>
-      ) : (
-        <ul className="divide-y rounded-lg border">
-          {documentos.map((d) => (
-            <li key={d} className="flex items-center gap-2 px-3 py-1.5">
-              <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 text-sm wrap-anywhere">{nombreDeDocumento(d)}</span>
+      {sinRegistrar && (
+        <ul aria-label="Sin registrar" className="divide-y rounded-lg border">
+          <li className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <CuadroDeEquipo
+              tipo={/^\d{15}$/.test(pedido) ? 'Smartphone' : 'Laptop'}
+              className="size-8"
+            />
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block font-mono font-medium wrap-anywhere">{pedido}</span>
+              <span className="block text-xs text-muted-foreground">
+                {/^\d{15}$/.test(pedido)
+                  ? 'Este IMEI no está registrado'
+                  : 'Esta serie no está registrada'}
+              </span>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => alRegistrar(borradorDeEquipo(pedido, opciones.data))}
+            >
+              <Plus aria-hidden />
+              Registrar equipo
+            </Button>
+          </li>
+          {anterior?.nuevo && (
+            <li className="flex items-center gap-3 px-3 py-2.5">
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block font-medium">Igual que el anterior</span>
+                <span className="block text-xs text-muted-foreground">
+                  {[anterior.equipo, anterior.nuevo.borrador.grupo.color]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => alRegistrar(borradorDeEquipo(pedido, opciones.data, anterior.nuevo))}
+              >
+                Usar
+              </Button>
+            </li>
+          )}
+        </ul>
+      )}
+      {lista?.length === 0 && !yaEsta && !sinRegistrar && (
+        <p className="text-xs text-pretty text-muted-foreground">
+          {registrado.isFetching
+            ? 'Buscando…'
+            : registrado.data?.etiqueta
+              ? `Es ${registrado.data.etiqueta}: ya está en otra compra.`
+              : puedeRegistrar && !esCodigo(pedido)
+                ? 'Ninguno sin compra coincide. Para registrar uno, escribe su serie o su IMEI completo.'
+                : 'Ninguno sin compra coincide. Los que ya están en otra compra no aparecen.'}
+        </p>
+      )}
+      {!!lista?.length && (
+        <div className="rounded-lg border">
+          <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
+            <span className="flex-1">
+              {lista.length >= 30
+                ? 'Los primeros 30: escribe más para acotar'
+                : `${lista.length} sin compra`}
+            </span>
+            {sinAgregar.length > 1 && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setAbierto({ ruta: d, titulo: nombreDeDocumento(d) })}
+                className="h-7 text-xs"
+                onClick={() => alCambiar(sinAgregar, true)}
               >
-                Ver
+                Agregar los {sinAgregar.length}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7"
-                aria-label={`Quitar ${nombreDeDocumento(d)}`}
-                onClick={() => alCambiar((previos) => previos.filter((p) => p !== d))}
-              >
-                <X aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
+            )}
+          </div>
+          <ul className="max-h-56 divide-y overflow-y-auto" aria-label="Equipos encontrados">
+            {lista.map((e) => (
+              <li key={e.id}>
+                <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/60">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-primary"
+                    checked={ids.has(e.id)}
+                    onChange={(ev) => alCambiar([e], ev.target.checked)}
+                  />
+                  <span className="min-w-0 text-sm">
+                    <span className="block font-medium">{e.etiqueta}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {[e.descripcion, e.numeroSerie].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      <VisorDocumento documento={abierto} alCerrar={() => setAbierto(null)} />
-    </section>
+    </div>
   )
 }
+
+const mismoCodigo = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()

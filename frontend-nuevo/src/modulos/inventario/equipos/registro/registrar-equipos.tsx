@@ -24,10 +24,10 @@ import { ImprimirEtiqueta } from '../accion-etiqueta'
 import { consultaEquipo } from '../consultas'
 import { API_EQUIPOS, type OpcionesEquipo } from '../modelo'
 import {
-  categoriaDe,
   cuantosEquipos,
   equiposDe,
   etiquetaMas,
+  faltaEnGrupo,
   grupoNuevo,
   grupoParaEnviar,
   guardarBorrador,
@@ -189,15 +189,7 @@ function Pasos({
   })
 
   const seguirACodigos = () => {
-    const faltan: Record<string, string> = {}
-    if (!grupo.modeloId) faltan.modeloId = 'Elige el modelo.'
-    if (!b.empresaId) faltan.empresaId = 'Elige la empresa.'
-    if (!b.sedeId) faltan.sedeId = 'Elige la sede.'
-    if (!grupo.color.trim()) faltan.color = 'Escribe el color.'
-    if (categoriaDe(grupo, opciones) === 'COMPUTO') {
-      if (!grupo.dominio.trim()) faltan.dominio = 'Escribe el dominio.'
-      if (!grupo.sistemaOperativoId) faltan.sistemaOperativoId = 'Elige el sistema operativo.'
-    }
+    const faltan = faltaEnGrupo(grupo, b, opciones)
     if (Object.keys(faltan).length) {
       setErrores(
         Object.fromEntries(Object.entries(faltan).map(([c, m]) => [`grupos.${b.actual}.${c}`, m])),

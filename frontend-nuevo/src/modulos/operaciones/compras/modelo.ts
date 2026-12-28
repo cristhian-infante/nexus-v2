@@ -1,3 +1,9 @@
+import type {
+  EquipoNuevo,
+  Grupo,
+  grupoParaEnviar,
+} from '@/modulos/inventario/equipos/registro/modelo'
+
 /** Compras y alquileres de equipos (CompraController) */
 export const API_COMPRAS = '/api/operaciones/compras'
 
@@ -181,9 +187,30 @@ export function porModelo<T extends { equipo: string | null }>(items: T[]) {
 export const comun = <T>(valores: T[]): T | undefined =>
   valores.length && valores.every((v) => v === valores[0]) ? valores[0] : undefined
 
+/** Lo que se va llenando de un equipo que no está registrado */
+export interface BorradorDeEquipo {
+  /** El de la lista que se corrige (null: uno más) */
+  id: number | null
+  serie: string
+  /** La MAC WiFi o el IMEI 2 */
+  segundo: string
+  empresaId: string
+  sedeId: string
+  grupo: Grupo
+}
+
+/** Un equipo que se registra con la compra: lo que se llenó (para corregirlo) y lo que se envía */
+export interface EquipoPorCrear {
+  borrador: BorradorDeEquipo
+  codigos: EquipoNuevo
+  lote: ReturnType<typeof grupoParaEnviar>
+}
+
 /** Un equipo en el formulario: el precio es el de la columna que toca */
 export interface ItemEnFormulario {
+  /** Negativo mientras no está registrado */
   equipoId: number
+  nuevo?: EquipoPorCrear
   etiqueta: string
   equipo: string | null
   numeroSerie: string | null
@@ -215,8 +242,10 @@ export function itemParaGuardar(
   igualQueAntes: boolean,
 ) {
   return {
-    equipoId: item.equipoId,
+    equipoId: item.nuevo ? null : item.equipoId,
     empresaId: item.empresaId,
+    // La empresa se puede cambiar en la fila después de llenarlo
+    ...(item.nuevo && { nuevo: { ...item.nuevo.lote, empresaId: item.empresaId } }),
     ...SIN_PRECIOS,
     ...(igualQueAntes ? item.original : null),
     [campoDePrecio(tipo, moneda)]: aNumero(item.precio),

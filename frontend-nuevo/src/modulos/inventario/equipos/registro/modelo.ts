@@ -165,7 +165,11 @@ export const equiposDe = (grupos: Grupo[]) => grupos.flatMap((g) => g.equipos)
 export const cuantosEquipos = (n: number) => `${n} ${n === 1 ? 'equipo' : 'equipos'}`
 
 /** Lo que se envía de un grupo: el modelo ya dice su fabricante y su tipo */
-export function grupoParaEnviar(grupo: Grupo, borrador: Borrador, opciones: OpcionesEquipo) {
+export function grupoParaEnviar(
+  grupo: Grupo,
+  borrador: { empresaId: string; sedeId: string },
+  opciones: OpcionesEquipo,
+) {
   const modelo = opciones.modelos.find((m) => String(m.id) === grupo.modeloId)
   const categoria = categoriaDe(grupo, opciones)
   const conSistema = categoria === 'COMPUTO'
@@ -190,6 +194,24 @@ export function grupoParaEnviar(grupo: Grupo, borrador: Borrador, opciones: Opci
 export function categoriaDe(grupo: Grupo, opciones: OpcionesEquipo): CategoriaActivo {
   const modelo = opciones.modelos.find((m) => String(m.id) === grupo.modeloId)
   return opciones.tiposActivo.find((t) => t.id === modelo?.tipoActivoId)?.categoria ?? 'PERIFERICO'
+}
+
+/** Lo que falta elegir antes de leer los códigos */
+export function faltaEnGrupo(
+  grupo: Grupo,
+  { empresaId, sedeId }: { empresaId: string; sedeId: string },
+  opciones: OpcionesEquipo,
+): Record<string, string> {
+  const faltan: Record<string, string> = {}
+  if (!grupo.modeloId) faltan.modeloId = 'Elige el modelo.'
+  if (!empresaId) faltan.empresaId = 'Elige la empresa.'
+  if (!sedeId) faltan.sedeId = 'Elige la sede.'
+  if (!grupo.color.trim()) faltan.color = 'Escribe el color.'
+  if (categoriaDe(grupo, opciones) === 'COMPUTO') {
+    if (!grupo.dominio.trim()) faltan.dominio = 'Escribe el dominio.'
+    if (!grupo.sistemaOperativoId) faltan.sistemaOperativoId = 'Elige el sistema operativo.'
+  }
+  return faltan
 }
 
 export const grupoNuevo = (opciones: OpcionesEquipo): Grupo => ({

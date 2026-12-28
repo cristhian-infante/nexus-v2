@@ -556,6 +556,58 @@ class EquipoTest extends PruebaIntegracion {
         assertThat(transacciones.getTransaction(soloSiHay).isRollbackOnly()).isTrue();
     }
 
+    private ResultActions comprar(String quien, String tipo, String subtotal, String items) throws Exception {
+        return mvc.perform(post("/api/operaciones/compras").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON).content("""
+                {"numeroDocumento":"F001-20","fechaCompra":"2026-12-28","proveedor":"Tech SAC","tipoCompra":"%s","moneda":"PEN","subtotal":%s,"igv":0,
+                 "items":[%s]}
+                """.formatted(tipo, subtotal, items)));
+    }
+
+    private String nuevoEnCompra(String serie, String mac, long suEmpresa) {
+        return "{\"empresaId\":%d,\"precioCompraSoles\":100,\"precioAlquilerSoles\":100,\"garantiaMeses\":12,\"nuevo\":%s}".formatted(suEmpresa,
+                grupo(suEmpresa, "{\"numeroSerie\":\"%s\",\"macWifi\":\"%s\"}".formatted(serie, mac)));
+    }
+
+    @Test
+    void unaCompraRegistraSusEquiposNuevosJuntoConLosQueYaEstaban() throws Exception {
+        crear(datosEquipo("C0", "AABBCCDDEE00", "")).andExpect(status().isCreated());
+        long previo = bd.queryForObject("SELECT id FROM equipos WHERE numero_serie = 'C0'", Long.class);
+
+        comprar(conCompras(), "COMPRA", "300", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":100},".formatted(previo, empresa)
+                + nuevoEnCompra("C1", "AABBCCDDEE01", empresa) + "," + nuevoEnCompra("C2", "AABBCCDDEE02", empresa))
+                .andExpect(status().isCreated());
+
+        assertThat(bd.queryForList("""
+                SELECT e.etiqueta FROM compra_items ci JOIN equipos e ON e.id = ci.equipo_id JOIN compras c ON c.id = ci.compra_id
+                 WHERE c.numero_documento = 'F001-20' ORDER BY ci.id
+                """, String.class)).containsExactly("OSFLAP0001", "OSFLAP0002", "OSFLAP0003");
+    }
+
+    @Test
+    void losErroresDeLosEquiposNuevosDicenEnQueFilaEstanYNoQuedaNada() throws Exception {
+        comprar(conCompras(), "COMPRA", "300", nuevoEnCompra("C1", "AABBCCDDEE01", empresa) + "," + nuevoEnCompra("c1", "", empresa) + ","
+                + nuevoEnCompra("C3", "AABBCCDDEE03", externa()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['items.1.numeroSerie']").exists())
+                .andExpect(jsonPath("$.errors['items.1.macWifi']").exists())
+                .andExpect(jsonPath("$.errors['items.2.empresaId'][0]").value("Esa empresa es externa: sus equipos se registran como alquiler."));
+        seDeshizoTodo();
+    }
+
+    @Test
+    void siLaCompraNoSePuedeGuardarTampocoQuedaElEquipoNuevo() throws Exception {
+        comprar(conCompras(), "COMPRA", "50", nuevoEnCompra("C1", "AABBCCDDEE01", empresa))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.items").exists());
+        seDeshizoTodo();
+    }
+
+    @Test
+    void sinPermisoDeCrearEquiposLaCompraNoRegistraUnoNuevo() throws Exception {
+        comprar(usuarioCon("operaciones.compras.crear"), "COMPRA", "100", nuevoEnCompra("C1", "AABBCCDDEE01", empresa)).andExpect(status().isForbidden());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM equipos", Long.class)).isZero();
+    }
+
     @Test
     void unaSerieRepetidaEntreDosModelosSeMarcaEnElSegundo() throws Exception {
         ingresar(conCompras(), grupo(empresa, "{\"numeroSerie\":\"I1\",\"macWifi\":\"AABBCCDDEE01\"}") + ","

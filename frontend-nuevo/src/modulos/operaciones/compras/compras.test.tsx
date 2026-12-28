@@ -216,6 +216,117 @@ it('una compra nueva propone el IGV, busca sus equipos y pone el precio a todos'
   })
 })
 
+const OPCIONES = {
+  tiposActivo: [
+    { id: 1, nombre: 'Laptop', categoria: 'COMPUTO' },
+    { id: 2, nombre: 'Smartphone', categoria: 'MOVIL' },
+  ],
+  fabricantes: [{ id: 1, nombre: 'Lenovo' }],
+  modelos: [
+    { id: 10, nombre: 'ThinkPad E16', fabricanteId: 1, tipoActivoId: 1 },
+    { id: 20, nombre: 'Moto G9', fabricanteId: 1, tipoActivoId: 2 },
+  ],
+  empresas: [{ id: 1, nombre: 'PLX LOGISTICS', perteneceHolding: true }],
+  sedes: [{ id: 5, nombre: 'Surco' }],
+  sistemasOperativos: [{ id: 7, nombre: 'Windows 11 Pro' }],
+}
+const PUEDE_REGISTRAR = ['inventario.equipos.crear', 'inventario.equipos.ver']
+
+function abrirCompra(permisos: string[], d: DetalleCompra | null = null) {
+  respuestas = {
+    '/compras/equipos': [],
+    '/compras/empresas': [{ id: 1, nombre: 'PLX LOGISTICS' }],
+    '/equipos/opciones': OPCIONES,
+    '/facetas': { modelos: {} },
+    '/siguiente-etiqueta': { etiqueta: 'PLXCMP0009', aviso: null },
+    '/inventario/equipos?': { datos: [], total: 0 },
+  }
+  mostrar(
+    enPanel(
+      <FormularioCompra compra={d} proveedores={[]} alCambiar={vi.fn()} alTerminar={vi.fn()} />,
+    ),
+    permisos,
+  )
+}
+const buscarEquipo = (codigo: string) =>
+  fireEvent.change(screen.getByLabelText('Agregar equipos'), { target: { value: codigo } })
+
+it('una serie sin registrar se registra en la misma compra, y la siguiente sale igual', async () => {
+  abrirCompra(PUEDE_REGISTRAR)
+  buscarEquipo('PF5NEW01')
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar equipo' }))
+  fireEvent.click(await screen.findByRole('button', { name: /ThinkPad E16/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar a la compra' }))
+  expect(screen.getByText('Elige la empresa.')).toBeInTheDocument()
+  expect(screen.getByText('Elige la sede.')).toBeInTheDocument()
+  expect(screen.getByLabelText('MAC WiFi')).toHaveAttribute('aria-invalid', 'true')
+  // A medio llenar no se guarda la compra
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar compra' }))
+  expect(pedidos.some((p) => p.metodo === 'POST')).toBe(false)
+
+  const elegir = async (campo: string, opcion: string) => {
+    const lista = screen.getByLabelText(campo)
+    lista.focus()
+    fireEvent.keyDown(lista, { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: opcion }))
+  }
+  await elegir('Empresa dueña', 'PLX LOGISTICS')
+  await elegir('Sede', 'Surco')
+  fireEvent.change(screen.getByLabelText('Color'), { target: { value: 'Negro' } })
+  expect(await screen.findByText('PLXCMP0009')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('MAC WiFi'), { target: { value: 'aabbccddee01' } })
+  fireEvent.keyDown(screen.getByLabelText('MAC WiFi'), { key: 'Enter' })
+  expect(await screen.findByText('Nuevo')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Precio de PF5NEW01'), { target: { value: '100' } })
+
+  buscarEquipo('PF5NEW02')
+  fireEvent.click(await screen.findByRole('button', { name: 'Usar' }))
+  // La etiqueta sigue a la del primero
+  expect(await screen.findByText('PLXCMP0010')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('MAC WiFi'), { target: { value: 'aabbccddee02' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar a la compra' }))
+  expect(await screen.findByLabelText('Precio de PF5NEW02')).toHaveProperty('value', '100')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar compra' }))
+  await waitFor(() => expect(pedidos.some((p) => p.metodo === 'POST')).toBe(true))
+  expect(pedidos.find((p) => p.metodo === 'POST')!.cuerpo).toMatchObject({
+    items: [
+      {
+        equipoId: null,
+        empresaId: 1,
+        precioCompraSoles: 100,
+        nuevo: {
+          tipoActivoId: 1,
+          modeloId: 10,
+          empresaId: 1,
+          sedeId: 5,
+          color: 'Negro',
+          equipos: [{ numeroSerie: 'PF5NEW01', macWifi: 'AA:BB:CC:DD:EE:01' }],
+        },
+      },
+      { equipoId: null, nuevo: { equipos: [{ numeroSerie: 'PF5NEW02' }] } },
+    ],
+  })
+}, 15_000)
+
+it('un equipo que ya está en otra compra no se ofrece registrar', async () => {
+  abrirCompra(PUEDE_REGISTRAR)
+  respuestas['/inventario/equipos?'] = {
+    datos: [{ etiqueta: 'PLXCMP0001', numeroSerie: 'PF3ABC12' }],
+    total: 1,
+  }
+  buscarEquipo('PF3ABC12')
+  expect(await screen.findByText('Es PLXCMP0001: ya está en otra compra.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Registrar equipo' })).toBeNull()
+})
+
+it('sin permiso de crear equipos no se ofrece registrar', async () => {
+  abrirCompra([])
+  buscarEquipo('PF5NEW01')
+  expect(await screen.findByText(/Ninguno sin compra coincide/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Registrar equipo' })).toBeNull()
+})
+
 it('una compra sin proveedor se corrige sin obligar a ponerlo', async () => {
   mostrar(
     enPanel(

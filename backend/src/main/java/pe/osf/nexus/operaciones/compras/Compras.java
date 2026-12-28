@@ -17,6 +17,7 @@ import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.inventario.equipos.EquipoDtos;
 
 /**
  * Compras y alquileres de equipos (CompraController + StoreCompraRequest de v1). El total es
@@ -94,13 +95,25 @@ public class Compras {
         return archivo;
     }
 
+    /** @param nuevo un equipo que todavía no está registrado (sin equipoId): se crea con la compra, ver CompraConEquiposNuevos */
     public record Item(Long equipoId, Long empresaId, BigDecimal precioCompraSoles, BigDecimal precioCompraDolares,
-                       BigDecimal precioAlquilerSoles, BigDecimal precioAlquilerDolares, Integer garantiaMeses, String observaciones) {
+                       BigDecimal precioAlquilerSoles, BigDecimal precioAlquilerDolares, Integer garantiaMeses, String observaciones,
+                       EquipoDtos.Lote nuevo) {
+
+        Item conEquipo(long id) {
+            return new Item(id, empresaId, precioCompraSoles, precioCompraDolares, precioAlquilerSoles, precioAlquilerDolares, garantiaMeses,
+                    observaciones, null);
+        }
     }
 
     public record Datos(String numeroDocumento, LocalDate fechaCompra, String proveedor, String proveedorContacto, String proveedorTelefono,
                         String tipoCompra, String moneda, BigDecimal subtotal, BigDecimal igv, String condicionesGarantia,
                         List<String> documentos, List<Item> items) {
+
+        Datos conItems(List<Item> otros) {
+            return new Datos(numeroDocumento, fechaCompra, proveedor, proveedorContacto, proveedorTelefono, tipoCompra, moneda, subtotal, igv,
+                    condicionesGarantia, documentos, otros);
+        }
     }
 
     @Transactional

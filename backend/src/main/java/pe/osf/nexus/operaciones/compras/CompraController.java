@@ -38,6 +38,7 @@ public class CompraController {
     private static final int POR_PAGINA = 15;
 
     private final Compras compras;
+    private final CompraConEquiposNuevos conNuevos;
     private final ComprasDeEquipos deEquipos;
     private final NamedParameterJdbcTemplate bd;
 
@@ -253,7 +254,7 @@ public class CompraController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('operaciones.compras.crear')")
     public Map<String, Long> crear(@RequestBody Datos datos) {
-        return Map.of("id", compras.crear(datos));
+        return Map.of("id", conNuevos.crear(datos));
     }
 
     /** Los equipos sin compra ni alquiler registrados ("Completar después" y los antiguos) */
@@ -288,7 +289,7 @@ public class CompraController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('operaciones.compras.editar')")
     public Detalle actualizar(@PathVariable long id, @RequestBody Datos datos) {
-        compras.actualizar(id, datos);
+        conNuevos.actualizar(id, datos);
 
         return detalle(id);
     }

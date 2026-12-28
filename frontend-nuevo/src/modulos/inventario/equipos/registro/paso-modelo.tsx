@@ -44,6 +44,7 @@ export function PasoModelo({
   opciones,
   etiqueta,
   aviso,
+  unico = false,
   errores,
   alCambiar,
   alCambiarGrupo,
@@ -55,6 +56,8 @@ export function PasoModelo({
   /** La primera que le tocaría (null: todavía no se sabe) */
   etiqueta: string | null
   aviso: string | null
+  /** Se registra uno solo: no hay "primera" etiqueta */
+  unico?: boolean
   errores: Record<string, string>
   alCambiar: (cambios: Partial<Borrador>) => void
   alCambiarGrupo: (cambios: Partial<Grupo>) => void
@@ -195,7 +198,7 @@ export function PasoModelo({
           ) : (
             etiqueta && (
               <p className="text-muted-foreground">
-                La primera etiqueta será{' '}
+                {unico ? 'La etiqueta será' : 'La primera etiqueta será'}{' '}
                 <span className="font-mono font-medium text-foreground">{etiqueta}</span>
               </p>
             )

@@ -7,7 +7,7 @@ import { dinero } from '@/modulos/inventario/calidad/modelo'
 import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
 import type { CambiosDeCompra, Contrato, DatosCompra, ModeloConPrecio } from './compra-de-equipos'
-import { Documentos } from './formulario'
+import { Documentos } from './documentos'
 import {
   aNumero,
   API_COMPRAS,
