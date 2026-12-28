@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ResumenTicket } from '@/modulos/soporte/tickets/modelo'
-import { conPlazoCorriendo, contarPlazos, ticketsDelInicio } from './plazos-modelo'
+import { conPlazoCorriendo, contarPlazos } from './plazos-modelo'
 
 const AHORA = new Date('2026-12-23T12:00:00').getTime()
 const ticket = (id: number, venceEn: string | null, estado = 'a_tiempo') =>
@@ -37,5 +37,4 @@ it('la dona cuenta los urgentes y deja lo demás, también lo que no se leyó, s
     con(4, 'pausada', '2026-12-27T11:00:00'),
   ]
   expect(contarPlazos(leidos, 20, ahora)).toEqual({ vencidos: 2, por_vencer: 1, resto: 17 })
-  expect(ticketsDelInicio(leidos, 'resto', ahora).map((t) => t.id)).toEqual([4])
 })

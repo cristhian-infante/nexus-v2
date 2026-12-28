@@ -53,8 +53,12 @@
   --marca: #0a3c94;
   --marca-claro: #3fa9f5;
 
-  --franja: linear-gradient(100deg, #081f45, #0d3170 62%, #14438f);
-  --barra: rgb(9 34 76 / 0.74);
+  /* Azul marino con unas curvas más claras que suben hacia la derecha */
+  --franja:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' preserveAspectRatio='none'%3E%3Cpath d='M490 200C570 150 590 40 740 0H1000V200Z' fill='%230f55c8' fill-opacity='.38'/%3E%3Cpath d='M600 200C740 170 800 60 1000 28V200Z' fill='%231b6cf0' fill-opacity='.42'/%3E%3Cpath d='M780 200C860 180 930 130 1000 96V200Z' fill='%231b6cf0' fill-opacity='.42'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat,
+    linear-gradient(100deg, #041d49, #062a68 55%, #0a3d94);
+  --barra: rgb(4 29 73 / 0.8);
   --flotante: rgb(255 255 255 / 0.9);
   --flotante-borde: rgb(255 255 255 / 0.7);
   --flotante-sombra: 0 0 0 1px rgb(10 37 80 / 0.08), 0 18px 40px -8px rgb(8 25 60 / 0.32);
@@ -70,7 +74,7 @@
   --chart-4: #b87206;
   --chart-5: #b3261e;
   --radius: 0.5rem;
-  --background: #f2f4f7;
+  --background: #f3f6fc;
   --foreground: #152238;
   --card: #ffffff;
   --card-foreground: #152238;
@@ -93,7 +97,10 @@
 .dark {
   color-scheme: dark;
 
-  --franja: linear-gradient(100deg, #0a1830, #10284f 62%, #163766);
+  --franja:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' preserveAspectRatio='none'%3E%3Cpath d='M490 200C570 150 590 40 740 0H1000V200Z' fill='%231a4a94' fill-opacity='.3'/%3E%3Cpath d='M600 200C740 170 800 60 1000 28V200Z' fill='%232a62bd' fill-opacity='.3'/%3E%3Cpath d='M780 200C860 180 930 130 1000 96V200Z' fill='%232a62bd' fill-opacity='.3'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat,
+    linear-gradient(100deg, #081428, #0c2348 55%, #12336a);
   --barra: rgb(11 24 48 / 0.74);
   --flotante: rgb(24 35 54 / 0.9);
   --flotante-borde: rgb(255 255 255 / 0.12);

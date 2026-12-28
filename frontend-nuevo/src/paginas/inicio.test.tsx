@@ -14,9 +14,19 @@ const VACIO = {
   estadisticas: null,
   misEquipos: [],
   acciones: {},
-  mios: { tickets: [], solicitudes: [], porAprobar: [] },
+  mios: { actasPorFirmar: 0, tickets: [], solicitudes: [], porAprobar: [] },
   soporte: null,
 } as unknown as ResumenInicio
+
+const SOPORTE = {
+  abiertos: 3,
+  vencidos: 1,
+  sinAsignar: 2,
+  misAsignados: 0,
+  creadosHoy: 0,
+  resueltosSemana: 9,
+  cola: [],
+}
 
 function abrir(r: ResumenInicio, tareas: Tarea[] = [], permisos: string[] = []) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -37,7 +47,10 @@ function abrir(r: ResumenInicio, tareas: Tarea[] = [], permisos: string[] = []) 
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }),
+    async (ruta: string) =>
+      new Response(JSON.stringify(ruta.includes('/notificaciones') ? { notificaciones: [] } : {}), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
   )
 })
 afterEach(() => {
@@ -123,32 +136,41 @@ it('el video se puede ocultar, deshacer, y oculto ya no vuelve a salir', async (
 it('TI no ve el video del empleado', async () => {
   abrir({
     ...VACIO,
-    soporte: { cola: [], misAsignados: 0 },
+    soporte: SOPORTE,
     misEquipos: [{ asignacionId: 1, etiqueta: 'A', tipo: 'Laptop', actaPendiente: false }],
   } as unknown as ResumenInicio)
   expect(await screen.findByText('A tu cargo')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Ver video' })).toBeNull()
 })
 
-it('en la dona, TI elige un tramo y la lista muestra solo esos', async () => {
-  const ticket = (id: number, titulo: string, estado: string, horas: number) => ({
+it('TI ve sus cifras y los plazos con su parte, sin repetir los vencidos en los pendientes', async () => {
+  const ticket = (id: number, estado: string, horas: number) => ({
     id,
     codigo: `TIC-${id}`,
-    titulo,
+    titulo: `Ticket ${id}`,
     creadoEn: new Date(Date.now() - 86_400_000).toISOString(),
     sla: { estado, venceEn: new Date(Date.now() + horas * 3_600_000).toISOString() },
   })
-  const datos = [
-    ticket(1, 'Sin red', 'vencida', -2),
-    ticket(2, 'Sin correo', 'por_vencer', 1),
-    ticket(3, 'Otro mouse', 'a_tiempo', 48),
-  ]
+  const datos = [ticket(1, 'vencida', -2), ticket(2, 'por_vencer', 1), ticket(3, 'a_tiempo', 48)]
+  const dia = (fecha: string, creados: number, resueltos: number) => ({ fecha, creados, resueltos })
   vi.stubGlobal(
     'fetch',
     async (ruta: string) =>
       new Response(
         JSON.stringify(
-          ruta.includes('/tickets') ? { tickets: { datos, total: 3, ultimaPagina: 1 } } : {},
+          ruta.includes('/reportes')
+            ? {
+                reporte: {
+                  kpis: { cumplimientoResolucion: 92.4 },
+                  serie: {
+                    agrupacion: 'dia',
+                    puntos: [dia('2026-12-27', 1, 0), dia('2026-12-28', 2, 1)],
+                  },
+                },
+              }
+            : ruta.includes('/tickets')
+              ? { tickets: { datos, total: 10, ultimaPagina: 1 } }
+              : { notificaciones: [] },
         ),
         { headers: { 'Content-Type': 'application/json' } },
       ),
@@ -164,19 +186,17 @@ it('en la dona, TI elige un tramo y la lista muestra solo esos', async () => {
   abrir(
     {
       ...VACIO,
-      soporte: { cola: [], sinAsignar: 4, creadosHoy: 0, resueltosSemana: 9 },
+      soporte: SOPORTE,
     } as unknown as ResumenInicio,
-    [tarea('vencidos', 'Tickets vencidos')],
+    [tarea('vencidos', 'Tickets vencidos'), tarea('papel', 'Actas en papel por revisar')],
+    ['soporte.reportes.ver'],
   )
-  const vencidos = await screen.findByRole('button', { name: /Vencidos\s*1/ })
-  expect(screen.getByText('Sin correo')).toBeInTheDocument()
-  // Los vencidos ya están en la dona: no se repiten en Pendientes
-  expect(screen.queryByText('Tickets vencidos')).toBeNull()
-  expect(screen.getByRole('link', { name: /Sin asignar\s*4/ })).toBeInTheDocument()
-
-  fireEvent.click(vencidos)
-  expect(screen.getByText('Sin red')).toBeInTheDocument()
-  expect(screen.queryByText('Sin correo')).toBeNull()
-  fireEvent.click(vencidos)
-  expect(screen.getByText('Sin correo')).toBeInTheDocument()
+  // Hoy se crearon 2 y se resolvió 1: ayer había uno menos
+  expect(await screen.findByText('+1 vs. ayer')).toBeInTheDocument()
+  expect(await screen.findByText('92% resuelto a tiempo en 2 semanas')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Próximos a vencer\s*1\s*10%/ })).toBeInTheDocument()
+  const prioridad = screen.getByRole('region', { name: 'Atención prioritaria' })
+  expect(prioridad).toHaveTextContent('1 vencido')
+  expect(prioridad).toHaveTextContent('Actas en papel por revisar')
+  expect(prioridad).not.toHaveTextContent('Tickets vencidos')
 })

@@ -70,7 +70,7 @@ export function Armazon() {
             {/* La franja pasa por debajo de la barra; las hojas de la pantalla se montan sobre su borde */}
             <div
               data-franja
-              className="px-3.5 pt-2 pb-3.5 max-md:has-[>div:empty]:pb-0 md:-mt-14 md:bg-(image:--franja) md:px-6 md:pt-17.5 md:pb-11.5 md:text-white print:mt-0 print:bg-none print:p-0 print:text-black"
+              className="px-3.5 pt-2 pb-3.5 max-md:has-[>div:empty]:pb-0 md:-mt-14 md:[background:var(--franja)] md:px-6 md:pt-17.5 md:pb-11.5 md:text-white print:mt-0 print:bg-none print:p-0 print:text-black"
             >
               {conMigas && (
                 <div className="flex h-7 items-center print:hidden">

@@ -6,7 +6,7 @@ import { plazoDelTicket, plazoUsado } from '@/modulos/soporte/tickets/modelo'
 import { Avatar, IconoCategoria } from '@/modulos/soporte/tickets/piezas'
 import { ErrorApi } from '@/nucleo/api'
 import { consultaPlazos } from './plazos-consulta'
-import { ticketsDelInicio, type GrupoPlazo } from './plazos-modelo'
+import { conPlazoCorriendo } from './plazos-modelo'
 
 const TEXTO = {
   vencido: 'text-destructive',
@@ -15,11 +15,8 @@ const TEXTO = {
 } as const
 const BARRA = { vencido: 'bg-destructive', alerta: 'bg-chart-4', normal: 'bg-primary' } as const
 
-/**
- * Los tickets abiertos con su plazo corriendo (o los del tramo elegido en la dona): cuánto les queda o cuánto se
- * pasaron. Se abren al lado.
- */
-export function Plazos({ tramo }: { tramo: GrupoPlazo | null }) {
+/** Los tickets abiertos con su plazo corriendo: cuánto les queda o cuánto se pasaron. Se abren al lado. */
+export function Plazos() {
   const { abrir } = useVistaRapida()
   const consulta = useQuery(consultaPlazos)
   const ahora = consulta.dataUpdatedAt
@@ -32,11 +29,11 @@ export function Plazos({ tramo }: { tramo: GrupoPlazo | null }) {
     )
   }
   if (!consulta.data) return <Skeleton className="m-4 h-72" />
-  const tickets = ticketsDelInicio(consulta.data.tickets, tramo, ahora)
+  const tickets = conPlazoCorriendo(consulta.data.tickets, ahora)
   if (tickets.length === 0) {
     return (
       <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-        {tramo ? 'Ya no queda ninguno así.' : 'Ningún ticket abierto tiene un plazo corriendo.'}
+        Ningún ticket abierto tiene un plazo corriendo.
       </p>
     )
   }

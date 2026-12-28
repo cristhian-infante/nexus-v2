@@ -1,20 +1,20 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Download, Pencil } from 'lucide-react'
+import { CircleCheck, Copy, Download, Mail, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
 import { useGuardar } from '@/compartido/guardar'
-import { Campo } from '@/compartido/panel'
+import { Campo, PanelLateral } from '@/compartido/panel'
 import { api } from '@/nucleo/api'
-import { API_FIRMAS, type MiFirma } from './firma'
+import { API_FIRMAS, type DatosFirma, type MiFirma, type PlantillaFirma } from './firma'
 import { copiarFirma, descargarFirma, LienzoDeFirma, useFondo } from './lienzo'
 
 /** "Mi firma de correo" en Inicio: con la plantilla de su empresa y sus datos al día. Sin plantilla, no aparece */
 export function MiFirmaDeCorreo() {
   const lienzo = useRef<HTMLCanvasElement>(null)
-  const [nombre, setNombre] = useState<string | null>(null)
-  const [grande, setGrande] = useState<string | null>(null)
+  const [abierta, setAbierta] = useState(false)
   const { data } = useQuery({
     queryKey: ['mi-firma'],
     queryFn: () => api.get<MiFirma>(`${API_FIRMAS}/mia`),
@@ -22,10 +22,80 @@ export function MiFirmaDeCorreo() {
   })
   const plantilla = data?.disponible ? data.plantilla : null
   const fondo = useFondo(plantilla)
-  const { guardando, errores, guardar } = useGuardar('mi-firma')
   if (!plantilla || !fondo.data) return null
-
   const datos = data?.datos ?? null
+
+  return (
+    <section className="hoja flex h-full min-w-0 flex-col" aria-labelledby="mi-firma">
+      <div className="flex min-h-12 items-center gap-2.5 border-b px-4 py-2">
+        <Mail className="size-5.5 shrink-0 text-primary" aria-hidden />
+        <h2 id="mi-firma" className="text-base font-bold">
+          Mi firma de correo
+        </h2>
+        <span className="ml-auto flex items-center gap-1 rounded-full bg-chart-3/12 px-2.5 py-1 text-xs font-semibold text-chart-3">
+          <CircleCheck className="size-3.5" aria-hidden />
+          Lista
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col justify-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          title="Ver tu firma"
+          className="mx-auto block w-full max-w-76 overflow-hidden rounded-lg border bg-white"
+          onClick={() => setAbierta(true)}
+        >
+          <LienzoDeFirma
+            ref={lienzo}
+            fondo={fondo.data}
+            campos={plantilla.campos}
+            datos={datos}
+            ubicaciones={plantilla.ubicaciones}
+            limiteTexto={plantilla.limiteTexto}
+            titulo="Tu firma de correo"
+          />
+        </button>
+        <div className="flex gap-2">
+          <Button
+            className="flex-1"
+            onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}
+          >
+            <Copy aria-hidden />
+            Copiar
+          </Button>
+          <Button
+            variant="outline"
+            className="flex-1 border-primary text-primary"
+            onClick={() => setAbierta(true)}
+          >
+            Administrar firma
+          </Button>
+        </div>
+      </div>
+      <PanelLateral abierto={abierta} alCerrar={() => setAbierta(false)} ancho="lg">
+        <SheetHeader className="border-b pr-12">
+          <SheetTitle>Mi firma de correo</SheetTitle>
+          <SheetDescription>Con la plantilla de {plantilla.empresa}.</SheetDescription>
+        </SheetHeader>
+        <Administrar plantilla={plantilla} fondo={fondo.data} datos={datos} />
+      </PanelLateral>
+    </section>
+  )
+}
+
+/** Verla en grande, copiarla, descargarla y cambiar el nombre con que sale */
+function Administrar({
+  plantilla,
+  fondo,
+  datos,
+}: {
+  plantilla: PlantillaFirma
+  fondo: HTMLImageElement
+  datos: DatosFirma | null
+}) {
+  const lienzo = useRef<HTMLCanvasElement>(null)
+  const [nombre, setNombre] = useState<string | null>(null)
+  const [grande, setGrande] = useState<string | null>(null)
+  const { guardando, errores, guardar } = useGuardar('mi-firma')
   const guardarNombre = async () => {
     const listo = await guardar(
       () => api.put(`${API_FIRMAS}/mia/nombre`, { nombre }),
@@ -35,14 +105,8 @@ export function MiFirmaDeCorreo() {
   }
 
   return (
-    <section className="hoja min-w-0" aria-labelledby="mi-firma">
-      <h2
-        id="mi-firma"
-        className="flex min-h-12 items-center border-b px-4 text-base font-semibold"
-      >
-        Mi firma de correo
-      </h2>
-      <div className="p-4">
+    <>
+      <div className="overflow-y-auto p-4">
         <button
           type="button"
           title="Ver en grande"
@@ -52,7 +116,7 @@ export function MiFirmaDeCorreo() {
         >
           <LienzoDeFirma
             ref={lienzo}
-            fondo={fondo.data}
+            fondo={fondo}
             campos={plantilla.campos}
             datos={datos}
             ubicaciones={plantilla.ubicaciones}
@@ -130,6 +194,6 @@ export function MiFirmaDeCorreo() {
           )}
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   )
 }

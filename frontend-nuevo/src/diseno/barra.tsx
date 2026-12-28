@@ -61,7 +61,7 @@ const FOCO =
   'outline-none focus-visible:ring-2 max-md:focus-visible:ring-ring md:focus-visible:ring-white'
 const BOTON = `grid size-10 shrink-0 place-items-center rounded-lg text-white transition-colors max-md:size-11 max-md:text-foreground max-md:active:opacity-60 max-md:[&>svg]:size-6 md:hover:bg-white/10 md:aria-expanded:bg-white/16 ${FOCO}`
 const AREA = `inline-flex h-9.5 items-center gap-1 rounded-lg px-2 text-sm font-medium whitespace-nowrap text-[#c9d8f0] transition-colors hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white lg:px-3.5 ${FOCO}`
-const AREA_ACTIVA = 'bg-white/16 text-white hover:bg-white/16 aria-expanded:bg-white/16'
+const AREA_ACTIVA = 'bg-[#1259cc] text-white hover:bg-[#1259cc] aria-expanded:bg-[#1259cc]'
 
 interface Props {
   /** La ruta del módulo donde se está */

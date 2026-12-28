@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   AlarmClock,
@@ -7,15 +7,23 @@ import {
   ChevronRight,
   CircleCheck,
   ClipboardCheck,
+  Clock,
   FileSearch,
   FileSignature,
   FileX2,
+  House,
   Inbox,
+  ListChecks,
+  Monitor,
+  PackagePlus,
   MessageCircleReply,
   ThumbsUp,
+  TriangleAlert,
+  UserRound,
   UserRoundCheck,
   UserRoundPlus,
   Wrench,
+  Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,10 +40,12 @@ import { fecha, fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
 import { Accesos } from './accesos'
+import { Actividad } from './actividad'
+import { Cifras } from './cifras'
 import { DonaDePlazos } from './dona-de-plazos'
 import { VideoGuia } from './guia/video-guia'
 import { Plazos } from './plazos'
-import type { GrupoPlazo } from './plazos-modelo'
+import { Tarjeta, VerTodo } from './tarjeta'
 import { usePendientes } from './pendientes'
 import {
   avanceDe,
@@ -86,22 +96,26 @@ const TONO: Record<Tarea['tono'], string> = {
   normal: 'bg-accent text-primary',
 }
 
-const EQUIPOS_A_LA_VISTA = 5
+const PanelDeRegistro = lazy(() =>
+  import('@/modulos/inventario/equipos/registro/registrar-equipos').then((m) => ({
+    default: m.PanelDeRegistro,
+  })),
+)
 
-/** Tarjetas de a dos; si hay una sola, toma todo el ancho */
-const PAREJAS =
-  'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4 empty:hidden'
+const EQUIPOS_A_LA_VISTA = 3
 
-/** Pendientes que TI ya ve en la dona y en la lista de tickets */
-const EN_LA_DONA = new Set(['vencidos', 'sinAsignar', 'misAsignados'])
+/** Pendientes que TI ya ve en las cifras y en la lista de tickets */
+const EN_LAS_CIFRAS = new Set(['vencidos', 'sinAsignar', 'misAsignados'])
 
 /**
- * Inicio: los accesos rápidos y, debajo, lo que hay que atender. TI ve sus tickets con la dona por plazo, que los
- * filtra; quien no es TI, lo que le toca y en qué va lo que pidió. Al final, los equipos y la firma de correo.
+ * Inicio. TI ve sus accesos, las cifras del día, los plazos, el inventario y lo último que pasó; quien no es TI, lo que
+ * le toca, en qué va lo que pidió, sus equipos y su firma de correo.
  */
 export function Inicio() {
   useTituloDePantalla('Inicio')
-  const { usuario } = useSesion()
+  const { usuario, puede } = useSesion()
+  const [registrando, setRegistrando] = useState(false)
+  const [registroUsado, setRegistroUsado] = useState(false)
   const { consulta, tareas } = usePendientes()
   const r = consulta.data
   const hoy = new Date().toLocaleDateString('es-PE', {
@@ -111,17 +125,43 @@ export function Inicio() {
     year: 'numeric',
   })
 
+  const fechaDeHoy = hoy[0].toUpperCase() + hoy.slice(1)
+
   return (
     <>
       <Encabezado
+        icono={House}
         titulo={
           <>
             <span className="max-md:hidden">Inicio</span>
             <span className="md:hidden">Hola, {usuario.nombre.split(' ')[0]}</span>
           </>
         }
-        detalle={hoy[0].toUpperCase() + hoy.slice(1)}
-      />
+        detalle={
+          <>
+            {r?.soporte && <span className="max-md:hidden">Resumen de operaciones de TI, </span>}
+            {r?.soporte ? hoy : fechaDeHoy}
+          </>
+        }
+      >
+        {puede('inventario.equipos.crear') && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setRegistroUsado(true)
+              setRegistrando(true)
+            }}
+          >
+            <PackagePlus aria-hidden />
+            Registrar equipos
+          </Button>
+        )}
+      </Encabezado>
+      {registroUsado && (
+        <Suspense fallback={null}>
+          <PanelDeRegistro abierto={registrando} alCerrar={() => setRegistrando(false)} />
+        </Suspense>
+      )}
 
       {consulta.isError ? (
         <Tarjeta titulo="No se pudo cargar tu inicio">
@@ -157,97 +197,95 @@ export function Contenido({
   tareas: Tarea[]
 }) {
   const { puede, usuario } = useSesion()
-  const [tramo, setTramo] = useState<GrupoPlazo | null>(null)
-  const [elegida, setElegida] = useState<string | null>(null)
-  const { soporte } = r
-  const pestanas = pestanasDe(r, ahora, tramo)
-  // Los tickets ya se ven en la lista y la dona
-  const porHacer = soporte ? tareas.filter((t) => !EN_LA_DONA.has(t.clave)) : tareas
-  const enMarcha = pestanas.length > 0 && (
-    <EnMarcha pestanas={pestanas} elegida={elegida} alElegir={setElegida} />
+  const { soporte, estadisticas, misEquipos } = r
+  const pestanas = pestanasDe(r, ahora)
+  const porHacer = soporte ? tareas.filter((t) => !EN_LAS_CIFRAS.has(t.clave)) : tareas
+  const vencidos = soporte?.vencidos ?? 0
+  const pendientes = (porHacer.length > 0 || vencidos > 0) && (
+    <Pendientes tareas={porHacer} vencidos={vencidos} esTi={!!soporte} />
   )
-  const pendientes = porHacer.length > 0 && (
-    <Pendientes titulo={soporte ? 'Pendientes' : 'Te toca a ti'} tareas={porHacer} />
+  const equipos = misEquipos.length > 0 && (
+    <MisEquipos
+      titulo={soporte ? 'A tu cargo' : 'Tus equipos'}
+      equipos={misEquipos}
+      veFicha={puede('inventario.equipos.ver-detalle')}
+    />
   )
-  const equipos = r.misEquipos.length > 0 && (
-    <Tarjeta titulo={soporte ? 'A tu cargo' : 'Tus equipos'}>
-      <MisEquipos equipos={r.misEquipos} veFicha={puede('inventario.equipos.ver-detalle')} />
-    </Tarjeta>
+  const inventario = estadisticas && (
+    <Inventario estadisticas={estadisticas} enlaces={puede('inventario.equipos.ver')} />
   )
-  const inventario = r.estadisticas && (
-    <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
-  )
+
+  if (soporte)
+    return (
+      <div className="flex flex-col gap-4">
+        <Accesos r={r} />
+        <Cifras r={r} />
+        <div className={FILA}>
+          <div className="min-w-0 grow-[2] basis-[34rem]">
+            <Tarjeta
+              titulo="Tickets por plazo"
+              icono={Clock}
+              extra={
+                <VerTodo to="/soporte/tickets" search={{ vista: 'activos' }}>
+                  Ver todos los tickets
+                </VerTodo>
+              }
+            >
+              <DonaDePlazos />
+            </Tarjeta>
+          </div>
+          {equipos && <div className={TERCIO}>{equipos}</div>}
+          <div className={TERCIO}>
+            <MiFirmaDeCorreo />
+          </div>
+        </div>
+        <div className={FILA}>
+          {inventario && <div className={TERCIO}>{inventario}</div>}
+          <div className={TERCIO}>
+            <Tarjeta titulo="Actividad reciente" icono={Zap}>
+              <Actividad />
+            </Tarjeta>
+          </div>
+          {pendientes && <div className={TERCIO}>{pendientes}</div>}
+        </div>
+        <EnMarcha pestanas={pestanas} />
+      </div>
+    )
+
   return (
     <div className="flex flex-col gap-4">
       <Accesos r={r} />
-      {!soporte && <VideoGuia usuario={usuario.id} />}
-      {!enMarcha && !pendientes && (
+      <VideoGuia usuario={usuario.id} />
+      {!pestanas.length && !pendientes && (
         <p className="hoja flex items-center gap-3 p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-chart-3" aria-hidden />
           Estás al día. Cuando pidas algo, aquí verás en qué va.
         </p>
       )}
-      {soporte ? (
-        // Dos columnas; en el celular, una sola: primero la dona, que dice cuánto apuro hay
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <div className="max-lg:contents lg:col-span-8 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-            <div className="min-w-0 max-lg:order-2">{enMarcha}</div>
-            <div className={cn(PAREJAS, 'max-lg:order-5')}>
-              {inventario}
-              <MiFirmaDeCorreo />
+      {(pendientes || pestanas.length > 0) && (
+        <div className={FILA}>
+          {pendientes && <div className={TERCIO}>{pendientes}</div>}
+          {pestanas.length > 0 && (
+            <div className="min-w-0 grow-[2] basis-[28rem]">
+              <EnMarcha pestanas={pestanas} />
             </div>
-          </div>
-          <div className="max-lg:contents lg:col-span-4 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-            <div className="min-w-0 max-lg:order-1">
-              <Tarjeta titulo="Tickets por plazo">
-                <DonaDePlazos
-                  soporte={soporte}
-                  tramo={tramo}
-                  alElegir={(elegido) => {
-                    setTramo(elegido)
-                    setElegida('plazos')
-                  }}
-                />
-              </Tarjeta>
-            </div>
-            <div className="min-w-0 empty:hidden max-lg:order-3">{pendientes}</div>
-            <div className="min-w-0 empty:hidden max-lg:order-4">{equipos}</div>
-          </div>
+          )}
         </div>
-      ) : (
-        <>
-          {pendientes}
-          {enMarcha}
-          <div className={PAREJAS}>
-            {inventario}
-            {equipos}
-            <MiFirmaDeCorreo />
-          </div>
-        </>
       )}
+      <div className={FILA}>
+        {inventario && <div className={TERCIO}>{inventario}</div>}
+        {equipos && <div className={TERCIO}>{equipos}</div>}
+        <div className={TERCIO}>
+          <MiFirmaDeCorreo />
+        </div>
+      </div>
     </div>
   )
 }
 
-function Tarjeta({
-  titulo,
-  extra,
-  children,
-}: {
-  titulo: string
-  extra?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className="hoja min-w-0 overflow-hidden">
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2">
-        <h2 className="text-base font-semibold">{titulo}</h2>
-        <span className="ml-auto">{extra}</span>
-      </div>
-      {children}
-    </section>
-  )
-}
+/** Tarjetas en fila, del mismo alto; las que no entran bajan y ninguna deja su hueco */
+const FILA = 'flex flex-wrap gap-4'
+const TERCIO = 'min-w-0 grow basis-[20rem] empty:hidden max-sm:basis-full'
 
 interface Pestana {
   id: string
@@ -257,13 +295,11 @@ interface Pestana {
 }
 
 /** Las pestañas del panel grande: solo las que tienen algo para quien mira */
-function pestanasDe(r: ResumenInicio, ahora: number, tramo: GrupoPlazo | null): Pestana[] {
+function pestanasDe(r: ResumenInicio, ahora: number): Pestana[] {
   const { soporte, mios } = r
   const pedidos = mios.tickets.length + mios.solicitudes.length
   return [
-    ...(soporte
-      ? [{ id: 'plazos', titulo: 'Por atender', ver: () => <Plazos tramo={tramo} /> }]
-      : []),
+    ...(soporte ? [{ id: 'plazos', titulo: 'Por atender', ver: () => <Plazos /> }] : []),
     ...(soporte?.cola.length
       ? [
           {
@@ -303,20 +339,13 @@ function pestanasDe(r: ResumenInicio, ahora: number, tramo: GrupoPlazo | null): 
   ]
 }
 
-function EnMarcha({
-  pestanas,
-  elegida,
-  alElegir,
-}: {
-  pestanas: Pestana[]
-  elegida: string | null
-  alElegir: (id: string) => void
-}) {
+function EnMarcha({ pestanas }: { pestanas: Pestana[] }) {
+  const [elegida, setElegida] = useState<string | null>(null)
   const actual = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
   // Una sola no es una pestaña: es el título
   if (pestanas.length === 1) {
     return (
-      <Tarjeta titulo={actual.titulo}>
+      <Tarjeta titulo={actual.titulo} icono={ListChecks}>
         {actual.id === 'plazos' ? actual.ver() : <div className="px-4 py-1">{actual.ver()}</div>}
       </Tarjeta>
     )
@@ -335,7 +364,7 @@ function EnMarcha({
             type="button"
             role="tab"
             aria-selected={p === actual}
-            onClick={() => alElegir(p.id)}
+            onClick={() => setElegida(p.id)}
             className="min-h-12 border-b-[3px] border-transparent pt-1 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
           >
             {p.titulo}
@@ -359,9 +388,32 @@ function EnMarcha({
 }
 
 /** Lo que espera algo de la persona: cada fila lleva a su lista ya filtrada */
-function Pendientes({ titulo, tareas }: { titulo: string; tareas: Tarea[] }) {
+function Pendientes({
+  tareas,
+  vencidos,
+  esTi,
+}: {
+  tareas: Tarea[]
+  vencidos: number
+  esTi: boolean
+}) {
   return (
-    <Tarjeta titulo={titulo}>
+    <Tarjeta
+      titulo={vencidos ? 'Atención prioritaria' : esTi ? 'Pendientes' : 'Te toca a ti'}
+      icono={vencidos ? TriangleAlert : ListChecks}
+      urgente={vencidos > 0}
+      extra={
+        vencidos > 0 && (
+          <Link
+            to="/soporte/tickets"
+            search={{ vista: 'vencidos' } as never}
+            className="rounded-full bg-[#d92d2a] px-2.5 py-1 text-xs font-semibold text-white outline-none hover:bg-[#b92522] focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {vencidos} {vencidos === 1 ? 'vencido' : 'vencidos'}
+          </Link>
+        )
+      }
+    >
       <ul className="divide-y px-4">
         {tareas.map((t) => (
           <li key={t.clave} className="flex min-h-14 items-center gap-3 max-md:min-h-16">
@@ -504,15 +556,34 @@ function LoQuePediste({ r, ahora }: { r: ResumenInicio; ahora: number }) {
   )
 }
 
-function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolean }) {
+/** Unos pocos a la vista; al pedir todos, la lista se desliza y la tarjeta no crece */
+function MisEquipos({
+  titulo,
+  equipos,
+  veFicha,
+}: {
+  titulo: string
+  equipos: MiEquipo[]
+  veFicha: boolean
+}) {
   const { abrir } = useVistaRapida()
   const [todos, setTodos] = useState(false)
   // Primero los que esperan la firma del acta
   const ordenados = [...equipos].sort((a, b) => Number(b.actaPendiente) - Number(a.actaPendiente))
   const visibles = todos ? ordenados : ordenados.slice(0, EQUIPOS_A_LA_VISTA)
   return (
-    <>
-      <ul className="divide-y px-4">
+    <Tarjeta
+      titulo={titulo}
+      icono={UserRound}
+      extra={
+        equipos.length > EQUIPOS_A_LA_VISTA && (
+          <Button variant="link" size="sm" className="px-0" onClick={() => setTodos(!todos)}>
+            {todos ? 'Ver menos' : `Ver los ${equipos.length}`}
+          </Button>
+        )
+      }
+    >
+      <ul className={cn('divide-y px-4', todos && 'max-h-45 overflow-y-auto')}>
         {visibles.map((e) => {
           const contenido = (
             <>
@@ -571,12 +642,7 @@ function MisEquipos({ equipos, veFicha }: { equipos: MiEquipo[]; veFicha: boolea
           )
         })}
       </ul>
-      {equipos.length > visibles.length && (
-        <Button variant="link" size="sm" className="mx-1 mb-1" onClick={() => setTodos(true)}>
-          Ver los {equipos.length}
-        </Button>
-      )}
-    </>
+    </Tarjeta>
   )
 }
 
@@ -597,9 +663,10 @@ function Inventario({
   return (
     <Tarjeta
       titulo="Equipos por estado"
+      icono={Monitor}
       extra={
         <span className="text-sm text-muted-foreground tabular-nums">
-          {estadisticas.total} en total
+          {estadisticas.total} registrados
         </span>
       }
     >

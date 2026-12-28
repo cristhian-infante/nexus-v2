@@ -36,13 +36,3 @@ export function contarPlazos(
   const porVencer = de('por_vencer')
   return { vencidos, por_vencer: porVencer, resto: Math.max(total - vencidos - porVencer, 0) }
 }
-
-/** Los que se listan: los urgentes o, con un tramo elegido en la dona, solo los suyos */
-export function ticketsDelInicio(
-  tickets: ResumenTicket[],
-  tramo: GrupoPlazo | null,
-  ahora: number,
-): ResumenTicket[] {
-  if (!tramo) return conPlazoCorriendo(tickets, ahora)
-  return tickets.filter((t) => grupoDePlazo(t, ahora) === tramo).slice(0, FILAS)
-}

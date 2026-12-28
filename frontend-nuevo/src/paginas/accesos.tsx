@@ -1,6 +1,13 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ClipboardPlus, PackagePlus, ScanLine, TicketPlus, type LucideIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  ClipboardPlus,
+  FilePenLine,
+  Search,
+  Ticket,
+  type LucideIcon,
+} from 'lucide-react'
 import { useAbrirBuscador, useAbrirEscaner } from '@/compartido/abrir-escaner'
 import { cn } from '@/lib/utils'
 import { NuevaSolicitud } from '@/modulos/soporte/solicitudes/nueva-solicitud'
@@ -8,17 +15,13 @@ import { NuevoTicket } from '@/modulos/soporte/tickets/nuevo-ticket'
 import { useSesion } from '@/nucleo/sesion'
 import type { ResumenInicio } from './inicio-modelo'
 
-const PanelDeRegistro = lazy(() =>
-  import('@/modulos/inventario/equipos/registro/registrar-equipos').then((m) => ({
-    default: m.PanelDeRegistro,
-  })),
-)
-
 interface Acceso {
   titulo: string
   detalle: string
   icono: LucideIcon
+  /** El color del ícono y el de su tarjeta */
   color: string
+  tarjeta: string
   hacer: () => void
 }
 
@@ -28,8 +31,7 @@ export function Accesos({ r }: { r: ResumenInicio }) {
   const navigate = useNavigate()
   const abrirBuscador = useAbrirBuscador()
   const abrirEscaner = useAbrirEscaner()
-  const [abierto, setAbierto] = useState<'ticket' | 'solicitud' | 'registro' | null>(null)
-  const [registroUsado, setRegistroUsado] = useState(false)
+  const [abierto, setAbierto] = useState<'ticket' | 'solicitud' | null>(null)
   const cerrar = () => setAbierto(null)
   const esTi = !!r.soporte
 
@@ -37,10 +39,13 @@ export function Accesos({ r }: { r: ResumenInicio }) {
     ...(r.acciones.crearTicket
       ? [
           {
-            titulo: esTi ? 'Nuevo ticket' : 'Pedir ayuda',
-            detalle: esTi ? 'Registrar un problema' : 'Algo no funciona o tienes una duda',
-            icono: TicketPlus,
-            color: 'bg-primary/10 text-primary',
+            titulo: esTi ? 'Crear ticket' : 'Pedir ayuda',
+            detalle: esTi
+              ? 'Registrar un incidente o problema'
+              : 'Algo no funciona o tienes una duda',
+            icono: Ticket,
+            color: 'bg-[#1877f2]/18 text-[#0b63d6] dark:text-[#6db1ff]',
+            tarjeta: 'border-[#1877f2]/25! bg-[color-mix(in_srgb,#1877f2_10%,var(--card))]!',
             hacer: () => setAbierto('ticket'),
           },
         ]
@@ -51,38 +56,34 @@ export function Accesos({ r }: { r: ResumenInicio }) {
             titulo: 'Nueva solicitud',
             detalle: 'Pedir equipos o accesos',
             icono: ClipboardPlus,
-            color: 'bg-violet-500/12 text-violet-700 dark:text-violet-300',
+            color: 'bg-[#7c4dff]/16 text-[#6d35e0] dark:text-[#b79bff]',
+            tarjeta: 'border-[#7c4dff]/22! bg-[color-mix(in_srgb,#7c4dff_8%,var(--card))]!',
             hacer: () => setAbierto('solicitud'),
-          },
-        ]
-      : []),
-    ...(puede('inventario.equipos.crear')
-      ? [
-          {
-            titulo: 'Registrar equipos',
-            detalle: 'Uno o varios, con su compra',
-            icono: PackagePlus,
-            color: 'bg-chart-4/12 text-chart-4',
-            hacer: () => {
-              setRegistroUsado(true)
-              setAbierto('registro')
-            },
           },
         ]
       : []),
     ...(puede('inventario.equipos.ver-detalle') && abrirBuscador && abrirEscaner
       ? [
           {
-            titulo: 'Buscar equipo',
+            titulo: 'Consultar equipo',
             detalle: 'Por etiqueta, serie o persona',
-            icono: ScanLine,
-            color: 'bg-chart-3/12 text-chart-3',
+            icono: Search,
+            color: 'bg-[#16a35c]/18 text-[#12894d] dark:text-[#69cf9c]',
+            tarjeta: 'border-[#16a35c]/25! bg-[color-mix(in_srgb,#16a35c_9%,var(--card))]!',
             // En el celular se escanea; en la computadora se escribe
             hacer: () =>
               window.matchMedia('(max-width: 767px)').matches ? abrirEscaner() : abrirBuscador(),
           },
         ]
       : []),
+    {
+      titulo: 'Firmar acta',
+      detalle: 'Revisar tus documentos pendientes',
+      icono: FilePenLine,
+      color: 'bg-[#f08a24]/20 text-[#d9720b] dark:text-[#f7ab5e]',
+      tarjeta: 'border-[#f08a24]/28! bg-[color-mix(in_srgb,#f08a24_10%,var(--card))]!',
+      hacer: () => navigate({ to: '/inventario/actas', search: { vista: 'MIAS' } }),
+    },
   ]
 
   return (
@@ -92,22 +93,30 @@ export function Accesos({ r }: { r: ResumenInicio }) {
           aria-label="Accesos rápidos"
           className="grid auto-cols-fr gap-3 max-lg:grid-cols-2 lg:grid-flow-col lg:gap-4"
         >
-          {accesos.map(({ titulo, detalle, icono: Icono, color, hacer }) => (
+          {accesos.map(({ titulo, detalle, icono: Icono, color, tarjeta, hacer }) => (
             <li key={titulo} className="min-w-0">
               <button
                 type="button"
                 onClick={hacer}
-                className="hoja flex h-full w-full items-center gap-3 p-3 text-left transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring max-md:flex-col max-md:items-start md:p-4"
+                className={cn(
+                  // Su color va mezclado con el de la tarjeta, no transparente: la franja pasa por detrás
+                  'hoja flex h-full w-full items-center gap-3 p-3 text-left outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-ring max-md:flex-col max-md:items-start',
+                  tarjeta,
+                )}
               >
-                <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl', color)}>
-                  <Icono className="size-6" aria-hidden />
+                <span className={cn('grid size-13 shrink-0 place-items-center rounded-xl', color)}>
+                  <Icono className="size-7" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-semibold">{titulo}</span>
+                  <span className="block font-bold">{titulo}</span>
                   <span className="block text-sm text-pretty text-muted-foreground max-md:hidden">
                     {detalle}
                   </span>
                 </span>
+                <ChevronRight
+                  className="ml-auto size-5 shrink-0 text-primary max-md:hidden"
+                  aria-hidden
+                />
               </button>
             </li>
           ))}
@@ -123,11 +132,6 @@ export function Accesos({ r }: { r: ResumenInicio }) {
         alCerrar={cerrar}
         alVer={(id) => navigate({ to: '/soporte/solicitudes', search: { vista: 'mias', s: id } })}
       />
-      {registroUsado && (
-        <Suspense fallback={null}>
-          <PanelDeRegistro abierto={abierto === 'registro'} alCerrar={cerrar} />
-        </Suspense>
-      )}
     </>
   )
 }

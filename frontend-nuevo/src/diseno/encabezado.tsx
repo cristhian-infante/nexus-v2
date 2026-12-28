@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import type { LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 /** El hueco de la franja azul donde cada pantalla pone su encabezado; lo da el armazón */
 export const LugarDelEncabezado = createContext<HTMLElement | null | undefined>(undefined)
@@ -10,11 +12,14 @@ export const LugarDelEncabezado = createContext<HTMLElement | null | undefined>(
  */
 export function Encabezado({
   titulo,
+  icono: Icono,
   detalle,
   debajo,
   children,
 }: {
   titulo: ReactNode
+  /** Con ícono el título va más grande, con el detalle debajo: el de Inicio */
+  icono?: LucideIcon
   /** Al lado del título: cuántos hay, la fecha… */
   detalle?: ReactNode
   /** Bajo el título, a todo el ancho: las cifras de Inicio */
@@ -26,8 +31,14 @@ export function Encabezado({
     <>
       <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
         {/* En el celular el título va grande, con el detalle debajo */}
-        <div className="min-w-[45%] flex-1 md:contents">
-          <h1 className="text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] md:text-[1.375rem]">
+        {Icono && <Icono className="mr-1 size-9 max-md:hidden" fill="currentColor" aria-hidden />}
+        <div className={cn('min-w-[45%] flex-1', !Icono && 'md:contents')}>
+          <h1
+            className={cn(
+              'text-[1.625rem] leading-tight font-semibold tracking-[-0.01em]',
+              Icono ? 'md:text-[2rem] md:font-bold' : 'md:text-[1.375rem]',
+            )}
+          >
             {titulo}
           </h1>
           {detalle && (
