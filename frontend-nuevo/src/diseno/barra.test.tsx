@@ -17,7 +17,6 @@ const RESUMEN = {
 }
 const PERFIL = {
   ficha: { cargo: 'Analista de TI', empresa: 'Oceano', sede: 'Paita', area: 'TI' },
-  ultimoIngreso: null,
   avisarCorreo: true,
   avisarTeams: false,
   teamsDisponible: true,
@@ -172,7 +171,7 @@ describe('la barra', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Teams' })).toBeChecked())
   })
 
-  it('Mi perfil muestra tres equipos y el resto se abre ahí mismo', async () => {
+  it('Mi perfil muestra cinco equipos y el resto se abre ahí mismo', async () => {
     const equipo = (i: number) => ({
       asignacionId: i,
       etiqueta: `E${i}`,
@@ -180,14 +179,14 @@ describe('la barra', () => {
       fabricante: 'HP',
       modelo: `Modelo ${i}`,
     })
-    misEquipos = [1, 2, 3, 4, 5].map(equipo)
+    misEquipos = [1, 2, 3, 4, 5, 6, 7].map(equipo)
     abrir([])
     fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
     const panel = within(await screen.findByRole('dialog'))
-    fireEvent.click(await panel.findByRole('button', { name: 'Ver los 5' }))
-    expect(panel.getByText('HP Modelo 5')).toBeInTheDocument()
+    fireEvent.click(await panel.findByRole('button', { name: 'Ver los 7' }))
+    expect(panel.getByText('HP Modelo 7')).toBeInTheDocument()
     fireEvent.click(panel.getByRole('button', { name: 'Ver menos' }))
-    expect(panel.queryByText('HP Modelo 5')).toBeNull()
+    expect(panel.queryByText('HP Modelo 7')).toBeNull()
   })
 })
