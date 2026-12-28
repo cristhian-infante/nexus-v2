@@ -87,8 +87,8 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
     <>
       <Portada empresa={perfil?.ficha.empresa} />
       <SheetHeader className="-mt-4 flex-row items-start gap-3.5 px-5 pt-0 pb-2">
-        <Cara usuario={usuario} className="-mt-8 size-20 text-2xl ring-4 ring-popover" />
-        <div className="min-w-0 pt-2">
+        <Cara usuario={usuario} className="-mt-5 size-22 text-2xl ring-4 ring-popover" />
+        <div className="min-w-0 pt-0.5">
           <SheetTitle className="text-lg leading-tight font-semibold text-balance">
             {usuario.nombre}
           </SheetTitle>
