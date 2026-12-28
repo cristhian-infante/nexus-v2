@@ -116,7 +116,8 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'mejorado',
         icono: House,
-        texto: 'Inicio muestra solo lo que te toca hacer.',
+        texto:
+          'Inicio más claro: accesos rápidos, lo que tienes que atender y en qué va lo que pediste.',
         enlace: '/',
       },
       {

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   AlarmClock,
   CalendarDays,
@@ -7,16 +7,12 @@ import {
   ChevronRight,
   CircleCheck,
   ClipboardCheck,
-  Clock,
   FileSearch,
   FileSignature,
   FileX2,
   Inbox,
-  Laptop,
   MessageCircleReply,
   ThumbsUp,
-  Ticket,
-  UserRound,
   UserRoundCheck,
   UserRoundPlus,
   Wrench,
@@ -30,17 +26,19 @@ import { Encabezado } from '@/diseno/encabezado'
 import { pantallaDe } from '@/diseno/menu'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
 import { MiFirmaDeCorreo } from '@/modulos/operaciones/firmas-correo/mi-firma'
-import { NuevaSolicitud } from '@/modulos/soporte/solicitudes/nueva-solicitud'
-import { NuevoTicket } from '@/modulos/soporte/tickets/nuevo-ticket'
 import { ErrorApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { fecha, fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { cn } from '@/lib/utils'
+import { Accesos } from './accesos'
+import { DonaDePlazos } from './dona-de-plazos'
 import { VideoGuia } from './guia/video-guia'
 import { Plazos } from './plazos'
+import type { GrupoPlazo } from './plazos-modelo'
 import { usePendientes } from './pendientes'
 import {
+  avanceDe,
   nombreDeEquipo,
   type MiEquipo,
   type ResumenInicio,
@@ -90,16 +88,20 @@ const TONO: Record<Tarea['tono'], string> = {
 
 const EQUIPOS_A_LA_VISTA = 5
 
+/** Tarjetas de a dos; si hay una sola, toma todo el ancho */
+const PAREJAS =
+  'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4 empty:hidden'
+
+/** Pendientes que TI ya ve en la dona y en la lista de tickets */
+const EN_LA_DONA = new Set(['vencidos', 'sinAsignar', 'misAsignados'])
+
 /**
- * Inicio: en la franja, las cifras de la mesa de ayuda y del inventario (solo para quien puede verlas); debajo, los
- * tickets por plazo y lo demás que está en marcha, lo que le toca hacer, los equipos por estado y los que tiene a cargo.
+ * Inicio: los accesos rápidos y, debajo, lo que hay que atender. TI ve sus tickets con la dona por plazo, que los
+ * filtra; quien no es TI, lo que le toca y en qué va lo que pidió. Al final, los equipos y la firma de correo.
  */
 export function Inicio() {
   useTituloDePantalla('Inicio')
-  const { puede, usuario } = useSesion()
-  const navigate = useNavigate()
-  const [nuevoTicket, setNuevoTicket] = useState(false)
-  const [nuevaSolicitud, setNuevaSolicitud] = useState(false)
+  const { usuario } = useSesion()
   const { consulta, tareas } = usePendientes()
   const r = consulta.data
   const hoy = new Date().toLocaleDateString('es-PE', {
@@ -119,17 +121,7 @@ export function Inicio() {
           </>
         }
         detalle={hoy[0].toUpperCase() + hoy.slice(1)}
-        debajo={r && <Cifras r={r} veEquipos={puede('inventario.equipos.ver')} />}
-      >
-        {r?.acciones.crearSolicitud && (
-          <Button variant="outline" onClick={() => setNuevaSolicitud(true)}>
-            Nueva solicitud
-          </Button>
-        )}
-        {r?.acciones.crearTicket && (
-          <Button onClick={() => setNuevoTicket(true)}>Nuevo ticket</Button>
-        )}
-      </Encabezado>
+      />
 
       {consulta.isError ? (
         <Tarjeta titulo="No se pudo cargar tu inicio">
@@ -150,17 +142,6 @@ export function Inicio() {
         // Para marcar vencidos: la hora en que llegaron los datos (se actualizan cada minuto)
         <Contenido r={r} ahora={consulta.dataUpdatedAt} tareas={tareas} />
       )}
-
-      <NuevoTicket
-        abierto={nuevoTicket}
-        alCerrar={() => setNuevoTicket(false)}
-        alVer={(id) => navigate({ to: '/soporte/tickets', search: { t: id } })}
-      />
-      <NuevaSolicitud
-        abierta={nuevaSolicitud}
-        alCerrar={() => setNuevaSolicitud(false)}
-        alVer={(id) => navigate({ to: '/soporte/solicitudes', search: { vista: 'mias', s: id } })}
-      />
     </>
   )
 }
@@ -176,180 +157,89 @@ export function Contenido({
   tareas: Tarea[]
 }) {
   const { puede, usuario } = useSesion()
-  const pestanas = pestanasDe(r, ahora)
-  const enMarcha = pestanas.length > 0
-  const pendientes = tareas.length > 0
+  const [tramo, setTramo] = useState<GrupoPlazo | null>(null)
+  const [elegida, setElegida] = useState<string | null>(null)
+  const { soporte } = r
+  const pestanas = pestanasDe(r, ahora, tramo)
+  // Los tickets ya se ven en la lista y la dona
+  const porHacer = soporte ? tareas.filter((t) => !EN_LA_DONA.has(t.clave)) : tareas
+  const enMarcha = pestanas.length > 0 && (
+    <EnMarcha pestanas={pestanas} elegida={elegida} alElegir={setElegida} />
+  )
+  const pendientes = porHacer.length > 0 && (
+    <Pendientes titulo={soporte ? 'Pendientes' : 'Te toca a ti'} tareas={porHacer} />
+  )
+  const equipos = r.misEquipos.length > 0 && (
+    <Tarjeta titulo={soporte ? 'A tu cargo' : 'Tus equipos'}>
+      <MisEquipos equipos={r.misEquipos} veFicha={puede('inventario.equipos.ver-detalle')} />
+    </Tarjeta>
+  )
+  const inventario = r.estadisticas && (
+    <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
+  )
   return (
     <div className="flex flex-col gap-4">
-      {!r.soporte && <VideoGuia usuario={usuario.id} />}
+      <Accesos r={r} />
+      {!soporte && <VideoGuia usuario={usuario.id} />}
       {!enMarcha && !pendientes && (
         <p className="hoja flex items-center gap-3 p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-chart-3" aria-hidden />
           Estás al día. Cuando pidas algo, aquí verás en qué va.
         </p>
       )}
-      {(enMarcha || pendientes) && (
+      {soporte ? (
+        // Dos columnas; en el celular, una sola: primero la dona, que dice cuánto apuro hay
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {enMarcha && (
-            <EnMarcha
-              pestanas={pestanas}
-              className={cn('max-md:order-1', pendientes ? 'lg:col-span-8' : 'lg:col-span-12')}
-            />
-          )}
-          {pendientes && (
-            <Pendientes tareas={tareas} className={enMarcha ? 'lg:col-span-4' : 'lg:col-span-12'} />
-          )}
+          <div className="max-lg:contents lg:col-span-8 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            <div className="min-w-0 max-lg:order-2">{enMarcha}</div>
+            <div className={cn(PAREJAS, 'max-lg:order-5')}>
+              {inventario}
+              <MiFirmaDeCorreo />
+            </div>
+          </div>
+          <div className="max-lg:contents lg:col-span-4 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+            <div className="min-w-0 max-lg:order-1">
+              <Tarjeta titulo="Tickets por plazo">
+                <DonaDePlazos
+                  soporte={soporte}
+                  tramo={tramo}
+                  alElegir={(elegido) => {
+                    setTramo(elegido)
+                    setElegida('plazos')
+                  }}
+                />
+              </Tarjeta>
+            </div>
+            <div className="min-w-0 empty:hidden max-lg:order-3">{pendientes}</div>
+            <div className="min-w-0 empty:hidden max-lg:order-4">{equipos}</div>
+          </div>
         </div>
+      ) : (
+        <>
+          {pendientes}
+          {enMarcha}
+          <div className={PAREJAS}>
+            {inventario}
+            {equipos}
+            <MiFirmaDeCorreo />
+          </div>
+        </>
       )}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] items-start gap-4 empty:hidden">
-        {r.estadisticas && (
-          <Inventario estadisticas={r.estadisticas} enlaces={puede('inventario.equipos.ver')} />
-        )}
-        {r.misEquipos.length > 0 && (
-          <Tarjeta titulo="A tu cargo">
-            <MisEquipos equipos={r.misEquipos} veFicha={puede('inventario.equipos.ver-detalle')} />
-          </Tarjeta>
-        )}
-        <MiFirmaDeCorreo />
-      </div>
     </div>
-  )
-}
-
-interface Cifra {
-  titulo: string
-  valor: number
-  nota?: string
-  icono: LucideIcon
-  urgente?: boolean
-  to: string
-  search: Record<string, string>
-}
-
-/** Las cifras del día, en vidrio sobre la franja: cada una lleva a su lista ya filtrada */
-function Cifras({ r, veEquipos }: { r: ResumenInicio; veEquipos: boolean }) {
-  const { soporte, estadisticas, mios } = r
-  const libres = estadisticas?.estados.find((e) => e.estado === 'DISPONIBLE')?.total ?? 0
-  const tickets = (vista: string) => ({ to: '/soporte/tickets', search: { vista } })
-  const cifras: Cifra[] = [
-    ...(soporte
-      ? [
-          {
-            titulo: 'Tickets abiertos',
-            valor: soporte.abiertos,
-            nota: soporte.creadosHoy === 1 ? '1 creado hoy' : `${soporte.creadosHoy} creados hoy`,
-            icono: Ticket,
-            ...tickets('activos'),
-          },
-          {
-            titulo: 'Vencidos',
-            valor: soporte.vencidos,
-            icono: Clock,
-            urgente: soporte.vencidos > 0,
-            ...tickets('vencidos'),
-          },
-          {
-            titulo: 'Sin asignar',
-            valor: soporte.sinAsignar,
-            icono: UserRound,
-            ...tickets('sin_asignar'),
-          },
-          {
-            titulo: 'Resueltos',
-            valor: soporte.resueltosSemana,
-            nota: 'en 7 días',
-            icono: CircleCheck,
-            ...tickets('cerrados'),
-          },
-          {
-            titulo: 'Actas por firmar',
-            valor: mios.actasPorFirmar,
-            icono: FileSignature,
-            to: '/inventario/actas',
-            search: { vista: 'MIAS' },
-          },
-        ]
-      : []),
-    ...(estadisticas && veEquipos
-      ? [
-          {
-            titulo: 'Equipos',
-            valor: estadisticas.total,
-            nota: `${libres} libres`,
-            icono: Laptop,
-            to: '/inventario/equipos',
-            search: {},
-          },
-        ]
-      : []),
-  ]
-  if (cifras.length < 2) return null
-  return (
-    <ul
-      data-heroe
-      className="mt-4 mb-2 flex flex-wrap gap-px overflow-hidden rounded-xl border border-white/20 p-1.5 md:grid md:grid-cols-3 md:bg-white/15 md:p-0 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none"
-    >
-      {cifras.map(({ titulo, valor, nota, icono: Icono, urgente, to, search }, i) => (
-        <li
-          key={titulo}
-          className={cn(
-            'md:bg-[#1a3c78] md:dark:bg-[#1b3259]',
-            // En el celular la primera manda, con su avance; las demás van debajo
-            i === 0 ? 'basis-full' : 'grow basis-[30%]',
-          )}
-        >
-          <Link
-            to={to}
-            search={search as never}
-            className="block h-full rounded-2xl px-2.5 py-2.5 transition-colors md:rounded-none md:px-4 md:py-3 outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
-          >
-            <span className="flex items-center gap-1.5 text-sm text-[#c9d8f0]">
-              <Icono className={cn('size-4 shrink-0', i > 0 && 'max-md:hidden')} aria-hidden />
-              <span className={cn('truncate', i > 0 && 'max-md:text-xs')}>{titulo}</span>
-            </span>
-            <span className="mt-0.5 flex items-baseline gap-2">
-              <b
-                className={cn(
-                  'leading-tight font-semibold tabular-nums md:text-2xl',
-                  i === 0 ? 'text-[2.5rem]' : 'text-xl',
-                  urgente && 'text-[#ffb4ad]',
-                )}
-              >
-                {valor.toLocaleString('es-PE')}
-              </b>
-              {nota && <span className="truncate text-xs text-[#c9d8f0]">{nota}</span>}
-            </span>
-            {i === 0 && soporte && soporte.abiertos > 0 && (
-              <span className="mt-2.5 mb-1 flex h-2.5 gap-1 md:hidden" aria-hidden>
-                {soporte.vencidos > 0 && (
-                  <span
-                    className="min-w-2 rounded-full bg-[#ffa199]"
-                    style={{ width: `${(soporte.vencidos / soporte.abiertos) * 100}%` }}
-                  />
-                )}
-                <span className="flex-1 rounded-full bg-[#8fd9b6]" />
-              </span>
-            )}
-          </Link>
-        </li>
-      ))}
-    </ul>
   )
 }
 
 function Tarjeta({
   titulo,
   extra,
-  className,
   children,
 }: {
   titulo: string
   extra?: ReactNode
-  className?: string
   children: ReactNode
 }) {
   return (
-    <section className={cn('hoja min-w-0 overflow-hidden', className)}>
+    <section className="hoja min-w-0 overflow-hidden">
       <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2">
         <h2 className="text-base font-semibold">{titulo}</h2>
         <span className="ml-auto">{extra}</span>
@@ -367,11 +257,13 @@ interface Pestana {
 }
 
 /** Las pestañas del panel grande: solo las que tienen algo para quien mira */
-function pestanasDe(r: ResumenInicio, ahora: number): Pestana[] {
+function pestanasDe(r: ResumenInicio, ahora: number, tramo: GrupoPlazo | null): Pestana[] {
   const { soporte, mios } = r
   const pedidos = mios.tickets.length + mios.solicitudes.length
   return [
-    ...(soporte ? [{ id: 'plazos', titulo: 'Tickets por plazo', ver: () => <Plazos /> }] : []),
+    ...(soporte
+      ? [{ id: 'plazos', titulo: 'Por atender', ver: () => <Plazos tramo={tramo} /> }]
+      : []),
     ...(soporte?.cola.length
       ? [
           {
@@ -411,12 +303,27 @@ function pestanasDe(r: ResumenInicio, ahora: number): Pestana[] {
   ]
 }
 
-function EnMarcha({ pestanas, className }: { pestanas: Pestana[]; className?: string }) {
-  const [elegida, setElegida] = useState<string | null>(null)
+function EnMarcha({
+  pestanas,
+  elegida,
+  alElegir,
+}: {
+  pestanas: Pestana[]
+  elegida: string | null
+  alElegir: (id: string) => void
+}) {
   const actual = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
+  // Una sola no es una pestaña: es el título
+  if (pestanas.length === 1) {
+    return (
+      <Tarjeta titulo={actual.titulo}>
+        {actual.id === 'plazos' ? actual.ver() : <div className="px-4 py-1">{actual.ver()}</div>}
+      </Tarjeta>
+    )
+  }
 
   return (
-    <section aria-label="En marcha" className={cn('hoja min-w-0 overflow-hidden', className)}>
+    <section aria-label="En marcha" className="hoja min-w-0 overflow-hidden">
       <div
         role="tablist"
         aria-label="En marcha"
@@ -428,7 +335,7 @@ function EnMarcha({ pestanas, className }: { pestanas: Pestana[]; className?: st
             type="button"
             role="tab"
             aria-selected={p === actual}
-            onClick={() => setElegida(p.id)}
+            onClick={() => alElegir(p.id)}
             className="min-h-12 border-b-[3px] border-transparent pt-1 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-primary aria-selected:border-primary aria-selected:text-foreground"
           >
             {p.titulo}
@@ -452,9 +359,9 @@ function EnMarcha({ pestanas, className }: { pestanas: Pestana[]; className?: st
 }
 
 /** Lo que espera algo de la persona: cada fila lleva a su lista ya filtrada */
-function Pendientes({ tareas, className }: { tareas: Tarea[]; className?: string }) {
+function Pendientes({ titulo, tareas }: { titulo: string; tareas: Tarea[] }) {
   return (
-    <Tarjeta titulo="Pendientes" className={className}>
+    <Tarjeta titulo={titulo}>
       <ul className="divide-y px-4">
         {tareas.map((t) => (
           <li key={t.clave} className="flex min-h-14 items-center gap-3 max-md:min-h-16">
@@ -536,6 +443,7 @@ function FilaTicket({
           <span className="block text-xs text-muted-foreground">
             {t.codigo} · {t.estadoEtiqueta}
           </span>
+          {!conPlazo && <Avance de={avanceDe('ticket', t.estado)} />}
         </span>
         {vencido ? (
           <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
@@ -548,6 +456,21 @@ function FilaTicket({
         ) : null}
       </Link>
     </li>
+  )
+}
+
+/** Por dónde va lo que pidió, en pasos; el estado ya está escrito al lado */
+function Avance({ de: avance }: { de: ReturnType<typeof avanceDe> }) {
+  if (!avance) return null
+  return (
+    <span className="mt-2 mb-0.5 flex max-w-72 gap-1" aria-hidden>
+      {Array.from({ length: avance.de }, (_, i) => (
+        <span
+          key={i}
+          className={cn('h-1.5 flex-1 rounded-full', i < avance.paso ? 'bg-primary' : 'bg-border')}
+        />
+      ))}
+    </span>
   )
 }
 
@@ -571,6 +494,7 @@ function LoQuePediste({ r, ahora }: { r: ResumenInicio; ahora: number }) {
               <span className="block text-xs text-muted-foreground">
                 {s.codigo} · {fecha(s.creadaAt)}
               </span>
+              <Avance de={avanceDe('solicitud', s.estado)} />
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">{s.estadoEtiqueta}</span>
           </Link>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ResumenTicket } from '@/modulos/soporte/tickets/modelo'
-import { conPlazoCorriendo } from './plazos-modelo'
+import { conPlazoCorriendo, contarPlazos, ticketsDelInicio } from './plazos-modelo'
 
 const AHORA = new Date('2026-12-23T12:00:00').getTime()
 const ticket = (id: number, venceEn: string | null, estado = 'a_tiempo') =>
@@ -23,4 +23,19 @@ describe('los plazos de Inicio', () => {
     // Si no hay por vencer, los vencidos ocupan todo el lugar
     expect(conPlazoCorriendo(tickets.slice(0, 4), AHORA).map((t) => t.id)).toEqual([2, 3, 4, 1])
   })
+})
+
+it('la dona cuenta los urgentes y deja lo demás, también lo que no se leyó, sin apuro', () => {
+  const ahora = Date.parse('2026-12-28T10:00:00')
+  const con = (id: number, estado: string, venceEn: string | null) =>
+    ({ id, sla: { estado, venceEn } }) as unknown as ResumenTicket
+  const leidos = [
+    con(1, 'vencida', '2026-12-28T08:00:00'),
+    // Venció después de la última lectura del servidor
+    con(2, 'por_vencer', '2026-12-28T09:59:00'),
+    con(3, 'por_vencer', '2026-12-28T11:00:00'),
+    con(4, 'pausada', '2026-12-27T11:00:00'),
+  ]
+  expect(contarPlazos(leidos, 20, ahora)).toEqual({ vencidos: 2, por_vencer: 1, resto: 17 })
+  expect(ticketsDelInicio(leidos, 'resto', ahora).map((t) => t.id)).toEqual([4])
 })

@@ -73,6 +73,27 @@ export interface SolicitudResumida {
   creadaAt: string
 }
 
+const PASO_TICKET: Record<string, number> = { nuevo: 1, en_progreso: 2, esperando_usuario: 2 }
+const PASO_SOLICITUD: Record<string, number> = {
+  requiere_atencion: 1,
+  pend_filtro: 1,
+  pend_jefe: 1,
+  pend_gerencia: 1,
+  aprobada: 2,
+  en_atencion: 3,
+  pend_completar: 3,
+  completada: 4,
+}
+
+/**
+ * Cuánto avanzó lo que pidió: un ticket va de recibido a en atención y resuelto; una solicitud, de por aprobar a
+ * aprobada, en atención y completada. Null: terminó sin atenderse (rechazada, cancelada) y no hay avance que mostrar.
+ */
+export function avanceDe(que: 'ticket' | 'solicitud', estado: string) {
+  const paso = (que === 'ticket' ? PASO_TICKET : PASO_SOLICITUD)[estado]
+  return paso ? { paso, de: que === 'ticket' ? 3 : 4 } : null
+}
+
 /** A dónde lleva una tarjeta: la lista ya filtrada, en la misma pestaña */
 export interface Destino {
   to:

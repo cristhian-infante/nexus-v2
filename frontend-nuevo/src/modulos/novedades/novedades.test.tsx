@@ -86,7 +86,7 @@ describe('el panel', () => {
   it('abre la última, la da por vista una sola vez y a quien no es de TI no le cuenta lo de TI', async () => {
     const marcar = await abrir([])
     const ultima = await screen.findByRole('region', { name: 'Versión 4.0' })
-    within(ultima).getByText(/Inicio muestra solo/)
+    within(ultima).getByText(/Inicio más claro/)
     expect(within(ultima).queryByText(/formatos de actas/)).toBeNull()
     expect(
       within(screen.getByRole('region', { name: 'Versión 3.0' })).getByRole('button'),

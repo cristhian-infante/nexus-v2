@@ -129,3 +129,54 @@ it('TI no ve el video del empleado', async () => {
   expect(await screen.findByText('A tu cargo')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Ver video' })).toBeNull()
 })
+
+it('en la dona, TI elige un tramo y la lista muestra solo esos', async () => {
+  const ticket = (id: number, titulo: string, estado: string, horas: number) => ({
+    id,
+    codigo: `TIC-${id}`,
+    titulo,
+    creadoEn: new Date(Date.now() - 86_400_000).toISOString(),
+    sla: { estado, venceEn: new Date(Date.now() + horas * 3_600_000).toISOString() },
+  })
+  const datos = [
+    ticket(1, 'Sin red', 'vencida', -2),
+    ticket(2, 'Sin correo', 'por_vencer', 1),
+    ticket(3, 'Otro mouse', 'a_tiempo', 48),
+  ]
+  vi.stubGlobal(
+    'fetch',
+    async (ruta: string) =>
+      new Response(
+        JSON.stringify(
+          ruta.includes('/tickets') ? { tickets: { datos, total: 3, ultimaPagina: 1 } } : {},
+        ),
+        { headers: { 'Content-Type': 'application/json' } },
+      ),
+  )
+  const tarea = (clave: string, titulo: string) =>
+    ({
+      clave,
+      titulo,
+      cantidad: 1,
+      tono: 'normal',
+      destino: { to: '/soporte/tickets', search: {} },
+    }) as unknown as Tarea
+  abrir(
+    {
+      ...VACIO,
+      soporte: { cola: [], sinAsignar: 4, creadosHoy: 0, resueltosSemana: 9 },
+    } as unknown as ResumenInicio,
+    [tarea('vencidos', 'Tickets vencidos')],
+  )
+  const vencidos = await screen.findByRole('button', { name: /Vencidos\s*1/ })
+  expect(screen.getByText('Sin correo')).toBeInTheDocument()
+  // Los vencidos ya están en la dona: no se repiten en Pendientes
+  expect(screen.queryByText('Tickets vencidos')).toBeNull()
+  expect(screen.getByRole('link', { name: /Sin asignar\s*4/ })).toBeInTheDocument()
+
+  fireEvent.click(vencidos)
+  expect(screen.getByText('Sin red')).toBeInTheDocument()
+  expect(screen.queryByText('Sin correo')).toBeNull()
+  fireEvent.click(vencidos)
+  expect(screen.getByText('Sin correo')).toBeInTheDocument()
+})

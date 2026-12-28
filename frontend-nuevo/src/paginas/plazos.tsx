@@ -2,16 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useVistaRapida } from '@/compartido/vista-rapida'
 import { cn } from '@/lib/utils'
-import {
-  API_TICKETS,
-  parametrosBandeja,
-  plazoDelTicket,
-  plazoUsado,
-  type Bandeja,
-} from '@/modulos/soporte/tickets/modelo'
+import { plazoDelTicket, plazoUsado } from '@/modulos/soporte/tickets/modelo'
 import { Avatar, IconoCategoria } from '@/modulos/soporte/tickets/piezas'
-import { api, ErrorApi } from '@/nucleo/api'
-import { conPlazoCorriendo } from './plazos-modelo'
+import { ErrorApi } from '@/nucleo/api'
+import { consultaPlazos } from './plazos-consulta'
+import { ticketsDelInicio, type GrupoPlazo } from './plazos-modelo'
 
 const TEXTO = {
   vencido: 'text-destructive',
@@ -20,15 +15,13 @@ const TEXTO = {
 } as const
 const BARRA = { vencido: 'bg-destructive', alerta: 'bg-chart-4', normal: 'bg-primary' } as const
 
-/** Los tickets abiertos con su plazo corriendo: cuánto les queda o cuánto se pasaron. Se abren al lado. */
-export function Plazos() {
+/**
+ * Los tickets abiertos con su plazo corriendo (o los del tramo elegido en la dona): cuánto les queda o cuánto se
+ * pasaron. Se abren al lado.
+ */
+export function Plazos({ tramo }: { tramo: GrupoPlazo | null }) {
   const { abrir } = useVistaRapida()
-  const parametros = parametrosBandeja({ vista: 'activos' }, true)
-  const consulta = useQuery({
-    queryKey: ['tickets', 'bandeja', parametros],
-    queryFn: () => api.get<Bandeja>(API_TICKETS, parametros),
-    refetchInterval: 60_000,
-  })
+  const consulta = useQuery(consultaPlazos)
   const ahora = consulta.dataUpdatedAt
 
   if (consulta.isError) {
@@ -39,11 +32,11 @@ export function Plazos() {
     )
   }
   if (!consulta.data) return <Skeleton className="m-4 h-72" />
-  const tickets = conPlazoCorriendo(consulta.data.tickets.datos, ahora)
+  const tickets = ticketsDelInicio(consulta.data.tickets, tramo, ahora)
   if (tickets.length === 0) {
     return (
       <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-        Ningún ticket abierto tiene un plazo corriendo.
+        {tramo ? 'Ya no queda ninguno así.' : 'Ningún ticket abierto tiene un plazo corriendo.'}
       </p>
     )
   }
@@ -109,7 +102,7 @@ export function Plazos() {
                     />
                   </span>
                   <span className={cn('truncate whitespace-nowrap', TEXTO[tono])}>
-                    {plazo?.texto}
+                    {plazo?.texto ?? 'Sin plazo'}
                   </span>
                 </span>
               </td>
