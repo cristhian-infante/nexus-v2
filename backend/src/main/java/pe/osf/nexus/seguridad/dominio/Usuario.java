@@ -9,14 +9,18 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
  * Usuario de Nexus (tabla {@code users} de v1). Entra con su cuenta de Microsoft: se le reconoce
  * por {@code entra_object_id} y, si aún no lo tiene, por su correo.
+ *
+ * <p>Solo se guarda lo que cambió: la hora de cada ingreso no debe pisar lo que otro editó mientras tanto.
  */
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 @SQLRestriction("deleted_at IS NULL")
 @Getter
 @Setter

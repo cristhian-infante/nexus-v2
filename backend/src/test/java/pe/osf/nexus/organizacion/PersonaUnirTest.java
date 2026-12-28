@@ -94,4 +94,18 @@ class PersonaUnirTest extends PruebaIntegracion {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"destinoId\":" + correcta + "}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void ingresarNoDevuelveLaPersonaQueElUsuarioTeniaAntes() throws Exception {
+        String ti = usuarioCon("organizacion.personas.eliminar");
+        mvc.perform(get("/api/yo").header("Authorization", ti)).andExpect(status().isOk());
+        long persona = bd.queryForObject("INSERT INTO personas (nombres, apellidos) VALUES ('ANA', 'RUIZ') RETURNING id", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE email = 'prueba1@osf.pe'", persona);
+
+        // La hora del último ingreso va en segundos: en el siguiente cambia y se guarda, sin tocar lo demás
+        Thread.sleep(1100);
+        mvc.perform(get("/api/yo").header("Authorization", ti)).andExpect(status().isOk());
+
+        assertThat(bd.queryForObject("SELECT persona_id FROM users WHERE email = 'prueba1@osf.pe'", Long.class)).isEqualTo(persona);
+    }
 }
