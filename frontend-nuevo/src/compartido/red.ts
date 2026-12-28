@@ -1,4 +1,4 @@
-/** Direcciones MAC e IP: cómo se escriben y qué les falta (las mismas reglas que valida el servidor al guardar) */
+/** Direcciones MAC e IP, e IMEI: cómo se escriben y qué les falta (las mismas reglas que valida el servidor al guardar) */
 
 export const EJEMPLO_MAC = 'AA:BB:CC:DD:EE:FF'
 export const EJEMPLO_IP = '192.168.1.10'
@@ -44,3 +44,24 @@ export function errorDeIp(valor: string): string | undefined {
     return `Está incompleta: son cuatro números, como ${EJEMPLO_IP}.`
   return undefined
 }
+
+const IMEI_ENTERO = /(?<!\d)\d{15}(?!\d)/
+
+/** Al escribir: solo números, hasta 15. Si se pega con texto alrededor ("IMEI: 35…"), se queda con el IMEI */
+export const formatearImei = (valor: string) =>
+  valor.match(IMEI_ENTERO)?.[0] ?? valor.replace(/\D/g, '').slice(0, 15)
+
+export function errorDeImei(valor: string): string | undefined {
+  if (!valor) return undefined
+  if (valor.length !== 15) return `Está incompleto: van ${valor.length} de 15 números.`
+  return imeiCuadra(valor) ? undefined : 'No parece un IMEI real: revisa si hay un número cambiado.'
+}
+
+/** El último número de un IMEI se calcula con los otros 14: si no sale igual, alguno está mal copiado */
+export const imeiCuadra = (imei: string) =>
+  [...imei].reduce((suma, cifra, i) => {
+    const n = Number(cifra) * (i % 2 ? 2 : 1)
+    return suma + (n > 9 ? n - 9 : n)
+  }, 0) %
+    10 ===
+  0

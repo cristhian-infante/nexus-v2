@@ -65,9 +65,11 @@ export const nuevoEquipo = (serie: string): EquipoNuevo => ({
 function errorDeSerie(serie: string, categoria: CategoriaActivo, otros: EquipoNuevo[]) {
   if (!serie) return 'Escanea o escribe el código.'
   if (MAC_CON_SEPARADORES.test(serie)) return 'Eso es una MAC. Primero va el número de serie.'
-  if (categoria === 'MOVIL' && /^\d+$/.test(serie) && serie.length !== 15)
-    return `El IMEI tiene 15 números; este tiene ${serie.length}.`
   if (SIN_SERIE.test(soloLetrasYNumeros(serie))) return null
+  if (categoria === 'MOVIL' && !/^\d{15}$/.test(serie))
+    return /^\d+$/.test(serie)
+      ? `El IMEI tiene 15 números; este tiene ${serie.length}.`
+      : 'El IMEI tiene 15 números, sin letras.'
   const igual = serie.toUpperCase()
   return otros.some((e) => e.serie.toUpperCase() === igual || e.imei2 === serie)
     ? 'Ese código ya está en la lista.'

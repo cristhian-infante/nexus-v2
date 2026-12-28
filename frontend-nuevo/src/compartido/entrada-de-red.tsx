@@ -1,23 +1,33 @@
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { EJEMPLO_IP, EJEMPLO_MAC, formatearIp, formatearMac } from './red'
+import { EJEMPLO_IP, EJEMPLO_MAC, formatearImei, formatearIp, formatearMac } from './red'
 
-/** Un campo de MAC o de IP: toma su formato mientras se escribe, sin que el cursor salte al corregir en el medio */
+const TIPOS = {
+  mac: { formatear: formatearMac, ejemplo: EJEMPLO_MAC, teclado: undefined },
+  ip: { formatear: formatearIp, ejemplo: EJEMPLO_IP, teclado: 'decimal' },
+  imei: {
+    formatear: formatearImei,
+    ejemplo: '15 números',
+    teclado: 'numeric',
+  },
+} as const
+
+/** Un campo de MAC, de IP o de IMEI: toma su formato mientras se escribe, sin que el cursor salte al corregir en el medio */
 export function EntradaDeRed({
   tipo,
   alCambiar,
   className,
   ...resto
 }: {
-  tipo: 'mac' | 'ip'
+  tipo: keyof typeof TIPOS
   value: string
   alCambiar: (valor: string) => void
 } & Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'>) {
-  const formatear = tipo === 'mac' ? formatearMac : formatearIp
+  const { formatear, ejemplo, teclado } = TIPOS[tipo]
   return (
     <Input
-      placeholder={tipo === 'mac' ? EJEMPLO_MAC : EJEMPLO_IP}
-      inputMode={tipo === 'ip' ? 'decimal' : undefined}
+      placeholder={ejemplo}
+      inputMode={teclado}
       autoComplete="off"
       spellCheck={false}
       className={cn('font-mono', className)}

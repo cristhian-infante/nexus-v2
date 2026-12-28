@@ -92,9 +92,10 @@ function abrir({ empresaId = '1', permisos = TODO, modeloId = '10' } = {}) {
 }
 
 const boton = (name: string | RegExp) => screen.getByRole('button', { name })
-const escanear = (codigo: string) => {
-  const entrada = screen.getByPlaceholderText('Escanea o escribe, y Enter')
-  fireEvent.change(entrada, { target: { value: codigo } })
+const codigo = () => screen.getByLabelText(/^(N.º de serie|MAC WiFi|IMEI)/)
+const escanear = (leido: string) => {
+  const entrada = codigo()
+  fireEvent.change(entrada, { target: { value: leido } })
   fireEvent.keyDown(entrada, { key: 'Enter' })
 }
 const irACodigos = async () => {
@@ -252,6 +253,41 @@ describe('registrar equipos', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Completar después' }))
     expect(await screen.findByText('Esta MAC ya está registrada en X.')).toBeInTheDocument()
     expect(boton('Quitar PF1')).toBeInTheDocument()
+  })
+
+  it('la MAC toma su formato al escribirla y no deja entrar lo demás', async () => {
+    abrir()
+    await irACodigos()
+    escanear('PF1')
+    fireEvent.change(codigo(), { target: { value: 'aabbccdd' } })
+    expect(codigo()).toHaveValue('AA:BB:CC:DD')
+    expect(screen.getByText('8 de 12 caracteres')).toBeInTheDocument()
+    expect(boton('Agregar')).toBeDisabled()
+    fireEvent.change(codigo(), { target: { value: 'xyz aabbccddee01 99' } })
+    expect(codigo()).toHaveValue('AA:BB:CC:DD:EE:01')
+    fireEvent.click(boton('Agregar'))
+    expect(boton('Quitar PF1')).toBeInTheDocument()
+  })
+
+  it('el IMEI lleva 15 números y avisa si uno está cambiado', async () => {
+    abrir({ modeloId: '20' })
+    await irACodigos()
+    fireEvent.change(codigo(), { target: { value: '49015420' } })
+    expect(screen.getByText('8 de 15 números')).toBeInTheDocument()
+    fireEvent.change(codigo(), { target: { value: '1212123142431243123123134245234' } })
+    expect(codigo()).toHaveValue('121212314243124')
+    expect(screen.getByText('15 de 15 números')).toBeInTheDocument()
+    // El real termina en 8: con otro final no cuadra
+    escanear('490154203237519')
+    expect(screen.getByRole('alert')).toHaveTextContent('No parece un IMEI real')
+    escanear('490154203237518')
+    expect(screen.getByText('490154203237518')).toBeInTheDocument()
+    fireEvent.click(boton('No tiene'))
+    expect(boton('Quitar 490154203237518')).toBeInTheDocument()
+    // Una tableta sin chip va con su serie
+    fireEvent.click(boton('No tiene IMEI'))
+    escanear('HA1XK22')
+    expect(boton('Quitar HA1XK22')).toBeInTheDocument()
   })
 
   it('al volver a abrir sigue donde quedó, y se puede empezar de cero', async () => {

@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Camera, CameraOff, ClipboardPaste, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useCamara } from '@/compartido/camara'
+import { EntradaDeRed } from '@/compartido/entrada-de-red'
 import { Campo } from '@/compartido/panel'
+import { errorDeImei, imeiCuadra } from '@/compartido/red'
 import type { OpcionesEquipo } from '../modelo'
 import {
   categoriaDe,
@@ -50,6 +52,9 @@ export function PasoCodigos({
   alQuitarModelo: (indice: number) => void
 }) {
   const entrada = useRef<HTMLInputElement>(null)
+  /** El IMEI que no cuadra y ya se avisó: si se agrega otra vez, se acepta */
+  const dudoso = useRef('')
+  const [sinImei, setSinImei] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState('')
@@ -57,7 +62,9 @@ export function PasoCodigos({
   const [problemas, setProblemas] = useState<string[]>([])
   const [conCamara, setConCamara] = useState(false)
 
-  const categoria = categoriaDe(grupo, opciones)
+  const movil = categoriaDe(grupo, opciones) === 'MOVIL'
+  // Una tableta sin chip no tiene IMEI: se registra con su serie, como cualquier otro equipo
+  const categoria = movil && sinImei ? 'PERIFERICO' : categoriaDe(grupo, opciones)
   const segundo = segundoCodigo(categoria)
   const enEspera = grupo.serieEnEspera
   const todos = equiposDe(borrador.grupos)
@@ -68,6 +75,8 @@ export function PasoCodigos({
     : categoria === 'MOVIL'
       ? 'IMEI 1'
       : 'N.º de serie'
+  const formato = categoria === 'MOVIL' ? 'imei' : enEspera ? 'mac' : null
+  const incompleto = !!formato && codigo.length < (formato === 'imei' ? 15 : 17)
   const nombreDe = (g: Grupo) =>
     opciones.modelos.find((m) => String(m.id) === g.modeloId)?.nombre ?? 'Sin modelo'
 
@@ -117,6 +126,49 @@ export function PasoCodigos({
     setError(null)
     setCodigo('')
   }
+
+  const enviar = () => {
+    if (
+      formato === 'imei' &&
+      codigo.length === 15 &&
+      !imeiCuadra(codigo) &&
+      dudoso.current !== codigo
+    ) {
+      dudoso.current = codigo
+      setError(`${errorDeImei(codigo)} Si está bien, agrégalo otra vez.`)
+      entrada.current?.focus()
+      return
+    }
+    leer(codigo)
+  }
+
+  const campo = {
+    ref: entrada,
+    id: 'registro-codigo',
+    // Con la cámara abierta no se levanta el teclado del celular
+    autoFocus: !conCamara,
+    className: 'min-w-48 flex-1 font-mono',
+    autoCapitalize: 'characters',
+    autoCorrect: 'off',
+    enterKeyHint: 'next',
+    value: codigo,
+    'aria-invalid': !!error || undefined,
+    'aria-describedby': 'registro-codigo-error',
+    onPaste: (e: ClipboardEvent<HTMLInputElement>) => {
+      const texto = e.clipboardData.getData('text')
+      if (/[\n\t]/.test(texto.trim()) && !enEspera) {
+        e.preventDefault()
+        pegar(texto)
+      }
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      // El lector de códigos termina con Enter: agrega, no pasa al siguiente paso
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        enviar()
+      }
+    },
+  } as const
 
   return (
     <>
@@ -175,40 +227,28 @@ export function PasoCodigos({
         htmlFor="registro-codigo"
       >
         <div className="flex flex-wrap gap-2">
-          <Input
-            ref={entrada}
-            id="registro-codigo"
-            autoFocus
-            className="min-w-48 flex-1 font-mono"
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            placeholder="Escanea o escribe, y Enter"
-            value={codigo}
-            aria-invalid={!!error || undefined}
-            aria-describedby="registro-codigo-error"
-            onChange={(e) => {
-              setCodigo(e.target.value)
-              setError(null)
-            }}
-            onKeyDown={(e) => {
-              // El lector de códigos termina con Enter: agrega, no pasa al siguiente paso
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                leer(e.currentTarget.value)
-              }
-            }}
-            onPaste={(e) => {
-              const texto = e.clipboardData.getData('text')
-              if (/[\n\t]/.test(texto.trim()) && !enEspera) {
-                e.preventDefault()
-                pegar(texto)
-              }
-            }}
-          />
-          <Button type="button" variant="outline" onClick={() => leer(codigo)}>
+          {formato ? (
+            <EntradaDeRed
+              {...campo}
+              tipo={formato}
+              alCambiar={(valor) => {
+                setCodigo(valor)
+                setError(null)
+              }}
+            />
+          ) : (
+            <Input
+              {...campo}
+              placeholder="Escanea o escribe, y Enter"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => {
+                setCodigo(e.target.value)
+                setError(null)
+              }}
+            />
+          )}
+          <Button type="button" variant="outline" disabled={incompleto} onClick={enviar}>
             Agregar
           </Button>
           {enEspera && segundo === 'imei' && (
@@ -226,6 +266,7 @@ export function PasoCodigos({
               variant="ghost"
               onClick={() => {
                 alCambiarGrupo({ serieEnEspera: '' })
+                setCodigo('')
                 setError(null)
               }}
             >
@@ -240,6 +281,13 @@ export function PasoCodigos({
         >
           {error}
         </p>
+        {formato && codigo && !error && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {formato === 'imei'
+              ? `${codigo.length} de 15 números`
+              : `${codigo.replaceAll(':', '').length} de 12 caracteres`}
+          </p>
+        )}
       </Campo>
       <p role="status" className="sr-only">
         {aviso}
@@ -265,6 +313,21 @@ export function PasoCodigos({
           >
             <ClipboardPaste aria-hidden />
             Pegar de Excel
+          </Button>
+        )}
+        {movil && !enEspera && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={sinImei}
+            onClick={() => {
+              setSinImei(!sinImei)
+              setCodigo('')
+              setError(null)
+            }}
+          >
+            {sinImei ? 'Sí tiene IMEI' : 'No tiene IMEI'}
           </Button>
         )}
         {grupo.equipos.length > 0 && !enEspera && (

@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EntradaDeRed } from '@/compartido/entrada-de-red'
-import { errorDeIp, errorDeMac, formatearMac } from '@/compartido/red'
+import { errorDeImei, errorDeIp, errorDeMac, formatearMac } from '@/compartido/red'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Seleccion } from '@/compartido/seleccion'
@@ -118,6 +118,10 @@ function Formulario({
   const escribir = (campo: keyof Campos) => (evento: { target: { value: string } }) =>
     poner(campo)(evento.target.value)
 
+  const [imeiRevisado, setImeiRevisado] = useState({ numeroSerie: false, imei2: false })
+  const errorDelImei = (campo: keyof typeof imeiRevisado) =>
+    imeiRevisado[campo] ? errorDeImei(c[campo]) : undefined
+
   // MAC e IP: se avisa al salir del campo, sin esperar a guardar
   const [revisados, setRevisados] = useState<Partial<Record<DatoDeRed, boolean>>>({})
   const errorDeRed = (campo: DatoDeRed) =>
@@ -131,6 +135,8 @@ function Formulario({
   const tipo = opciones.tiposActivo.find((t) => String(t.id) === c.tipoActivoId)
   const categoria: CategoriaActivo =
     tipo?.categoria ?? (e.categoriaActivo as CategoriaActivo | null) ?? 'COMPUTO'
+  // Una tableta sin chip guarda su serie, con letras: a esa no se le da formato de IMEI
+  const conImei = categoria === 'MOVIL' && /^\d+$/.test(e.numeroSerie ?? '')
   const lleva = (campo: (typeof DATOS_POR_CATEGORIA)[CategoriaActivo][number]) =>
     DATOS_POR_CATEGORIA[categoria].includes(campo)
   const fabricante = opciones.fabricantes.find((f) => String(f.id) === c.fabricanteId)
@@ -323,25 +329,41 @@ function Formulario({
         <Campo
           etiqueta={categoria === 'MOVIL' ? 'IMEI 1' : 'N° de serie'}
           htmlFor="editar-serie"
-          error={errores.numeroSerie}
+          error={errores.numeroSerie || (conImei && errorDelImei('numeroSerie')) || undefined}
         >
-          <Input
-            id="editar-serie"
-            className="font-mono"
-            value={c.numeroSerie}
-            aria-invalid={!!errores.numeroSerie || undefined}
-            onChange={escribir('numeroSerie')}
-          />
+          {conImei ? (
+            <EntradaDeRed
+              tipo="imei"
+              id="editar-serie"
+              value={c.numeroSerie}
+              aria-invalid={!!(errores.numeroSerie || errorDelImei('numeroSerie')) || undefined}
+              alCambiar={poner('numeroSerie')}
+              onBlur={() => setImeiRevisado((r) => ({ ...r, numeroSerie: true }))}
+            />
+          ) : (
+            <Input
+              id="editar-serie"
+              className="font-mono"
+              value={c.numeroSerie}
+              aria-invalid={!!errores.numeroSerie || undefined}
+              onChange={escribir('numeroSerie')}
+            />
+          )}
         </Campo>
         {categoria === 'MOVIL' ? (
           <>
-            <Campo etiqueta="IMEI 2" htmlFor="editar-imei2" error={errores.imei2}>
-              <Input
+            <Campo
+              etiqueta="IMEI 2"
+              htmlFor="editar-imei2"
+              error={errores.imei2 || errorDelImei('imei2')}
+            >
+              <EntradaDeRed
+                tipo="imei"
                 id="editar-imei2"
-                className="font-mono"
-                inputMode="numeric"
                 value={c.imei2}
-                onChange={escribir('imei2')}
+                aria-invalid={!!(errores.imei2 || errorDelImei('imei2')) || undefined}
+                alCambiar={poner('imei2')}
+                onBlur={() => setImeiRevisado((r) => ({ ...r, imei2: true }))}
               />
             </Campo>
             {color}
