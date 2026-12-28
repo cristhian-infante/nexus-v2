@@ -683,6 +683,26 @@
     #081f45;
 }
 
+/* La portada del perfil: la misma carta, de cerca para que se lean sus líneas */
+.portada {
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background:
+    url(/images/ingreso/carta.svg) 78% 22% / 62rem auto,
+    radial-gradient(16rem 10rem at 92% 8%, rgb(56 189 214 / 0.6), transparent 70%),
+    radial-gradient(18rem 12rem at 60% 100%, rgb(37 99 235 / 0.65), transparent 72%),
+    #081f45;
+}
+.portada ~ [data-slot='sheet-close'] {
+  border-radius: 999px;
+  background: rgb(4 20 52 / 0.5);
+  color: white;
+  &:hover {
+    background: rgb(4 20 52 / 0.8);
+  }
+}
+
 /* El robot de la pantalla "se está actualizando" */
 @media (prefers-reduced-motion: no-preference) {
   .robot-flota {

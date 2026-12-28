@@ -15,6 +15,7 @@ import { fechaHora } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
+import { Portada } from './portada'
 
 /** GET /api/yo/perfil: su ficha (de RR. HH. y Microsoft) y por dónde le llegan los avisos */
 interface Perfil {
@@ -77,15 +78,12 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
 
   return (
     <>
-      <SheetHeader className="border-b pr-12">
-        <div className="flex items-center gap-4">
-          <Cara usuario={usuario} className="size-16 text-xl" />
-          <div className="min-w-0">
-            <SheetTitle className="text-lg leading-tight font-semibold">
-              {usuario.nombre}
-            </SheetTitle>
-            <SheetDescription>{perfil?.ficha.cargo ?? perfil?.ficha.area}</SheetDescription>
-          </div>
+      <Portada empresa={perfil?.ficha.empresa} />
+      <SheetHeader className="flex-row items-start gap-4 border-b pt-0">
+        <Cara usuario={usuario} className="-mt-15 size-22 text-2xl ring-4 ring-popover" />
+        <div className="-mt-1 min-w-0">
+          <SheetTitle className="text-lg leading-tight font-semibold">{usuario.nombre}</SheetTitle>
+          <SheetDescription>{perfil?.ficha.cargo ?? perfil?.ficha.area}</SheetDescription>
         </div>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
