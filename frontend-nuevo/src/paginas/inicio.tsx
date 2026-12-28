@@ -33,6 +33,7 @@ import { useVistaRapida } from '@/compartido/vista-rapida'
 import { Encabezado } from '@/diseno/encabezado'
 import { pantallaDe } from '@/diseno/menu'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
+import { usePorCompletar } from '@/modulos/operaciones/compras/compra-de-equipos'
 import { AvisoDeFirma } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { ErrorApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
@@ -48,6 +49,7 @@ import { Plazos } from './plazos'
 import { Tarjeta, VerTodo } from './tarjeta'
 import { usePendientes } from './pendientes'
 import {
+  avisosDelInventario,
   avanceDe,
   nombreDeEquipo,
   type MiEquipo,
@@ -213,7 +215,7 @@ export function Contenido({
     />
   )
   const inventario = estadisticas && (
-    <Inventario estadisticas={estadisticas} enlaces={puede('inventario.equipos.ver')} />
+    <Inventario r={r} estadisticas={estadisticas} enlaces={puede('inventario.equipos.ver')} />
   )
 
   if (soporte)
@@ -224,10 +226,14 @@ export function Contenido({
         <Cifras r={r} />
         <div className={FILA}>
           <div className="min-w-0 grow-[3] basis-[38rem] max-sm:basis-full">
-            <EnMarcha pestanas={pestanas} />
+            {/* Quien reparte ve primero los de todos; un técnico, los suyos */}
+            <EnMarcha
+              pestanas={pestanas}
+              primera={puede('soporte.tickets.repartir') ? 'plazos' : 'tickets'}
+            />
           </div>
           {(pendientes || equipos) && (
-            <div className={cn(TERCIO, 'flex flex-col gap-4 *:flex-auto')}>
+            <div className={cn(TERCIO, 'flex flex-col gap-4 *:h-auto *:shrink-0 *:grow')}>
               {pendientes}
               {equipos}
             </div>
@@ -342,9 +348,9 @@ function pestanasDe(r: ResumenInicio, ahora: number): Pestana[] {
   ]
 }
 
-function EnMarcha({ pestanas }: { pestanas: Pestana[] }) {
+function EnMarcha({ pestanas, primera }: { pestanas: Pestana[]; primera?: string }) {
   const [elegida, setElegida] = useState<string | null>(null)
-  const actual = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
+  const actual = pestanas.find((p) => p.id === (elegida ?? primera)) ?? pestanas[0]
   // Una sola no es una pestaña: es el título
   if (pestanas.length === 1) {
     return (
@@ -654,12 +660,20 @@ const porcentaje = (parte: number) => (parte < 0.01 ? '<1 %' : `${Math.round(par
 
 /** Los equipos por estado, cada uno con su barra; lleva a la lista ya filtrada */
 function Inventario({
+  r,
   estadisticas,
   enlaces,
 }: {
+  r: ResumenInicio
   estadisticas: NonNullable<ResumenInicio['estadisticas']>
   enlaces: boolean
 }) {
+  const { puede } = useSesion()
+  const sinCompra = usePorCompletar(puede('operaciones.compras.ver')).data
+  const avisos = avisosDelInventario(
+    r,
+    Array.isArray(sinCompra) ? sinCompra.filter((e) => e.desde).length : 0,
+  )
   const estados = estadisticas.estados.filter((e) => e.total > 0).sort((a, b) => b.total - a.total)
   const info = (estado: string) =>
     ESTADOS[estado as keyof typeof ESTADOS] ?? { nombre: estado, punto: 'bg-zinc-400' }
@@ -709,6 +723,24 @@ function Inventario({
           )
         })}
       </ul>
+      {avisos.length > 0 && (
+        <ul aria-label="Por revisar" className="mt-auto border-t py-1">
+          {avisos.map((a) => (
+            <li key={a.titulo}>
+              <Link
+                to={a.to}
+                search={a.search as never}
+                className="flex min-h-9 items-center gap-2.5 px-4 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <TriangleAlert className="size-4 shrink-0 text-chart-4" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{a.titulo}</span>
+                <b className="font-semibold tabular-nums">{a.cantidad}</b>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </Tarjeta>
   )
 }

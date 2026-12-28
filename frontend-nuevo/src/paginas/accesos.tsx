@@ -94,7 +94,7 @@ export function Accesos({ r }: { r: ResumenInicio }) {
       {accesos.length > 0 && (
         <ul
           aria-label="Accesos rápidos"
-          className="grid auto-cols-fr gap-3 max-lg:grid-cols-2 lg:grid-flow-col lg:gap-4"
+          className="grid auto-cols-fr gap-3 max-md:grid-flow-col max-md:gap-2 md:max-lg:grid-cols-2 lg:grid-flow-col lg:gap-4"
         >
           {accesos.map(({ titulo, detalle, icono: Icono, color, tarjeta, cuenta, hacer }) => (
             <li key={titulo} className="min-w-0">
@@ -103,13 +103,13 @@ export function Accesos({ r }: { r: ResumenInicio }) {
                 onClick={hacer}
                 className={cn(
                   // Su color va mezclado con el de la tarjeta, no transparente: la franja pasa por detrás
-                  'hoja flex h-full w-full items-center gap-3 p-3 text-left outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-ring max-md:flex-col max-md:items-start',
+                  'hoja flex h-full w-full items-center gap-3 p-3 text-left outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-ring max-md:flex-col max-md:gap-2 max-md:px-1 max-md:text-center',
                   tarjeta,
                 )}
               >
                 <span
                   className={cn(
-                    'relative grid size-13 shrink-0 place-items-center rounded-xl',
+                    'relative grid size-13 max-md:size-11 shrink-0 place-items-center rounded-xl',
                     color,
                   )}
                 >
@@ -122,7 +122,9 @@ export function Accesos({ r }: { r: ResumenInicio }) {
                   )}
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-bold">{titulo}</span>
+                  <span className="block font-bold max-md:text-xs max-md:leading-tight max-md:font-semibold">
+                    {titulo}
+                  </span>
                   <span className="block text-sm text-pretty text-muted-foreground max-md:hidden">
                     {detalle}
                   </span>

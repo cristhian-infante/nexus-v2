@@ -126,8 +126,9 @@ export interface EquipoPendiente {
   registradoPor: string | null
 }
 
-export function usePorCompletar() {
+export function usePorCompletar(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['compras', 'por-completar'],
     queryFn: () => api.get<EquipoPendiente[]>(`${API_COMPRAS}/por-completar`),
   })

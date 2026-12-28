@@ -35,6 +35,8 @@ export interface ResumenInicio {
   /** Los del técnico (o todos, con permiso de ver): sin llenar o rechazados */
   mantenimientos: { atrasados: number; estaSemana: number; porFirmar: number } | null
   actasPapelPorRevisar: number | null
+  licencias?: { porVencer: number; vencidas: number } | null
+  datosPorRevisar?: { cesadosConEquipos: number; reservasPorRevisar: number } | null
 }
 
 export interface MiEquipo {
@@ -92,6 +94,45 @@ const PASO_SOLICITUD: Record<string, number> = {
 export function avanceDe(que: 'ticket' | 'solicitud', estado: string) {
   const paso = (que === 'ticket' ? PASO_TICKET : PASO_SOLICITUD)[estado]
   return paso ? { paso, de: que === 'ticket' ? 3 : 4 } : null
+}
+
+export interface Aviso {
+  titulo: string
+  cantidad: number
+  to: '/inventario/calidad-datos' | '/software/licencias' | '/operaciones/compras'
+  search: Record<string, string>
+}
+
+/** Lo del inventario que conviene ver antes de que sea un problema; `sinCompra`: los dejados para completar después */
+export function avisosDelInventario(r: ResumenInicio, sinCompra: number): Aviso[] {
+  const datos = '/inventario/calidad-datos'
+  const avisos: Aviso[] = [
+    {
+      titulo: 'Personas cesadas con equipos',
+      cantidad: r.datosPorRevisar?.cesadosConEquipos ?? 0,
+      to: datos,
+      search: { r: 'cesados' },
+    },
+    {
+      titulo: 'Reservas por revisar',
+      cantidad: r.datosPorRevisar?.reservasPorRevisar ?? 0,
+      to: datos,
+      search: { r: 'reservas' },
+    },
+    {
+      titulo: 'Licencias vencidas o por vencer',
+      cantidad: (r.licencias?.vencidas ?? 0) + (r.licencias?.porVencer ?? 0),
+      to: '/software/licencias',
+      search: { t: 'vence' },
+    },
+    {
+      titulo: 'Equipos sin su compra o alquiler',
+      cantidad: sinCompra,
+      to: '/operaciones/compras',
+      search: {},
+    },
+  ]
+  return avisos.filter((a) => a.cantidad > 0)
 }
 
 /** A dónde lleva una tarjeta: la lista ya filtrada, en la misma pestaña */

@@ -259,3 +259,40 @@ it('avisa de la firma de correo una vez, y de nuevo solo si cambia', async () =>
   abrir(VACIO)
   expect(await screen.findByText('Tu firma de correo cambió.')).toBeInTheDocument()
 })
+
+it('un técnico ve primero sus tickets; quien reparte, los de todos', async () => {
+  const mio = {
+    id: 5,
+    codigo: 'TIC-5',
+    titulo: 'Mi ticket',
+    estado: 'nuevo',
+    estadoEtiqueta: 'Nuevo',
+  }
+  const r = {
+    ...VACIO,
+    soporte: { ...SOPORTE, misAsignados: 1, cola: [mio] },
+  } as unknown as ResumenInicio
+  const elegida = async (name: RegExp) =>
+    expect(await screen.findByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  abrir(r)
+  await elegida(/Tus tickets/)
+  cleanup()
+  abrir(r, [], ['soporte.tickets.repartir'])
+  await elegida(/Por atender/)
+})
+
+it('avisa lo del inventario que conviene revisar, sin lo que está en cero', async () => {
+  abrir({
+    ...VACIO,
+    estadisticas: { total: 1, activos: 1, estados: [{ estado: 'ASIGNADO', total: 1 }] },
+    licencias: { porVencer: 2, vencidas: 1 },
+    datosPorRevisar: { cesadosConEquipos: 4, reservasPorRevisar: 0 },
+  } as unknown as ResumenInicio)
+  expect(
+    await screen.findByRole('link', { name: /Personas cesadas con equipos\s*4/ }),
+  ).toHaveAttribute('href', '/inventario/calidad-datos?r=cesados')
+  expect(
+    screen.getByRole('link', { name: /Licencias vencidas o por vencer\s*3/ }),
+  ).toBeInTheDocument()
+  expect(screen.queryByText('Reservas por revisar')).toBeNull()
+})
