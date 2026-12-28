@@ -16,10 +16,11 @@ describe('los plazos de Inicio', () => {
       ticket(5, '2026-12-26T10:00:00'),
       ticket(6, '2026-12-24T10:00:00'),
       ticket(7, '2026-12-25T10:00:00'),
+      ticket(10, '2026-12-27T10:00:00'),
       ticket(8, null),
       ticket(9, '2026-12-23T15:00:00', 'pausada'),
     ]
-    expect(conPlazoCorriendo(tickets, AHORA).map((t) => t.id)).toEqual([2, 3, 4, 6, 7, 5])
+    expect(conPlazoCorriendo(tickets, AHORA).map((t) => t.id)).toEqual([2, 3, 4, 6, 7, 5, 10])
     // Si no hay por vencer, los vencidos ocupan todo el lugar
     expect(conPlazoCorriendo(tickets.slice(0, 4), AHORA).map((t) => t.id)).toEqual([2, 3, 4, 1])
   })

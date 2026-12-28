@@ -117,7 +117,7 @@ export const VERSIONES: VersionPublicada[] = [
         tipo: 'mejorado',
         icono: House,
         texto:
-          'Inicio más claro: accesos rápidos, lo que tienes que atender y en qué va lo que pediste.',
+          'Inicio más claro: accesos rápidos, lo que tienes que atender y en qué va lo que pediste. Tu firma de correo está en el menú de tu foto.',
         enlace: '/',
       },
       {

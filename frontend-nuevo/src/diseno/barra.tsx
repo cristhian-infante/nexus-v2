@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
+  Mail,
   Monitor,
   Moon,
   CirclePlay,
@@ -42,7 +43,7 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { buscaDeTodos, menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
-export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'guia' | 'escaner' | null
+export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'firma' | 'guia' | 'escaner' | null
 
 const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactElement> = {
   Soporte: IconoSoporte,
@@ -271,6 +272,10 @@ function MenuDePerfil({
           ))}
         </div>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
+        <DropdownMenuItem onSelect={() => alAbrir('firma')} className={opcion}>
+          <Mail className="size-5!" aria-hidden />
+          Mi firma de correo
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => alAbrir('guia')} className={opcion}>
           <CirclePlay className="size-5!" aria-hidden />
           Cómo se usa {nombreApp()}

@@ -15,6 +15,7 @@ import { PanelVistaRapida } from '@/compartido/vista-rapida'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { Escaner } from '@/modulos/inventario/equipos/escaner'
 import { Novedades } from '@/modulos/novedades/novedades'
+import { PanelDeFirma } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { nombreApp } from '@/nucleo/marca'
 import { VentanaGuia } from '@/paginas/guia/video-guia'
 import { AvisoEnVivo } from './aviso-en-vivo'
@@ -103,6 +104,7 @@ export function Armazon() {
           <PanelLateral abierto={hoja === 'novedades'} alCerrar={cerrar}>
             <Novedades alCerrar={cerrar} />
           </PanelLateral>
+          <PanelDeFirma abierto={hoja === 'firma'} alCerrar={cerrar} />
           <VentanaGuia abierta={hoja === 'guia'} alCerrar={cerrar} />
           <PanelVistaRapida />
           <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />

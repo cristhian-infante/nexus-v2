@@ -22,6 +22,8 @@ interface Acceso {
   /** El color del ícono y el de su tarjeta */
   color: string
   tarjeta: string
+  /** Cuántos esperan */
+  cuenta?: number
   hacer: () => void
 }
 
@@ -80,6 +82,7 @@ export function Accesos({ r }: { r: ResumenInicio }) {
       titulo: 'Firmar acta',
       detalle: 'Revisar tus documentos pendientes',
       icono: FilePenLine,
+      cuenta: r.mios.actasPorFirmar,
       color: 'bg-[#f08a24]/20 text-[#d9720b] dark:text-[#f7ab5e]',
       tarjeta: 'border-[#f08a24]/28! bg-[color-mix(in_srgb,#f08a24_10%,var(--card))]!',
       hacer: () => navigate({ to: '/inventario/actas', search: { vista: 'MIAS' } }),
@@ -93,7 +96,7 @@ export function Accesos({ r }: { r: ResumenInicio }) {
           aria-label="Accesos rápidos"
           className="grid auto-cols-fr gap-3 max-lg:grid-cols-2 lg:grid-flow-col lg:gap-4"
         >
-          {accesos.map(({ titulo, detalle, icono: Icono, color, tarjeta, hacer }) => (
+          {accesos.map(({ titulo, detalle, icono: Icono, color, tarjeta, cuenta, hacer }) => (
             <li key={titulo} className="min-w-0">
               <button
                 type="button"
@@ -104,8 +107,19 @@ export function Accesos({ r }: { r: ResumenInicio }) {
                   tarjeta,
                 )}
               >
-                <span className={cn('grid size-13 shrink-0 place-items-center rounded-xl', color)}>
+                <span
+                  className={cn(
+                    'relative grid size-13 shrink-0 place-items-center rounded-xl',
+                    color,
+                  )}
+                >
                   <Icono className="size-7" aria-hidden />
+                  {!!cuenta && (
+                    <span className="absolute -top-1.5 -right-1.5 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-[#d92d2a] px-1.5 text-xs font-bold text-white tabular-nums">
+                      {cuenta}
+                      <span className="sr-only"> por firmar.</span>
+                    </span>
+                  )}
                 </span>
                 <span className="min-w-0">
                   <span className="block font-bold">{titulo}</span>

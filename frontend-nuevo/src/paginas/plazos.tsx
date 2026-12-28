@@ -1,10 +1,20 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
+import { Hand } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useGuardar } from '@/compartido/guardar'
 import { useVistaRapida } from '@/compartido/vista-rapida'
 import { cn } from '@/lib/utils'
-import { plazoDelTicket, plazoUsado } from '@/modulos/soporte/tickets/modelo'
+import {
+  API_TICKETS,
+  plazoDelTicket,
+  plazoUsado,
+  type ResumenTicket,
+} from '@/modulos/soporte/tickets/modelo'
 import { Avatar, IconoCategoria } from '@/modulos/soporte/tickets/piezas'
-import { ErrorApi } from '@/nucleo/api'
+import { api, ErrorApi } from '@/nucleo/api'
+import { useSesion } from '@/nucleo/sesion'
 import { consultaPlazos } from './plazos-consulta'
 import { conPlazoCorriendo } from './plazos-modelo'
 
@@ -18,8 +28,22 @@ const BARRA = { vencido: 'bg-destructive', alerta: 'bg-chart-4', normal: 'bg-pri
 /** Los tickets abiertos con su plazo corriendo: cuánto les queda o cuánto se pasaron. Se abren al lado. */
 export function Plazos() {
   const { abrir } = useVistaRapida()
+  const { puede } = useSesion()
+  const { guardando, guardar } = useGuardar('tickets', 'inicio')
+  const [tomando, setTomando] = useState<number | null>(null)
   const consulta = useQuery(consultaPlazos)
   const ahora = consulta.dataUpdatedAt
+
+  // Como "Iniciar atención" en el ticket: queda a su nombre, en atención, y se avisa a quien lo reportó
+  const tomar = async (t: ResumenTicket) => {
+    setTomando(t.id)
+    const listo = await guardar(
+      () => api.post(`${API_TICKETS}/${t.id}/tomar`, {}),
+      `${t.codigo} es tuyo y está en atención.`,
+    )
+    setTomando(null)
+    if (listo) abrir('ticket', String(t.id))
+  }
 
   if (consulta.isError) {
     return (
@@ -29,6 +53,7 @@ export function Plazos() {
     )
   }
   if (!consulta.data) return <Skeleton className="m-4 h-72" />
+  const seToma = (t: ResumenTicket) => !t.asignado && puede('soporte.tickets.atender')
   const tickets = conPlazoCorriendo(consulta.data.tickets, ahora)
   if (tickets.length === 0) {
     return (
@@ -43,9 +68,9 @@ export function Plazos() {
         <tr className="*:px-2 *:py-2.5 *:font-medium *:first:pl-4 *:last:pr-4">
           <th className="w-24">Código</th>
           <th>Asunto</th>
-          <th className="w-[17%] max-xl:hidden">Solicitante</th>
+          <th className="w-[17%] max-2xl:hidden">Solicitante</th>
           <th className="w-[23%]">Responsable</th>
-          <th className="w-24 max-2xl:hidden">Sede</th>
+          <th className="w-24 max-[112rem]:hidden">Sede</th>
           <th className="w-56">Plazo</th>
         </tr>
       </thead>
@@ -75,18 +100,35 @@ export function Plazos() {
                   <span className="truncate">{t.titulo}</span>
                 </button>
               </td>
-              <td className="truncate max-xl:hidden">{t.creador}</td>
-              <td className="max-md:hidden">
+              <td className="truncate max-2xl:hidden">{t.creador}</td>
+              <td
+                className={cn(seToma(t) ? 'max-md:order-last max-md:col-span-2' : 'max-md:hidden')}
+              >
                 {t.asignado ? (
                   <span className="flex min-w-0 items-center gap-2">
                     <Avatar nombre={t.asignado} id={t.asignadoId} />
                     <span className="truncate">{t.asignado}</span>
                   </span>
+                ) : seToma(t) ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-primary max-md:mt-2 max-md:w-full"
+                    aria-label={`Tomar ${t.codigo}`}
+                    disabled={guardando}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void tomar(t)
+                    }}
+                  >
+                    <Hand aria-hidden />
+                    {tomando === t.id ? 'Tomando…' : 'Tomar'}
+                  </Button>
                 ) : (
                   <span className="text-muted-foreground">Sin asignar</span>
                 )}
               </td>
-              <td className="truncate max-2xl:hidden">{t.sede}</td>
+              <td className="truncate max-[112rem]:hidden">{t.sede}</td>
               <td className="max-md:text-xs">
                 <span className="flex items-center gap-2.5">
                   <span

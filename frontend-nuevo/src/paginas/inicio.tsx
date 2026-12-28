@@ -33,7 +33,7 @@ import { useVistaRapida } from '@/compartido/vista-rapida'
 import { Encabezado } from '@/diseno/encabezado'
 import { pantallaDe } from '@/diseno/menu'
 import { ESTADOS } from '@/modulos/inventario/equipos/modelo'
-import { MiFirmaDeCorreo } from '@/modulos/operaciones/firmas-correo/mi-firma'
+import { AvisoDeFirma } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { ErrorApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { fecha, fechaHora } from '@/nucleo/formato'
@@ -108,8 +108,9 @@ const EQUIPOS_A_LA_VISTA = 3
 const EN_LAS_CIFRAS = new Set(['vencidos', 'sinAsignar', 'misAsignados'])
 
 /**
- * Inicio. TI ve sus accesos, las cifras del día, los plazos, el inventario y lo último que pasó; quien no es TI, lo que
- * le toca, en qué va lo que pidió, sus equipos y su firma de correo.
+ * Inicio. TI ve sus accesos, las cifras del día, los tickets por atender y lo urgente, y
+ * debajo los plazos, el inventario y lo último que pasó; quien no es TI, lo que
+ * le toca, en qué va lo que pidió, y sus equipos.
  */
 export function Inicio() {
   useTituloDePantalla('Inicio')
@@ -219,36 +220,40 @@ export function Contenido({
     return (
       <div className="flex flex-col gap-4">
         <Accesos r={r} />
+        <AvisoDeFirma usuario={usuario.id} />
         <Cifras r={r} />
         <div className={FILA}>
-          <div className="min-w-0 grow-[2] basis-[34rem]">
+          <div className="min-w-0 grow-[3] basis-[38rem] max-sm:basis-full">
+            <EnMarcha pestanas={pestanas} />
+          </div>
+          {(pendientes || equipos) && (
+            <div className={cn(TERCIO, 'flex flex-col gap-4 *:flex-auto')}>
+              {pendientes}
+              {equipos}
+            </div>
+          )}
+        </div>
+        <div className={FILA}>
+          <div className={TERCIO}>
             <Tarjeta
               titulo="Tickets por plazo"
               icono={Clock}
               extra={
                 <VerTodo to="/soporte/tickets" search={{ vista: 'activos' }}>
-                  Ver todos los tickets
+                  Ver todos
                 </VerTodo>
               }
             >
               <DonaDePlazos />
             </Tarjeta>
           </div>
-          {equipos && <div className={TERCIO}>{equipos}</div>}
-          <div className={TERCIO}>
-            <MiFirmaDeCorreo />
-          </div>
-        </div>
-        <div className={FILA}>
           {inventario && <div className={TERCIO}>{inventario}</div>}
           <div className={TERCIO}>
             <Tarjeta titulo="Actividad reciente" icono={Zap}>
               <Actividad />
             </Tarjeta>
           </div>
-          {pendientes && <div className={TERCIO}>{pendientes}</div>}
         </div>
-        <EnMarcha pestanas={pestanas} />
       </div>
     )
 
@@ -256,6 +261,7 @@ export function Contenido({
     <div className="flex flex-col gap-4">
       <Accesos r={r} />
       <VideoGuia usuario={usuario.id} />
+      <AvisoDeFirma usuario={usuario.id} />
       {!pestanas.length && !pendientes && (
         <p className="hoja flex items-center gap-3 p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-chart-3" aria-hidden />
@@ -275,9 +281,6 @@ export function Contenido({
       <div className={FILA}>
         {inventario && <div className={TERCIO}>{inventario}</div>}
         {equipos && <div className={TERCIO}>{equipos}</div>}
-        <div className={TERCIO}>
-          <MiFirmaDeCorreo />
-        </div>
       </div>
     </div>
   )
@@ -352,7 +355,7 @@ function EnMarcha({ pestanas }: { pestanas: Pestana[] }) {
   }
 
   return (
-    <section aria-label="En marcha" className="hoja min-w-0 overflow-hidden">
+    <section aria-label="En marcha" className="hoja h-full min-w-0 overflow-hidden">
       <div
         role="tablist"
         aria-label="En marcha"

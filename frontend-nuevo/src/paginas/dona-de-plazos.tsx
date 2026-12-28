@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { ErrorApi } from '@/nucleo/api'
@@ -48,9 +47,9 @@ export function DonaDePlazos() {
   const parteDe = (n: number) => (data.total ? (n / data.total) * 100 : 0)
 
   return (
-    <div className="flex flex-1 max-sm:flex-col">
-      <div className="flex min-w-0 flex-1 items-center gap-5 p-4 max-sm:gap-3">
-        <div className="relative grid size-34 shrink-0 place-items-center max-sm:size-28">
+    <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 items-center gap-4 p-4 max-sm:gap-3">
+        <div className="relative grid size-32 shrink-0 place-items-center max-sm:size-28">
           <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden>
             <circle cx="60" cy="60" r="49" fill="none" strokeWidth="19" className="stroke-muted" />
             {TRAMOS.map(({ id, trazo }, i) => {
@@ -97,64 +96,20 @@ export function DonaDePlazos() {
           ))}
         </ul>
       </div>
-      {puede('soporte.reportes.ver') && (
-        <Cumplimiento vencidos={cuentas.vencidos} total={data.total} />
-      )}
+      {puede('soporte.reportes.ver') && <Cumplimiento />}
     </div>
   )
 }
 
-/**
- * Cómo van los plazos: lo resuelto a tiempo en las últimas dos semanas, siempre que no haya muchos vencidos aún
- * abiertos (esos no cuentan en lo resuelto y no se puede decir que todo va bien).
- */
-function Cumplimiento({ vencidos, total }: { vencidos: number; total: number }) {
+/** De los resueltos en las últimas dos semanas, cuántos cumplieron su plazo */
+function Cumplimiento() {
   const { data } = useQuery(consultaTendencia)
   const valor = data?.reporte?.kpis.cumplimientoResolucion
-  if (valor === undefined) return null
-  const muchosVencidos = vencidos > 0 && vencidos / total >= 0.2
-  const bien = !muchosVencidos && (valor === null || valor >= 80)
-  const Icono = bien ? ShieldCheck : ShieldAlert
+  if (valor === undefined || valor === null) return null
   return (
-    <div className="flex p-3 sm:w-[38%] sm:border-l">
-      <div
-        className={cn(
-          'flex flex-1 flex-col justify-center gap-3 rounded-xl p-4',
-          bien ? 'bg-accent' : 'bg-chart-4/10',
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <Icono
-            className={cn('size-9 shrink-0', bien ? 'text-primary' : 'text-chart-4')}
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <p className="min-w-0 text-sm text-muted-foreground">
-            <b className="block font-bold text-foreground">
-              {muchosVencidos
-                ? 'Plazos por recuperar'
-                : valor === null
-                  ? 'Sin resueltos aún'
-                  : bien
-                    ? 'Plazos en buen estado'
-                    : 'Plazos por mejorar'}
-            </b>
-            {muchosVencidos
-              ? `${vencidos} de ${total} abiertos ya vencieron`
-              : valor === null
-                ? 'En las últimas 2 semanas'
-                : `${Math.round(valor)}% resuelto a tiempo en 2 semanas`}
-          </p>
-        </div>
-        {(muchosVencidos || valor !== null) && (
-          <span className="h-2.5 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-            <span
-              className={cn('block h-full rounded-full', bien ? 'bg-primary' : 'bg-chart-4')}
-              style={{ width: `${muchosVencidos ? (vencidos / total) * 100 : valor}%` }}
-            />
-          </span>
-        )}
-      </div>
-    </div>
+    <p className="border-t px-4 py-2.5 text-sm text-muted-foreground">
+      <b className="font-semibold text-foreground">{Math.round(valor)}%</b> resuelto a tiempo en 2
+      semanas
+    </p>
   )
 }

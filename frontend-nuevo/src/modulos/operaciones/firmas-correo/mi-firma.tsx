@@ -1,85 +1,130 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { CircleCheck, Copy, Download, Mail, Pencil } from 'lucide-react'
+import { queryOptions, useQuery } from '@tanstack/react-query'
+import { Copy, Download, Mail, Pencil, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useGuardar } from '@/compartido/guardar'
 import { Campo, PanelLateral } from '@/compartido/panel'
-import { api } from '@/nucleo/api'
+import { api, ErrorApi } from '@/nucleo/api'
 import { API_FIRMAS, type DatosFirma, type MiFirma, type PlantillaFirma } from './firma'
 import { copiarFirma, descargarFirma, LienzoDeFirma, useFondo } from './lienzo'
 
-/** "Mi firma de correo" en Inicio: con la plantilla de su empresa y sus datos al día. Sin plantilla, no aparece */
-export function MiFirmaDeCorreo() {
-  const lienzo = useRef<HTMLCanvasElement>(null)
-  const [abierta, setAbierta] = useState(false)
-  const { data } = useQuery({
-    queryKey: ['mi-firma'],
-    queryFn: () => api.get<MiFirma>(`${API_FIRMAS}/mia`),
-    staleTime: 5 * 60_000,
-  })
+const consultaMiFirma = queryOptions({
+  queryKey: ['mi-firma'],
+  queryFn: () => api.get<MiFirma>(`${API_FIRMAS}/mia`),
+  staleTime: 5 * 60_000,
+})
+
+/** "Mi firma de correo", desde el menú de la foto: con la plantilla de su empresa y sus datos al día */
+export function PanelDeFirma({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
+  return (
+    <PanelLateral abierto={abierto} alCerrar={alCerrar} ancho="lg">
+      <MiFirmaDeCorreo />
+    </PanelLateral>
+  )
+}
+
+function MiFirmaDeCorreo() {
+  const { data, error } = useQuery(consultaMiFirma)
   const plantilla = data?.disponible ? data.plantilla : null
   const fondo = useFondo(plantilla)
-  if (!plantilla || !fondo.data) return null
-  const datos = data?.datos ?? null
-
+  const falla = error ?? fondo.error
   return (
-    <section className="hoja flex h-full min-w-0 flex-col" aria-labelledby="mi-firma">
-      <div className="flex min-h-12 items-center gap-2.5 border-b px-4 py-2">
-        <Mail className="size-5.5 shrink-0 text-primary" aria-hidden />
-        <h2 id="mi-firma" className="text-base font-bold">
-          Mi firma de correo
-        </h2>
-        <span className="ml-auto flex items-center gap-1 rounded-full bg-chart-3/12 px-2.5 py-1 text-xs font-semibold text-chart-3">
-          <CircleCheck className="size-3.5" aria-hidden />
-          Lista
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col justify-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          title="Ver tu firma"
-          className="mx-auto block w-full max-w-76 overflow-hidden rounded-lg border bg-white"
-          onClick={() => setAbierta(true)}
-        >
-          <LienzoDeFirma
-            ref={lienzo}
-            fondo={fondo.data}
-            campos={plantilla.campos}
-            datos={datos}
-            ubicaciones={plantilla.ubicaciones}
-            limiteTexto={plantilla.limiteTexto}
-            titulo="Tu firma de correo"
-          />
-        </button>
-        <div className="flex gap-2">
-          <Button
-            className="flex-1"
-            onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}
-          >
-            <Copy aria-hidden />
-            Copiar
-          </Button>
+    <>
+      <SheetHeader className="border-b pr-12">
+        <SheetTitle>Mi firma de correo</SheetTitle>
+        <SheetDescription>
+          {plantilla
+            ? `Con la plantilla de ${plantilla.empresa}.`
+            : 'La que va al pie de tus correos.'}
+        </SheetDescription>
+      </SheetHeader>
+      {falla ? (
+        <p role="alert" className="p-4 text-sm text-muted-foreground">
+          {ErrorApi.desde(falla).message}
+        </p>
+      ) : data && !plantilla ? (
+        <p className="p-4 text-sm text-muted-foreground">
+          {data.motivo ?? 'Tu empresa aún no tiene una firma de correo.'}
+        </p>
+      ) : plantilla && fondo.data ? (
+        <Administrar plantilla={plantilla} fondo={fondo.data} datos={data?.datos ?? null} />
+      ) : (
+        <Skeleton className="m-4 h-48" />
+      )}
+    </>
+  )
+}
+
+/** En Inicio, solo cuando su firma es nueva o cambió (la plantilla o sus datos): al verla u ocultarlo, no vuelve */
+export function AvisoDeFirma({ usuario }: { usuario: number }) {
+  const { data } = useQuery(consultaMiFirma)
+  const [abierta, setAbierta] = useState(false)
+  const [, repintar] = useState(0)
+  const clave = `firma-vista:${usuario}`
+  const actual =
+    data?.disponible && data.plantilla ? versionDeFirma(data.plantilla, data.datos) : null
+  const vista = leer(clave)
+  const marcar = () => {
+    if (actual) recordar(clave, actual)
+    repintar((n) => n + 1)
+  }
+  return (
+    <>
+      {actual && actual !== vista && (
+        <div className="hoja flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
+          <Mail className="size-5 shrink-0 text-primary" aria-hidden />
+          <p className="min-w-0 flex-1 basis-48">
+            <b className="font-semibold">
+              {vista ? 'Tu firma de correo cambió.' : 'Tu firma de correo está lista.'}
+            </b>{' '}
+            <span className="text-muted-foreground">
+              Cópiala en Outlook. Siempre la tienes en el menú de tu foto.
+            </span>
+          </p>
           <Button
             variant="outline"
-            className="flex-1 border-primary text-primary"
-            onClick={() => setAbierta(true)}
+            size="sm"
+            onClick={() => {
+              setAbierta(true)
+              marcar()
+            }}
           >
-            Administrar firma
+            Ver mi firma
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Ocultar este aviso" onClick={marcar}>
+            <X aria-hidden />
           </Button>
         </div>
-      </div>
-      <PanelLateral abierto={abierta} alCerrar={() => setAbierta(false)} ancho="lg">
-        <SheetHeader className="border-b pr-12">
-          <SheetTitle>Mi firma de correo</SheetTitle>
-          <SheetDescription>Con la plantilla de {plantilla.empresa}.</SheetDescription>
-        </SheetHeader>
-        <Administrar plantilla={plantilla} fondo={fondo.data} datos={datos} />
-      </PanelLateral>
-    </section>
+      )}
+      <PanelDeFirma abierto={abierta} alCerrar={() => setAbierta(false)} />
+    </>
   )
+}
+
+const versionDeFirma = (plantilla: PlantillaFirma, datos: DatosFirma | null) =>
+  [plantilla.empresaId, plantilla.actualizadoEn, datos?.cargo, datos?.celular, datos?.sedeId].join(
+    '|',
+  )
+
+// Sin almacenamiento (ventana privada) el aviso vuelve a salir
+function leer(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave)
+  } catch {
+    return null
+  }
+}
+
+function recordar(clave: string, valor: string) {
+  try {
+    localStorage.setItem(clave, valor)
+  } catch {
+    // Igual se usa
+  }
 }
 
 /** Verla en grande, copiarla, descargarla y cambiar el nombre con que sale */

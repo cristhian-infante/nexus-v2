@@ -84,6 +84,13 @@ describe('la barra', () => {
     expect(await screen.findByRole('list', { name: 'Partes del video' })).toBeInTheDocument()
   })
 
+  it('la firma de correo se abre desde el menú de perfil', async () => {
+    abrir([])
+    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mi firma de correo' }))
+    expect(await screen.findByRole('dialog', { name: 'Mi firma de correo' })).toBeInTheDocument()
+  })
+
   it('el menú de perfil cambia el tema sin cerrarse', async () => {
     abrir([])
     fireEvent.keyDown(await perfilDeArriba(), {

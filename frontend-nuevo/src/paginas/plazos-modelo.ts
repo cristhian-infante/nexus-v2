@@ -1,6 +1,6 @@
 import { plazoDelTicket, type ResumenTicket } from '@/modulos/soporte/tickets/modelo'
 
-const FILAS = 6
+const FILAS = 7
 const VENCIDOS_SI_HAY_OTROS = 3
 
 /**

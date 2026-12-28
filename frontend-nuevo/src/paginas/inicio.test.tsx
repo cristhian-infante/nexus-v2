@@ -193,10 +193,69 @@ it('TI ve sus cifras y los plazos con su parte, sin repetir los vencidos en los 
   )
   // Hoy se crearon 2 y se resolvió 1: ayer había uno menos
   expect(await screen.findByText('+1 vs. ayer')).toBeInTheDocument()
-  expect(await screen.findByText('92% resuelto a tiempo en 2 semanas')).toBeInTheDocument()
+  expect(await screen.findByText('92%')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Próximos a vencer\s*1\s*10%/ })).toBeInTheDocument()
   const prioridad = screen.getByRole('region', { name: 'Atención prioritaria' })
   expect(prioridad).toHaveTextContent('1 vencido')
   expect(prioridad).toHaveTextContent('Actas en papel por revisar')
   expect(prioridad).not.toHaveTextContent('Tickets vencidos')
+})
+
+it('un ticket sin asignar se toma desde Inicio; el que ya tiene responsable, no', async () => {
+  const pedidos: string[] = []
+  const ticket = (id: number, asignado: string | null) => ({
+    id,
+    codigo: `TIC-${id}`,
+    titulo: `Ticket ${id}`,
+    estado: 'nuevo',
+    asignado,
+    asignadoId: asignado && 9,
+    creadoEn: '2026-12-01T10:00:00',
+    sla: { estado: 'vencida', venceEn: '2026-12-02T10:00:00' },
+  })
+  vi.stubGlobal('fetch', async (ruta: string, o?: RequestInit) => {
+    if (o?.method === 'POST') pedidos.push(ruta)
+    const datos = [ticket(1, null), ticket(2, 'Beto')]
+    return new Response(
+      JSON.stringify(
+        ruta.includes('/tickets')
+          ? { tickets: { datos, total: 2, ultimaPagina: 1 } }
+          : { notificaciones: [] },
+      ),
+      { headers: { 'Content-Type': 'application/json' } },
+    )
+  })
+  abrir({ ...VACIO, soporte: SOPORTE } as unknown as ResumenInicio, [], ['soporte.tickets.atender'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Tomar TIC-1' }))
+  await vi.waitFor(() => expect(pedidos).toEqual(['/api/soporte/tickets/1/tomar']))
+  expect(screen.queryByRole('button', { name: 'Tomar TIC-2' })).toBeNull()
+})
+
+it('avisa de la firma de correo una vez, y de nuevo solo si cambia', async () => {
+  let cambio = '2026-12-01'
+  vi.stubGlobal(
+    'fetch',
+    async (ruta: string) =>
+      new Response(
+        JSON.stringify(
+          ruta.includes('/mia')
+            ? {
+                disponible: true,
+                plantilla: { empresaId: 1, empresa: 'A', actualizadoEn: cambio, fuentes: [] },
+                datos: null,
+              }
+            : {},
+        ),
+        { headers: { 'Content-Type': 'application/json' } },
+      ),
+  )
+  abrir(VACIO)
+  await screen.findByText('Tu firma de correo está lista.')
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar este aviso' }))
+  expect(screen.queryByText(/Tu firma de correo/)).toBeNull()
+  cleanup()
+
+  cambio = '2026-12-20'
+  abrir(VACIO)
+  expect(await screen.findByText('Tu firma de correo cambió.')).toBeInTheDocument()
 })

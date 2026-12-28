@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   CircleCheck,
-  FileText,
   Monitor,
   Ticket,
   TriangleAlert,
@@ -44,7 +43,7 @@ interface Cifra {
 /** Las cifras del día: cada una lleva a su lista ya filtrada */
 export function Cifras({ r }: { r: ResumenInicio }) {
   const { puede } = useSesion()
-  const { soporte, estadisticas, mios } = r
+  const { soporte, estadisticas } = r
   const { data } = useQuery({
     ...consultaTendencia,
     enabled: !!soporte && puede('soporte.reportes.ver'),
@@ -107,16 +106,6 @@ export function Cifras({ r }: { r: ResumenInicio }) {
               : { nota: 'en 7 días' }),
             ...tickets('cerrados'),
           },
-          {
-            titulo: 'Actas por firmar',
-            valor: mios.actasPorFirmar,
-            icono: FileText,
-            color: 'text-[#b97a00] dark:text-[#f2c75c]',
-            fondo: 'bg-[#f0b429]/16',
-            nota: mios.actasPorFirmar ? 'esperan tu firma' : 'estás al día',
-            to: '/inventario/actas',
-            search: { vista: 'MIAS' },
-          },
         ]
       : []),
     ...(estadisticas && puede('inventario.equipos.ver')
@@ -142,7 +131,7 @@ export function Cifras({ r }: { r: ResumenInicio }) {
       className="grid gap-3 max-xl:grid-cols-3 max-md:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:gap-4"
     >
       {cifras.map(({ titulo, valor, icono: Icono, color, fondo, to, search, ...c }) => (
-        <li key={titulo} className="min-w-0">
+        <li key={titulo} className="min-w-0 max-md:last:odd:col-span-2">
           <Link
             to={to}
             search={search as never}
