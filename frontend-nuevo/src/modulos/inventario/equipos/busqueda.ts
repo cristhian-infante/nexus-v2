@@ -14,6 +14,8 @@ export interface BusquedaEquipos {
   sede?: string
   estado?: string
   modalidad?: string
+  /** Con el panel de "Registrar equipos" abierto */
+  registrar?: boolean
 }
 
 export const FILTROS = [
@@ -38,6 +40,7 @@ export function validarBusqueda(search: Record<string, unknown>): BusquedaEquipo
   const resultado: BusquedaEquipos = {
     q: texto(search.q),
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
+    registrar: search.registrar === true || search.registrar === 'true' || undefined,
     orden: orden && COLUMNAS.includes(orden.replace(/^-/, '')) ? orden : undefined,
   }
   for (const filtro of FILTROS) {

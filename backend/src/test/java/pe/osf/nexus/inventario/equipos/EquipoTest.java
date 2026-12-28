@@ -23,6 +23,9 @@ class EquipoTest extends PruebaIntegracion {
 
     private static final String API = "/api/inventario/equipos";
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.transaction.PlatformTransactionManager transacciones;
+
     long empresa;
     long sede;
     long laptop;
@@ -498,5 +501,123 @@ class EquipoTest extends PruebaIntegracion {
                         .content("{\"series\":[\"ya-registrada\",\"NUEVA\"]}"))
                 .andExpect(jsonPath("$.registradas.length()").value(1))
                 .andExpect(jsonPath("$.registradas[0]").value("ya-registrada"));
+    }
+
+    private String grupo(long empresaDelGrupo, String filas) {
+        return """
+                {"tipoActivoId":%d,"fabricanteId":%d,"modeloId":%d,"empresaId":%d,"sedeId":%d,"color":"Negro","dominio":"osf.local",
+                 "sistemaOperativoId":%d,"equipos":[%s]}
+                """.formatted(laptop, lenovo, e14, empresaDelGrupo, sede, windows, filas);
+    }
+
+    private ResultActions ingresar(String quien, String grupos, String precios, String compra) throws Exception {
+        return mvc.perform(post(API + "/ingreso").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"grupos\":[%s],\"precios\":[%s],\"compra\":%s}".formatted(grupos, precios, compra)));
+    }
+
+    private long externa() {
+        return bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura, pertenece_holding) VALUES ('FT LEASING', 'FT', false) RETURNING id", Long.class);
+    }
+
+    private String conCompras() {
+        return usuarioCon("inventario.equipos.ver", "inventario.equipos.crear", "operaciones.compras.ver", "operaciones.compras.crear", "operaciones.compras.editar");
+    }
+
+    @Test
+    void registraVariosModelosConSuCompraEnUnSoloGuardado() throws Exception {
+        ingresar(conCompras(), grupo(empresa, """
+                {"numeroSerie":"I1","macWifi":"AABBCCDDEE01"},{"numeroSerie":"I2","macWifi":"AABBCCDDEE02"}""") + ","
+                + grupo(empresa, "{\"numeroSerie\":\"I3\",\"macWifi\":\"AABBCCDDEE03\"}"), "1000,500.50",
+                "{\"numeroDocumento\":\"F001-9\",\"fechaCompra\":\"2026-12-28\",\"proveedor\":\"Tech SAC\",\"moneda\":\"USD\",\"garantiaMeses\":12}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.etiquetas[0][1]").value("OSFLAP0002"))
+                .andExpect(jsonPath("$.etiquetas[1][0]").value("OSFLAP0003"));
+
+        var compra = bd.queryForMap("SELECT tipo_compra, subtotal, igv, total FROM compras WHERE numero_documento = 'F001-9'");
+        assertThat(compra.get("tipo_compra")).isEqualTo("COMPRA");
+        assertThat(compra.get("subtotal").toString()).isEqualTo("2500.50");
+        assertThat(compra.get("igv").toString()).isEqualTo("450.09");
+        assertThat(compra.get("total").toString()).isEqualTo("2950.59");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM compra_items WHERE garantia_meses = 12 AND precio_compra_dolares > 0", Long.class)).isEqualTo(3);
+    }
+
+    @Test
+    void siLaCompraTieneUnErrorNoQuedaNingunEquipo() throws Exception {
+        ingresar(conCompras(), grupo(empresa, "{\"numeroSerie\":\"I1\",\"macWifi\":\"AABBCCDDEE01\"}"), "1000", "{\"moneda\":\"USD\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['compra.numeroDocumento']").exists())
+                .andExpect(jsonPath("$.errors['compra.proveedor']").exists());
+        seDeshizoTodo();
+    }
+
+    /** La prueba corre en una sola transacción: lo guardado se deshace al terminarla, y ya no se puede confirmar */
+    private void seDeshizoTodo() {
+        var soloSiHay = new org.springframework.transaction.support.DefaultTransactionDefinition(org.springframework.transaction.TransactionDefinition.PROPAGATION_MANDATORY);
+        assertThat(transacciones.getTransaction(soloSiHay).isRollbackOnly()).isTrue();
+    }
+
+    @Test
+    void unaSerieRepetidaEntreDosModelosSeMarcaEnElSegundo() throws Exception {
+        ingresar(conCompras(), grupo(empresa, "{\"numeroSerie\":\"I1\",\"macWifi\":\"AABBCCDDEE01\"}") + ","
+                + grupo(empresa, "{\"numeroSerie\":\"i1\",\"macWifi\":\"AABBCCDDEE02\"}"), "", "null")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors['grupos.1.equipos.0.numeroSerie']").exists());
+        seDeshizoTodo();
+    }
+
+    @Test
+    void quienRegistraEquiposPeroNoComprasNoPuedeColarUna() throws Exception {
+        ingresar(ti, grupo(empresa, "{\"numeroSerie\":\"I1\",\"macWifi\":\"AABBCCDDEE01\"}"), "1000",
+                "{\"numeroDocumento\":\"F1\",\"fechaCompra\":\"2026-12-28\",\"proveedor\":\"Tech\",\"moneda\":\"USD\"}")
+                .andExpect(status().isForbidden());
+        seDeshizoTodo();
+    }
+
+    @Test
+    void unaEmpresaExternaSeRegistraComoAlquilerYSeAgregaASuContrato() throws Exception {
+        long leasing = externa();
+        String quien = conCompras();
+        // Sin proveedor: en un alquiler es la empresa dueña
+        ingresar(quien, grupo(leasing, "{\"numeroSerie\":\"A1\",\"macWifi\":\"AABBCCDDEE01\"}"), "20",
+                "{\"numeroDocumento\":\"ALQ-1\",\"fechaCompra\":\"2026-01-01\",\"moneda\":\"USD\"}").andExpect(status().isCreated());
+        long contrato = bd.queryForObject("SELECT id FROM compras WHERE tipo_compra = 'ALQUILER' AND proveedor = 'FT LEASING'", Long.class);
+        // Como los migrados: solo el total
+        bd.update("UPDATE compras SET subtotal = NULL, igv = NULL, total = 20 WHERE id = ?", contrato);
+
+        mvc.perform(get("/api/operaciones/compras/contratos").param("empresaId", "" + leasing).header("Authorization", quien))
+                .andExpect(jsonPath("$[0].id").value(contrato)).andExpect(jsonPath("$[0].equipos").value(1));
+        ingresar(quien, grupo(leasing, "{\"numeroSerie\":\"A2\",\"macWifi\":\"AABBCCDDEE02\"}"), "30.50", "{\"compraId\":%d}".formatted(contrato))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.compraId").value(contrato));
+
+        assertThat(bd.queryForObject("SELECT total FROM compras WHERE id = ? AND subtotal IS NULL", java.math.BigDecimal.class, contrato)).isEqualByComparingTo("50.50");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM compra_items WHERE compra_id = ? AND precio_alquiler_dolares > 0", Long.class, contrato)).isEqualTo(2);
+        // Un equipo comprado no entra en un alquiler
+        ingresar(quien, grupo(empresa, "{\"numeroSerie\":\"A3\",\"macWifi\":\"AABBCCDDEE03\"}"), "30", "{\"compraId\":%d}".formatted(contrato))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors['compra.compraId']").exists());
+    }
+
+    @Test
+    void loQueSeDejaParaDespuesSaleEnComprasHastaCompletarlo() throws Exception {
+        String quien = conCompras();
+        bd.update("INSERT INTO equipos (etiqueta, empresa_id, estado) VALUES ('OSFLAP0001', ?, 'ASIGNADO'), ('OSFLAP0002', ?, 'INACTIVO')", empresa, empresa);
+        ingresar(ti, grupo(empresa, "{\"numeroSerie\":\"P1\",\"macWifi\":\"AABBCCDDEE01\"}"), "", "null").andExpect(status().isCreated());
+        long nuevo = bd.queryForObject("SELECT id FROM equipos WHERE numero_serie = 'P1'", Long.class);
+
+        String pendientes = "/api/operaciones/compras/por-completar";
+        mvc.perform(get(pendientes).header("Authorization", quien))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(nuevo)).andExpect(jsonPath("$[0].desde").exists()).andExpect(jsonPath("$[0].alquiler").value(false))
+                .andExpect(jsonPath("$[1].etiqueta").value("OSFLAP0001")).andExpect(jsonPath("$[1].desde").doesNotExist());
+
+        String completar = """
+                {"compra":{"numeroDocumento":"F7","fechaCompra":"2026-12-28","proveedor":"Tech","moneda":"PEN"},"equipos":[{"equipoId":%d,"precio":%s}]}""";
+        mvc.perform(post("/api/operaciones/compras/de-equipos").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                .content(completar.formatted(nuevo, "0"))).andExpect(jsonPath("$.errors['equipos.0.precio']").exists());
+        mvc.perform(post("/api/operaciones/compras/de-equipos").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                .content(completar.formatted(nuevo, "100"))).andExpect(status().isCreated());
+        mvc.perform(get(pendientes).header("Authorization", quien)).andExpect(jsonPath("$.length()").value(1));
+        // Si la compra se elimina, vuelve a estar pendiente
+        bd.update("UPDATE compras SET deleted_at = now()");
+        mvc.perform(get(pendientes).header("Authorization", quien)).andExpect(jsonPath("$[0].id").value(nuevo));
     }
 }

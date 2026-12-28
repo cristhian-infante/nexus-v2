@@ -38,6 +38,7 @@ public class CompraController {
     private static final int POR_PAGINA = 15;
 
     private final Compras compras;
+    private final ComprasDeEquipos deEquipos;
     private final NamedParameterJdbcTemplate bd;
 
     public record FilaCompra(long id, String numeroDocumento, String tipoCompra, LocalDate fechaCompra, String proveedor, String moneda,
@@ -253,6 +254,35 @@ public class CompraController {
     @PreAuthorize("hasAuthority('operaciones.compras.crear')")
     public Map<String, Long> crear(@RequestBody Datos datos) {
         return Map.of("id", compras.crear(datos));
+    }
+
+    /** Los equipos sin compra ni alquiler registrados ("Completar después" y los antiguos) */
+    @GetMapping("/por-completar")
+    @PreAuthorize("hasAuthority('operaciones.compras.ver')")
+    public List<ComprasDeEquipos.Pendiente> porCompletar() {
+        return deEquipos.pendientes();
+    }
+
+    /** Los contratos de alquiler con esa empresa, para agregarles equipos */
+    @GetMapping("/contratos")
+    @PreAuthorize("hasAuthority('operaciones.compras.editar')")
+    public List<ComprasDeEquipos.Contrato> contratos(@RequestParam long empresaId) {
+        return deEquipos.contratos(empresaId);
+    }
+
+    public record CompraDeEquipos(ComprasDeEquipos.DatosDeCompra compra, List<ComprasDeEquipos.EquipoConPrecio> equipos) {
+    }
+
+    /** La compra o el alquiler de equipos ya registrados: lo decide su empresa (crear o editar, según sea nueva o un contrato) */
+    @PostMapping("/de-equipos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar')")
+    public Map<String, Long> deEquipos(@RequestBody CompraDeEquipos datos) {
+        if (datos.compra() == null) {
+            throw new pe.osf.nexus.comun.ErrorDeValidacion("general", "Faltan los datos de la compra.");
+        }
+
+        return Map.of("id", deEquipos.registrar(datos.compra(), datos.equipos()));
     }
 
     @PutMapping("/{id}")

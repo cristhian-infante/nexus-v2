@@ -116,7 +116,7 @@ public final class EquipoDtos {
      * @param iconosHerramientas clave del programa de acceso remoto → dirección de su ícono (solo los que tienen)
      */
     public record Opciones(List<TipoOpcion> tiposActivo, List<FabricanteConTipos> fabricantes, List<ModeloOpcion> modelos,
-                           List<Referencia> empresas, List<Referencia> sedes, List<Referencia> sistemasOperativos,
+                           List<EmpresaOpcion> empresas, List<Referencia> sedes, List<Referencia> sistemasOperativos,
                            List<AplicacionOpcion> aplicaciones, List<String> estados, Map<String, String> herramientasRemotas,
                            Map<String, String> iconosHerramientas) {
     }
@@ -124,7 +124,11 @@ public final class EquipoDtos {
     public record FabricanteConTipos(Long id, String nombre, List<Long> tipoActivoIds) {
     }
 
-    public record ModeloOpcion(Long id, String nombre, Long fabricanteId, Long tipoActivoId) {
+    public record ModeloOpcion(Long id, String nombre, Long fabricanteId, Long tipoActivoId, boolean tieneImagen) {
+    }
+
+    /** @param perteneceHolding sus equipos son comprados; los de una externa, alquilados */
+    public record EmpresaOpcion(Long id, String nombre, boolean perteneceHolding) {
     }
 
     public record AplicacionOpcion(Long id, String nombre, boolean esAntivirus) {

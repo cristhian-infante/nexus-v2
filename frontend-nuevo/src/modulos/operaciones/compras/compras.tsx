@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { Plus, ReceiptText, SearchX, Trash2, TriangleAlert } from 'lucide-react'
+import { Laptop, Plus, ReceiptText, SearchX, Trash2, TriangleAlert } from 'lucide-react'
 import { Encabezado } from '@/diseno/encabezado'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -17,6 +17,7 @@ import { useTituloDePantalla } from '@/nucleo/camino'
 import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { CompletarProveedores } from './completar'
+import { usePorCompletar } from './compra-de-equipos'
 import { consultaDetalle, FichaDeCompra } from './ficha'
 import { FormularioCompra } from './formulario'
 import {
@@ -29,6 +30,7 @@ import {
   type FiltroCompra,
 } from './modelo'
 import { PapeleraDeCompras } from './papelera'
+import { PorCompletar } from './por-completar'
 
 const ruta = getRouteApi('/con-sesion/operaciones/compras')
 
@@ -36,6 +38,7 @@ type Panel =
   | { tipo: 'nueva' }
   | { tipo: 'editar'; id: number }
   | { tipo: 'completar'; id: number | null }
+  | { tipo: 'equipos' }
   | { tipo: 'papelera' }
 
 /** Operaciones › Compras: qué se compró o alquiló, a quién, con qué documento y con qué garantía */
@@ -53,6 +56,10 @@ export function Compras() {
     queryKey: ['compras', 'lista'],
     queryFn: () => api.get<CompraEnLista[]>(`${API_COMPRAS}/todas`),
   })
+
+  const porCompletar = usePorCompletar()
+  const sinCompra = porCompletar.data ?? []
+  const paraCompletar = sinCompra.filter((e) => e.desde).length
 
   const todas = lista.data ?? []
   const visibles = filtrar(
@@ -181,6 +188,34 @@ export function Compras() {
               </button>
             ))}
           </nav>
+          {sinCompra.length > 0 && puede('operaciones.compras.crear') && (
+            <div
+              className={cn(
+                'flex items-center gap-2 rounded-lg py-1 pr-1 pl-3 text-xs',
+                paraCompletar
+                  ? 'bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                  : 'bg-muted text-muted-foreground',
+              )}
+            >
+              <Laptop className="size-3.5 shrink-0" aria-hidden />
+              <span className="flex-1 text-pretty">
+                {paraCompletar
+                  ? `${paraCompletar} ${paraCompletar === 1 ? 'equipo nuevo' : 'equipos nuevos'} por completar`
+                  : `${sinCompra.length} equipos anteriores sin compra`}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                aria-label={
+                  paraCompletar ? 'Completar los equipos nuevos' : 'Ver los equipos sin compra'
+                }
+                onClick={() => mostrar({ tipo: 'equipos' })}
+              >
+                {paraCompletar ? 'Completar' : 'Ver'}
+              </Button>
+            </div>
+          )}
           {pendientes > 0 && puede('operaciones.compras.editar') && (
             <div className="flex items-center gap-2 rounded-lg bg-amber-500/10 py-1 pr-1 pl-3 text-xs text-amber-900 dark:text-amber-200">
               <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
@@ -297,6 +332,13 @@ export function Compras() {
             compras={todas}
             inicial={panel.id}
             alTerminar={() => mostrar(null)}
+          />
+        )}
+        {panel?.tipo === 'equipos' && (
+          <PorCompletar
+            equipos={sinCompra}
+            alCambiar={formulario.alCambiar}
+            alTerminar={formulario.alTerminar}
           />
         )}
         {panel?.tipo === 'papelera' && <PapeleraDeCompras alTerminar={() => mostrar(null)} />}

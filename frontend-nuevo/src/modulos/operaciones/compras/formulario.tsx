@@ -713,7 +713,7 @@ function AgregarEquipos({
 }
 
 /** Los PDF subidos y los enlaces de la compra */
-function Documentos({
+export function Documentos({
   documentos,
   error,
   alCambiar,

@@ -115,7 +115,7 @@ public class Compras {
                 """, Long.class, limpios.numero(), datos.tipoCompra(), datos.fechaCompra(), datos.proveedor().trim(), texto(datos.proveedorContacto()),
                 texto(datos.proveedorTelefono()), datos.moneda(), datos.subtotal(), datos.igv(), limpios.total(),
                 texto(datos.condicionesGarantia()), usuario, usuario);
-        guardarHijos(id, datos, limpios.documentos(), usuario);
+        guardarHijos(id, datos.items(), limpios.documentos(), usuario);
 
         return id;
     }
@@ -136,7 +136,28 @@ public class Compras {
                 texto(datos.condicionesGarantia()), usuario, id);
         bd.update("DELETE FROM compra_items WHERE compra_id = ?", id);
         bd.update("DELETE FROM compra_documentos WHERE compra_id = ?", id);
-        guardarHijos(id, datos, limpios.documentos(), usuario);
+        guardarHijos(id, datos.items(), limpios.documentos(), usuario);
+    }
+
+    /** Suma equipos y documentos a una compra ya registrada, sin volver a guardar los que tenía */
+    @Transactional
+    void agregarItems(long id, List<Item> items, List<String> documentos, BigDecimal subtotal, BigDecimal igv, BigDecimal total) {
+        var errores = new LinkedHashMap<String, String>();
+        var limpios = documentosLimpios(documentos, errores);
+        for (int i = 0; i < items.size(); i++) {
+            String otra = compraDelEquipo(items.get(i).equipoId(), null);
+            if (otra != null) {
+                errores.put("items." + i + ".equipoId", "El equipo ya está en la compra " + otra + ".");
+            }
+        }
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+        Long usuario = UsuarioActual.id();
+        bd.update("""
+                UPDATE compras SET subtotal = ?, igv = ?, total = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?
+                """, subtotal, igv, total, usuario, id);
+        guardarHijos(id, items, limpios, usuario);
     }
 
     /**
@@ -250,18 +271,7 @@ public class Compras {
             errores.put("moneda", "La moneda debe ser PEN o USD.");
         }
 
-        var documentos = new LinkedHashSet<String>();
-        for (String url : datos.documentos() == null ? List.<String>of() : datos.documentos()) {
-            String limpia = texto(url);
-            if (limpia == null) {
-                continue;
-            }
-            boolean subido = ARCHIVO_SUBIDO.matcher(limpia).matches();
-            if (limpia.length() > 2048 || !(subido || limpia.startsWith("http://") || limpia.startsWith("https://"))) {
-                errores.put("documentos", "Cada documento debe ser un enlace (http o https) de hasta 2048 caracteres o un PDF subido.");
-            }
-            documentos.add(limpia);
-        }
+        var documentos = documentosLimpios(datos.documentos(), errores);
 
         BigDecimal total = (datos.subtotal() == null ? BigDecimal.ZERO : datos.subtotal()).add(datos.igv() == null ? BigDecimal.ZERO : datos.igv());
         List<Item> items = datos.items() == null ? List.of() : datos.items();
@@ -278,10 +288,7 @@ public class Compras {
             } else if (!vistos.add(item.equipoId())) {
                 errores.put("items." + i + ".equipoId", "El equipo está repetido.");
             } else {
-                String otra = bd.query("""
-                        SELECT c.numero_documento FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
-                         WHERE ci.equipo_id = ? AND c.deleted_at IS NULL AND (CAST(? AS bigint) IS NULL OR c.id <> ?) LIMIT 1
-                        """, (r, n) -> r.getString(1), item.equipoId(), id, id).stream().findFirst().orElse(null);
+                String otra = compraDelEquipo(item.equipoId(), id);
                 if (otra != null) {
                     errores.put("items." + i + ".equipoId", "El equipo ya está en la compra " + otra + ".");
                 }
@@ -315,11 +322,37 @@ public class Compras {
             throw new ErrorDeValidacion(errores);
         }
 
-        return new Limpios(numero, total, new ArrayList<>(documentos));
+        return new Limpios(numero, total, documentos);
     }
 
-    private void guardarHijos(long compraId, Datos datos, List<String> documentos, Long usuario) {
-        for (var item : datos.items()) {
+    /** Sin vacíos ni repetidos; anota el error si alguno no es un enlace ni un PDF subido */
+    private static List<String> documentosLimpios(List<String> urls, Map<String, String> errores) {
+        var documentos = new LinkedHashSet<String>();
+        for (String url : urls == null ? List.<String>of() : urls) {
+            String limpia = texto(url);
+            if (limpia == null) {
+                continue;
+            }
+            boolean subido = ARCHIVO_SUBIDO.matcher(limpia).matches();
+            if (limpia.length() > 2048 || !(subido || limpia.startsWith("http://") || limpia.startsWith("https://"))) {
+                errores.put("documentos", "Cada documento debe ser un enlace (http o https) de hasta 2048 caracteres o un PDF subido.");
+            }
+            documentos.add(limpia);
+        }
+
+        return new ArrayList<>(documentos);
+    }
+
+    /** El documento de la otra compra vigente que ya tiene ese equipo, o null */
+    private String compraDelEquipo(long equipoId, Long salvo) {
+        return bd.query("""
+                SELECT c.numero_documento FROM compra_items ci JOIN compras c ON c.id = ci.compra_id
+                 WHERE ci.equipo_id = ? AND c.deleted_at IS NULL AND (CAST(? AS bigint) IS NULL OR c.id <> ?) LIMIT 1
+                """, (r, n) -> r.getString(1), equipoId, salvo, salvo).stream().findFirst().orElse(null);
+    }
+
+    private void guardarHijos(long compraId, List<Item> items, List<String> documentos, Long usuario) {
+        for (var item : items) {
             bd.update("""
                     INSERT INTO compra_items (compra_id, equipo_id, empresa_id, precio_compra_soles, precio_compra_dolares, precio_alquiler_soles,
                                               precio_alquiler_dolares, garantia_meses, observaciones, creado_por, actualizado_por, created_at, updated_at)

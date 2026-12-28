@@ -15,6 +15,7 @@ import {
   ListChecks,
   LogIn,
   Network,
+  PackagePlus,
   PackageX,
   PanelRight,
   PlayCircle,
@@ -53,6 +54,15 @@ export const VERSIONES: VersionPublicada[] = [
         icono: Laptop,
         texto: 'Mi equipo: mira los datos de lo que tienes a tu cargo, por su modelo.',
         enlace: '/',
+      },
+      {
+        tipo: 'nuevo',
+        icono: PackagePlus,
+        texto:
+          'Registra uno o varios equipos escaneando sus códigos, con su compra o alquiler en el mismo paso.',
+        permiso: 'inventario.equipos.crear',
+        enlace: '/inventario/equipos?registrar=true',
+        desde: '4.0.1',
       },
       {
         tipo: 'nuevo',

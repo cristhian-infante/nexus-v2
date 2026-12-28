@@ -67,8 +67,9 @@ export interface OpcionesEquipo {
   tiposActivo: (Referencia & { categoria?: CategoriaActivo })[]
   /** tipoActivoIds: los tipos que fabrica (para elegir primero el fabricante y luego el tipo) */
   fabricantes: (Referencia & { tipoActivoIds?: number[] })[]
-  modelos: (Referencia & { fabricanteId?: number; tipoActivoId?: number })[]
-  empresas: Referencia[]
+  modelos: (Referencia & { fabricanteId?: number; tipoActivoId?: number; tieneImagen?: boolean })[]
+  /** perteneceHolding: sus equipos son comprados; los de una externa, alquilados */
+  empresas: (Referencia & { perteneceHolding?: boolean })[]
   sedes: Referencia[]
   sistemasOperativos?: Referencia[]
 }

@@ -57,6 +57,7 @@ import pe.osf.nexus.software.SoftwareRepository;
 public class EquipoController {
 
     private final EquipoService servicio;
+    private final IngresoDeEquipos ingresos;
     private final EquipoConsultas consultas;
     private final EstadoDelEquipo estadoDelEquipo;
     private final TipoActivoRepository tipos;
@@ -174,8 +175,8 @@ public class EquipoController {
         return new Opciones(
                 listaTipos.stream().map(t -> new TipoOpcion(t.getId(), t.getNombre(), t.getCategoria())).toList(),
                 listaFabricantes.stream().map(f -> new FabricanteConTipos(f.getId(), f.getNombre(), tiposPorFabricante.getOrDefault(f.getId(), List.of()))).toList(),
-                listaModelos.stream().map(m -> new ModeloOpcion(m.getId(), m.getNombre(), m.getFabricante().getId(), m.getTipoActivo().getId())).toList(),
-                listaEmpresas.stream().map(e -> new Referencia(e.getId(), e.getRazonSocial())).toList(),
+                listaModelos.stream().map(m -> new ModeloOpcion(m.getId(), m.getNombre(), m.getFabricante().getId(), m.getTipoActivo().getId(), m.getRutaImagen() != null)).toList(),
+                listaEmpresas.stream().map(e -> new EquipoDtos.EmpresaOpcion(e.getId(), e.getRazonSocial(), e.isPerteneceHolding())).toList(),
                 listaSedes.stream().map(s -> new Referencia(s.getId(), s.getNombre())).toList(),
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.SISTEMA_OPERATIVO).stream().map(s -> new Referencia(s.getId(), s.getNombreCompleto())).toList(),
                 software.findByTipoAndEstadoTrueOrderByNombre(Software.APLICACION).stream().map(s -> new AplicacionOpcion(s.getId(), s.getNombreCompleto(), s.isEsAntivirus())).toList(),
@@ -304,6 +305,14 @@ public class EquipoController {
     @PreAuthorize("hasAuthority('inventario.equipos.crear')")
     public EquipoDtos.LoteCreado crearLote(@RequestBody EquipoDtos.Lote lote) {
         return new EquipoDtos.LoteCreado(servicio.crearLote(lote));
+    }
+
+    /** "Registrar equipos": uno o varios modelos con su compra o alquiler (o para completar después); todo o nada */
+    @PostMapping("/ingreso")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventario.equipos.crear')")
+    public IngresoDeEquipos.Ingresado registrarIngreso(@RequestBody IngresoDeEquipos.Ingreso ingreso) {
+        return ingresos.registrar(ingreso);
     }
 
     /** De las series (o IMEI) del lote que se está armando, las que ya están registradas (se marcan antes de crear) */

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { CompletarProveedores } from './completar'
+import type { EquipoPendiente } from './compra-de-equipos'
 import { FichaDeCompra } from './ficha'
 import { FormularioCompra } from './formulario'
 import {
@@ -17,6 +18,8 @@ import {
   type DetalleCompra,
   type ItemDetalle,
 } from './modelo'
+
+import { PorCompletar } from './por-completar'
 
 let pedidos: { metodo: string; ruta: string; cuerpo: unknown }[]
 let respuestas: Record<string, unknown>
@@ -274,4 +277,57 @@ it('la ficha junta los equipos iguales y pone la garantía a todos', async () =>
       cuerpo: { meses: 36 },
     }),
   )
+})
+
+const pendiente = (id: number, mas: Partial<EquipoPendiente> = {}): EquipoPendiente => ({
+  id,
+  etiqueta: `PLXCMP${id}`,
+  numeroSerie: `S${id}`,
+  modeloId: 10,
+  modelo: 'Lenovo E16',
+  tipo: 'Laptop',
+  empresaId: 1,
+  empresa: 'PLX',
+  alquiler: false,
+  desde: '2026-12-28T10:00:00',
+  registradoPor: 'Ana',
+  ...mas,
+})
+
+it('los que se registraron juntos se completan en una sola compra; los antiguos van aparte', async () => {
+  const cliente = new QueryClient()
+  cliente.setQueryData(['yo'], {
+    id: 1,
+    nombre: 'TI',
+    correo: null,
+    roles: [],
+    permisos: ['operaciones.compras.crear'],
+  })
+  const alTerminar = vi.fn()
+  render(
+    <QueryClientProvider client={cliente}>
+      <Sheet open>
+        <SheetContent>
+          <PorCompletar
+            equipos={[pendiente(1), pendiente(2), pendiente(3, { desde: null })]}
+            alCambiar={() => {}}
+            alTerminar={alTerminar}
+          />
+        </SheetContent>
+      </Sheet>
+    </QueryClientProvider>,
+  )
+  expect(screen.getByRole('region', { name: 'Anteriores' })).toHaveTextContent('1 equipo de PLX')
+  fireEvent.click(screen.getByRole('button', { name: /2 equipos: Lenovo E16/ }))
+  // Uno era de otra factura
+  fireEvent.click(screen.getByRole('checkbox', { name: /PLXCMP2/ }))
+  fireEvent.change(screen.getByLabelText('N.º de factura u orden'), { target: { value: 'F1' } })
+  fireEvent.change(screen.getByLabelText('Proveedor'), { target: { value: 'Tech' } })
+  fireEvent.change(screen.getByLabelText(/Lenovo E16 × 1/), { target: { value: '900' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(alTerminar).toHaveBeenCalledWith(1))
+  expect(pedidos.find((p) => p.ruta.includes('/de-equipos'))!.cuerpo).toMatchObject({
+    compra: { numeroDocumento: 'F1' },
+    equipos: [{ equipoId: 1, precio: 900 }],
+  })
 })

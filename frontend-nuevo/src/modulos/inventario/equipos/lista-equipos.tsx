@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Download,
+  Plus,
   SearchX,
 } from 'lucide-react'
 import { CuadroDeEquipo } from '@/compartido/icono-equipo'
@@ -39,6 +40,7 @@ import { fecha } from '@/nucleo/formato'
 import { AccionesDeFila } from './acciones-equipo'
 import { BarraDeMarcados } from './acciones-en-lote'
 import { EstadoDeEquipo } from './estado-equipo'
+import { PanelDeRegistro } from './registro/registrar-equipos'
 import {
   API_EQUIPOS,
   ESTADOS,
@@ -56,15 +58,20 @@ const ruta = getRouteApi('/con-sesion/inventario/equipos')
 /** Lista de equipos (docs/guia-nueva-version.md § 4): pulsar una fila abre su vista rápida sin salir de la lista. */
 export function ListaEquipos() {
   useTituloDePantalla('Equipos')
-  const { ver, ...busqueda } = ruta.useSearch() as BusquedaEquipos & { ver?: string }
+  const { ver, registrar, ...busqueda } = ruta.useSearch() as BusquedaEquipos & { ver?: string }
   const navigate = ruta.useNavigate()
   const parametros = parametrosApi(busqueda)
+  const { puede } = useSesion()
+  const puedeRegistrar = puede('inventario.equipos.crear')
 
   const cambiar = (cambios: Partial<BusquedaEquipos>, reemplazar = false) =>
     navigate({
       search: (previo) => ({ ...previo, pagina: undefined, ...cambios }),
       replace: reemplazar,
     })
+
+  const cambiarRegistro = (abierto: boolean) =>
+    void navigate({ search: (previo) => ({ ...previo, registrar: abierto || undefined }) })
 
   const lista = useQuery({
     queryKey: ['equipos', 'lista', busqueda],
@@ -185,6 +192,13 @@ export function ListaEquipos() {
             <span className="max-md:sr-only">Exportar a Excel</span>
           </a>
         </Button>
+        {puedeRegistrar && (
+          <Button size="sm" onClick={() => cambiarRegistro(true)}>
+            <Plus aria-hidden />
+            Registrar
+            <span className="max-md:sr-only">equipos</span>
+          </Button>
+        )}
       </Encabezado>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -287,6 +301,10 @@ export function ListaEquipos() {
           />
         </>
       )}
+      <PanelDeRegistro
+        abierto={!!registrar && puedeRegistrar}
+        alCerrar={() => cambiarRegistro(false)}
+      />
     </div>
   )
 }
