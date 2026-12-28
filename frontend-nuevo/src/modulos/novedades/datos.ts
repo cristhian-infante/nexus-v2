@@ -52,7 +52,6 @@ export const VERSIONES: VersionPublicada[] = [
           'Papelera: lo eliminado de todos los módulos está en un solo lugar y se restaura con un clic. Al eliminar algo, el aviso trae Deshacer.',
         permiso: PUEDE_PAPELERA,
         enlace: '/configuracion/papelera',
-        desde: '4.0.1',
       },
       {
         tipo: 'nuevo',
@@ -61,7 +60,6 @@ export const VERSIONES: VersionPublicada[] = [
           'Desde la auditoría puedes volver un registro a como estaba: ves cada dato de hoy junto al anterior y eliges los que vuelven.',
         permiso: 'seguridad.auditoria.ver',
         enlace: '/configuracion/seguridad',
-        desde: '4.0.1',
       },
       {
         tipo: 'mejorado',
@@ -70,13 +68,12 @@ export const VERSIONES: VersionPublicada[] = [
           'El proveedor de una compra o garantía se elige de tus empresas externas, con su logo. Si falta, se crea ahí mismo.',
         permiso: 'operaciones.compras.crear',
         enlace: '/operaciones/compras',
-        desde: '4.0.1',
       },
       {
         tipo: 'nuevo',
         icono: PlayCircle,
         texto:
-          'Un video enseña a usar {app}, paso a paso: está al ingresar, en el Inicio de los empleados y en el menú de tu foto.',
+          'Un video enseña a usar {app}, paso a paso: está al ingresar, en el Inicio de los empleados y en el menú de tu foto. Muestra las pantallas de hoy y tiene una voz más natural.',
         enlace: '/',
       },
       {
@@ -92,7 +89,6 @@ export const VERSIONES: VersionPublicada[] = [
           'Registra uno o varios equipos escaneando sus códigos, con su compra o alquiler en el mismo paso.',
         permiso: 'inventario.equipos.crear',
         enlace: '/inventario/equipos?registrar=true',
-        desde: '4.0.1',
       },
       {
         tipo: 'mejorado',
@@ -101,7 +97,6 @@ export const VERSIONES: VersionPublicada[] = [
           'Al registrar una compra, un equipo que aún no existe se registra ahí mismo: escribe o escanea su serie o su IMEI.',
         permiso: 'operaciones.compras.crear',
         enlace: '/operaciones/compras',
-        desde: '4.0.1',
       },
       {
         tipo: 'nuevo',
@@ -275,14 +270,12 @@ export const VERSIONES: VersionPublicada[] = [
         texto:
           'Nueva solicitud: muestra a quien de verdad la aprueba y, si no se puede enviar, dice por qué.',
         permiso: 'soporte.solicitudes.crear',
-        desde: '4.0.1',
       },
       {
         tipo: 'corregido',
         icono: Smartphone,
         texto:
           'En el celular los formatos se ven completos y se amplían, y ningún botón ni menú se sale de la pantalla.',
-        desde: '4.0.1',
       },
       {
         tipo: 'corregido',
