@@ -9,7 +9,7 @@ export function Portada({ empresa }: { empresa: string | null | undefined }) {
   // Los que vienen con el sistema tienen fondo transparente y van en blanco; uno registrado puede no tenerlo
   const propio = logo?.startsWith('/images/')
   return (
-    <div data-portada className="portada grid h-36 shrink-0 place-items-center px-14 pb-4">
+    <div data-portada className="portada grid h-26 shrink-0 place-items-center px-14">
       {logo && logo !== fallo ? (
         <img
           src={propio ? logo : urlApi(logo)}
@@ -17,8 +17,8 @@ export function Portada({ empresa }: { empresa: string | null | undefined }) {
           onError={() => setFallo(logo)}
           className={
             propio
-              ? 'h-15 max-w-52 object-contain brightness-0 invert'
-              : 'h-15 max-w-52 rounded-lg bg-white object-contain p-2'
+              ? 'h-12 max-w-44 object-contain brightness-0 invert'
+              : 'h-12 max-w-44 rounded-lg bg-white object-contain p-2'
           }
         />
       ) : (

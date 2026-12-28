@@ -24,6 +24,7 @@ const PERFIL = {
 }
 const pedidos = vi.fn()
 let novedadesVistas = '4.0.0'
+let misEquipos: object[] = []
 
 function abrir(permisos: string[]) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -43,10 +44,11 @@ beforeEach(() => {
   localStorage.clear()
   pedidos.mockReset()
   novedadesVistas = '4.0.0'
+  misEquipos = []
   vi.stubGlobal('fetch', async (url: string, opciones?: RequestInit) => {
     pedidos(opciones?.method ?? 'GET', String(url), opciones?.body)
     const cuerpo = String(url).includes('/api/panel')
-      ? RESUMEN
+      ? { ...RESUMEN, misEquipos }
       : String(url).includes('/api/yo/perfil')
         ? PERFIL
         : String(url).includes('/api/notificaciones')
@@ -168,5 +170,24 @@ describe('la barra', () => {
       ),
     )
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Teams' })).toBeChecked())
+  })
+
+  it('Mi perfil muestra tres equipos y el resto se abre ahí mismo', async () => {
+    const equipo = (i: number) => ({
+      asignacionId: i,
+      etiqueta: `E${i}`,
+      tipo: 'Laptop',
+      fabricante: 'HP',
+      modelo: `Modelo ${i}`,
+    })
+    misEquipos = [1, 2, 3, 4, 5].map(equipo)
+    abrir([])
+    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
+    const panel = within(await screen.findByRole('dialog'))
+    fireEvent.click(await panel.findByRole('button', { name: 'Ver los 5' }))
+    expect(panel.getByText('HP Modelo 5')).toBeInTheDocument()
+    fireEvent.click(panel.getByRole('button', { name: 'Ver menos' }))
+    expect(panel.queryByText('HP Modelo 5')).toBeNull()
   })
 })
