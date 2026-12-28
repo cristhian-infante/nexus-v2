@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { hoyLocal } from '@/compartido/formulario'
 import { useGuardar } from '@/compartido/guardar'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
+import { ElegirProveedor, useProveedores } from '@/compartido/proveedor'
 import { Seleccion } from '@/compartido/seleccion'
 import { dinero, filtrar } from '@/modulos/inventario/calidad/modelo'
 import { CuadroDeEquipo } from '@/compartido/icono-equipo'
@@ -46,7 +47,6 @@ import {
   type Moneda,
   type TipoCompra,
 } from './modelo'
-import { EntradaProveedor } from './piezas'
 
 const FILAS_A_LA_VISTA = 20
 
@@ -60,13 +60,11 @@ const igvPropuesto = (subtotal: string) => {
 /** Registrar o editar una compra o alquiler, con sus equipos y documentos */
 export function FormularioCompra({
   compra,
-  proveedores,
   alCambiar,
   alTerminar,
 }: {
   /** Null: una nueva */
   compra: DetalleCompra | null
-  proveedores: string[]
   /** Hay algo escrito sin guardar (para preguntar antes de cerrar) */
   alCambiar: () => void
   alTerminar: (id: number | null) => void
@@ -120,9 +118,19 @@ export function FormularioCompra({
     alCambiar()
     setDatos((d) => ({ ...d, ...cambios }))
   }
+  const proveedores = useProveedores()
   const cambiarItems = (nuevos: (previos: ItemEnFormulario[]) => ItemEnFormulario[]) => {
     alCambiar()
     setItems(nuevos)
+    // Lo alquilado es de quien lo alquila: el proveedor sale de la empresa del equipo
+    if (datos.tipoCompra === 'ALQUILER') proponerProveedor(nuevos(items))
+  }
+  const proponerProveedor = (equipos: ItemEnFormulario[]) => {
+    const duenos = new Set(equipos.map((i) => i.empresaId))
+    const dueno = proveedores.data?.find((p) => duenos.has(p.id))
+    if (dueno && duenos.size === 1) {
+      setDatos((d) => (d.proveedor.trim() ? d : { ...d, proveedor: dueno.nombre }))
+    }
   }
   const cambiarDocumentos = (nuevos: (previos: string[]) => string[]) => {
     alCambiar()
@@ -223,7 +231,10 @@ export function FormularioCompra({
           { valor: 'COMPRA', titulo: 'Compra' },
           { valor: 'ALQUILER', titulo: 'Alquiler' },
         ]}
-        alElegir={(tipoCompra) => cambiar({ tipoCompra })}
+        alElegir={(tipoCompra) => {
+          cambiar({ tipoCompra })
+          if (tipoCompra === 'ALQUILER') proponerProveedor(items)
+        }}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo
@@ -257,11 +268,10 @@ export function FormularioCompra({
         error={errores.proveedor}
         ayuda={pendiente ? 'Aún no lo tiene: puedes dejarlo vacío por ahora.' : undefined}
       >
-        <EntradaProveedor
+        <ElegirProveedor
           id="compra-proveedor"
           valor={datos.proveedor}
           alCambiar={(proveedor) => cambiar({ proveedor })}
-          proveedores={proveedores}
           invalido={!!errores.proveedor}
         />
       </Campo>

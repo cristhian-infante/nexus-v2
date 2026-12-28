@@ -615,6 +615,32 @@ public class Actas {
                 """, CLASE_AVISO, Notificaciones.enlace(frontendUrl, "/inventario/actas/" + actaId));
     }
 
+    /** Saca de la papelera un acta eliminada, si su asignación sigue y no la reemplazó otra del mismo tipo */
+    @Transactional
+    public void restaurar(long actaId) {
+        var acta = bd.query("""
+                SELECT a.estado_aprobacion, s.deleted_at IS NOT NULL OR s.id IS NULL,
+                       EXISTS (SELECT 1 FROM actas o WHERE o.asignacion_id = a.asignacion_id AND o.tipo_documento = a.tipo_documento AND o.id <> a.id
+                                  AND o.deleted_at IS NULL AND o.estado_aprobacion <> 'ANULADO')
+                  FROM actas a LEFT JOIN asignaciones s ON s.id = a.asignacion_id WHERE a.id = ? AND a.deleted_at IS NOT NULL FOR UPDATE OF a
+                """, (r, n) -> new Object[] {r.getString(1), r.getBoolean(2), r.getBoolean(3)}, actaId)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("El acta no está en la papelera."));
+        if ((Boolean) acta[1]) {
+            throw new ErrorDeValidacion("general", "La asignación de esa acta también está eliminada.");
+        }
+        if ((Boolean) acta[2]) {
+            throw new ErrorDeValidacion("general", "Ya hay otra acta de ese tipo para la misma asignación.");
+        }
+        bd.update("""
+                UPDATE actas SET deleted_at = NULL, eliminado_por = NULL, motivo_eliminacion = NULL, actualizado_por = ?,
+                       updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, UsuarioActual.id(), actaId);
+        if (PENDIENTE.equals(acta[0])) {
+            actualizarSnapshot(actaId);
+        }
+    }
+
     /**
      * Anula un acta firmada (aprobada): tiene valor legal, así que no se borra; queda ANULADO con el motivo, quién y
      * cuándo, y sigue visible con su PDF. Una venta firmada no se anula aquí: el equipo ya se vendió.

@@ -12,12 +12,12 @@ import {
   type DocumentoAbierto,
 } from '@/compartido/visor-documento'
 import { dinero, filtrar } from '@/modulos/inventario/calidad/modelo'
+import { ElegirProveedor } from '@/compartido/proveedor'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
 import { consultaDetalle } from './ficha'
-import { API_COMPRAS, proveedoresDe, sinProveedor, type CompraEnLista } from './modelo'
-import { EntradaProveedor } from './piezas'
+import { API_COMPRAS, sinProveedor, type CompraEnLista } from './modelo'
 
 /** Las compras sin proveedor: se marcan las que son del mismo y se escribe una sola vez */
 export function CompletarProveedores({
@@ -76,7 +76,7 @@ export function CompletarProveedores({
   const enviar = async () => {
     if (!proveedor.trim() || !elegidas.length) {
       setErrores({
-        ...(!proveedor.trim() && { proveedor: 'Escribe el proveedor.' }),
+        ...(!proveedor.trim() && { proveedor: 'Elige el proveedor.' }),
         ...(!elegidas.length && { compras: 'Marca al menos una compra.' }),
       })
       return
@@ -104,7 +104,7 @@ export function CompletarProveedores({
     <>
       <FormularioDePanel
         titulo="Completar proveedores"
-        descripcion="Marca las compras del mismo proveedor y escríbelo una sola vez."
+        descripcion="Marca las compras del mismo proveedor y elígelo una sola vez."
         alEnviar={() => void enviar()}
         pie={
           <>
@@ -126,11 +126,10 @@ export function CompletarProveedores({
         ) : (
           <>
             <Campo etiqueta="Proveedor" htmlFor="completar-proveedor" error={errores.proveedor}>
-              <EntradaProveedor
+              <ElegirProveedor
                 id="completar-proveedor"
                 valor={proveedor}
                 alCambiar={setProveedor}
-                proveedores={proveedoresDe(compras)}
                 invalido={!!errores.proveedor}
               />
             </Campo>

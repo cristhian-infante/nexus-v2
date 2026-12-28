@@ -360,6 +360,22 @@ public class Vacaciones {
         bd.update("UPDATE vacaciones SET deleted_at = date_trunc('second', now()), actualizado_por = ? WHERE id = ?", UsuarioActual.id(), id);
     }
 
+    @Transactional
+    public void restaurar(long id) {
+        var v = bd.query("SELECT user_id, fecha_inicio, fecha_fin, estado FROM vacaciones WHERE id = ? AND deleted_at IS NOT NULL",
+                (r, n) -> new Object[] {r.getLong(1), r.getDate(2).toLocalDate(), r.getDate(3).toLocalDate(), r.getString(4)}, id)
+                .stream().findFirst().orElseThrow(() -> new NoEncontrado("Las vacaciones no están en la papelera."));
+        if (!"anulado".equals(v[3])) {
+            try {
+                sinCruce((Long) v[0], (LocalDate) v[1], (LocalDate) v[2], id);
+            } catch (ErrorDeValidacion cruce) {
+                throw new ErrorDeValidacion("general", "No se pueden restaurar: se cruzan con otras de la misma persona.");
+            }
+        }
+        bd.update("UPDATE vacaciones SET deleted_at = NULL, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?",
+                UsuarioActual.id(), id);
+    }
+
     /**
      * Pone al día los estados por la fecha (pendiente → gozando → gozado) antes de mostrar o cambiar
      * vacaciones. Así el estado es correcto aunque no corra ninguna tarea programada (ni la de v1 ni la de

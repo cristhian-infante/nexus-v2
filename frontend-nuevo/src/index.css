@@ -624,6 +624,17 @@
   }
 }
 
+/* Los cuadros de búsqueda, en cápsula, en todas las pantallas */
+[data-slot='input-group']:has(> input[type='search']),
+[data-slot='command-input-wrapper'] [data-slot='input-group'] {
+  border-radius: 999px;
+  padding-inline: 0.375rem;
+}
+[data-slot='input'][type='search'] {
+  border-radius: 999px;
+  padding-inline: 0.875rem;
+}
+
 @layer base {
   /* Lo que está oculto dentro de una lista que se desliza no alarga la página */
   .overflow-y-auto {

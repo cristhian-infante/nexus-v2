@@ -1,7 +1,7 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { ArrowRight, ChevronLeft, ChevronRight, History, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, History, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -24,6 +24,7 @@ import {
   type Movimiento,
   type OpcionesAuditoria,
 } from './modelo'
+import { VolverAVersion } from './version'
 
 const ruta = getRouteApi('/con-sesion/configuracion/seguridad')
 
@@ -81,6 +82,7 @@ export function Auditoria() {
   const abierto = b?.datos.find((m) => m.id === busqueda.m)
   const panel = abierto ? (
     <DetalleDelMovimiento
+      key={abierto.id}
       m={abierto}
       yaEsSuHistorial={!!busqueda.registro}
       verHistorial={() =>
@@ -341,7 +343,9 @@ function DetalleDelMovimiento({
 }) {
   const { puede } = useSesion()
   const { abrir } = useVistaRapida()
+  const [restaurando, setRestaurando] = useState(false)
   const equipo = puede('inventario.equipos.ver-detalle') ? equipoDe(m) : null
+  if (restaurando) return <VolverAVersion m={m} alCerrar={() => setRestaurando(false)} />
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-start gap-3 border-b p-4 pr-12 lg:pr-4">
@@ -389,6 +393,12 @@ function DetalleDelMovimiento({
         )}
       </div>
       <footer className="flex flex-wrap gap-2 border-t p-3 empty:hidden">
+        {(m.accion === 'EDITO' || m.accion === 'CREO') && (
+          <Button size="sm" variant="outline" onClick={() => setRestaurando(true)}>
+            <RotateCcw aria-hidden />
+            Volver a como estaba
+          </Button>
+        )}
         {!yaEsSuHistorial && (
           <Button size="sm" variant="outline" onClick={verHistorial}>
             <History aria-hidden />

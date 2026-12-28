@@ -301,7 +301,7 @@ public class AuditoriaConsultas {
         return lista;
     }
 
-    private static String valor(String columna, JsonNode nodo, String catalogo, Map<String, Map<Long, String>> nombres) {
+    static String valor(String columna, JsonNode nodo, String catalogo, Map<String, Map<Long, String>> nombres) {
         Long id = catalogo == null ? null : id(nodo);
         if (id == null) {
             return CamposAuditados.valor(columna, nodo);
@@ -360,7 +360,7 @@ public class AuditoriaConsultas {
         return "#" + registroId;
     }
 
-    private static void agregarId(Set<Long> ids, JsonNode nodo) {
+    static void agregarId(Set<Long> ids, JsonNode nodo) {
         Long id = id(nodo);
         if (id != null) {
             ids.add(id);
@@ -381,7 +381,7 @@ public class AuditoriaConsultas {
         return null;
     }
 
-    private Map<Long, String> nombresDe(String consulta, Set<Long> ids) {
+    Map<Long, String> nombresDe(String consulta, Set<Long> ids) {
         var nombres = new HashMap<Long, String>();
         if (consulta != null && !ids.isEmpty()) {
             bd.query(consulta, new MapSqlParameterSource("ids", ids), (r, n) -> nombres.put(r.getLong(1), r.getString(2)));

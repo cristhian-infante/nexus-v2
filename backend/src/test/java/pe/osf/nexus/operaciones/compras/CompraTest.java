@@ -214,4 +214,30 @@ class CompraTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$[0].etiqueta").value("OSFLAP0002"))
                 .andExpect(jsonPath("$[1].etiqueta").value("OSFLAP0003"));
     }
+
+    @Test
+    void elProveedorEsUnaEmpresaExternaYSigueSuNombre() throws Exception {
+        long externa = bd.queryForObject("INSERT INTO empresas (razon_social, abreviatura, pertenece_holding) VALUES ('TECH SAC', 'TEC', false) RETURNING id", Long.class);
+        mvc.perform(get(API + "/proveedores").header("Authorization", ti))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nombre").value("TECH SAC"));
+
+        // Escrito de otra manera queda enlazado y con el nombre de la empresa
+        crear(compra("F020-1", "COMPRA", "PEN", "100", "{\"equipoId\":%d,\"empresaId\":%d,\"precioCompraSoles\":100}".formatted(laptop, empresa))).andExpect(status().isCreated());
+        long id = bd.queryForObject("SELECT id FROM compras WHERE numero_documento = 'F020-1'", Long.class);
+        assertThat(bd.queryForObject("SELECT proveedor_id FROM compras WHERE id = ?", Long.class, id)).isEqualTo(externa);
+        bd.update("UPDATE empresas SET razon_social = 'TECH PERU SAC' WHERE id = ?", externa);
+        mvc.perform(get(API + "/" + id).header("Authorization", ti)).andExpect(jsonPath("$.proveedor").value("TECH PERU SAC"));
+
+        // Con compras no se elimina
+        mvc.perform(delete("/api/inventario/empresas/" + externa).header("Authorization", usuarioCon("inventario.empresas.eliminar")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: la usan 1 compras como proveedor. Pásalos a otra empresa o desactívala."));
+
+        // Uno que aún no está en Empresas se enlaza al crearla
+        bd.update("UPDATE compras SET proveedor = 'Nuevo Proveedor' WHERE id = ?", id);
+        assertThat(bd.queryForObject("SELECT proveedor_id FROM compras WHERE id = ?", Long.class, id)).isNull();
+        long nueva = bd.queryForObject("INSERT INTO empresas (razon_social, pertenece_holding) VALUES ('NUEVO PROVEEDOR', false) RETURNING id", Long.class);
+        assertThat(bd.queryForObject("SELECT proveedor_id FROM compras WHERE id = ?", Long.class, id)).isEqualTo(nueva);
+    }
 }

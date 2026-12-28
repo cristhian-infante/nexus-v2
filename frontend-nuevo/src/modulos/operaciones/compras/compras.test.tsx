@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { abreviaturaPropuesta } from '@/compartido/proveedor'
 import { CompletarProveedores } from './completar'
 import type { EquipoPendiente } from './compra-de-equipos'
 import { FichaDeCompra } from './ficha'
@@ -10,7 +11,6 @@ import {
   diferenciaConSubtotal,
   garantiaDe,
   itemParaGuardar,
-  proveedoresDe,
   sumar,
   sumarMeses,
   validarBusquedaCompras,
@@ -26,7 +26,13 @@ let respuestas: Record<string, unknown>
 
 beforeEach(() => {
   pedidos = []
-  respuestas = { '/empresas': [] }
+  respuestas = {
+    '/proveedores': [
+      { id: 8, nombre: 'Deltron', abreviatura: 'DEL', logoUrl: null },
+      { id: 9, nombre: 'Tech', abreviatura: 'TEC', logoUrl: null },
+    ],
+    '/empresas': [],
+  }
   vi.stubGlobal('fetch', (ruta: string, opciones?: RequestInit) => {
     pedidos.push({
       metodo: opciones?.method ?? 'GET',
@@ -104,6 +110,12 @@ function mostrar(contenido: React.ReactNode, permisos: string[] = [], d?: Detall
   render(<QueryClientProvider client={cliente}>{contenido}</QueryClientProvider>)
 }
 
+const elegirProveedor = async (nombre: string) => {
+  fireEvent.click(screen.getByLabelText('Proveedor'))
+  fireEvent.click(await screen.findByRole('option', { name: nombre }))
+}
+const guardados = () => pedidos.filter((p) => p.metodo !== 'GET')
+
 const enPanel = (contenido: React.ReactNode) => (
   <Sheet open>
     <SheetContent>{contenido}</SheetContent>
@@ -117,7 +129,8 @@ it('las cuentas de la compra: centavos exactos, fin de mes y la garantía que ve
   expect(garantiaDe(detalle(), '2026-01-01')).toBeNull()
   const con = detalle({ items: [item(1, { garantiaMeses: 36 }), item(2, { garantiaMeses: 12 })] })
   expect(garantiaDe(con, '2025-06-01')).toMatchObject({ meses: 12, vencida: true, distintas: true })
-  expect(proveedoresDe([compra(1), compra(2, { proveedor: 'Deltron' })])).toEqual(['Deltron'])
+  expect(abreviaturaPropuesta('Grupo Deltron S.A.')).toBe('DELTRON')
+  expect(abreviaturaPropuesta('FT Leasing S.A.C.')).toBe('LEASING')
   expect(validarBusquedaCompras({ q: 1234, c: '7', t: 'otro' })).toEqual({ q: '1234', c: 7 })
 })
 
@@ -157,14 +170,14 @@ it('se marcan varias compras y el proveedor se escribe una vez', async () => {
     ),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Guardar en 1' }))
-  expect(await screen.findByText('Escribe el proveedor.')).toBeTruthy()
-  expect(pedidos).toHaveLength(0)
+  expect(await screen.findByText('Elige el proveedor.')).toBeTruthy()
+  expect(guardados()).toHaveLength(0)
 
   fireEvent.click(screen.getByRole('checkbox', { name: /F001-3/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Deltron' }))
+  await elegirProveedor('Deltron')
   fireEvent.click(screen.getByRole('button', { name: 'Guardar en 2' }))
-  await waitFor(() => expect(pedidos).toHaveLength(1))
-  expect(pedidos[0]).toMatchObject({
+  await waitFor(() => expect(guardados()).toHaveLength(1))
+  expect(guardados()[0]).toMatchObject({
     metodo: 'PATCH',
     ruta: '/api/operaciones/compras/proveedor',
     cuerpo: { compras: [2, 3], proveedor: 'Deltron' },
@@ -182,18 +195,9 @@ it('una compra nueva propone el IGV, busca sus equipos y pone el precio a todos'
     modeloId: 1,
   }))
   const alTerminar = vi.fn()
-  mostrar(
-    enPanel(
-      <FormularioCompra
-        compra={null}
-        proveedores={[]}
-        alCambiar={vi.fn()}
-        alTerminar={alTerminar}
-      />,
-    ),
-  )
+  mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={alTerminar} />))
   fireEvent.change(screen.getByLabelText('N.º de documento'), { target: { value: 'F9' } })
-  fireEvent.change(screen.getByLabelText('Proveedor'), { target: { value: 'Deltron' } })
+  await elegirProveedor('Deltron')
   fireEvent.change(screen.getByLabelText('Agregar equipos'), { target: { value: 'lenovo' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Agregar los 2' }))
   fireEvent.change(screen.getByLabelText('Precio sin IGV'), { target: { value: '1000' } })
@@ -235,6 +239,7 @@ const PUEDE_REGISTRAR = ['inventario.equipos.crear', 'inventario.equipos.ver']
 function abrirCompra(permisos: string[], d: DetalleCompra | null = null) {
   respuestas = {
     '/compras/equipos': [],
+    '/compras/proveedores': [],
     '/compras/empresas': [{ id: 1, nombre: 'PLX LOGISTICS' }],
     '/equipos/opciones': OPCIONES,
     '/facetas': { modelos: {} },
@@ -242,9 +247,7 @@ function abrirCompra(permisos: string[], d: DetalleCompra | null = null) {
     '/inventario/equipos?': { datos: [], total: 0 },
   }
   mostrar(
-    enPanel(
-      <FormularioCompra compra={d} proveedores={[]} alCambiar={vi.fn()} alTerminar={vi.fn()} />,
-    ),
+    enPanel(<FormularioCompra compra={d} alCambiar={vi.fn()} alTerminar={vi.fn()} />),
     permisos,
   )
 }
@@ -328,17 +331,8 @@ it('sin permiso de crear equipos no se ofrece registrar', async () => {
 })
 
 it('una compra sin proveedor se corrige sin obligar a ponerlo', async () => {
-  mostrar(
-    enPanel(
-      <FormularioCompra
-        compra={detalle()}
-        proveedores={[]}
-        alCambiar={vi.fn()}
-        alTerminar={vi.fn()}
-      />,
-    ),
-  )
-  expect(screen.getByLabelText('Proveedor')).toHaveProperty('value', '')
+  mostrar(enPanel(<FormularioCompra compra={detalle()} alCambiar={vi.fn()} alTerminar={vi.fn()} />))
+  expect(screen.getByLabelText('Proveedor')).toHaveTextContent('Elige el proveedor')
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   await waitFor(() => expect(pedidos.some((p) => p.metodo === 'PUT')).toBe(true))
   expect(pedidos.find((p) => p.metodo === 'PUT')!.cuerpo).toMatchObject({
@@ -350,16 +344,7 @@ it('una compra sin proveedor se corrige sin obligar a ponerlo', async () => {
 it('una compra migrada solo con su total lo conserva al editarla', async () => {
   const migrada = detalle({ subtotal: 0, igv: 0, total: 100 })
   expect(diferenciaConSubtotal(migrada)).toBe(0)
-  mostrar(
-    enPanel(
-      <FormularioCompra
-        compra={migrada}
-        proveedores={[]}
-        alCambiar={vi.fn()}
-        alTerminar={vi.fn()}
-      />,
-    ),
-  )
+  mostrar(enPanel(<FormularioCompra compra={migrada} alCambiar={vi.fn()} alTerminar={vi.fn()} />))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   await waitFor(() => expect(pedidos.some((p) => p.metodo === 'PUT')).toBe(true))
   expect(pedidos.find((p) => p.metodo === 'PUT')!.cuerpo).toMatchObject({ subtotal: 100, igv: 0 })
@@ -433,7 +418,7 @@ it('los que se registraron juntos se completan en una sola compra; los antiguos 
   // Uno era de otra factura
   fireEvent.click(screen.getByRole('checkbox', { name: /PLXCMP2/ }))
   fireEvent.change(screen.getByLabelText('N.º de factura u orden'), { target: { value: 'F1' } })
-  fireEvent.change(screen.getByLabelText('Proveedor'), { target: { value: 'Tech' } })
+  await elegirProveedor('Tech')
   fireEvent.change(screen.getByLabelText(/Lenovo E16 × 1/), { target: { value: '900' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await waitFor(() => expect(alTerminar).toHaveBeenCalledWith(1))
@@ -441,4 +426,61 @@ it('los que se registraron juntos se completan en una sola compra; los antiguos 
     compra: { numeroDocumento: 'F1' },
     equipos: [{ equipoId: 1, precio: 900 }],
   })
+})
+
+it('un proveedor que falta se crea ahí mismo, fuera del holding, y queda elegido', async () => {
+  mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={vi.fn()} />), [
+    'inventario.empresas.crear',
+  ])
+  fireEvent.click(screen.getByLabelText('Proveedor'))
+  fireEvent.change(await screen.findByLabelText('Buscar proveedor'), {
+    target: { value: 'Impresiones Lima SAC' },
+  })
+  fireEvent.click(
+    await screen.findByRole('option', { name: 'Crear proveedor «Impresiones Lima SAC»' }),
+  )
+  expect(screen.getByLabelText('Abreviatura')).toHaveValue('IMPRESIONE')
+  // Enter crea el proveedor, no guarda la compra
+  fireEvent.keyDown(screen.getByLabelText('Razón social'), { key: 'Enter' })
+  await waitFor(() =>
+    expect(screen.getByLabelText('Proveedor')).toHaveTextContent('Impresiones Lima SAC'),
+  )
+  expect(guardados()).toEqual([
+    {
+      metodo: 'POST',
+      ruta: '/api/inventario/empresas',
+      cuerpo: {
+        razonSocial: 'Impresiones Lima SAC',
+        abreviatura: 'IMPRESIONE',
+        ruc: null,
+        perteneceHolding: false,
+      },
+    },
+  ])
+})
+
+it('sin permiso para crear empresas, dice qué pedir', async () => {
+  mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={vi.fn()} />))
+  fireEvent.click(screen.getByLabelText('Proveedor'))
+  fireEvent.change(await screen.findByLabelText('Buscar proveedor'), { target: { value: 'zzz' } })
+  expect(await screen.findByText(/Pide que lo agreguen en Empresas/)).toBeInTheDocument()
+  expect(screen.queryByRole('option')).toBeNull()
+})
+
+it('en un alquiler, el proveedor sale de la empresa del equipo', async () => {
+  respuestas['/equipos'] = [
+    {
+      id: 11,
+      etiqueta: 'FT-LAP-11',
+      descripcion: 'Lenovo ThinkPad',
+      numeroSerie: 'S11',
+      empresaId: 9,
+      modeloId: 1,
+    },
+  ]
+  mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={vi.fn()} />))
+  fireEvent.click(screen.getByRole('radio', { name: 'Alquiler' }))
+  fireEvent.change(screen.getByLabelText('Agregar equipos'), { target: { value: 'lenovo' } })
+  fireEvent.click(await screen.findByRole('checkbox', { name: /FT-LAP-11/ }))
+  await waitFor(() => expect(screen.getByLabelText('Proveedor')).toHaveTextContent('Tech'))
 })

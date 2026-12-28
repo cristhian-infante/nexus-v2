@@ -13,7 +13,7 @@ import pe.osf.nexus.seguridad.auditoria.AuditoriaConsultas.Filtros;
 import pe.osf.nexus.seguridad.auditoria.AuditoriaConsultas.Movimiento;
 import pe.osf.nexus.seguridad.auditoria.AuditoriaConsultas.Opciones;
 
-/** Auditoría: quién cambió qué datos y cuándo, con el valor anterior y el nuevo. Solo lectura. */
+/** Auditoría: quién cambió qué datos y cuándo, con el valor anterior y el nuevo. También vuelve un registro a una versión anterior. */
 @RestController
 @RequestMapping("/api/auditoria")
 @RequiredArgsConstructor
@@ -22,6 +22,7 @@ public class AuditoriaController {
     public static final String VER = "seguridad.auditoria.ver";
 
     private final AuditoriaConsultas consultas;
+    private final VersionesAnteriores versiones;
 
     /**
      * Filtros: tabla ("equipos"…), usuarioId (0 = Sistema), rango de fechas (días completos), registroId
@@ -44,5 +45,24 @@ public class AuditoriaController {
     @PreAuthorize("hasAuthority('" + VER + "')")
     public Opciones opciones() {
         return consultas.opciones();
+    }
+
+    /** Qué datos del registro son hoy distintos a como quedaron tras ese movimiento (o a como estaban antes de él) */
+    @GetMapping("/{id}/version")
+    @PreAuthorize("hasAuthority('" + VER + "')")
+    public VersionesAnteriores.Version version(@org.springframework.web.bind.annotation.PathVariable long id,
+                                               @RequestParam(defaultValue = "false") boolean antes) {
+        return versiones.ver(id, antes);
+    }
+
+    public record DatosARestaurar(boolean antes, java.util.Set<String> campos) {
+    }
+
+    /** Vuelve esos datos a como estaban. Además de ver la auditoría pide el permiso de editar del módulo del registro. */
+    @org.springframework.web.bind.annotation.PostMapping("/{id}/restaurar")
+    @PreAuthorize("hasAuthority('" + VER + "')")
+    public java.util.Map<String, Integer> restaurar(@org.springframework.web.bind.annotation.PathVariable long id,
+                                                    @org.springframework.web.bind.annotation.RequestBody DatosARestaurar datos) {
+        return java.util.Map.of("restaurados", versiones.restaurar(id, datos.antes(), datos.campos()));
     }
 }

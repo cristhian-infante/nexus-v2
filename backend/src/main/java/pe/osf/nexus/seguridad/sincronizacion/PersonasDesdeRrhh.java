@@ -249,8 +249,8 @@ public class PersonasDesdeRrhh {
             return cuenta == null ? null : empresa(cuenta);
         }
         Long existente = Filas.primeraONula(bd.queryForList("""
-                SELECT id FROM empresas WHERE lower(razon_social) = lower(?) OR lower(abreviatura) = lower(?)
-                 ORDER BY deleted_at NULLS FIRST, (lower(razon_social) = lower(?)) DESC, id
+                SELECT id FROM empresas WHERE deleted_at IS NULL AND (lower(razon_social) = lower(?) OR lower(abreviatura) = lower(?))
+                 ORDER BY (lower(razon_social) = lower(?)) DESC, id
                 """, Long.class, razonSocial, razonSocial, razonSocial));
 
         return existente != null ? existente : bd.queryForObject("""

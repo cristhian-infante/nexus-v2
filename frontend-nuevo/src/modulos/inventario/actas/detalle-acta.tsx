@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { useDeshacer } from '@/compartido/deshacer'
 import { hoyLocal } from '@/compartido/formulario'
 import { Campo } from '@/compartido/panel'
 import { VisorDocumento, type DocumentoAbierto } from '@/compartido/visor-documento'
@@ -590,6 +591,7 @@ function Acciones({
   alRefrescar: () => void
 }) {
   const { puede } = useSesion()
+  const deshacer = useDeshacer()
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [firmando, setFirmando] = useState(false)
   const [enPapel, setEnPapel] = useState(false)
@@ -822,7 +824,7 @@ function Acciones({
             if (pedido === 'eliminar') {
               try {
                 await api.post(`${base}/eliminar`, { motivo })
-                toast.success(`Acta ${a.codigo} eliminada.`)
+                toast.success(`Acta ${a.codigo} eliminada.`, deshacer('actas', a.id))
                 alRefrescar()
                 return true
               } catch (e) {

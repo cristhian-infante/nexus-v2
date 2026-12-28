@@ -23,7 +23,6 @@ import { FormularioCompra } from './formulario'
 import {
   API_COMPRAS,
   FILTROS,
-  proveedoresDe,
   sinProveedor,
   type BusquedaCompras,
   type CompraEnLista,
@@ -113,7 +112,6 @@ export function Compras() {
     />
   )
   const formulario = {
-    proveedores: proveedoresDe(todas),
     alCambiar: () => {
       sinGuardar.current = true
     },

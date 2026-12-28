@@ -20,6 +20,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Buscador } from '@/compartido/bandeja'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { PanelLateral } from '@/compartido/panel'
 import { cn } from '@/lib/utils'
 import { EtiquetaDeEquipo, Fila, Filas } from '@/modulos/inventario/calidad/piezas'
@@ -65,6 +66,7 @@ export function FichaDePrograma({
   const [panel, setPanel] = useState<Panel | null>(null)
   const [confirmar, dialogo] = useConfirmar()
   const { guardando, guardar } = useGuardarSoftware()
+  const deshacer = useDeshacer()
   const detalle = useQuery({
     queryKey: ['software', 'detalle', f.id],
     queryFn: () => api.get<DetallePrograma>(`${API_PROGRAMAS}/${f.id}`),
@@ -97,11 +99,15 @@ export function FichaDePrograma({
       peligroso: true,
     })
     if (!si) return
-    const listo = await guardar(async () => {
-      // El servidor solo elimina los que están desactivados
-      if (f.estado) await api.patch(`${apiDe(slug)}/${f.id}/estado`)
-      await api.delete(`${apiDe(slug)}/${f.id}`)
-    }, `${f.nombreMostrar} está en la papelera.`)
+    const listo = await guardar(
+      async () => {
+        // El servidor solo elimina los que están desactivados
+        if (f.estado) await api.patch(`${apiDe(slug)}/${f.id}/estado`)
+        await api.delete(`${apiDe(slug)}/${f.id}`)
+      },
+      `${f.nombreMostrar} está en la papelera.`,
+      deshacer(slug, f.id),
+    )
     if (listo) alCambiar(undefined)
   }
 
@@ -276,6 +282,7 @@ function TarjetaDeLicencia({
   const { puede } = useSesion()
   const permiso = (que: string) => puede(`inventario.licencias.${que}`)
   const { guardando, guardar } = useGuardarSoftware()
+  const deshacer = useDeshacer()
   const [confirmar, dialogo] = useConfirmar()
   const [clave, setClave] = useState<{ texto: string | null; error?: string } | null>(null)
   const nombre = [nombreTipoLicencia(l.tipoLicencia), l.proveedor].filter(Boolean).join(' · ')
@@ -306,11 +313,15 @@ function TarjetaDeLicencia({
       peligroso: true,
     })
     if (!si) return
-    await guardar(async () => {
-      // El servidor solo elimina las que están desactivadas
-      if (l.estado) await api.patch(`${API_LICENCIAS}/${l.id}/estado`)
-      await api.delete(`${API_LICENCIAS}/${l.id}`)
-    }, 'La licencia está en la papelera.')
+    await guardar(
+      async () => {
+        // El servidor solo elimina las que están desactivadas
+        if (l.estado) await api.patch(`${API_LICENCIAS}/${l.id}/estado`)
+        await api.delete(`${API_LICENCIAS}/${l.id}`)
+      },
+      'La licencia está en la papelera.',
+      deshacer('licencias', l.id),
+    )
   }
 
   const conAcciones =

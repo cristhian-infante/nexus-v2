@@ -194,7 +194,7 @@ class EmpresaYSedeTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: la usan 2 equipos, 1 personas. Pásalos a otra empresa o desactívala."));
 
         mvc.perform(delete("/api/inventario/empresas/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM empresas WHERE id = ?", Integer.class, libre)).isZero();
+        assertThat(bd.queryForObject("SELECT deleted_at IS NOT NULL FROM empresas WHERE id = ?", Boolean.class, libre)).isTrue();
         // Su RUC queda libre para otra empresa
         bd.update("INSERT INTO empresas (razon_social, ruc) VALUES ('OTRA S.A.', '20111111111')");
         // Sin el permiso no se elimina
@@ -249,7 +249,9 @@ class EmpresaYSedeTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.errors.general[0]").value("No se puede eliminar: la usan 1 equipos, 2 personas. Pásalos a otra sede o desactívala."));
 
         mvc.perform(delete("/api/inventario/sedes/" + libre).header("Authorization", ti)).andExpect(status().isNoContent());
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM sedes WHERE id = ?", Integer.class, libre)).isZero();
+        assertThat(bd.queryForObject("SELECT deleted_at IS NOT NULL FROM sedes WHERE id = ?", Boolean.class, libre)).isTrue();
+        // Su nombre queda libre para otra sede
+        bd.update("INSERT INTO sedes (nombre) VALUES ('Tienda Lima')");
         mvc.perform(delete("/api/inventario/sedes/" + usada).header("Authorization", usuarioCon("inventario.sedes.ver")))
                 .andExpect(status().isForbidden());
     }

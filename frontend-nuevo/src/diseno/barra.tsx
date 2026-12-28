@@ -143,7 +143,7 @@ export function Barra({ activa, alAbrir }: Props) {
             >
               <Bell className="size-5" aria-hidden />
               {sinLeer > 0 && (
-                <span className="absolute rounded-full bg-[#e0322b] max-md:top-2 max-md:right-2 max-md:size-2.5 max-md:text-[0] max-md:ring-2 max-md:ring-background md:top-0.5 md:right-0 md:min-w-4.5 md:bg-[#c9302a] md:px-1 md:text-center md:text-[11px] md:leading-4.5 md:font-semibold md:text-white">
+                <span className="absolute top-0.5 right-0 min-w-4.5 rounded-full bg-[#c9302a] px-1 text-center text-[11px] leading-4.5 font-semibold text-white tabular-nums max-md:top-1 max-md:ring-2 max-md:ring-background">
                   {sinLeer > 99 ? '99+' : sinLeer}
                 </span>
               )}

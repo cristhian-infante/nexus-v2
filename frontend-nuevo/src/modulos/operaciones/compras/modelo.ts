@@ -107,12 +107,6 @@ export function validarBusquedaCompras(search: Record<string, unknown>): Busqued
   }
 }
 
-/** Los proveedores ya usados, para no escribir el mismo de dos maneras */
-export const proveedoresDe = (compras: CompraEnLista[]) =>
-  [...new Set(compras.filter((c) => !sinProveedor(c)).map((c) => c.proveedor.trim()))].sort(
-    (a, b) => a.localeCompare(b, 'es'),
-  )
-
 /** La columna de precio de cada equipo según el tipo y la moneda de la compra */
 export const campoDePrecio = (tipo: TipoCompra, moneda: Moneda): keyof Precios =>
   `${tipo === 'ALQUILER' ? 'precioAlquiler' : 'precioCompra'}${moneda === 'USD' ? 'Dolares' : 'Soles'}`

@@ -130,7 +130,7 @@ class LineasTest extends PruebaIntegracion {
         mvc.perform(delete("/api/inventario/planes-linea/" + planLibre).header("Authorization", quienElimina)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/inventario/contratos-linea/" + contratoLibre).header("Authorization", quienElimina)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/inventario/operadores/" + claro).header("Authorization", quienElimina)).andExpect(status().isNoContent());
-        assertThat(bd.queryForObject("SELECT COUNT(*) FROM operadores WHERE id = ?", Integer.class, claro)).isZero();
+        assertThat(bd.queryForObject("SELECT deleted_at IS NOT NULL FROM operadores WHERE id = ?", Boolean.class, claro)).isTrue();
     }
 
     @Test

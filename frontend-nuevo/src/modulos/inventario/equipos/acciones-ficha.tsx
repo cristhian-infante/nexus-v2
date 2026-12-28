@@ -30,7 +30,7 @@ export function useAccionesDelEquipo({
 
   const { principales, grupos } = calcularAcciones(e, puede, setPanel, {
     registrarSoporte: alRegistrarSoporte,
-    eliminar: () => void eliminar(e.etiqueta),
+    eliminar: () => void eliminar(e),
   })
 
   // Para el buscador: solo las que se pueden usar ahora

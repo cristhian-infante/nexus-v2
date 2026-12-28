@@ -147,7 +147,7 @@ public class EquipoService {
             "SINNUMERO", "NOLEGIBLE", "0", "");
 
     /** ¿Es "N/A", "S/N", "Sin serie", "No visible"…? Esos equipos no tienen serie: no cuentan como repetidos */
-    static boolean sinSerie(String serie) {
+    public static boolean sinSerie(String serie) {
         if (serie == null) {
             return false;
         }

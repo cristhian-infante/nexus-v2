@@ -186,7 +186,7 @@ public class ContratoLineaController {
     }
 
     /**
-     * Elimina el contrato para siempre, solo si ninguna línea lo tiene (aunque esté dada de baja); si no, se desactiva.
+     * Envía el contrato a la papelera, solo si ninguna línea lo tiene (aunque esté dada de baja); si no, se desactiva.
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -197,7 +197,8 @@ public class ContratoLineaController {
         var usos = new java.util.LinkedHashMap<String, String>();
         usos.put("SELECT COUNT(*) FROM lineas WHERE contrato_id = :id", "líneas");
         SinUsos.exigir(bd, id, usos, "lo usan", "Pasa esas líneas a otro contrato o desactívalo.");
-        bd.update("DELETE FROM contratos_linea WHERE id = :id", new MapSqlParameterSource("id", id));
+        bd.update("UPDATE contratos_linea SET deleted_at = date_trunc('second', now()), eliminado_por = :usuario WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
     }
 
     private void existe(long id) {

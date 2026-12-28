@@ -10,7 +10,7 @@ import {
   Undo2,
   UserCheck,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast, type ExternalToast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { hoyLocal } from '@/compartido/formulario'
 import { PanelLateral } from '@/compartido/panel'
 import { useVistaRapida } from '@/compartido/vista-rapida'
@@ -93,6 +94,7 @@ export function DetalleDeLinea({ id, alCerrar }: { id: number; alCerrar: () => v
   const { abrir } = useVistaRapida()
   const queryClient = useQueryClient()
   const [confirmar, dialogo] = useConfirmar()
+  const deshacer = useDeshacer()
   const [accion, setAccion] = useState<Accion | null>(null)
   const detalle = useQuery({
     queryKey: ['lineas', 'detalle', id],
@@ -121,10 +123,10 @@ export function DetalleDeLinea({ id, alCerrar }: { id: number; alCerrar: () => v
   const permiso = (que: string) => puede(`inventario.lineas.${que}`)
   const suelta = l.estado !== 'ASIGNADA' && l.estado !== 'RESERVADA'
 
-  const hacer = async (pedido: () => Promise<unknown>, aviso: string) => {
+  const hacer = async (pedido: () => Promise<unknown>, aviso: string, opciones?: ExternalToast) => {
     try {
       await pedido()
-      toast.success(aviso)
+      toast.success(aviso, opciones)
       void queryClient.invalidateQueries({ queryKey: ['lineas'] })
       return true
     } catch (e) {
@@ -159,11 +161,18 @@ export function DetalleDeLinea({ id, alCerrar }: { id: number; alCerrar: () => v
   const eliminar = async () => {
     const si = await confirmar({
       titulo: `Eliminar ${numeroLegible(l.numero)}`,
-      mensaje: 'Para una línea registrada por error. Si dejó de usarse, dala de baja.',
+      mensaje:
+        'Va a la papelera. Es para una línea registrada por error: si dejó de usarse, dala de baja.',
       textoConfirmar: 'Eliminar',
       peligroso: true,
     })
-    if (si && (await hacer(() => api.delete(`${API_LINEAS}/${id}`), 'Línea eliminada.'))) alCerrar()
+    if (!si) return
+    const listo = await hacer(
+      () => api.delete(`${API_LINEAS}/${id}`),
+      'Línea eliminada.',
+      deshacer('lineas', id),
+    )
+    if (listo) alCerrar()
   }
   const equipo = (etiqueta: string) =>
     puede('inventario.equipos.ver-detalle') ? (

@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { api, ErrorApi } from '@/nucleo/api'
 import type { PasoDeGarantia } from './garantia-en-curso'
 import { API_EQUIPOS, ESTADOS, estadosParaCambiar, type DetalleEquipo } from './modelo'
@@ -209,7 +210,8 @@ export function calcularAcciones(
 export function useEliminarEquipo(despues?: () => void) {
   const queryClient = useQueryClient()
   const [confirmar, dialogo] = useConfirmar()
-  const eliminar = async (etiqueta: string) => {
+  const deshacer = useDeshacer()
+  const eliminar = async ({ id, etiqueta }: { id: number; etiqueta: string }) => {
     const si = await confirmar({
       titulo: `Eliminar ${etiqueta}`,
       mensaje: 'El equipo se enviará a la papelera. Podrás restaurarlo después.',
@@ -222,7 +224,7 @@ export function useEliminarEquipo(despues?: () => void) {
     try {
       await api.delete(`${API_EQUIPOS}/${encodeURIComponent(etiqueta)}`)
       void queryClient.invalidateQueries({ queryKey: ['equipos'] })
-      toast.success(`Equipo ${etiqueta} eliminado.`)
+      toast.success(`Equipo ${etiqueta} eliminado.`, deshacer('equipos', id))
       despues?.()
     } catch (error) {
       toast.error(ErrorApi.desde(error).message)

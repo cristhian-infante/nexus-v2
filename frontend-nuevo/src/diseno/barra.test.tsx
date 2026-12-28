@@ -158,7 +158,9 @@ describe('la barra', () => {
 
   it('la campana dice cuántos avisos faltan leer y los abre al lado', async () => {
     abrir([])
-    fireEvent.click(await screen.findByRole('button', { name: 'Avisos: 3 sin leer' }))
+    const campana = await screen.findByRole('button', { name: 'Avisos: 3 sin leer' })
+    expect(campana).toHaveTextContent('3')
+    fireEvent.click(campana)
     expect(await screen.findByRole('dialog', { name: 'Avisos' })).toBeInTheDocument()
   })
 

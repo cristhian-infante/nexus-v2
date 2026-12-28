@@ -142,7 +142,7 @@ public class OperadorController {
     }
 
     /**
-     * Elimina el operador para siempre, solo si no tiene planes ni contratos (ni, por ellos, líneas); si no, se desactiva.
+     * Envía el operador a la papelera, solo si no tiene planes ni contratos (ni, por ellos, líneas); si no, se desactiva.
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -151,14 +151,11 @@ public class OperadorController {
     public void eliminar(@PathVariable long id) {
         existe(id);
         var usos = new java.util.LinkedHashMap<String, String>();
-        usos.put("SELECT COUNT(*) FROM planes_linea WHERE operador_id = :id", "planes");
-        usos.put("SELECT COUNT(*) FROM contratos_linea WHERE operador_id = :id", "contratos");
+        usos.put("SELECT COUNT(*) FROM planes_linea WHERE operador_id = :id AND deleted_at IS NULL", "planes");
+        usos.put("SELECT COUNT(*) FROM contratos_linea WHERE operador_id = :id AND deleted_at IS NULL", "contratos");
         SinUsos.exigir(bd, id, usos, "lo usan", "Elimina o pasa primero sus planes y contratos, o desactívalo.");
-        String logo = rutaLogo(id);
-        bd.update("DELETE FROM operadores WHERE id = :id", new MapSqlParameterSource("id", id));
-        if (logo != null) {
-            archivos.borrar(logo);
-        }
+        bd.update("UPDATE operadores SET deleted_at = date_trunc('second', now()), eliminado_por = :usuario WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
     }
 
     /** "/api/inventario/operadores/3/logo?v=…" o null si no tiene */

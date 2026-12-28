@@ -19,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { hoyLocal } from '@/compartido/formulario'
 import { useGuardar } from '@/compartido/guardar'
 import {
@@ -73,6 +74,7 @@ export function FichaDeCompra({
   const [documento, setDocumento] = useState<DocumentoAbierto | null>(null)
   const [confirmar, dialogo] = useConfirmar()
   const { guardando, guardar } = useGuardar('compras')
+  const deshacer = useDeshacer()
   const veDetalle = puede('operaciones.compras.ver-detalles')
   const edita = puede('operaciones.compras.editar')
   const consulta = useQuery({ ...consultaDetalle(compra.id), enabled: veDetalle })
@@ -91,6 +93,7 @@ export function FichaDeCompra({
       (await guardar(
         () => api.delete(`${API_COMPRAS}/${compra.id}`),
         `${compra.numeroDocumento} está en la papelera.`,
+        deshacer('compras', compra.id),
       ))
     ) {
       alEliminar()

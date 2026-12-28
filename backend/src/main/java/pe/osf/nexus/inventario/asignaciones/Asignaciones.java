@@ -530,8 +530,13 @@ public class Asignaciones {
         bd.update("UPDATE asignaciones SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?", UsuarioActual.id(), asignacionId);
     }
 
+    /** Una entrega que se deshizo no vuelve: su equipo quedó disponible y puede tenerlo otra persona */
     @Transactional
     public void restaurar(long asignacionId) {
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM asignaciones WHERE id = ? AND deleted_at IS NOT NULL AND fecha_devolucion IS NULL)",
+                Boolean.class, asignacionId))) {
+            throw new ErrorDeValidacion("general", "Esa entrega se deshizo y su equipo quedó disponible: regístrala de nuevo si hace falta.");
+        }
         if (bd.update("UPDATE asignaciones SET deleted_at = NULL, eliminado_por = NULL WHERE id = ? AND deleted_at IS NOT NULL", asignacionId) == 0) {
             throw new NoEncontrado("La asignación no está en la papelera.");
         }

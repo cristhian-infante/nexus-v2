@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { Campo } from '@/compartido/panel'
 import { usePantallaAncha } from '@/compartido/pantalla'
 import { LienzoFirma } from '@/modulos/inventario/actas/lienzo-firma'
@@ -196,6 +197,7 @@ function PanelFirma({
   const queryClient = useQueryClient()
   const { puede } = useSesion()
   const [confirmar, dialogo] = useConfirmar()
+  const deshacer = useDeshacer()
   const [editando, setEditando] = useState(!firma)
   const [datos, setDatos] = useState({
     nombreMostrar: firma?.nombreMostrar ?? tecnico.nombre.toUpperCase(),
@@ -275,7 +277,7 @@ function PanelFirma({
     if (!si) return
     try {
       await api.delete(`${api_}/${firma.id}`)
-      toast.success('Firma enviada a la papelera.')
+      toast.success('Firma enviada a la papelera.', deshacer('firmas-usuarios', firma.id))
       void recargar()
     } catch (e) {
       toast.error(ErrorApi.desde(e).message)

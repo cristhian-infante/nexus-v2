@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  ArchiveRestore,
   ArrowLeftRight,
   Bell,
   Building2,
@@ -7,6 +8,7 @@ import {
   DatabaseBackup,
   FilePenLine,
   FileSignature,
+  History,
   House,
   Image,
   Laptop,
@@ -28,6 +30,7 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
+import { PUEDE_PAPELERA } from '@/modulos/configuracion/papelera/modelo'
 import { ANTERIORES } from './anteriores'
 import type { VersionPublicada } from './modelo'
 
@@ -42,6 +45,33 @@ export const VERSIONES: VersionPublicada[] = [
     titulo: '{app}, completamente renovado',
     resumen: 'Pantallas nuevas, más rápidas y pensadas también para el celular.',
     cambios: [
+      {
+        tipo: 'nuevo',
+        icono: ArchiveRestore,
+        texto:
+          'Papelera: lo eliminado de todos los módulos está en un solo lugar y se restaura con un clic. Al eliminar algo, el aviso trae Deshacer.',
+        permiso: PUEDE_PAPELERA,
+        enlace: '/configuracion/papelera',
+        desde: '4.0.1',
+      },
+      {
+        tipo: 'nuevo',
+        icono: History,
+        texto:
+          'Desde la auditoría puedes volver un registro a como estaba: ves cada dato de hoy junto al anterior y eliges los que vuelven.',
+        permiso: 'seguridad.auditoria.ver',
+        enlace: '/configuracion/seguridad',
+        desde: '4.0.1',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Building2,
+        texto:
+          'El proveedor de una compra o garantía se elige de tus empresas externas, con su logo. Si falta, se crea ahí mismo.',
+        permiso: 'operaciones.compras.crear',
+        enlace: '/operaciones/compras',
+        desde: '4.0.1',
+      },
       {
         tipo: 'nuevo',
         icono: PlayCircle,

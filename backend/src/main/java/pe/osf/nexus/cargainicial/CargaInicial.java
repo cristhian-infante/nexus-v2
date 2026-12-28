@@ -309,8 +309,8 @@ public class CargaInicial {
                 boolean aplicaSiga = siNo("aplica_siga", true);
                 boolean aplicaSap = siNo("aplica_sap", false);
                 Long existente = razonSocial == null ? null : buscar("""
-                        SELECT id FROM empresas WHERE (CAST(? AS text) IS NOT NULL AND ruc = ?) OR lower(razon_social) = lower(?)
-                         ORDER BY deleted_at NULLS FIRST, id LIMIT 1
+                        SELECT id FROM empresas WHERE deleted_at IS NULL AND ((CAST(? AS text) IS NOT NULL AND ruc = ?) OR lower(razon_social) = lower(?))
+                         ORDER BY id LIMIT 1
                         """, ruc, ruc, razonSocial);
                 if (existente != null && sinProblemasEnLaFila()) {
                     // La de RR.HH. no trae RUC, abreviatura ni si usa SIGA o SAP: los completa la plantilla
@@ -627,7 +627,7 @@ public class CargaInicial {
                     problema("cargo_con_descuento", "No puede ser mayor que el cargo fijo.");
                 }
                 Long existente = operador == null || nombre == null ? null
-                        : buscar("SELECT id FROM planes_linea WHERE operador_id = ? AND lower(nombre) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        : buscar("SELECT id FROM planes_linea WHERE operador_id = ? AND lower(nombre) = lower(?) AND deleted_at IS NULL ORDER BY id LIMIT 1",
                         operador, nombre);
 
                 return registrar(existenteOInsertar(existente, () -> insertar("""
@@ -647,7 +647,7 @@ public class CargaInicial {
                     problema("fecha_fin", "No puede ser antes del inicio.");
                 }
                 Long existente = operador == null || codigo == null ? null
-                        : buscar("SELECT id FROM contratos_linea WHERE operador_id = ? AND lower(codigo) = lower(?) ORDER BY deleted_at NULLS FIRST, id LIMIT 1",
+                        : buscar("SELECT id FROM contratos_linea WHERE operador_id = ? AND lower(codigo) = lower(?) AND deleted_at IS NULL ORDER BY id LIMIT 1",
                         operador, codigo);
 
                 return registrar(existenteOInsertar(existente, () -> insertar("""
@@ -1215,8 +1215,10 @@ public class CargaInicial {
                 return null;
             }
             boolean conPapelera = !Set.of("zonas", "areas", "aplicaciones_internas").contains(tabla);
+            // El nombre de una eliminada queda libre: se registra otra. En las demás se reutiliza la de la papelera
+            String vigentes = Set.of("sedes", "operadores").contains(tabla) ? " AND deleted_at IS NULL" : "";
 
-            return buscar("SELECT id FROM " + tabla + " WHERE lower(trim(nombre)) = lower(trim(?)) ORDER BY "
+            return buscar("SELECT id FROM " + tabla + " WHERE lower(trim(nombre)) = lower(trim(?))" + vigentes + " ORDER BY "
                     + (conPapelera ? "deleted_at NULLS FIRST, " : "") + "id LIMIT 1", nombre);
         }
 

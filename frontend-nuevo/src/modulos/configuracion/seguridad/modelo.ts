@@ -263,6 +263,24 @@ export interface Movimiento {
   descripcion: string | null
 }
 
+export interface DatoAnterior {
+  campo: string
+  etiqueta: string
+  actual: string | null
+  anterior: string | null
+  /** Los del mismo número se restauran juntos */
+  grupo: number
+  /** Por qué no se puede restaurar (null: sí se puede) */
+  motivo: string | null
+}
+
+/** Un registro como estaba en un movimiento: solo lo que hoy es distinto */
+export interface VersionAnterior {
+  fecha: string
+  datos: DatoAnterior[]
+  motivo: string | null
+}
+
 export interface OpcionesAuditoria {
   tablas: { valor: string; nombre: string }[]
   /** id 0 = Sistema */

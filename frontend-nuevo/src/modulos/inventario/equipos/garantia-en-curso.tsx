@@ -16,9 +16,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { hoyLocal, parteJson } from '@/compartido/formulario'
 import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
+import { ElegirProveedor } from '@/compartido/proveedor'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
+import { sinProveedor } from '@/modulos/operaciones/compras/modelo'
 import {
   API_EQUIPOS,
   PENDIENTES_GARANTIA,
@@ -218,7 +220,7 @@ export function AbrirGarantia({
   const [errores, setErrores] = useState<Record<string, string>>({})
   if (propuesta.isFetched && !campos) {
     setCampos({
-      proveedor: p?.proveedor ?? '',
+      proveedor: p && !sinProveedor(p) ? (p.proveedor ?? '') : '',
       contacto: p?.contacto ?? '',
       numeroCaso: '',
       fechaReporte: hoyLocal(),
@@ -249,7 +251,7 @@ export function AbrirGarantia({
 
   const enviar = () => {
     const faltan: Record<string, string> = {}
-    if (!c.proveedor?.trim()) faltan.proveedor = 'Escribe el proveedor.'
+    if (!c.proveedor?.trim()) faltan.proveedor = 'Elige el proveedor.'
     if (!c.falla?.trim()) faltan.falla = 'Cuenta qué tiene el equipo.'
     setErrores(faltan)
     if (!Object.keys(faltan).length) {
@@ -290,11 +292,11 @@ export function AbrirGarantia({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Proveedor" htmlFor="g-proveedor" error={errores.proveedor}>
-          <Input
+          <ElegirProveedor
             id="g-proveedor"
-            maxLength={255}
-            value={c.proveedor ?? ''}
-            onChange={poner('proveedor')}
+            valor={c.proveedor ?? ''}
+            alCambiar={(value) => poner('proveedor')({ target: { value } })}
+            invalido={!!errores.proveedor}
           />
         </Campo>
         <Campo etiqueta="N° de caso del proveedor" htmlFor="g-caso">

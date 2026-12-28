@@ -1,23 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Campo } from '@/compartido/panel'
+import { ElegirProveedor } from '@/compartido/proveedor'
 import { Seleccion } from '@/compartido/seleccion'
 import { dinero } from '@/modulos/inventario/calidad/modelo'
-import { api } from '@/nucleo/api'
-import { useSesion } from '@/nucleo/sesion'
 import type { CambiosDeCompra, Contrato, DatosCompra, ModeloConPrecio } from './compra-de-equipos'
 import { Documentos } from './documentos'
-import {
-  aNumero,
-  API_COMPRAS,
-  IGV,
-  proveedoresDe,
-  redondear,
-  type CompraEnLista,
-  type Moneda,
-} from './modelo'
-import { EntradaProveedor } from './piezas'
+import { aNumero, IGV, redondear, type Moneda } from './modelo'
 
 /** Compra o Alquiler: lo decide la empresa */
 export const Modalidad = ({ alquiler }: { alquiler: boolean }) => (
@@ -53,13 +42,6 @@ export function CamposDeCompra({
   contrato: Contrato | null
   errores: Record<string, string>
 }) {
-  const { puede } = useSesion()
-  // La misma consulta de la lista de Compras: los proveedores ya usados, a un clic
-  const compras = useQuery({
-    queryKey: ['compras', 'lista'],
-    queryFn: () => api.get<CompraEnLista[]>(`${API_COMPRAS}/todas`),
-    enabled: !alquiler && puede('operaciones.compras.ver'),
-  })
   const moneda = contrato?.moneda ?? datos.moneda
   const subtotal = redondear(
     modelos.reduce((suma, m) => suma + (aNumero(m.precio) ?? 0) * m.cantidad, 0),
@@ -120,11 +102,10 @@ export function CamposDeCompra({
               error={errores.proveedor}
               className="sm:col-span-2"
             >
-              <EntradaProveedor
+              <ElegirProveedor
                 id="compra-de"
                 valor={datos.proveedor}
                 alCambiar={(proveedor) => alCambiar({ proveedor })}
-                proveedores={proveedoresDe(compras.data ?? [])}
                 invalido={!!errores.proveedor}
               />
             </Campo>

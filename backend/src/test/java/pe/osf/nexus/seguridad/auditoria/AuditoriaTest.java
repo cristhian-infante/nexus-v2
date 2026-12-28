@@ -216,4 +216,83 @@ class AuditoriaTest extends PruebaIntegracion {
                  WHERE p.name = 'seguridad.auditoria.ver' ORDER BY r.name
                 """, String.class)).containsExactly("Administrador", "Gerente TI", "Jefe TI", "Super Administrador");
     }
+
+    private long movimiento(long registro, int desplazamiento) {
+        return bd.queryForObject("SELECT id FROM auditoria WHERE tabla = 'equipos' AND registro_id = ? ORDER BY id OFFSET ? LIMIT 1", Long.class, registro, desplazamiento);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions restaurar(long movimiento, boolean antes, String campos, String quien) throws Exception {
+        return mvc.perform(post("/api/auditoria/" + movimiento + "/restaurar").header("Authorization", quien).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"antes\":%s,\"campos\":[%s]}".formatted(antes, campos)));
+    }
+
+    @Test
+    void vuelveUnosDatosAComoEstabanYQuedaComoUnCambioMas() throws Exception {
+        long equipo = crearEquipo();
+        bd.update("UPDATE equipos SET sede_id = ?, color = 'Gris' WHERE id = ?", callao, equipo);
+        bd.update("UPDATE equipos SET color = 'Rojo', estado = 'INOPERATIVO' WHERE id = ?", equipo);
+        long alta = movimiento(equipo, 0);
+
+        // Tras el alta: la sede, el color y el estado eran otros; el estado se cambia con su propia acción
+        mvc.perform(get("/api/auditoria/" + alta + "/version").header("Authorization", ti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos.length()").value(3))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'color')].actual").value("Rojo"))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'color')].anterior").value("Negro"))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'sede_id')].anterior").value("Oficina Surco"))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'estado')].motivo").value("Se cambia desde su pantalla."));
+        // Antes del segundo cambio, el color era Gris y la sede ya era Callao
+        mvc.perform(get("/api/auditoria/" + movimiento(equipo, 2) + "/version").param("antes", "true").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'color')].anterior").value("Gris"))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'sede_id')]").isEmpty());
+
+        restaurar(alta, false, "\"color\"", ti).andExpect(status().isOk()).andExpect(jsonPath("$.restaurados").value(1));
+        assertThat(bd.queryForMap("SELECT color, sede_id, estado FROM equipos WHERE id = ?", equipo))
+                .containsEntry("color", "Negro").containsEntry("sede_id", callao).containsEntry("estado", "INOPERATIVO");
+        assertThat(auditoriaDe("equipos", equipo)).hasSize(4);
+        // Y lo restaurado se puede deshacer
+        restaurar(movimiento(equipo, 3), true, "\"color\"", ti).andExpect(status().isOk());
+        assertThat(bd.queryForObject("SELECT color FROM equipos WHERE id = ?", String.class, equipo)).isEqualTo("Rojo");
+
+        // Lo que no se restaura no se cuela aunque se pida
+        restaurar(alta, false, "\"estado\"", ti).andExpect(status().isUnprocessableContent());
+        assertThat(bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, equipo)).isEqualTo("INOPERATIVO");
+    }
+
+    @Test
+    void noVuelveAUnaSerieQueHoyTieneOtroEquipoNiSinPermisoDeEditar() throws Exception {
+        long equipo = crearEquipo();
+        long alta = movimiento(equipo, 0);
+        bd.update("UPDATE equipos SET numero_serie = 'OTRA', color = 'Gris' WHERE id = ?", equipo);
+        bd.update("INSERT INTO equipos (etiqueta, numero_serie) VALUES ('OSFLAP0099', 'pf3abc12')");
+
+        mvc.perform(get("/api/auditoria/" + alta + "/version").header("Authorization", ti))
+                .andExpect(jsonPath("$.datos[?(@.campo == 'numero_serie')].motivo").value("Ya lo tiene otro equipo."));
+        restaurar(alta, false, "\"numero_serie\",\"color\"", ti).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.general[0]").value("N° de serie: Ya lo tiene otro equipo."));
+
+        String soloMira = usuarioCon("seguridad.auditoria.ver");
+        mvc.perform(get("/api/auditoria/" + alta + "/version").header("Authorization", soloMira))
+                .andExpect(jsonPath("$.motivo").value("Para restaurarlo necesitas el permiso de editar en su módulo."))
+                .andExpect(jsonPath("$.datos.length()").value(0));
+        restaurar(alta, false, "\"color\"", soloMira).andExpect(status().isForbidden());
+        restaurar(alta, false, "\"color\"", usuarioCon("inventario.equipos.editar")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unaEmpresaVuelveConSusDatosYNoRepiteElRuc() throws Exception {
+        String quien = usuarioCon("seguridad.auditoria.ver", "inventario.empresas.editar");
+        bd.update("UPDATE empresas SET ruc = '20111111111' WHERE id = ?", empresa);
+        bd.update("UPDATE empresas SET ruc = NULL, razon_social = 'OCEANO', pertenece_holding = false, aplica_siga = false WHERE id = ?", empresa);
+        long cambio = bd.queryForObject("SELECT max(id) FROM auditoria WHERE tabla = 'empresas' AND registro_id = ?", Long.class, empresa);
+        long otra = bd.queryForObject("INSERT INTO empresas (razon_social, ruc) VALUES ('OTRA', '20111111111') RETURNING id", Long.class);
+
+        restaurar(cambio, true, "\"ruc\"", quien).andExpect(jsonPath("$.errors.general[0]").value("RUC: Ya lo tiene otra empresa."));
+        bd.update("UPDATE empresas SET deleted_at = now() WHERE id = ?", otra);
+        // Lo que va junto se restaura junto: pertenece al holding y SIGA
+        restaurar(cambio, true, "\"ruc\",\"razon_social\",\"pertenece_holding\"", quien).andExpect(status().isOk()).andExpect(jsonPath("$.restaurados").value(4));
+        assertThat(bd.queryForMap("SELECT ruc, razon_social, pertenece_holding, aplica_siga FROM empresas WHERE id = ?", empresa))
+                .containsEntry("ruc", "20111111111").containsEntry("razon_social", "OCEANO SEAFOOD S.A.")
+                .containsEntry("pertenece_holding", true).containsEntry("aplica_siga", true);
+    }
 }

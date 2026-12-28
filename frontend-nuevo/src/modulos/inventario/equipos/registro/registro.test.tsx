@@ -38,6 +38,7 @@ beforeEach(() => {
     '/siguiente-etiqueta': { cuerpo: { etiqueta: 'PLXCMP0009', aviso: null } },
     '/series-registradas': { cuerpo: { registradas: [] } },
     '/contratos': { cuerpo: [] },
+    '/proveedores': { cuerpo: [{ id: 9, nombre: 'Tech', abreviatura: 'TEC', logoUrl: null }] },
     '/ingreso': { cuerpo: { etiquetas: [['PLXCMP0009']], compraId: 1 } },
   }
   vi.stubGlobal('fetch', (ruta: string, opciones?: RequestInit) => {
@@ -156,7 +157,8 @@ describe('registrar equipos', () => {
     expect(screen.getByText('Escribe el precio.')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('N.º de factura u orden'), { target: { value: 'F1' } })
-    fireEvent.change(screen.getByLabelText('Proveedor'), { target: { value: 'Tech' } })
+    fireEvent.click(screen.getByLabelText('Proveedor'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Tech' }))
     fireEvent.change(screen.getByLabelText(/ThinkPad E16/), { target: { value: '1000' } })
     fireEvent.click(boton('Registrar 1 equipo'))
 

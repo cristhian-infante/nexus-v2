@@ -17,6 +17,8 @@ import { Ingresar } from '@/paginas/ingresar'
 import { Inicio } from '@/paginas/inicio'
 import { Datos } from '@/modulos/configuracion/datos/datos'
 import { PESTANAS_DATOS, validarBusquedaDatos } from '@/modulos/configuracion/datos/modelo'
+import { PUEDE_PAPELERA, validarBusquedaPapelera } from '@/modulos/configuracion/papelera/modelo'
+import { Papelera } from '@/modulos/configuracion/papelera/papelera'
 import { ErrorDePantalla } from '@/paginas/error-de-pantalla'
 import { SinPermiso } from '@/paginas/sin-permiso'
 import { VistaMiEquipo } from '@/paginas/mi-equipo'
@@ -238,6 +240,14 @@ const datos = createRoute({
     'Datos',
     Datos,
   ),
+})
+
+/** Administración › Papelera: lo eliminado de todos los módulos */
+const papelera = createRoute({
+  getParentRoute: () => conSesion,
+  path: '/configuracion/papelera',
+  validateSearch: validarBusquedaPapelera,
+  component: conPermiso(PUEDE_PAPELERA, 'Papelera', Papelera),
 })
 
 /** Administración › Formatos: los textos de las actas, los informes y el Excel de vacaciones */
@@ -540,6 +550,7 @@ export const router = createRouter({
       seguridad,
       formatos,
       datos,
+      papelera,
       ...anteriores,
     ]),
   ]),

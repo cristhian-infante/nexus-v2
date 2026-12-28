@@ -162,6 +162,20 @@ public class CompraController {
                 (r, n) -> new Empresa(r.getLong(1), r.getString(2)));
     }
 
+    public record Proveedor(long id, String nombre, String abreviatura, String logoUrl) {
+    }
+
+    /** Los proveedores: las empresas activas que no pertenecen al holding (para compras, alquileres y garantías) */
+    @GetMapping("/proveedores")
+    @PreAuthorize("hasAnyAuthority('operaciones.compras.crear', 'operaciones.compras.editar', 'inventario.equipos.cambiar-estado')")
+    public List<Proveedor> proveedores() {
+        return bd.getJdbcTemplate().query("""
+                SELECT id, razon_social, abreviatura, ruta_logo, updated_at FROM empresas
+                 WHERE deleted_at IS NULL AND estado AND NOT pertenece_holding ORDER BY razon_social
+                """, (r, n) -> new Proveedor(r.getLong(1), r.getString(2), r.getString(3),
+                pe.osf.nexus.organizacion.LogoDeEmpresa.url(r.getLong(1), r.getString(4), r.getTimestamp(5), r.getString(3), r.getString(2))));
+    }
+
     /**
      * Equipos que no están en otra compra vigente (salvo la que se edita), por etiqueta, serie o modelo. Con
      * {@code etiquetas} (los que se acaban de crear con "Crear varios"), justo esos, sin el límite de 30.

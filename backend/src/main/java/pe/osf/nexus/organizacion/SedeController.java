@@ -147,8 +147,8 @@ public class SedeController {
     }
 
     /**
-     * Elimina la sede para siempre (su nombre queda libre), solo si nada la usa: con equipos, personas, solicitudes o tickets
-     * se pide moverlos a otra sede o desactivarla. Sus vínculos con empresas se van con ella.
+     * Envía la sede a la papelera (su nombre queda libre), solo si nada la usa: con equipos, personas, solicitudes o
+     * tickets se pide moverlos a otra sede o desactivarla.
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -163,7 +163,8 @@ public class SedeController {
         usos.put("SELECT COUNT(*) FROM tickets WHERE sede_id = :id", "tickets");
         usos.put("SELECT COUNT(*) FROM jerarquias WHERE sede_id = :id", "jerarquías");
         SinUsos.exigir(bd, id, usos, "la usan", "Pásalos a otra sede o desactívala.");
-        bd.update("DELETE FROM sedes WHERE id = :id", new MapSqlParameterSource("id", id));
+        bd.update("UPDATE sedes SET deleted_at = date_trunc('second', now()), eliminado_por = :usuario WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("usuario", UsuarioActual.id()));
     }
 
     private void existe(long id) {

@@ -58,7 +58,7 @@ export interface Catalogo {
   permisos: string
   /** El permiso para verlo, si no es {permisos}.ver (Soporte usa uno solo para todo) */
   permisoDeVer?: string
-  /** Con papelera (eliminar la envía ahí); sin ella, eliminar es para siempre y solo si nada lo usa */
+  /** Con su propia papelera en la pantalla; lo de los demás se restaura en Administración › Papelera */
   papelera: boolean
   campos: CampoCatalogo[]
   nombre: (f: Fila) => string

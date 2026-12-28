@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast, type ExternalToast } from 'sonner'
 import { ErrorApi } from '@/nucleo/api'
 
 /** Lo que el servidor rechaza sin ser culpa de un campo: no hay dónde mostrarlo, va en el aviso */
@@ -18,12 +18,14 @@ export function useGuardar(...claves: string[]) {
   const guardar = async <T>(
     pedido: () => Promise<T>,
     aviso: string | ((respuesta: T) => string),
+    /** El botón Deshacer del aviso (compartido/deshacer.ts) */
+    opciones?: ExternalToast,
   ): Promise<{ respuesta: T } | null> => {
     setGuardando(true)
     setErrores({})
     try {
       const respuesta = await pedido()
-      toast.success(typeof aviso === 'string' ? aviso : aviso(respuesta))
+      toast.success(typeof aviso === 'string' ? aviso : aviso(respuesta), opciones)
       for (const clave of claves) void queryClient.invalidateQueries({ queryKey: [clave] })
       return { respuesta }
     } catch (e) {

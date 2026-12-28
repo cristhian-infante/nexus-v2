@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   AppWindow,
+  ArchiveRestore,
   Building2,
   DatabaseBackup,
   FileCheck2,
@@ -22,6 +23,7 @@ import {
 import { CATALOGOS, permisoDeVer } from '@/modulos/configuracion/catalogos/definiciones'
 import { PESTANAS_DATOS } from '@/modulos/configuracion/datos/modelo'
 import { PUEDE_FORMATOS } from '@/modulos/configuracion/formatos/modelo'
+import { PUEDE_PAPELERA } from '@/modulos/configuracion/papelera/modelo'
 import { PESTANAS } from '@/modulos/configuracion/seguridad/modelo'
 
 /**
@@ -195,6 +197,13 @@ export const MENU: GrupoMenu[] = [
         ruta: '/configuracion/datos',
         icono: DatabaseBackup,
         permiso: PESTANAS_DATOS.flatMap((p) => p.permiso),
+      },
+      {
+        titulo: 'Papelera',
+        descripcion: 'Lo eliminado, para restaurarlo',
+        ruta: '/configuracion/papelera',
+        icono: ArchiveRestore,
+        permiso: PUEDE_PAPELERA,
       },
     ],
   },

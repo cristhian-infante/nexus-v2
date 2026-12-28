@@ -41,8 +41,10 @@ import { FotoAmpliable } from '@/compartido/foto-ampliable'
 import { Seleccion } from '@/compartido/seleccion'
 import { Buscador } from '@/compartido/bandeja'
 import { useConfirmar } from '@/compartido/confirmar'
+import { useDeshacer } from '@/compartido/deshacer'
 import { Campo } from '@/compartido/panel'
 import { usePantallaAncha } from '@/compartido/pantalla'
+import { tipoDelModulo } from '@/modulos/configuracion/papelera/modelo'
 import { api, ErrorApi, urlApi } from '@/nucleo/api'
 import { useTituloDePantalla } from '@/nucleo/camino'
 import { fechaHora } from '@/nucleo/formato'
@@ -613,6 +615,8 @@ function FormularioCatalogo({
 }) {
   const queryClient = useQueryClient()
   const { puede } = useSesion()
+  const deshacer = useDeshacer()
+  const tipoEliminado = tipoDelModulo(catalogo.permisos)
   const [confirmar, dialogo] = useConfirmar()
   const [valores, setValores] = useState(iniciales)
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -670,16 +674,16 @@ function FormularioCatalogo({
     if (!fila) return
     const si = await confirmar({
       titulo: `Eliminar ${nombre}`,
-      mensaje: catalogo.papelera
-        ? 'Va a la papelera: desde ahí se puede restaurar.'
-        : 'Se elimina para siempre. Solo se puede si nada l' + genero + ' usa.',
+      mensaje: tipoEliminado
+        ? `Va a la papelera, de donde se puede restaurar. Solo se puede si nada l${genero} usa.`
+        : `Se elimina para siempre. Solo se puede si nada l${genero} usa.`,
       textoConfirmar: 'Eliminar',
       peligroso: true,
     })
     if (!si) return
     try {
       await api.delete(`${catalogo.api}/${fila.id}`)
-      toast.success(`${nombre} eliminad${genero}.`)
+      toast.success(`${nombre} eliminad${genero}.`, deshacer(tipoEliminado, fila.id))
       alCerrar()
       void recargar()
     } catch (e) {

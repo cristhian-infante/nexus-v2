@@ -257,7 +257,7 @@ export function AccionesDeFila({
             search: { pestana: 'soporte' },
             state: (previo) => ({ ...previo, registrarSoporte: true }),
           }),
-        eliminar: () => void eliminar(fila.etiqueta),
+        eliminar: () => void (detalle.data && eliminar(detalle.data)),
       })
     : null
   const grupos = acciones

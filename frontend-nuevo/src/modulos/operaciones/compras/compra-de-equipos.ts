@@ -81,7 +81,7 @@ export function faltaEnCompra(
         ? 'Escribe el número del contrato.'
         : 'Escribe el número de la factura u orden.'
     if (!datos.fecha) faltan.fechaCompra = 'Elige la fecha.'
-    if (!alquiler && !datos.proveedor.trim()) faltan.proveedor = 'Escribe el proveedor.'
+    if (!alquiler && !datos.proveedor.trim()) faltan.proveedor = 'Elige el proveedor.'
   }
   const garantia = datos.garantia.trim() === '' ? 0 : Number(datos.garantia)
   if (!alquiler && !(Number.isInteger(garantia) && garantia >= 0 && garantia <= 240))
