@@ -198,6 +198,6 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/modelos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tipoActivoId\":" + laptop + ",\"fabricanteId\":" + cdp + ",\"nombre\":\"X1\"}"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.cpu[0]").value("El campo cpu es obligatorio."));
+                .andExpect(jsonPath("$.errors.cpu[0]").value("El campo procesador es obligatorio."));
     }
 }

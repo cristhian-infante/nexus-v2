@@ -138,7 +138,7 @@ export function FichaDePrograma({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-center gap-3 border-b px-4 py-3 pr-14 lg:pr-4">
         <IconoDePrograma programa={programa} grande />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold wrap-anywhere">{f.nombreMostrar}</h2>

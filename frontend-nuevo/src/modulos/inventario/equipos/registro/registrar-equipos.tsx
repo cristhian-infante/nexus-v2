@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleCheck, Printer, ReceiptText, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronRight, CircleCheck, Printer, ReceiptText, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -362,7 +362,10 @@ function Pasos({
       pie={
         <>
           <Button type="button" variant="outline" disabled={enviando} onClick={alAtras ?? alCerrar}>
-            {alAtras ? 'Atrás' : 'Cerrar'}
+            {b.paso === 3 && <ArrowLeft className="sm:hidden" aria-hidden />}
+            <span className={b.paso === 3 ? 'max-sm:sr-only' : undefined}>
+              {alAtras ? 'Atrás' : 'Cerrar'}
+            </span>
           </Button>
           <span className="flex-1" />
           {b.paso === 3 && (
@@ -376,13 +379,23 @@ function Pasos({
             </Button>
           )}
           <Button type="submit" disabled={enviando || (b.paso === 3 && cargando)}>
-            {enviando
-              ? b.paso === 2 && conCompra
-                ? 'Revisando…'
-                : 'Registrando…'
-              : b.paso === 3 || (b.paso === 2 && !conCompra)
-                ? `Registrar ${cuantosEquipos(total)}`
-                : 'Continuar'}
+            {enviando ? (
+              b.paso === 2 && conCompra ? (
+                'Revisando…'
+              ) : (
+                'Registrando…'
+              )
+            ) : b.paso === 3 || (b.paso === 2 && !conCompra) ? (
+              // En el celular los tres botones no caben con la cantidad
+              <span>
+                Registrar{' '}
+                <span className={b.paso === 3 ? 'max-sm:hidden' : undefined}>
+                  {cuantosEquipos(total)}
+                </span>
+              </span>
+            ) : (
+              'Continuar'
+            )}
           </Button>
         </>
       }
@@ -506,7 +519,7 @@ function Listo({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <SheetTitle className="flex items-center gap-2">
           <CircleCheck className="size-5 text-emerald-600 dark:text-emerald-400" aria-hidden />
           {uno ? 'Equipo registrado' : `${etiquetas.length} equipos registrados`}

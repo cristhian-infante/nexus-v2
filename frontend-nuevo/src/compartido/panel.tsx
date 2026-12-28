@@ -72,7 +72,7 @@ export function FormularioDePanel({
         alEnviar()
       }}
     >
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <SheetTitle>{titulo}</SheetTitle>
         {descripcion && <SheetDescription className="text-pretty">{descripcion}</SheetDescription>}
       </SheetHeader>

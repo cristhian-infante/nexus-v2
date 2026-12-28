@@ -21,7 +21,7 @@ const consultaMiFirma = queryOptions({
 function PanelDeFirma({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
   return (
     <PanelLateral ajustado abierto={abierto} alCerrar={alCerrar} ancho="lg">
-      <SheetHeader className="pr-12 pb-0">
+      <SheetHeader className="pr-14 pb-0">
         <SheetTitle className="text-base font-semibold">Mi firma de correo</SheetTitle>
         <SheetDescription className="sr-only">La que va al pie de tus correos</SheetDescription>
       </SheetHeader>

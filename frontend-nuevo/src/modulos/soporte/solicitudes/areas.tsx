@@ -104,7 +104,11 @@ export function AreasYAprobadores() {
     navigate({ search: (previo) => ({ ...previo, ...cambios }), replace: reemplazar })
   const abrir = (id: number | undefined) => {
     setCreando(false)
-    navigate({ search: (previo) => ({ ...previo, a: id }), replace: true, resetScroll: false })
+    return navigate({
+      search: (previo) => ({ ...previo, a: id }),
+      replace: true,
+      resetScroll: false,
+    })
   }
   const recargar = () => queryClient.invalidateQueries({ queryKey: CONSULTA })
 
@@ -144,8 +148,8 @@ export function AreasYAprobadores() {
       usuarios={c?.usuarios ?? []}
       alCambiar={() => void recargar()}
       alEliminar={() => {
-        abrir(undefined)
-        void recargar()
+        // Primero se cierra: si no, se vuelven a pedir las personas del área que ya no existe
+        void abrir(undefined).then(recargar)
       }}
     />
   ) : null
@@ -423,7 +427,7 @@ function PanelArea({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start gap-2 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-start gap-2 border-b px-4 py-3 pr-14 lg:pr-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-balance">{area.nombre}</h2>
           <p className="text-sm text-muted-foreground tabular-nums">
@@ -630,7 +634,7 @@ function FormularioArea({
         void guardar()
       }}
     >
-      <header className="border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="border-b px-4 py-3 pr-14 lg:pr-4">
         <h2 className="text-base font-semibold">{area ? `Editar ${area.nombre}` : 'Nueva área'}</h2>
         <p className="text-sm text-muted-foreground">
           ¿Quién aprueba sus solicitudes? Se aprueba en este orden.

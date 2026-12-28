@@ -79,7 +79,7 @@ export function CalidadDeDatos() {
 
   const detalle = r && elegida && (
     <div key={elegida.id} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b p-4 pr-12 lg:pr-4">
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b p-4 pr-14 lg:pr-4">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="font-semibold">
             {elegida.titulo}{' '}

@@ -540,8 +540,8 @@ function ZonasYSedes({ datos }: { datos: CatalogosDeSoporte }) {
       )}
       {zona ? (
         <>
-          <div className="flex items-center gap-1">
-            <h3 className="min-w-0 flex-1 text-sm font-medium">Sedes de {zona.nombre}</h3>
+          <div className="flex flex-wrap items-center gap-1">
+            <h3 className="min-w-40 flex-1 text-sm font-medium">Sedes de {zona.nombre}</h3>
             <Button size="sm" variant="ghost" onClick={() => abrirNombre(zona.id, zona.nombre)}>
               <Pencil aria-hidden />
               Cambiar nombre

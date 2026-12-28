@@ -45,11 +45,16 @@ const json = (cuerpo: unknown) =>
   )
 
 /** El envío solo queda registrado (enviar avisa a los aprobadores) */
-function abrir() {
+function abrir(cambios: Partial<typeof formulario.yo> = {}, rechazo?: string) {
   const enviados: unknown[] = []
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
     if (opciones.method === 'POST') {
       enviados.push(JSON.parse(String(opciones.body)))
+      if (rechazo) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ errors: { areaId: [rechazo] } }), { status: 422 }),
+        )
+      }
       return json({
         id: 40,
         codigo: 'SOL-00040',
@@ -67,7 +72,11 @@ function abrir() {
         cargo: 'Asistente de almacén',
       })
     }
-    return json(formulario)
+    return json({
+      ...formulario,
+      areaSugerida: 'areaAd' in cambios ? null : 3,
+      yo: { ...formulario.yo, ...cambios },
+    })
   })
   const alVer = vi.fn()
   render(
@@ -99,7 +108,8 @@ describe('nueva solicitud', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     expect(screen.getByText('Correo y licencias:')).toBeInTheDocument()
-    expect(screen.getByText('Jorge Jefe (jefe)')).toBeInTheDocument()
+    // El jefe del área ya no aprueba
+    expect(screen.queryByText(/Jorge Jefe/)).toBeNull()
     expect(screen.getByText('Gina Gerente (gerente)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
@@ -117,6 +127,18 @@ describe('nueva solicitud', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Ver mi solicitud' }))
     expect(alVer).toHaveBeenCalledWith(40)
+  })
+
+  it('si su área de RR.HH. no está registrada no la elige, y el rechazo del servidor se ve', async () => {
+    abrir({ areaAd: 'Almacén', gerente: null }, 'RR.HH. no tiene tu gerente.')
+    expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument()
+    expect(screen.queryByText('Tu área')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Correo y licencias/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByText(/Aún no sabemos quién es tu gerente/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('RR.HH. no tiene tu gerente.')
   })
 
   it('para alguien que ingresa: el documento trae sus datos de Planillas', async () => {

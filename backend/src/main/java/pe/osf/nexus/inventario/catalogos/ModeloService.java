@@ -224,7 +224,7 @@ public class ModeloService {
         boolean movil = "MOVIL".equals(tipo.getCategoria());
         String cpu = vacioANulo(datos.cpu());
         if (computo && cpu == null) {
-            throw new ErrorDeValidacion("cpu", "El campo cpu es obligatorio.");
+            throw new ErrorDeValidacion("cpu", "El campo procesador es obligatorio.");
         }
         modelo.setCpu(computo || movil ? cpu : null);
         modelo.setRamGb(computo || movil ? datos.ramGb() : null);

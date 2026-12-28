@@ -157,7 +157,7 @@ function Cabecera({
   const esTi = puede('soporte.solicitudes.ver-todas')
 
   return (
-    <header className={cn('flex flex-col gap-2 border-b px-4 pt-3 pb-3', conCierre && 'pr-12')}>
+    <header className={cn('flex flex-col gap-2 border-b px-4 pt-3 pb-3', conCierre && 'pr-14')}>
       <div className="flex items-center gap-2">
         <span className="font-mono text-xs text-muted-foreground">{d.codigo}</span>
         <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', estado.tono)}>

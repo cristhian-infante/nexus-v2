@@ -350,7 +350,7 @@ function Restaurar({ copia }: { copia: Copia }) {
   }
   return (
     <>
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <SheetTitle>Volver a la copia del {fechaDeCopia(copia.fecha)}</SheetTitle>
         <SheetDescription className="text-pretty">
           Todo queda como estaba en ese momento: lo que se registró después se pierde. Por eso no es

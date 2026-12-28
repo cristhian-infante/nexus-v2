@@ -54,6 +54,16 @@ describe('catálogos', () => {
     expect(opcionesDe({ api: '/x', clave: 'empresas' }, undefined)).toEqual([])
   })
 
+  it('los fabricantes son los que hacen el tipo elegido, más el que ya tenía', () => {
+    const lista = [
+      { id: 1, nombre: 'Alcatel', tipoActivos: [{ id: 15 }] },
+      { id: 2, nombre: 'Lenovo', tipoActivos: [{ id: 12 }, { id: 13 }] },
+    ]
+    const segun = { de: 'tipoActivos', elegido: '12', actual: '' }
+    expect(opcionesDe({ api: '/x' }, lista, segun).map((o) => o.titulo)).toEqual(['Lenovo'])
+    expect(opcionesDe({ api: '/x' }, lista, { ...segun, actual: '1' })).toHaveLength(2)
+  })
+
   it('un modelo se envía con números y sin moneda si no tiene precio', () => {
     const modelos = catalogoDe('modelos')!
     const fila = {

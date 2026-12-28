@@ -59,7 +59,7 @@ export function PorCompletar({
 
   return (
     <>
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <SheetTitle>Equipos por completar</SheetTitle>
         <SheetDescription>No tienen registrada su compra ni su alquiler.</SheetDescription>
       </SheetHeader>

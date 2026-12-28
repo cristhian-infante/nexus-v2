@@ -240,7 +240,7 @@ function Cabecera({ a, conCierre }: { a: DetalleActa; conCierre: boolean }) {
   const estado = ESTADOS[a.estado]
   const persona = personaDelActa(a)
   return (
-    <header className={cn('border-b px-4 py-3', conCierre && 'pr-12')}>
+    <header className={cn('border-b px-4 py-3', conCierre && 'pr-14')}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-mono text-sm font-semibold">{a.codigo}</h2>
         <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', estado.tono)}>

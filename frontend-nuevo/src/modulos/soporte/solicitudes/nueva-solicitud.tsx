@@ -156,7 +156,14 @@ function Formulario({
   const sapEmpresas = empresasSap ?? propiaSi('aplicaSap')
 
   const ingreso = paraQuien === 'ingreso_nuevo'
-  const area = f.areas.find((a) => a.id === (ingreso ? areaId : (f.areaSugerida ?? areaId)))
+  // El área de quien pide sale de RR.HH. o Microsoft; solo la elige si no la tienen (el servidor ignora otra)
+  const eligeSuArea = f.areaSugerida === null && !f.yo.areaAd
+  const idDelArea = ingreso || eligeSuArea ? areaId : f.areaSugerida
+  const area = f.areas.find((a) => a.id === idDelArea)
+  // Lo de uno lo aprueba su gerente de RR.HH.; un ingreso, el del área a la que entra. El otro es el de reserva.
+  const gerente = ingreso
+    ? (area?.gerente ?? f.yo.gerente)
+    : (f.yo.gerente ?? area?.gerente ?? null)
 
   // Planillas: al escribir el documento de quien ingresa se llenan sus datos
   const documentoListo = /^[A-Za-z0-9]{8,12}$/.test(documento.trim())
@@ -191,7 +198,7 @@ function Formulario({
 
   const revisarPaso1 = () => {
     if (!ingreso) {
-      if (!area) {
+      if (eligeSuArea && !area) {
         setErrores({ areaId: 'Elige tu área: de ella salen quienes aprueban.' })
         return false
       }
@@ -240,7 +247,7 @@ function Formulario({
         documento: ingreso ? documento.trim() : null,
         cargo: ingreso ? cargo.trim() : null,
         empresaId: ingreso ? empresaId : null,
-        areaId: ingreso ? areaId : (f.areaSugerida ?? areaId),
+        areaId: idDelArea,
         sedeId: ingreso ? sedeId : null,
         supervisor: ingreso ? supervisor.trim() || null : null,
         contacto: ingreso ? contacto.trim() || null : null,
@@ -397,7 +404,7 @@ function Formulario({
                     : ''}
                 </span>
               </p>
-              {f.areaSugerida === null && (
+              {eligeSuArea ? (
                 <ElegirLista
                   id="ns-area-mia"
                   etiqueta="Tu área"
@@ -410,6 +417,12 @@ function Formulario({
                     limpiarError('areaId')
                   }}
                 />
+              ) : (
+                errores.areaId && (
+                  <p className="text-sm text-pretty text-destructive" role="alert">
+                    {errores.areaId}
+                  </p>
+                )
               )}
             </div>
           ) : (
@@ -722,7 +735,7 @@ function Formulario({
                   ]
                     .filter(Boolean)
                     .join(' · ')
-                : area?.nombre}
+                : (area?.nombre ?? f.yo.areaAd)}
             </p>
             <ul className="mt-2.5 flex flex-col gap-1.5">
               {LISTA_BLOQUES.filter((b) => bloques.has(b)).map((b) => {
@@ -772,10 +785,7 @@ function Formulario({
             <ol className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Recorrido">
               {[
                 area?.filtro ? `${area.filtro} (filtro)` : null,
-                area?.jefe ? `${area.jefe} (jefe)` : null,
-                (area?.gerente ?? (!ingreso ? f.yo.gerente : null))
-                  ? `${area?.gerente ?? f.yo.gerente} (gerente)`
-                  : null,
+                gerente ? `${gerente} (gerente)` : 'Tu gerente',
                 'TI la atiende',
               ]
                 .filter((x): x is string => !!x)
@@ -787,7 +797,9 @@ function Formulario({
                 ))}
             </ol>
             <p className="text-xs text-pretty text-muted-foreground">
-              Te avisamos por correo y Teams en cada paso.
+              {gerente
+                ? 'Te avisamos por correo y Teams en cada paso.'
+                : 'Aún no sabemos quién es tu gerente: al enviar se busca en RR.HH. Si no está, TI tiene que indicarlo.'}
             </p>
           </div>
           {errores.general && (

@@ -272,7 +272,7 @@ function PermisosDelRol({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-2 border-b p-3 pr-12 lg:pr-3">
+      <header className="flex flex-col gap-2 border-b p-3 pr-14 lg:pr-3">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">{rol.nombre}</h2>

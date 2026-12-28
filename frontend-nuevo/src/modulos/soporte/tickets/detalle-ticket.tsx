@@ -36,6 +36,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -168,10 +169,29 @@ export function DetalleDeTicket({
     }
   }
 
+  const prioridades = (
+    <DropdownMenuRadioGroup
+      value={t.prioridad}
+      onValueChange={(p) =>
+        void hacer(
+          () => api.patch<DetalleTicket>(base, { prioridad: p }),
+          'Prioridad cambiada: los plazos se recalcularon.',
+        )
+      }
+    >
+      {PRIORIDADES.map((p) => (
+        <DropdownMenuRadioItem key={p.valor} value={p.valor}>
+          <PuntoDePrioridad prioridad={p.valor} />
+          {p.titulo}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {dialogo}
-      <header className={cn('flex flex-col gap-2 border-b px-4 pt-3 pb-3', conCierre && 'pr-12')}>
+      <header className={cn('flex flex-col gap-2 border-b px-4 pt-3 pb-3', conCierre && 'pr-14')}>
         <div className="flex items-center gap-2">
           <span className="font-mono text-sm font-semibold">{t.codigo}</span>
           <EstadoDeTicket estado={t.estado} etiqueta={t.estadoEtiqueta} />
@@ -184,30 +204,22 @@ export function DetalleDeTicket({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Flag aria-hidden />
-                    Cambiar prioridad
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={t.prioridad}
-                      onValueChange={(p) =>
-                        void hacer(
-                          () => api.patch<DetalleTicket>(base, { prioridad: p }),
-                          'Prioridad cambiada: los plazos se recalcularon.',
-                        )
-                      }
-                    >
-                      {PRIORIDADES.map((p) => (
-                        <DropdownMenuRadioItem key={p.valor} value={p.valor}>
-                          <PuntoDePrioridad prioridad={p.valor} />
-                          {p.titulo}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                {conCierre ? (
+                  // En el panel del celular un submenú al costado no cabe
+                  <>
+                    <DropdownMenuLabel>Prioridad</DropdownMenuLabel>
+                    {prioridades}
+                    <DropdownMenuSeparator />
+                  </>
+                ) : (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Flag aria-hidden />
+                      Cambiar prioridad
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>{prioridades}</DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
                 {t.estado === 'en_progreso' && (
                   <DropdownMenuItem
                     onSelect={() =>

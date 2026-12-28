@@ -66,7 +66,7 @@ export function InformeMantenimiento({
   const estado = ESTADOS_INFORME[d.estado]
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start gap-2 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-start gap-2 border-b px-4 py-3 pr-14 lg:pr-4">
         {alVolver && (
           <Button variant="ghost" size="icon" className="-ml-2 size-8" onClick={alVolver}>
             <ArrowLeft aria-hidden />

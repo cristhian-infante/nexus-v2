@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, ExternalLink, FileText } from 'lucide-react'
+import { Download, ExternalLink, FileText, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -57,6 +57,12 @@ export function VisorDocumento({
 const nombreParaBajar = ({ titulo }: DocumentoAbierto) =>
   /\.\w{2,5}$/.test(titulo) ? titulo : `${titulo}.pdf`
 
+/** Cuánto se reduce la página para que su hoja (.hoja{…width:1008px}) quepa en ese ancho; 1 si ya cabe */
+export function ajusteDeHoja(pagina: string, disponible: number): number {
+  const hoja = Number(/\.hoja\{[^}]*?[;{]width:(\d+)px/.exec(pagina)?.[1])
+  return hoja && disponible ? Math.min(1, disponible / (hoja + 24)) : 1
+}
+
 function Contenido({ documento }: { documento: DocumentoAbierto }) {
   const [archivo, setArchivo] = useState<{
     url: string
@@ -65,7 +71,11 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
     pagina: string | null
   }>()
   const [fallo, setFallo] = useState<string | null>(null)
+  const [marco, setMarco] = useState<HTMLDivElement | null>(null)
+  const [grande, setGrande] = useState(false)
   const direccion = direccionDe(documento.ruta)
+  // Una hoja más ancha que el modal (el celular) se ajusta al ancho; con "Ampliar" se lee a su tamaño
+  const ajuste = archivo?.pagina && marco ? ajusteDeHoja(archivo.pagina, marco.clientWidth) : 1
 
   useEffect(() => {
     let vigente = true
@@ -111,7 +121,7 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
         <DialogTitle className="truncate">{documento.titulo}</DialogTitle>
         <DialogDescription className="sr-only">Vista previa del documento</DialogDescription>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-muted/40">
+      <div ref={setMarco} className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-muted/40">
         {fallo ? (
           <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">
             {fallo}
@@ -122,7 +132,11 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
           <img src={archivo.url} alt={documento.titulo} className="h-full w-full object-contain" />
         ) : archivo.pagina !== null ? (
           <iframe
-            srcDoc={archivo.pagina}
+            srcDoc={
+              ajuste < 1 && !grande
+                ? `${archivo.pagina}<style>body{zoom:${ajuste}}</style>`
+                : archivo.pagina
+            }
             sandbox=""
             title={documento.titulo}
             className="h-full w-full border-0 bg-white"
@@ -136,6 +150,12 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
         )}
       </div>
       <div className="flex justify-end gap-2">
+        {ajuste < 1 && (
+          <Button variant="outline" size="sm" onClick={() => setGrande(!grande)}>
+            {grande ? <ZoomOut aria-hidden /> : <ZoomIn aria-hidden />}
+            {grande ? 'Ver completo' : 'Ampliar'}
+          </Button>
+        )}
         <Button variant="outline" size="sm" asChild disabled={!archivo}>
           <a
             href={documento.descarga ? urlApi(documento.descarga) : archivo?.url}

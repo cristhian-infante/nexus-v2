@@ -700,7 +700,7 @@ function FormularioCatalogo({
         void guardar()
       }}
     >
-      <header className="flex items-start gap-3 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-start gap-3 border-b px-4 py-3 pr-14 lg:pr-4">
         {fila && catalogo.imagen && (
           <Miniatura imagen={catalogo.imagen} fila={fila} nombre={nombre} grande />
         )}
@@ -745,7 +745,18 @@ function FormularioCatalogo({
             valor={valores[campo.clave]}
             error={errores[campo.clave]}
             deshabilitado={!puedeGuardar}
-            alCambiar={(v) => setValores((p) => ({ ...p, [campo.clave]: v }))}
+            elegidoAntes={campo.segun && String(valores[campo.segun.campo] ?? '')}
+            alCambiar={(v) =>
+              setValores((p) => ({
+                ...p,
+                ...Object.fromEntries(
+                  catalogo.campos
+                    .filter((c) => c.segun?.campo === campo.clave && p[campo.clave] !== v)
+                    .map((c) => [c.clave, '']),
+                ),
+                [campo.clave]: v,
+              }))
+            }
           />
         ))}
         {extra && <div className="sm:col-span-2">{extra}</div>}
@@ -796,12 +807,15 @@ function CampoGenerico({
   valor,
   error,
   deshabilitado,
+  elegidoAntes,
   alCambiar,
 }: {
   campo: CampoCatalogo
   valor: unknown
   error?: string
   deshabilitado: boolean
+  /** Lo elegido en el campo del que depende (campo.segun) */
+  elegidoAntes?: string
   alCambiar: (valor: unknown) => void
 }) {
   const id = `campo-${campo.clave}`
@@ -812,7 +826,17 @@ function CampoGenerico({
     enabled: !!fuenteApi,
     staleTime: 60_000,
   })
-  const opciones = campo.fuente ? opcionesDe(campo.fuente, respuesta.data) : []
+  const opciones = campo.fuente
+    ? opcionesDe(
+        campo.fuente,
+        respuesta.data,
+        campo.segun && {
+          de: campo.segun.de,
+          elegido: elegidoAntes ?? '',
+          actual: String(valor ?? ''),
+        },
+      )
+    : []
   const ancho = campo.ancho || campo.tipo === 'area' || campo.tipo === 'varias'
 
   if (campo.tipo === 'si-no') {
@@ -869,10 +893,16 @@ function CampoGenerico({
         <Seleccion
           id={id}
           valor={valor ? String(valor) : ''}
-          disabled={deshabilitado}
+          disabled={deshabilitado || (!!campo.segun && !elegidoAntes)}
           alCambiar={(v) => alCambiar(v)}
           invalido={!!error}
-          placeholder={respuesta.isLoading ? 'Cargando…' : 'Elige'}
+          placeholder={
+            campo.segun && !elegidoAntes
+              ? campo.segun.falta
+              : respuesta.isLoading
+                ? 'Cargando…'
+                : 'Elige'
+          }
           opciones={opciones.map((o) => ({ valor: o.valor, titulo: o.titulo }))}
         />
       ) : campo.tipo === 'varias' ? (

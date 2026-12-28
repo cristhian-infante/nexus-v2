@@ -79,7 +79,7 @@ export function DetalleDeProgramacion({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-2 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex flex-col gap-2 border-b px-4 py-3 pr-14 lg:pr-4">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <p className="font-mono text-xs text-muted-foreground">{d.codigo}</p>

@@ -348,7 +348,7 @@ function DetalleDelMovimiento({
   if (restaurando) return <VolverAVersion m={m} alCerrar={() => setRestaurando(false)} />
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start gap-3 border-b p-4 pr-12 lg:pr-4">
+      <header className="flex items-start gap-3 border-b p-4 pr-14 lg:pr-4">
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold break-words">{m.registro}</h2>
           <p className="text-sm text-muted-foreground">

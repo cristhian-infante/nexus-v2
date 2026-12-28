@@ -160,7 +160,7 @@ export function CabeceraDePanel({
   children?: React.ReactNode
 }) {
   return (
-    <header className="flex items-center gap-3 border-b py-3 pr-12 pl-4 lg:pr-2">
+    <header className="flex items-center gap-3 border-b py-3 pr-14 pl-4 lg:pr-2">
       <h2 className="min-w-0 flex-1 text-base font-semibold text-balance">{titulo}</h2>
       {children}
       <Button

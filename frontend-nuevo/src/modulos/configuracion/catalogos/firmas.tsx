@@ -288,7 +288,7 @@ function PanelFirma({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start gap-2 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-start gap-2 border-b px-4 py-3 pr-14 lg:pr-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-balance">{tecnico.nombre}</h2>
           <p className="truncate text-sm text-muted-foreground">{tecnico.correo}</p>

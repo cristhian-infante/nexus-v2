@@ -69,7 +69,7 @@ export function VolverAVersion({ m, alCerrar }: { m: Movimiento; alCerrar: () =>
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start gap-2 border-b p-4 pr-12 lg:pr-4">
+      <header className="flex items-start gap-2 border-b p-4 pr-14 lg:pr-4">
         <Button
           variant="ghost"
           size="icon"

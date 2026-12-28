@@ -3,6 +3,8 @@
  * una fila y qué campos tiene su formulario. La pantalla es una sola para todos.
  */
 
+import { dinero } from '@/modulos/inventario/lineas/modelo'
+import { fecha } from '@/nucleo/formato'
 import { API_SOPORTE, PUEDE_CATALOGOS_SOPORTE, PUEDE_RESPONSABLES } from './soporte/modelo'
 
 export type ClaveCatalogo =
@@ -40,6 +42,8 @@ export interface CampoCatalogo {
   etiqueta: string
   tipo: 'texto' | 'area' | 'numero' | 'fecha' | 'si-no' | 'opcion' | 'varias'
   fuente?: Fuente
+  /** Solo las opciones que en `de` traen lo elegido en `campo` (los fabricantes de ese tipo); al cambiarlo se vacía */
+  segun?: { campo: string; de: string; falta: string }
   ayuda?: string
   placeholder?: string
   /** Ocupa todo el ancho del formulario */
@@ -430,6 +434,7 @@ export const CATALOGOS: Catalogo[] = [
         etiqueta: 'Fabricante',
         tipo: 'opcion',
         fuente: { api: '/api/inventario/fabricantes/activos' },
+        segun: { campo: 'tipoActivoId', de: 'tipoActivos', falta: 'Elige el tipo primero' },
       },
       {
         clave: 'nombre',
@@ -453,7 +458,8 @@ export const CATALOGOS: Catalogo[] = [
         f.cpu,
         f.ramGb && `${f.ramGb} GB RAM`,
         f.ssdGb && `${f.ssdGb} GB SSD`,
-        f.precioReposicion != null && `${f.monedaReposicion ?? 'USD'} ${f.precioReposicion}`,
+        f.precioReposicion != null &&
+          dinero(Number(f.precioReposicion), String(f.monedaReposicion ?? 'USD')),
       ]),
     valores: (f) => ({
       tipoActivoId: ref(f?.tipoActivo) ? String(ref(f?.tipoActivo)!.id) : '',
@@ -526,7 +532,11 @@ export const CATALOGOS: Catalogo[] = [
     ],
     nombre: (f) => String(f.nombre),
     detalle: (f) =>
-      unir([f.operador, f.cargoFijo != null && `${f.moneda ?? 'PEN'} ${f.cargoFijo}`, f.datos]),
+      unir([
+        f.operador,
+        f.cargoFijo != null && dinero(Number(f.cargoFijo), String(f.moneda ?? 'PEN')),
+        f.datos,
+      ]),
     uso: (f) => ({
       texto: plural(Number(f.lineas), 'línea', 'líneas'),
       cantidad: Number(f.lineas),
@@ -576,7 +586,8 @@ export const CATALOGOS: Catalogo[] = [
       { clave: 'observaciones', etiqueta: 'Observaciones', tipo: 'area', ancho: true },
     ],
     nombre: (f) => String(f.codigo ?? f.nombre),
-    detalle: (f) => unir([f.operador, f.empresa, f.fechaFin && `vence ${f.fechaFin}`]),
+    detalle: (f) =>
+      unir([f.operador, f.empresa, f.fechaFin && `vence ${fecha(String(f.fechaFin))}`]),
     uso: (f) => ({
       texto: plural(Number(f.lineas), 'línea', 'líneas'),
       cantidad: Number(f.lineas),
@@ -671,12 +682,25 @@ export function validarBusquedaCatalogos(b: Record<string, unknown>): BusquedaCa
 }
 
 /** Las opciones de una lista que vino de la API (un arreglo, o el arreglo de una propiedad) */
-export function opcionesDe(fuente: Fuente, respuesta: unknown): Opcion[] {
+export function opcionesDe(
+  fuente: Fuente,
+  respuesta: unknown,
+  segun?: { de: string; elegido: string; actual: string },
+): Opcion[] {
   if ('fijas' in fuente) return fuente.fijas
   const lista = (
     fuente.clave ? (respuesta as Record<string, unknown> | undefined)?.[fuente.clave] : respuesta
   ) as Record<string, unknown>[] | undefined
-  return (lista ?? []).map((o) => ({
+  const visibles = segun
+    ? (lista ?? []).filter(
+        (o) =>
+          String(o[fuente.valor ?? 'id']) === segun.actual ||
+          ((o[segun.de] as { id: number }[] | undefined) ?? []).some(
+            (x) => String(x.id) === segun.elegido,
+          ),
+      )
+    : (lista ?? [])
+  return visibles.map((o) => ({
     valor: String(o[fuente.valor ?? 'id']),
     titulo: String(o[fuente.titulo ?? 'nombre']),
   }))

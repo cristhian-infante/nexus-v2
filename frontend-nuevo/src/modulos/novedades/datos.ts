@@ -271,6 +271,21 @@ export const VERSIONES: VersionPublicada[] = [
       },
       {
         tipo: 'corregido',
+        icono: ListChecks,
+        texto:
+          'Nueva solicitud: muestra a quien de verdad la aprueba y, si no se puede enviar, dice por qué.',
+        permiso: 'soporte.solicitudes.crear',
+        desde: '4.0.1',
+      },
+      {
+        tipo: 'corregido',
+        icono: Smartphone,
+        texto:
+          'En el celular los formatos se ven completos y se amplían, y ningún botón ni menú se sale de la pantalla.',
+        desde: '4.0.1',
+      },
+      {
+        tipo: 'corregido',
         icono: Network,
         texto: 'La MAC y la IP se escriben siempre con su formato correcto.',
         permiso: 'inventario.equipos.editar',

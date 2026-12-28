@@ -189,7 +189,7 @@ export function DetalleDeLinea({ id, alCerrar }: { id: number; alCerrar: () => v
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-center gap-3 border-b px-4 py-3 pr-14 lg:pr-4">
         <LogoOperador linea={l} grande />
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold tabular-nums">{numeroLegible(l.numero)}</h2>

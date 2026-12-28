@@ -210,12 +210,25 @@ function CrearProveedor({
     if (Object.keys(faltan).length) return
     setGuardando(true)
     try {
-      await api.post('/api/inventario/empresas', {
-        razonSocial: razonSocial.trim(),
-        abreviatura: abreviatura.trim(),
-        ruc: ruc || null,
-        perteneceHolding: false,
-      })
+      const guardar = (abreviatura: string) =>
+        api.post('/api/inventario/empresas', {
+          razonSocial: razonSocial.trim(),
+          abreviatura,
+          ruc: ruc || null,
+          perteneceHolding: false,
+        })
+      // La que propone el sistema puede tenerla otra empresa: se prueba con un número al final (IMPRESION2)
+      for (let intento = 1; ; intento++) {
+        try {
+          const base = abreviatura.trim()
+          await guardar(intento === 1 ? base : `${base.slice(0, 9)}${intento}`)
+          break
+        } catch (e) {
+          const campos = Object.keys(ErrorApi.desde(e).errores)
+          const repetida = campos.length === 1 && campos[0] === 'abreviatura'
+          if (propia !== null || !repetida || intento === 9) throw e
+        }
+      }
       toast.success(`${razonSocial.trim()} ya es un proveedor.`)
       void queryClient.invalidateQueries({ queryKey: CLAVE })
       void queryClient.invalidateQueries({ queryKey: ['catalogos', 'empresas'] })

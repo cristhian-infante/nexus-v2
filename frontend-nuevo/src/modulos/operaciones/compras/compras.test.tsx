@@ -459,6 +459,34 @@ it('un proveedor que falta se crea ahí mismo, fuera del holding, y queda elegid
   ])
 })
 
+it('si otra empresa ya usa la abreviatura propuesta, prueba con la siguiente', async () => {
+  const normal = fetch
+  vi.stubGlobal('fetch', async (ruta: string, opciones?: RequestInit) => {
+    const respuesta = await normal(ruta, opciones)
+    return String(opciones?.body).includes('"IMPRESIONE"')
+      ? new Response(JSON.stringify({ errors: { abreviatura: ['Ya está en uso.'] } }), {
+          status: 422,
+        })
+      : respuesta
+  })
+  mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={vi.fn()} />), [
+    'inventario.empresas.crear',
+  ])
+  fireEvent.click(screen.getByLabelText('Proveedor'))
+  fireEvent.change(await screen.findByLabelText('Buscar proveedor'), {
+    target: { value: 'Impresiones Lima SAC' },
+  })
+  fireEvent.click(await screen.findByRole('option', { name: /Crear proveedor/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Crear y elegir' }))
+  await waitFor(() =>
+    expect(screen.getByLabelText('Proveedor')).toHaveTextContent('Impresiones Lima SAC'),
+  )
+  expect(guardados().map((p) => (p.cuerpo as { abreviatura: string }).abreviatura)).toEqual([
+    'IMPRESIONE',
+    'IMPRESION2',
+  ])
+})
+
 it('sin permiso para crear empresas, dice qué pedir', async () => {
   mostrar(enPanel(<FormularioCompra compra={null} alCambiar={vi.fn()} alTerminar={vi.fn()} />))
   fireEvent.click(screen.getByLabelText('Proveedor'))

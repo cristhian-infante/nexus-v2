@@ -586,7 +586,7 @@ function EditorPorBloques({
                   )}
                 </div>
                 <PanelLateral abierto={abierto === 'panel'} alCerrar={() => setAbierto(null)}>
-                  <SheetHeader className="border-b pr-12">
+                  <SheetHeader className="border-b pr-14">
                     <SheetTitle>{tituloDelPanel}</SheetTitle>
                     <SheetDescription className="sr-only">{formato.nombre}</SheetDescription>
                   </SheetHeader>

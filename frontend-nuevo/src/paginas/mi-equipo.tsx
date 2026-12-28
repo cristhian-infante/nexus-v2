@@ -68,7 +68,7 @@ export function VistaMiEquipo({ id: etiqueta }: PropsVista) {
   if (!e || !mio) {
     return (
       <>
-        <SheetHeader className="border-b pr-12">
+        <SheetHeader className="border-b pr-14">
           <SheetTitle>Tu equipo</SheetTitle>
           <SheetDescription className="sr-only">Los datos de tu equipo</SheetDescription>
         </SheetHeader>
@@ -110,7 +110,7 @@ export function VistaMiEquipo({ id: etiqueta }: PropsVista) {
 
   return (
     <>
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <div className="flex items-center gap-4">
           {e.imagen ? (
             <FotoAmpliable url={urlApi(e.imagen)} titulo={nombre} className="size-20 rounded-xl" />

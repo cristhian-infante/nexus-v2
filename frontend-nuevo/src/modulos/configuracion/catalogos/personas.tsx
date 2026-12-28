@@ -199,6 +199,7 @@ export function PersonasYUsuarios({ catalogo }: { catalogo: Catalogo }) {
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Buscador
+              className="sm:w-72"
               ref={buscador}
               etiqueta="Buscar personas y usuarios"
               ejemplo="Nombre, documento o correo"
@@ -436,7 +437,7 @@ function PanelUsuarioSinPersona({
   const [uniendo, setUniendo] = useState(false)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b px-4 py-3 pr-12 lg:pr-4">
+      <header className="flex items-center gap-3 border-b px-4 py-3 pr-14 lg:pr-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
           <UserRound className="size-5" aria-hidden />
         </span>

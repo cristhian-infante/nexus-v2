@@ -116,7 +116,7 @@ export function FichaDeCompra({
 
   return (
     <>
-      <header className="flex flex-wrap items-start gap-3 border-b p-4 pr-12 lg:pr-4">
+      <header className="flex flex-wrap items-start gap-3 border-b p-4 pr-14 lg:pr-4">
         <div className="min-w-0 flex-1 basis-32">
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
             <span className="wrap-anywhere">{compra.numeroDocumento}</span>

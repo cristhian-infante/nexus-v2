@@ -58,7 +58,7 @@ export function Novedades({ alCerrar }: { alCerrar: () => void }) {
 
   return (
     <>
-      <SheetHeader className="border-b pr-12">
+      <SheetHeader className="border-b pr-14">
         <SheetTitle ref={titulo} tabIndex={-1} className="outline-none">
           Novedades
         </SheetTitle>
