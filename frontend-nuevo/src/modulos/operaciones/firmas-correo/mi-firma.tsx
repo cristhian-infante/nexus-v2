@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { Copy, Download, Mail, Pencil, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,45 +17,41 @@ const consultaMiFirma = queryOptions({
   staleTime: 5 * 60_000,
 })
 
-/** "Mi firma de correo", desde Configuración: con la plantilla de su empresa y sus datos al día */
-export function PanelDeFirma({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
+/** La misma firma, abierta desde el aviso de Inicio */
+function PanelDeFirma({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
   return (
-    <PanelLateral abierto={abierto} alCerrar={alCerrar} ancho="lg">
-      <MiFirmaDeCorreo />
+    <PanelLateral ajustado abierto={abierto} alCerrar={alCerrar} ancho="lg">
+      <SheetHeader className="pr-12 pb-0">
+        <SheetTitle className="text-base font-semibold">Mi firma de correo</SheetTitle>
+        <SheetDescription className="sr-only">La que va al pie de tus correos</SheetDescription>
+      </SheetHeader>
+      <div className="min-h-0 overflow-y-auto px-3.5 pb-3.5">
+        <ContenidoDeFirma />
+      </div>
     </PanelLateral>
   )
 }
 
-function MiFirmaDeCorreo() {
+/** "Mi firma de correo": con la plantilla de su empresa y sus datos al día */
+export function ContenidoDeFirma() {
   const { data, error } = useQuery(consultaMiFirma)
   const plantilla = data?.disponible ? data.plantilla : null
   const fondo = useFondo(plantilla)
   const falla = error ?? fondo.error
-  return (
-    <>
-      <SheetHeader className="border-b pr-12">
-        <SheetTitle>Mi firma de correo</SheetTitle>
-        <SheetDescription>
-          {plantilla
-            ? `Con la plantilla de ${plantilla.empresa}.`
-            : 'La que va al pie de tus correos.'}
-        </SheetDescription>
-      </SheetHeader>
-      {falla ? (
-        <p role="alert" className="p-4 text-sm text-muted-foreground">
-          {ErrorApi.desde(falla).message}
-        </p>
-      ) : data && !plantilla ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          {data.motivo ?? 'Tu empresa aún no tiene una firma de correo.'}
-        </p>
-      ) : plantilla && fondo.data ? (
-        <Administrar plantilla={plantilla} fondo={fondo.data} datos={data?.datos ?? null} />
-      ) : (
-        <Skeleton className="m-4 h-48" />
-      )}
-    </>
-  )
+  if (falla)
+    return (
+      <p role="alert" className="px-2.5 pb-2 text-sm text-muted-foreground">
+        {ErrorApi.desde(falla).message}
+      </p>
+    )
+  if (data && !plantilla)
+    return (
+      <p className="px-2.5 pb-2 text-sm text-muted-foreground">
+        {data.motivo ?? 'Tu empresa aún no tiene una firma de correo.'}
+      </p>
+    )
+  if (!plantilla || !fondo.data) return <Skeleton className="h-64 rounded-2xl" />
+  return <Administrar plantilla={plantilla} fondo={fondo.data} datos={data?.datos ?? null} />
 }
 
 /** En Inicio, solo cuando su firma es nueva o cambió (la plantilla o sus datos): al verla u ocultarlo, no vuelve */
@@ -127,7 +122,7 @@ function recordar(clave: string, valor: string) {
   }
 }
 
-/** Verla en grande, copiarla, descargarla y cambiar el nombre con que sale */
+/** Verla como quedará en un correo, copiarla, descargarla y cambiar el nombre con que sale */
 function Administrar({
   plantilla,
   fondo,
@@ -139,7 +134,6 @@ function Administrar({
 }) {
   const lienzo = useRef<HTMLCanvasElement>(null)
   const [nombre, setNombre] = useState<string | null>(null)
-  const [grande, setGrande] = useState<string | null>(null)
   const { guardando, errores, guardar } = useGuardar('mi-firma')
   const guardarNombre = async () => {
     const listo = await guardar(
@@ -151,14 +145,20 @@ function Administrar({
 
   return (
     <>
-      <div className="overflow-y-auto p-4">
-        <button
-          type="button"
-          title="Ver en grande"
-          className="block w-full cursor-zoom-in overflow-hidden rounded-lg border bg-white"
-          style={{ maxWidth: plantilla.anchoFinal ?? 540 }}
-          onClick={() => setGrande(lienzo.current?.toDataURL('image/png') ?? null)}
-        >
+      <figure className="rounded-2xl bg-foreground/5 p-3">
+        <figcaption className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span aria-hidden className="mr-1 flex gap-1.5">
+            <i className="size-2 rounded-full bg-foreground/15" />
+            <i className="size-2 rounded-full bg-foreground/15" />
+            <i className="size-2 rounded-full bg-foreground/15" />
+          </span>
+          Así se verá al final de tus correos
+        </figcaption>
+        <div aria-hidden className="mt-3 mb-3.5 space-y-2">
+          <div className="h-1.5 w-2/5 rounded-full bg-foreground/10" />
+          <div className="h-1.5 w-3/4 rounded-full bg-foreground/10" />
+        </div>
+        <div className="overflow-hidden rounded-xl bg-white">
           <LienzoDeFirma
             ref={lienzo}
             fondo={fondo}
@@ -168,77 +168,66 @@ function Administrar({
             limiteTexto={plantilla.limiteTexto}
             titulo="Tu firma de correo"
           />
-        </button>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}>
-            <Copy aria-hidden />
-            Copiar imagen
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void descargarFirma(lienzo.current, datos, plantilla.anchoFinal)}
-          >
-            <Download aria-hidden />
-            Descargar
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setNombre(nombre === null ? (datos?.nombreFirma ?? '') : null)}
-          >
-            <Pencil aria-hidden />
-            Cambiar nombre
-          </Button>
         </div>
-        {nombre !== null && (
-          <form
-            noValidate
-            className="mt-3 flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void guardarNombre()
-            }}
-          >
-            <Campo
-              etiqueta="Nombre en tu firma"
-              htmlFor="mi-firma-nombre"
-              error={errores.nombre}
-              ayuda="Por ejemplo, un nombre y un apellido. Vacío usa tu nombre completo."
-            >
-              <Input
-                id="mi-firma-nombre"
-                maxLength={100}
-                placeholder={`${datos?.nombres ?? ''} ${datos?.apellidos ?? ''}`.trim()}
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-              />
-            </Campo>
-            <Button type="submit" size="sm" className="self-start" disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar nombre'}
-            </Button>
-          </form>
-        )}
-        <p className="mt-3 text-xs text-pretty text-muted-foreground">
-          En Outlook: Configuración › Cuentas › Firmas › Nueva firma, y pega la imagen. Si un dato
-          está mal, pide a RR.HH. que lo corrija: aquí se actualiza solo.
-        </p>
+      </figure>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          className="rounded-full px-4"
+          onClick={() => void copiarFirma(lienzo.current, plantilla.anchoFinal)}
+        >
+          <Copy aria-hidden />
+          Copiar firma
+        </Button>
+        <Button
+          variant="secondary"
+          className="rounded-full px-4"
+          onClick={() => void descargarFirma(lienzo.current, datos, plantilla.anchoFinal)}
+        >
+          <Download aria-hidden />
+          Descargar
+        </Button>
+        <Button
+          variant="secondary"
+          className="rounded-full px-4"
+          aria-expanded={nombre !== null}
+          onClick={() => setNombre(nombre === null ? (datos?.nombreFirma ?? '') : null)}
+        >
+          <Pencil aria-hidden />
+          Cambiar nombre
+        </Button>
       </div>
-      <Dialog open={!!grande} onOpenChange={(abierto) => !abierto && setGrande(null)}>
-        <DialogContent className="sm:max-w-5xl">
-          <DialogTitle>Tu firma de correo</DialogTitle>
-          <DialogDescription>
-            En grande. Al copiarla o descargarla sale del tamaño del correo.
-          </DialogDescription>
-          {grande && (
-            <img
-              src={grande}
-              alt="Tu firma de correo"
-              className="w-full rounded-lg border bg-white"
+      {nombre !== null && (
+        <form
+          noValidate
+          className="mt-3 flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void guardarNombre()
+          }}
+        >
+          <Campo
+            etiqueta="Nombre en tu firma"
+            htmlFor="mi-firma-nombre"
+            error={errores.nombre}
+            ayuda="Por ejemplo, un nombre y un apellido. Vacío usa tu nombre completo."
+          >
+            <Input
+              id="mi-firma-nombre"
+              maxLength={100}
+              placeholder={`${datos?.nombres ?? ''} ${datos?.apellidos ?? ''}`.trim()}
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
             />
-          )}
-        </DialogContent>
-      </Dialog>
+          </Campo>
+          <Button type="submit" className="self-start rounded-full px-4" disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar nombre'}
+          </Button>
+        </form>
+      )}
+      <p className="mt-3 text-xs text-pretty text-muted-foreground">
+        En Outlook: Configuración › Cuentas › Firmas › Nueva firma, y pégala. Si un dato está mal,
+        pide a RR.HH. que lo corrija: aquí se actualiza solo.
+      </p>
     </>
   )
 }

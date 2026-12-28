@@ -229,6 +229,27 @@ export function mayusculasIniciales(texto: string): string {
     .join('')
 }
 
+/** Siglas de áreas, puestos, sedes y empresas que no se pasan a minúsculas */
+const SIGLAS = new Set(
+  'ABC AC CD CFO CS CSO DIB DYC FFWW FT HP OC OSF PCP PDP PHR PLX PPTT PT RRHH SST TAC TI'.split(
+    ' ',
+  ),
+)
+
+/** Mayúsculas iniciales, sin tocar las siglas: "ASISTENTE DE TI" → "Asistente de TI" */
+export function tituloConSiglas(texto: string): string {
+  const originales = texto.split(/(\s+)/)
+  return mayusculasIniciales(texto)
+    .split(/(\s+)/)
+    .map((palabra, i) => {
+      const original = originales[i]
+      // "S.A.C." y "RR.HH." van como están; "ADM." no: solo tiene un punto al final
+      const conPuntos = /\.\S/.test(original)
+      return conPuntos || SIGLAS.has(original.replace(/[^\p{L}\p{N}]/gu, '')) ? original : palabra
+    })
+    .join('')
+}
+
 function conFormato(texto: string, formato: FormatoTexto | null | undefined): string {
   switch (formato) {
     case 'titulo':
@@ -294,6 +315,8 @@ export function textoDelCampo(
       texto = campo.texto ?? ''
   }
 
+  // Solo el puesto lleva siglas; en un nombre, un apellido corto se confundiría con una
+  if (campo.tipo === 'cargo' && campo.formato === 'titulo') return tituloConSiglas(texto)
   return conFormato(texto, campo.formato)
 }
 

@@ -59,6 +59,15 @@ describe('firma de correo', () => {
     expect(mayusculasIniciales('de la planta')).toBe('De la Planta')
   })
 
+  it('en el puesto las siglas se quedan en mayúsculas', () => {
+    expect(
+      textoDelCampo(campo({ tipo: 'cargo', formato: 'titulo' }), {
+        ...DAHALLANA,
+        cargo: 'ASISTENTE DE INFRAESTRUCTURA TI',
+      }),
+    ).toBe('Asistente de Infraestructura TI')
+  })
+
   it('el nombre puede ser un nombre y un apellido, o el que la persona eligió para su firma', () => {
     expect(
       textoDelCampo(

@@ -21,6 +21,18 @@ const PERFIL = {
   avisarTeams: false,
   teamsDisponible: true,
 }
+const ACTA = {
+  id: 9,
+  codigo: 'ACT-9',
+  tipo: 'ENTREGA',
+  estado: 'PENDIENTE',
+  version: 1,
+  equipo: 'HP ENVY',
+  creadaEn: '2026-11-12T10:00:00',
+  firmas: [],
+  evidencias: [],
+  posteriores: [],
+}
 const pedidos = vi.fn()
 let novedadesVistas = '4.0.0'
 let misEquipos: object[] = []
@@ -54,7 +66,11 @@ beforeEach(() => {
           ? { sinLeer: 3, hayMas: false, notificaciones: [] }
           : String(url).includes('/api/novedades')
             ? { version: '4.0.0', versionVista: novedadesVistas }
-            : {}
+            : String(url).includes('/actas/9')
+              ? ACTA
+              : String(url).includes('/api/inventario/actas')
+                ? { datos: [ACTA], pagina: 1, porPagina: 20, total: 1, ultimaPagina: 1 }
+                : {}
     return new Response(JSON.stringify(cuerpo), {
       headers: { 'Content-Type': 'application/json' },
     })
@@ -66,9 +82,11 @@ afterEach(() => vi.unstubAllGlobals())
 const perfilDeArriba = async () =>
   within(await screen.findByRole('banner')).getByRole('button', { name: 'Tu perfil y opciones' })
 
+const volver = () => fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
+
 async function abrirConfiguracion() {
-  fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Configuración' }))
+  fireEvent.click(await perfilDeArriba())
+  fireEvent.click(await screen.findByRole('button', { name: 'Configuración' }))
 }
 
 describe('la barra', () => {
@@ -78,15 +96,15 @@ describe('la barra', () => {
     const foto = await within(await screen.findByRole('banner')).findByRole('button', {
       name: 'Tu perfil y opciones, con novedades',
     })
-    fireEvent.keyDown(foto, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Novedades.*4\.0\.0/ }))
+    fireEvent.click(foto)
+    fireEvent.click(await screen.findByRole('button', { name: /Novedades.*4\.0\.0/ }))
     await screen.findByText('Usas la versión 4.0.0')
   })
 
   it('el video de cómo se usa siempre se abre desde el menú de perfil', async () => {
     abrir([])
-    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Cómo se usa/ }))
+    fireEvent.click(await perfilDeArriba())
+    fireEvent.click(await screen.findByRole('button', { name: /^Cómo se usa/ }))
     expect(await screen.findByRole('list', { name: 'Partes del video' })).toBeInTheDocument()
   })
 
@@ -148,8 +166,8 @@ describe('la barra', () => {
     abrir([])
     const boton = await perfilDeArriba()
     expect(await within(boton).findByText('Analista de TI')).toBeInTheDocument()
-    fireEvent.keyDown(boton, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
+    fireEvent.click(boton)
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Ruiz/ }))
     const panel = within(await screen.findByRole('dialog'))
     expect(await panel.findByText('Analista de TI')).toBeInTheDocument()
     expect(panel.getByText('Paita, TI')).toBeInTheDocument()
@@ -158,7 +176,7 @@ describe('la barra', () => {
   it('en Configuración se elige por dónde llegan los avisos', async () => {
     abrir([])
     await abrirConfiguracion()
-    fireEvent.click(await screen.findByRole('switch', { name: 'Teams' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Avisos por Teams' }))
     await waitFor(() =>
       expect(pedidos).toHaveBeenCalledWith(
         'PUT',
@@ -166,7 +184,9 @@ describe('la barra', () => {
         JSON.stringify({ correo: true, teams: true }),
       ),
     )
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Teams' })).toBeChecked())
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Avisos por Teams' })).toBeChecked(),
+    )
   })
 
   it('Mi perfil dice cuántos equipos tienes y los muestra ahí mismo al tocarlos', async () => {
@@ -179,13 +199,25 @@ describe('la barra', () => {
     })
     misEquipos = [1, 2, 3, 4, 5, 6, 7].map(equipo)
     abrir([])
-    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
-    const panel = within(await screen.findByRole('dialog'))
-    expect(panel.queryByText('HP Modelo 7')).toBeNull()
-    fireEvent.click(await panel.findByRole('button', { name: /7\s*Equipos/ }))
-    expect(panel.getByText('HP Modelo 7')).toBeInTheDocument()
-    fireEvent.click(panel.getByRole('button', { name: 'Volver a tu perfil' }))
-    expect(panel.queryByText('HP Modelo 7')).toBeNull()
+    fireEvent.click(await perfilDeArriba())
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Ruiz/ }))
+    expect(screen.queryByText('HP Modelo 7')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: /Mis equipos\s*7/ }))
+    expect(screen.getByText('HP Modelo 7')).toBeInTheDocument()
+    volver()
+    expect(await screen.findByRole('dialog', { name: 'Mi perfil' })).toBeInTheDocument()
+    volver()
+    expect(await screen.findByRole('dialog', { name: 'Tu cuenta' })).toBeInTheDocument()
+  })
+
+  it('las actas se listan ahí mismo, una se abre al lado y al cerrarla se vuelve a la lista', async () => {
+    abrir([])
+    fireEvent.click(await perfilDeArriba())
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Ruiz/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Mis actas\s*1/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Entrega de HP ENVY.*Por firmar/ }))
+    expect(await screen.findByRole('heading', { name: 'ACT-9' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(await screen.findByRole('dialog', { name: 'Mis actas' })).toBeInTheDocument()
   })
 })

@@ -15,16 +15,13 @@ import { PanelVistaRapida } from '@/compartido/vista-rapida'
 import { useCamino, useIrAEntrada, type Entrada } from '@/nucleo/camino'
 import { Escaner } from '@/modulos/inventario/equipos/escaner'
 import { Novedades } from '@/modulos/novedades/novedades'
-import { PanelDeFirma } from '@/modulos/operaciones/firmas-correo/mi-firma'
 import { nombreApp } from '@/nucleo/marca'
 import { VentanaGuia } from '@/paginas/guia/video-guia'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
-import { Configuracion } from './configuracion'
 import { LugarDelEncabezado } from './encabezado'
 import { Hoja } from './hoja'
 import { pantallaDe } from './menu'
-import { MiPerfil } from './perfil'
 import { Todo } from './todo'
 
 /**
@@ -99,16 +96,9 @@ export function Armazon() {
           <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
             <Todo alCerrar={cerrar} />
           </Hoja>
-          <PanelLateral ajustado abierto={hoja === 'perfil'} alCerrar={cerrar}>
-            <MiPerfil alCerrar={cerrar} />
-          </PanelLateral>
-          <PanelLateral ajustado abierto={hoja === 'configuracion'} alCerrar={cerrar}>
-            <Configuracion alAbrirFirma={() => setHoja('firma')} />
-          </PanelLateral>
           <PanelLateral abierto={hoja === 'novedades'} alCerrar={cerrar}>
             <Novedades alCerrar={cerrar} />
           </PanelLateral>
-          <PanelDeFirma abierto={hoja === 'firma'} alCerrar={cerrar} />
           <VentanaGuia abierta={hoja === 'guia'} alCerrar={cerrar} />
           <PanelVistaRapida />
           <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />

@@ -1,30 +1,21 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import {
-  ArrowLeft,
-  ChevronRight,
-  FileSignature,
-  Laptop,
-  Mail,
-  MapPin,
-  UserRound,
-} from 'lucide-react'
-import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { ChevronRight, FileSignature, Laptop, Mail, MapPin, UserRound } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { useVistaRapida } from '@/compartido/vista-rapida'
-import { nombreDeEquipo, type MiEquipo } from '@/paginas/inicio-modelo'
-import { api } from '@/nucleo/api'
+import { cn } from '@/lib/utils'
+import { API_ACTAS, ESTADOS, type BandejaActas } from '@/modulos/inventario/actas/modelo'
+import { TIPO_DE_ACTA } from '@/modulos/inventario/equipos/modelo'
+import { api, ErrorApi } from '@/nucleo/api'
+import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
+import { nombreDeEquipo } from '@/paginas/inicio-modelo'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
+import { BotonVolver, ContenidoDeFila, FILA_DE_CUENTA } from './fila-de-cuenta'
 import { legible } from './legible'
 import { Portada } from './portada'
-
-const FILA = 'flex min-h-13 w-full items-center gap-3 py-2 text-left text-sm hover:text-primary'
-const CUADRO = 'grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary'
-const TARJETA =
-  'flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent/50'
 
 /** GET /api/yo/perfil: su ficha (de RR. HH. y Microsoft) y por dónde le llegan los avisos */
 export interface Perfil {
@@ -56,13 +47,27 @@ export const usePerfil = () =>
     staleTime: 5 * 60_000,
   })
 
-/** Mi perfil, en un panel al lado: quién soy y lo que tengo a mi cargo */
-export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
+/** Las actas de quien ingresó; la misma consulta que la vista "Mías" de Actas */
+const useMisActas = () => {
+  const parametros = { estado: 'TODAS', pagina: undefined }
+  return useQuery({
+    queryKey: ['actas', 'bandeja', 'mias', parametros],
+    queryFn: () => api.get<BandejaActas>(API_ACTAS, parametros),
+  })
+}
+
+/** Mi perfil: quién soy y lo que tengo a mi cargo */
+export function MiPerfil({
+  alVolver,
+  alVer,
+}: {
+  alVolver: () => void
+  alVer: (vista: 'equipos' | 'actas') => void
+}) {
   const { usuario } = useSesion()
   const { consulta: inicio } = usePendientes()
-  const [vista, setVista] = useState<'resumen' | 'equipos'>('resumen')
+  const actas = useMisActas().data?.total
   const ficha = usePerfil().data?.ficha
-  const equipos = inicio.data?.misEquipos ?? []
   const porFirmar = inicio.data?.mios.actasPorFirmar ?? 0
   const puesto = ficha?.cargo ?? ficha?.area
   const lugar = [ficha?.sede, ficha?.area]
@@ -76,139 +81,159 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
   ].filter(({ valor }) => valor)
 
   return (
-    <>
-      <Portada empresa={ficha?.empresa} />
-      <SheetHeader className="-mt-4 flex-row items-start gap-3.5 px-5 pt-0 pb-2">
-        <Cara usuario={usuario} className="-mt-5 size-22 text-2xl ring-4 ring-popover" />
-        <div className="min-w-0 pt-0.5">
-          <SheetTitle className="text-lg leading-tight font-semibold text-balance">
-            {usuario.nombre}
-          </SheetTitle>
-          <SheetDescription>{puesto && legible(puesto)}</SheetDescription>
-        </div>
-      </SheetHeader>
-      <div className="-mt-4 min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-5">
-        {vista === 'resumen' && (
-          <>
-            <ul className="space-y-2 text-sm">
-              {datos.map(({ icono: Icono, titulo, valor }) => (
-                <li key={titulo} className="flex items-start gap-3">
-                  <Icono role="img" aria-label={titulo} className="size-5 shrink-0 text-primary" />
-                  <span className="min-w-0 break-words">{valor}</span>
-                </li>
-              ))}
-            </ul>
-            <h2 className="mt-5 font-semibold">Lo que tienes a tu cargo</h2>
-            <div className="mt-2 grid grid-cols-2 gap-2.5">
-              <button type="button" onClick={() => setVista('equipos')} className={TARJETA}>
-                <span className={CUADRO}>
-                  <Laptop className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 leading-tight">
-                  <span className="block text-xl font-semibold tabular-nums">{equipos.length}</span>
-                  <span className="text-muted-foreground">
-                    {equipos.length === 1 ? 'Equipo' : 'Equipos'}
-                  </span>
-                </span>
-              </button>
-              <Link
-                to="/inventario/actas"
-                search={{ vista: 'MIAS' } as never}
-                onClick={alCerrar}
-                className={TARJETA}
-              >
-                <span className={CUADRO}>
-                  <FileSignature className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 leading-tight">
-                  <span className="block font-semibold">Actas</span>
-                  <span
-                    className={porFirmar ? 'font-medium text-primary' : 'text-muted-foreground'}
-                  >
-                    {porFirmar ? `${porFirmar} por firmar` : 'Ver las tuyas'}
-                  </span>
-                </span>
-              </Link>
-            </div>
-          </>
-        )}
-        {vista === 'equipos' && (
-          <>
-            <Volver titulo="Tus equipos" alVolver={() => setVista('resumen')} />
-            <MisEquipos equipos={equipos} alCerrar={alCerrar} />
-          </>
-        )}
+    <div className="min-h-0 overflow-y-auto overscroll-contain">
+      <div className="relative">
+        <Portada empresa={ficha?.empresa} />
+        <BotonVolver
+          alVolver={alVolver}
+          className="absolute top-2.5 left-2.5 bg-black/35 text-white hover:bg-black/55 focus-visible:ring-white"
+        />
       </div>
-    </>
-  )
-}
-
-function Volver({ titulo, alVolver }: { titulo: string; alVolver: () => void }) {
-  return (
-    <div className="-ml-2 flex items-center gap-1">
-      <button
-        type="button"
-        autoFocus
-        aria-label="Volver a tu perfil"
-        onClick={alVolver}
-        className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted"
-      >
-        <ArrowLeft className="size-5" aria-hidden />
-      </button>
-      <h2 className="font-semibold">{titulo}</h2>
+      <div className="flex items-start gap-3.5 px-4">
+        <Cara usuario={usuario} className="-mt-5 size-22 text-2xl ring-4 ring-popover" />
+        <div className="min-w-0 pt-2">
+          <h2 className="text-lg leading-tight font-semibold text-balance">{usuario.nombre}</h2>
+          {puesto && <p className="text-sm text-muted-foreground">{legible(puesto)}</p>}
+        </div>
+      </div>
+      <ul className="space-y-1.5 px-5 pt-3 pb-2 text-sm">
+        {datos.map(({ icono: Icono, titulo, valor }) => (
+          <li key={titulo} className="flex items-start gap-3">
+            <Icono
+              role="img"
+              aria-label={titulo}
+              className="mt-px size-4.5 shrink-0 text-muted-foreground"
+            />
+            <span className="min-w-0 break-words">{valor}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="px-2.5 pb-2.5">
+        <button type="button" onClick={() => alVer('equipos')} className={FILA_DE_CUENTA}>
+          <ContenidoDeFila icono={Laptop} titulo="Mis equipos">
+            <Cuenta valor={inicio.data?.misEquipos.length} />
+          </ContenidoDeFila>
+        </button>
+        <button type="button" onClick={() => alVer('actas')} className={FILA_DE_CUENTA}>
+          <ContenidoDeFila
+            icono={FileSignature}
+            tono="naranja"
+            titulo="Mis actas"
+            nota={porFirmar ? `${porFirmar} por firmar` : null}
+          >
+            <Cuenta valor={actas} />
+          </ContenidoDeFila>
+        </button>
+      </div>
     </div>
   )
 }
 
-function MisEquipos({ equipos, alCerrar }: { equipos: MiEquipo[]; alCerrar: () => void }) {
+function Cuenta({ valor }: { valor: number | undefined }) {
+  return (
+    <>
+      <span className="font-semibold text-primary tabular-nums">{valor}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </>
+  )
+}
+
+/** Los equipos a mi cargo: cada uno se ve al lado, sin salir de la pantalla */
+export function MisEquipos({ alCerrar }: { alCerrar: () => void }) {
   const { puede } = useSesion()
   const { abrir } = useVistaRapida()
-  const veFicha = puede('inventario.equipos.ver-detalle')
-  if (equipos.length === 0)
-    return <p className="mt-2 text-sm text-muted-foreground">No tienes equipos a tu cargo.</p>
+  const { consulta: inicio } = usePendientes()
+  const vista = puede('inventario.equipos.ver-detalle') ? 'equipo' : 'mi-equipo'
+  if (inicio.isError) return <Falla error={inicio.error} />
+  if (!inicio.data) return <Skeleton className="h-24" />
+  if (inicio.data.misEquipos.length === 0)
+    return (
+      <p className="px-2.5 pb-2 text-sm text-muted-foreground">No tienes equipos a tu cargo.</p>
+    )
   return (
-    <ul className="mt-1 divide-y">
-      {equipos.map((e) => {
-        const contenido = (
-          <>
-            <span className={CUADRO}>
-              <IconoDeEquipo tipo={e.tipo} />
-            </span>
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-medium">{nombreDeEquipo(e)}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {e.lineaNumero ? `Línea ${e.lineaNumero}` : e.tipo}
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </>
-        )
-        return (
-          <li key={e.asignacionId}>
-            {veFicha ? (
-              <Link
-                to="/inventario/equipos/$etiqueta"
-                params={{ etiqueta: e.etiqueta }}
-                onClick={alCerrar}
-                className={FILA}
-              >
-                {contenido}
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  alCerrar()
-                  void abrir('mi-equipo', e.etiqueta)
-                }}
-                className={FILA}
-              >
-                {contenido}
-              </button>
-            )}
-          </li>
-        )
-      })}
+    <ul>
+      {inicio.data.misEquipos.map((e) => (
+        <li key={e.asignacionId}>
+          <button
+            type="button"
+            onClick={() => {
+              alCerrar()
+              void abrir(vista, e.etiqueta)
+            }}
+            className={FILA_DE_CUENTA}
+          >
+            <ContenidoDeFila
+              dibujo={<IconoDeEquipo tipo={e.tipo} />}
+              titulo={nombreDeEquipo(e)}
+              nota={e.lineaNumero ? `Línea ${e.lineaNumero}` : e.tipo}
+            />
+          </button>
+        </li>
+      ))}
     </ul>
+  )
+}
+
+/** Mis actas, las últimas primero: al tocar una se abre al lado para verla o firmarla */
+export function MisActas({
+  alAbrir,
+  alCerrar,
+}: {
+  alAbrir: (id: number) => void
+  alCerrar: () => void
+}) {
+  const { data, error } = useMisActas()
+  if (error) return <Falla error={error} />
+  if (!data) return <Skeleton className="h-24" />
+  if (data.datos.length === 0)
+    return (
+      <p className="px-2.5 pb-2 text-sm text-pretty text-muted-foreground">
+        Cuando TI te entregue un equipo, aquí verás su acta para firmarla.
+      </p>
+    )
+  return (
+    <>
+      <ul>
+        {data.datos.map((a) => (
+          <li key={a.id}>
+            <button type="button" onClick={() => alAbrir(a.id)} className={FILA_DE_CUENTA}>
+              <ContenidoDeFila
+                icono={FileSignature}
+                tono={a.estado === 'PENDIENTE' ? 'naranja' : 'gris'}
+                titulo={`${TIPO_DE_ACTA[a.tipo]} de ${a.equipo ?? a.etiqueta ?? a.codigo}`}
+                nota={fecha(a.creadaEn)}
+              >
+                <span
+                  className={cn(
+                    'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                    ESTADOS[a.estado].tono,
+                  )}
+                >
+                  {ESTADOS[a.estado].titulo}
+                </span>
+              </ContenidoDeFila>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {data.ultimaPagina > 1 && (
+        <Link
+          to="/inventario/actas"
+          search={{ vista: 'MIAS' } as never}
+          onClick={alCerrar}
+          className="mt-1 block rounded-2xl px-2.5 py-2.5 text-sm font-medium text-primary hover:underline"
+        >
+          Ver las {data.total}
+        </Link>
+      )}
+    </>
+  )
+}
+
+function Falla({ error }: { error: unknown }) {
+  return (
+    <p role="alert" className="px-2.5 pb-2 text-sm text-muted-foreground">
+      {ErrorApi.desde(error).message}
+    </p>
   )
 }
