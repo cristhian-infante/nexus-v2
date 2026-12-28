@@ -5,15 +5,10 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  Mail,
-  Monitor,
-  Moon,
   CirclePlay,
   Search,
   Settings,
   Sparkles,
-  Sun,
-  type LucideIcon,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -24,7 +19,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { aparienciaGuardada, guardarApariencia, type Apariencia } from '@/nucleo/apariencia'
 import { useAvisos } from '@/nucleo/avisos'
 import { useNovedades } from '@/modulos/novedades/modelo'
 import { nombreApp } from '@/nucleo/marca'
@@ -43,7 +37,8 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { buscaDeTodos, menuVisible } from './navegacion'
 import { salir, usePerfil } from './perfil'
 
-export type HojaAbierta = 'todo' | 'perfil' | 'novedades' | 'firma' | 'guia' | 'escaner' | null
+export type HojaAbierta =
+  'todo' | 'perfil' | 'configuracion' | 'novedades' | 'firma' | 'guia' | 'escaner' | null
 
 const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactElement> = {
   Soporte: IconoSoporte,
@@ -51,12 +46,6 @@ const ICONO_AREA: Record<string, (p: { encendido: boolean }) => React.ReactEleme
   Control: IconoControl,
   Gestión: IconoGestion,
 }
-
-const TEMAS: { valor: Apariencia; titulo: string; icono: LucideIcon }[] = [
-  { valor: 'light', titulo: 'Claro', icono: Sun },
-  { valor: 'dark', titulo: 'Oscuro', icono: Moon },
-  { valor: 'system', titulo: 'Sistema', icono: Monitor },
-]
 
 const FOCO =
   'outline-none focus-visible:ring-2 max-md:focus-visible:ring-ring md:focus-visible:ring-white'
@@ -180,7 +169,7 @@ export function Barra({ activa, alAbrir }: Props) {
   )
 }
 
-/** Quien ingresó: su ficha, el tema, qué cambió en el sistema y salir */
+/** El menú de la foto, solo para ir a otro sitio: su perfil, su configuración, la ayuda y salir */
 function MenuDePerfil({
   movil = false,
   alAbrir,
@@ -194,8 +183,6 @@ function MenuDePerfil({
   const ficha = usePerfil().data?.ficha
   // Quien no tiene puesto ni en RR.HH. ni en Microsoft ve su área
   const puesto = ficha?.cargo ?? ficha?.area
-  const lugar = [ficha?.area, ficha?.sede].filter(Boolean).join(', ')
-  const [tema, setTema] = useState(aparienciaGuardada)
   const opcion = 'min-h-11 gap-3 rounded-[0.625rem] px-2.5 font-medium'
   return (
     <DropdownMenu modal={false}>
@@ -237,45 +224,16 @@ function MenuDePerfil({
           <Cara usuario={usuario} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.94rem] font-semibold">{usuario.nombre}</span>
-            {ficha?.cargo && <span className="block truncate text-xs">{ficha.cargo}</span>}
-            <span className="block truncate text-xs font-normal text-muted-foreground">
-              {lugar || 'Ver mi perfil'}
-            </span>
+            <span className="block text-xs text-primary">Ver mi perfil</span>
           </span>
           <ChevronRight className="text-muted-foreground" aria-hidden />
         </DropdownMenuItem>
         <DropdownMenuSeparator className="mx-2.5 my-1.5" />
-        <p id="tema" className="px-2.5 pt-1 text-xs text-muted-foreground">
-          Tema
-        </p>
-        <div
-          role="group"
-          aria-labelledby="tema"
-          className="m-1.5 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
-        >
-          {TEMAS.map(({ valor, titulo, icono: Icono }) => (
-            <DropdownMenuItem
-              key={valor}
-              role="menuitemradio"
-              aria-checked={tema === valor}
-              onSelect={(evento) => {
-                // Se queda abierto: se ve el cambio y se puede volver atrás
-                evento.preventDefault()
-                guardarApariencia(valor)
-                setTema(valor)
-              }}
-              className="min-h-10 justify-center gap-1.5 px-1 text-xs font-medium aria-checked:bg-card aria-checked:text-primary aria-checked:shadow-xs"
-            >
-              <Icono className="size-4! text-current!" aria-hidden />
-              {titulo}
-            </DropdownMenuItem>
-          ))}
-        </div>
-        <DropdownMenuSeparator className="mx-2.5 my-1.5" />
-        <DropdownMenuItem onSelect={() => alAbrir('firma')} className={opcion}>
-          <Mail className="size-5!" aria-hidden />
-          Mi firma de correo
+        <DropdownMenuItem onSelect={() => alAbrir('configuracion')} className={opcion}>
+          <Settings className="size-5!" aria-hidden />
+          Configuración
         </DropdownMenuItem>
+        <DropdownMenuSeparator className="mx-2.5 my-1.5" />
         <DropdownMenuItem onSelect={() => alAbrir('guia')} className={opcion}>
           <CirclePlay className="size-5!" aria-hidden />
           Cómo se usa {nombreApp()}
@@ -292,9 +250,10 @@ function MenuDePerfil({
             </span>
           )}
         </DropdownMenuItem>
+        <DropdownMenuSeparator className="mx-2.5 my-1.5" />
         <DropdownMenuItem variant="destructive" onSelect={salir} className={opcion}>
           <LogOut className="size-5!" aria-hidden />
-          <span className="text-foreground">Cerrar sesión</span>
+          Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

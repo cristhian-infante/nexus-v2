@@ -1,30 +1,33 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, FileSignature } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  ArrowLeft,
+  ChevronRight,
+  FileSignature,
+  Laptop,
+  Mail,
+  MapPin,
+  UserRound,
+} from 'lucide-react'
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { useVistaRapida } from '@/compartido/vista-rapida'
-import { nombreDeEquipo } from '@/paginas/inicio-modelo'
-import { cn } from '@/lib/utils'
-import { api, ErrorApi } from '@/nucleo/api'
+import { nombreDeEquipo, type MiEquipo } from '@/paginas/inicio-modelo'
+import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
 import { legible } from './legible'
 import { Portada } from './portada'
 
-/** Cuántos equipos se ven sin tocar «Ver los N» */
-const A_LA_VISTA = 5
-const CAJA = 'mt-2 divide-y rounded-xl border px-3'
-const FILA = 'flex min-h-11 items-center gap-3 py-1.5 text-sm leading-tight hover:text-primary'
-const CUADRO = 'grid size-8 shrink-0 place-items-center rounded-lg bg-accent'
+const FILA = 'flex min-h-13 w-full items-center gap-3 py-2 text-left text-sm hover:text-primary'
+const CUADRO = 'grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary'
+const TARJETA =
+  'flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent/50'
 
 /** GET /api/yo/perfil: su ficha (de RR. HH. y Microsoft) y por dónde le llegan los avisos */
-interface Perfil {
+export interface Perfil {
   ficha: {
     correo: string | null
     cargo: string | null
@@ -53,39 +56,28 @@ export const usePerfil = () =>
     staleTime: 5 * 60_000,
   })
 
-/** Mi perfil, en un panel al lado: quién soy, lo que tengo a mi cargo y por dónde me avisan */
+/** Mi perfil, en un panel al lado: quién soy y lo que tengo a mi cargo */
 export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
-  const { usuario, puede } = useSesion()
-  const cliente = useQueryClient()
-  const { abrir } = useVistaRapida()
+  const { usuario } = useSesion()
   const { consulta: inicio } = usePendientes()
-  const consulta = usePerfil()
-  const perfil = consulta.data
-  const avisos = useMutation({
-    mutationFn: (valor: { correo: boolean; teams: boolean }) => api.put('/api/yo/avisos', valor),
-    onSuccess: (_, valor) =>
-      cliente.setQueryData<Perfil>(
-        ['perfil'],
-        (p) => p && { ...p, avisarCorreo: valor.correo, avisarTeams: valor.teams },
-      ),
-    onError: (error) => toast.error(ErrorApi.desde(error).message),
-  })
+  const [vista, setVista] = useState<'resumen' | 'equipos'>('resumen')
+  const ficha = usePerfil().data?.ficha
   const equipos = inicio.data?.misEquipos ?? []
+  const porFirmar = inicio.data?.mios.actasPorFirmar ?? 0
+  const puesto = ficha?.cargo ?? ficha?.area
+  const lugar = [ficha?.sede, ficha?.area]
+    .filter((v) => v != null && v !== '')
+    .map((v) => legible(v!))
+    .join(', ')
   const datos = [
-    ['Empresa', perfil?.ficha.empresa && legible(perfil.ficha.empresa)],
-    ['Sede', perfil?.ficha.sede && legible(perfil.ficha.sede)],
-    ['Área', perfil?.ficha.area && legible(perfil.ficha.area)],
-    ['Jefe', perfil?.ficha.jefe && legible(perfil.ficha.jefe)],
-    ['Correo', perfil?.ficha.correo ?? usuario.correo],
-  ].filter(([, valor]) => valor)
-  const puesto = perfil?.ficha.cargo ?? perfil?.ficha.area
-  const [todos, setTodos] = useState(false)
-  const visibles = todos ? equipos : equipos.slice(0, A_LA_VISTA)
-  const veFicha = puede('inventario.equipos.ver-detalle')
+    { icono: MapPin, titulo: 'Sede y área', valor: lugar },
+    { icono: UserRound, titulo: 'Jefe', valor: ficha?.jefe && `Jefe: ${legible(ficha.jefe)}` },
+    { icono: Mail, titulo: 'Correo', valor: ficha?.correo ?? usuario.correo },
+  ].filter(({ valor }) => valor)
 
   return (
     <>
-      <Portada empresa={perfil?.ficha.empresa} />
+      <Portada empresa={ficha?.empresa} />
       <SheetHeader className="-mt-4 flex-row items-start gap-3.5 px-5 pt-0 pb-2">
         <Cara usuario={usuario} className="-mt-5 size-22 text-2xl ring-4 ring-popover" />
         <div className="min-w-0 pt-0.5">
@@ -95,152 +87,128 @@ export function MiPerfil({ alCerrar }: { alCerrar: () => void }) {
           <SheetDescription>{puesto && legible(puesto)}</SheetDescription>
         </div>
       </SheetHeader>
-      <div className="-mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
-        {datos.length > 0 && (
-          <dl className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-snug">
-            {datos.map(([titulo, valor]) => (
-              <div key={titulo} className={cn('min-w-0', titulo === 'Correo' && 'col-span-2')}>
-                <dt className="text-xs text-muted-foreground">{titulo}</dt>
-                <dd className="font-medium break-words">{valor}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        <section aria-labelledby="a-cargo">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="a-cargo" className="flex items-center gap-2 font-semibold">
-              Lo que tienes a tu cargo
-              {equipos.length > 0 && (
-                <span className="rounded-full bg-accent px-2 text-xs leading-5 text-primary tabular-nums">
-                  {equipos.length}
-                </span>
-              )}
-            </h2>
-            {equipos.length > A_LA_VISTA && (
-              <button
-                type="button"
-                aria-expanded={todos}
-                onClick={() => setTodos(!todos)}
-                className="-my-2 min-h-10 text-sm font-medium text-primary hover:underline"
-              >
-                {todos ? 'Ver menos' : `Ver los ${equipos.length}`}
-              </button>
-            )}
-          </div>
-          <ul className={CAJA}>
-            {visibles.map((e) => {
-              const contenido = (
-                <>
-                  <span className={CUADRO}>
-                    <IconoDeEquipo tipo={e.tipo} className="text-primary" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{nombreDeEquipo(e)}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {e.lineaNumero ? `Línea ${e.lineaNumero}` : e.tipo}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                </>
-              )
-              return (
-                <li key={e.asignacionId}>
-                  {veFicha ? (
-                    <Link
-                      to="/inventario/equipos/$etiqueta"
-                      params={{ etiqueta: e.etiqueta }}
-                      onClick={alCerrar}
-                      className={FILA}
-                    >
-                      {contenido}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        alCerrar()
-                        void abrir('mi-equipo', e.etiqueta)
-                      }}
-                      className={cn(FILA, 'w-full text-left')}
-                    >
-                      {contenido}
-                    </button>
-                  )}
+      <div className="-mt-4 min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-5">
+        {vista === 'resumen' && (
+          <>
+            <ul className="space-y-2 text-sm">
+              {datos.map(({ icono: Icono, titulo, valor }) => (
+                <li key={titulo} className="flex items-start gap-3">
+                  <Icono role="img" aria-label={titulo} className="size-5 shrink-0 text-primary" />
+                  <span className="min-w-0 break-words">{valor}</span>
                 </li>
-              )
-            })}
-            <li>
+              ))}
+            </ul>
+            <h2 className="mt-5 font-semibold">Lo que tienes a tu cargo</h2>
+            <div className="mt-2 grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setVista('equipos')} className={TARJETA}>
+                <span className={CUADRO}>
+                  <Laptop className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-xl font-semibold tabular-nums">{equipos.length}</span>
+                  <span className="text-muted-foreground">
+                    {equipos.length === 1 ? 'Equipo' : 'Equipos'}
+                  </span>
+                </span>
+              </button>
               <Link
                 to="/inventario/actas"
                 search={{ vista: 'MIAS' } as never}
                 onClick={alCerrar}
-                className={FILA}
+                className={TARJETA}
               >
                 <span className={CUADRO}>
-                  <FileSignature className="size-5 text-primary" aria-hidden />
+                  <FileSignature className="size-5" aria-hidden />
                 </span>
-                <span className="flex-1 font-medium">Tus actas</span>
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 leading-tight">
+                  <span className="block font-semibold">Actas</span>
+                  <span
+                    className={porFirmar ? 'font-medium text-primary' : 'text-muted-foreground'}
+                  >
+                    {porFirmar ? `${porFirmar} por firmar` : 'Ver las tuyas'}
+                  </span>
+                </span>
               </Link>
-            </li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="avisame">
-          <h2 id="avisame" className="font-semibold">
-            Avísame también por
-          </h2>
-          {consulta.isError ? (
-            <p role="alert" className="mt-1 text-sm text-muted-foreground">
-              {ErrorApi.desde(consulta.error).message}
-            </p>
-          ) : !perfil ? (
-            <Skeleton className="mt-2 h-20" />
-          ) : (
-            <div className="mt-2 grid grid-cols-2 gap-2.5">
-              <Interruptor
-                titulo="Correo"
-                activo={perfil.avisarCorreo}
-                ocupado={avisos.isPending}
-                alCambiar={(correo) => avisos.mutate({ correo, teams: perfil.avisarTeams })}
-              />
-              <Interruptor
-                titulo="Teams"
-                nota={perfil.teamsDisponible ? undefined : 'No está configurado en este servidor'}
-                activo={perfil.teamsDisponible && perfil.avisarTeams}
-                ocupado={avisos.isPending || !perfil.teamsDisponible}
-                alCambiar={(teams) => avisos.mutate({ correo: perfil.avisarCorreo, teams })}
-              />
             </div>
-          )}
-        </section>
+          </>
+        )}
+        {vista === 'equipos' && (
+          <>
+            <Volver titulo="Tus equipos" alVolver={() => setVista('resumen')} />
+            <MisEquipos equipos={equipos} alCerrar={alCerrar} />
+          </>
+        )}
       </div>
     </>
   )
 }
 
-function Interruptor({
-  titulo,
-  nota,
-  activo,
-  ocupado,
-  alCambiar,
-}: {
-  titulo: string
-  /** Por qué no se puede usar */
-  nota?: string
-  activo: boolean
-  ocupado: boolean
-  alCambiar: (activo: boolean) => void
-}) {
+function Volver({ titulo, alVolver }: { titulo: string; alVolver: () => void }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium">
-      <span>
-        {titulo}
-        {nota && <span className="block text-xs font-normal text-muted-foreground">{nota}</span>}
-      </span>
-      <Switch checked={activo} disabled={ocupado} onCheckedChange={alCambiar} />
-    </label>
+    <div className="-ml-2 flex items-center gap-1">
+      <button
+        type="button"
+        autoFocus
+        aria-label="Volver a tu perfil"
+        onClick={alVolver}
+        className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted"
+      >
+        <ArrowLeft className="size-5" aria-hidden />
+      </button>
+      <h2 className="font-semibold">{titulo}</h2>
+    </div>
+  )
+}
+
+function MisEquipos({ equipos, alCerrar }: { equipos: MiEquipo[]; alCerrar: () => void }) {
+  const { puede } = useSesion()
+  const { abrir } = useVistaRapida()
+  const veFicha = puede('inventario.equipos.ver-detalle')
+  if (equipos.length === 0)
+    return <p className="mt-2 text-sm text-muted-foreground">No tienes equipos a tu cargo.</p>
+  return (
+    <ul className="mt-1 divide-y">
+      {equipos.map((e) => {
+        const contenido = (
+          <>
+            <span className={CUADRO}>
+              <IconoDeEquipo tipo={e.tipo} />
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate font-medium">{nombreDeEquipo(e)}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {e.lineaNumero ? `Línea ${e.lineaNumero}` : e.tipo}
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </>
+        )
+        return (
+          <li key={e.asignacionId}>
+            {veFicha ? (
+              <Link
+                to="/inventario/equipos/$etiqueta"
+                params={{ etiqueta: e.etiqueta }}
+                onClick={alCerrar}
+                className={FILA}
+              >
+                {contenido}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  alCerrar()
+                  void abrir('mi-equipo', e.etiqueta)
+                }}
+                className={FILA}
+              >
+                {contenido}
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

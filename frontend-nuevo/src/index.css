@@ -294,6 +294,10 @@
     border-radius: 1rem;
     overflow: hidden;
     box-shadow: 0 30px 80px -20px rgb(3 10 30 / 0.55);
+    &[data-ajustado] {
+      bottom: auto;
+      max-height: calc(100dvh - 1.5rem);
+    }
   }
 }
 

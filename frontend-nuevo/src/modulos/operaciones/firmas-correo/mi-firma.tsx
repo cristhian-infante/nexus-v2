@@ -18,7 +18,7 @@ const consultaMiFirma = queryOptions({
   staleTime: 5 * 60_000,
 })
 
-/** "Mi firma de correo", desde el menú de la foto: con la plantilla de su empresa y sus datos al día */
+/** "Mi firma de correo", desde Configuración: con la plantilla de su empresa y sus datos al día */
 export function PanelDeFirma({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
   return (
     <PanelLateral abierto={abierto} alCerrar={alCerrar} ancho="lg">
@@ -82,7 +82,7 @@ export function AvisoDeFirma({ usuario }: { usuario: number }) {
               {vista ? 'Tu firma de correo cambió.' : 'Tu firma de correo está lista.'}
             </b>{' '}
             <span className="text-muted-foreground">
-              Cópiala en Outlook. Siempre la tienes en el menú de tu foto.
+              Cópiala en Outlook. Siempre la tienes en Configuración, en el menú de tu foto.
             </span>
           </p>
           <Button

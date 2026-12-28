@@ -16,11 +16,14 @@ export function PanelLateral({
   abierto,
   alCerrar,
   ancho = 'md',
+  ajustado = false,
   children,
 }: {
   abierto: boolean
   alCerrar: () => void
   ancho?: 'md' | 'lg' | 'xl'
+  /** Termina donde acaba su contenido, en vez de llegar hasta abajo */
+  ajustado?: boolean
   children: React.ReactNode
 }) {
   const movil = useIsMobile()
@@ -28,9 +31,10 @@ export function PanelLateral({
     <Sheet open={abierto} onOpenChange={(a) => !a && alCerrar()}>
       <SheetContent
         side={movil ? 'bottom' : 'right'}
+        data-ajustado={ajustado || undefined}
         className={
           movil
-            ? 'h-[92dvh] rounded-t-2xl'
+            ? cn('rounded-t-2xl', ajustado ? 'max-h-[92dvh]' : 'h-[92dvh]')
             : cn(
                 'w-full',
                 ancho === 'md' && 'data-[side=right]:sm:max-w-md',

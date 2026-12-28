@@ -20,6 +20,7 @@ import { nombreApp } from '@/nucleo/marca'
 import { VentanaGuia } from '@/paginas/guia/video-guia'
 import { AvisoEnVivo } from './aviso-en-vivo'
 import { Barra, BarraMovil, type HojaAbierta } from './barra'
+import { Configuracion } from './configuracion'
 import { LugarDelEncabezado } from './encabezado'
 import { Hoja } from './hoja'
 import { pantallaDe } from './menu'
@@ -98,8 +99,11 @@ export function Armazon() {
           <Hoja abierta={hoja === 'todo'} alCerrar={cerrar} titulo={`Buscar en ${nombreApp()}`}>
             <Todo alCerrar={cerrar} />
           </Hoja>
-          <PanelLateral abierto={hoja === 'perfil'} alCerrar={cerrar}>
+          <PanelLateral ajustado abierto={hoja === 'perfil'} alCerrar={cerrar}>
             <MiPerfil alCerrar={cerrar} />
+          </PanelLateral>
+          <PanelLateral ajustado abierto={hoja === 'configuracion'} alCerrar={cerrar}>
+            <Configuracion alAbrirFirma={() => setHoja('firma')} />
           </PanelLateral>
           <PanelLateral abierto={hoja === 'novedades'} alCerrar={cerrar}>
             <Novedades alCerrar={cerrar} />

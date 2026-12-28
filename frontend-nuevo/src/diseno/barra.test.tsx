@@ -66,6 +66,11 @@ afterEach(() => vi.unstubAllGlobals())
 const perfilDeArriba = async () =>
   within(await screen.findByRole('banner')).getByRole('button', { name: 'Tu perfil y opciones' })
 
+async function abrirConfiguracion() {
+  fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Configuración' }))
+}
+
 describe('la barra', () => {
   it('avisa en la foto que hay novedades sin ver y las abre desde el menú, con la versión', async () => {
     novedadesVistas = '3.0.11'
@@ -85,23 +90,21 @@ describe('la barra', () => {
     expect(await screen.findByRole('list', { name: 'Partes del video' })).toBeInTheDocument()
   })
 
-  it('la firma de correo se abre desde el menú de perfil', async () => {
+  it('la firma de correo se abre desde Configuración', async () => {
     abrir([])
-    fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mi firma de correo' }))
+    await abrirConfiguracion()
+    fireEvent.click(await screen.findByRole('button', { name: /^Mi firma de correo/ }))
     expect(await screen.findByRole('dialog', { name: 'Mi firma de correo' })).toBeInTheDocument()
   })
 
-  it('el menú de perfil cambia el tema sin cerrarse', async () => {
+  it('el tema se cambia en Configuración', async () => {
     abrir([])
-    fireEvent.keyDown(await perfilDeArriba(), {
-      key: 'Enter',
-    })
-    const tema = await screen.findByRole('menuitemradio', { name: 'Oscuro' })
-    fireEvent.click(tema)
+    await abrirConfiguracion()
+    const oscuro = await screen.findByRole('radio', { name: 'Oscuro' })
+    fireEvent.click(oscuro)
     expect(document.documentElement).toHaveClass('dark')
-    expect(tema).toBeChecked()
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Claro' }))
+    expect(oscuro).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Claro' }))
     expect(document.documentElement).not.toHaveClass('dark')
   })
 
@@ -141,26 +144,21 @@ describe('la barra', () => {
     expect(await screen.findByRole('dialog', { name: 'Avisos' })).toBeInTheDocument()
   })
 
-  it('la barra dice el puesto, y el menú el puesto y debajo el área y la sede', async () => {
+  it('la barra dice el puesto, y Mi perfil el puesto con la sede y el área', async () => {
     abrir([])
     const boton = await perfilDeArriba()
     expect(await within(boton).findByText('Analista de TI')).toBeInTheDocument()
-    expect(within(boton).queryByText('TI')).toBeNull()
     fireEvent.keyDown(boton, { key: 'Enter' })
-    const perfil = await screen.findByRole('menuitem', { name: /Analista de TI/ })
-    expect(within(perfil).getByText('TI, Paita')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
+    const panel = within(await screen.findByRole('dialog'))
+    expect(await panel.findByText('Analista de TI')).toBeInTheDocument()
+    expect(panel.getByText('Paita, TI')).toBeInTheDocument()
   })
 
-  it('en Mi perfil se ve la ficha y se elige por dónde llegan los avisos', async () => {
+  it('en Configuración se elige por dónde llegan los avisos', async () => {
     abrir([])
-    fireEvent.keyDown(await perfilDeArriba(), {
-      key: 'Enter',
-    })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
-    expect(
-      await within(await screen.findByRole('dialog')).findByText('Analista de TI'),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('switch', { name: 'Teams' }))
+    await abrirConfiguracion()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Teams' }))
     await waitFor(() =>
       expect(pedidos).toHaveBeenCalledWith(
         'PUT',
@@ -171,7 +169,7 @@ describe('la barra', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Teams' })).toBeChecked())
   })
 
-  it('Mi perfil muestra cinco equipos y el resto se abre ahí mismo', async () => {
+  it('Mi perfil dice cuántos equipos tienes y los muestra ahí mismo al tocarlos', async () => {
     const equipo = (i: number) => ({
       asignacionId: i,
       etiqueta: `E${i}`,
@@ -184,9 +182,10 @@ describe('la barra', () => {
     fireEvent.keyDown(await perfilDeArriba(), { key: 'Enter' })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Ana Ruiz/ }))
     const panel = within(await screen.findByRole('dialog'))
-    fireEvent.click(await panel.findByRole('button', { name: 'Ver los 7' }))
+    expect(panel.queryByText('HP Modelo 7')).toBeNull()
+    fireEvent.click(await panel.findByRole('button', { name: /7\s*Equipos/ }))
     expect(panel.getByText('HP Modelo 7')).toBeInTheDocument()
-    fireEvent.click(panel.getByRole('button', { name: 'Ver menos' }))
+    fireEvent.click(panel.getByRole('button', { name: 'Volver a tu perfil' }))
     expect(panel.queryByText('HP Modelo 7')).toBeNull()
   })
 })
