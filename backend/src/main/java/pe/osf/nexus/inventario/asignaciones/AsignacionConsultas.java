@@ -63,7 +63,7 @@ public class AsignacionConsultas {
             """;
 
     private static final String BUSQUEDA = """
-             AND (:busqueda = '' OR e.etiqueta ILIKE :patron OR p.nombres ILIKE :patron OR p.apellidos ILIKE :patron
+             AND (:busqueda = '' OR e.etiqueta ILIKE :patron OR CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:patron, ' ', chr(37))
                   OR p.numero_documento ILIKE :patron)
             """;
 

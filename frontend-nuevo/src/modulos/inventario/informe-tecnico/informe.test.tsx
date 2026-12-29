@@ -98,12 +98,16 @@ describe('qué se puede hacer con el informe', () => {
   })
 })
 
-it('sin elegir el PDF no se envía; las características sin tocar van en null', async () => {
+it('sin el PDF o el diagnóstico no se envía; las características sin tocar van en null', async () => {
   expect(agregarInforme(new FormData(), { ...borradorDe(null), modo: 'SUBIR' })).toEqual({
     informePdf: 'Elige el PDF del informe.',
   })
   const envio = new FormData()
-  expect(agregarInforme(envio, borradorDe(null))).toBeNull()
+  const borrador = borradorDe(null)
+  expect(agregarInforme(envio, borrador)).toHaveProperty('informeDescripcion')
+  expect(envio.has('informe')).toBe(false)
+  borrador.datos.descripcion = 'No enciende: falla de la placa.'
+  expect(agregarInforme(envio, borrador)).toBeNull()
   expect(envio.has('informe')).toBe(true)
   expect(borradorDe(null).datos.caracteristicas).toBeNull()
 })

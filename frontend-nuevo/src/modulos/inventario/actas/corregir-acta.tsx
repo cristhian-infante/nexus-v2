@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,11 +15,22 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Campo, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
+import { avisoDeErrores, useIrAlError } from '@/compartido/ir-al-error'
+import { useSesion } from '@/nucleo/sesion'
 import {
   ETIQUETAS_CHECKLIST,
   MOTIVOS_DEVOLUCION,
   puntosDelChecklist,
 } from '@/modulos/inventario/equipos/modelo'
+import { InformeAhiMismo, type CuandoInforme } from '@/modulos/inventario/informe-tecnico/ahi-mismo'
+import {
+  agregarInforme,
+  apiInforme,
+  apiSinInforme,
+  borradorDe,
+} from '@/modulos/inventario/informe-tecnico/modelo'
+import { averiaEditable, cuerpoDeAveria, faltaEnAveria } from './averia'
+import { CamposDeAveria } from './campos-averia'
 import { CamposDeEntrega } from './campos-entrega'
 import {
   cuerpoDeEntrega,
@@ -27,7 +39,7 @@ import {
   type DatosEntrega,
   type EntregaEditada,
 } from './entrega'
-import { API_ACTAS, type DetalleActa } from './modelo'
+import { API_ACTAS, type DetalleActa, type InformeDelActa } from './modelo'
 
 type EstadoFisico = 'BUENO' | 'REGULAR' | 'DAÑADO'
 
@@ -40,12 +52,15 @@ type EstadoFisico = 'BUENO' | 'REGULAR' | 'DAÑADO'
 export function CorregirActa({
   acta,
   modo,
+  informe,
   alCerrar,
   alEditar,
   alReenviar,
 }: {
   acta: DetalleActa
   modo: 'editar' | 'reenviar'
+  /** En una devolución, cómo va su informe técnico (null: aún no se sabe) */
+  informe: InformeDelActa | null
   alCerrar: () => void
   alEditar: (acta: DetalleActa) => void
   /** El id de la versión nueva */
@@ -64,8 +79,23 @@ export function CorregirActa({
     (acta.estadoFisico as EstadoFisico | null) ?? null,
   )
   const [accesorios, setAccesorios] = useState((acta.accesorios ?? []).join(', '))
+  const [averia, setAveria] = useState(() => averiaEditable(acta))
+  const { puede } = useSesion()
+  const esAveria = !entrega && motivo === 'AVERIA'
+  // El que ya se hizo se corrige desde su tarjeta, en el acta
+  const pideInforme =
+    esAveria &&
+    informe !== null &&
+    !informe.informe &&
+    puede('inventario.asignaciones.devolver') &&
+    puede('inventario.asignaciones.ver')
+  const [cuandoInforme, setCuandoInforme] = useState<CuandoInforme>(
+    informe?.sinInforme ? 'SIN' : 'AHORA',
+  )
+  const [borrador, setBorrador] = useState(() => borradorDe(null))
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [enviando, setEnviando] = useState(false)
+  const irAlError = useIrAlError<HTMLDivElement>()
 
   const conDatos = entrega && modo === 'editar'
   const consulta = useQuery({
@@ -81,9 +111,27 @@ export function CorregirActa({
   const datos = editada ?? (originales ? entregaEditable(originales) : null)
 
   const guardar = async () => {
+    irAlError.alEnviar()
     if (conDatos && datos && originales) {
       const faltan = noSePuedenVaciar(datos, originales)
       if (Object.keys(faltan).length) return setErrores(faltan)
+    }
+    const envioDelInforme = new FormData()
+    const faltan = {
+      ...(esAveria ? faltaEnAveria(averia) : {}),
+      ...(pideInforme && cuandoInforme === 'AHORA'
+        ? agregarInforme(envioDelInforme, borrador)
+        : null),
+    }
+    if (Object.keys(faltan).length) return setErrores(faltan)
+    // El informe va aparte: con el motivo ya guardado como avería
+    const guardarInforme = async () => {
+      if (!pideInforme) return
+      const id = acta.asignacionId
+      if (cuandoInforme === 'AHORA') await api.post(apiInforme(id), envioDelInforme)
+      else if (cuandoInforme === 'SIN' && !informe.sinInforme) await api.post(apiSinInforme(id), {})
+      else if (cuandoInforme === 'DESPUES' && informe.sinInforme)
+        await api.delete(apiSinInforme(id))
     }
     const cuerpo = entrega
       ? {
@@ -94,6 +142,7 @@ export function CorregirActa({
       : {
           observacionesAdmin: observaciones.trim(),
           motivoDevolucion: motivo || null,
+          ...(esAveria ? cuerpoDeAveria(averia) : {}),
           estadoFisico,
           accesorios: accesorios
             .split(',')
@@ -104,9 +153,22 @@ export function CorregirActa({
     setEnviando(true)
     try {
       if (modo === 'editar') {
-        alEditar(await api.put<DetalleActa>(`${API_ACTAS}/${acta.id}`, cuerpo))
+        const corregida = await api.put<DetalleActa>(`${API_ACTAS}/${acta.id}`, cuerpo)
+        try {
+          await guardarInforme()
+        } finally {
+          // El acta ya cambió aunque el informe falle: se muestra y el formulario queda abierto para reintentar
+          alEditar(corregida)
+        }
       } else {
         const { id } = await api.post<{ id: number }>(`${API_ACTAS}/${acta.id}/regenerar`, cuerpo)
+        try {
+          await guardarInforme()
+        } catch (e) {
+          toast.error(
+            `El acta se reenvió, pero falta el informe técnico: ${ErrorApi.desde(e).message}`,
+          )
+        }
         alReenviar(id)
       }
       alCerrar()
@@ -140,7 +202,7 @@ export function CorregirActa({
           </p>
         )}
 
-        <div className="flex flex-col gap-4">
+        <div ref={irAlError.zona} className="flex flex-col gap-4">
           {conDatos &&
             (datos && originales ? (
               <CamposDeEntrega
@@ -188,6 +250,14 @@ export function CorregirActa({
                   alElegir={setMotivo}
                 />
               </Campo>
+              {esAveria && (
+                <CamposDeAveria
+                  valor={averia}
+                  alCambiar={setAveria}
+                  firmado={acta.precioFirmado}
+                  errores={errores}
+                />
+              )}
               <Campo etiqueta="Cómo volvió" error={errores.estadoFisico}>
                 <Opciones<EstadoFisico>
                   nombre="corregir-estado"
@@ -229,6 +299,21 @@ export function CorregirActa({
               onChange={(e) => setObservaciones(e.target.value)}
             />
           </Campo>
+          {pideInforme && (
+            <InformeAhiMismo
+              asignacionId={acta.asignacionId}
+              cuando={cuandoInforme}
+              alCambiarCuando={setCuandoInforme}
+              borrador={borrador}
+              alCambiar={setBorrador}
+              errores={errores}
+            />
+          )}
+          {irAlError.cuantos > 0 && (
+            <p className="text-sm text-destructive" role="alert">
+              {avisoDeErrores(irAlError.cuantos)}
+            </p>
+          )}
           {errores.general && (
             <p className="text-sm text-destructive" role="alert">
               {errores.general}

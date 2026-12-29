@@ -82,7 +82,7 @@ public class ActaPdf implements MuestraDeFormato {
     private PlantillaActa.Datos datos(long actaId) {
         Map<String, Object> acta = Filas.primeraONula(bd.queryForList("""
                 SELECT tipo_documento, codigo_documento, asignacion_id, snapshot_datos::text AS snapshot, checklist_configuracion::text AS checklist,
-                       observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, estado_fisico_equipo, costo_reparacion, moneda_reparacion,
+                       observaciones_admin, observaciones_usuario, motivo_devolucion, causa_averia, estado_fisico_equipo, costo_reparacion, moneda_reparacion, resultado_averia,
                        precio_venta, moneda_venta, cronograma_venta::text AS cronograma, creado_por, firma_ti_ruta, firma_ti_nombre, created_at, fecha_aprobacion
                   FROM actas WHERE id = ? AND deleted_at IS NULL
                 """, actaId));
@@ -132,6 +132,7 @@ public class ActaPdf implements MuestraDeFormato {
                 (String) acta.get("estado_fisico_equipo"),
                 (BigDecimal) acta.get("costo_reparacion"),
                 (String) acta.get("moneda_reparacion"),
+                (String) acta.get("resultado_averia"),
                 (BigDecimal) acta.get("precio_venta"),
                 (String) acta.get("moneda_venta"),
                 cronograma instanceof List<?> cuotas ? new ArrayList<>(cuotas) : List.of(),
@@ -181,7 +182,7 @@ public class ActaPdf implements MuestraDeFormato {
                 Map.of("nombres", "Rosa", "apellidos", "Vega Quispe", "tipo_documento", "DNI", "numero_documento", "45678912", "cargo", "Analista"),
                 Map.of("razon_social", "Oceano Seafood S.A.", "ruc", "20123456789"), Map.of("nombre", "Paita", "localidad", "Paita"),
                 Map.of("motivo_asignacion", "ASIGNACION_DIRECTA", "precio_reposicion", "1200.00", "moneda_reposicion", "USD", "accesorios", "Cargador"),
-                Map.of("office", true, "antivirus", true, "correo_mfa", true), null, null, "CESE", null, "BUENO", null, null,
+                Map.of("office", true, "antivirus", true, "correo_mfa", true), null, null, "CESE", null, "BUENO", null, null, null,
                 new BigDecimal("850.00"), "PEN",
                 List.of(Map.of("item", 1, "periodo", hoy.plusMonths(1).toString().substring(0, 7), "monto", "425.00"),
                         Map.of("item", 2, "periodo", hoy.plusMonths(2).toString().substring(0, 7), "monto", "425.00")),

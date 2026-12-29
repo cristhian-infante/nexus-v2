@@ -89,7 +89,7 @@ export function borradorDe(informe: InformeGuardado | null): Borrador {
   }
 }
 
-/** Pone el informe en el envío; devuelve el error si falta el PDF */
+/** Pone el informe en el envío; devuelve el error si falta el PDF o el diagnóstico */
 export function agregarInforme(
   envio: FormData,
   { modo, archivo, datos }: Borrador,
@@ -98,6 +98,9 @@ export function agregarInforme(
     if (!archivo) return { informePdf: 'Elige el PDF del informe.' }
     envio.append('informePdf', archivo)
     return null
+  }
+  if ((datos.descripcion ?? '').trim().length < 10) {
+    return { informeDescripcion: 'Describe el problema y el diagnóstico.' }
   }
   // Lo que quedó vacío va como null
   const limpios = Object.entries(datos).map(([campo, valor]) => [

@@ -70,6 +70,13 @@ export interface DetalleActa {
   motivoDevolucion: string | null
   estadoFisico: string | null
   accesorios: string[] | null
+  causaAveria: 'FALLA_EQUIPO' | 'ERROR_USUARIO' | null
+  /** Qué se paga si lo dañó la persona (vacío en las antiguas: la reparación) */
+  resultadoAveria: 'REPARAR' | 'REPONER' | 'POR_COTIZAR' | null
+  costoReparacion: number | null
+  monedaReparacion: string | null
+  /** En una devolución, el precio que la persona firmó al recibir el equipo */
+  precioFirmado: PrecioFirmado | null
   precioVenta: number | null
   monedaVenta: string | null
   creadaEn: string | null
@@ -86,6 +93,13 @@ export interface DetalleActa {
   motivoAnulacion: string | null
   fechaAnulacion: string | null
   anuladoPor: string | null
+}
+
+export interface PrecioFirmado {
+  monto: number
+  moneda: string
+  /** El código de su acta de entrega */
+  acta: string
 }
 
 export interface VersionActa {

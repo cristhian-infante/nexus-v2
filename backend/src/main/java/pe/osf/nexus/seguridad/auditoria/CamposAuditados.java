@@ -118,6 +118,7 @@ final class CamposAuditados {
             Map.entry("fecha_aprobacion", "Fecha de firma"),
             Map.entry("acta_anterior_id", "Acta anterior"),
             Map.entry("causa_averia", "Causa de la avería"),
+            Map.entry("resultado_averia", "Qué se paga por la avería"),
             Map.entry("costo_reparacion", "Costo de reparación"),
             Map.entry("moneda_reparacion", "Moneda de reparación"),
             Map.entry("precio_venta", "Precio de venta"),
@@ -320,7 +321,7 @@ final class CamposAuditados {
 
     /** Columnas con valores de un enum en MAYÚSCULAS ("EN_MANTENIMIENTO" → "En mantenimiento") */
     private static final Set<String> ENUMS = Set.of("estado", "estado_aprobacion", "categoria", "condicion_equipo", "tipo_asignacion", "motivo_asignacion", "motivo_devolucion",
-            "estado_fisico_equipo", "causa_averia", "tipo_compra", "tipo_documento", "tipo_licencia");
+            "estado_fisico_equipo", "causa_averia", "resultado_averia", "tipo_compra", "tipo_documento", "tipo_licencia");
 
     private static final Pattern FECHA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final Pattern FECHA_HORA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?([+-]\\d{2}:?\\d{2}|Z)?");

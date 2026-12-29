@@ -21,6 +21,7 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.asignaciones.Asignaciones;
+import pe.osf.nexus.inventario.equipos.EstadoDelEquipo;
 import pe.osf.nexus.inventario.ventas.CierreDeVenta;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
@@ -68,13 +69,13 @@ public class Actas {
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
     private final ListaDeEntrega listaDeEntrega;
+    private final EstadoDelEquipo estados;
 
     @Value("${nexus.frontend-url}")
     private String frontendUrl;
 
     /** Datos propios de un acta de devolución. */
-    public record DatosDevolucion(String motivoDevolucion, String estadoFisico, List<String> accesorios, String causaAveria,
-                                  BigDecimal costoReparacion, String monedaReparacion) {
+    public record DatosDevolucion(String motivoDevolucion, String estadoFisico, List<String> accesorios, Averia averia) {
     }
 
     // ── Creación ───────────────────────────────────────────────────────────────
@@ -142,9 +143,10 @@ public class Actas {
         columnas.put("motivo_devolucion", datos.motivoDevolucion());
         columnas.put("estado_fisico_equipo", datos.estadoFisico());
         columnas.put("accesorios_devueltos", json.writeValueAsString(datos.accesorios() == null ? List.of() : datos.accesorios()));
-        columnas.put("causa_averia", datos.causaAveria());
-        columnas.put("costo_reparacion", datos.costoReparacion());
-        columnas.put("moneda_reparacion", datos.monedaReparacion());
+        columnas.put("causa_averia", datos.averia().causa());
+        columnas.put("resultado_averia", datos.averia().resultado());
+        columnas.put("costo_reparacion", datos.averia().costo());
+        columnas.put("moneda_reparacion", datos.averia().moneda());
 
         return insertar(asignacionId, DEVOLUCION, columnas, observacionesAdmin, Map.of(), true);
     }
@@ -270,6 +272,7 @@ public class Actas {
     public void aprobar(long actaId, String firmaBase64, String observaciones, boolean aceptaTerminos, String ip, String agente) {
         var acta = paraFirmar(actaId);
         exigirInformeTecnico(acta, false);
+        exigirMonto(acta);
         // Quien firma acepta antes los términos del acta (se le muestran para leerlos antes de firmar)
         if (!aceptaTerminos) {
             throw new ErrorDeValidacion("aceptaTerminos", "Lee y acepta los términos del acta antes de firmar.");
@@ -330,6 +333,7 @@ public class Actas {
             throw new ErrorDeValidacion("general", "Solo se sube firmada un acta de entrega o devolución que espera su firma.");
         }
         exigirInformeTecnico(acta, true);
+        exigirMonto(acta);
 
         Long usuario = UsuarioActual.id();
         String quien = Filas.primeraONula(bd.query("SELECT name FROM users WHERE id = ?", (r, n) -> r.getString(1), usuario));
@@ -700,12 +704,14 @@ public class Actas {
     public record Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
                              List<String> accesorios, LocalDateTime fechaAsignacion, LocalDate fechaDevolucionEstimada,
                              String tipoAsignacion, BigDecimal precioReposicion, String monedaReposicion, String condicionEquipo,
-                             String accesoriosEntregados, String nombrePc, String nombreUsuarioPc) {
+                             String accesoriosEntregados, String nombrePc, String nombreUsuarioPc,
+                             String causaAveria, String resultadoAveria, BigDecimal costoReparacion, String monedaReparacion) {
 
         /** Solo los datos propios del acta (sin tocar los de la entrega). */
         public Correccion(Map<String, Boolean> checklist, String observacionesAdmin, String motivoDevolucion, String estadoFisico,
                           List<String> accesorios) {
-            this(checklist, observacionesAdmin, motivoDevolucion, estadoFisico, accesorios, null, null, null, null, null, null, null, null, null);
+            this(checklist, observacionesAdmin, motivoDevolucion, estadoFisico, accesorios, null, null, null, null, null, null, null, null, null, null,
+                    null, null, null);
         }
     }
 
@@ -728,7 +734,7 @@ public class Actas {
 
         Map<String, Object> anterior = bd.queryForMap("""
                 SELECT checklist_configuracion::text AS checklist, observaciones_admin, motivo_devolucion, estado_fisico_equipo,
-                       accesorios_devueltos::text AS accesorios, version
+                       accesorios_devueltos::text AS accesorios, version, causa_averia, resultado_averia, costo_reparacion, moneda_reparacion
                   FROM actas WHERE id = ?
                 """, actaId);
         String observaciones = cambios.observacionesAdmin() != null ? cambios.observacionesAdmin() : (String) anterior.get("observaciones_admin");
@@ -739,10 +745,12 @@ public class Actas {
             nueva = crearEntrega(acta.asignacionId(), checklist, observaciones);
         } else {
             List<String> accesorios = cambios.accesorios() != null ? cambios.accesorios() : leerLista(anterior.get("accesorios"));
-            nueva = crearDevolucion(acta.asignacionId(), new DatosDevolucion(
-                    cambios.motivoDevolucion() != null ? cambios.motivoDevolucion() : (String) anterior.get("motivo_devolucion"),
+            String motivo = motivoCorregido(cambios, anterior);
+            Averia averia = averiaCorregida(motivo, cambios, anterior);
+            corregirMotivo(acta, motivo);
+            nueva = crearDevolucion(acta.asignacionId(), new DatosDevolucion(motivo,
                     cambios.estadoFisico() != null ? cambios.estadoFisico() : (String) anterior.get("estado_fisico_equipo"),
-                    accesorios, null, null, null), observaciones);
+                    accesorios, averia), observaciones);
         }
 
         bd.update("UPDATE actas SET acta_anterior_id = ?, version = ? WHERE id = ?", actaId, ((Number) anterior.get("version")).intValue() + 1, nueva);
@@ -776,9 +784,7 @@ public class Actas {
             bd.update("UPDATE actas SET checklist_configuracion = CAST(? AS json) WHERE id = ?", json.writeValueAsString(checklist), actaId);
         }
         if (DEVOLUCION.equals(acta.tipo())) {
-            if (cambios.motivoDevolucion() != null && !cambios.motivoDevolucion().isBlank()) {
-                bd.update("UPDATE actas SET motivo_devolucion = ? WHERE id = ?", cambios.motivoDevolucion().trim(), actaId);
-            }
+            corregirAveria(acta, cambios);
             if (cambios.estadoFisico() != null && !cambios.estadoFisico().isBlank()) {
                 bd.update("UPDATE actas SET estado_fisico_equipo = ? WHERE id = ?", cambios.estadoFisico().trim(), actaId);
             }
@@ -791,6 +797,86 @@ public class Actas {
         bd.update("""
                 UPDATE actas SET snapshot_datos = CAST(? AS json), actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?
                 """, json.writeValueAsString(snapshots.construir(acta.asignacionId())), usuario, actaId);
+    }
+
+    /** El motivo, la causa y lo que se paga de una devolución por firmar; avisa a la persona cuando se pone el monto que faltaba */
+    private void corregirAveria(ActaResumida acta, Correccion cambios) {
+        if (vacioANulo(cambios.motivoDevolucion()) == null && cambios.causaAveria() == null && cambios.resultadoAveria() == null
+                && cambios.costoReparacion() == null && cambios.monedaReparacion() == null) {
+            return;
+        }
+        Map<String, Object> anterior = bd.queryForMap("""
+                SELECT motivo_devolucion, causa_averia, resultado_averia, costo_reparacion, moneda_reparacion FROM actas WHERE id = ?
+                """, acta.id());
+        String motivo = motivoCorregido(cambios, anterior);
+        Averia averia = averiaCorregida(motivo, cambios, anterior);
+        corregirMotivo(acta, motivo);
+        bd.update("""
+                UPDATE actas SET motivo_devolucion = ?, causa_averia = ?, resultado_averia = ?, costo_reparacion = ?, moneda_reparacion = ? WHERE id = ?
+                """, motivo, averia.causa(), averia.resultado(), averia.costo(), averia.moneda(), acta.id());
+
+        if (Averia.POR_COTIZAR.equals(anterior.get("resultado_averia")) && !Averia.POR_COTIZAR.equals(averia.resultado())) {
+            var aviso = datosDelAviso(acta.id());
+            avisar(aviso, "pendiente", "Tu acta de devolución ya tiene el monto", "clipboard-list",
+                    "TI completó lo que faltaba en el acta de devolución " + aviso.codigo() + aviso.equipo() + ". Revísala antes de firmarla.", null,
+                    "Ver el acta", aviso.beneficiarios(), null);
+        }
+    }
+
+    private static String motivoCorregido(Correccion cambios, Map<String, Object> anterior) {
+        String nuevo = vacioANulo(cambios.motivoDevolucion());
+        if (nuevo != null && !Asignaciones.MOTIVOS_DEVOLUCION.contains(nuevo)) {
+            throw new ErrorDeValidacion("motivoDevolucion", "El motivo de devolución no es válido.");
+        }
+
+        return nuevo != null ? nuevo : (String) anterior.get("motivo_devolucion");
+    }
+
+    /** Lo que no se envía queda como estaba; el monto anterior solo vale si se sigue pagando lo mismo */
+    private static Averia averiaCorregida(String motivo, Correccion cambios, Map<String, Object> anterior) {
+        String causa = cambios.causaAveria() != null ? cambios.causaAveria() : (String) anterior.get("causa_averia");
+        String antes = (String) anterior.get("resultado_averia");
+        String resultado = cambios.resultadoAveria() != null ? cambios.resultadoAveria() : antes;
+        boolean mismoPago = java.util.Objects.equals(resultado == null ? Averia.REPARAR : resultado, antes == null ? Averia.REPARAR : antes);
+        BigDecimal costo = cambios.costoReparacion() != null || !mismoPago ? cambios.costoReparacion() : (BigDecimal) anterior.get("costo_reparacion");
+        String moneda = cambios.monedaReparacion() != null ? cambios.monedaReparacion() : (String) anterior.get("moneda_reparacion");
+        var errores = new LinkedHashMap<String, String>();
+        Averia averia = Averia.de(motivo, causa, resultado, costo, moneda, errores);
+        if (!errores.isEmpty()) {
+            throw new ErrorDeValidacion(errores);
+        }
+
+        return averia;
+    }
+
+    /**
+     * El motivo también está en la asignación (de él depende que el acta espere el informe técnico) y decide cómo queda
+     * el equipo: inoperativo por avería, disponible si no. El equipo solo se mueve si nadie lo recibió después.
+     */
+    private void corregirMotivo(ActaResumida acta, String motivo) {
+        Map<String, Object> asignacion = bd.queryForMap("""
+                SELECT a.motivo_devolucion, a.equipo_id, e.estado, EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id) AS con_informe,
+                       NOT EXISTS (SELECT 1 FROM asignaciones otra WHERE otra.equipo_id = a.equipo_id AND otra.id > a.id AND otra.deleted_at IS NULL) AS ultima
+                  FROM asignaciones a JOIN equipos e ON e.id = a.equipo_id WHERE a.id = ? FOR UPDATE OF a
+                """, acta.asignacionId());
+        Object antes = asignacion.get("motivo_devolucion");
+        if (motivo == null || motivo.equals(antes)) {
+            return;
+        }
+        boolean averia = Averia.MOTIVO.equals(motivo);
+        if (!averia && Boolean.TRUE.equals(asignacion.get("con_informe"))) {
+            throw new ErrorDeValidacion("motivoDevolucion", "Esta devolución tiene un informe técnico: quítalo antes de cambiar el motivo.");
+        }
+        bd.update("""
+                UPDATE asignaciones SET motivo_devolucion = ?, sin_informe_tecnico = false, actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, motivo, UsuarioActual.id(), acta.asignacionId());
+
+        String esperado = averia ? "DISPONIBLE" : Averia.MOTIVO.equals(antes) ? "INOPERATIVO" : null;
+        if (Boolean.TRUE.equals(asignacion.get("ultima")) && asignacion.get("estado").equals(esperado)) {
+            estados.cambiar(((Number) asignacion.get("equipo_id")).longValue(), averia ? "INOPERATIVO" : "DISPONIBLE",
+                    "Se corrigió el motivo de la devolución · acta " + acta.codigo());
+        }
     }
 
     /** Los datos de la entrega del acta, para precargar el editor (solo un acta de entrega que aún se puede editar). */
@@ -957,6 +1043,14 @@ public class Actas {
         throw new ErrorDeValidacion("informe", "RECHAZADO".equals(validacion)
                 ? "Rechazaste el informe técnico: podrás firmar el acta cuando TI lo corrija y lo valides."
                 : "Primero revisa y firma el informe técnico de esta devolución.");
+    }
+
+    /** Daño del usuario por cotizar: nadie firma un cobro sin saber cuánto es */
+    private void exigirMonto(ActaResumida acta) {
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT COALESCE(resultado_averia, '') = ? FROM actas WHERE id = ?", Boolean.class,
+                Averia.POR_COTIZAR, acta.id()))) {
+            throw new ErrorDeValidacion("costoReparacion", "Falta el monto a pagar por el daño: el acta se podrá firmar cuando TI lo complete.");
+        }
     }
 
     public record ActaResumida(long id, String codigo, String tipo, String estado, long asignacionId, Long personaId) {

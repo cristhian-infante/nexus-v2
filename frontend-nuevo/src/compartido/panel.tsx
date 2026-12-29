@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
+import { avisoDeErrores, useIrAlError } from './ir-al-error'
 
 /** El panel lateral de las acciones: a la derecha en escritorio, desde abajo en el celular */
 export function PanelLateral({
@@ -63,12 +64,15 @@ export function FormularioDePanel({
   pie: React.ReactNode
   children: React.ReactNode
 }) {
+  const errores = useIrAlError<HTMLFormElement>()
   return (
     <form
+      ref={errores.zona}
       noValidate
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(evento) => {
         evento.preventDefault()
+        errores.alEnviar()
         alEnviar()
       }}
     >
@@ -77,7 +81,14 @@ export function FormularioDePanel({
         {descripcion && <SheetDescription className="text-pretty">{descripcion}</SheetDescription>}
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">{children}</div>
-      <SheetFooter className="flex-row border-t">{pie}</SheetFooter>
+      <SheetFooter className="flex-row flex-wrap border-t">
+        {errores.cuantos > 0 && (
+          <p role="alert" className="w-full text-sm text-destructive">
+            {avisoDeErrores(errores.cuantos)}
+          </p>
+        )}
+        {pie}
+      </SheetFooter>
     </form>
   )
 }
@@ -99,7 +110,10 @@ export function Campo({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <div
+      data-con-error={error ? '' : undefined}
+      className={cn('flex min-w-0 flex-col gap-1.5', className)}
+    >
       {htmlFor ? (
         <Label htmlFor={htmlFor}>{etiqueta}</Label>
       ) : (

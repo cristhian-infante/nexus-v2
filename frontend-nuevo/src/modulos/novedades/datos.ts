@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Smartphone,
   UserRound,
+  Wrench,
   UsersRound,
 } from 'lucide-react'
 import { PUEDE_PAPELERA } from '@/modulos/configuracion/papelera/modelo'
@@ -68,6 +69,19 @@ export const VERSIONES: VersionPublicada[] = [
           'Editar un acta por firmar vuelve a mostrar todos sus datos: precio, fechas, condición, accesorios y nombre de la PC.',
         permiso: 'inventario.actas.regenerar',
         enlace: '/inventario/actas',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Wrench,
+        texto:
+          'Devolución por avería: indica si falló el equipo o lo dañó la persona, cuánto paga y completa el informe técnico en el mismo formulario.',
+        permiso: 'inventario.asignaciones.devolver',
+      },
+      {
+        tipo: 'corregido',
+        icono: Search,
+        texto:
+          'En Equipos, Asignaciones, Actas y otras listas ya puedes buscar a una persona por nombre y apellido juntos.',
       },
       {
         tipo: 'mejorado',

@@ -40,14 +40,14 @@ public class RecordatoriosFirma {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final Map<String, String> TIPOS = Map.of("ENTREGA", "entrega", "DEVOLUCION", "devolución", "VENTA", "venta");
 
-    /** Pendientes que la persona sí puede firmar: no esperan el informe técnico de una avería ni su corrección */
+    /** Pendientes que la persona sí puede firmar: no esperan el informe técnico de una avería, su corrección ni el monto a pagar */
     private static final String POR_FIRMAR = """
               FROM actas ac
               JOIN asignaciones a ON a.id = ac.asignacion_id
               LEFT JOIN equipos e ON e.id = a.equipo_id
               LEFT JOIN personas p ON p.id = a.persona_id
               LEFT JOIN users u ON u.id = ac.creado_por
-             WHERE ac.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE'
+             WHERE ac.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE' AND ac.resultado_averia IS DISTINCT FROM 'POR_COTIZAR'
                AND NOT (ac.tipo_documento = 'DEVOLUCION' AND a.motivo_devolucion = 'AVERIA' AND NOT a.sin_informe_tecnico
                         AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id))
                AND NOT EXISTS (SELECT 1 FROM informes_tecnicos i WHERE i.asignacion_id = a.id AND i.validacion = 'RECHAZADO')
@@ -89,7 +89,7 @@ public class RecordatoriosFirma {
     public Via recordarAMano(long actaId) {
         var acta = bd.queryForList(COLUMNAS + POR_FIRMAR + " AND ac.id = ? FOR UPDATE OF ac", actaId);
         if (acta.isEmpty()) {
-            throw new ErrorDeValidacion("general", "Esta acta no espera la firma de la persona (ya se firmó, se cerró o espera el informe técnico).");
+            throw new ErrorDeValidacion("general", "Esta acta no espera la firma de la persona (ya se firmó, se cerró o espera el informe técnico o el monto a pagar).");
         }
         LocalDateTime ahora = LocalDateTime.now();
         var fila = acta.getFirst();

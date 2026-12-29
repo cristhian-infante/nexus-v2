@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DetalleDeActa } from './detalle-acta'
 import type { DetalleActa, InformeDelActa } from './modelo'
@@ -26,6 +26,11 @@ const acta = (cambios: Partial<DetalleActa> = {}): DetalleActa => ({
   motivoDevolucion: null,
   estadoFisico: null,
   accesorios: ['Cargador'],
+  causaAveria: null,
+  resultadoAveria: null,
+  costoReparacion: null,
+  monedaReparacion: null,
+  precioFirmado: null,
   precioVenta: null,
   monedaVenta: null,
   creadaEn: '2026-12-18T10:00:00',
@@ -67,11 +72,17 @@ function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa
   const pedidos: { url: string; cuerpo: unknown }[] = []
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
     if ((opciones.method ?? 'GET') !== 'GET') {
-      pedidos.push({ url, cuerpo: opciones.body ? JSON.parse(String(opciones.body)) : null })
+      pedidos.push({
+        url,
+        cuerpo: typeof opciones.body === 'string' ? JSON.parse(opciones.body) : opciones.body,
+      })
       if (url.endsWith('/recordar-firma')) return json({ via: 'USUARIO' })
     }
     if (url.includes('/api/yo')) {
       return json({ id: 7, nombre: 'Juan Pérez', correo: null, roles: [], permisos })
+    }
+    if (url.endsWith('/asignaciones/9/informe-tecnico')) {
+      return json({ cabecera: { caracteristicas: null }, informe: null })
     }
     if (url.endsWith('/informe-tecnico')) return json(informe ?? null)
     if (url.endsWith('/datos-entrega')) return json(ENTREGA)
@@ -142,6 +153,101 @@ describe('la persona y su acta', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Revisar y firmar' })).toBeDisabled(),
     )
+  })
+})
+
+const AVERIA: Partial<DetalleActa> = {
+  tipo: 'DEVOLUCION',
+  motivoDevolucion: 'AVERIA',
+  causaAveria: 'ERROR_USUARIO',
+  resultadoAveria: 'REPARAR',
+  costoReparacion: 350,
+  monedaReparacion: 'PEN',
+  precioFirmado: { monto: 4500, moneda: 'PEN', acta: 'ENT-2026-0012' },
+}
+const INFORME: InformeDelActa = { informe: null, esUsuario: false, falta: true, sinInforme: false }
+const GESTIONA = [
+  'inventario.actas.regenerar',
+  'inventario.asignaciones.devolver',
+  'inventario.asignaciones.ver',
+]
+
+async function editarActa() {
+  const mas = await screen.findByRole('button', { name: 'Más acciones del acta' })
+  await screen.findByRole('region', { name: 'Informe técnico' })
+  fireEvent.pointerDown(mas, { button: 0, ctrlKey: false })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar el acta' }))
+}
+
+describe('la devolución por avería', () => {
+  it('antes de firmar, la persona ve la causa, cuánto paga y el precio que firmó', async () => {
+    abrir(acta({ ...AVERIA, esBeneficiario: true }), [], { ...INFORME, falta: false })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar y firmar' }))
+    const firmar = within(screen.getByRole('dialog'))
+    expect(firmar.getByText('Motivo: Avería (daño del usuario)')).toBeInTheDocument()
+    expect(firmar.getByText('Pagas por la reparación')).toBeInTheDocument()
+    expect(firmar.getByText(/350/)).toBeInTheDocument()
+    expect(firmar.getByText('ENT-2026-0012')).toBeInTheDocument()
+  })
+
+  it('sin el monto no se firma; TI lo pone desde ahí mismo', async () => {
+    const porCotizar = { ...AVERIA, resultadoAveria: 'POR_COTIZAR', costoReparacion: null } as const
+    abrir(acta({ ...porCotizar, esBeneficiario: true }), [], { ...INFORME, falta: false })
+
+    expect(await screen.findByRole('button', { name: 'Revisar y firmar' })).toBeDisabled()
+    expect(screen.getByText('Por confirmar')).toBeInTheDocument()
+    cleanup()
+
+    const pedidos = abrir(acta(porCotizar), GESTIONA, {
+      ...INFORME,
+      falta: false,
+      sinInforme: true,
+    })
+    await screen.findByRole('region', { name: 'Informe técnico' })
+    fireEvent.click(screen.getByRole('button', { name: 'Poner el monto' }))
+    // Sin arreglo propone el precio que firmó; al repararlo, el monto lo escribe TI
+    fireEvent.click(await screen.findByRole('radio', { name: /No tiene arreglo/ }))
+    expect(screen.getByLabelText('Monto a pagar por el equipo')).toHaveValue(4500)
+    fireEvent.click(screen.getByRole('radio', { name: /Se repara/ }))
+    const costo = screen.getByLabelText('Costo de la reparación')
+    expect(costo).toHaveValue(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByText('Escribe lo que cobra el taller.')).toBeInTheDocument()
+
+    fireEvent.change(costo, { target: { value: '5000' } })
+    expect(screen.getByText(/cuesta más que el precio que firmó/)).toBeInTheDocument()
+    fireEvent.change(costo, { target: { value: '280' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    expect(pedidos[0].cuerpo).toMatchObject({
+      causaAveria: 'ERROR_USUARIO',
+      resultadoAveria: 'REPARAR',
+      costoReparacion: 280,
+      monedaReparacion: 'PEN',
+    })
+  })
+
+  it('al editar el acta, el informe técnico se completa ahí mismo', async () => {
+    const pedidos = abrir(acta({ ...AVERIA }), GESTIONA, INFORME)
+    await editarActa()
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Falla del equipo/ }))
+    const diagnostico = await screen.findByLabelText('Problema y diagnóstico')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByText('Describe el problema y el diagnóstico.')).toBeInTheDocument()
+    expect(pedidos).toEqual([])
+
+    fireEvent.change(diagnostico, { target: { value: 'No enciende: falla de la placa.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(pedidos).toHaveLength(2))
+    expect(pedidos[0].cuerpo).toMatchObject({
+      motivoDevolucion: 'AVERIA',
+      causaAveria: 'FALLA_EQUIPO',
+      costoReparacion: null,
+    })
+    expect(pedidos[1].url).toMatch(/\/asignaciones\/9\/informe-tecnico$/)
+    expect(pedidos[1].cuerpo).toBeInstanceOf(FormData)
   })
 })
 

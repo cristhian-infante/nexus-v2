@@ -181,6 +181,16 @@ class ActaPdfTest extends PruebaIntegracion {
                             "Estado: INOPERATIVO")
                     .doesNotContain("CONSTANCIA DE ENTREGA", "Estado: USADO");
         }
+        // Sin arreglo se paga el equipo; por cotizar, el monto aún no se sabe
+        bd.update("UPDATE actas SET resultado_averia = 'REPONER', costo_reparacion = 4500 WHERE id = ?", id);
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(texto(documento)).contains("PEN 4,500.00 (no tiene arreglo: se paga el equipo)");
+        }
+        bd.update("UPDATE actas SET resultado_averia = 'POR_COTIZAR', costo_reparacion = NULL WHERE id = ?", id);
+        try (PDDocument documento = Loader.loadPDF(pdf.generar(id))) {
+            assertThat(texto(documento)).contains("Por confirmar");
+        }
         // Sin avería, su estado físico al devolverlo
         assertThat(PlantillaActa.estadoAlDevolver("CESE", "REGULAR", "USADO")).isEqualTo("REGULAR");
         assertThat(PlantillaActa.estadoAlDevolver("CESE", null, "NUEVO")).isEqualTo("NUEVO");

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.actas.Actas;
 import pe.osf.nexus.actas.Actas.DatosDevolucion;
+import pe.osf.nexus.actas.Averia;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
@@ -34,7 +35,6 @@ public class Asignaciones {
 
     public static final Set<String> TIPOS = Set.of("ASIGNACION_DIRECTA", "PRESTAMO_TEMPORAL", "CAMBIO_EQUIPO");
     public static final Set<String> MOTIVOS_DEVOLUCION = Set.of("AVERIA", "CESE", "ACTUALIZACION", "PRESTAMO", "OTRO");
-    public static final Set<String> CAUSAS_AVERIA = Set.of("FALLA_EQUIPO", "ERROR_USUARIO");
     public static final Set<String> ESTADOS_FISICOS = Set.of("BUENO", "REGULAR", "DAÑADO");
     public static final Set<String> MONEDAS = Set.of("PEN", "USD");
     public static final Set<String> CONDICIONES = Set.of("NUEVO", "USADO");
@@ -56,7 +56,7 @@ public class Asignaciones {
                                   String accesorios, Long solicitudId) {
     }
 
-    public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria,
+    public record DatosDevolucionEquipo(LocalDateTime fechaDevolucion, String motivoDevolucion, String causaAveria, String resultadoAveria,
                                         BigDecimal costoReparacion, String monedaReparacion, String estadoFisico, List<String> accesorios,
                                         String notas, Boolean devolverLineas, Boolean sinInformeTecnico) {
     }
@@ -303,19 +303,7 @@ public class Asignaciones {
             errores.put("motivoDevolucion", "El motivo de devolución no es válido.");
         }
         boolean averia = "AVERIA".equals(motivo);
-        String causa = averia ? vacioANulo(datos.causaAveria()) : null;
-        if (averia && (causa == null || !CAUSAS_AVERIA.contains(causa))) {
-            errores.put("causaAveria", "Indica la causa de la avería.");
-        }
-        boolean cobra = "ERROR_USUARIO".equals(causa);
-        if (cobra && (datos.costoReparacion() == null || datos.costoReparacion().signum() < 0
-                || datos.costoReparacion().compareTo(new BigDecimal("99999999.99")) > 0)) {
-            errores.put("costoReparacion", "Indica el costo de reparación.");
-        }
-        String monedaReparacion = cobra ? (vacioANulo(datos.monedaReparacion()) == null ? "PEN" : datos.monedaReparacion()) : null;
-        if (monedaReparacion != null && !MONEDAS.contains(monedaReparacion)) {
-            errores.put("monedaReparacion", "La moneda debe ser PEN o USD.");
-        }
+        Averia pago = Averia.de(motivo, datos.causaAveria(), datos.resultadoAveria(), datos.costoReparacion(), datos.monedaReparacion(), errores);
         String estadoFisico = vacioANulo(datos.estadoFisico());
         if (estadoFisico != null && !ESTADOS_FISICOS.contains(estadoFisico)) {
             errores.put("estadoFisico", "El estado físico no es válido.");
@@ -343,8 +331,7 @@ public class Asignaciones {
                 motivo == null ? "Devolución de equipo" : motivo, notas, sinInforme, usuario, usuario, asignacionId);
 
         lineas.devolverConEquipo(asignacionId, !Boolean.FALSE.equals(datos.devolverLineas()), fechaDevolucion);
-        long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), causa,
-                cobra ? datos.costoReparacion() : null, monedaReparacion), notas);
+        long actaId = actas.crearDevolucion(asignacionId, new DatosDevolucion(motivo, estadoFisico, datos.accesorios(), pago), notas);
         evidencias.guardarDeActa((Long) asignacion[1], (String) asignacion[2], asignacionId, actaId, "DEVOLUCION", fotos);
         if (informeTecnico != null) {
             informesTecnicos.guardar(asignacionId, informeTecnico);
@@ -403,7 +390,7 @@ public class Asignaciones {
         LocalDateTime fecha = (datos.fecha() == null ? LocalDateTime.now() : datos.fecha()).withNano(0);
         String nota = "Transferido a " + destino + (vacioANulo(datos.observaciones()) == null ? "." : ": " + datos.observaciones().trim());
 
-        Resultado devolucion = devolver(asignacionId, new DatosDevolucionEquipo(fecha, "OTRO", null, null, null, datos.estadoFisico(), null,
+        Resultado devolucion = devolver(asignacionId, new DatosDevolucionEquipo(fecha, "OTRO", null, null, null, null, datos.estadoFisico(), null,
                 nota.length() > 1000 ? nota.substring(0, 1000) : nota, false, null), List.of());
         String tipo = "VENTA".equals(actual[2]) ? "ASIGNACION_DIRECTA" : (String) actual[2];
         // El precio de reposición se confirma o se actualiza al entregar (el equipo pudo depreciarse); sin dato, pasa el que tenía

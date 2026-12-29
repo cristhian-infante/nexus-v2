@@ -542,6 +542,14 @@ public class InformesTecnicos {
         }
         agregar(partes, String.join(" ", memoria));
         agregar(partes, f.get("sistema"));
+        // Una impresora, un monitor… no tienen procesador ni memoria: qué equipo es
+        if (partes.isEmpty()) {
+            var equipo = new ArrayList<String>();
+            agregar(equipo, f.get("tipo"));
+            agregar(equipo, f.get("marca"));
+            agregar(equipo, f.get("modelo"));
+            agregar(partes, String.join(" ", equipo));
+        }
 
         return new Cabecera((String) f.get("usuario"), (String) f.get("numero_documento"), (String) f.get("tipo"), (String) f.get("marca"),
                 (String) f.get("modelo"), (String) f.get("numero_serie"), partes.isEmpty() ? null : String.join(" / ", partes));

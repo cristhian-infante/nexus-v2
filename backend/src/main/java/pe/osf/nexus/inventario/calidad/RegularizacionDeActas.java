@@ -111,7 +111,7 @@ public class RegularizacionDeActas {
         // Lo que se corrigió en el diálogo, con las reglas de editar un acta pendiente (el tipo y el precio van aparte)
         actas.corregirDatosDeEntrega(asignacionId, new Actas.Correccion(null, null, null, null, null, datos.fechaAsignacion(),
                 datos.fechaDevolucionEstimada(), null, null, null, datos.condicionEquipo(), datos.accesoriosEntregados(), datos.nombrePc(),
-                datos.nombreUsuarioPc()));
+                datos.nombreUsuarioPc(), null, null, null, null));
 
         return generarEn(asignacionId, tipo, datos.precioReposicion(), moneda, datos.checklist(), observaciones);
     }

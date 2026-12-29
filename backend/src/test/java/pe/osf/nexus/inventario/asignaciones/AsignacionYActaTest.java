@@ -362,7 +362,10 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(post("/api/inventario/actas/" + devolucion + "/regenerar").header("Authorization", ti).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"estadoFisico\":\"REGULAR\"}"))
                 .andExpect(status().isOk());
-        var nueva = bd.queryForMap("SELECT codigo_documento, version, acta_anterior_id, estado_fisico_equipo FROM actas WHERE acta_anterior_id = ?", devolucion);
+        var nueva = bd.queryForMap("SELECT codigo_documento, version, acta_anterior_id, estado_fisico_equipo, causa_averia, costo_reparacion FROM actas WHERE acta_anterior_id = ?", devolucion);
+        // Lo que no se corrige sigue igual: la causa y lo que se cobra no se pierden
+        assertThat(nueva.get("causa_averia")).isEqualTo("ERROR_USUARIO");
+        assertThat(nueva.get("costo_reparacion")).isEqualTo(new java.math.BigDecimal("150.50"));
         assertThat(nueva.get("codigo_documento")).isEqualTo(DEVOLUCION_2);
         assertThat(nueva.get("version")).isEqualTo(2);
         assertThat(nueva.get("estado_fisico_equipo")).isEqualTo("REGULAR");
@@ -372,6 +375,86 @@ class AsignacionYActaTest extends PruebaIntegracion {
         mvc.perform(get(API + "/papelera").header("Authorization", ti)).andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0001"));
         mvc.perform(delete(API + "/" + asignacion + "/definitivo").header("Authorization", ti)).andExpect(status().isNoContent());
         assertThat(bd.queryForObject("SELECT COUNT(*) FROM actas WHERE asignacion_id = ?", Integer.class, asignacion)).isZero();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions editarActa(long acta, String cambios) throws Exception {
+        return mvc.perform(put("/api/inventario/actas/" + acta).header("Authorization", ti).contentType(MediaType.APPLICATION_JSON).content(cambios));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions firmarActa(long acta) throws Exception {
+        return mvc.perform(post("/api/inventario/actas/" + acta + "/aprobar").header("Authorization", tokenAna).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firma\":\"" + FIRMA + "\",\"aceptaTerminos\":true}"));
+    }
+
+    private String estadoDeLaLaptop() {
+        return bd.queryForObject("SELECT estado FROM equipos WHERE id = ?", String.class, laptop);
+    }
+
+    /** Asigna (con el precio firmado, si se da) y devuelve; el id del acta de devolución */
+    private long devolver(String precioFirmado, String datos) throws Exception {
+        asignar(laptop, precioFirmado == null ? "" : ",\"precioReposicion\":" + precioFirmado + ",\"monedaReposicion\":\"PEN\"").andExpect(status().isCreated());
+        firmarActa(bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + ENTREGA_1 + "'", Long.class)).andExpect(status().isOk());
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+        mvc.perform(multipart(API + "/" + asignacion + "/devolver")
+                        .file(new MockMultipartFile("datos", "", "application/json", datos.getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().isOk());
+
+        return bd.queryForObject("SELECT id FROM actas WHERE codigo_documento = '" + DEVOLUCION_1 + "'", Long.class);
+    }
+
+    @Test
+    void elDanioPorCotizarNoSeFirmaHastaPonerElMonto() throws Exception {
+        long acta = devolver("4500", "{\"motivoDevolucion\":\"AVERIA\",\"causaAveria\":\"ERROR_USUARIO\",\"resultadoAveria\":\"POR_COTIZAR\","
+                + "\"costoReparacion\":10,\"sinInformeTecnico\":true}");
+        // Ve el precio que firmó al recibirlo, con su acta; mientras se cotiza no hay monto
+        mvc.perform(get("/api/inventario/actas/" + acta).header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.resultadoAveria").value("POR_COTIZAR"))
+                .andExpect(jsonPath("$.costoReparacion").isEmpty())
+                .andExpect(jsonPath("$.precioFirmado.monto").value(4500))
+                .andExpect(jsonPath("$.precioFirmado.moneda").value("PEN"))
+                .andExpect(jsonPath("$.precioFirmado.acta").value(ENTREGA_1));
+        firmarActa(acta).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.costoReparacion[0]").value("Falta el monto a pagar por el daño: el acta se podrá firmar cuando TI lo complete."));
+        mvc.perform(post("/api/inventario/actas/" + acta + "/recordar-firma").header("Authorization", ti)).andExpect(status().isUnprocessableContent());
+
+        editarActa(acta, "{\"resultadoAveria\":\"REPONER\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.costoReparacion[0]").value("Indica el monto a pagar por el equipo."));
+        editarActa(acta, "{\"resultadoAveria\":\"REPONER\",\"costoReparacion\":4500}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.costoReparacion").value(4500))
+                .andExpect(jsonPath("$.monedaReparacion").value("PEN"));
+        assertThat(ultimoAviso("prueba1@osf.pe")).isEqualTo("Acta firmada");
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE data::json->>'titulo' = 'Tu acta de devolución ya tiene el monto'", Integer.class))
+                .isEqualTo(1);
+        firmarActa(acta).andExpect(status().isOk());
+    }
+
+    @Test
+    void alCorregirElMotivoAAveriaElActaEsperaElInformeYElEquipoQuedaInoperativo() throws Exception {
+        long acta = devolver(null, "{\"motivoDevolucion\":\"OTRO\",\"estadoFisico\":\"BUENO\"}");
+        assertThat(estadoDeLaLaptop()).isEqualTo("DISPONIBLE");
+        mvc.perform(get("/api/inventario/actas/" + acta).header("Authorization", ti)).andExpect(jsonPath("$.precioFirmado").isEmpty());
+
+        editarActa(acta, "{\"motivoDevolucion\":\"AVERIA\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.causaAveria[0]").value("Indica la causa de la avería."));
+        assertThat(estadoDeLaLaptop()).isEqualTo("DISPONIBLE");
+
+        editarActa(acta, "{\"motivoDevolucion\":\"AVERIA\",\"causaAveria\":\"FALLA_EQUIPO\",\"costoReparacion\":90}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.causaAveria").value("FALLA_EQUIPO"))
+                .andExpect(jsonPath("$.costoReparacion").isEmpty());
+        assertThat(estadoDeLaLaptop()).isEqualTo("INOPERATIVO");
+        firmarActa(acta).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.informe").exists());
+
+        // Con el informe hecho, primero se quita; después, el equipo vuelve a estar disponible
+        long asignacion = bd.queryForObject("SELECT id FROM asignaciones WHERE equipo_id = ?", Long.class, laptop);
+        mvc.perform(multipart(API + "/" + asignacion + "/informe-tecnico").file(new MockMultipartFile("informe", "", "application/json",
+                        "{\"descripcion\":\"No enciende: falla de la placa.\"}".getBytes(StandardCharsets.UTF_8))).header("Authorization", ti))
+                .andExpect(status().is2xxSuccessful());
+        editarActa(acta, "{\"motivoDevolucion\":\"CESE\"}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.motivoDevolucion[0]").value("Esta devolución tiene un informe técnico: quítalo antes de cambiar el motivo."));
+        mvc.perform(delete(API + "/" + asignacion + "/informe-tecnico").header("Authorization", ti)).andExpect(status().is2xxSuccessful());
+        editarActa(acta, "{\"motivoDevolucion\":\"CESE\"}").andExpect(status().isOk()).andExpect(jsonPath("$.causaAveria").isEmpty());
+        assertThat(estadoDeLaLaptop()).isEqualTo("DISPONIBLE");
+        firmarActa(acta).andExpect(status().isOk());
     }
 
     @Test
@@ -461,6 +544,11 @@ class AsignacionYActaTest extends PruebaIntegracion {
     void elListadoDeAsignacionesSeOrdenaPorLaColumnaPedida() throws Exception {
         asignar(laptop, "").andExpect(status().isCreated());
         asignar(celular, "").andExpect(status().isCreated());
+
+        // Se busca por nombre y apellido juntos
+        mvc.perform(get(API).param("busqueda", "Ana Ruiz").header("Authorization", ti)).andExpect(jsonPath("$.datos.length()").value(2));
+        mvc.perform(get("/api/inventario/actas/todas").param("buscar", "ruiz ana").header("Authorization", ti)).andExpect(jsonPath("$.datos.length()").value(2));
+        mvc.perform(get("/api/inventario/actas/todas").param("buscar", "Ana Soto").header("Authorization", ti)).andExpect(jsonPath("$.datos.length()").value(0));
 
         // Por defecto la más reciente (el celular); pedida por equipo descendente, la laptop
         mvc.perform(get(API).header("Authorization", ti)).andExpect(jsonPath("$.datos[0].etiqueta").value("OSFCEL0001"));

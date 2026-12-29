@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.actas.Averia;
 import pe.osf.nexus.actas.ChecklistEntrega;
 import pe.osf.nexus.actas.MontoEnLetras;
 import pe.osf.nexus.formatos.Contenido;
@@ -65,13 +66,14 @@ final class PlantillaActa {
     record Datos(String tipo, String codigo, LocalDate fecha, Map<String, Object> equipo, Map<String, Object> persona,
                  Map<String, Object> empresa, Map<String, Object> sede, Map<String, Object> asignacion, Map<String, Object> checklist,
                  String observacionesAdmin, String observacionesUsuario, String motivoDevolucion, String causaAveria, String estadoFisico,
-                 BigDecimal costoReparacion, String monedaReparacion, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
+                 BigDecimal costoReparacion, String monedaReparacion, String resultadoAveria, BigDecimal precioVenta, String monedaVenta, List<Object> cronograma,
                  Map<String, Object> venta, List<String> puntos, VersionFormato formato, VersionFormato constancia, String firmaTi, String nombreTi,
                  String firmaReceptor, List<Foto> fotos) {
 
         private Datos con(VersionFormato formato, VersionFormato constancia) {
             return new Datos(tipo, codigo, fecha, equipo, persona, empresa, sede, asignacion, checklist, observacionesAdmin, observacionesUsuario,
-                    motivoDevolucion, causaAveria, estadoFisico, costoReparacion, monedaReparacion, precioVenta, monedaVenta, cronograma, venta, puntos, formato,
+                    motivoDevolucion, causaAveria, estadoFisico, costoReparacion, monedaReparacion, resultadoAveria, precioVenta, monedaVenta,
+                    cronograma, venta, puntos, formato,
                     constancia, firmaTi, nombreTi, firmaReceptor, fotos);
         }
     }
@@ -240,7 +242,11 @@ final class PlantillaActa {
 
     /** Solo si pagó el usuario */
     private String precioDeReparacion() {
-        return d.costoReparacion() == null ? "" : (d.monedaReparacion() == null ? "PEN" : d.monedaReparacion()) + " " + numero(d.costoReparacion());
+        if (Averia.POR_COTIZAR.equals(d.resultadoAveria())) {
+            return "Por confirmar";
+        }
+        return d.costoReparacion() == null ? "" : (d.monedaReparacion() == null ? "PEN" : d.monedaReparacion()) + " " + numero(d.costoReparacion())
+                + (Averia.REPONER.equals(d.resultadoAveria()) ? " (no tiene arreglo: se paga el equipo)" : "");
     }
 
     private String motivoDeEntrega() {

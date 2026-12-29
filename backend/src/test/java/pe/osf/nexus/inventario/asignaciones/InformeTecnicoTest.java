@@ -308,4 +308,16 @@ class InformeTecnicoTest extends PruebaIntegracion {
         mvc.perform(delete(API + "/" + asignacion + "/sin-informe-tecnico").header("Authorization", ti))
                 .andExpect(jsonPath("$.errors.informe[0]").value("El acta de devolución ya se firmó: su informe técnico ya no se cambia."));
     }
+
+    @Test
+    void lasCaracteristicasSalenDelModeloYSinEllasDiceQueEquipoEs() throws Exception {
+        mvc.perform(get(API + "/" + asignacion + "/informe-tecnico").header("Authorization", ti))
+                .andExpect(jsonPath("$.cabecera.caracteristicas").value("Intel Core i7-1165G7 / 16 GB RAM 512 GB SSD"));
+
+        // Una impresora no tiene procesador ni memoria
+        bd.update("UPDATE modelos SET cpu = NULL, ram_gb = NULL, ssd_gb = NULL, nombre = 'iR1730iF'");
+        bd.update("UPDATE tipo_activos SET nombre = 'Impresora' WHERE abreviatura = 'LAP'");
+        mvc.perform(get(API + "/" + asignacion + "/informe-tecnico").header("Authorization", ti))
+                .andExpect(jsonPath("$.cabecera.caracteristicas").value("Impresora Lenovo iR1730iF"));
+    }
 }

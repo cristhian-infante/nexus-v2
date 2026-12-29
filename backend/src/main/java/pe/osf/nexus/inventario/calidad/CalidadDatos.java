@@ -478,8 +478,7 @@ public class CalidadDatos {
         var parametros = new MapSqlParameterSource("limite", LocalDateTime.now().minusDays(DIAS_PARA_FIRMAR))
                 .addValue("busqueda", texto);
         String filtro = texto.isEmpty() ? "" : """
-                 AND (e.etiqueta ILIKE CONCAT('%', :busqueda, '%') OR p.nombres ILIKE CONCAT('%', :busqueda, '%')
-                      OR COALESCE(p.apellidos, '') ILIKE CONCAT('%', :busqueda, '%') OR COALESCE(p.numero_documento, '') ILIKE CONCAT('%', :busqueda, '%'))
+                 AND (e.etiqueta ILIKE CONCAT('%', :busqueda, '%') OR CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(CONCAT('%', :busqueda, '%'), ' ', chr(37)) OR COALESCE(p.numero_documento, '') ILIKE CONCAT('%', :busqueda, '%'))
                 """;
 
         long total = bd.queryForObject("SELECT COUNT(*) " + DESDE_SIN_ACTA + filtro, parametros, Long.class);

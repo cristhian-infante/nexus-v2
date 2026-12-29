@@ -14,7 +14,13 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ErrorApi } from '@/nucleo/api'
-import { ETIQUETAS_CHECKLIST, TIPO_DE_ACTA } from '@/modulos/inventario/equipos/modelo'
+import {
+  ETIQUETAS_CHECKLIST,
+  MOTIVOS_DEVOLUCION,
+  TIPO_DE_ACTA,
+} from '@/modulos/inventario/equipos/modelo'
+import { CAUSAS } from './averia'
+import { PagoPorAveria } from './campos-averia'
 import { LienzoFirma } from './lienzo-firma'
 import {
   API_ACTAS,
@@ -144,6 +150,13 @@ export function FirmarActa({
                   Con {(acta.accesorios ?? []).filter(Boolean).join(', ').toLowerCase()}
                 </p>
               )}
+              {acta.tipo === 'DEVOLUCION' && acta.motivoDevolucion && (
+                <p className="text-sm text-muted-foreground">
+                  Motivo: {MOTIVOS_DEVOLUCION[acta.motivoDevolucion] ?? acta.motivoDevolucion}
+                  {acta.causaAveria && ` (${CAUSAS[acta.causaAveria].toLowerCase()})`}
+                </p>
+              )}
+              <PagoPorAveria acta={acta} />
               {marcados.length > 0 && (
                 <p className="mt-1 text-sm text-pretty text-muted-foreground">
                   Configurado con {marcados.slice(0, 4).join(', ')}

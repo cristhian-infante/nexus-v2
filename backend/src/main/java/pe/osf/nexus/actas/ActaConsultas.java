@@ -57,6 +57,10 @@ public class ActaConsultas {
     public record Version(long id, String codigo, int version) {
     }
 
+    /** El precio de reposición que la persona firmó en su acta de entrega */
+    public record PrecioFirmado(BigDecimal monto, String moneda, String acta) {
+    }
+
     public record Detalle(long id, String codigo, String tipo, String estado, int version, long asignacionId, Object snapshot,
                           Object checklist, String observacionesAdmin, String observacionesUsuario, String motivoRechazo,
                           LocalDateTime fechaRechazo, String rechazadoPor, LocalDateTime fechaAprobacion, String aprobadoPor,
@@ -65,7 +69,8 @@ public class ActaConsultas {
                           String hash, LocalDateTime creadaEn, String creadaPor, String entregadoPor, String recibidoPor,
                           List<Firma> firmas, List<Evidencia> evidencias, Version anterior, List<Version> posteriores,
                           boolean esBeneficiario, boolean firmadaEnPapel, String imagenEquipo, boolean beneficiarioActivo,
-                          String motivoAnulacion, LocalDateTime fechaAnulacion, String anuladoPor) {
+                          String motivoAnulacion, LocalDateTime fechaAnulacion, String anuladoPor, String resultadoAveria,
+                          PrecioFirmado precioFirmado) {
     }
 
     private static final String COLUMNAS_FILA = """
@@ -125,8 +130,7 @@ public class ActaConsultas {
 
         return pagina("""
                  WHERE ac.deleted_at IS NULL AND (:tipo = '' OR ac.tipo_documento = :tipo) AND (:estado = '' OR ac.estado_aprobacion = :estado)
-                   AND (:buscar = '' OR ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR p.nombres ILIKE :patron
-                        OR p.apellidos ILIKE :patron)
+                   AND (:buscar = '' OR ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:patron, ' ', chr(37)))
                 """, parametros, pagina, POR_PAGINA_TODAS, orden);
     }
 
@@ -242,7 +246,20 @@ public class ActaConsultas {
                 a.get("persona_id") != null && Boolean.TRUE.equals(bd.getJdbcTemplate().queryForObject(
                         "SELECT estado FROM personas WHERE id = ? AND deleted_at IS NULL UNION ALL SELECT false LIMIT 1", Boolean.class,
                         numero(a.get("persona_id")))),
-                (String) a.get("motivo_anulacion"), fecha(a.get("fecha_anulacion")), (String) a.get("anulado_por_nombre"));
+                (String) a.get("motivo_anulacion"), fecha(a.get("fecha_anulacion")), (String) a.get("anulado_por_nombre"),
+                (String) a.get("resultado_averia"), "DEVOLUCION".equals(a.get("tipo_documento")) ? precioFirmado(numero(a.get("asignacion_id"))) : null);
+    }
+
+    /** Sale de la entrega firmada (lo que la persona aceptó), no de la asignación; null si no la firmó o no llevaba precio */
+    private PrecioFirmado precioFirmado(Long asignacionId) {
+        return bd.query("""
+                SELECT CAST(NULLIF(snapshot_datos->'asignacion'->>'precio_reposicion', '') AS numeric),
+                       COALESCE(NULLIF(snapshot_datos->'asignacion'->>'moneda_reposicion', ''), 'USD'), codigo_documento
+                  FROM actas
+                 WHERE asignacion_id = :asignacion AND tipo_documento = 'ENTREGA' AND estado_aprobacion = 'APROBADO' AND deleted_at IS NULL
+                 ORDER BY id DESC LIMIT 1
+                """, new MapSqlParameterSource("asignacion", asignacionId), (r, n) -> new PrecioFirmado(r.getBigDecimal(1), r.getString(2), r.getString(3)))
+                .stream().filter(p -> p.monto() != null && p.monto().signum() > 0).findFirst().orElse(null);
     }
 
     /** La imagen de una firma o de una evidencia del acta, si el lector puede ver el acta. */

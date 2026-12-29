@@ -15,13 +15,10 @@ import { Campo, FormularioDePanel, Opciones } from '@/compartido/panel'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { cn } from '@/lib/utils'
-import { CamposDelInforme } from '@/modulos/inventario/informe-tecnico/formulario'
-import {
-  agregarInforme,
-  apiInforme,
-  borradorDe,
-  type VistaInforme,
-} from '@/modulos/inventario/informe-tecnico/modelo'
+import { AVERIA_VACIA, cuerpoDeAveria, faltaEnAveria } from '@/modulos/inventario/actas/averia'
+import { CamposDeAveria } from '@/modulos/inventario/actas/campos-averia'
+import { InformeAhiMismo, type CuandoInforme } from '@/modulos/inventario/informe-tecnico/ahi-mismo'
+import { agregarInforme, borradorDe } from '@/modulos/inventario/informe-tecnico/modelo'
 import { CATEGORIAS_EVIDENCIA, puntosDelChecklist, type DetalleEquipo } from './modelo'
 
 const API_ASIGNACIONES = '/api/inventario/asignaciones'
@@ -72,6 +69,7 @@ interface DetalleAsignacion {
   lineas: { id: number; numero: string; operador: string; plan: string; vigente: boolean }[]
   precioReposicion: number | null
   monedaReposicion: string | null
+  actas: { codigo: string; tipo: string; estado: string }[]
 }
 
 /** Una foto para el acta, con su categoría (las fotos quedan en las evidencias del equipo) */
@@ -109,6 +107,10 @@ function manejarError(error: unknown, setErrores: (e: Record<string, string>) =>
   const respuesta = ErrorApi.desde(error)
   if (respuesta.estado === 422) {
     setErrores(respuesta.errores)
+    // Lo que no es de un campo no tiene dónde mostrarse
+    if (respuesta.errores.general || !Object.keys(respuesta.errores).length) {
+      toast.error(respuesta.errores.general ?? respuesta.message)
+    }
   } else {
     toast.error(respuesta.message)
   }
@@ -575,9 +577,7 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
   const lineas = (detalle.data?.lineas ?? []).filter((l) => l.vigente)
   const [cuando, setCuando] = useState(ahoraLocal())
   const [motivo, setMotivo] = useState('OTRO')
-  const [causa, setCausa] = useState('')
-  const [costo, setCosto] = useState('')
-  const [moneda, setMoneda] = useState('PEN')
+  const [danio, setDanio] = useState(AVERIA_VACIA)
   const [estadoFisico, setEstadoFisico] = useState('BUENO')
   const [accesorios, setAccesorios] = useState<string[]>([])
   const [devolverLineas, setDevolverLineas] = useState(true)
@@ -585,15 +585,21 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
   const [fotos, setFotos] = useState<FotoDeActa[]>([])
   const [errores, setErrores] = useState<Record<string, string>>({})
   const averia = motivo === 'AVERIA'
-  const [cuandoInforme, setCuandoInforme] = useState<'AHORA' | 'DESPUES' | 'SIN'>('DESPUES')
+  const [cuandoInforme, setCuandoInforme] = useState<CuandoInforme>('AHORA')
   const [informe, setInforme] = useState(() => borradorDe(null))
   const conInforme = averia && cuandoInforme === 'AHORA'
-  // Solo las características que propone; si no llegan, el servidor pone las del modelo
-  const delEquipo = useQuery({
-    queryKey: ['asignaciones', 'informe', asignacionId],
-    queryFn: () => api.get<VistaInforme>(apiInforme(asignacionId)),
-    enabled: conInforme,
-  })
+  // Lo que firmó al recibirlo: después de la firma, el precio de la asignación ya no cambia
+  const entregaFirmada = detalle.data?.actas?.find(
+    (acta) => acta.tipo === 'ENTREGA' && acta.estado === 'APROBADO',
+  )
+  const firmado =
+    entregaFirmada && detalle.data?.precioReposicion
+      ? {
+          monto: detalle.data.precioReposicion,
+          moneda: detalle.data.monedaReposicion ?? 'USD',
+          acta: entregaFirmada.codigo,
+        }
+      : null
 
   const devolver = useMutation({
     mutationFn: (datos: FormData) => {
@@ -602,10 +608,7 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
         parteJson({
           fechaDevolucion: cuando ? `${cuando}:00` : null,
           motivoDevolucion: motivo,
-          causaAveria: averia ? causa || null : null,
-          costoReparacion:
-            averia && causa === 'ERROR_USUARIO' && costo !== '' ? Number(costo) : null,
-          monedaReparacion: moneda,
+          ...(averia ? cuerpoDeAveria(danio) : {}),
           estadoFisico,
           accesorios,
           notas,
@@ -632,9 +635,12 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
 
   const registrar = () => {
     const datos = new FormData()
-    const falta = conInforme ? agregarInforme(datos, informe) : null
-    setErrores(falta ?? {})
-    if (!falta) devolver.mutate(datos)
+    const falta = {
+      ...(averia ? faltaEnAveria(danio) : {}),
+      ...(conInforme ? agregarInforme(datos, informe) : null),
+    }
+    setErrores(falta)
+    if (!Object.keys(falta).length) devolver.mutate(datos)
   }
 
   return (
@@ -665,49 +671,10 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
             }))}
           />
         </Campo>
-        {averia && (
-          <Campo etiqueta="Causa de la avería" htmlFor="devolver-causa" error={errores.causaAveria}>
-            <Seleccion
-              id="devolver-causa"
-              valor={causa}
-              alCambiar={setCausa}
-              opciones={[
-                { valor: 'FALLA_EQUIPO', titulo: 'Falla del equipo' },
-                { valor: 'ERROR_USUARIO', titulo: 'Error del usuario' },
-              ]}
-            />
-          </Campo>
-        )}
-        {averia && causa === 'ERROR_USUARIO' && (
-          <Campo
-            etiqueta="Costo de reparación"
-            htmlFor="devolver-costo"
-            error={errores.costoReparacion}
-          >
-            <div className="flex gap-2">
-              <Seleccion
-                aria-label="Moneda"
-                className="w-20 shrink-0"
-                valor={moneda}
-                alCambiar={setMoneda}
-                opciones={[
-                  { valor: 'PEN', titulo: 'S/' },
-                  { valor: 'USD', titulo: 'US$' },
-                ]}
-              />
-              <Input
-                id="devolver-costo"
-                type="number"
-                min={0}
-                step="0.01"
-                className="tabular-nums"
-                value={costo}
-                onChange={(evento) => setCosto(evento.target.value)}
-              />
-            </div>
-          </Campo>
-        )}
       </div>
+      {averia && (
+        <CamposDeAveria valor={danio} alCambiar={setDanio} firmado={firmado} errores={errores} />
+      )}
 
       <Campo etiqueta="Estado físico" error={errores.estadoFisico}>
         <Opciones
@@ -772,25 +739,12 @@ export function DevolverEquipo({ e, alTerminar }: { e: DetalleEquipo; alTerminar
       </Campo>
       <FotosDelActa fotos={fotos} setFotos={setFotos} error={errorDeFotos(errores)} />
       {averia && (
-        <Campo etiqueta="Informe técnico" error={errores.informe}>
-          <Opciones
-            nombre="informe-cuando"
-            columnas={3}
-            valor={cuandoInforme}
-            alElegir={setCuandoInforme}
-            opciones={[
-              { valor: 'AHORA', titulo: 'Hacerlo ahora', detalle: 'Redactarlo o subir su PDF.' },
-              { valor: 'DESPUES', titulo: 'Después', detalle: 'El acta espera hasta tenerlo.' },
-              { valor: 'SIN', titulo: 'Sin informe', detalle: 'El acta se firma sin él.' },
-            ]}
-          />
-        </Campo>
-      )}
-      {conInforme && (
-        <CamposDelInforme
+        <InformeAhiMismo
+          asignacionId={asignacionId}
+          cuando={cuandoInforme}
+          alCambiarCuando={setCuandoInforme}
           borrador={informe}
           alCambiar={setInforme}
-          caracteristicas={delEquipo.data?.cabecera.caracteristicas ?? null}
           errores={errores}
         />
       )}

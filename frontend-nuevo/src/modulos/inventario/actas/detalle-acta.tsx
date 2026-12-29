@@ -45,6 +45,8 @@ import {
   TIPO_DE_ACTA,
 } from '@/modulos/inventario/equipos/modelo'
 import { TarjetaDelInforme } from '@/modulos/inventario/informe-tecnico/tarjeta'
+import { CAUSAS, faltaElMonto } from './averia'
+import { PagoPorAveria } from './campos-averia'
 import { CorregirActa } from './corregir-acta'
 import { FirmarActa } from './firmar-acta'
 import {
@@ -460,11 +462,18 @@ function Contenido({
                 ? (MOTIVOS_DEVOLUCION[a.motivoDevolucion] ?? a.motivoDevolucion)
                 : '—'}
             </dd>
+            {a.causaAveria && (
+              <>
+                <dt className="text-muted-foreground">Causa</dt>
+                <dd>{CAUSAS[a.causaAveria]}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Estado físico</dt>
             <dd>{a.estadoFisico ? (ESTADOS_FISICOS[a.estadoFisico] ?? a.estadoFisico) : '—'}</dd>
             <dt className="text-muted-foreground">Accesorios</dt>
             <dd>{(a.accesorios ?? []).filter(Boolean).join(', ') || 'Ninguno'}</dd>
           </dl>
+          <PagoPorAveria acta={a} />
         </Seccion>
       )}
       {a.tipo === 'VENTA' && a.precioVenta !== null && (
@@ -662,15 +671,28 @@ function Acciones({
       informe.informe.validacion !== null &&
       informe.informe.validacion !== 'VALIDADO')
 
+  const sinMonto = a.estado === 'PENDIENTE' && faltaElMonto(a)
+
   let principal: React.ReactNode = null
   if (leTocaFirmar) {
     principal = (
       <>
-        <Button className="flex-1" disabled={informeBloquea} onClick={() => setFirmando(true)}>
+        <Button
+          className="flex-1"
+          disabled={informeBloquea || sinMonto}
+          onClick={() => setFirmando(true)}
+        >
           <PenLine aria-hidden />
           Revisar y firmar
         </Button>
       </>
+    )
+  } else if (gestiona && sinMonto) {
+    principal = (
+      <Button className="flex-1" onClick={() => setCorrigiendo('editar')}>
+        <PenLine aria-hidden />
+        Poner el monto
+      </Button>
     )
   } else if (gestiona && permite.recordar) {
     principal = (
@@ -792,6 +814,9 @@ function Acciones({
           Podrás firmar cuando el informe técnico esté listo y firmado.
         </p>
       )}
+      {leTocaFirmar && sinMonto && !informeBloquea && (
+        <p className="text-xs text-muted-foreground">Podrás firmar cuando TI ponga el monto.</p>
+      )}
 
       {firmando && (
         <FirmarActa
@@ -807,6 +832,7 @@ function Acciones({
         <CorregirActa
           acta={a}
           modo={corrigiendo}
+          informe={informe}
           alCerrar={() => setCorrigiendo(null)}
           alEditar={(nuevo) => void hacer(() => Promise.resolve(nuevo), 'Acta corregida.')}
           alReenviar={(nuevoId) => {
