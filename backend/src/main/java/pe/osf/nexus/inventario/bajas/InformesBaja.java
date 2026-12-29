@@ -22,6 +22,7 @@ import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
+import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.CambioDeEstado;
 import pe.osf.nexus.inventario.equipos.EquipoService;
 import pe.osf.nexus.notificaciones.Notificaciones;
@@ -40,10 +41,12 @@ public class InformesBaja {
     public static final String DAR_BAJA = "inventario.equipos.dar-baja";
     public static final String VER_TODOS = "inventario.equipos.ver-detalle";
     static final String POR_FIRMAR = "POR_FIRMAR";
-    static final String FIRMADO = "FIRMADO";
+    public static final String FIRMADO = "FIRMADO";
     static final String RECHAZADO = "RECHAZADO";
     /** Baja sin firma: TI solo registró el motivo, nadie firma */
     static final String REGISTRADO = "REGISTRADO";
+    /** Firmada y luego deshecha al restaurar el equipo: no se borra */
+    public static final String ANULADO = "ANULADO";
     /** Lo que dice el formato si no se cambia */
     static final String RELACION_POR_DEFECTO = "BAJA POR AVERÍAS Y OBSOLESCENCIA";
 
@@ -220,7 +223,7 @@ public class InformesBaja {
     @Transactional(readOnly = true)
     public List<Resumen> listar(Quien quien, String estado) {
         String filtroEstado = estado == null || estado.isBlank() ? "" : " AND i.estado = '" + (switch (estado) {
-            case POR_FIRMAR, FIRMADO, RECHAZADO, REGISTRADO -> estado;
+            case POR_FIRMAR, FIRMADO, RECHAZADO, REGISTRADO, ANULADO -> estado;
             default -> throw new ErrorDeValidacion("estado", "El estado no es válido.");
         }) + "'";
         if (quien.verTodos()) {
@@ -369,6 +372,45 @@ public class InformesBaja {
                 tecnico.nombre() + " corrigió el informe de baja " + codigo + " del equipo " + etiquetaDe(i)
                         + " que fue rechazado. Revísalo y fírmalo como gerente del área.",
                 id, codigo, "Revisar y firmar", usuarios, null, comentario);
+    }
+
+    /**
+     * La baja que se deshace al restaurar el equipo: firmada queda ANULADO (y se avisa al gerente que la firmó); sin
+     * firmar, el informe va a la papelera.
+     */
+    @Transactional
+    public void deshacer(long id, String motivo, long restauracionId) {
+        var i = crudo(id);
+        Long usuario = UsuarioActual.id();
+        if (FIRMADO.equals(i.get("estado"))) {
+            bd.update("""
+                    UPDATE informes_baja SET estado = 'ANULADO', restauracion_id = ?, actualizado_por = ?, updated_at = date_trunc('second', now()) WHERE id = ?
+                    """, restauracionId, usuario, id);
+            registrar(id, ANULADO, motivo, usuario, firmantes.de(usuario).nombre());
+            List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL AND estado", Long.class,
+                    i.get("firmante_persona_id"));
+            avisar("anulado", "Se anuló un informe de baja que firmaste", "circle-x", "TI anuló el informe de baja " + i.get("codigo") + " del equipo "
+                    + etiquetaDe(i) + ": el equipo vuelve a como estaba. Motivo: " + motivo, id, (String) i.get("codigo"), "Ver el informe", usuarios, null, motivo);
+            return;
+        }
+        bd.update("""
+                UPDATE informes_baja SET deleted_at = date_trunc('second', now()), eliminado_por = ?, motivo_eliminacion = ?, restauracion_id = ?,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, motivo, restauracionId, usuario, id);
+        // El aviso llevaba al informe, que ya no está: deja de figurar sin leer en la campana
+        bd.update("""
+                UPDATE notifications SET read_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
+                 WHERE type = ? AND read_at IS NULL AND data::json->>'tipo' = 'por_firmar' AND data::json->>'url' = ?
+                """, CLASE_AVISO, Notificaciones.enlace(frontendUrl, "/inventario/bajas/" + id));
+    }
+
+    /** Borra para siempre un informe que está en la papelera (su historial cae con él) */
+    @Transactional
+    public void eliminarDefinitivo(long id) {
+        if (bd.update("DELETE FROM informes_baja WHERE id = ? AND deleted_at IS NOT NULL", id) == 0) {
+            throw new NoEncontrado("El informe de baja no está en la papelera.");
+        }
     }
 
     /** Deja el paso en el historial del informe */

@@ -524,6 +524,10 @@ public class Asignaciones {
                 Boolean.class, asignacionId))) {
             throw new ErrorDeValidacion("general", "Esa entrega se deshizo y su equipo quedó disponible: regístrala de nuevo si hace falta.");
         }
+        if (Boolean.TRUE.equals(bd.queryForObject("SELECT EXISTS (SELECT 1 FROM asignaciones WHERE id = ? AND deleted_at IS NOT NULL AND restauracion_id IS NOT NULL)",
+                Boolean.class, asignacionId))) {
+            throw new ErrorDeValidacion("general", "Esa entrega se deshizo al restaurar su equipo: regístrala de nuevo si hace falta.");
+        }
         if (bd.update("UPDATE asignaciones SET deleted_at = NULL, eliminado_por = NULL WHERE id = ? AND deleted_at IS NOT NULL", asignacionId) == 0) {
             throw new NoEncontrado("La asignación no está en la papelera.");
         }

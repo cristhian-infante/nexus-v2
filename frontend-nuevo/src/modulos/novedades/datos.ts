@@ -299,6 +299,14 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'mejorado',
         icono: ShieldCheck,
+        texto:
+          'Restaurar un equipo a una versión anterior también deshace la devolución o la baja que vino después, y en su historial queda una sola línea.',
+        permiso: 'seguridad.auditoria.ver',
+        enlace: '/configuracion/seguridad',
+      },
+      {
+        tipo: 'mejorado',
+        icono: ShieldCheck,
         texto: 'Los permisos de cada rol se ven agrupados por módulo.',
         permiso: 'seguridad.roles.ver',
         enlace: '/configuracion/seguridad',

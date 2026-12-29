@@ -527,6 +527,7 @@ const ACCIONES: Record<string, string> = {
   CORREGIDO: 'Corregido y reenviado',
   FIRMADO: 'Firmado',
   REGISTRADO: 'Registrado sin firma',
+  ANULADO: 'Anulado al restaurar el equipo',
 }
 
 /** Corregir un informe rechazado y reenviarlo (al mismo gerente u otro) */

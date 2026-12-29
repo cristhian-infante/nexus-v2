@@ -44,6 +44,7 @@ const CONTENIDO = {
         eliminadoEn: '2026-12-27T10:00:00',
         eliminadoPor: null,
         restaurable: false,
+        borrable: true,
       },
     ],
     pagina: 1,
@@ -109,6 +110,16 @@ it('muestra lo eliminado con quién y cuándo, filtra por tipo y restaura', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar Tienda Lima' }))
   await waitFor(() =>
     expect(pedidos).toContainEqual({ metodo: 'PATCH', ruta: '/api/papelera/sedes/4/restaurar' }),
+  )
+})
+
+it('un documento que se deshizo se borra para siempre solo después de confirmarlo', async () => {
+  abrir()
+  fireEvent.click(await screen.findByRole('button', { name: 'Borrar ACTA-5 para siempre' }))
+  expect(pedidos.some((p) => p.metodo === 'DELETE')).toBe(false)
+  fireEvent.click(await screen.findByRole('button', { name: 'Borrar para siempre' }))
+  await waitFor(() =>
+    expect(pedidos).toContainEqual({ metodo: 'DELETE', ruta: '/api/papelera/actas/5' }),
   )
 })
 

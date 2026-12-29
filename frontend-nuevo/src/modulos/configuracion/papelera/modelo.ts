@@ -33,6 +33,8 @@ const TIPOS = {
   lineas: { modulo: 'inventario.lineas', propia: false, icono: Smartphone },
   asignaciones: { modulo: 'inventario.asignaciones', propia: true, icono: ArrowLeftRight },
   actas: { modulo: 'inventario.actas', propia: true, icono: FileSignature },
+  'informes-tecnicos': { modulo: 'inventario.actas', propia: true, icono: FileText },
+  'informes-baja': { modulo: 'inventario.actas', propia: true, icono: FileText },
   compras: { modulo: 'operaciones.compras', propia: true, icono: ReceiptText },
   licencias: { modulo: 'inventario.licencias', propia: true, icono: KeyRound },
   aplicaciones: { modulo: 'inventario.aplicaciones', propia: true, icono: AppWindow },
@@ -83,6 +85,8 @@ export interface Eliminado {
   eliminadoEn: string
   eliminadoPor: string | null
   restaurable: boolean
+  /** Un documento que se deshizo al restaurar su equipo: no vuelve solo, pero se puede borrar para siempre */
+  borrable?: boolean
 }
 
 export interface ContenidoPapelera {

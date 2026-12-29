@@ -30,4 +30,10 @@ public class PapeleraController {
     public void restaurar(@PathVariable String tipo, @PathVariable long id) {
         papelera.restaurar(tipo, id);
     }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{tipo}/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarDefinitivo(@PathVariable String tipo, @PathVariable long id) {
+        papelera.eliminarDefinitivo(tipo, id);
+    }
 }

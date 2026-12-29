@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ArchivosPrivados;
+import pe.osf.nexus.comun.BorrarAlConfirmar;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
@@ -612,7 +613,11 @@ public class Actas {
                  WHERE id = ?
                 """, usuario, texto, usuario, actaId);
 
-        // El aviso llevaba al acta, que ya no existe: deja de figurar sin leer en la campana
+        quitarAvisoPorFirmar(actaId);
+    }
+
+    /** El aviso llevaba al acta, que ya no existe: deja de figurar sin leer en la campana */
+    private void quitarAvisoPorFirmar(long actaId) {
         bd.update("""
                 UPDATE notifications SET read_at = date_trunc('second', now()), updated_at = date_trunc('second', now())
                  WHERE type = ? AND read_at IS NULL AND data::json->>'tipo' = 'por_firmar' AND data::json->>'url' = ?
@@ -623,16 +628,19 @@ public class Actas {
     @Transactional
     public void restaurar(long actaId) {
         var acta = bd.query("""
-                SELECT a.estado_aprobacion, s.deleted_at IS NOT NULL OR s.id IS NULL,
+                SELECT a.estado_aprobacion, a.restauracion_id IS NOT NULL, s.deleted_at IS NOT NULL OR s.id IS NULL,
                        EXISTS (SELECT 1 FROM actas o WHERE o.asignacion_id = a.asignacion_id AND o.tipo_documento = a.tipo_documento AND o.id <> a.id
                                   AND o.deleted_at IS NULL AND o.estado_aprobacion <> 'ANULADO')
                   FROM actas a LEFT JOIN asignaciones s ON s.id = a.asignacion_id WHERE a.id = ? AND a.deleted_at IS NOT NULL FOR UPDATE OF a
-                """, (r, n) -> new Object[] {r.getString(1), r.getBoolean(2), r.getBoolean(3)}, actaId)
+                """, (r, n) -> new Object[] {r.getString(1), r.getBoolean(2), r.getBoolean(3), r.getBoolean(4)}, actaId)
                 .stream().findFirst().orElseThrow(() -> new NoEncontrado("El acta no está en la papelera."));
         if ((Boolean) acta[1]) {
-            throw new ErrorDeValidacion("general", "La asignación de esa acta también está eliminada.");
+            throw new ErrorDeValidacion("general", "Esa acta se deshizo al restaurar su equipo: registra el movimiento de nuevo si hace falta.");
         }
         if ((Boolean) acta[2]) {
+            throw new ErrorDeValidacion("general", "La asignación de esa acta también está eliminada.");
+        }
+        if ((Boolean) acta[3]) {
             throw new ErrorDeValidacion("general", "Ya hay otra acta de ese tipo para la misma asignación.");
         }
         bd.update("""
@@ -670,6 +678,52 @@ public class Actas {
                 """, texto, usuario, usuario, actaId);
     }
 
+    /**
+     * El acta de una devolución (o entrega) que se deshace al restaurar el equipo: si alguien la firmó queda ANULADO y se
+     * le avisa; si no, va a la papelera con sus fotos.
+     */
+    @Transactional
+    public void deshacer(long actaId, String motivo, long restauracionId) {
+        var acta = buscar(actaId);
+        Long usuario = UsuarioActual.id();
+        if (APROBADO.equals(acta.estado()) || EN_REVISION.equals(acta.estado())) {
+            bd.update("""
+                    UPDATE actas SET estado_aprobacion = 'ANULADO', motivo_anulacion = ?, anulado_por = ?, fecha_anulacion = date_trunc('second', now()),
+                           restauracion_id = ?, actualizado_por = ?, updated_at = date_trunc('second', now())
+                     WHERE id = ?
+                    """, motivo, usuario, restauracionId, usuario, actaId);
+            var aviso = datosDelAviso(actaId);
+            avisar(aviso, "anulada", "Se anuló un acta que firmaste", "circle-x",
+                    "TI anuló el acta de " + aviso.tipo() + " " + aviso.codigo() + aviso.equipo() + ". Motivo: " + motivo, motivo, "Ver el acta",
+                    aviso.beneficiarios(), null);
+            return;
+        }
+        bd.update("""
+                UPDATE actas SET deleted_at = date_trunc('second', now()), eliminado_por = ?, motivo_eliminacion = ?, restauracion_id = ?,
+                       actualizado_por = ?, updated_at = date_trunc('second', now())
+                 WHERE id = ?
+                """, usuario, motivo, restauracionId, usuario, actaId);
+        bd.update("UPDATE evidencias SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE acta_id = ? AND deleted_at IS NULL",
+                usuario, actaId);
+        quitarAvisoPorFirmar(actaId);
+    }
+
+    /** Borra para siempre un acta deshecha que está en la papelera, con sus fotos y sus archivos */
+    @Transactional
+    public void eliminarDefinitivo(long actaId) {
+        String papel = bd.query("SELECT url_pdf FROM actas WHERE id = ? AND deleted_at IS NOT NULL AND restauracion_id IS NOT NULL FOR UPDATE",
+                (r, n) -> java.util.Optional.ofNullable(r.getString(1)), actaId).stream().findFirst()
+                .orElseThrow(() -> new NoEncontrado("Esa acta no se puede borrar para siempre.")).orElse(null);
+        List<String> rutas = bd.queryForList("""
+                SELECT ruta_archivo FROM evidencias WHERE acta_id = ? UNION ALL SELECT ruta_imagen_firma FROM firmas WHERE acta_id = ?
+                """, String.class, actaId, actaId);
+        bd.update("DELETE FROM evidencias WHERE acta_id = ?", actaId);
+        bd.update("DELETE FROM firmas WHERE acta_id = ?", actaId);
+        bd.update("DELETE FROM actas WHERE id = ?", actaId);
+        BorrarAlConfirmar.archivos(archivos, rutas);
+        BorrarAlConfirmar.archivos(archivosPrivados, nulaComoVacia(papel));
+    }
+
     /** El motivo de eliminar o anular: de 5 a 500 caracteres */
     private static String motivoObligatorio(String motivo, String mensaje) {
         String texto = motivo == null ? "" : motivo.trim();
@@ -683,8 +737,8 @@ public class Actas {
         return texto;
     }
 
-    private static List<Long> nulaComoVacia(Long usuario) {
-        return usuario == null ? List.of() : List.of(usuario);
+    private static <T> List<T> nulaComoVacia(T valor) {
+        return valor == null ? List.of() : List.of(valor);
     }
 
     private void cerrarComoRechazada(long actaId, String motivo) {

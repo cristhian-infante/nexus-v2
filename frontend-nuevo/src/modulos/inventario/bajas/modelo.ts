@@ -1,6 +1,6 @@
 export const API_BAJAS = '/api/inventario/bajas'
 
-export type EstadoBaja = 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO' | 'REGISTRADO'
+export type EstadoBaja = 'POR_FIRMAR' | 'FIRMADO' | 'RECHAZADO' | 'REGISTRADO' | 'ANULADO'
 
 /** GET /api/inventario/bajas (InformesBaja.Resumen) */
 export interface ResumenBaja {
@@ -83,6 +83,7 @@ export const ESTADOS_BAJA: Record<EstadoBaja, { nombre: string; tono: string }> 
   FIRMADO: { nombre: 'Firmado', tono: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400' },
   RECHAZADO: { nombre: 'Rechazado', tono: 'bg-destructive/10 text-destructive' },
   REGISTRADO: { nombre: 'Sin firma', tono: 'bg-muted text-muted-foreground' },
+  ANULADO: { nombre: 'Anulado', tono: 'bg-muted text-muted-foreground line-through' },
 }
 
 const sinTildes = (t: string) =>

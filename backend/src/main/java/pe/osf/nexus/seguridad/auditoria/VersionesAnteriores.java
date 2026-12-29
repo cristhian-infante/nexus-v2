@@ -34,8 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
  * auditoría: el valor de un campo tras un movimiento es el "antes" del siguiente movimiento que lo tocó. Lo restaurado queda
  * como un cambio más, así que también se puede deshacer.
  *
- * <p>Solo los datos de ficha. Lo que tiene su propia acción (estado, asignaciones, actas, compras) no se restaura aquí:
- * cambiarlo suelto dejaría el registro incoherente.
+ * <p>Solo los datos de ficha. Lo que tiene su propia acción (estado, asignaciones, actas, compras) no se restaura suelto:
+ * dejaría el registro incoherente. En un equipo, su estado vuelve deshaciendo los movimientos posteriores
+ * ({@link DeshacerMovimientos}).
  */
 @Service
 @RequiredArgsConstructor
@@ -118,6 +119,7 @@ public class VersionesAnteriores {
     private final AuditoriaConsultas consultas;
     private final EquipoRepository equipos;
     private final JsonMapper json;
+    private final DeshacerMovimientos movimientos;
 
     /**
      * Un dato que hoy es distinto a como estaba.
@@ -128,8 +130,15 @@ public class VersionesAnteriores {
     public record Dato(String campo, String etiqueta, String actual, String anterior, int grupo, String motivo) {
     }
 
-    /** @param motivo por qué no se restaura nada de este registro (null = sí se puede) */
-    public record Version(LocalDateTime fecha, List<Dato> datos, String motivo) {
+    /**
+     * @param motivo      por qué no se restaura nada de este registro (null = sí se puede)
+     * @param movimientos en un equipo, lo que se deshace para que vuelva a su estado (null: nada)
+     */
+    public record Version(LocalDateTime fecha, List<Dato> datos, String motivo, DeshacerMovimientos.Movimientos movimientos) {
+
+        static Version sin(LocalDateTime fecha, String motivo) {
+            return new Version(fecha, List.of(), motivo, null);
+        }
     }
 
     private record Movimiento(String tabla, long registroId, LocalDateTime fecha) {
@@ -141,22 +150,28 @@ public class VersionesAnteriores {
         var movimiento = movimiento(movimientoId);
         String motivo = motivoDelRegistro(movimiento);
         if (motivo != null) {
-            return new Version(movimiento.fecha(), List.of(), motivo);
+            return Version.sin(movimiento.fecha(), motivo);
         }
         var fila = fila(movimiento, false);
         if (fila == null) {
-            return new Version(movimiento.fecha(), List.of(), "El registro ya no existe.");
+            return Version.sin(movimiento.fecha(), "El registro ya no existe.");
         }
         if (enPapelera(fila)) {
-            return new Version(movimiento.fecha(), List.of(), "Está en la papelera: restáuralo primero.");
+            return Version.sin(movimiento.fecha(), "Está en la papelera: restáuralo primero.");
         }
 
-        return new Version(movimiento.fecha(), datos(movimiento, fila, diferencias(movimiento, movimientoId, antes, fila)), null);
+        var plan = movimiento.tabla().equals("equipos") ? movimientos.plan(movimiento.registroId(), movimientoId, antes) : null;
+
+        return new Version(movimiento.fecha(), datos(movimiento, fila, diferencias(movimiento, movimientoId, antes, fila)), null, plan == null ? null : plan.vista());
     }
 
-    /** Restaura esos datos (con los que van juntos); responde cuántos cambió */
+    /**
+     * Restaura esos datos (con los que van juntos); responde cuántos cambió.
+     *
+     * @param deshacer en un equipo, también deshace los movimientos posteriores (pide {@code motivo}); entonces puede no haber datos
+     */
     @Transactional
-    public int restaurar(long movimientoId, boolean antes, Set<String> campos) {
+    public int restaurar(long movimientoId, boolean antes, Set<String> campos, boolean deshacer, String motivoDeshacer) {
         var movimiento = movimiento(movimientoId);
         var restaurable = TABLAS.get(movimiento.tabla());
         String motivo = motivoDelRegistro(movimiento);
@@ -166,7 +181,7 @@ public class VersionesAnteriores {
         if (motivo != null) {
             throw new ErrorDeValidacion("general", motivo);
         }
-        if (campos == null || campos.isEmpty()) {
+        if (!deshacer && (campos == null || campos.isEmpty())) {
             throw new ErrorDeValidacion("general", "Marca al menos un dato.");
         }
         var fila = fila(movimiento, true);
@@ -177,6 +192,32 @@ public class VersionesAnteriores {
             throw new ErrorDeValidacion("general", "Está en la papelera: restáuralo primero.");
         }
 
+        DeshacerMovimientos.Plan plan = null;
+        if (deshacer) {
+            plan = movimiento.tabla().equals("equipos") ? movimientos.plan(movimiento.registroId(), movimientoId, antes) : null;
+            if (plan == null) {
+                throw new ErrorDeValidacion("general", "Ya no hay movimientos que deshacer. Vuelve a abrir el cambio.");
+            }
+            if (plan.vista().bloqueo() != null) {
+                throw new ErrorDeValidacion("general", plan.vista().bloqueo());
+            }
+            motivoDeshacer = DeshacerMovimientos.motivoValido(motivoDeshacer);
+        }
+        long ultimo = deshacer ? movimientos.ultimoMovimiento() : 0;
+
+        var elegidos = restaurarDatos(movimiento, movimientoId, antes, campos == null ? Set.of() : campos, fila);
+        if (plan != null) {
+            movimientos.aplicar(plan, movimiento.registroId(), movimientoId, antes, motivoDeshacer, ultimo);
+        }
+
+        return elegidos;
+    }
+
+    private int restaurarDatos(Movimiento movimiento, long movimientoId, boolean antes, Set<String> campos, JsonNode fila) {
+        if (campos.isEmpty()) {
+            return 0;
+        }
+        var restaurable = TABLAS.get(movimiento.tabla());
         var diferencias = diferencias(movimiento, movimientoId, antes, fila);
         var grupos = new HashSet<Integer>();
         campos.forEach(campo -> grupos.add(restaurable.grupoDe(campo)));

@@ -49,9 +49,17 @@ public class AuditoriaConsultas {
      * @param usuario  nombre de quien lo hizo, o "Sistema" (tareas programadas, cargas, scripts)
      * @param registro etiqueta, código o nombre del registro
      * @param enlace   ruta de la pantalla del registro, si tiene (y aún existe)
+     * @param restauracion si es un equipo que volvió a una versión anterior: por qué y qué se deshizo
      */
     public record Movimiento(long id, LocalDateTime fecha, String accion, Long usuarioId, String usuario, String tabla, String tablaNombre,
-                             long registroId, String registro, String enlace, List<Cambio> cambios, String descripcion) {
+                             long registroId, String registro, String enlace, List<Cambio> cambios, String descripcion,
+                             Restauracion restauracion) {
+    }
+
+    public record Restauracion(String motivo, List<DeshacerMovimientos.Deshecho> deshechos) {
+    }
+
+    private record RestauracionGuardada(LocalDateTime comoEstaba, boolean antes, Restauracion vista) {
     }
 
     public record Filtros(String tabla, Long usuarioId, LocalDate desde, LocalDate hasta, Long registroId, String busqueda) {
@@ -73,7 +81,7 @@ public class AuditoriaConsultas {
             "tabla", "a.tabla");
 
     private static final String COLUMNAS = """
-            SELECT a.id, a.fecha, a.accion, a.usuario_id, u.name AS usuario, a.tabla, a.registro_id, a.cambios::text AS cambios
+            SELECT a.id, a.fecha, a.accion, a.usuario_id, u.name AS usuario, a.tabla, a.registro_id, a.cambios::text AS cambios, a.restauracion_id
               FROM auditoria a LEFT JOIN users u ON u.id = a.usuario_id
             """;
 
@@ -145,7 +153,7 @@ public class AuditoriaConsultas {
     /** Tablas de la ficha del equipo además de equipos: las filas que cuelgan de él (por equipo_id) */
     private static final List<String> TABLAS_DEL_EQUIPO = List.of("equipo_software", "checklist_seguridad", "compra_items");
 
-    private record Fila(long id, LocalDateTime fecha, String accion, Long usuarioId, String usuario, String tabla, long registroId, String cambios) {
+    private record Fila(long id, LocalDateTime fecha, String accion, Long usuarioId, String usuario, String tabla, long registroId, String cambios, Long restauracion) {
     }
 
     private record Registro(String texto, String enlace) {
@@ -154,6 +162,10 @@ public class AuditoriaConsultas {
     public Pagina<Movimiento> listar(Filtros filtros, int pagina, String orden) {
         var p = new MapSqlParameterSource();
         var condiciones = new ArrayList<String>();
+        // Lo que se deshizo al restaurar un equipo va dentro de esa línea; al filtrar por actas, asignaciones… se ve uno por uno
+        if (filtros.tabla() == null || filtros.tabla().isBlank() || filtros.tabla().trim().equals("equipos")) {
+            condiciones.add("a.dentro_de IS NULL");
+        }
         if (filtros.tabla() != null && !filtros.tabla().isBlank()) {
             p.addValue("tabla", filtros.tabla().trim());
             condiciones.add("a.tabla = :tabla");
@@ -208,8 +220,8 @@ public class AuditoriaConsultas {
                                WHERE accion = 'ELIMINO' AND tabla IN (:tablas) AND cambios -> 'equipo_id' ->> 'antes' = :equipoTexto
                 )
                 """ + COLUMNAS + """
-                 WHERE (a.tabla = 'equipos' AND a.registro_id = :equipo)
-                    OR (a.tabla, a.registro_id) IN (SELECT tabla, id FROM relacionados)
+                 WHERE a.dentro_de IS NULL
+                   AND ((a.tabla = 'equipos' AND a.registro_id = :equipo) OR (a.tabla, a.registro_id) IN (SELECT tabla, id FROM relacionados))
                 """;
 
         return pagina(desde, p, pagina, POR_PAGINA_EQUIPO, "a.fecha DESC, a.id DESC");
@@ -236,7 +248,7 @@ public class AuditoriaConsultas {
         var filas = bd.query(consulta + " ORDER BY " + orden + " LIMIT :limite OFFSET :salto", p,
                 (r, n) -> new Fila(r.getLong("id"), r.getTimestamp("fecha").toLocalDateTime(), r.getString("accion"),
                         (Long) r.getObject("usuario_id", Long.class), r.getString("usuario"), r.getString("tabla"), r.getLong("registro_id"),
-                        r.getString("cambios")));
+                        r.getString("cambios"), r.getObject("restauracion_id", Long.class)));
 
         return new Pagina<>(legibles(filas), actual, porPagina, total, ultima);
     }
@@ -268,7 +280,10 @@ public class AuditoriaConsultas {
         var registros = new HashMap<String, Map<Long, Registro>>();
         idsPorTabla.forEach((tabla, ids) -> registros.put(tabla, registrosDe(tabla, ids)));
 
+        var restauraciones = restauraciones(filas.stream().map(Fila::restauracion).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet()));
+
         return filas.stream().map(fila -> {
+            var restauracion = restauraciones.get(fila.restauracion());
             var cambios = cambios(fila.tabla(), cambiosPorFila.get(fila.id()), nombres);
             var registro = registros.getOrDefault(fila.tabla(), Map.of()).get(fila.registroId());
             String texto = registro != null && registro.texto() != null && !registro.texto().isBlank() ? registro.texto() : delResumen(cambios, fila.registroId());
@@ -276,8 +291,21 @@ public class AuditoriaConsultas {
 
             return new Movimiento(fila.id(), fila.fecha(), fila.accion(), fila.usuarioId(), usuario, fila.tabla(),
                     CamposAuditados.nombreDeTabla(fila.tabla()), fila.registroId(), texto, registro == null ? null : registro.enlace(), cambios,
-                    descripcion(fila.accion(), cambios));
+                    restauracion == null ? descripcion(fila.accion(), cambios) : DeshacerMovimientos.descripcion(restauracion.comoEstaba(), restauracion.antes()),
+                    restauracion == null ? null : restauracion.vista());
         }).toList();
+    }
+
+    private Map<Long, RestauracionGuardada> restauraciones(Set<Long> ids) {
+        var lista = new HashMap<Long, RestauracionGuardada>();
+        if (!ids.isEmpty()) {
+            bd.query("SELECT id, como_estaba, antes, motivo, deshecho::text FROM restauraciones WHERE id IN (:ids)", new MapSqlParameterSource("ids", ids), r -> {
+                lista.put(r.getLong(1), new RestauracionGuardada(r.getTimestamp(2).toLocalDateTime(), r.getBoolean(3),
+                        new Restauracion(r.getString(4), List.of(json.readValue(r.getString(5), DeshacerMovimientos.Deshecho[].class)))));
+            });
+        }
+
+        return lista;
     }
 
     private List<Cambio> cambios(String tabla, JsonNode cambios, Map<String, Map<Long, String>> nombres) {

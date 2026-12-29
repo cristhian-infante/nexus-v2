@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VisorDocumento, type DocumentoAbierto } from '@/compartido/visor-documento'
 import { api } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
+import { LoQueSeDeshizo } from '@/modulos/configuracion/seguridad/deshechos'
 import { PanelDeInforme } from '@/modulos/inventario/informe-tecnico/formulario'
 import { EstadoDeActa, PanelDeActa } from './acta-del-historial'
 import { Tarjeta } from './tarjeta'
@@ -293,6 +294,7 @@ function CambiosEnLosDatos({ etiqueta }: { etiqueta: string }) {
                     ))}
                   </ul>
                 )}
+                {m.restauracion && <LoQueSeDeshizo restauracion={m.restauracion} />}
               </Hito>
             ))}
           </LineaDeTiempo>

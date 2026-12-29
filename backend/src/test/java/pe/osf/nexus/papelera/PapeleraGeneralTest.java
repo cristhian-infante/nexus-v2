@@ -120,6 +120,6 @@ class PapeleraGeneralTest extends PruebaIntegracion {
                 "inventario.tipo-activos.ver-papelera", "inventario.empresas.eliminar", "inventario.sedes.eliminar", "inventario.operadores.eliminar",
                 "inventario.planes-linea.eliminar", "inventario.contratos-linea.eliminar", "seguridad.usuarios.ver-papelera",
                 "inventario.firmas-usuarios.ver-papelera", "operaciones.vacaciones.ver-papelera"};
-        mvc.perform(get(API).header("Authorization", usuarioCon(permisos))).andExpect(status().isOk()).andExpect(jsonPath("$.tipos.length()").value(20));
+        mvc.perform(get(API).header("Authorization", usuarioCon(permisos))).andExpect(status().isOk()).andExpect(jsonPath("$.tipos.length()").value(22));
     }
 }

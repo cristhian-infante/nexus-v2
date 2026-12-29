@@ -242,10 +242,10 @@ public class Panel {
         // Actas de sus equipos e informes de baja que esperan su firma (la bandeja "Lo que tienes que hacer")
         mios.put("actasPorFirmar", lector.personaId() == null ? 0L : contar("""
                 SELECT COUNT(*) FROM actas ac JOIN asignaciones a ON a.id = ac.asignacion_id
-                 WHERE a.persona_id = :persona AND a.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE'
+                 WHERE a.persona_id = :persona AND a.deleted_at IS NULL AND ac.deleted_at IS NULL AND ac.estado_aprobacion = 'PENDIENTE'
                 """, persona));
         mios.put("informesBajaPorFirmar", lector.personaId() == null ? 0L
-                : contar("SELECT COUNT(*) FROM informes_baja WHERE firmante_persona_id = :persona AND estado = 'POR_FIRMAR'", persona));
+                : contar("SELECT COUNT(*) FROM informes_baja WHERE firmante_persona_id = :persona AND estado = 'POR_FIRMAR' AND deleted_at IS NULL", persona));
         mios.put("proximoMantenimiento", lector.personaId() == null ? null : Filas.primeraONula(bd.query("""
                 SELECT m.id, e.etiqueta, m.fecha_programada FROM mantenimientos m JOIN equipos e ON e.id = m.equipo_id
                   JOIN asignaciones a ON a.equipo_id = m.equipo_id AND a.persona_id = :persona AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL

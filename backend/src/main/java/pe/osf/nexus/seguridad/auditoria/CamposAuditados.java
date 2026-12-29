@@ -109,6 +109,7 @@ final class CamposAuditados {
             Map.entry("rechazado_por", "Rechazado por"),
             Map.entry("fecha_rechazo", "Fecha de rechazo"),
             Map.entry("motivo_eliminacion", "Motivo de eliminación"),
+            Map.entry("restauracion_id", "Restauración del equipo"),
             Map.entry("motivo_anulacion", "Motivo de anulación"),
             Map.entry("anulado_por", "Anulado por"),
             Map.entry("fecha_anulacion", "Fecha de anulación"),

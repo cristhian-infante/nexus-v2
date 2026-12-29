@@ -44,6 +44,7 @@ const ESTADOS_INFORME: Record<string, string> = {
   FIRMADO: 'firmado',
   RECHAZADO: 'rechazado',
   REGISTRADO: 'sin firma',
+  ANULADO: 'anulado',
 }
 
 /**

@@ -23,6 +23,7 @@ public class AuditoriaController {
 
     private final AuditoriaConsultas consultas;
     private final VersionesAnteriores versiones;
+    private final pe.osf.nexus.inventario.asignaciones.InformesDeshechos informes;
 
     /**
      * Filtros: tabla ("equipos"…), usuarioId (0 = Sistema), rango de fechas (días completos), registroId
@@ -55,7 +56,18 @@ public class AuditoriaController {
         return versiones.ver(id, antes);
     }
 
-    public record DatosARestaurar(boolean antes, java.util.Set<String> campos) {
+    /** @param deshacer solo en un equipo: también deshace las devoluciones y bajas posteriores, con su motivo */
+    public record DatosARestaurar(boolean antes, java.util.Set<String> campos, Boolean deshacer, String motivo) {
+    }
+
+    /** El PDF del informe técnico de una devolución que se deshizo al restaurar su equipo */
+    @GetMapping("/informes-tecnicos/{id}/pdf")
+    @PreAuthorize("hasAuthority('" + VER + "')")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> informeTecnico(
+            @org.springframework.web.bind.annotation.PathVariable long id) {
+        return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", "inline; filename=\"informe-tecnico.pdf\"")
+                .body(new org.springframework.core.io.FileSystemResource(informes.pdf(id)));
     }
 
     /** Vuelve esos datos a como estaban. Además de ver la auditoría pide el permiso de editar del módulo del registro. */
@@ -63,6 +75,6 @@ public class AuditoriaController {
     @PreAuthorize("hasAuthority('" + VER + "')")
     public java.util.Map<String, Integer> restaurar(@org.springframework.web.bind.annotation.PathVariable long id,
                                                     @org.springframework.web.bind.annotation.RequestBody DatosARestaurar datos) {
-        return java.util.Map.of("restaurados", versiones.restaurar(id, datos.antes(), datos.campos()));
+        return java.util.Map.of("restaurados", versiones.restaurar(id, datos.antes(), datos.campos(), Boolean.TRUE.equals(datos.deshacer()), datos.motivo()));
     }
 }

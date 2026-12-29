@@ -1,3 +1,4 @@
+import type { Restauracion } from '@/modulos/configuracion/seguridad/modelo'
 import type { PlazoTicket } from '@/modulos/soporte/tickets/modelo'
 import { fecha } from '@/nucleo/formato'
 
@@ -441,6 +442,7 @@ export interface MovimientoDelEquipo {
   tablaNombre: string
   registro: string
   descripcion: string | null
+  restauracion?: Restauracion | null
   cambios: {
     campo: string
     etiqueta: string

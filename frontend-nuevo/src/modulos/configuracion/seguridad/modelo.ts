@@ -261,7 +261,32 @@ export interface Movimiento {
     oculto: boolean
   }[]
   descripcion: string | null
+  /** Un equipo que volvió a una versión anterior deshaciendo sus movimientos posteriores */
+  restauracion?: Restauracion | null
 }
+
+export interface DocumentoDeshecho {
+  nombre: string
+  /** Sin firmar va a la papelera; firmado queda anulado */
+  destino: 'PAPELERA' | 'ANULADO'
+  tipo: 'acta' | 'baja' | 'informe' | null
+  id: number | null
+}
+
+export interface MovimientoDeshecho {
+  titulo: string
+  detalle: string | null
+  fecha: string
+  quien: string | null
+  documentos: DocumentoDeshecho[]
+}
+
+export interface Restauracion {
+  motivo: string
+  deshechos: MovimientoDeshecho[]
+}
+
+export const cuantosMovimientos = (n: number) => `${n} ${n === 1 ? 'movimiento' : 'movimientos'}`
 
 export interface DatoAnterior {
   campo: string
@@ -279,6 +304,20 @@ export interface VersionAnterior {
   fecha: string
   datos: DatoAnterior[]
   motivo: string | null
+  /** En un equipo: lo que se deshace para que vuelva a su estado (null: nada) */
+  movimientos?: MovimientosADeshacer | null
+}
+
+export interface MovimientosADeshacer {
+  /** Estado y motivo de baja: cómo están y cómo quedan */
+  cambios: DatoAnterior[]
+  /** Quien lo tiene al restaurar, si queda asignado */
+  asignadoA: string | null
+  deshace: MovimientoDeshecho[]
+  /** Lo que no se toca o vuelve a estar vigente */
+  sigue: string[]
+  /** Por qué no se puede deshacer (null: sí se puede) */
+  bloqueo: string | null
 }
 
 export interface OpcionesAuditoria {

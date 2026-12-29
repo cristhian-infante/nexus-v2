@@ -21,6 +21,8 @@ import pe.osf.nexus.comun.Pagina;
 import pe.osf.nexus.comun.Papelera;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.asignaciones.Asignaciones;
+import pe.osf.nexus.inventario.asignaciones.InformesDeshechos;
+import pe.osf.nexus.inventario.bajas.InformesBaja;
 import pe.osf.nexus.inventario.firmasusuarios.FirmasUsuarios;
 import pe.osf.nexus.operaciones.compras.Compras;
 import pe.osf.nexus.operaciones.vacaciones.Vacaciones;
@@ -41,6 +43,12 @@ import pe.osf.nexus.software.TipoSoftware;
 public class PapeleraGeneral {
 
     static final int POR_PAGINA = 20;
+    private static final String ACTAS = "inventario.actas";
+    private static final String BORRAR_ACTAS = ACTAS + ".eliminar-definitivo";
+    /** Fila (z) de un documento que se deshizo al restaurar su equipo */
+    private static final String DESHECHO = """
+            (z.tipo IN ('informes-tecnicos', 'informes-baja') OR (z.tipo = 'actas' AND EXISTS (SELECT 1 FROM actas w WHERE w.id = z.id AND w.restauracion_id IS NOT NULL))
+             OR (z.tipo = 'asignaciones' AND EXISTS (SELECT 1 FROM asignaciones w WHERE w.id = z.id AND w.restauracion_id IS NOT NULL)))""";
 
     private final NamedParameterJdbcTemplate bd;
     private final Papelera papelera;
@@ -52,6 +60,8 @@ public class PapeleraGeneral {
     private final CatalogoSoftware software;
     private final FirmasUsuarios firmas;
     private final Vacaciones vacaciones;
+    private final InformesDeshechos informesTecnicos;
+    private final InformesBaja informesBaja;
 
     /**
      * @param ver       permiso para ver los eliminados de este tipo
@@ -64,9 +74,12 @@ public class PapeleraGeneral {
     public record TotalDeTipo(String clave, String titulo, long total) {
     }
 
-    /** @param restaurable si quien mira puede restaurarlo */
+    /**
+     * @param restaurable si quien mira puede restaurarlo
+     * @param borrable    si puede borrarlo para siempre desde aquí (los documentos que se deshicieron al restaurar un equipo)
+     */
     public record Eliminado(String tipo, String tipoTitulo, long id, String nombre, String detalle, LocalDateTime eliminadoEn, String eliminadoPor,
-                            boolean restaurable) {
+                            boolean restaurable, boolean borrable) {
     }
 
     /** @param tipos los que puede ver, con cuántos hay (también los vacíos, para saber qué guarda la papelera) */
@@ -89,8 +102,18 @@ public class PapeleraGeneral {
                        CONCAT_WS(' · ', NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), ''), 'entregado el ' || to_char(x.fecha_asignacion, 'DD/MM/YYYY')) AS detalle,
                        x.deleted_at AS cuando, x.eliminado_por AS quien
                   FROM asignaciones x LEFT JOIN equipos e ON e.id = x.equipo_id LEFT JOIN personas p ON p.id = x.persona_id"""));
-        tipos.put("actas", conPapelera("Actas", "inventario.actas", """
-                SELECT x.id, x.codigo_documento AS nombre, x.motivo_eliminacion AS detalle, x.deleted_at AS cuando, x.eliminado_por AS quien FROM actas x"""));
+        tipos.put("actas", conPapelera("Actas", ACTAS, """
+                SELECT x.id, x.codigo_documento AS nombre, CONCAT_WS(' · ', x.motivo_eliminacion,
+                           (SELECT 'con ' || COUNT(*) || CASE WHEN COUNT(*) = 1 THEN ' foto' ELSE ' fotos' END FROM evidencias ev
+                             WHERE ev.acta_id = x.id AND x.restauracion_id IS NOT NULL HAVING COUNT(*) > 0)) AS detalle,
+                       x.deleted_at AS cuando, x.eliminado_por AS quien FROM actas x"""));
+        // Los de una devolución o baja que se deshizo al restaurar el equipo: no vuelven solos, pero se pueden borrar
+        tipos.put("informes-tecnicos", conPapelera("Informes técnicos", ACTAS, """
+                SELECT x.id, 'Informe técnico · ' || e.etiqueta AS nombre, x.motivo AS detalle, x.deleted_at AS cuando, x.eliminado_por AS quien
+                  FROM informes_tecnicos_deshechos x JOIN equipos e ON e.id = x.equipo_id"""));
+        tipos.put("informes-baja", conPapelera("Informes de baja", ACTAS, """
+                SELECT x.id, x.codigo AS nombre, CONCAT_WS(' · ', e.etiqueta, x.motivo_eliminacion) AS detalle, x.deleted_at AS cuando, x.eliminado_por AS quien
+                  FROM informes_baja x JOIN equipos e ON e.id = x.equipo_id"""));
         tipos.put("compras", conPapelera("Compras y alquileres", "operaciones.compras", """
                 SELECT x.id, x.numero_documento AS nombre, x.proveedor AS detalle, x.deleted_at AS cuando, x.eliminado_por AS quien FROM compras x"""));
         tipos.put("licencias", conPapelera("Licencias", "inventario.licencias", """
@@ -172,11 +195,12 @@ public class PapeleraGeneral {
         int ultima = (int) Math.max(1, (total + POR_PAGINA - 1) / POR_PAGINA);
         int actual = Math.min(Math.max(pagina, 1), ultima);
         p.addValue("limite", POR_PAGINA).addValue("desde", (actual - 1) * POR_PAGINA);
-        var filas = bd.query("SELECT z.*, q.name AS por " + filtrado
+        var filas = bd.query("SELECT z.*, q.name AS por, " + DESHECHO + " AS deshecho " + filtrado
                 + " AND (CAST(:tipo AS text) IS NULL OR z.tipo = :tipo) ORDER BY z.cuando DESC, z.tipo, z.id LIMIT :limite OFFSET :desde", p, (r, n) -> {
             var suyo = TIPOS.get(r.getString("tipo"));
             return new Eliminado(r.getString("tipo"), suyo.titulo(), r.getLong("id"), r.getString("nombre"), r.getString("detalle"),
-                    r.getTimestamp("cuando").toLocalDateTime(), r.getString("por"), permisos.contains(suyo.restaurar()));
+                    r.getTimestamp("cuando").toLocalDateTime(), r.getString("por"), !r.getBoolean("deshecho") && permisos.contains(suyo.restaurar()),
+                    r.getBoolean("deshecho") && !"asignaciones".equals(r.getString("tipo")) && permisos.contains(BORRAR_ACTAS));
         });
 
         return new Contenido(visibles.stream().map(t -> new TotalDeTipo(t.getKey(), t.getValue().titulo(), totales.getOrDefault(t.getKey(), 0L))).toList(),
@@ -199,6 +223,8 @@ public class PapeleraGeneral {
             case "tipo-activos" -> papelera.restaurar("tipo_activos", id, "El tipo de equipo");
             case "asignaciones" -> asignaciones.restaurar(id);
             case "actas" -> actas.restaurar(id);
+            case "informes-tecnicos", "informes-baja" -> throw new ErrorDeValidacion("general",
+                    "Ese informe se deshizo al restaurar su equipo: registra el movimiento de nuevo si hace falta.");
             case "usuarios" -> usuarios.restaurar(id);
             case "compras" -> compras.restaurar(id);
             case "licencias" -> licencias.restaurar(id);
@@ -239,6 +265,20 @@ public class PapeleraGeneral {
                 quitarDeLaPapelera("lineas", id, "La línea");
             }
             default -> software.restaurar(TipoSoftware.desdeSlug(clave), id);
+        }
+    }
+
+    /** Para siempre, con sus archivos. Solo los documentos que se deshicieron al restaurar un equipo */
+    @Transactional
+    public void eliminarDefinitivo(String clave, long id) {
+        if (!permisos().contains(BORRAR_ACTAS)) {
+            throw new AccessDeniedException("No tienes permiso para borrarlo para siempre.");
+        }
+        switch (clave) {
+            case "actas" -> actas.eliminarDefinitivo(id);
+            case "informes-tecnicos" -> informesTecnicos.eliminarDefinitivo(id);
+            case "informes-baja" -> informesBaja.eliminarDefinitivo(id);
+            default -> throw new NoEncontrado("Eso no se borra desde la papelera.");
         }
     }
 

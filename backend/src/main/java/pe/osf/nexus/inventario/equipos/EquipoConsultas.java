@@ -481,6 +481,7 @@ public class EquipoConsultas {
                 new MapSqlParameterSource("equipo", equipoId), Boolean.class));
     }
 
+    /** Sin los que se deshicieron al restaurar el equipo: los recoge la línea de la restauración */
     public List<Map<String, Object>> historialDeEstados(long equipoId) {
         return bd.queryForList("""
                 SELECT h.estado_anterior AS "estadoAnterior", h.estado_nuevo AS "estadoNuevo", h.motivo,
@@ -491,7 +492,7 @@ public class EquipoConsultas {
                                       WHERE i.equipo_id = h.equipo_id AND h.estado_nuevo = 'INACTIVO' AND i.deleted_at IS NULL
                                         AND h.motivo LIKE '%(' || i.codigo || ')'
                                       ORDER BY i.id DESC LIMIT 1) ib ON true
-                 WHERE h.equipo_id = :equipo
+                 WHERE h.equipo_id = :equipo AND h.restauracion_id IS NULL
                  ORDER BY h.fecha_cambio DESC, h.id DESC
                 """, Map.of("equipo", equipoId));
     }

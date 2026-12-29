@@ -419,6 +419,45 @@ public class Lineas {
         }
     }
 
+    /** @param libre sigue disponible desde que volvió con el equipo: puede ir otra vez con él */
+    public record LineaDevuelta(long id, String numero, boolean libre) {
+    }
+
+    /** Las líneas que se devolvieron junto con el equipo de esa asignación */
+    public List<LineaDevuelta> quePuedenVolver(long asignacionId) {
+        return bd.query("""
+                SELECT l.id, l.numero, l.deleted_at IS NULL AND l.estado = 'DISPONIBLE' AND (l.equipo_id IS NULL OR l.equipo_id = a.equipo_id) AS libre
+                  FROM asignaciones_lineas al JOIN lineas l ON l.id = al.linea_id JOIN asignaciones a ON a.id = al.asignacion_id
+                 WHERE al.asignacion_id = :asignacion AND al.deleted_at IS NULL AND al.motivo_devolucion = 'DEVOLUCION_EQUIPO'
+                   AND al.fecha_devolucion = a.fecha_devolucion
+                 ORDER BY l.numero
+                """, new MapSqlParameterSource("asignacion", asignacionId), (r, n) -> new LineaDevuelta(r.getLong(1), r.getString(2), r.getBoolean(3)));
+    }
+
+    /**
+     * Al deshacer la devolución de un equipo (antes de reabrir su asignación): sus líneas que siguen libres vuelven con él.
+     *
+     * @return los ids de las que volvieron
+     */
+    @Transactional
+    public List<Long> volverConEquipo(long asignacionId) {
+        var ids = quePuedenVolver(asignacionId).stream().filter(LineaDevuelta::libre).map(LineaDevuelta::id).toList();
+        for (Long id : ids) {
+            var p = new MapSqlParameterSource("asignacion", asignacionId).addValue("linea", id).addValue("usuario", UsuarioActual.id());
+            bd.update("""
+                    UPDATE asignaciones_lineas SET fecha_devolucion = NULL, motivo_devolucion = NULL, recibido_por = NULL, actualizado_por = :usuario,
+                           updated_at = date_trunc('second', now())
+                     WHERE asignacion_id = :asignacion AND linea_id = :linea AND motivo_devolucion = 'DEVOLUCION_EQUIPO' AND deleted_at IS NULL
+                    """, p);
+            bd.update("""
+                    UPDATE lineas SET estado = 'ASIGNADA', equipo_id = (SELECT equipo_id FROM asignaciones WHERE id = :asignacion), actualizado_por = :usuario,
+                           updated_at = date_trunc('second', now()) WHERE id = :linea
+                    """, p);
+        }
+
+        return ids;
+    }
+
     /** Devuelve la asignación vigente de una línea: queda disponible (en su equipo, si lo tiene) */
     @Transactional
     public void devolver(long lineaId, DatosDevolucion datos) {

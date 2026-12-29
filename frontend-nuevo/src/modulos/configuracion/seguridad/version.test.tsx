@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { DatoAnterior, Movimiento } from './modelo'
+import { LoQueSeDeshizo } from './deshechos'
+import type { DatoAnterior, Movimiento, MovimientosADeshacer } from './modelo'
 import { VolverAVersion } from './version'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -25,7 +26,7 @@ const movimiento: Movimiento = {
 const dato = (campo: string, etiqueta: string, grupo: number, motivo: string | null = null) =>
   ({ campo, etiqueta, actual: 'hoy', anterior: 'ayer', grupo, motivo }) satisfies DatoAnterior
 
-function abrir(datos: DatoAnterior[]) {
+function abrir(datos: DatoAnterior[], movimientos: MovimientosADeshacer | null = null) {
   const pedidos: { ruta: string; cuerpo: unknown }[] = []
   vi.stubGlobal('fetch', (ruta: string, opciones?: RequestInit) => {
     if (opciones?.method === 'POST') {
@@ -35,7 +36,12 @@ function abrir(datos: DatoAnterior[]) {
     const hoyIgual = ruta.includes('antes=false')
     return Promise.resolve(
       new Response(
-        JSON.stringify({ fecha: movimiento.fecha, datos: hoyIgual ? [] : datos, motivo: null }),
+        JSON.stringify({
+          fecha: movimiento.fecha,
+          datos: hoyIgual ? [] : datos,
+          motivo: null,
+          movimientos,
+        }),
       ),
     )
   })
@@ -80,4 +86,80 @@ it('si hoy está igual que entonces, lo dice y no ofrece restaurar', async () =>
   fireEvent.click(screen.getByRole('radio', { name: 'Después de este cambio' }))
   expect(await screen.findByText(/no hay nada que restaurar/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Restaurar lo marcado' })).toBeNull()
+})
+
+const estado = {
+  ...dato('estado', 'Estado', -1, 'Se cambia desde su pantalla.'),
+  actual: 'Inactivo',
+  anterior: 'Asignado',
+}
+const movimientos: MovimientosADeshacer = {
+  cambios: [estado],
+  asignadoA: 'Julio Martin',
+  deshace: [
+    {
+      titulo: 'Devolución de Julio Martin',
+      detalle: 'Avería',
+      fecha: '2026-12-29T15:05:00',
+      quien: 'Ana Ruiz',
+      documentos: [
+        { nombre: 'Acta de devolución ACT-9', destino: 'ANULADO', tipo: 'acta', id: 9 },
+        { nombre: '2 fotos', destino: 'ANULADO', tipo: null, id: null },
+      ],
+    },
+  ],
+  sigue: ['La entrega a Julio Martin del 05/11/2026 vuelve a estar vigente.'],
+  bloqueo: null,
+}
+
+it('un equipo vuelve a su estado deshaciendo lo posterior, con su motivo', async () => {
+  const { pedidos, alCerrar } = abrir([estado, dato('color', 'Color', 5)], movimientos)
+  expect(await screen.findByText('Asignado a Julio Martin')).toBeInTheDocument()
+  expect(screen.getByText('Devolución de Julio Martin')).toBeInTheDocument()
+  // El estado se ve arriba: no se repite entre los datos con "Se cambia desde su pantalla"
+  expect(screen.queryByRole('checkbox', { name: 'Estado' })).toBeNull()
+
+  const restaurar = screen.getByRole('button', { name: 'Restaurar y deshacer 1 movimiento' })
+  fireEvent.click(restaurar)
+  expect(screen.getByText('Escribe por qué se restaura.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Motivo')).toHaveFocus()
+  expect(pedidos).toEqual([])
+
+  fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Se devolvió por error' } })
+  fireEvent.click(restaurar)
+  await waitFor(() => expect(alCerrar).toHaveBeenCalled())
+  expect(pedidos[0].cuerpo).toEqual({
+    antes: true,
+    campos: ['color'],
+    deshacer: true,
+    motivo: 'Se devolvió por error',
+  })
+})
+
+it('se puede restaurar solo los datos, y si está bloqueado dice por qué', async () => {
+  const { pedidos } = abrir([dato('color', 'Color', 5)], movimientos)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Deshacer lo que se registró/ }))
+  expect(screen.queryByLabelText('Motivo')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Restaurar lo marcado' }))
+  await waitFor(() => expect(pedidos).toHaveLength(1))
+  expect(pedidos[0].cuerpo).toEqual({ antes: true, campos: ['color'] })
+})
+
+it('si hoy lo tiene otra persona, lo dice y no ofrece deshacer', async () => {
+  abrir([], { ...movimientos, bloqueo: 'Después se le entregó a Rosa Vega, que hoy lo tiene.' })
+  expect(await screen.findByText(/Rosa Vega, que hoy lo tiene/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Restaurar/ })).toBeNull()
+})
+
+it('el historial recoge lo deshecho y abre lo que quedó anulado', () => {
+  render(
+    <LoQueSeDeshizo
+      restauracion={{ motivo: 'Se devolvió por error', deshechos: movimientos.deshace }}
+    />,
+  )
+  expect(
+    screen.getByText('Ver el movimiento que se deshizo').closest('details'),
+  ).not.toHaveAttribute('open')
+  expect(screen.getByText('Acta de devolución ACT-9').tagName).toBe('BUTTON')
+  expect(screen.getByText('2 fotos').tagName).toBe('SPAN')
 })

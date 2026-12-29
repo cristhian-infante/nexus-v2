@@ -24,6 +24,7 @@ import {
   type Movimiento,
   type OpcionesAuditoria,
 } from './modelo'
+import { LoQueSeDeshizo } from './deshechos'
 import { VolverAVersion } from './version'
 
 const ruta = getRouteApi('/con-sesion/configuracion/seguridad')
@@ -358,6 +359,12 @@ function DetalleDelMovimiento({
         <Insignia m={m} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 text-sm">
+        {m.restauracion && (
+          <div className="mb-3 border-b pb-3">
+            <p className="font-medium text-pretty">{m.descripcion}</p>
+            <LoQueSeDeshizo restauracion={m.restauracion} />
+          </div>
+        )}
         {m.cambios.length === 0 ? (
           <p className="text-muted-foreground">{m.descripcion ?? 'Sin más detalle.'}</p>
         ) : (

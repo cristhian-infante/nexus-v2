@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Buscador } from '@/compartido/bandeja'
+import { useConfirmar } from '@/compartido/confirmar'
 import { Encabezado } from '@/diseno/encabezado'
 import { cn } from '@/lib/utils'
 import { api, ErrorApi } from '@/nucleo/api'
@@ -29,6 +30,7 @@ export function Papelera() {
   const queryClient = useQueryClient()
   const buscador = useRef<HTMLInputElement>(null)
   const [restaurando, setRestaurando] = useState<string | null>(null)
+  const [confirmar, dialogo] = useConfirmar()
   const pagina = busqueda.pagina ?? 1
 
   const filtros: Record<string, string> = { pagina: String(pagina) }
@@ -47,11 +49,11 @@ export function Papelera() {
   const filtrar = (cambios: BusquedaPapelera, replace = false) =>
     void navigate({ search: (p) => ({ ...p, pagina: undefined, ...cambios }), replace })
 
-  const restaurar = async (e: Eliminado) => {
+  const hacer = async (e: Eliminado, pedir: () => Promise<unknown>, hecho: string) => {
     setRestaurando(`${e.tipo}-${e.id}`)
     try {
-      await api.patch(`${API_PAPELERA}/${e.tipo}/${e.id}/restaurar`)
-      toast.success(`${e.nombre ?? e.tipoTitulo}: restaurado.`)
+      await pedir()
+      toast.success(`${e.nombre ?? e.tipoTitulo}: ${hecho}.`)
       void queryClient.invalidateQueries()
     } catch (error) {
       const { errores, message } = ErrorApi.desde(error)
@@ -60,10 +62,22 @@ export function Papelera() {
       setRestaurando(null)
     }
   }
+  const restaurar = (e: Eliminado) =>
+    hacer(e, () => api.patch(`${API_PAPELERA}/${e.tipo}/${e.id}/restaurar`), 'restaurado')
+  const borrar = async (e: Eliminado) => {
+    const si = await confirmar({
+      titulo: `¿Borrar ${e.nombre ?? e.tipoTitulo} para siempre?`,
+      mensaje: 'Se borra con sus fotos y archivos. No se puede recuperar.',
+      textoConfirmar: 'Borrar para siempre',
+      peligroso: true,
+    })
+    if (si) await hacer(e, () => api.delete(`${API_PAPELERA}/${e.tipo}/${e.id}`), 'borrado')
+  }
 
   return (
     <div className="flex w-full max-w-[100rem] flex-col gap-3">
       <Encabezado titulo="Papelera" />
+      {dialogo}
       <section aria-label="Eliminados" className="min-w-0">
         <div className="flex flex-col gap-3 border-b pb-3">
           <Buscador
@@ -155,6 +169,19 @@ export function Papelera() {
                     >
                       <ArchiveRestore aria-hidden />
                       Restaurar
+                    </Button>
+                  )}
+                  {e.borrable && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      disabled={restaurando === clave}
+                      aria-label={`Borrar ${e.nombre ?? e.tipoTitulo} para siempre`}
+                      onClick={() => void borrar(e)}
+                    >
+                      <Trash2 aria-hidden />
+                      Borrar
                     </Button>
                   )}
                 </li>
