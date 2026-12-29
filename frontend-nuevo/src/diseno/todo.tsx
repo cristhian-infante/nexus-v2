@@ -7,6 +7,7 @@ import { CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/componen
 import { useAccionesDePantalla } from '@/nucleo/acciones-de-pantalla'
 import { api } from '@/nucleo/api'
 import { useSesion } from '@/nucleo/sesion'
+import { conDedo } from '@/compartido/con-dedo'
 import { CuadroDeEquipo } from '@/compartido/icono-equipo'
 import { useVistaRapida } from '@/compartido/vista-rapida'
 import { nombreDeEquipo, type MiEquipo } from '@/paginas/inicio-modelo'
@@ -79,7 +80,9 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
       <div className="flex h-15 shrink-0 items-center gap-3 border-b px-4.5">
         <Search className="size-5 shrink-0 text-primary" aria-hidden />
         <Command.Input
-          autoFocus
+          // En el celular primero se ve a dónde ir; el teclado sale al tocar el campo
+          autoFocus={!conDedo()}
+          enterKeyHint="search"
           value={texto}
           onValueChange={setTexto}
           placeholder={
@@ -87,7 +90,7 @@ export function Todo({ alCerrar }: { alCerrar: () => void }) {
               ? 'Busca un equipo, una persona o un ticket'
               : 'Busca tus tickets, solicitudes, actas o equipos'
           }
-          className="h-full min-w-0 flex-1 bg-transparent text-[1.05rem] outline-none placeholder:text-muted-foreground"
+          className="h-full min-w-0 flex-1 bg-transparent text-[1.05rem] text-ellipsis outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded-md border px-1.5 font-sans text-xs text-muted-foreground sm:inline">
           Esc

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Hoja } from './hoja'
 import { Todo } from './todo'
 
 const LAPTOP = {
@@ -61,7 +62,13 @@ function abrir(permisos: string[]) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   cliente.setQueryData(['yo'], { id: 7, nombre: 'Ana', correo: null, roles: [], permisos })
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => <Todo alCerrar={() => {}} /> }),
+    routeTree: createRootRoute({
+      component: () => (
+        <Hoja abierta alCerrar={() => {}} titulo="Buscar">
+          <Todo alCerrar={() => {}} />
+        </Hoja>
+      ),
+    }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
   render(
@@ -92,4 +99,22 @@ it('TI busca en toda la empresa, con la etiqueta', async () => {
   fireEvent.change(campo, { target: { value: 'hp' } })
   expect(await screen.findByText('OSFCMP0158')).toBeInTheDocument()
   expect(screen.queryByText('Mis equipos')).toBeNull()
+})
+
+it.each([
+  { con: 'el dedo, sin sacar el teclado', dedo: true },
+  { con: 'el mouse, listo para escribir', dedo: false },
+])('se abre con $con', async ({ dedo }) => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: dedo && media === '(pointer: coarse)',
+    media,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  abrir(['inventario.equipos.ver-detalle'])
+  const campo = await screen.findByPlaceholderText('Busca un equipo, una persona o un ticket')
+  expect(screen.getByText('Ir a')).toBeInTheDocument()
+  await waitFor(() =>
+    expect(document.activeElement).toBe(dedo ? screen.getByRole('dialog') : campo),
+  )
 })

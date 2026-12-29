@@ -171,7 +171,8 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'mejorado',
         icono: Search,
-        texto: 'El buscador se abre con Ctrl K y encuentra tus tickets y tus actas.',
+        texto:
+          'El buscador se abre con Ctrl K y encuentra tus tickets y tus actas. En el celular muestra primero a dónde ir; el teclado sale al tocar el campo.',
       },
       {
         tipo: 'mejorado',
