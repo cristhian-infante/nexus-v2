@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -95,6 +96,35 @@ class EvidenciaTest extends PruebaIntegracion {
     }
 
     @Test
+    void seMarcaUnaSolaFotoComoPerfilDelEquipo() throws Exception {
+        subir(PNG, "1.png", "FRONTAL", "INSPECCION").andExpect(jsonPath("$.esPerfil").value(false));
+        subir(PNG, "2.png", "OTRO", "DEVOLUCION").andExpect(status().isCreated());
+        var ids = bd.queryForList("SELECT id FROM evidencias WHERE equipo_id = ? ORDER BY id", Long.class, equipo);
+        String ficha = "/api/inventario/equipos/OSFLAP0001";
+        mvc.perform(get(ficha).header("Authorization", ti)).andExpect(jsonPath("$.imagen").doesNotExist());
+
+        // Marcar otra reemplaza a la anterior
+        for (long id : ids) {
+            mvc.perform(put(API + "/" + id + "/perfil").header("Authorization", ti)).andExpect(status().isNoContent());
+            mvc.perform(get(ficha).header("Authorization", ti)).andExpect(jsonPath("$.imagen.url").value(API + "/" + id + "/archivo"));
+            assertThat(bd.queryForList("SELECT id FROM evidencias WHERE es_perfil", Long.class)).containsExactly(id);
+        }
+
+        mvc.perform(delete(API + "/perfil").header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(get(ficha).header("Authorization", ti)).andExpect(jsonPath("$.imagen").doesNotExist());
+
+        // Al eliminar la marcada, el equipo se queda sin foto propia
+        mvc.perform(put(API + "/" + ids.get(0) + "/perfil").header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(delete(API + "/" + ids.get(0)).header("Authorization", ti)).andExpect(status().isNoContent());
+        mvc.perform(get(ficha).header("Authorization", ti)).andExpect(jsonPath("$.imagen").doesNotExist());
+        mvc.perform(put(API + "/" + ids.get(0) + "/perfil").header("Authorization", ti)).andExpect(status().isNotFound());
+
+        // Una HEIC no se vería
+        bd.update("UPDATE evidencias SET mime_type = 'image/heic' WHERE id = ?", ids.get(1));
+        mvc.perform(put(API + "/" + ids.get(1) + "/perfil").header("Authorization", ti)).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void sinPermisoNoSubeNiBorra() throws Exception {
         String soloVer = usuarioCon("inventario.equipos.ver-detalle");
 
@@ -102,5 +132,6 @@ class EvidenciaTest extends PruebaIntegracion {
                         .header("Authorization", soloVer))
                 .andExpect(status().isForbidden());
         mvc.perform(delete(API + "/1").header("Authorization", soloVer)).andExpect(status().isForbidden());
+        mvc.perform(put(API + "/1/perfil").header("Authorization", soloVer)).andExpect(status().isForbidden());
     }
 }

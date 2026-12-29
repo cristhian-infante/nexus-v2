@@ -49,7 +49,7 @@ public class Evidencias {
     private final Archivos archivos;
 
     public record Evidencia(long id, String categoria, String tipoEvento, String nombreOriginal, String mimeType, Long tamanoBytes,
-                            String notas, LocalDateTime creadoEn, String creadoPor) {
+                            String notas, LocalDateTime creadoEn, String creadoPor, boolean esPerfil) {
     }
 
     /** Lo necesario para devolver el archivo. */
@@ -59,13 +59,13 @@ public class Evidencias {
     @Transactional(readOnly = true)
     public List<Evidencia> de(String etiqueta) {
         return bd.query("""
-                SELECT ev.id, ev.categoria, ev.tipo_evento, ev.nombre_original, ev.mime_type, ev.tamano_bytes, ev.notas, ev.created_at, u.name
+                SELECT ev.id, ev.categoria, ev.tipo_evento, ev.nombre_original, ev.mime_type, ev.tamano_bytes, ev.notas, ev.created_at, u.name, ev.es_perfil
                   FROM evidencias ev LEFT JOIN users u ON u.id = ev.creado_por
                  WHERE ev.equipo_id = ? AND ev.deleted_at IS NULL
                  ORDER BY ev.created_at DESC, ev.id DESC
                 """, (r, n) -> new Evidencia(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5),
                 r.getObject(6) == null ? null : r.getLong(6), r.getString(7),
-                r.getTimestamp(8) == null ? null : r.getTimestamp(8).toLocalDateTime(), r.getString(9)), equipoId(etiqueta));
+                r.getTimestamp(8) == null ? null : r.getTimestamp(8).toLocalDateTime(), r.getString(9), r.getBoolean(10)), equipoId(etiqueta));
     }
 
     @Transactional
@@ -298,6 +298,28 @@ public class Evidencias {
 
         bd.update("UPDATE evidencias SET deleted_at = date_trunc('second', now()), eliminado_por = ? WHERE id = ?", UsuarioActual.id(), id);
         archivos.borrar(ruta);
+    }
+
+    /** Los formatos que el navegador muestra: una foto HEIC no sirve de perfil */
+    private static final Set<String> SE_VEN_EN_EL_NAVEGADOR = Set.of("image/jpeg", "image/png", "image/webp");
+
+    /** Marca la foto que representa al equipo (una sola); con null queda sin marcar y se ve la de su modelo. */
+    @Transactional
+    public void marcarPerfil(String etiqueta, Long id) {
+        long equipoId = equipoId(etiqueta);
+        if (id != null) {
+            String tipo = bd.query("SELECT mime_type FROM evidencias WHERE id = ? AND equipo_id = ? AND deleted_at IS NULL",
+                            (r, n) -> String.valueOf(r.getString(1)), id, equipoId)
+                    .stream().findFirst()
+                    .orElseThrow(() -> new NoEncontrado("La evidencia no existe."));
+            if (!SE_VEN_EN_EL_NAVEGADOR.contains(tipo)) {
+                throw new ErrorDeValidacion("general", "Una foto HEIC no se ve en el navegador: usa una JPG, PNG o WEBP como perfil.");
+            }
+        }
+        bd.update("UPDATE evidencias SET es_perfil = false WHERE equipo_id = ? AND es_perfil", equipoId);
+        if (id != null) {
+            bd.update("UPDATE evidencias SET es_perfil = true WHERE id = ?", id);
+        }
     }
 
     @Transactional

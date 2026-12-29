@@ -251,7 +251,13 @@ export interface Evidencia {
   notas: string | null
   creadoEn: string
   creadoPor: string | null
+  /** La marcada para representar al equipo (una como máximo); sin ninguna se ve la foto de su modelo */
+  esPerfil: boolean
 }
+
+/** Los formatos que el navegador muestra: una HEIC no sirve de perfil */
+export const sirveDePerfil = (mimeType: string | null) =>
+  ['image/jpeg', 'image/png', 'image/webp'].includes(mimeType ?? '')
 
 /** Qué muestra la foto (Evidencias.CATEGORIAS del backend) */
 export const CATEGORIAS_EVIDENCIA: Record<string, string> = {

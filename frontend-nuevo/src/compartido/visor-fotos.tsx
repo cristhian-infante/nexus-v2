@@ -23,16 +23,22 @@ export function VisorFotos({
   indice,
   alCambiar,
   alEliminar,
+  accion,
 }: {
   fotos: FotoDelVisor[]
   /** La que se ve (null: cerrado) */
   indice: number | null
   alCambiar: (indice: number | null) => void
   alEliminar?: (indice: number) => void
+  /** Otro botón para la foto que se ve (null: esta no lo tiene) */
+  accion?: (
+    indice: number,
+  ) => { texto: string; icono: React.ReactNode; alPulsar: () => void } | null
 }) {
   const inicioToque = useRef<number | null>(null)
   const abierta = indice !== null && indice < fotos.length
   const foto = abierta ? fotos[indice] : null
+  const otra = abierta ? accion?.(indice) : null
   const mover = (paso: number) =>
     indice !== null && fotos.length > 1 && alCambiar((indice + paso + fotos.length) % fotos.length)
 
@@ -74,7 +80,13 @@ export function VisorFotos({
         >
           {foto && (
             <>
-              <div className="flex items-center justify-end gap-2 p-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 p-3">
+                {otra && (
+                  <Button variant="outline" size="sm" className={boton} onClick={otra.alPulsar}>
+                    {otra.icono}
+                    {otra.texto}
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" className={boton} asChild>
                   <a href={foto.url} download={foto.nombre ?? true}>
                     <Download aria-hidden />

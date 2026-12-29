@@ -30,6 +30,8 @@ import {
   UserRound,
   Wrench,
   UsersRound,
+  Star,
+  FileText,
 } from 'lucide-react'
 import { PUEDE_PAPELERA } from '@/modulos/configuracion/papelera/modelo'
 import { ANTERIORES } from './anteriores'
@@ -82,6 +84,19 @@ export const VERSIONES: VersionPublicada[] = [
         icono: Search,
         texto:
           'En Equipos, Asignaciones, Actas y otras listas ya puedes buscar a una persona por nombre y apellido juntos.',
+      },
+      {
+        tipo: 'corregido',
+        icono: FileText,
+        texto:
+          'En el celular, los PDF (actas, informes, compras) se ven dentro del sistema y se pueden acercar.',
+      },
+      {
+        tipo: 'mejorado',
+        icono: Star,
+        texto:
+          'La foto de un equipo es la que marcas con la estrella en Evidencias; si no marcas ninguna, se usa la de su modelo.',
+        permiso: 'inventario.equipos.editar',
       },
       {
         tipo: 'mejorado',

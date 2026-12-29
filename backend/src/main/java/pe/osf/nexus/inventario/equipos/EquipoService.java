@@ -681,16 +681,12 @@ public class EquipoService {
     }
 
     /**
-     * La foto del equipo (su evidencia frontal más reciente, o la de otra vista del equipo) o, si no tiene, la de su
-     * modelo. Las fotos de soporte y mantenimiento (capturas de pantalla, piezas) y las de defectos no lo representan.
+     * La foto que alguien marcó como la del equipo o, si no hay ninguna marcada, la de su modelo. Las de actas,
+     * informes y soporte nunca pasan solas a representarlo.
      */
     private ImagenDelEquipo imagen(Equipo e) {
         Long evidencia = bd.query("""
-                SELECT id FROM evidencias
-                 WHERE equipo_id = ? AND deleted_at IS NULL AND mime_type IN ('image/jpeg', 'image/png', 'image/webp')
-                   AND (categoria = 'FRONTAL'
-                        OR (tipo_evento NOT IN ('SOPORTE', 'MANTENIMIENTO') AND categoria NOT IN ('DEFECTO', 'NUMERO_SERIE')))
-                 ORDER BY (categoria = 'FRONTAL') DESC, created_at DESC, id DESC LIMIT 1
+                SELECT id FROM evidencias WHERE equipo_id = ? AND es_perfil AND deleted_at IS NULL
                 """, (r, n) -> r.getLong(1), e.getId()).stream().findFirst().orElse(null);
         if (evidencia != null) {
             return new ImagenDelEquipo("EQUIPO", "/api/inventario/equipos/%s/evidencias/%d/archivo"

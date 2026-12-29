@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Camera, X } from 'lucide-react'
+import { Camera, Star, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -22,6 +22,7 @@ import {
   EVENTOS_AL_SUBIR,
   EVENTOS_EVIDENCIA,
   MAXIMO_POR_CATEGORIA,
+  sirveDePerfil,
   type Evidencia,
 } from './modelo'
 import { Tarjeta } from './tarjeta'
@@ -101,6 +102,26 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
     }
   }
 
+  /** Usar la foto como la del equipo o, si ya lo era, volver a la del modelo */
+  const marcarPerfil = async (foto: Evidencia) => {
+    try {
+      if (foto.esPerfil) {
+        await api.delete(`${ruta}/perfil`)
+      } else {
+        await api.put(`${ruta}/${foto.id}/perfil`, {})
+      }
+      queryClient.setQueryData<Evidencia[]>(clave, (previas) =>
+        previas?.map((e) => ({ ...e, esPerfil: e.id === foto.id && !foto.esPerfil })),
+      )
+      void queryClient.invalidateQueries({ queryKey: ['equipos', 'detalle', etiqueta] })
+      toast.success(
+        foto.esPerfil ? 'El equipo vuelve a la foto de su modelo.' : 'Es la foto del equipo.',
+      )
+    } catch (error) {
+      toast.error(ErrorApi.desde(error).message)
+    }
+  }
+
   return (
     <Tarjeta
       titulo="Evidencias"
@@ -160,6 +181,12 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
         </div>
       ) : (
         <>
+          {puedeSubir && (
+            <p className="mb-3 text-xs text-pretty text-muted-foreground">
+              Marca con la estrella la foto que representa al equipo. Si no marcas ninguna, se usa
+              la de su modelo.
+            </p>
+          )}
           {eventos.length > 1 && (
             <div
               className="mb-1 flex flex-wrap gap-1.5"
@@ -191,7 +218,7 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
               </h3>
               <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                 {fotos.map((f) => (
-                  <li key={f.id} className="min-w-0">
+                  <li key={f.id} className="relative min-w-0">
                     <button
                       type="button"
                       className="block w-full overflow-hidden rounded-lg outline-1 -outline-offset-1 outline-black/10 transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring dark:outline-white/10"
@@ -205,6 +232,13 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
                         className="aspect-square w-full bg-muted object-cover"
                       />
                     </button>
+                    {puedeSubir && sirveDePerfil(f.mimeType) && (
+                      <Estrella
+                        marcada={f.esPerfil}
+                        etiqueta={`Usar ${nombreCategoria(f.categoria)} de ${nombreEvento(f.tipoEvento)} como foto del equipo`}
+                        alPulsar={() => void marcarPerfil(f)}
+                      />
+                    )}
                     <p className="mt-1 truncate text-xs font-medium">
                       {nombreCategoria(f.categoria)}
                     </p>
@@ -226,9 +260,51 @@ export function EvidenciasEquipo({ etiqueta }: { etiqueta: string }) {
         indice={visor}
         alCambiar={setVisor}
         alEliminar={puedeEliminar ? eliminar : undefined}
+        accion={(i) => {
+          const foto = visibles[i]
+          return puedeSubir && sirveDePerfil(foto.mimeType)
+            ? {
+                texto: foto.esPerfil ? 'Usar la del modelo' : 'Usar como foto del equipo',
+                icono: <Star className={cn(foto.esPerfil && 'fill-current')} aria-hidden />,
+                alPulsar: () => void marcarPerfil(foto),
+              }
+            : null
+        }}
       />
       {dialogoConfirmar}
     </Tarjeta>
+  )
+}
+
+/** La estrella sobre una foto: la que representa al equipo */
+function Estrella({
+  marcada,
+  etiqueta,
+  alPulsar,
+  disabled,
+}: {
+  marcada: boolean
+  etiqueta: string
+  alPulsar: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={marcada}
+      aria-label={etiqueta}
+      title={marcada ? 'Es la foto del equipo' : 'Usar como foto del equipo'}
+      onClick={alPulsar}
+      disabled={disabled}
+      className={cn(
+        'absolute top-1.5 left-1.5 grid size-7 place-items-center rounded-full shadow-sm transition-colors after:absolute after:-inset-1.5 focus-visible:outline-2 focus-visible:outline-ring',
+        marcada
+          ? 'bg-primary text-primary-foreground'
+          : 'bg-background/90 text-muted-foreground hover:text-primary',
+      )}
+    >
+      <Star className={cn('size-4', marcada && 'fill-current')} aria-hidden />
+    </button>
   )
 }
 
@@ -248,6 +324,8 @@ function SubirFotos({
   const [fotos, setFotos] = useState<PorSubir[]>([])
   const [notas, setNotas] = useState('')
   const [guardando, setGuardando] = useState(false)
+  /** La que se usará como foto del equipo, si se marca alguna */
+  const [perfil, setPerfil] = useState<string | null>(null)
   const vistas = useRef(fotos)
   useEffect(() => {
     vistas.current = fotos
@@ -310,6 +388,7 @@ function SubirFotos({
     setGuardando(true)
     const quedan: PorSubir[] = []
     let subidas = 0
+    let sinPerfil: string | null = null
     for (const foto of revisadas) {
       const datos = new FormData()
       datos.append('archivo', foto.archivo)
@@ -319,9 +398,15 @@ function SubirFotos({
         datos.append('notas', notas.trim())
       }
       try {
-        await api.post(ruta, datos)
+        const subida = await api.post<Evidencia>(ruta, datos)
         URL.revokeObjectURL(foto.vista)
         subidas++
+        if (foto.clave === perfil) {
+          // La foto ya quedó subida: si esto falla no se reenvía, se avisa
+          await api
+            .put(`${ruta}/${subida.id}/perfil`, {})
+            .catch((error) => (sinPerfil = ErrorApi.desde(error).message))
+        }
       } catch (error) {
         const e = ErrorApi.desde(error)
         quedan.push({ ...foto, error: Object.values(e.errores)[0] ?? e.message })
@@ -331,6 +416,7 @@ function SubirFotos({
     setGuardando(false)
     if (subidas) {
       toast.success(subidas === 1 ? 'Foto subida.' : `${subidas} fotos subidas.`)
+      if (sinPerfil) toast.error(sinPerfil)
       if (quedan.length === 0) {
         setNotas('')
       }
@@ -376,6 +462,14 @@ function SubirFotos({
                       f.error && 'outline-2 outline-destructive',
                     )}
                   />
+                  {sirveDePerfil(f.archivo.type) && (
+                    <Estrella
+                      marcada={perfil === f.clave}
+                      etiqueta={`Usar ${f.archivo.name} como foto del equipo`}
+                      alPulsar={() => setPerfil(perfil === f.clave ? null : f.clave)}
+                      disabled={guardando}
+                    />
+                  )}
                   <button
                     type="button"
                     className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-background/90 shadow-sm after:absolute after:-inset-1.5 hover:text-destructive"

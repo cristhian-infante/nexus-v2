@@ -21,12 +21,17 @@ const evidencia = (id: number, categoria: string, tipoEvento: string) => ({
   notas: null,
   creadoEn: '2026-11-12T09:00:00',
   creadoPor: 'TI',
+  esPerfil: false,
 })
 
 const foto = (nombre: string) => new File(['x'], nombre, { type: 'image/jpeg' })
 
-function abrir(existentes: unknown[], subidas: FormData[]) {
-  vi.stubGlobal('fetch', (_url: string, opciones: RequestInit = {}) => {
+function abrir(existentes: unknown[], subidas: FormData[], perfiles: string[] = []) {
+  vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
+    if (url.endsWith('/perfil')) {
+      perfiles.push(`${opciones.method} ${url.split('/evidencias/')[1]}`)
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
     if (opciones.method === 'POST') {
       subidas.push(opciones.body as FormData)
       return json(evidencia(99, 'OTRO', 'INSPECCION'), 201)
@@ -71,6 +76,37 @@ describe('evidencias del equipo', () => {
     await waitFor(() => expect(subidas).toHaveLength(3))
     expect(subidas.map((d) => d.get('categoria'))).toEqual(['TRASERA', 'NUMERO_SERIE', 'OTRO'])
     expect(subidas.every((d) => d.get('tipoEvento') === 'INSPECCION')).toBe(true)
+  })
+
+  it('la foto del equipo es la que se marca, y al desmarcarla vuelve la del modelo', async () => {
+    const perfiles: string[] = []
+    abrir([evidencia(1, 'FRONTAL', 'ENTREGA'), evidencia(2, 'OTRO', 'ENTREGA')], [], perfiles)
+
+    const otra = await screen.findByRole('button', { name: /Usar Otro de Entrega/ })
+    expect(otra).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(otra)
+    await waitFor(() => expect(otra).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByRole('button', { name: /Usar Frontal/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    fireEvent.click(otra)
+    await waitFor(() => expect(otra).toHaveAttribute('aria-pressed', 'false'))
+    expect(perfiles).toEqual(['PUT 2/perfil', 'DELETE perfil'])
+  })
+
+  it('al subir varias se puede marcar cuál será la del equipo', async () => {
+    const subidas: FormData[] = []
+    const perfiles: string[] = []
+    abrir([], subidas, perfiles)
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar fotos' }))
+    fireEvent.change(screen.getByLabelText('elígelas'), {
+      target: { files: [foto('a.jpg'), foto('b.jpg')] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar b.jpg como foto del equipo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Subir 2 fotos' }))
+    await waitFor(() => expect(perfiles).toEqual(['PUT 99/perfil']))
+    expect(subidas).toHaveLength(2)
   })
 
   it('no sube si una categoría pasa del máximo para ese evento', async () => {

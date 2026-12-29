@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -70,6 +71,22 @@ public class EvidenciaController {
     @PreAuthorize("hasAuthority('inventario.equipos.editar')")
     public Evidencia actualizarNotas(@PathVariable String etiqueta, @PathVariable long id, @RequestBody Notas notas) {
         return evidencias.actualizarNotas(etiqueta, id, notas.notas());
+    }
+
+    /** Usar esta foto como la del equipo. */
+    @PutMapping("/{id}/perfil")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyAuthority('inventario.equipos.crear', 'inventario.equipos.editar')")
+    public void marcarPerfil(@PathVariable String etiqueta, @PathVariable long id) {
+        evidencias.marcarPerfil(etiqueta, id);
+    }
+
+    /** Volver a la foto del modelo. */
+    @DeleteMapping("/perfil")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyAuthority('inventario.equipos.crear', 'inventario.equipos.editar')")
+    public void quitarPerfil(@PathVariable String etiqueta) {
+        evidencias.marcarPerfil(etiqueta, null);
     }
 
     @DeleteMapping("/{id}")

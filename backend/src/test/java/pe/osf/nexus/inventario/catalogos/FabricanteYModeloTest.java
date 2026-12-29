@@ -164,10 +164,13 @@ class FabricanteYModeloTest extends PruebaIntegracion {
         mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
                 .andExpect(jsonPath("$.imagen.fuente").value("MODELO"));
 
-        // Con una foto propia, esa manda
+        // Tampoco la de un acta, aunque sea frontal: solo la que alguien marca
         long evidencia = bd.queryForObject("""
                 INSERT INTO evidencias (equipo_id, tipo_evento, categoria, ruta_archivo, mime_type) VALUES (?, 'ENTREGA', 'FRONTAL', 'evidencias/x.png', 'image/png') RETURNING id
                 """, Long.class, equipo);
+        mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
+                .andExpect(jsonPath("$.imagen.fuente").value("MODELO"));
+        bd.update("UPDATE evidencias SET es_perfil = true WHERE id = ?", evidencia);
         mvc.perform(get("/api/inventario/equipos/OSFLAP0001").header("Authorization", ti))
                 .andExpect(jsonPath("$.imagen.fuente").value("EQUIPO"))
                 .andExpect(jsonPath("$.imagen.url").value("/api/inventario/equipos/OSFLAP0001/evidencias/" + evidencia + "/archivo"));
