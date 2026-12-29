@@ -62,6 +62,14 @@ export const VERSIONES: VersionPublicada[] = [
         enlace: '/configuracion/seguridad',
       },
       {
+        tipo: 'corregido',
+        icono: FileSignature,
+        texto:
+          'Editar un acta por firmar vuelve a mostrar todos sus datos: precio, fechas, condición, accesorios y nombre de la PC.',
+        permiso: 'inventario.actas.regenerar',
+        enlace: '/inventario/actas',
+      },
+      {
         tipo: 'mejorado',
         icono: Building2,
         texto:

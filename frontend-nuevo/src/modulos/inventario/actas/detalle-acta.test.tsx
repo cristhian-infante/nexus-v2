@@ -44,6 +44,19 @@ const acta = (cambios: Partial<DetalleActa> = {}): DetalleActa => ({
   ...cambios,
 })
 
+const ENTREGA = {
+  fechaAsignacion: '2026-12-18T10:00:25',
+  fechaDevolucionEstimada: null,
+  tipoAsignacion: 'ASIGNACION_DIRECTA',
+  precioReposicion: 3200,
+  monedaReposicion: 'PEN',
+  condicionEquipo: 'USADO',
+  accesorios: 'Cargador',
+  nombrePc: 'PC-MARIA',
+  nombreUsuarioPc: 'mquispe',
+  esComputo: true,
+}
+
 const json = (cuerpo: unknown) =>
   Promise.resolve(
     new Response(JSON.stringify(cuerpo), { headers: { 'Content-Type': 'application/json' } }),
@@ -61,6 +74,7 @@ function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa
       return json({ id: 7, nombre: 'Juan Pérez', correo: null, roles: [], permisos })
     }
     if (url.endsWith('/informe-tecnico')) return json(informe ?? null)
+    if (url.endsWith('/datos-entrega')) return json(ENTREGA)
     if (url.endsWith('/terminos')) {
       return json([{ titulo: 'Compromisos', parrafos: ['Cuidar el equipo.'] }])
     }
@@ -156,6 +170,48 @@ describe('TI y el acta', () => {
         },
       ]),
     )
+  })
+
+  it('antes de la firma se corrigen todos los datos de la entrega, no solo lo configurado', async () => {
+    const pedidos = abrir(acta(), ['inventario.actas.regenerar'])
+
+    const mas = await screen.findByRole('button', { name: 'Más acciones del acta' })
+    fireEvent.pointerDown(mas, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar el acta' }))
+    const precio = await screen.findByLabelText('Precio si se pierde (opcional)')
+    expect(precio).toHaveValue(3200)
+
+    // Vacío no lo borraría en el servidor: se dice, y no se envía
+    fireEvent.change(precio, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(
+      await screen.findByText('El precio se puede cambiar, pero no dejar vacío.'),
+    ).toBeInTheDocument()
+    expect(pedidos).toEqual([])
+
+    fireEvent.change(precio, { target: { value: '3500.5' } })
+    fireEvent.change(screen.getByLabelText('Accesorios'), {
+      target: { value: 'Cargador, mochila' },
+    })
+    fireEvent.change(screen.getByLabelText('Nombre de la PC'), { target: { value: 'PC-02' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Nuevo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    expect(pedidos[0].url).toMatch(/\/actas\/41$/)
+    expect(pedidos[0].cuerpo).toEqual({
+      checklist: { office: true, vpn: true, antivirus: false },
+      observacionesAdmin: '',
+      tipoAsignacion: 'ASIGNACION_DIRECTA',
+      precioReposicion: 3500.5,
+      monedaReposicion: 'PEN',
+      fechaAsignacion: null,
+      fechaDevolucionEstimada: null,
+      condicionEquipo: 'NUEVO',
+      accesoriosEntregados: 'Cargador, mochila',
+      nombrePc: 'PC-02',
+      nombreUsuarioPc: 'mquispe',
+    })
   })
 
   it('sin permiso para gestionar actas, no ofrece recordar ni corregir', async () => {

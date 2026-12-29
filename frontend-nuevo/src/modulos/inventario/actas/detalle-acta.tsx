@@ -632,7 +632,7 @@ function Acciones({
     mas.push({ texto: 'Subir firmada en papel', alElegir: () => setEnPapel(true) })
   }
   if (gestiona && permite.editar) {
-    mas.push({ texto: 'Editar lo entregado', alElegir: () => setCorrigiendo('editar') })
+    mas.push({ texto: 'Editar el acta', alElegir: () => setCorrigiendo('editar') })
   }
   if (gestiona && permite.cerrarSinFirma) {
     mas.push({ texto: 'Cerrar sin firma…', alElegir: () => setPedido('cerrar-sin-firma') })

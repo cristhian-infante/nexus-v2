@@ -19,6 +19,14 @@ import { api } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import type { Pagina } from '@/nucleo/pagina'
 import { useSesion } from '@/nucleo/sesion'
+import { CampoPrecio, CamposDeEntrega } from '@/modulos/inventario/actas/campos-entrega'
+import {
+  comoNumero,
+  cuerpoDeEntrega,
+  entregaEditable,
+  type DatosEntrega,
+  type EntregaEditada,
+} from '@/modulos/inventario/actas/entrega'
 import { API_ACTAS } from '@/modulos/inventario/actas/modelo'
 import { puntosDelChecklist } from '@/modulos/inventario/equipos/modelo'
 import {
@@ -252,61 +260,8 @@ function Pie({
   )
 }
 
-function CampoPrecio({
-  monto,
-  moneda,
-  alCambiar,
-  etiqueta = 'Precio si se pierde (opcional)',
-  ayuda,
-  error,
-}: {
-  monto: string
-  moneda: Moneda
-  alCambiar: (monto: string, moneda: Moneda) => void
-  etiqueta?: string
-  ayuda?: string
-  error?: string
-}) {
-  return (
-    <Campo etiqueta={etiqueta} htmlFor="acta-precio" ayuda={ayuda} error={error}>
-      <div className="flex gap-2">
-        <Seleccion
-          aria-label="Moneda"
-          className="w-20"
-          valor={moneda}
-          alCambiar={(m) => alCambiar(monto, m as Moneda)}
-          opciones={[
-            { valor: 'PEN', titulo: 'S/' },
-            { valor: 'USD', titulo: 'US$' },
-          ]}
-        />
-        <Input
-          id="acta-precio"
-          type="number"
-          min="0"
-          step="0.01"
-          className="flex-1 tabular-nums"
-          value={monto}
-          aria-invalid={!!error || undefined}
-          onChange={(e) => alCambiar(e.target.value, moneda)}
-        />
-      </div>
-    </Campo>
-  )
-}
-
-const comoNumero = (monto: string) => (monto.trim() === '' ? null : Number(monto))
-
 interface ParaGenerar {
-  datos: {
-    fechaAsignacion: string
-    fechaDevolucionEstimada: string | null
-    condicionEquipo: 'NUEVO' | 'USADO' | null
-    accesorios: string | null
-    nombrePc: string | null
-    nombreUsuarioPc: string | null
-    esComputo: boolean
-  }
+  datos: DatosEntrega
   checklist: Record<string, boolean> | null
 }
 
@@ -332,37 +287,22 @@ function CargarParaGenerar(props: PropsDeUna) {
 function GenerarActa({ fila, alTerminar, inicial }: PropsDeUna & { inicial: ParaGenerar }) {
   const propuesta = propuestaDeActa(fila)
   const { guardando, errores, guardar } = useGuardar()
-  const [d, setD] = useState({
+  const [d, setD] = useState<EntregaEditada>({
+    ...entregaEditable(inicial.datos),
     tipo: propuesta.tipo,
     monto: propuesta.precio === null ? '' : String(propuesta.precio),
     moneda: propuesta.moneda,
-    fechaAsignacion: inicial.datos.fechaAsignacion.slice(0, 16),
-    devolucion: inicial.datos.fechaDevolucionEstimada ?? '',
-    condicion: inicial.datos.condicionEquipo ?? ('USADO' as const),
-    accesorios: inicial.datos.accesorios ?? '',
-    nombrePc: inicial.datos.nombrePc ?? '',
-    nombreUsuarioPc: inicial.datos.nombreUsuarioPc ?? '',
-    observaciones: '',
   })
+  const [observaciones, setObservaciones] = useState('')
   const [checklist, setChecklist] = useState(inicial.checklist ?? {})
-  const poner = (cambios: Partial<typeof d>) => setD((previo) => ({ ...previo, ...cambios }))
 
   const enviar = async () => {
     const listo = await guardar(
       () =>
         api.post(`${API_SIN_ACTA}/${fila.id}/generar-acta`, {
-          tipoAsignacion: d.tipo,
-          precioReposicion: comoNumero(d.monto),
-          monedaReposicion: d.moneda,
-          fechaAsignacion: `${d.fechaAsignacion}:00`,
-          fechaDevolucionEstimada: d.devolucion || null,
-          condicionEquipo: d.condicion,
-          accesoriosEntregados: d.accesorios.trim(),
-          ...(inicial.datos.esComputo
-            ? { nombrePc: d.nombrePc.trim(), nombreUsuarioPc: d.nombreUsuarioPc.trim() }
-            : {}),
+          ...cuerpoDeEntrega(d, inicial.datos),
           checklist,
-          observacionesAdmin: d.observaciones.trim(),
+          observacionesAdmin: observaciones.trim(),
         }),
       `Acta de ${fila.equipo} enviada para firmar.`,
     )
@@ -377,105 +317,29 @@ function GenerarActa({ fila, alTerminar, inicial }: PropsDeUna & { inicial: Para
       pie={<Pie texto="Generar y enviar" ocupado={guardando} alCancelar={alTerminar} />}
     >
       {errores.general && <p className="text-sm text-destructive">{errores.general}</p>}
-      <Campo etiqueta="Tipo de entrega" htmlFor="acta-tipo" error={errores.tipoAsignacion}>
-        <Seleccion
-          id="acta-tipo"
-          valor={d.tipo}
-          alCambiar={(tipo) => poner({ tipo })}
-          opciones={TIPOS_DE_ENTREGA}
-        />
-      </Campo>
-      <CampoPrecio
-        monto={d.monto}
-        moneda={d.moneda}
-        ayuda={propuesta.origen}
-        error={errores.precioReposicion}
-        alCambiar={(monto, moneda) => poner({ monto, moneda })}
+      <CamposDeEntrega
+        valor={d}
+        alCambiar={setD}
+        esComputo={inicial.datos.esComputo}
+        errores={errores}
+        ayudaPrecio={propuesta.origen}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Entregado el" htmlFor="acta-fecha" error={errores.fechaAsignacion}>
-          <Input
-            id="acta-fecha"
-            type="datetime-local"
-            value={d.fechaAsignacion}
-            onChange={(e) => poner({ fechaAsignacion: e.target.value })}
-          />
-        </Campo>
-        <Campo
-          etiqueta="Lo devolverá el (opcional)"
-          htmlFor="acta-devolucion"
-          error={errores.fechaDevolucionEstimada}
-        >
-          <Input
-            id="acta-devolucion"
-            type="date"
-            value={d.devolucion}
-            onChange={(e) => poner({ devolucion: e.target.value })}
-          />
-        </Campo>
-      </div>
-      <Campo etiqueta="Se entregó" error={errores.condicionEquipo}>
-        <Opciones
-          nombre="acta-condicion"
-          valor={d.condicion}
-          alElegir={(condicion) => poner({ condicion })}
-          opciones={[
-            { valor: 'NUEVO', titulo: 'Nuevo' },
-            { valor: 'USADO', titulo: 'Usado' },
-          ]}
-        />
-      </Campo>
-      <Campo
-        etiqueta="Accesorios"
-        htmlFor="acta-accesorios"
-        ayuda="Separados por comas"
-        error={errores.accesoriosEntregados}
-      >
-        <Input
-          id="acta-accesorios"
-          value={d.accesorios}
-          placeholder="Cargador, mouse"
-          onChange={(e) => poner({ accesorios: e.target.value })}
-        />
-      </Campo>
       {inicial.datos.esComputo && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Nombre de la PC" htmlFor="acta-pc" error={errores.nombrePc}>
-              <Input
-                id="acta-pc"
-                value={d.nombrePc}
-                onChange={(e) => poner({ nombrePc: e.target.value })}
-              />
-            </Campo>
-            <Campo
-              etiqueta="Usuario de la PC"
-              htmlFor="acta-usuario-pc"
-              error={errores.nombreUsuarioPc}
-            >
-              <Input
-                id="acta-usuario-pc"
-                value={d.nombreUsuarioPc}
-                onChange={(e) => poner({ nombreUsuarioPc: e.target.value })}
-              />
-            </Campo>
+        <Campo etiqueta="Se entregó configurado con" error={errores.checklist}>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {puntosDelChecklist(inicial.checklist).map(({ clave, etiqueta }) => (
+              <label key={clave} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={!!checklist[clave]}
+                  onChange={(e) => setChecklist({ ...checklist, [clave]: e.target.checked })}
+                />
+                {etiqueta}
+              </label>
+            ))}
           </div>
-          <Campo etiqueta="Se entregó configurado con" error={errores.checklist}>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {puntosDelChecklist(inicial.checklist).map(({ clave, etiqueta }) => (
-                <label key={clave} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={!!checklist[clave]}
-                    onChange={(e) => setChecklist({ ...checklist, [clave]: e.target.checked })}
-                  />
-                  {etiqueta}
-                </label>
-              ))}
-            </div>
-          </Campo>
-        </>
+        </Campo>
       )}
       <Campo
         etiqueta="Observaciones de TI"
@@ -486,8 +350,8 @@ function GenerarActa({ fila, alTerminar, inicial }: PropsDeUna & { inicial: Para
           id="acta-observaciones"
           rows={3}
           maxLength={1000}
-          value={d.observaciones}
-          onChange={(e) => poner({ observaciones: e.target.value })}
+          value={observaciones}
+          onChange={(e) => setObservaciones(e.target.value)}
         />
       </Campo>
     </FormularioDePanel>
