@@ -167,11 +167,12 @@ export function EditorDeFormatos({
         </nav>
       ) : (
         <Select value={clave} onValueChange={alElegir}>
-          <SelectTrigger aria-label="Formato" className="h-11 w-full">
+          <SelectTrigger aria-label="Formato" className="w-full data-[size=default]:h-11">
             <span className="truncate">{actual?.nombre}</span>
             {actual && estado(actual)}
           </SelectTrigger>
-          <SelectContent>
+          {/* Debajo del botón: alineada a la opción necesita un SelectValue, y sin él no se ve */}
+          <SelectContent position="popper" className="max-h-[60dvh]">
             {grupos.map((g) => (
               <SelectGroup key={g}>
                 <SelectLabel>{g}</SelectLabel>
