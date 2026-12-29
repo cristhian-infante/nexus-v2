@@ -155,8 +155,7 @@ public class FirmaUsuarioController {
                   FROM users u LEFT JOIN personas p ON p.id = u.persona_id
                  WHERE u.deleted_at IS NULL
                    AND NOT EXISTS (SELECT 1 FROM firmas_usuarios f WHERE f.user_id = u.id AND f.deleted_at IS NULL)
-                   AND (u.name ILIKE :patron OR u.email ILIKE :patron OR p.numero_documento ILIKE :patron OR p.nombres ILIKE :patron
-                        OR p.apellidos ILIKE :patron)
+                   AND (u.name ILIKE :patron OR u.email ILIKE :patron OR p.numero_documento ILIKE :patron OR CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:patron, ' ', chr(37)))
                  ORDER BY u.name LIMIT 20
                 """, new MapSqlParameterSource("patron", "%" + texto + "%"), (r, n) -> new UsuarioSinFirma(r.getLong(1), r.getString(2),
                 r.getString(3), r.getString(4), r.getString(5), r.getString(6)));

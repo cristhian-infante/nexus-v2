@@ -117,7 +117,7 @@ public class VacacionController {
                 .addValue("conEstados", !estados.isEmpty());
         String donde = """
                  WHERE v.deleted_at IS NULL AND (NOT :conEstados OR v.estado IN (:estados))
-                   AND (:buscar = '' OR v.codigo ILIKE :patron OR u.name ILIKE :patron OR p.nombres ILIKE :patron OR p.apellidos ILIKE :patron
+                   AND (:buscar = '' OR v.codigo ILIKE :patron OR u.name ILIKE :patron OR CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:patron, ' ', chr(37))
                         OR p.numero_documento ILIKE :patron)
                 """;
         long total = bd.queryForObject("SELECT COUNT(*) FROM vacaciones v JOIN users u ON u.id = v.user_id LEFT JOIN personas p ON p.id = u.persona_id" + donde,

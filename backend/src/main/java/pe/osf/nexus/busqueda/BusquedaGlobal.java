@@ -139,7 +139,7 @@ public class BusquedaGlobal {
                  WHERE e.deleted_at IS NULL
                    AND (e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR e.nombre_pc ILIKE :patron
                         OR e.mac_wifi ILIKE :patron OR e.mac_ethernet ILIKE :patron
-                        OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :patron OR pe.numero_documento ILIKE :patron%s)
+                        OR CONCAT_WS(' ', pe.nombres, pe.apellidos, pe.nombres) ILIKE REPLACE(:patron, ' ', chr(37)) OR pe.numero_documento ILIKE :patron%s)
                    %s
                  ORDER BY exacto DESC, e.etiqueta
                  LIMIT :limite
@@ -163,7 +163,7 @@ public class BusquedaGlobal {
                   FROM users u LEFT JOIN personas pe ON pe.id = u.persona_id
                  WHERE u.deleted_at IS NULL
                    AND (u.name ILIKE :patron OR u.email ILIKE :patron OR pe.numero_documento ILIKE :patron
-                        OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :patron)
+                        OR CONCAT_WS(' ', pe.nombres, pe.apellidos, pe.nombres) ILIKE REPLACE(:patron, ' ', chr(37)))
                  ORDER BY exacto DESC, u.estado DESC, u.name
                  LIMIT :limite
                 """, p, (r, n) -> new Resultado("persona", null, r.getString("name"),
@@ -242,7 +242,7 @@ public class BusquedaGlobal {
                   LEFT JOIN equipos e ON e.id = a.equipo_id
                   LEFT JOIN personas pe ON pe.id = a.persona_id
                  WHERE ac.deleted_at IS NULL
-                   AND (ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :patron
+                   AND (ac.codigo_documento ILIKE :patron OR e.etiqueta ILIKE :patron OR CONCAT_WS(' ', pe.nombres, pe.apellidos, pe.nombres) ILIKE REPLACE(:patron, ' ', chr(37))
                         OR pe.numero_documento ILIKE :patron)%s
                  ORDER BY exacto DESC, ac.created_at DESC, ac.id DESC
                  LIMIT :limite
@@ -265,7 +265,7 @@ public class BusquedaGlobal {
                   LEFT JOIN equipos e ON e.id = a.equipo_id
                   LEFT JOIN personas pe ON pe.id = a.persona_id
                  WHERE a.deleted_at IS NULL
-                   AND (e.etiqueta ILIKE :patron OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :patron OR pe.numero_documento ILIKE :patron)
+                   AND (e.etiqueta ILIKE :patron OR CONCAT_WS(' ', pe.nombres, pe.apellidos, pe.nombres) ILIKE REPLACE(:patron, ' ', chr(37)) OR pe.numero_documento ILIKE :patron)
                  ORDER BY (a.fecha_devolucion IS NULL) DESC, a.fecha_asignacion DESC, a.id DESC
                  LIMIT :limite
                 """, p, (r, n) -> new Resultado("asignacion", null, unir(r.getString("etiqueta"), r.getString("persona")),

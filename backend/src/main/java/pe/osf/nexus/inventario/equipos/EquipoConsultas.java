@@ -442,7 +442,7 @@ public class EquipoConsultas {
             condiciones.add("""
                     (e.etiqueta ILIKE :busqueda OR e.numero_serie ILIKE :busqueda OR e.imei_2 ILIKE :busqueda OR f.nombre ILIKE :busqueda
                      OR t.nombre ILIKE :busqueda OR m.nombre ILIKE :busqueda OR em.razon_social ILIKE :busqueda
-                     OR s.nombre ILIKE :busqueda OR ub.nombre ILIKE :busqueda OR actual.nombres ILIKE :busqueda OR actual.apellidos ILIKE :busqueda
+                     OR s.nombre ILIKE :busqueda OR ub.nombre ILIKE :busqueda OR CONCAT_WS(' ', actual.nombres, actual.apellidos, actual.nombres) ILIKE REPLACE(:busqueda, ' ', chr(37))
                      OR actual.numero_documento ILIKE :busqueda)""");
         }
 

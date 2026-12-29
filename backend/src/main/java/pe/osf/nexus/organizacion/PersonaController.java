@@ -147,7 +147,7 @@ public class PersonaController {
     private static final String FILTRO_PERSONAS = """
              WHERE p.deleted_at IS NULL
                AND (CAST(:estado AS boolean) IS NULL OR p.estado = :estado)
-               AND (CONCAT(p.nombres, ' ', p.apellidos) ILIKE :busqueda OR CONCAT(p.apellidos, ' ', p.nombres) ILIKE :busqueda
+               AND (CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:busqueda, ' ', chr(37))
                     OR COALESCE(p.numero_documento, '') ILIKE :busqueda OR COALESCE(p.correo, '') ILIKE :busqueda)""";
 
     private static MapSqlParameterSource filtroPersonas(String busqueda, String estado) {

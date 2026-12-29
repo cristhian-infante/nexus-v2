@@ -413,7 +413,7 @@ public class Panel {
                                       ORDER BY a.fecha_asignacion DESC LIMIT 1) actual ON true
                  WHERE e.deleted_at IS NULL AND e.estado = :estado
                    AND (:buscar = '' OR e.etiqueta ILIKE :patron OR e.numero_serie ILIKE :patron OR e.nombre_pc ILIKE :patron
-                        OR m.nombre ILIKE :patron OR actual.nombres ILIKE :patron OR actual.apellidos ILIKE :patron)
+                        OR m.nombre ILIKE :patron OR CONCAT_WS(' ', actual.nombres, actual.apellidos, actual.nombres) ILIKE REPLACE(:patron, ' ', chr(37)))
                 """;
         long total = bd.queryForObject("SELECT COUNT(*) " + desde, p, Long.class);
         int ultima = (int) Math.max(1, (total + 9) / 10);

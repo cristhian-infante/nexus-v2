@@ -167,9 +167,8 @@ public class Lineas {
              WHERE l.deleted_at IS NULL
                AND (l.numero ILIKE :busqueda OR COALESCE(l.iccid, '') ILIKE :busqueda OR p.nombre ILIKE :busqueda
                     OR COALESCE(q.etiqueta, '') ILIKE :busqueda OR COALESCE(pe.numero_documento, '') ILIKE :busqueda
-                    OR CONCAT(pe.nombres, ' ', pe.apellidos) ILIKE :busqueda OR CONCAT(pe.apellidos, ' ', pe.nombres) ILIKE :busqueda
-                    OR COALESCE(rp.numero_documento, '') ILIKE :busqueda OR CONCAT(rp.nombres, ' ', rp.apellidos) ILIKE :busqueda
-                    OR CONCAT(rp.apellidos, ' ', rp.nombres) ILIKE :busqueda)
+                    OR CONCAT_WS(' ', pe.nombres, pe.apellidos, pe.nombres) ILIKE REPLACE(:busqueda, ' ', chr(37))
+                    OR COALESCE(rp.numero_documento, '') ILIKE :busqueda OR CONCAT_WS(' ', rp.nombres, rp.apellidos, rp.nombres) ILIKE REPLACE(:busqueda, ' ', chr(37)))
                AND (CAST(:operador AS bigint) IS NULL OR p.operador_id = :operador)
                AND (CAST(:plan AS bigint) IS NULL OR l.plan_id = :plan)
                AND (CAST(:empresa AS bigint) IS NULL OR l.empresa_id = :empresa)

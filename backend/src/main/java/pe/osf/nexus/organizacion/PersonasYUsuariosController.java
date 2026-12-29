@@ -104,7 +104,7 @@ public class PersonasYUsuariosController {
                                   ORDER BY estado DESC, id LIMIT 1) u ON true
              WHERE p.deleted_at IS NULL
                AND (:vista = 'todas' OR (:vista = 'con' AND u.id IS NOT NULL) OR (:vista = 'sin' AND u.id IS NULL))
-               AND (CONCAT(p.nombres, ' ', p.apellidos) ILIKE :busqueda OR CONCAT(p.apellidos, ' ', p.nombres) ILIKE :busqueda
+               AND (CONCAT_WS(' ', p.nombres, p.apellidos, p.nombres) ILIKE REPLACE(:busqueda, ' ', chr(37))
                     OR COALESCE(p.numero_documento, '') ILIKE :busqueda OR COALESCE(p.correo, '') ILIKE :busqueda
                     OR COALESCE(u.email, '') ILIKE :busqueda)
             UNION ALL

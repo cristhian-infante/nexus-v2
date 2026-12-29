@@ -188,7 +188,7 @@ public class AsignacionLicencias {
                                          AND (es.licencia_id IS NULL OR es.licencia_id <> :licencia)
                  WHERE e.deleted_at IS NULL
                    AND (:buscar = '' OR e.etiqueta ILIKE :patron OR e.nombre_pc ILIKE :patron
-                        OR per.nombres ILIKE :patron OR per.apellidos ILIKE :patron)
+                        OR CONCAT_WS(' ', per.nombres, per.apellidos, per.nombres) ILIKE REPLACE(:patron, ' ', chr(37)))
                  ORDER BY e.etiqueta LIMIT :limite
                 """;
 

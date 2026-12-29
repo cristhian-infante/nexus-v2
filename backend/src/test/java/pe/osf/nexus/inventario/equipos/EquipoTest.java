@@ -150,6 +150,11 @@ class EquipoTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.datos[0].etiqueta").value("OSFLAP0002"))
                 .andExpect(jsonPath("$.datos[0].asignadoA").value("Ana Paz Rojas"));
+        // Nombre y apellido juntos, en cualquier orden o saltando uno
+        for (String nombre : java.util.List.of("Ana Paz", "paz rojas ana", "ANA ROJAS")) {
+            mvc.perform(get(API).param("busqueda", nombre).header("Authorization", ti)).andExpect(jsonPath("$.total").value(1));
+        }
+        mvc.perform(get(API).param("busqueda", "Ana Soto").header("Authorization", ti)).andExpect(jsonPath("$.total").value(0));
 
         mvc.perform(get(API).param("estado", "DISPONIBLE").header("Authorization", ti))
                 .andExpect(jsonPath("$.total").value(1))
