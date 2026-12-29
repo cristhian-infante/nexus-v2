@@ -290,6 +290,16 @@
   }
 }
 
+/* La línea que recorre el recuadro del escáner */
+@keyframes escaner-linea {
+  from {
+    transform: translateY(6%);
+  }
+  to {
+    transform: translateY(94%);
+  }
+}
+
 /* Los paneles laterales flotan, separados del borde */
 @media (width >= 48rem) {
   [data-slot='sheet-content'][data-side='right'] {

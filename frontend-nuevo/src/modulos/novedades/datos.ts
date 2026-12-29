@@ -109,7 +109,8 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'nuevo',
         icono: ScanLine,
-        texto: 'Escanea la etiqueta, la serie o el IMEI desde el celular para abrir la ficha.',
+        texto:
+          'Escanea la etiqueta, la serie o el IMEI desde el celular para abrir la ficha; también puedes usar una foto del código.',
         permiso: 'inventario.equipos.ver',
         enlace: '/inventario/equipos',
       },
