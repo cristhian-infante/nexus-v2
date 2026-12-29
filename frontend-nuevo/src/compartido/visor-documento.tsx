@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorApi, urlApi } from '@/nucleo/api'
+import { HojasPdf, hayQueDibujarPdf } from './hojas-pdf'
 
 /** Lo que se quiere ver: una ruta de la API (p. ej. el PDF de un acta) o un enlace de otro sitio, y su título */
 export interface DocumentoAbierto {
@@ -36,7 +37,7 @@ const nombreDeCabecera = (cabecera: string | null) =>
 /**
  * Muestra un PDF, una imagen o una página de la API en un modal, sin salir de la pantalla. El archivo se pide con la
  * sesión (a otro sitio, sin ella) y se muestra desde la memoria del navegador, así funciona aunque el servidor no deje
- * mostrarlo dentro de otra página. Las páginas van en un marco sin scripts.
+ * mostrarlo dentro de otra página. Las páginas van en un marco sin scripts; en el celular, el PDF se dibuja aquí.
  */
 export function VisorDocumento({
   documento,
@@ -47,7 +48,7 @@ export function VisorDocumento({
 }) {
   return (
     <Dialog open={!!documento} onOpenChange={(abierto) => !abierto && alCerrar()}>
-      <DialogContent className="flex h-[90svh] flex-col gap-3 sm:max-w-5xl">
+      <DialogContent className="flex h-[90svh] flex-col gap-3 max-md:h-[96svh] max-md:max-w-[calc(100%-1rem)] max-md:px-3 max-md:pt-5.5 max-md:pb-3 sm:max-w-5xl">
         {documento && <Contenido key={documento.ruta} documento={documento} />}
       </DialogContent>
     </Dialog>
@@ -69,13 +70,18 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
     tipo: string
     nombre: string | null
     pagina: string | null
+    blob: Blob
   }>()
   const [fallo, setFallo] = useState<string | null>(null)
   const [marco, setMarco] = useState<HTMLDivElement | null>(null)
   const [grande, setGrande] = useState(false)
+  const [aumento, setAumento] = useState(1)
+  const [noSeDibuja, setNoSeDibuja] = useState(false)
   const direccion = direccionDe(documento.ruta)
   // Una hoja más ancha que el modal (el celular) se ajusta al ancho; con "Ampliar" se lee a su tamaño
   const ajuste = archivo?.pagina && marco ? ajusteDeHoja(archivo.pagina, marco.clientWidth) : 1
+  const dibujado =
+    archivo?.pagina === null && !archivo.tipo.startsWith('image/') && hayQueDibujarPdf()
 
   useEffect(() => {
     let vigente = true
@@ -93,6 +99,7 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
             url,
             tipo: blob.type,
             pagina,
+            blob,
             nombre: nombreDeCabecera(respuesta.headers.get('Content-Disposition')),
           })
         }
@@ -141,6 +148,17 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
             title={documento.titulo}
             className="h-full w-full border-0 bg-white"
           />
+        ) : dibujado && noSeDibuja ? (
+          <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">
+            No se pudo mostrar aquí. Descárgalo o ábrelo aparte.
+          </div>
+        ) : dibujado ? (
+          <HojasPdf
+            archivo={archivo.blob}
+            titulo={documento.titulo}
+            aumento={aumento}
+            alFallar={() => setNoSeDibuja(true)}
+          />
         ) : (
           <iframe
             src={archivo.url}
@@ -150,6 +168,28 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
         )}
       </div>
       <div className="flex justify-end gap-2">
+        {dibujado && !noSeDibuja && (
+          <div className="mr-auto flex gap-2">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Alejar"
+              disabled={aumento <= 1}
+              onClick={() => setAumento(aumento - 0.5)}
+            >
+              <ZoomOut aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Acercar"
+              disabled={aumento >= 3}
+              onClick={() => setAumento(aumento + 0.5)}
+            >
+              <ZoomIn aria-hidden />
+            </Button>
+          </div>
+        )}
         {ajuste < 1 && (
           <Button variant="outline" size="sm" onClick={() => setGrande(!grande)}>
             {grande ? <ZoomOut aria-hidden /> : <ZoomIn aria-hidden />}
@@ -165,7 +205,7 @@ function Contenido({ documento }: { documento: DocumentoAbierto }) {
             Descargar
           </a>
         </Button>
-        {archivo?.pagina == null && (
+        {archivo?.pagina == null && (!dibujado || noSeDibuja) && (
           <Button variant="outline" size="sm" asChild>
             <a href={archivo?.url ?? direccion} target="_blank" rel="noreferrer">
               <ExternalLink aria-hidden />

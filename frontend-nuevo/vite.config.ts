@@ -9,6 +9,8 @@ const backend = { target: 'http://localhost:8080', changeOrigin: false }
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  // El lector de PDF trabaja en segundo plano como módulo
+  worker: { format: 'es' },
   server: {
     port: 4300,
     strictPort: true,
