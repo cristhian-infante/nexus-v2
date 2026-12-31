@@ -122,7 +122,7 @@ nexus:
   app:
     nombre: ${APP_NOMBRE:Nexus}
     # La frase que lo acompaña: pantalla de ingreso, app del celular y descripción de la página
-    eslogan: ${APP_ESLOGAN:Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.}
+    eslogan: "${APP_ESLOGAN:Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.}"
 
   # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}

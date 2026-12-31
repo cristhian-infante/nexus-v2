@@ -36,6 +36,7 @@ public class NotificacionController {
             "TicketNotificacion", "ticket",
             "SolicitudNotificacion", "solicitud",
             "ActaNotificacion", "acta",
+            "LineaNotificacion", "linea",
             "InformeBajaNotificacion", "baja",
             "MantenimientoNotificacion", "mantenimiento",
             "VacacionNotificacion", "vacacion",

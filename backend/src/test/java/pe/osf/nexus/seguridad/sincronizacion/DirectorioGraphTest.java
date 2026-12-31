@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import pe.osf.nexus.comun.ImagenDeCorreo;
 
 /** Lectura de Graph: token de aplicación, páginas con @odata.nextLink, jefe y grupos. */
 class DirectorioGraphTest {
@@ -208,12 +209,15 @@ class DirectorioGraphTest {
                 .andExpect(content().json("""
                         {"message": {"subject": "[TIC-00001] Ticket asignado",
                                      "body": {"contentType": "HTML", "content": "<p>Hola Ana,</p>"},
-                                     "toRecipients": [{"emailAddress": {"address": "ana.paz@osf.pe", "name": "Ana Paz"}}]},
+                                     "toRecipients": [{"emailAddress": {"address": "ana.paz@osf.pe", "name": "Ana Paz"}}],
+                                     "attachments": [{"@odata.type": "#microsoft.graph.fileAttachment", "name": "logo.png", "contentType": "image/png",
+                                                      "contentId": "logo", "isInline": true, "contentBytes": "AQID"}]},
                          "saveToSentItems": false}
                         """))
                 .andRespond(withStatus(HttpStatus.ACCEPTED));
 
-        directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", "Ana Paz", "[TIC-00001] Ticket asignado", "<p>Hola Ana,</p>");
+        directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", "Ana Paz", "[TIC-00001] Ticket asignado", "<p>Hola Ana,</p>",
+                List.of(new ImagenDeCorreo("logo", "image/png", new byte[] {1, 2, 3})));
 
         servidor.verify();
     }
@@ -228,7 +232,7 @@ class DirectorioGraphTest {
                             .body("{\"error\":{\"code\":\"ErrorAccessDenied\",\"message\":\"Access is denied.\"}}"));
         }
 
-        assertThatThrownBy(() -> directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", null, "Asunto", "<p>x</p>"))
+        assertThatThrownBy(() -> directorio.enviarCorreo("nexus@osf.pe", "ana.paz@osf.pe", null, "Asunto", "<p>x</p>", List.of()))
                 .isInstanceOf(ErrorDeSincronizacion.class)
                 .hasMessageContaining("Access is denied.");
     }

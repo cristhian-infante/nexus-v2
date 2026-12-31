@@ -69,6 +69,7 @@ public class Actas {
     private final CierreDeVenta ventas;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
+    private final CorreoDeActa correoDeActa;
     private final ListaDeEntrega listaDeEntrega;
     private final EstadoDelEquipo estados;
 
@@ -258,7 +259,7 @@ public class Actas {
         datos.put("icono", icono);
         datos.put("codigo", "Acta " + acta.codigo());
         datos.put("url", url);
-        var correo = new Correo("[Acta " + acta.codigo() + "] " + titulo, mensaje, null, detalle, boton, url, null);
+        var correo = new Correo("[Acta " + acta.codigo() + "] " + titulo, mensaje, null, detalle, boton, url, null).con(correoDeActa.diseno(acta.actaId(), "pendiente".equals(tipoAviso) ? "monto" : tipoAviso, detalle));
 
         notificaciones.enviar(new Aviso(CLASE_AVISO, datos, correo), usuarios, excluido);
     }

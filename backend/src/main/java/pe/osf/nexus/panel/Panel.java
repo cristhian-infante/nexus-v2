@@ -77,6 +77,10 @@ public class Panel {
                            boolean accesoRemoto, String lineaNumero, String lineaOperador, Long actaId, boolean actaPendiente) {
     }
 
+    /** Una línea móvil a su nombre que no va en un equipo suyo */
+    public record MiLinea(String numero, String operador, String plan) {
+    }
+
     /**
      * Lo que ve quien tiene un equipo a su cargo, en palabras de la persona: sin precios, notas de TI, accesos remotos ni
      * quién lo tuvo antes.
@@ -105,6 +109,7 @@ public class Panel {
         resumen.put("global", global);
         resumen.put("estadisticas", global ? estadisticas() : null);
         resumen.put("misEquipos", misEquipos(lector));
+        resumen.put("misLineas", misLineas(lector));
         resumen.put("acciones", Map.of("crearTicket", lector.puede("soporte.tickets.crear"), "crearSolicitud", lector.puede("soporte.solicitudes.crear")));
         resumen.put("mios", mios(lector));
         resumen.put("soporte", lector.puede("soporte.tickets.atender") ? soporte(lector) : null);
@@ -179,6 +184,24 @@ public class Panel {
                 r.getObject(4, Long.class), r.getString(5), r.getString(6), r.getString(7), fecha(r.getTimestamp(8)), r.getString("abreviatura"),
                 r.getString("categoria"), r.getString("nombre_pc"), r.getString("imagen"), r.getBoolean("acceso_remoto"), r.getString("linea_numero"),
                 r.getString("linea_operador"), r.getObject("acta_id", Long.class), r.getBoolean("acta_pendiente")));
+    }
+
+    /** Las líneas de la persona que no van en uno de sus equipos (con esos ya se muestran) */
+    private List<MiLinea> misLineas(Lector lector) {
+        if (lector.personaId() == null) {
+            return List.of();
+        }
+
+        return bd.query("""
+                SELECT l.numero, o.nombre AS operador, pl.nombre AS plan
+                  FROM asignaciones_lineas al
+                  JOIN lineas l ON l.id = al.linea_id AND l.deleted_at IS NULL
+                  JOIN planes_linea pl ON pl.id = l.plan_id JOIN operadores o ON o.id = pl.operador_id
+                 WHERE al.persona_id = :persona AND al.fecha_devolucion IS NULL AND al.deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = l.equipo_id AND a.persona_id = al.persona_id
+                                      AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL)
+                 ORDER BY al.fecha_asignacion DESC, l.numero
+                """, new MapSqlParameterSource("persona", lector.personaId()), (r, n) -> new MiLinea(r.getString(1), r.getString(2), r.getString(3)));
     }
 
     /** El detalle de un equipo para quien lo tiene a su cargo hoy; null si no lo tiene. */

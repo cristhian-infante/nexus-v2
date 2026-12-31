@@ -12,6 +12,7 @@ import {
   FileSignature,
   FileX2,
   Inbox,
+  CardSim,
   PackagePlus,
   MessageCircleReply,
   ThumbsUp,
@@ -50,7 +51,9 @@ import {
   avisosDelInventario,
   avanceDe,
   nombreDeEquipo,
+  numeroLegible,
   type MiEquipo,
+  type MiLinea,
   type ResumenInicio,
   type Tarea,
   type TicketResumido,
@@ -192,14 +195,25 @@ export function Contenido({
   tareas: Tarea[]
 }) {
   const { puede, usuario } = useSesion()
-  const { soporte, estadisticas, misEquipos } = r
+  const { soporte, estadisticas, misEquipos, misLineas = [] } = r
   const pestanas = pestanasDe(r, ahora)
   const porHacer = soporte ? tareas.filter((t) => !EN_LAS_CIFRAS.has(t.clave)) : tareas
   const pendientes = porHacer.length > 0 && <Pendientes tareas={porHacer} esTi={!!soporte} />
-  const equipos = misEquipos.length > 0 && (
+  const equipos = misEquipos.length + misLineas.length > 0 && (
     <MisEquipos
-      titulo={soporte ? 'A tu cargo' : 'Tus equipos'}
+      titulo={
+        soporte
+          ? 'A tu cargo'
+          : !misLineas.length
+            ? 'Tus equipos'
+            : misEquipos.length
+              ? 'Tus equipos y líneas'
+              : misLineas.length === 1
+                ? 'Tu línea'
+                : 'Tus líneas'
+      }
       equipos={misEquipos}
+      lineas={misLineas}
       veFicha={puede('inventario.equipos.ver-detalle')}
     />
   )
@@ -585,10 +599,12 @@ function LoQuePediste({ r }: { r: ResumenInicio }) {
 function MisEquipos({
   titulo,
   equipos,
+  lineas,
   veFicha,
 }: {
   titulo: string
   equipos: MiEquipo[]
+  lineas: MiLinea[]
   veFicha: boolean
 }) {
   const { abrir } = useVistaRapida()
@@ -657,6 +673,21 @@ function MisEquipos({
             </li>
           )
         })}
+        {lineas.map((l) => (
+          <li key={l.numero} className="flex items-center gap-3 px-2 py-1.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-primary">
+              <CardSim className="size-4.5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium tabular-nums">
+                {numeroLegible(l.numero)}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {l.plan}, {l.operador}
+              </span>
+            </span>
+          </li>
+        ))}
       </ul>
     </Tarjeta>
   )

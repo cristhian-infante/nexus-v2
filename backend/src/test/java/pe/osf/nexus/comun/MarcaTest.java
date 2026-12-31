@@ -1,5 +1,9 @@
 package pe.osf.nexus.comun;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,5 +53,18 @@ class MarcaTest extends PruebaIntegracion {
         // Vacía, se queda con el de siempre
         Marca.fijar("  ");
         mvc.perform(get("/api/publico/marca")).andExpect(jsonPath("$.nombre").value("Nexus"));
+    }
+
+    @Test
+    void unEnlaceCompartidoDiceDeQueTrataSinSesionYSinDatosPrivados() throws Exception {
+        Marca.fijar("Faro");
+        mvc.perform(get("/api/publico/enlace").param("ruta", "/inventario/actas?a=12"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(allOf(containsString("content=\"Acta en Faro\""), containsString("/images/enlaces/acta.jpg"), not(containsString("12\"")))));
+        mvc.perform(get("/api/publico/enlace").param("ruta", "/soporte/tickets/9")).andExpect(content().string(containsString("Ticket en Faro")));
+        mvc.perform(get("/api/publico/enlace").param("ruta", "/inventario/equipos-raros\"><script>"))
+                .andExpect(content().string(allOf(containsString("/images/enlaces/inicio.jpg"), not(containsString("<script")))));
+        mvc.perform(get("/api/publico/enlace")).andExpect(content().string(containsString("content=\"Faro\"")));
     }
 }

@@ -52,6 +52,10 @@ export interface DetalleActa {
       tipo?: string | null
       fabricante?: string | null
       modelo?: string | null
+      numero_serie?: string | null
+      color?: string | null
+      /** Las que se entregaron con el equipo */
+      lineas?: { numero: string }[] | null
     } | null
     persona?: {
       nombres?: string | null
@@ -147,6 +151,8 @@ export interface BusquedaActas {
   pagina?: number
   /** El acta abierta al lado */
   a?: number
+  /** Desde el correo: abre la firma con la guía para comprobar el número de serie */
+  guia?: true
 }
 
 export function validarBusquedaActas(b: Record<string, unknown>): BusquedaActas {
@@ -163,6 +169,7 @@ export function validarBusquedaActas(b: Record<string, unknown>): BusquedaActas 
     q: typeof b.q === 'string' && b.q ? b.q : undefined,
     pagina: numero(b.pagina),
     a: numero(b.a),
+    guia: b.guia ? true : undefined,
   }
 }
 
@@ -205,6 +212,12 @@ export function equipoDelActa(a: DetalleActa): string | null {
   if (!e) return null
   const descripcion = [e.fabricante, e.modelo].filter(Boolean).join(' ')
   return [e.etiqueta, descripcion || e.tipo].filter(Boolean).join(' · ') || null
+}
+
+/** "HP ENVY x360": sin el código de inventario, que la persona no conoce */
+export function equipoParaLaPersona(a: DetalleActa): string | null {
+  const e = a.snapshot?.equipo
+  return [e?.fabricante, e?.modelo].filter(Boolean).join(' ') || e?.tipo || null
 }
 
 /**

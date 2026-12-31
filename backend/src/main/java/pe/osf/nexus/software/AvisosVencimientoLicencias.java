@@ -15,6 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -155,9 +157,22 @@ public class AvisosVencimientoLicencias {
         datos.put("url", url);
 
         String detalle = una ? null : licencias.stream().map(l -> nombre(l) + ": " + l.vencimiento().format(DIA)).collect(Collectors.joining(" · "));
-        var correo = new Correo(titulo, mensaje, null, detalle, "Ver licencias", url, "Inventario de TI");
+        var correo = new Correo(titulo, mensaje, null, detalle, "Ver licencias", url, "Inventario de TI")
+                .con(DisenoCorreo.de(vencida ? Situacion.CORREGIR : Situacion.TE_TOCA, "licencia", titular(licencias, vencida, plazo),
+                                "{nombre}, " + (vencida ? "renuévala o dala de baja si ya no se usa." : "renuévala a tiempo o avisa si ya no se usa."))
+                        .conAsunto(titulo + (una ? ": " + licencias.getFirst().software() : ""))
+                        .conCita(una ? "Licencia" : "Licencias", licencias.stream().limit(MAXIMO_EN_MENSAJE)
+                                .map(l -> nombre(l) + ", " + l.vencimiento().format(DIA)).collect(Collectors.joining("\n"))
+                                + (licencias.size() > MAXIMO_EN_MENSAJE ? "\ny " + (licencias.size() - MAXIMO_EN_MENSAJE) + " más" : "")));
 
         return new Aviso(CLASE_V1, datos, correo);
+    }
+
+    private static String titular(List<Licencia> licencias, boolean vencida, String plazo) {
+        boolean una = licencias.size() == 1;
+        String quienes = una ? "Una licencia" : licencias.size() + " licencias";
+
+        return quienes + (vencida ? una ? " ya venció" : " ya vencieron" : (una ? " vence en " : " vencen en ") + plazo);
     }
 
     /** "Microsoft 365 (Proveedor SAC)", o solo el software si no tiene proveedor */

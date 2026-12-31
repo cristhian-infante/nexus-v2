@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class Marca {
 
     /** El de siempre, si APP_ESLOGAN está vacío */
-    static final String ESLOGAN = "Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.";
+    static final String ESLOGAN = "Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.";
 
     private static volatile String nombre = "Nexus";
     private static volatile String eslogan = ESLOGAN;

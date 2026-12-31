@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, FileSignature, Laptop, Mail, MapPin, UserRound } from 'lucide-react'
+import { CardSim, ChevronRight, FileSignature, Laptop, Mail, MapPin, UserRound } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IconoDeEquipo } from '@/compartido/icono-equipo'
 import { useVistaRapida } from '@/compartido/vista-rapida'
@@ -10,7 +10,7 @@ import { TIPO_DE_ACTA } from '@/modulos/inventario/equipos/modelo'
 import { api, ErrorApi } from '@/nucleo/api'
 import { fecha } from '@/nucleo/formato'
 import { useSesion } from '@/nucleo/sesion'
-import { nombreDeEquipo } from '@/paginas/inicio-modelo'
+import { nombreDeEquipo, numeroLegible } from '@/paginas/inicio-modelo'
 import { usePendientes } from '@/paginas/pendientes'
 import { Cara } from './cara'
 import { BotonVolver, ContenidoDeFila, FILA_DE_CUENTA } from './fila-de-cuenta'
@@ -68,6 +68,7 @@ export function MiPerfil({
   const { consulta: inicio } = usePendientes()
   const actas = useMisActas().data?.total
   const ficha = usePerfil().data?.ficha
+  const lineas = inicio.data?.misLineas?.length ?? 0
   const porFirmar = inicio.data?.mios.actasPorFirmar ?? 0
   const puesto = ficha?.cargo ?? ficha?.area
   const lugar = [ficha?.sede, ficha?.area]
@@ -110,8 +111,8 @@ export function MiPerfil({
       </ul>
       <div className="px-2.5 pb-2.5">
         <button type="button" onClick={() => alVer('equipos')} className={FILA_DE_CUENTA}>
-          <ContenidoDeFila icono={Laptop} titulo="Mis equipos">
-            <Cuenta valor={inicio.data?.misEquipos.length} />
+          <ContenidoDeFila icono={Laptop} titulo={lineas ? 'Mis equipos y líneas' : 'Mis equipos'}>
+            <Cuenta valor={inicio.data && inicio.data.misEquipos.length + lineas} />
           </ContenidoDeFila>
         </button>
         <button type="button" onClick={() => alVer('actas')} className={FILA_DE_CUENTA}>
@@ -146,7 +147,8 @@ export function MisEquipos({ alCerrar }: { alCerrar: () => void }) {
   const vista = puede('inventario.equipos.ver-detalle') ? 'equipo' : 'mi-equipo'
   if (inicio.isError) return <Falla error={inicio.error} />
   if (!inicio.data) return <Skeleton className="h-24" />
-  if (inicio.data.misEquipos.length === 0)
+  const lineas = inicio.data.misLineas ?? []
+  if (inicio.data.misEquipos.length + lineas.length === 0)
     return (
       <p className="px-2.5 pb-2 text-sm text-muted-foreground">No tienes equipos a tu cargo.</p>
     )
@@ -168,6 +170,15 @@ export function MisEquipos({ alCerrar }: { alCerrar: () => void }) {
               nota={e.lineaNumero ? `Línea ${e.lineaNumero}` : e.tipo}
             />
           </button>
+        </li>
+      ))}
+      {lineas.map((l) => (
+        <li key={l.numero} className="flex items-center gap-3 px-2.5 py-2 text-sm">
+          <ContenidoDeFila
+            icono={CardSim}
+            titulo={numeroLegible(l.numero)}
+            nota={`${l.plan}, ${l.operador}`}
+          />
         </li>
       ))}
     </ul>

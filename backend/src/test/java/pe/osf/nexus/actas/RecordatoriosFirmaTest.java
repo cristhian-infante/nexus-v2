@@ -98,7 +98,7 @@ class RecordatoriosFirmaTest extends PruebaIntegracion {
 
         mvc.perform(post(API + sinNada + "/recordar-firma").header("Authorization", ti))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("La persona no tiene usuario en ORVEX ni correo")));
+                .andExpect(jsonPath("$.errors.general[0]").value(org.hamcrest.Matchers.startsWith("La persona no tiene usuario en " + pe.osf.nexus.comun.Marca.nombre() + " ni correo")));
 
         mvc.perform(post(API + "recordar-firmas").header("Authorization", ti))
                 .andExpect(status().isOk())

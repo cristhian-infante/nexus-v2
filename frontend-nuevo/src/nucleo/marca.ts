@@ -8,7 +8,7 @@ import { urlApi } from '@/nucleo/api'
 /** Solo si el backend nunca respondió en este navegador: sin nombre propio, para no mostrar uno que no es */
 const NOMBRE = 'El sistema'
 const ESLOGAN =
-  'Equipos, actas, mesa de ayuda y solicitudes de TI del grupo Oceano, en un solo lugar.'
+  'Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.'
 let nombre = NOMBRE
 let eslogan = ESLOGAN
 let conocida = false

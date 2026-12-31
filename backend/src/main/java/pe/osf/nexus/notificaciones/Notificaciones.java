@@ -1,6 +1,5 @@
 package pe.osf.nexus.notificaciones;
 
-import pe.osf.nexus.comun.Marca;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,13 +10,13 @@ import java.util.concurrent.Executors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.util.HtmlUtils;
 import pe.osf.nexus.seguridad.sincronizacion.DirectorioGraph;
 import pe.osf.nexus.tiemporeal.Eventos;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,9 +51,10 @@ public class Notificaciones {
     private final String envio;
     private final PushWeb push;
     private final ChatTeams chatTeams;
+    private final PlantillaCorreo plantilla;
 
     public Notificaciones(JdbcTemplate bd, JsonMapper json, ObjectProvider<JavaMailSender> correo, Eventos eventos, ObjectProvider<DirectorioGraph> graph,
-                          PushWeb push, ChatTeams chatTeams,
+                          PushWeb push, ChatTeams chatTeams, PlantillaCorreo plantilla,
                           @Value("${nexus.correo.remitente:}") String remitente,
                           @Value("${nexus.correo.nombre:Nexus}") String nombreRemitente,
                           @Value("${nexus.correo.envio:graph}") String envio) {
@@ -62,6 +62,7 @@ public class Notificaciones {
         this.graph = graph;
         this.push = push;
         this.chatTeams = chatTeams;
+        this.plantilla = plantilla;
         this.envio = envio == null ? "graph" : envio.trim().toLowerCase(java.util.Locale.ROOT);
         this.eventos = eventos;
         this.json = json;
@@ -78,10 +79,20 @@ public class Notificaciones {
     }
 
     /**
-     * Correo como el MailMessage de v1: asunto, mensaje, línea en negrita con el código, detalle citado
-     * y un botón.
+     * El correo de un aviso. Cómo se ve y qué cuenta lo dice su {@link DisenoCorreo}; el mensaje y el botón también van
+     * al chat de Teams.
      */
-    public record Correo(String asunto, String mensaje, String destacado, String detalle, String textoBoton, String url, String firma) {
+    public record Correo(String asunto, String mensaje, String destacado, String detalle, String textoBoton, String url, String firma,
+                         DisenoCorreo diseno) {
+
+        public Correo(String asunto, String mensaje, String destacado, String detalle, String textoBoton, String url, String firma) {
+            this(asunto, mensaje, destacado, detalle, textoBoton, url, firma, null);
+        }
+
+        /** Con su diseño; si este trae su propio asunto, es el que lleva el correo */
+        public Correo con(DisenoCorreo valor) {
+            return new Correo(valor != null && valor.asunto() != null ? valor.asunto() : asunto, mensaje, destacado, detalle, textoBoton, url, firma, valor);
+        }
     }
 
     /**
@@ -215,7 +226,8 @@ public class Notificaciones {
                 log.debug("Sin la app de Microsoft configurada: no se envía \"{}\" a {}", datos.asunto(), email);
                 return;
             }
-            microsoft.enviarCorreo(remitente, email, nombre, datos.asunto(), html(primerNombre(nombre), datos));
+            var armado = plantilla.armar(EnPalabras.primerNombre(nombre, ""), datos);
+            microsoft.enviarCorreo(remitente, email, nombre, datos.asunto(), armado.html(), armado.imagenes());
             return;
         }
 
@@ -227,11 +239,15 @@ public class Notificaciones {
 
         try {
             var mensaje = servidor.createMimeMessage();
-            var ayudante = new MimeMessageHelper(mensaje, false, "UTF-8");
+            var ayudante = new MimeMessageHelper(mensaje, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
             ayudante.setFrom(remitente, nombreRemitente);
             ayudante.setTo(email);
             ayudante.setSubject(datos.asunto());
-            ayudante.setText(html(primerNombre(nombre), datos), true);
+            var armado = plantilla.armar(EnPalabras.primerNombre(nombre, ""), datos);
+            ayudante.setText(armado.html(), true);
+            for (var imagen : armado.imagenes()) {
+                ayudante.addInline(imagen.cid(), new ByteArrayResource(imagen.contenido()), imagen.tipo());
+            }
             servidor.send(mensaje);
         } catch (Exception e) {
             throw new IllegalStateException("Correo a " + email + ": " + e.getMessage(), e);
@@ -246,29 +262,5 @@ public class Notificaciones {
         String sinParentesis = nombre.contains(" (") ? nombre.substring(0, nombre.indexOf(" (")) : nombre;
 
         return sinParentesis.trim().split("\\s+")[0];
-    }
-
-    /** El correo con la forma del de Laravel: saludo, líneas, botón y firma */
-    private static String html(String nombre, Correo c) {
-        var cuerpo = new StringBuilder();
-        cuerpo.append("<p>Hola ").append(HtmlUtils.htmlEscape(nombre)).append(",</p>");
-        cuerpo.append("<p>").append(HtmlUtils.htmlEscape(c.mensaje())).append("</p>");
-        if (c.destacado() != null) {
-            cuerpo.append("<p><strong>").append(HtmlUtils.htmlEscape(c.destacado())).append("</strong></p>");
-        }
-        if (c.detalle() != null && !c.detalle().isBlank()) {
-            String detalle = c.detalle().length() > 300 ? c.detalle().substring(0, 300) + "..." : c.detalle();
-            cuerpo.append("<blockquote style=\"border-left:3px solid #ccc;margin:0;padding-left:12px;color:#555\">")
-                    .append(HtmlUtils.htmlEscape(detalle)).append("</blockquote>");
-        }
-        if (c.url() != null) {
-            cuerpo.append("<p><a href=\"").append(HtmlUtils.htmlEscape(c.url()))
-                    .append("\" style=\"display:inline-block;background:#0B3A5B;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none\">")
-                    .append(HtmlUtils.htmlEscape(c.textoBoton())).append("</a></p>");
-        }
-        cuerpo.append("<p style=\"color:#777;font-size:12px\">").append(HtmlUtils.htmlEscape(c.firma() == null ? Marca.nombre() : c.firma()))
-                .append("<br>Este es un mensaje automático de " + Marca.nombre() + ".</p>");
-
-        return "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222\">" + cuerpo + "</div>";
     }
 }

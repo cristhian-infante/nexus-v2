@@ -5,6 +5,7 @@ import {
   Bell,
   Building2,
   CalendarDays,
+  CardSim,
   DatabaseBackup,
   FilePenLine,
   FileSignature,
@@ -16,6 +17,7 @@ import {
   Library,
   ListChecks,
   LogIn,
+  Mail,
   Network,
   PackagePlus,
   PackageX,
@@ -24,6 +26,7 @@ import {
   ReceiptText,
   RefreshCw,
   ScanLine,
+  ScanSearch,
   Search,
   ShieldCheck,
   Smartphone,
@@ -48,6 +51,24 @@ export const VERSIONES: VersionPublicada[] = [
     titulo: '{app}, completamente renovado',
     resumen: 'Pantallas nuevas, más rápidas y pensadas también para el celular.',
     cambios: [
+      {
+        tipo: 'mejorado',
+        icono: Mail,
+        texto:
+          'Los correos cambiaron: dicen de un vistazo qué pasó, si te toca hacer algo y de qué equipo se trata.',
+      },
+      {
+        tipo: 'nuevo',
+        icono: ScanSearch,
+        texto:
+          'Antes de firmar un acta puedes comprobar que es tu equipo: ves su número de serie y dónde encontrarlo.',
+      },
+      {
+        tipo: 'nuevo',
+        icono: CardSim,
+        texto:
+          'Si te asignan una línea sin equipo, te llega un aviso con el número y tu plan, y la ves en tu inicio.',
+      },
       {
         tipo: 'nuevo',
         icono: ArchiveRestore,
@@ -217,7 +238,8 @@ export const VERSIONES: VersionPublicada[] = [
       {
         tipo: 'mejorado',
         icono: LogIn,
-        texto: 'El ingreso tiene una portada nueva, con ayuda para entrar.',
+        texto:
+          'El ingreso tiene una portada nueva, que cuenta qué significa {app} y te ayuda a entrar.',
       },
       {
         tipo: 'mejorado',

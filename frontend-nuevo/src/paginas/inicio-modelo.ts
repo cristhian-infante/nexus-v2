@@ -7,6 +7,8 @@ export interface ResumenInicio {
     estados: { estado: string; total: number; porcentaje: number }[]
   } | null
   misEquipos: MiEquipo[]
+  /** Las que no van en uno de sus equipos */
+  misLineas?: MiLinea[]
   acciones: { crearTicket: boolean; crearSolicitud: boolean }
   mios: {
     ticketsActivos: number
@@ -39,6 +41,12 @@ export interface ResumenInicio {
   datosPorRevisar?: { cesadosConEquipos: number; reservasPorRevisar: number } | null
 }
 
+export interface MiLinea {
+  numero: string
+  operador: string
+  plan: string
+}
+
 export interface MiEquipo {
   asignacionId: number
   etiqueta: string
@@ -50,6 +58,10 @@ export interface MiEquipo {
   actaId: number | null
   actaPendiente: boolean
 }
+
+/** "940000001" → "940 000 001" */
+export const numeroLegible = (numero: string): string =>
+  /^\d{9}$/.test(numero) ? numero.replace(/(\d{3})(?=\d)/g, '$1 ') : numero
 
 /** Como lo llama la persona: "Motorola Moto g05"; la etiqueta de inventario solo la conoce TI */
 export const nombreDeEquipo = (e: Pick<MiEquipo, 'tipo' | 'fabricante' | 'modelo'>): string =>

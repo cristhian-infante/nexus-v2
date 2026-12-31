@@ -52,6 +52,7 @@ public class Lineas {
     private final PlanLineaController planes;
     private final ContratoLineaController contratos;
     private final ReservasDeLineas reservas;
+    private final AvisoDeLinea aviso;
 
     /** {@code equipoEtiqueta}: el equipo donde está el chip, por su etiqueta (si no llega {@code equipoId}) */
     public record Datos(String numero, Long planId, Long contratoId, Long empresaId, Boolean aplicaDescuento, String estado, String iccid,
@@ -392,9 +393,13 @@ public class Lineas {
         // Reservada con un celular: el chip queda en él, salvo que ya esté en otro
         Long equipo = linea.equipoId() == null ? reservas.equipoReservado(datos.lineaId()) : linea.equipoId();
 
-        return entregar(datos.lineaId(), datos.personaId(), equipo, null,
+        long id = entregar(datos.lineaId(), datos.personaId(), equipo, null,
                 datos.fechaAsignacion() == null ? LocalDateTime.now() : datos.fechaAsignacion(), Boolean.TRUE.equals(datos.forzar()),
                 datos.motivoForzar(), Paginado.limpio(datos.observaciones()));
+        // No lleva acta: sin este aviso la persona no se entera de que la tiene
+        aviso.asignada(id);
+
+        return id;
     }
 
     /**

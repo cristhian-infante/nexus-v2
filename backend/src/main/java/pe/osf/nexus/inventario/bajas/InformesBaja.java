@@ -10,6 +10,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +26,10 @@ import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.equipos.EquipoDtos.CambioDeEstado;
 import pe.osf.nexus.inventario.equipos.EquipoService;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EnPalabras;
+import pe.osf.nexus.notificaciones.EquiposEnCorreo;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -57,16 +62,18 @@ public class InformesBaja {
     private final Archivos archivos;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
+    private final EquiposEnCorreo equiposEnCorreo;
     private final EquipoService equipos;
     private final String frontendUrl;
 
-    public InformesBaja(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes, Notificaciones notificaciones,
+    public InformesBaja(JdbcTemplate bd, JsonMapper json, Archivos archivos, FirmanteTi firmantes, Notificaciones notificaciones, EquiposEnCorreo equiposEnCorreo,
                         EquipoService equipos, @Value("${nexus.frontend-url}") String frontendUrl) {
         this.bd = bd;
         this.json = json;
         this.archivos = archivos;
         this.firmantes = firmantes;
         this.notificaciones = notificaciones;
+        this.equiposEnCorreo = equiposEnCorreo;
         this.equipos = equipos;
         this.frontendUrl = frontendUrl;
     }
@@ -598,8 +605,37 @@ public class InformesBaja {
         datos.put("icono", icono);
         datos.put("codigo", codigo);
         datos.put("url", url);
-        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo("[" + codigo + "] " + titulo, mensaje, null, detalle, boton, url, null)),
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo("[" + codigo + "] " + titulo, mensaje, null, detalle, boton, url, null).con(diseno(id, tipo, codigo, detalle))),
                 usuarios, excluido);
+    }
+
+    private DisenoCorreo diseno(long id, String tipo, String codigo, String detalle) {
+        var f = bd.queryForMap("""
+                SELECT i.equipo_id, i.firmante_nombre, u.name AS tecnico FROM informes_baja i LEFT JOIN users u ON u.id = i.tecnico_id WHERE i.id = ?
+                """, id);
+        var equipo = equiposEnCorreo.buscar(((Number) f.get("equipo_id")).longValue(), null);
+        String tecnico = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario((String) f.get("tecnico")), "TI");
+        String firmante = EnPalabras.primerNombre((String) f.get("firmante_nombre"), "El gerente");
+        String delEquipo = equipo.tipo().deEl();
+        var base = switch (tipo) {
+            case "por_firmar" -> DisenoCorreo.de(Situacion.FIRMAR, equipo.figura(), "Falta tu firma en la baja " + delEquipo,
+                            "{nombre}, te toca firmarla como gerente del área.")
+                    .conAsunto("Firma la baja " + delEquipo + " " + equipo.etiqueta())
+                    .conPasos(1, "Revisado", tecnico, "Tu firma", "Te toca", "Baja", "Sale del inventario")
+                    .conCita(tecnico + " escribió", detalle).conAyuda("¿No estás de acuerdo? Recházala ahí mismo y cuéntanos por qué.");
+            case "firmado" -> DisenoCorreo.de(Situacion.LISTO, equipo.figura(), firmante + " firmó la baja", "{nombre}, el informe " + delEquipo + " quedó respaldado.")
+                    .conAsunto(firmante + " firmó la baja " + delEquipo + " " + equipo.etiqueta())
+                    .conPasos(3, "Revisado", tecnico, "Firmado", firmante, "Baja", "Con su informe").conCita(firmante + " escribió", detalle);
+            case "rechazado" -> DisenoCorreo.de(Situacion.CORREGIR, equipo.figura(), firmante + " no firmó la baja",
+                            "{nombre}, corrige lo que indica y envíasela de nuevo.")
+                    .conAsunto(firmante + " rechazó la baja " + delEquipo + " " + equipo.etiqueta())
+                    .conPasos(1, "Revisado", tecnico, "Por corregir", "Te toca", "Firma", firmante).conCita(firmante + " escribió", detalle);
+            default -> DisenoCorreo.de(Situacion.CORREGIR, equipo.figura(), "Se anuló una baja que firmaste",
+                            "{nombre}, el equipo vuelve a como estaba. No tienes que hacer nada.")
+                    .conAsunto("Se anuló la baja " + delEquipo + " " + equipo.etiqueta()).conCita("Motivo", detalle);
+        };
+
+        return base.conFicha(equipo.paraTi()).conReferencia("Informe " + codigo);
     }
 
     private static void texto(Map<String, String> errores, String campo, String valor, int maximo, boolean obligatorio) {

@@ -31,6 +31,8 @@ import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.Marca;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -532,7 +534,9 @@ public class CopiasDeSeguridad {
             datos.put("mensaje", mensaje);
             datos.put("icono", "alert-triangle");
             datos.put("url", url);
-            notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Ver copias de seguridad", url, null)),
+            notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Ver copias de seguridad", url, null)
+                            .con(DisenoCorreo.de(Situacion.CORREGIR, "copia", titulo, "{nombre}, revísala para no quedarnos sin respaldo.")
+                                    .conCita("Qué pasó", mensaje))),
                     notificaciones.conPermiso(PERMISO), null);
         } catch (RuntimeException e) {
             log.error("No se pudo avisar del fallo de la copia", e);

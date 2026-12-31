@@ -24,6 +24,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
+import pe.osf.nexus.comun.ImagenDeCorreo;
 
 /**
  * Lectura del directorio de Microsoft Graph con un token de APLICACIÓN (client credentials): no
@@ -198,22 +199,26 @@ public class DirectorioGraph implements DirectorioEntra {
 
     /**
      * Envía un correo HTML desde el buzón remitente (POST /users/{remitente}/sendMail). No guarda copia
-     * en Elementos enviados. Ante un 401 pide otro token y reintenta una vez.
+     * en Elementos enviados. Las imágenes van dentro del correo (el HTML las usa con cid:). Ante un 401 pide otro token y reintenta una vez.
      *
      * @throws ErrorDeSincronizacion si Microsoft lo rechaza (p. ej. falta el permiso Mail.Send)
      */
-    public void enviarCorreo(String remitente, String para, String nombre, String asunto, String html) {
+    public void enviarCorreo(String remitente, String para, String nombre, String asunto, String html, List<ImagenDeCorreo> imagenes) {
         var destinatario = new java.util.LinkedHashMap<String, Object>();
         destinatario.put("address", para);
         if (nombre != null && !nombre.isBlank()) {
             destinatario.put("name", nombre);
         }
-        var mensaje = Map.of(
-                "message", Map.of(
-                        "subject", asunto,
-                        "body", Map.of("contentType", "HTML", "content", html),
-                        "toRecipients", List.of(Map.of("emailAddress", destinatario))),
-                "saveToSentItems", false);
+        var contenido = new java.util.LinkedHashMap<String, Object>();
+        contenido.put("subject", asunto);
+        contenido.put("body", Map.of("contentType", "HTML", "content", html));
+        contenido.put("toRecipients", List.of(Map.of("emailAddress", destinatario)));
+        if (!imagenes.isEmpty()) {
+            contenido.put("attachments", imagenes.stream().map(i -> Map.of("@odata.type", "#microsoft.graph.fileAttachment", "name", i.archivo(),
+                    "contentType", i.tipo(), "contentId", i.cid(), "isInline", true,
+                    "contentBytes", java.util.Base64.getEncoder().encodeToString(i.contenido()))).toList());
+        }
+        var mensaje = Map.of("message", contenido, "saveToSentItems", false);
         URI url = UriComponentsBuilder.fromUriString(propiedades.graphUrl() + "/v1.0/users/{remitente}/sendMail").buildAndExpand(remitente).encode().toUri();
 
         try {

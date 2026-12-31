@@ -332,6 +332,28 @@ class LineasTest extends PruebaIntegracion {
     }
 
     @Test
+    void aQuienRecibeUnaLineaSolaSeLeAvisaYLaVeEnSuInicio() throws Exception {
+        String tokenAna = usuarioCon("soporte.tickets.crear");
+        long usuaria = bd.queryForObject("SELECT MAX(id) FROM users", Long.class);
+        bd.update("UPDATE users SET persona_id = ? WHERE id = ?", ana, usuaria);
+
+        asignarSola(linea("940000001", ""), ana).andExpect(status().isCreated());
+
+        String datos = bd.queryForObject("SELECT data FROM notifications WHERE notifiable_id = ?", String.class, usuaria);
+        assertThat(datos).contains("linea_asignada", "940 000 001", "Max Negocios + 49.90", "No tienes que firmar nada");
+        mvc.perform(get("/api/panel").header("Authorization", tokenAna))
+                .andExpect(jsonPath("$.misLineas.length()").value(1))
+                .andExpect(jsonPath("$.misLineas[0].numero").value("940000001"))
+                .andExpect(jsonPath("$.misLineas[0].plan").value("Max Negocios + 49.90"));
+
+        // Con un celular va en su acta: no hay otro aviso ni se repite en el inicio
+        asignarEquipo(celular, ana, "[{\"lineaId\":%d}]".formatted(linea("940000002", "")), ti).andExpect(status().isCreated());
+        assertThat(bd.queryForObject("SELECT COUNT(*) FROM notifications WHERE notifiable_id = ? AND data LIKE '%linea_asignada%'", Integer.class, usuaria))
+                .isEqualTo(1);
+        mvc.perform(get("/api/panel").header("Authorization", tokenAna)).andExpect(jsonPath("$.misLineas.length()").value(1));
+    }
+
+    @Test
     void laReservaSeCambiaSeLiberaYPuedeIrConUnCelular() throws Exception {
         long id = linea("950000002", "");
         reservar(id, ana, ",\"equipoId\":" + laptop).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.equipoId").exists());

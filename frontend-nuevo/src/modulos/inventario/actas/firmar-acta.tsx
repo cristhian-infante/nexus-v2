@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ErrorApi } from '@/nucleo/api'
+import { numeroLegible } from '@/paginas/inicio-modelo'
 import {
   ETIQUETAS_CHECKLIST,
   MOTIVOS_DEVOLUCION,
@@ -21,10 +22,11 @@ import {
 } from '@/modulos/inventario/equipos/modelo'
 import { CAUSAS } from './averia'
 import { PagoPorAveria } from './campos-averia'
+import { ComprobarEquipo } from './comprobar-equipo'
 import { LienzoFirma } from './lienzo-firma'
 import {
   API_ACTAS,
-  equipoDelActa,
+  equipoParaLaPersona,
   type DetalleActa,
   type InformeDelActa,
   type SeccionTerminos,
@@ -37,11 +39,17 @@ import {
 export function FirmarActa({
   acta,
   modo,
+  conGuia = false,
+  alNoCoincidir,
   alCerrar,
   alFirmar,
 }: {
   acta: DetalleActa
   modo: 'acta' | 'informe'
+  /** Empieza con la guía para comprobar el equipo abierta */
+  conGuia?: boolean
+  /** No es lo que recibió: la rechaza con su motivo */
+  alNoCoincidir?: () => void
   alCerrar: () => void
   /** Lo que respondió el servidor (el acta o el informe), para actualizar la pantalla */
   alFirmar: (respuesta: DetalleActa | InformeDelActa, aviso: string) => void
@@ -54,6 +62,11 @@ export function FirmarActa({
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const tipo = TIPO_DE_ACTA[acta.tipo].toLowerCase()
+  const recibe = acta.tipo !== 'DEVOLUCION'
+  const conEl = [
+    ...(acta.snapshot?.equipo?.lineas ?? []).map((l) => `la línea ${numeroLegible(l.numero)}`),
+    ...(acta.accesorios ?? []).filter(Boolean).map((x) => x.toLowerCase()),
+  ]
 
   const terminos = useQuery({
     queryKey: ['actas', 'terminos', acta.id],
@@ -133,7 +146,9 @@ export function FirmarActa({
             {modo === 'informe'
               ? 'Con tu firma confirmas que revisaste el informe de TI sobre el equipo que devolviste.'
               : paso === 1
-                ? `Revisa el acta de ${tipo} antes de firmarla.`
+                ? recibe
+                  ? 'Comprueba que es el equipo que recibiste.'
+                  : `Revisa el acta de ${tipo} antes de firmarla.`
                 : 'Firma con el dedo o el mouse.'}
           </DialogDescription>
         </DialogHeader>
@@ -141,14 +156,16 @@ export function FirmarActa({
         {paso === 1 ? (
           <div className="flex flex-col gap-4">
             <section>
-              <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-                {acta.tipo === 'DEVOLUCION' ? 'Devuelves' : 'Recibes'}
-              </h3>
-              <p className="text-sm font-medium">{equipoDelActa(acta) ?? '—'}</p>
-              {(acta.accesorios ?? []).filter(Boolean).length > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Con {(acta.accesorios ?? []).filter(Boolean).join(', ').toLowerCase()}
-                </p>
+              {recibe ? (
+                <ComprobarEquipo acta={acta} abierta={conGuia} />
+              ) : (
+                <>
+                  <h3 className="mb-1 text-xs font-medium text-muted-foreground">Devuelves</h3>
+                  <p className="text-sm font-medium">{equipoParaLaPersona(acta) ?? '—'}</p>
+                </>
+              )}
+              {conEl.length > 0 && (
+                <p className="text-sm text-muted-foreground">Con {conEl.join(', ')}</p>
               )}
               {acta.tipo === 'DEVOLUCION' && acta.motivoDevolucion && (
                 <p className="text-sm text-muted-foreground">
@@ -251,13 +268,17 @@ export function FirmarActa({
             <Button variant="outline" onClick={() => (setPaso(1), setError(null))}>
               Atrás
             </Button>
+          ) : paso === 1 && recibe && alNoCoincidir ? (
+            <Button variant="outline" onClick={alNoCoincidir}>
+              No coincide
+            </Button>
           ) : (
             <Button variant="outline" onClick={alCerrar}>
               Ahora no
             </Button>
           )}
           {paso === 1 ? (
-            <Button onClick={siguiente}>Siguiente</Button>
+            <Button onClick={siguiente}>{recibe ? 'Coincide, firmar' : 'Siguiente'}</Button>
           ) : (
             <Button disabled={enviando} onClick={() => void firmar()}>
               <Check aria-hidden />

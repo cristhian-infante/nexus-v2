@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -87,6 +89,11 @@ public class RecordatoriosPrecioModelo {
         datos.put("icono", "tag");
         datos.put("url", url);
 
-        return new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Revisar precios", url, null));
+        return new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Revisar precios", url, null)
+                .con(DisenoCorreo.de(Situacion.TE_TOCA, "precio", total == 1 ? "Un precio tiene más de un año" : total + " precios tienen más de un año",
+                                "{nombre}, actualízalos o confirma que siguen vigentes.")
+                        .conCita(total == 1 ? "Modelo" : "Modelos", String.join("\n", nombres.subList(0, Math.min(NOMBRADOS, total)))
+                                + (total > NOMBRADOS ? "\ny " + (total - NOMBRADOS) + " más" : ""))
+                        .conAyuda("Es el precio de reposición que se propone al asignar sus equipos. Las actas ya hechas no cambian.")));
     }
 }

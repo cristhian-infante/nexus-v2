@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import pe.osf.nexus.actas.Actas;
+import pe.osf.nexus.actas.CorreoDeActa;
 import pe.osf.nexus.actas.FirmanteTi;
 import pe.osf.nexus.comun.Archivos;
 import pe.osf.nexus.comun.ErrorDeValidacion;
@@ -64,6 +65,7 @@ public class InformesTecnicos {
     private final Archivos archivos;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
+    private final CorreoDeActa correoDeActa;
 
     @Value("${nexus.frontend-url}")
     private String frontendUrl;
@@ -380,7 +382,7 @@ public class InformesTecnicos {
                 """, asignacionId);
         if (f.get("encargado_id") instanceof Number encargado) {
             String quien = f.get("usuario") == null ? "El usuario" : f.get("usuario").toString();
-            avisar(actaId, "rechazada", "Informe técnico rechazado", "circle-x",
+            avisar(actaId, "rechazada", "informe_rechazado", "Informe técnico rechazado", "circle-x",
                     quien + " rechazó el informe técnico del equipo " + f.get("etiqueta") + ". Corrígelo desde la asignación y se le enviará de nuevo.",
                     texto, List.of(encargado.longValue()));
         }
@@ -405,20 +407,21 @@ public class InformesTecnicos {
                 ((Number) f.get("persona_id")).longValue());
         long actaId = ((Number) f.get("acta_id")).longValue();
         if (redactado) {
-            avisar(actaId, "pendiente", "Informe técnico por firmar", "file-text",
+            avisar(actaId, "pendiente", "informe_por_firmar", "Informe técnico por firmar", "file-text",
                     "TI te envió el informe técnico del equipo " + f.get("etiqueta") + ". Revísalo y fírmalo (o recházalo) desde tu acta de devolución.",
                     null, usuarios);
         } else if (sinInforme) {
-            avisar(actaId, "pendiente", "Acta de devolución lista para firmar", "file-text",
+            avisar(actaId, "pendiente", "por_firmar", "Acta de devolución lista para firmar", "file-text",
                     "La devolución del equipo " + f.get("etiqueta") + " sigue sin informe técnico. Ya puedes firmar tu acta de devolución.", null,
                     usuarios);
         } else {
-            avisar(actaId, "pendiente", "Acta de devolución lista para firmar", "file-text",
+            avisar(actaId, "pendiente", "por_firmar", "Acta de devolución lista para firmar", "file-text",
                     "TI adjuntó el informe técnico del equipo " + f.get("etiqueta") + ". Ya puedes firmar tu acta de devolución.", null, usuarios);
         }
     }
 
-    private void avisar(long actaId, String tipo, String titulo, String icono, String mensaje, String detalle, List<Long> usuarios) {
+    /** @param correo qué cuenta el correo (ver CorreoDeActa) */
+    private void avisar(long actaId, String tipo, String correo, String titulo, String icono, String mensaje, String detalle, List<Long> usuarios) {
         if (usuarios.isEmpty()) {
             return;
         }
@@ -429,7 +432,8 @@ public class InformesTecnicos {
         datos.put("mensaje", mensaje);
         datos.put("icono", icono);
         datos.put("url", url);
-        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, detalle, "Ver el acta", url, null)), usuarios,
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, detalle, "Ver el acta", url, null)
+                .con(correoDeActa.diseno(actaId, correo, detalle))), usuarios,
                 UsuarioActual.id());
     }
 

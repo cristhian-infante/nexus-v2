@@ -4,7 +4,9 @@ import { ChevronDown, CirclePlay } from 'lucide-react'
 import { urlApi } from '@/nucleo/api'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { nombreApp } from '@/nucleo/marca'
+import { conSignificado } from '@/nucleo/significado'
 import { cn } from '@/lib/utils'
+import { Cintas } from './cintas'
 import { COMO_INGRESAR } from './guia/capitulos'
 import { VentanaGuia } from './guia/video-guia'
 
@@ -50,19 +52,29 @@ export function Portada({ motivo }: { motivo?: string }) {
   const [guia, setGuia] = useState(false)
   return (
     <main className="grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] ingreso text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-1">
-      <section className="flex min-w-0 flex-col justify-between gap-10 px-6 py-8 lg:p-14">
+      <section className="flex min-w-0 flex-col justify-between gap-6 px-6 py-8 lg:gap-10 lg:p-14">
         <img
           src="/images/marca/logo-horizontal-blanco.png"
           alt={nombreApp()}
           className="h-9 w-auto self-start lg:h-12"
         />
-        <div>
-          <h1 className="max-w-[11ch] text-[2.35rem] leading-[1.04] font-semibold tracking-tight text-balance lg:text-6xl xl:text-7xl">
-            Todo TI en un solo lugar
-          </h1>
-          <p className="mt-5 hidden max-w-[44ch] text-lg text-pretty text-[#bccfe9] lg:block">
-            Tus equipos, tus actas y la ayuda que necesitas de TI, para las empresas del grupo.
-          </p>
+        {/* En el celular las cintas van arriba, en lo que deja libre la tarjeta; en la computadora, al lado */}
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-6 lg:flex-row-reverse lg:items-center lg:gap-8">
+          {conSignificado() && (
+            <div className="relative lugar-cintas min-h-0 flex-1 lg:h-[min(38rem,100%)] lg:min-w-0">
+              <Cintas />
+            </div>
+          )}
+          <div className="shrink-0">
+            <h1 className="text-[2.35rem] leading-[1.04] font-semibold tracking-tight lg:text-[2.6rem] lg:whitespace-nowrap min-[1400px]:text-5xl 2xl:text-6xl">
+              <span className="block">Todo conectado.</span>{' '}
+              <span className="block">Todo respaldado.</span>
+            </h1>
+            <p className="mt-5 hidden max-w-[34ch] text-lg text-pretty text-[#bccfe9] lg:block">
+              Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio
+              registrado.
+            </p>
+          </div>
         </div>
         <ul
           aria-label="Empresas del grupo"

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
+import { fijarMarca } from '@/nucleo/marca'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { Portada, saludo } from './ingresar'
 
@@ -32,4 +33,15 @@ it('antes de ingresar se puede ver cómo se usa, desde la parte de cómo ingresa
     'aria-current',
     'true',
   )
+})
+
+it('cuenta qué significa el nombre solo si es ese el nombre que da el backend', () => {
+  const { rerender } = render(<Portada />)
+  const significado = 'Orden, registro, verificación, evidencia, conexión'
+  expect(screen.queryByRole('img', { name: significado })).toBeNull()
+
+  fijarMarca({ nombre: 'Orvex' })
+  rerender(<Portada motivo="x" />)
+  expect(screen.getByRole('img', { name: significado })).toBeInTheDocument()
+  fijarMarca({})
 })

@@ -14,6 +14,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pe.osf.nexus.comun.ErrorDeValidacion;
+import pe.osf.nexus.comun.Marca;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -68,11 +71,13 @@ public class RecordatoriosFirma {
 
     private final JdbcTemplate bd;
     private final Notificaciones notificaciones;
+    private final CorreoDeActa correoDeActa;
     private final String frontendUrl;
 
-    public RecordatoriosFirma(JdbcTemplate bd, Notificaciones notificaciones, @Value("${nexus.frontend-url}") String frontendUrl) {
+    public RecordatoriosFirma(JdbcTemplate bd, Notificaciones notificaciones, CorreoDeActa correoDeActa, @Value("${nexus.frontend-url}") String frontendUrl) {
         this.bd = bd;
         this.notificaciones = notificaciones;
+        this.correoDeActa = correoDeActa;
         this.frontendUrl = frontendUrl;
     }
 
@@ -98,7 +103,7 @@ public class RecordatoriosFirma {
         }
         Via via = recordar(fila, ahora);
         if (via == null) {
-            throw new ErrorDeValidacion("general", "La persona no tiene usuario en ORVEX ni correo en su ficha: no hay cómo avisarle. "
+            throw new ErrorDeValidacion("general", "La persona no tiene usuario en " + Marca.nombre() + " ni correo en su ficha: no hay cómo avisarle. "
                     + "Agrega su correo en Personas o pídele que firme en papel.");
         }
 
@@ -188,12 +193,23 @@ public class RecordatoriosFirma {
             datos.put("mensaje", mensaje);
             datos.put("icono", "clock");
             datos.put("url", url);
-            notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Ver actas", url, null)), usuarios, null);
+            notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Ver actas", url, null).con(disenoAtrasadas(actas))), usuarios, null);
         });
         bd.update("UPDATE actas SET firma_ti_avisada_en = ? WHERE id = ANY (?)", ahora.withNano(0),
                 pendientes.stream().map(f -> ((Number) f.get("id")).longValue()).toArray(Long[]::new));
 
         return pendientes.size();
+    }
+
+    private static DisenoCorreo disenoAtrasadas(List<Map<String, Object>> actas) {
+        String lista = String.join("\n", actas.stream().limit(5).map(RecordatoriosFirma::descripcion).toList())
+                + (actas.size() > 5 ? "\ny " + (actas.size() - 5) + " más" : "");
+
+        return DisenoCorreo.de(Situacion.TE_TOCA, "documento",
+                        actas.size() == 1 ? "Un acta sigue sin firma" : actas.size() + " actas siguen sin firma",
+                        "{nombre}, pasaron más de " + DIAS_PARA_AVISAR_A_TI + " días pese a los recordatorios.")
+                .conCita(actas.size() == 1 ? "Falta la firma en" : "Falta la firma en estas actas", lista)
+                .conAyuda("Habla con la persona o, si la firmó en papel, súbela.");
     }
 
     // ── El aviso ───────────────────────────────────────────────────────────────
@@ -214,9 +230,10 @@ public class RecordatoriosFirma {
         String titulo = "Recordatorio: tienes un acta por firmar";
         String mensaje = "El acta de " + TIPOS.getOrDefault(acta.get("tipo_documento").toString(), "entrega") + " " + codigo
                 + (acta.get("etiqueta") == null ? "" : " del equipo " + acta.get("etiqueta")) + " espera tu firma desde el " + desde
-                + ". Revísala y fírmala en ORVEX.";
+                + ". Revísala y fírmala en " + Marca.nombre() + ".";
         String url = Notificaciones.enlace(frontendUrl, "/inventario/actas/" + actaId);
-        var correoDelAviso = new Correo("[Acta " + codigo + "] " + titulo, mensaje, null, null, "Revisar y firmar", url, null);
+        var correoDelAviso = new Correo("[Acta " + codigo + "] " + titulo, mensaje, null, null, "Revisar y firmar", url, null)
+                .con(correoDeActa.diseno(actaId, "recordatorio_firma", null));
         Via via;
         if (!usuarios.isEmpty()) {
             var datos = new LinkedHashMap<String, Object>();

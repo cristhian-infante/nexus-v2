@@ -4,9 +4,13 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EnPalabras;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -190,10 +194,15 @@ public class SolicitudAvisos {
         String mensaje = "reasignada".equals(tipo)
                 ? (quien == null ? "TI" : quien) + " pasó la solicitud " + s.codigo() + " a " + tecnicoNuevo + ". Ya no está a tu cargo."
                 : mensaje(tipo, s, quien == null ? "TI" : quien);
-        enviar(destinatarios, s, tipo, mensaje, excluir, acuse);
+        enviar(destinatarios, s, tipo, mensaje, excluir, acuse, quien);
     }
 
     private void enviar(Collection<Long> destinatarios, Contexto s, String tipo, String mensaje, Long excluir, boolean acuse) {
+        enviar(destinatarios, s, tipo, mensaje, excluir, acuse, null);
+    }
+
+    /** @param quien quien hizo la acción, o la espera en los recordatorios (como en {@link #mensaje}) */
+    private void enviar(Collection<Long> destinatarios, Contexto s, String tipo, String mensaje, Long excluir, boolean acuse, String quien) {
         Tipo datosTipo = TIPOS.get(tipo);
         String url = Notificaciones.enlace(frontendUrl, "/soporte/solicitudes/" + s.id() + (PIDEN_APROBAR.contains(tipo) ? "?accion=aprobar" : ""));
 
@@ -210,6 +219,7 @@ public class SolicitudAvisos {
                         s.codigo() + " · " + s.persona() + " — Pedido: " + s.resumen(),
                         "rechazada".equals(tipo) ? s.motivoRechazo() : null,
                         PIDEN_APROBAR.contains(tipo) ? "Revisar y aprobar" : "Ver solicitud", url, "Mesa de ayuda de TI")
+                        .con(diseno(tipo, s, mensaje, quien))
                 : null;
 
         if (acuse) {
@@ -217,6 +227,51 @@ public class SolicitudAvisos {
         } else {
             notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
         }
+    }
+
+    /** Lo que cuenta el correo; los que ya dicen qué se entregó o qué falta usan su propio mensaje */
+    private static DisenoCorreo diseno(String tipo, Contexto s, String mensaje, String quien) {
+        String actor = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario(quien), "TI");
+        String solicitante = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario(s.solicitante()), "Un colaborador");
+        String nombre = EnPalabras.primerNombre(solicitante, "Un colaborador");
+        String pedido = "Pedido para " + s.persona();
+        String[] porAprobar = {"Pedido", solicitante, "Tu respuesta", "Te toca", "Entrega", "La prepara TI"};
+        String[] camino = {"Pedido", solicitante, "Aprobado", "Ya tiene el visto bueno", "Entrega", "La prepara TI"};
+        var base = switch (tipo) {
+            case "enviada" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Recibimos tu solicitud", "{nombre}, te avisaremos cuando la aprueben.")
+                    .conPasos(1, "Pedido", "Por ti, hoy", "Aprobación", "En revisión", "Entrega", "La prepara TI");
+            case "por_aprobar" -> DisenoCorreo.de(Situacion.TE_TOCA, "solicitud", nombre + " necesita tu visto bueno", "{nombre}, TI lo prepara en cuanto respondas.")
+                    .conAsunto(solicitante + " espera tu aprobación (" + s.codigo() + ")").conPasos(1, porAprobar).conBoton("Ver y responder");
+            case "recordatorio_aprobacion" -> DisenoCorreo.de(Situacion.TE_TOCA, "solicitud", nombre + " sigue esperando tu respuesta",
+                            "{nombre}, su pedido lleva " + actor + " de oficina sin respuesta.")
+                    .conAsunto("Recordatorio: " + solicitante + " espera tu aprobación (" + s.codigo() + ")").conPasos(1, porAprobar).conBoton("Ver y responder");
+            case "avance" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Tu solicitud avanzó", "{nombre}, " + actor + " la aprobó. Ahora la revisa gerencia.")
+                    .conPasos(1, "Pedido", "Por ti", "Aprobación", "Falta gerencia", "Entrega", "La prepara TI");
+            case "avance_jefe" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Tu solicitud avanzó",
+                            "{nombre}, " + actor + " la aprobó. Ahora la revisa el jefe del área.")
+                    .conPasos(1, "Pedido", "Por ti", "Aprobación", "Falta el jefe del área", "Entrega", "La prepara TI");
+            case "aprobada" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Aprobaron tu solicitud", "{nombre}, TI ya puede prepararla.")
+                    .conPasos(2, "Pedido", "Por ti", "Aprobado", actor, "Entrega", "La prepara TI");
+            case "para_ti" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Hay un pedido por preparar", "{nombre}, está aprobado y espera a TI.").conPasos(2, camino);
+            case "rechazada" -> DisenoCorreo.de(Situacion.CORREGIR, "solicitud", "No aprobaron tu solicitud", "{nombre}, " + actor + " la rechazó.")
+                    .conCita(EnPalabras.primerNombre(actor, "TI") + " escribió", s.motivoRechazo())
+                    .conAyuda("¿Aún lo necesitas? Conversa con quien la rechazó y envía una nueva.");
+            case "en_atencion" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Ya preparamos tu pedido", "{nombre}, " + actor + " lo está atendiendo.")
+                    .conPasos(2, "Pedido", "Por ti", "Aprobado", "Con visto bueno", "Entrega", actor);
+            case "asignada" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Tienes un pedido por preparar", "{nombre}, " + actor + " te lo asignó.").conPasos(2, camino);
+            case "reasignada" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Ya no tienes esta solicitud", mensaje);
+            case "completada" -> DisenoCorreo.de(Situacion.LISTO, "solicitud", "Listo, tu pedido está completo", mensaje)
+                    .conPasos(3, "Pedido", "Por ti", "Aprobado", "Con visto bueno", "Entregado", "Todo listo");
+            case "entrega_parcial" -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Ya tienes parte de tu pedido", mensaje);
+            case "llegada_vencida" -> DisenoCorreo.de(Situacion.TE_TOCA, "caja", "Un equipo debía llegar ya", mensaje);
+            case "sin_aprobar" -> DisenoCorreo.de(Situacion.TE_TOCA, "documento", "Una solicitud sigue sin respuesta", mensaje);
+            default -> DisenoCorreo.de(Situacion.EN_CURSO, "solicitud", "Hay novedades en la solicitud", mensaje);
+        };
+        if (base.cita() == null) {
+            base = base.conCita(pedido, s.resumen());
+        }
+
+        return (base.asunto() == null ? base.conAsunto(base.titular() + " (" + s.codigo() + ")") : base).conReferencia("Solicitud " + s.codigo());
     }
 
     static String mensaje(String tipo, Contexto s, String quien) {

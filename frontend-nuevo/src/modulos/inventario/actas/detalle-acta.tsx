@@ -139,11 +139,14 @@ const PEDIDOS: Record<
 export function DetalleDeActa({
   id,
   conCierre = false,
+  conGuia = false,
   alAbrirOtra,
 }: {
   id: number
   /** El panel tiene su propio botón de cerrar arriba a la derecha */
   conCierre?: boolean
+  /** Si le toca firmar, abre la firma con la guía para comprobar su equipo */
+  conGuia?: boolean
   /** Abrir otra versión del acta (la anterior o la corregida) en el mismo panel */
   alAbrirOtra?: (id: number) => void
 }) {
@@ -224,6 +227,7 @@ export function DetalleDeActa({
       <Acciones
         a={a}
         informe={informe.data ?? null}
+        conGuia={conGuia}
         hacer={hacer}
         alVerDocumento={setDocumento}
         alAbrirOtra={alAbrirOtra}
@@ -587,6 +591,7 @@ function Contenido({
 function Acciones({
   a,
   informe,
+  conGuia,
   hacer,
   alVerDocumento,
   alAbrirOtra,
@@ -594,6 +599,7 @@ function Acciones({
 }: {
   a: DetalleActa
   informe: InformeDelActa | null
+  conGuia: boolean
   hacer: Hacer
   alVerDocumento: (d: DocumentoAbierto) => void
   alAbrirOtra?: (id: number) => void
@@ -602,7 +608,7 @@ function Acciones({
   const { puede } = useSesion()
   const deshacer = useDeshacer()
   const [pedido, setPedido] = useState<Pedido | null>(null)
-  const [firmando, setFirmando] = useState(false)
+  const [firmando, setFirmando] = useState(conGuia)
   const [enPapel, setEnPapel] = useState(false)
   const [corrigiendo, setCorrigiendo] = useState<'editar' | 'reenviar' | null>(null)
   const base = `${API_ACTAS}/${a.id}`
@@ -818,10 +824,15 @@ function Acciones({
         <p className="text-xs text-muted-foreground">Podrás firmar cuando TI ponga el monto.</p>
       )}
 
-      {firmando && (
+      {firmando && leTocaFirmar && !informeBloquea && !sinMonto && (
         <FirmarActa
           acta={a}
           modo="acta"
+          conGuia={conGuia}
+          alNoCoincidir={() => {
+            setFirmando(false)
+            setPedido('rechazar')
+          }}
           alCerrar={() => setFirmando(false)}
           alFirmar={(nuevo, aviso) =>
             void hacer(() => Promise.resolve(nuevo as DetalleActa), aviso)

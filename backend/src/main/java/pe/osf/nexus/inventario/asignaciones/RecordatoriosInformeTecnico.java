@@ -11,6 +11,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EquiposEnCorreo;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -36,11 +39,14 @@ public class RecordatoriosInformeTecnico {
 
     private final JdbcTemplate bd;
     private final Notificaciones notificaciones;
+    private final EquiposEnCorreo equipos;
     private final String frontendUrl;
 
-    public RecordatoriosInformeTecnico(JdbcTemplate bd, Notificaciones notificaciones, @Value("${nexus.frontend-url}") String frontendUrl) {
+    public RecordatoriosInformeTecnico(JdbcTemplate bd, Notificaciones notificaciones, EquiposEnCorreo equipos,
+                                       @Value("${nexus.frontend-url}") String frontendUrl) {
         this.bd = bd;
         this.notificaciones = notificaciones;
+        this.equipos = equipos;
         this.frontendUrl = frontendUrl;
     }
 
@@ -54,7 +60,7 @@ public class RecordatoriosInformeTecnico {
     public int recordar(LocalDateTime ahora) {
         LocalDateTime limite = ahora.minusDays(DIAS_PARA_RECORDAR);
         var pendientes = bd.queryForList("""
-                SELECT a.id, e.etiqueta, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, a.fecha_devolucion,
+                SELECT a.id, a.equipo_id, e.etiqueta, NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), '') AS persona, a.fecha_devolucion,
                        CASE WHEN u.estado AND u.deleted_at IS NULL THEN u.id END AS recibido_por
                   FROM asignaciones a
                   JOIN equipos e ON e.id = a.equipo_id
@@ -84,14 +90,14 @@ public class RecordatoriosInformeTecnico {
                 destinatarios = quienesDevuelven;
             }
             bd.update("UPDATE asignaciones SET informe_recordado_en = ? WHERE id = ?", ahora.withNano(0), asignacionId);
-            notificaciones.enviar(aviso(asignacionId, fila.get("etiqueta"), fila.get("persona"),
+            notificaciones.enviar(aviso(asignacionId, ((Number) fila.get("equipo_id")).longValue(), fila.get("etiqueta"), fila.get("persona"),
                     ((java.sql.Timestamp) fila.get("fecha_devolucion")).toLocalDateTime(), ahora), new ArrayList<>(destinatarios), null);
         }
 
         return pendientes.size();
     }
 
-    private Aviso aviso(long asignacionId, Object etiqueta, Object persona, LocalDateTime devuelto, LocalDateTime ahora) {
+    private Aviso aviso(long asignacionId, long equipoId, Object etiqueta, Object persona, LocalDateTime devuelto, LocalDateTime ahora) {
         long dias = java.time.temporal.ChronoUnit.DAYS.between(devuelto.toLocalDate(), ahora.toLocalDate());
         String titulo = "Informe técnico pendiente";
         String mensaje = "El equipo " + etiqueta + (persona == null ? "" : " de " + persona) + " se devolvió por avería el " + devuelto.format(DIA)
@@ -105,6 +111,13 @@ public class RecordatoriosInformeTecnico {
         datos.put("icono", "file-text");
         datos.put("url", url);
 
-        return new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Hacer el informe", url, null));
+        var equipo = equipos.buscar(equipoId, null);
+        String quien = persona == null ? "La persona" : persona.toString();
+        var diseno = DisenoCorreo.de(Situacion.TE_TOCA, equipo.figura(), "Falta el informe " + equipo.tipo().deEl(),
+                        "{nombre}, " + quien + " no puede firmar su devolución hasta que lo agregues.")
+                .conAsunto("Falta el informe técnico: " + etiqueta)
+                .conPasos(1, "Devuelto", "Hace " + dias + " días", "Informe", "Te toca", "Firma", quien).conFicha(equipo.paraTi());
+
+        return new Aviso(CLASE_AVISO, datos, new Correo(titulo, mensaje, null, null, "Hacer el informe", url, null).con(diseno));
     }
 }

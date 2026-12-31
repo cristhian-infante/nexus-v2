@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ComprobarEquipo } from './comprobar-equipo'
 import { DetalleDeActa } from './detalle-acta'
 import type { DetalleActa, InformeDelActa } from './modelo'
 
@@ -68,7 +69,7 @@ const json = (cuerpo: unknown) =>
   )
 
 /** Abre el acta; las acciones solo quedan registradas (no se envía nada: recordar avisa por correo y Teams) */
-function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa) {
+function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa, conGuia = false) {
   const pedidos: { url: string; cuerpo: unknown }[] = []
   vi.stubGlobal('fetch', (url: string, opciones: RequestInit = {}) => {
     if ((opciones.method ?? 'GET') !== 'GET') {
@@ -93,7 +94,7 @@ function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa
   })
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <DetalleDeActa id={41} />
+      <DetalleDeActa id={41} conGuia={conGuia} />
     </QueryClientProvider>,
   )
   return pedidos
@@ -102,21 +103,65 @@ function abrir(a: DetalleActa, permisos: string[] = [], informe?: InformeDelActa
 afterEach(() => vi.unstubAllGlobals())
 
 describe('la persona y su acta', () => {
-  it('firma en dos pasos: primero acepta los términos, luego dibuja su firma', async () => {
+  it('firma en dos pasos: primero comprueba el equipo y acepta los términos, luego dibuja su firma', async () => {
     const pedidos = abrir(acta({ esBeneficiario: true }))
 
     fireEvent.click(await screen.findByRole('button', { name: 'Revisar y firmar' }))
-    expect(screen.getByText('OSFCMP0158 · HP ENVY x360')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(within(screen.getByRole('dialog')).getByText('HP ENVY x360')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Coincide, firmar' }))
     expect(screen.getByText('Marca que aceptas los términos para seguir.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Leí y acepto los términos del acta'))
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Coincide, firmar' }))
     expect(screen.getByLabelText('Recuadro para dibujar tu firma')).toBeInTheDocument()
     // Sin firma no se envía
     fireEvent.click(screen.getByRole('button', { name: 'Firmar acta' }))
     expect(screen.getByText('Dibuja tu firma completa en el recuadro.')).toBeInTheDocument()
     expect(pedidos).toEqual([])
+  })
+
+  it('desde el correo abre la guía con su número, y si no coincide la rechaza', async () => {
+    const equipo = {
+      etiqueta: 'OSFTLF0001',
+      tipo: 'Smartphone',
+      fabricante: 'Samsung',
+      modelo: 'Galaxy A55',
+    }
+    abrir(
+      acta({
+        esBeneficiario: true,
+        snapshot: { equipo: { ...equipo, numero_serie: '350000000000001' } },
+      }),
+      undefined,
+      undefined,
+      true,
+    )
+
+    const ventana = within(await screen.findByRole('dialog'))
+    expect(ventana.getByText('IMEI', { selector: 'span' })).toBeInTheDocument()
+    expect(ventana.getByText(/marca \*#06#/)).toBeVisible()
+    fireEvent.click(ventana.getByRole('button', { name: 'No coincide' }))
+    expect(screen.getByLabelText('Motivo')).toBeInTheDocument()
+  })
+
+  it('sin número de serie dice qué revisar, y a TI no se le abre la firma', async () => {
+    const { rerender } = render(<ComprobarEquipo acta={acta()} abierta />)
+    expect(screen.getByText(/TI no registró su número de serie/)).toHaveTextContent(
+      'pregúntale a Cristhian Infante',
+    )
+    // Un celular con otro número: marcar *#06# mostraría uno distinto
+    rerender(
+      <ComprobarEquipo
+        acta={acta({ snapshot: { equipo: { tipo: 'Smartphone', numero_serie: 'R58N12ABCDE' } } })}
+        abierta
+      />,
+    )
+    expect(screen.queryByText(/\*#06#/)).toBeNull()
+    cleanup()
+
+    abrir(acta(), undefined, undefined, true)
+    await screen.findByText('ENT-2026-0041')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('si no es lo que recibió, lo rechaza con su motivo', async () => {

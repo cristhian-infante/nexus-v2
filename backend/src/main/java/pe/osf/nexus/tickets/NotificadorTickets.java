@@ -5,9 +5,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EnPalabras;
+import pe.osf.nexus.notificaciones.EquiposEnCorreo;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -68,11 +73,13 @@ public class NotificadorTickets {
     private final JdbcTemplate bd;
     private final String frontendUrl;
     private final Eventos eventos;
+    private final EquiposEnCorreo equipos;
 
-    public NotificadorTickets(Notificaciones notificaciones, Teams teams, JdbcTemplate bd, Eventos eventos,
+    public NotificadorTickets(Notificaciones notificaciones, Teams teams, JdbcTemplate bd, Eventos eventos, EquiposEnCorreo equipos,
                               @Value("${nexus.frontend-url}") String frontendUrl) {
         this.notificaciones = notificaciones;
         this.eventos = eventos;
+        this.equipos = equipos;
         this.teams = teams;
         this.bd = bd;
         this.frontendUrl = frontendUrl;
@@ -80,7 +87,7 @@ public class NotificadorTickets {
 
     void creado(FichaTicket ticket, Quien actor) {
         actualizado(ticket, "creado", actor, false);
-        avisarConMensaje(List.of(ticket.creadorId), ticket, "creado", mensaje("creado", null, ticket.codigo()), null, null, true);
+        avisarConMensaje(List.of(ticket.creadorId), ticket, "creado", mensaje("creado", null, ticket.codigo()), null, null, true, null);
 
         if (ticket.asignadoId != null) {
             avisar(lista(ticket.asignadoId), ticket, "asignado", "La asignación automática", actor.id(), null);
@@ -107,7 +114,7 @@ public class NotificadorTickets {
         String mensaje = nuevo == null
                 ? quien + " quitó tu asignación del ticket " + ticket.codigo() + ". Ya no está a tu cargo."
                 : quien + " reasignó el ticket " + ticket.codigo() + " a " + nuevo + ". Ya no está a tu cargo.";
-        avisarConMensaje(List.of(anteriorId), ticket, "desasignado", mensaje, actor.id(), null);
+        avisarConMensaje(List.of(anteriorId), ticket, "desasignado", mensaje, actor.id(), null, false, quien);
     }
 
     void tomado(FichaTicket ticket, Quien actor) {
@@ -217,16 +224,12 @@ public class NotificadorTickets {
     }
 
     private void avisar(List<Long> destinatarios, FichaTicket ticket, String tipo, String actor, Long excluir, String detalle) {
-        avisarConMensaje(destinatarios, ticket, tipo, mensaje(tipo, actor, ticket.codigo()), excluir, detalle);
-    }
-
-    private void avisarConMensaje(List<Long> destinatarios, FichaTicket ticket, String tipo, String mensaje, Long excluir, String detalle) {
-        avisarConMensaje(destinatarios, ticket, tipo, mensaje, excluir, detalle, false);
+        avisarConMensaje(destinatarios, ticket, tipo, mensaje(tipo, actor, ticket.codigo()), excluir, detalle, false, actor);
     }
 
     /** @param acuse a quien acaba de hacerlo: campana y correo, sin aviso en pantalla (ver Notificaciones.enviarAcuse) */
     private void avisarConMensaje(List<Long> destinatarios, FichaTicket ticket, String tipo, String mensaje, Long excluir, String detalle,
-                                  boolean acuse) {
+                                  boolean acuse, String actor) {
         Tipo datosTipo = TIPOS.get(tipo);
         String codigo = ticket.codigo();
         String url = url(ticket.id);
@@ -242,13 +245,81 @@ public class NotificadorTickets {
 
         Correo correo = datosTipo.correo()
                 ? new Correo("[" + codigo + "] " + datosTipo.titulo(), mensaje, codigo + " · " + ticket.titulo, detalle, "Ver ticket", url,
-                "Mesa de ayuda de TI")
+                "Mesa de ayuda de TI").con(diseno(ticket, tipo, mensaje, detalle, actor))
                 : null;
         if (acuse) {
             destinatarios.forEach(usuario -> notificaciones.enviarAcuse(new Aviso(CLASE_V1, datos, correo), usuario));
         } else {
             notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, excluir);
         }
+    }
+
+    private DisenoCorreo diseno(FichaTicket ticket, String tipo, String mensaje, String detalle, String quien) {
+        String actor = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario(quien), "TI");
+        String nombre = EnPalabras.primerNombre(actor, "TI");
+        String asunto = "«" + ticket.titulo + "»";
+        String figura = figura(ticket);
+        String recibido = EnPalabras.inicial(EnPalabras.cuando(ticket.creadoEn));
+        var base = switch (tipo) {
+            case "creado" -> DisenoCorreo.de(Situacion.EN_CURSO, figura, "Recibimos tu ticket", "{nombre}, te avisaremos cuando haya novedades.")
+                    .conPasos(1, "Recibido", "Hoy", "Atención", "Lo revisa TI", "Resuelto", "Te avisamos").conCita("Nos contaste", ticket.titulo);
+            case "asignado" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "Tienes un ticket nuevo", "{nombre}, " + actor + " te lo asignó.")
+                    .conPasos(1, "Recibido", recibido, "Atención", "Te toca", "Resuelto", "Se le avisa").conCita("El problema", ticket.titulo);
+            case "desasignado" -> DisenoCorreo.de(Situacion.EN_CURSO, figura, "Ya no tienes este ticket", mensaje).conCita("El problema", ticket.titulo);
+            case "sin_asignar" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "Un ticket no tiene responsable", "{nombre}, nadie cubre su zona y categoría. Asígnalo.")
+                    .conPasos(1, "Recibido", recibido, "Responsable", "Por asignar", "Resuelto", "Se le avisa").conCita("El problema", ticket.titulo);
+            case "en_atencion" -> DisenoCorreo.de(Situacion.EN_CURSO, figura, nombre + " ya está con tu ticket", "{nombre}, te avisaremos cuando quede resuelto.")
+                    .conPasos(1, "Recibido", recibido, "Atención", actor, "Resuelto", "Te avisamos").conCita("Nos contaste", ticket.titulo);
+            case "respuesta" -> DisenoCorreo.de(Situacion.EN_CURSO, figura, nombre + " te respondió", "{nombre}, es sobre " + asunto + ".")
+                    .conAsunto(actor + " respondió en el ticket " + ticket.codigo()).conCita(nombre + " escribió", detalle).conBoton("Ver y responder");
+            case "esperando" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, nombre + " necesita un dato más", "{nombre}, respóndele para seguir con " + asunto + ".")
+                    .conAsunto("Necesitamos tu respuesta (" + ticket.codigo() + ")")
+                    .conPasos(1, "Recibido", recibido, "Tu respuesta", "Te toca", "Resuelto", "Te avisamos").conBoton("Ver y responder");
+            case "espera_respuesta" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "Seguimos esperando tu respuesta", "{nombre}, la necesitamos para seguir con " + asunto + ".")
+                    .conPasos(1, "Recibido", recibido, "Tu respuesta", "Te toca", "Resuelto", "Te avisamos").conBoton("Ver y responder");
+            case "resuelto" -> DisenoCorreo.de(Situacion.LISTO, figura, "Listo, tu ticket está resuelto", "{nombre}, " + nombre + " ya atendió " + asunto + ".")
+                    .conAsunto("Tu ticket está resuelto (" + ticket.codigo() + ")")
+                    .conPasos(3, "Recibido", recibido, "Atendido", actor, "Resuelto", "Hoy").conCita(nombre + " escribió", detalle).conBoton("Ver qué se hizo")
+                    .conAyuda("Si todo funciona, ciérralo. ¿Sigue fallando? Reábrelo y lo retomamos.");
+            case "recordatorio" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "¿Se solucionó tu problema?", "{nombre}, cuéntanos si " + asunto + " ya funciona.")
+                    .conBoton("Responder").conAyuda("Si no respondes, el ticket se cerrará automáticamente.");
+            case "cerrado_silencio" -> DisenoCorreo.de(Situacion.LISTO, figura, "Cerramos tu ticket", "{nombre}, no supimos si " + asunto + " se solucionó.")
+                    .conAyuda("¿El problema sigue? Puedes reabrirlo desde el ticket.");
+            case "reabierto" -> DisenoCorreo.de(Situacion.CORREGIR, figura, "El problema sigue", "{nombre}, " + actor + " reabrió " + asunto + ".")
+                    .conAsunto("Se reabrió el ticket " + ticket.codigo()).conCita(nombre + " escribió", detalle);
+            case "vencido" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "Un ticket pasó su plazo", "{nombre}, " + asunto + " sigue sin resolverse.")
+                    .conAsunto("Ticket vencido (" + ticket.codigo() + ")");
+            case "sin_respuesta" -> DisenoCorreo.de(Situacion.TE_TOCA, figura, "El usuario no responde", "{nombre}, decide si cierras " + asunto + " o lo llamas.");
+            default -> DisenoCorreo.de(Situacion.EN_CURSO, figura, "Hay novedades en el ticket", mensaje);
+        };
+
+        return (base.asunto() == null ? base.conAsunto(base.titular() + " (" + ticket.codigo() + ")") : base).conReferencia("Ticket " + ticket.codigo());
+    }
+
+    /** El dibujo: el equipo del ticket o, si no tiene, su categoría */
+    private String figura(FichaTicket ticket) {
+        if (ticket.equipoId != null) {
+            var equipo = equipos.buscar(ticket.equipoId, null);
+            if (equipo != null) {
+                return equipo.figura();
+            }
+        }
+        String categoria = bd.queryForList("SELECT nombre FROM ticket_categorias WHERE id = ?", String.class, ticket.categoriaId).stream().findFirst().orElse("")
+                .toLowerCase(java.util.Locale.ROOT);
+        if (categoria.contains("hardware")) {
+            return "pc";
+        }
+        if (categoria.contains("siga")) {
+            return "siga";
+        }
+        if (categoria.contains("aplicaci")) {
+            return "aplicaciones";
+        }
+        if (categoria.contains("software")) {
+            return "software";
+        }
+
+        return categoria.matches("redes?\\b.*") ? "red" : "ticket";
     }
 
     /** Quien atiende: el asignado, o quien reparte si nadie lo tiene. */

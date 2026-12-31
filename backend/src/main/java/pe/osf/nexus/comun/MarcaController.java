@@ -3,10 +3,12 @@ package pe.osf.nexus.comun;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -24,6 +26,9 @@ public class MarcaController {
     private static final String VERSION_ICONOS = "?v=orvex";
 
     private static final String ICONO = "/icons/icon-192.png" + VERSION_ICONOS;
+
+    @Value("${nexus.frontend-url}")
+    private String frontendUrl;
 
     @GetMapping("/marca")
     public DatosMarca marca() {
@@ -59,6 +64,12 @@ public class MarcaController {
                 atajo("Equipos", "Equipos", "/inventario/equipos")));
 
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/manifest+json")).body(manifest);
+    }
+
+    /** Lo que nginx incluye en index.html para que un enlace compartido se vea con su título y su imagen (ver nexus.conf.template) */
+    @GetMapping(value = "/enlace", produces = "text/html;charset=UTF-8")
+    public String enlace(@RequestParam(required = false) String ruta) {
+        return VistaDeEnlace.de(ruta).etiquetas(frontendUrl);
     }
 
     private static Map<String, Object> atajo(String nombre, String corto, String url) {

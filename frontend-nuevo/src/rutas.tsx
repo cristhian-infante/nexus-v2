@@ -338,12 +338,12 @@ const actaDeCorreo = createRoute({
   path: '/inventario/actas/$id',
   beforeLoad: ({ params, search }) => {
     const id = Number(params.id)
-    const estado = (search as Record<string, unknown>).estado
+    const { estado, guia } = search as Record<string, unknown>
     throw redirect({
       to: '/inventario/actas',
       search:
         Number.isInteger(id) && id > 0
-          ? { a: id }
+          ? { a: id, guia: guia ? true : undefined }
           : { vista: estado === 'PENDIENTE' ? 'PENDIENTE' : undefined },
       replace: true,
     })

@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +28,10 @@ import pe.osf.nexus.comun.Filas;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
 import pe.osf.nexus.inventario.evidencias.Evidencias;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EnPalabras;
+import pe.osf.nexus.notificaciones.EquiposEnCorreo;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -86,16 +91,18 @@ public class Mantenimientos {
     private final Evidencias evidencias;
     private final FirmanteTi firmantes;
     private final Notificaciones notificaciones;
+    private final EquiposEnCorreo equiposEnCorreo;
     private final String frontendUrl;
 
     public Mantenimientos(JdbcTemplate bd, JsonMapper json, Archivos archivos, Evidencias evidencias, FirmanteTi firmantes,
-                          Notificaciones notificaciones, @Value("${nexus.frontend-url}") String frontendUrl) {
+                          Notificaciones notificaciones, EquiposEnCorreo equiposEnCorreo, @Value("${nexus.frontend-url}") String frontendUrl) {
         this.bd = bd;
         this.json = json;
         this.archivos = archivos;
         this.evidencias = evidencias;
         this.firmantes = firmantes;
         this.notificaciones = notificaciones;
+        this.equiposEnCorreo = equiposEnCorreo;
         this.frontendUrl = frontendUrl;
     }
 
@@ -566,8 +573,10 @@ public class Mantenimientos {
         var p = programacion(programacionId);
         String tecnico = nombreDeUsuario(((Number) p.get("tecnico_id")).longValue());
         var porUsuario = new LinkedHashMap<Long, List<String>>();
+        // En el correo, por su modelo: la persona no conoce el código de su equipo
+        var porModelo = new LinkedHashMap<Long, List<String>>();
         for (var fila : bd.queryForList("""
-                SELECT u.id AS usuario, e.etiqueta, m.fecha_programada
+                SELECT u.id AS usuario, e.id AS equipo_id, e.etiqueta, m.fecha_programada
                   FROM mantenimientos m JOIN equipos e ON e.id = m.equipo_id
                   JOIN asignaciones a ON a.equipo_id = e.id AND a.fecha_devolucion IS NULL AND a.deleted_at IS NULL
                   JOIN users u ON u.persona_id = a.persona_id AND u.deleted_at IS NULL
@@ -576,13 +585,22 @@ public class Mantenimientos {
                 """, programacionId, equipoIds.toArray(Long[]::new))) {
             porUsuario.computeIfAbsent(((Number) fila.get("usuario")).longValue(), u -> new ArrayList<>())
                     .add(fila.get("etiqueta") + " el " + ((java.sql.Date) fila.get("fecha_programada")).toLocalDate().format(DIA));
+            porModelo.computeIfAbsent(((Number) fila.get("usuario")).longValue(), u -> new ArrayList<>())
+                    .add(equiposEnCorreo.buscar(((Number) fila.get("equipo_id")).longValue(), null).modelo() + ", el "
+                            + ((java.sql.Date) fila.get("fecha_programada")).toLocalDate().format(DIA));
         }
         String mensajeGeneral = p.get("mensaje") == null ? "" : " " + p.get("mensaje");
         String url = Notificaciones.enlace(frontendUrl, "/inventario/mantenimientos/mios");
         porUsuario.forEach((usuario, equipos) -> {
             String mensaje = "Mantenimiento de tu equipo " + String.join(", ", equipos) + " con " + tecnico + "." + mensajeGeneral;
             avisar("programado", "Mantenimiento programado: " + p.get("nombre"), "wrench", mensaje, (String) p.get("mensaje"), url,
-                    (String) p.get("codigo"), "Ver mis mantenimientos", List.of(usuario), UsuarioActual.id());
+                    (String) p.get("codigo"), "Ver mis mantenimientos", List.of(usuario), UsuarioActual.id(),
+                    DisenoCorreo.de(Situacion.EN_CURSO, "mantenimiento",
+                                    equipos.size() == 1 ? "Tu equipo tiene mantenimiento" : "Tus equipos tienen mantenimiento",
+                                    "{nombre}, " + EnPalabras.nombreDeUsuario(tecnico) + " lo revisará. Guarda tu trabajo antes.")
+                            .conAsunto("Mantenimiento de tu equipo: " + p.get("nombre"))
+                            .conCita("Cuándo", String.join("\n", porModelo.get(usuario)) + (p.get("mensaje") == null ? "" : "\n" + p.get("mensaje")))
+                            .conReferencia("Programación " + p.get("codigo")));
         });
     }
 
@@ -594,7 +612,13 @@ public class Mantenimientos {
                 + ((java.sql.Date) p.get("fecha_inicio")).toLocalDate().format(DIA) + " al " + ((java.sql.Date) p.get("fecha_fin")).toLocalDate().format(DIA) + ".";
         avisar("asignada", "Mantenimientos asignados", "clipboard-list", mensaje, null,
                 Notificaciones.enlace(frontendUrl, "/inventario/mantenimientos/" + programacionId), (String) p.get("codigo"), "Ver la programación",
-                List.of(((Number) p.get("tecnico_id")).longValue()), UsuarioActual.id());
+                List.of(((Number) p.get("tecnico_id")).longValue()), UsuarioActual.id(),
+                DisenoCorreo.de(Situacion.TE_TOCA, "mantenimiento", equipos == 1 ? "Tienes 1 mantenimiento" : "Tienes " + equipos + " mantenimientos",
+                                "{nombre}, te asignaron la programación «" + p.get("nombre") + "».")
+                        .conAsunto("Te asignaron mantenimientos: " + p.get("nombre"))
+                        .conCita("Cuándo", "Del " + ((java.sql.Date) p.get("fecha_inicio")).toLocalDate().format(DIA) + " al "
+                                + ((java.sql.Date) p.get("fecha_fin")).toLocalDate().format(DIA))
+                        .conReferencia("Programación " + p.get("codigo")));
     }
 
     /** Firmar es una tarea pendiente: llega aunque el técnico sea el mismo usuario. */
@@ -602,17 +626,52 @@ public class Mantenimientos {
         List<Long> usuarios = bd.queryForList("SELECT id FROM users WHERE persona_id = ? AND deleted_at IS NULL", Long.class, personaId);
         avisar("por_firmar", "Tienes un informe de mantenimiento por firmar", "clipboard-list",
                 tecnico + " terminó el mantenimiento de tu equipo " + etiqueta + " (informe " + codigo + "). Revísalo y fírmalo.", null,
-                Notificaciones.enlace(frontendUrl, "/inventario/mantenimientos/informes/" + id), codigo, "Revisar y firmar", usuarios, null);
+                Notificaciones.enlace(frontendUrl, "/inventario/mantenimientos/informes/" + id), codigo, "Revisar y firmar", usuarios, null,
+                disenoDelInforme(id, "por_firmar", codigo, null));
     }
 
     private void avisarAlTecnicoDelInforme(long id, String tipo, String titulo, String icono, String mensaje, String detalle) {
         var fila = bd.queryForMap("SELECT tecnico_id, codigo FROM mantenimientos WHERE id = ?", id);
         avisar(tipo, titulo, icono, mensaje, detalle, Notificaciones.enlace(frontendUrl, "/inventario/mantenimientos/informes/" + id),
-                (String) fila.get("codigo"), "Ver el informe", List.of(((Number) fila.get("tecnico_id")).longValue()), UsuarioActual.id());
+                (String) fila.get("codigo"), "Ver el informe", List.of(((Number) fila.get("tecnico_id")).longValue()), UsuarioActual.id(),
+                disenoDelInforme(id, tipo, (String) fila.get("codigo"), detalle));
+    }
+
+    private DisenoCorreo disenoDelInforme(long id, String tipo, String codigo, String detalle) {
+        var f = bd.queryForMap("""
+                SELECT m.equipo_id, u.name AS tecnico, p.nombres, p.apellidos
+                  FROM mantenimientos m LEFT JOIN users u ON u.id = m.tecnico_id LEFT JOIN personas p ON p.id = m.persona_id
+                 WHERE m.id = ?
+                """, id);
+        var equipo = equiposEnCorreo.buscar(((Number) f.get("equipo_id")).longValue(), null);
+        String tecnico = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario((String) f.get("tecnico")), "TI");
+        String corto = EnPalabras.nombreCorto((String) f.get("nombres"), (String) f.get("apellidos"));
+        String persona = corto.isEmpty() ? "El usuario" : corto;
+        String nombre = EnPalabras.primerNombre((String) f.get("nombres"), "El usuario");
+        String delEquipo = equipo.tipo().deEl();
+        var base = switch (tipo) {
+            case "por_firmar" -> DisenoCorreo.de(Situacion.FIRMAR, equipo.figura(), "Tu " + equipo.tipo().nombre() + " ya tiene su mantenimiento",
+                            "{nombre}, revisa lo que se hizo y fírmalo.")
+                    .conAsunto("Firma el mantenimiento de tu " + equipo.tipo().nombre())
+                    .conPasos(1, "Revisado", tecnico, "Tu firma", "Te toca", "Respaldado", "Se guarda el informe").conFicha(equipo.breve())
+                    .conAyuda("¿Algo no quedó bien? Recházalo ahí mismo y cuéntanos qué pasó.");
+            case "firmado" -> DisenoCorreo.de(Situacion.LISTO, equipo.figura(), nombre + " firmó el mantenimiento",
+                            "{nombre}, el informe " + delEquipo + " quedó respaldado.")
+                    .conAsunto(persona + " firmó el mantenimiento " + delEquipo + " " + equipo.etiqueta())
+                    .conPasos(3, "Revisado", tecnico, "Firmado", persona, "Respaldado", "Con su informe").conFicha(equipo.paraTi())
+                    .conCita(nombre + " escribió", detalle);
+            default -> DisenoCorreo.de(Situacion.CORREGIR, equipo.figura(), nombre + " no firmó el mantenimiento",
+                            "{nombre}, corrige lo que indica y envíaselo de nuevo.")
+                    .conAsunto(persona + " rechazó el mantenimiento " + delEquipo + " " + equipo.etiqueta())
+                    .conPasos(1, "Revisado", tecnico, "Por corregir", "Te toca", "Firma", persona).conFicha(equipo.paraTi())
+                    .conCita(nombre + " escribió", detalle);
+        };
+
+        return base.conReferencia("Informe " + codigo);
     }
 
     private void avisar(String tipo, String titulo, String icono, String mensaje, String detalle, String url, String codigo, String boton,
-                        List<Long> usuarios, Long excluido) {
+                        List<Long> usuarios, Long excluido, DisenoCorreo diseno) {
         var datos = new LinkedHashMap<String, Object>();
         datos.put("tipo", tipo);
         datos.put("titulo", titulo);
@@ -620,7 +679,7 @@ public class Mantenimientos {
         datos.put("icono", icono);
         datos.put("codigo", codigo);
         datos.put("url", url);
-        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo("[" + codigo + "] " + titulo, mensaje, null, detalle, boton, url, null)),
+        notificaciones.enviar(new Aviso(CLASE_AVISO, datos, new Correo("[" + codigo + "] " + titulo, mensaje, null, detalle, boton, url, null).con(diseno)),
                 usuarios, excluido);
     }
 

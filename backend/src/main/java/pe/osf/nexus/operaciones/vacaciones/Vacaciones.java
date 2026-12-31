@@ -12,6 +12,7 @@ import java.time.temporal.IsoFields;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -25,6 +26,9 @@ import pe.osf.nexus.comun.ArchivosPrivados;
 import pe.osf.nexus.comun.ErrorDeValidacion;
 import pe.osf.nexus.comun.NoEncontrado;
 import pe.osf.nexus.comun.UsuarioActual;
+import pe.osf.nexus.notificaciones.DisenoCorreo;
+import pe.osf.nexus.notificaciones.DisenoCorreo.Situacion;
+import pe.osf.nexus.notificaciones.EnPalabras;
 import pe.osf.nexus.notificaciones.Notificaciones;
 import pe.osf.nexus.notificaciones.Notificaciones.Aviso;
 import pe.osf.nexus.notificaciones.Notificaciones.Correo;
@@ -536,11 +540,38 @@ public class Vacaciones {
         String boton = "cargar_formato".equals(tipo) ? "Subir mi formato"
                 : "observada".equals(tipo) ? "Corregir mi solicitud" : "solicitada".equals(tipo) ? "Revisar y aprobar" : "Ver vacaciones";
         var correo = new Correo("[Vacaciones " + v.codigo() + "] " + TIPOS.get(tipo)[0], mensaje, null,
-                "observada".equals(tipo) ? v.motivo() : null, boton, url, null);
+                "observada".equals(tipo) ? v.motivo() : null, boton, url, null).con(diseno(v, tipo, quien, periodoAnterior));
 
         // Subir o revisar el formato es una tarea pendiente: llega aunque la persona se registre sus propias vacaciones (como v1)
         boolean tarea = "cargar_formato".equals(tipo) || "formato_subido".equals(tipo) || "solicitada".equals(tipo);
         notificaciones.enviar(new Aviso(CLASE_V1, datos, correo), destinatarios, tarea ? null : UsuarioActual.id());
+    }
+
+    private static DisenoCorreo diseno(Vacacion v, String tipo, String actor, String periodoAnterior) {
+        String quien = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario(actor), "TI");
+        String colaborador = Objects.requireNonNullElse(EnPalabras.nombreDeUsuario(v.colaborador()), "El colaborador");
+        String nombre = EnPalabras.primerNombre(colaborador, "El colaborador");
+        String fechas = "Del " + periodo(v.inicio(), v.fin()) + " (" + v.dias() + " días)";
+        var base = switch (tipo) {
+            case "cargar_formato" -> DisenoCorreo.de(Situacion.TE_TOCA, "vacaciones", "Falta tu formato de vacaciones", "{nombre}, súbelo en Excel para continuar.")
+                    .conPasos(1, "Registradas", quien, "Tu formato", "Te toca", "Aprobación", "Firma tu jefatura").conCita("Tus vacaciones", fechas);
+            case "formato_subido", "solicitada" -> DisenoCorreo.de(Situacion.TE_TOCA, "vacaciones", nombre + " pide sus vacaciones",
+                            "{nombre}, revisa las fechas y su formato antes de aprobar.")
+                    .conAsunto(colaborador + " espera tu aprobación: vacaciones")
+                    .conPasos(1, "Pedidas", colaborador, "Tu respuesta", "Te toca", "Aprobadas", "Se le avisa").conCita("Las fechas", fechas);
+            case "observada" -> DisenoCorreo.de(Situacion.CORREGIR, "vacaciones", "Corrige tu pedido de vacaciones", "{nombre}, ajusta lo que se indica y vuelve a enviarlo.")
+                    .conPasos(1, "Pedidas", "Por ti", "Por corregir", "Te toca", "Aprobación", quien)
+                    .conCita(EnPalabras.primerNombre(quien, "TI") + " escribió", v.motivo()).conAyuda(fechas + ".");
+            case "aprobada" -> DisenoCorreo.de(Situacion.LISTO, "vacaciones", "Tus vacaciones están aprobadas", "{nombre}, ya puedes contar con esos días.")
+                    .conPasos(3, "Pedidas", "Por ti", "Firmadas", quien, "Aprobadas", "Todo listo").conCita("Tus vacaciones", fechas);
+            case "anulada" -> DisenoCorreo.de(Situacion.CORREGIR, "vacaciones", "Se anularon tus vacaciones", "{nombre}, " + quien + " las anuló.")
+                    .conCita("Eran estas", fechas);
+            case "fechas_cambiadas" -> DisenoCorreo.de(Situacion.EN_CURSO, "vacaciones", "Cambiaron tus fechas de vacaciones", "{nombre}, " + quien + " las movió.")
+                    .conCita("Ahora", fechas + "\nAntes: del " + periodoAnterior);
+            default -> DisenoCorreo.de(Situacion.EN_CURSO, "vacaciones", "Hay novedades en tus vacaciones", "{nombre}, revisa cómo quedaron.");
+        };
+
+        return (base.asunto() == null ? base.conAsunto(base.titular()) : base).conReferencia("Vacaciones " + v.codigo());
     }
 
     private static String periodo(LocalDate inicio, LocalDate fin) {

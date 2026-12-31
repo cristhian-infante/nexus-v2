@@ -3,6 +3,7 @@ import { CircleCheck, Play, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { nombreApp } from '@/nucleo/marca'
+import { conSignificado, SIGNIFICADO } from '@/nucleo/significado'
 import { cn } from '@/lib/utils'
 import { CAPITULOS, DURACION, minutos } from './capitulos'
 import portada from './portada.jpg'
@@ -150,8 +151,32 @@ export function VentanaGuia({
           Video con voz y texto en pantalla. Elige una parte para ir directo a ella.
         </DialogDescription>
         <Reproductor desde={desde} />
+        {conSignificado() && <Significado />}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Lo que dice cada letra del nombre */
+function Significado() {
+  return (
+    <section aria-labelledby="significado" className="border-t pt-4">
+      <h3 id="significado" className="mb-3 text-base font-semibold">
+        Qué significa {nombreApp()}
+      </h3>
+      <dl className="grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
+        {SIGNIFICADO.map(({ antes, letra, despues, frase }) => (
+          <div key={letra}>
+            <dt className="text-base font-medium">
+              {antes}
+              <span className="text-xl font-bold text-primary">{letra}</span>
+              {despues}
+            </dt>
+            <dd className="text-pretty text-muted-foreground">{frase}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 

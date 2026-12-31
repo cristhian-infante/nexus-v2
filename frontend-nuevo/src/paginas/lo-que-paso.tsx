@@ -9,6 +9,7 @@ import {
   TreePalm,
   Wrench,
   type LucideIcon,
+  CardSim,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -22,6 +23,7 @@ const ICONOS: Record<string, LucideIcon> = {
   solicitud: FileCheck2,
   acta: FileSignature,
   baja: PackageX,
+  linea: CardSim,
   mantenimiento: Wrench,
   vacacion: TreePalm,
   licencia: AppWindow,

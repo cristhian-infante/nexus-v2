@@ -65,6 +65,7 @@ it.each([
   ['/seguridad/usuarios', '/configuracion/seguridad', { p: 'microsoft' }],
   ['/soporte/tickets/nuevo', '/soporte/tickets', { nuevo: true }],
   ['/soporte/tickets/12', '/soporte/tickets', { t: 12 }],
+  ['/inventario/actas/12?guia=1', '/inventario/actas', { a: 12, guia: true }],
   ['/inventario/actas/todas?estado=PENDIENTE', '/inventario/actas', { vista: 'PENDIENTE' }],
   ['/inventario/calidad-datos?seccion=precios', '/inventario/calidad-datos', { r: 'precios' }],
 ])('el enlace %s abre %s', async (enlace, ruta, busqueda) => {

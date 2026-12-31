@@ -99,7 +99,11 @@ export function BandejaActas() {
       replace: reemplazar,
     })
   const abrir = (id: number | undefined) =>
-    navigate({ search: (previo) => ({ ...previo, a: id }), replace: true, resetScroll: false })
+    navigate({
+      search: (previo) => ({ ...previo, a: id, guia: undefined }),
+      replace: true,
+      resetScroll: false,
+    })
 
   // Atajos: J/K moverse, / buscar (no mientras se escribe)
   useEffect(() => {
@@ -394,7 +398,12 @@ export function BandejaActas() {
           className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
         >
           {busqueda.a ? (
-            <DetalleDeActa key={busqueda.a} id={busqueda.a} alAbrirOtra={abrir} />
+            <DetalleDeActa
+              key={busqueda.a}
+              id={busqueda.a}
+              conGuia={busqueda.guia}
+              alAbrirOtra={abrir}
+            />
           ) : (
             <div className="grid flex-1 place-items-center p-6 text-center">
               <div className="flex flex-col items-center gap-2">
@@ -419,7 +428,13 @@ export function BandejaActas() {
               El acta, sus firmas y lo que le toca.
             </SheetDescription>
             {busqueda.a && (
-              <DetalleDeActa key={busqueda.a} id={busqueda.a} conCierre alAbrirOtra={abrir} />
+              <DetalleDeActa
+                key={busqueda.a}
+                id={busqueda.a}
+                conCierre
+                conGuia={busqueda.guia}
+                alAbrirOtra={abrir}
+              />
             )}
           </SheetContent>
         </Sheet>
