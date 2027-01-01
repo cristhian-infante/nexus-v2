@@ -45,6 +45,8 @@ public class PlantillaCorreo {
     private static final int ALTO_FOTO = 128;
     private static final String TINTA = "#10264f";
     private static final String GRIS = "#53658a";
+    /** La franja del logo: el modo oscuro de los correos cambia los fondos claros, pero este lo respeta. Va también como degradado, que nunca se cambia */
+    private static final String NOCHE = "#04123a";
     private static final String AZUL = "#0a46c4";
     private static final String LETRA = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
 
@@ -108,16 +110,16 @@ public class PlantillaCorreo {
                 <meta name="format-detection" content="telephone=no"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>%s</title>
                 <style>@media only screen and (max-width:620px){.fo{padding:0!important}.la{padding-left:20px!important;padding-right:20px!important}\
                 .im,.tx{display:block!important;width:100%%!important;box-sizing:border-box}.im{padding:14px 0 0!important}.tx{padding:4px 20px 24px!important}\
-                .ti{font-size:26px!important}.lo{padding-left:8px!important}.pa{font-size:13px!important}}</style></head>
+                .ti{font-size:26px!important}.lo{padding-left:20px!important}.pa{font-size:13px!important}}</style></head>
                 <body style="margin:0;padding:0;background:#e9eef6">
                 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%s</div>
                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eef6"><tr><td class="fo" align="center" style="padding:26px 12px">
                 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
-                <tr><td class="lo" bgcolor="#ffffff" style="padding:12px 22px;background:#ffffff"><img src="cid:logo" width="164" height="46" alt="%s" style="display:block;border:0;%sfont-size:26px;font-weight:700;color:%s"></td></tr>
+                <tr><td class="lo" bgcolor="%s" style="padding:18px 34px;background:%s linear-gradient(%s,%s)"><img src="cid:logo" width="340" height="56" alt="%s" style="display:block;border:0;max-width:100%%;height:auto;%sfont-size:26px;font-weight:700;color:#ffffff"></td></tr>
                 %s<tr><td height="30" style="height:30px;font-size:0;line-height:0">&nbsp;</td></tr>
                 <tr><td class="la" bgcolor="%s" style="padding:22px 34px;background:%s;%sfont-size:13px;line-height:1.5;color:#dbe9ff"><span style="font-size:18px;font-weight:700;color:#ffffff">%s</span><br>Aviso automático de %s. Elige cuáles recibir en Mi perfil.</td></tr>
                 </table></td></tr></table></body></html>
-                """.formatted(app, e(resumen), app, LETRA, AZUL, cuerpo, AZUL, AZUL, LETRA, LEMA, app);
+                """.formatted(app, e(resumen), NOCHE, NOCHE, NOCHE, NOCHE, app, LETRA, cuerpo, AZUL, AZUL, LETRA, LEMA, app);
     }
 
     /** La franja de color. La tabla va de derecha a izquierda: en el celular el dibujo queda arriba y el titular debajo */

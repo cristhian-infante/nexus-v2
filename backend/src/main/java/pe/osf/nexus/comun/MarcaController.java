@@ -23,7 +23,10 @@ public class MarcaController {
     }
 
     /** Cambia cuando cambia el logo: los íconos se guardan en caché un año, y con otra URL el navegador y la app instalada los vuelven a pedir */
-    private static final String VERSION_ICONOS = "?v=orvex";
+    private static final String VERSION_ICONOS = "?v=ov2";
+
+    /** El mismo de #arranque y theme-color en index.html, y del fondo de los íconos */
+    private static final String AZUL_NOCHE = "#04123a";
 
     private static final String ICONO = "/icons/icon-192.png" + VERSION_ICONOS;
 
@@ -40,7 +43,7 @@ public class MarcaController {
     public ResponseEntity<Map<String, Object>> manifest() {
         String nombre = Marca.nombre();
         var manifest = new LinkedHashMap<String, Object>();
-        // Android arma la pantalla de inicio de la app con el nombre, el fondo y el ícono: solo el nombre, sobre blanco
+        // Android arma la pantalla de inicio de la app con el nombre, el fondo y el ícono: el símbolo sobre este azul, y de ahí sigue la animación del ingreso
         manifest.put("name", nombre);
         manifest.put("short_name", nombre);
         manifest.put("description", Marca.eslogan());
@@ -49,8 +52,8 @@ public class MarcaController {
         manifest.put("scope", "/");
         manifest.put("display", "standalone");
         manifest.put("orientation", "any");
-        manifest.put("background_color", "#FFFFFF");
-        manifest.put("theme_color", "#0B3A5B");
+        manifest.put("background_color", AZUL_NOCHE);
+        manifest.put("theme_color", AZUL_NOCHE);
         manifest.put("lang", "es-PE");
         manifest.put("dir", "ltr");
         manifest.put("categories", List.of("business", "productivity"));

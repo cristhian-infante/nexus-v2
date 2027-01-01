@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronDown, CirclePlay } from 'lucide-react'
 import { urlApi } from '@/nucleo/api'
 import { INICIAR_SESION } from '@/nucleo/sesion'
-import { nombreApp } from '@/nucleo/marca'
-import { conSignificado } from '@/nucleo/significado'
+import { Logo } from '@/diseno/logo'
 import { cn } from '@/lib/utils'
-import { Cintas } from './cintas'
 import { COMO_INGRESAR } from './guia/capitulos'
+import { duracion, Escritura, type Tramo } from './escritura'
 import { VentanaGuia } from './guia/video-guia'
+import { encenderNucleo } from './nucleo'
 
 const ruta = getRouteApi('/ingresar')
 
@@ -47,36 +47,117 @@ export function Ingresar() {
   return <Portada motivo={motivo} />
 }
 
-/** Siempre oscura: el fondo es una carta de navegación (.ingreso, en index.css) y la tarjeta es vidrio sobre ella */
+const TITULO: Tramo[] = [
+  { texto: 'Todo conectado.', className: 'block' },
+  { texto: 'Todo ' },
+  { texto: 'respaldado.', className: 'text-[#3fd0ff]' },
+]
+const LEMA: Tramo[] = [
+  {
+    texto:
+      'Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.',
+  },
+]
+/** En milisegundos: primero se escribe el título, luego el lema y al final se presentan las letras del logo */
+const INICIO = 500
+/** En el celular, cuando el núcleo ya salió del centro */
+const INICIO_CON_ARRANQUE = 1750
+const RITMO_TITULO = 58
+const RITMO_LEMA = 13
+const HASTA_LEMA = duracion(TITULO, RITMO_TITULO)
+const HASTA_LETRAS = HASTA_LEMA + duracion(LEMA, RITMO_LEMA)
+const POR_LETRA = 620
+
+/** La letra encendida del logo: se presentan una vez, una por una, y después siguen al puntero */
+function useLetras(inicio: number) {
+  const [letra, setLetra] = useState(-1)
+  const presentacion = useRef<number[]>([])
+
+  const detener = () => presentacion.current.forEach(clearTimeout)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    presentacion.current = [0, 1, 2, 3, 4, -1].map((l, i) =>
+      window.setTimeout(() => setLetra(l), inicio + HASTA_LETRAS + i * POR_LETRA),
+    )
+    return detener
+  }, [inicio])
+
+  const senalar = (l: number) => {
+    detener()
+    setLetra(l)
+  }
+  return { letra, senalar }
+}
+
+/** La luz de la tarjeta sigue al puntero (.tarjeta-ingreso, en index.css) */
+function iluminar(e: PointerEvent<HTMLElement>) {
+  const caja = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--luz-x', `${e.clientX - caja.left}px`)
+  e.currentTarget.style.setProperty('--luz-y', `${e.clientY - caja.top}px`)
+}
+
+/** Siempre oscura: detrás va el núcleo (nucleo.ts), que se acomoda entre el título y la tarjeta de vidrio */
 export function Portada({ motivo }: { motivo?: string }) {
   const [guia, setGuia] = useState(false)
+  // En el celular el símbolo nace en el centro y todo entra después; con un aviso que leer, se muestra de una vez
+  const [conArranque] = useState(() => !motivo && matchMedia('(width < 64rem)').matches)
+  const inicio = conArranque ? INICIO_CON_ARRANQUE : INICIO
+  const { letra, senalar } = useLetras(inicio)
+  const fondo = useRef<HTMLCanvasElement>(null)
+  const nucleo = useRef<HTMLCanvasElement>(null)
+  const logo = useRef<HTMLDivElement>(null)
+  const titulo = useRef<HTMLHeadingElement>(null)
+  const textos = useRef<HTMLDivElement>(null)
+  const empresas = useRef<HTMLUListElement>(null)
+  const tarjeta = useRef<HTMLElement>(null)
+
+  useEffect(
+    () =>
+      encenderNucleo(
+        fondo.current!,
+        nucleo.current!,
+        {
+          logo: logo.current!,
+          titulo: titulo.current!,
+          textos: textos.current!,
+          empresas: empresas.current!,
+          tarjeta: tarjeta.current!,
+        },
+        conArranque,
+      ),
+    [conArranque],
+  )
+
   return (
-    <main className="grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] ingreso text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-1">
-      <section className="flex min-w-0 flex-col justify-between gap-6 px-6 py-8 lg:gap-10 lg:p-14">
-        <img
-          src="/images/marca/logo-horizontal-blanco.png"
-          alt={nombreApp()}
-          className="h-9 w-auto self-start lg:h-12"
-        />
-        {/* En el celular las cintas van arriba, en lo que deja libre la tarjeta; en la computadora, al lado */}
-        <div className="flex min-h-0 flex-1 flex-col justify-end gap-6 lg:flex-row-reverse lg:items-center lg:gap-8">
-          {conSignificado() && (
-            <div className="relative lugar-cintas min-h-0 flex-1 lg:h-[min(38rem,100%)] lg:min-w-0">
-              <Cintas />
-            </div>
-          )}
-          <div className="shrink-0">
-            <h1 className="text-[2.35rem] leading-[1.04] font-semibold tracking-tight lg:text-[2.6rem] lg:whitespace-nowrap min-[1400px]:text-5xl 2xl:text-6xl">
-              <span className="block">Todo conectado.</span>{' '}
-              <span className="block">Todo respaldado.</span>
-            </h1>
-            <p className="mt-5 hidden max-w-[34ch] text-lg text-pretty text-[#bccfe9] lg:block">
-              Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio
-              registrado.
-            </p>
-          </div>
+    <main
+      data-arranque={conArranque || undefined}
+      className="relative isolate grid min-h-dvh grid-rows-[minmax(0,1fr)_auto] overflow-hidden ingreso text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-1"
+    >
+      <canvas ref={fondo} aria-hidden className="ingreso-fondo absolute inset-0 -z-10 size-full" />
+      <canvas ref={nucleo} aria-hidden className="absolute inset-0 -z-10 size-full" />
+      <section className="flex min-w-0 flex-col justify-between gap-6 px-6 pt-7 pb-5 lg:gap-10 lg:py-12 lg:pr-0 lg:pl-14">
+        <div ref={logo} className="ingreso-logo self-start">
+          <Logo
+            conFrase
+            encendida={letra}
+            alSenalar={senalar}
+            className="text-[0.64rem] lg:text-[1.15rem]"
+          />
+        </div>
+        {/* En el celular el núcleo queda en lo que hay entre el logo y el título: necesita ese aire */}
+        <div ref={textos} className="mt-24 lg:mt-0">
+          <h1
+            ref={titulo}
+            className="w-fit text-[min(2rem,8.4vw)] leading-[1.06] font-[750] tracking-[-0.022em] whitespace-nowrap [font-stretch:122%] lg:text-[clamp(2.2rem,3.15vw,3.6rem)]"
+          >
+            <Escritura tramos={TITULO} desde={inicio} ritmo={RITMO_TITULO} />
+          </h1>
+          <p className="mt-5 hidden max-w-[31ch] text-lg text-pretty text-[#c3d6f3] lg:block">
+            <Escritura tramos={LEMA} desde={inicio + HASTA_LEMA} ritmo={RITMO_LEMA} ultimo />
+          </p>
         </div>
         <ul
+          ref={empresas}
           aria-label="Empresas del grupo"
           className="hidden flex-wrap items-center gap-x-6 gap-y-4 max-[1360px]:max-w-lg lg:flex"
         >
@@ -95,8 +176,12 @@ export function Portada({ motivo }: { motivo?: string }) {
         </ul>
       </section>
 
-      <section className="flex flex-col justify-center rounded-t-[1.75rem] border border-white/20 bg-white/10 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[0_30px_80px_-20px_rgb(3_10_30/0.7),inset_0_1px_0_rgb(255_255_255/0.18)] backdrop-blur-xl backdrop-saturate-150 max-lg:border-x-0 max-lg:border-b-0 lg:mr-14 lg:w-[26rem] lg:self-center lg:rounded-[1.25rem] lg:p-10">
-        <h2 className="text-[1.65rem] font-semibold tracking-tight lg:text-3xl">
+      <section
+        ref={tarjeta}
+        onPointerMove={iluminar}
+        className="tarjeta-ingreso relative flex flex-col justify-center rounded-t-[1.75rem] border border-white/20 bg-white/10 px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[0_30px_80px_-20px_rgb(3_10_30/0.7),inset_0_1px_0_rgb(255_255_255/0.18)] backdrop-blur-xl backdrop-saturate-150 max-lg:border-x-0 max-lg:border-b-0 lg:mr-14 lg:w-[26rem] lg:self-center lg:rounded-[1.25rem] lg:p-10"
+      >
+        <h2 className="text-[1.65rem] font-bold tracking-tight [font-stretch:122%] lg:text-[1.8rem]">
           {saludo(new Date().getHours())}
         </h2>
         <p className="mt-2 text-base text-pretty text-[#d3e0f3]">

@@ -46,9 +46,9 @@ class MarcaTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.short_name").value("Faro"))
                 .andExpect(jsonPath("$.name").value("Faro"))
-                .andExpect(jsonPath("$.background_color").value("#FFFFFF"))
+                .andExpect(jsonPath("$.background_color").value("#04123a"))
                 .andExpect(jsonPath("$.description").value("TI del grupo Oceano, siempre a la vista."))
-                .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png?v=orvex"));
+                .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png?v=ov2"));
 
         // Vacía, se queda con el de siempre
         Marca.fijar("  ");

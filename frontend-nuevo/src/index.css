@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    'IBM Plex Sans Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    'Archivo Variable', 'Segoe UI Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
   --color-marca: var(--marca);
   --color-marca-claro: var(--marca-claro);
   --color-chart-5: var(--chart-5);
@@ -657,6 +657,11 @@
     @apply text-foreground;
     font-variant-numeric: tabular-nums;
   }
+  /* Los títulos, un poco más anchos: el aire de las letras del logo */
+  h1,
+  h2 {
+    font-stretch: 112%;
+  }
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
@@ -709,104 +714,202 @@
   }
 }
 
-/* Portada de ingreso: la carta de navegación, con aguas claras detrás de la tarjeta para que se note el vidrio */
+/* Portada de ingreso */
 .ingreso {
-  background:
-    url(/images/ingreso/carta.svg) center / cover,
-    radial-gradient(34rem 26rem at 92% 22%, rgb(56 189 214 / 0.55), transparent 70%),
-    radial-gradient(38rem 30rem at 72% 82%, rgb(37 99 235 / 0.6), transparent 72%),
-    #081f45;
+  background: radial-gradient(60% 70% at 55% 45%, #0a3a9c, #041640 60%, #020a20);
+}
+/* Al abrir en el celular: primero solo el símbolo, sobre el mismo color de la pantalla de inicio del teléfono */
+.ingreso[data-arranque] {
+  background: #04123a;
+  @media (prefers-reduced-motion: no-preference) {
+    .ingreso-fondo {
+      animation: ingreso-aparece 1s 0.7s both;
+    }
+    .ingreso-logo {
+      animation: ingreso-aparece 0.6s 1.3s both;
+    }
+    .tarjeta-ingreso {
+      animation: ingreso-sube 0.95s 0.9s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+    }
+  }
+}
+@keyframes ingreso-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ingreso-sube {
+  from {
+    translate: 0 105%;
+  }
 }
 
-/* Las cintas de la portada: su lugar mide lo que sobra (no empuja al botón de ingresar) y sin espacio no salen */
-.lugar-cintas {
-  container-type: size;
-  > svg {
+/* Lo que se escribe solo: cada letra aparece a su hora y lleva el cursor mientras es la última */
+.escritura > span > span {
+  position: relative;
+  animation: letra-escrita 1ms var(--cuando) both;
+  &::after {
+    content: '';
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-}
-@container (max-height: 9rem) or (max-width: 14rem) {
-  .cintas {
-    display: none;
-  }
-}
-.cintas text {
-  font-size: 44px;
-  font-weight: 600;
-}
-.cintas .columna {
-  filter: drop-shadow(0 0 10px rgb(4 20 63 / 0.35));
-}
-.cintas .rollo {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cintas {
-    .columna {
-      animation: cintas-columna 0.6s cubic-bezier(0.5, 0, 0.2, 1) both;
-    }
-    .letra {
-      animation: cintas-letra 0.5s calc(0.45s + var(--i) * 0.68s) ease-out both;
-    }
-    .cinta,
-    .cinta-antes,
-    .rollo {
-      animation: cintas-sale 0.7s calc(0.7s + var(--i) * 0.68s) cubic-bezier(0.5, 0, 0.2, 1) both;
-    }
-    .cinta-antes {
-      animation-name: cintas-sale-antes;
-    }
-    .rollo {
-      animation-name: cintas-rueda;
-      animation-fill-mode: forwards;
-    }
-  }
-}
-@keyframes cintas-columna {
-  from {
-    transform: translateY(-690px);
-  }
-}
-@keyframes cintas-letra {
-  from {
-    clip-path: inset(100% 0 0 0);
-  }
-  to {
-    clip-path: inset(-5% 0 0 0);
-  }
-}
-@keyframes cintas-sale {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-@keyframes cintas-sale-antes {
-  from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-@keyframes cintas-rueda {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
+    left: calc(100% + 0.05em);
+    top: 0.08em;
+    width: 0.09em;
+    height: 0.95em;
+    border-radius: 2px;
+    background: #3fd0ff;
+    box-shadow: 0 0 14px #2fb4ff;
     opacity: 0;
-    transform: translateX(var(--w)) scaleX(0.4);
+    animation: cursor-escribe var(--dura) var(--cuando) step-end;
+  }
+  &.ultima::after {
+    animation: cursor-espera 0.9s var(--cuando) 2 step-end;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    &::after {
+      display: none;
+    }
+  }
+}
+@keyframes letra-escrita {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cursor-escribe {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cursor-espera {
+  from {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* El logo del ingreso: la letra señalada se enciende y su palabra crece; las que siguen le hacen lugar */
+.logo-vivo {
+  --rebote: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  cursor: default;
+  .logo-letra {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    transition:
+      transform 0.28s var(--rebote),
+      color 0.2s,
+      opacity 0.25s,
+      filter 0.25s;
+  }
+  .logo-frase > span {
+    transform-origin: 0 0;
+    transition:
+      transform 0.32s var(--rebote),
+      opacity 0.25s,
+      text-shadow 0.25s;
+  }
+  &.con-letra .logo-letra:not(.encendida) {
+    opacity: 0.5;
+  }
+  &.con-letra .logo-frase > span:not(.encendida) {
+    opacity: 0.32;
+  }
+  .logo-letra.encendida {
+    color: #7fe0ff;
+    transform: scale(1.2);
+    filter: drop-shadow(0 0 22px #2fb4ff);
+  }
+  .logo-frase > .encendida {
+    transform: translateY(3px) scale(2);
+    text-shadow:
+      0 0 14px rgb(70 185 255 / 0.95),
+      0 0 3px rgb(150 225 255 / 0.7);
+  }
+  .logo-frase > .despues {
+    transform: translateX(var(--ancho));
+  }
+  /* En el celular la frase no se leería: solo se ve la palabra encendida, debajo del nombre */
+  @media (width < 64rem) {
+    .logo-frase {
+      position: absolute;
+      top: calc(100% + 0.15em);
+      left: 0;
+      margin: 0;
+      font-size: 1.6em;
+    }
+    .logo-frase > span {
+      position: absolute;
+      transform: translateY(-0.4em);
+    }
+    .logo-frase > span,
+    &.con-letra .logo-frase > span:not(.encendida) {
+      opacity: 0;
+    }
+    &.con-letra .logo-frase > .encendida {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-letra,
+    .logo-frase > span {
+      transition: none;
+    }
+  }
+}
+
+/* La tarjeta se ilumina donde está el puntero, por dentro y en el borde */
+.tarjeta-ingreso {
+  transition:
+    border-color 0.35s,
+    box-shadow 0.35s,
+    background-color 0.35s;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  &::before {
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(
+      340px circle at var(--luz-x, 50%) var(--luz-y, 20%),
+      rgb(110 195 255 / 0.26),
+      transparent 70%
+    );
+  }
+  &::after {
+    inset: -1px;
+    padding: 1.5px;
+    background: radial-gradient(
+      260px circle at var(--luz-x, 50%) var(--luz-y, 20%),
+      #c9f1ff,
+      #38b6ff 38%,
+      transparent 72%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  &:hover,
+  &:focus-within {
+    border-color: rgb(140 212 255 / 0.45);
+    background-color: rgb(255 255 255 / 0.13);
+    box-shadow:
+      0 30px 80px -20px rgb(3 10 30 / 0.7),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 0 70px -6px rgb(45 145 255 / 0.6);
+    &::before,
+    &::after {
+      opacity: 1;
+    }
   }
 }
 

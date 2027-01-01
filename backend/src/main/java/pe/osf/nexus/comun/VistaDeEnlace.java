@@ -17,7 +17,7 @@ enum VistaDeEnlace {
     INICIO("inicio", "%s", "Equipos, actas, solicitudes y ayuda de TI en un solo lugar.");
 
     /** Cambia si se cambian las imágenes: WhatsApp y Teams guardan la que ya vieron */
-    private static final String VERSION = "?v=1";
+    private static final String VERSION = "?v=2";
 
     private final String imagen;
     private final String titulo;

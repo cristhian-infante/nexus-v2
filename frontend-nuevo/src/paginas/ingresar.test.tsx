@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { fijarMarca } from '@/nucleo/marca'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { Portada, saludo } from './ingresar'
@@ -37,11 +37,46 @@ it('antes de ingresar se puede ver cómo se usa, desde la parte de cómo ingresa
 
 it('cuenta qué significa el nombre solo si es ese el nombre que da el backend', () => {
   const { rerender } = render(<Portada />)
-  const significado = 'Orden, registro, verificación, evidencia, conexión'
-  expect(screen.queryByRole('img', { name: significado })).toBeNull()
+  expect(screen.queryByText('evidencia')).toBeNull()
 
   fijarMarca({ nombre: 'Orvex' })
   rerender(<Portada motivo="x" />)
-  expect(screen.getByRole('img', { name: significado })).toBeInTheDocument()
+  expect(screen.getByText('evidencia')).toBeInTheDocument()
   fijarMarca({})
+})
+
+it('al pasar por una letra del logo se enciende su palabra, y al salir se apaga', () => {
+  fijarMarca({ nombre: 'Orvex' })
+  render(<Portada />)
+  const logo = screen.getByRole('img', { name: 'Orvex' })
+  const palabra = screen.getByText('verificación')
+  expect(palabra).not.toHaveClass('encendida')
+
+  fireEvent.pointerOver(logo.querySelector('svg [data-letra="2"]')!)
+  expect(palabra).toHaveClass('encendida')
+  expect(screen.getByText('orden')).not.toHaveClass('encendida')
+
+  fireEvent.pointerLeave(logo, { pointerType: 'mouse' })
+  expect(palabra).not.toHaveClass('encendida')
+  fijarMarca({})
+})
+
+it('el título se escribe letra por letra, pero se puede leer entero desde el inicio', () => {
+  render(<Portada />)
+  expect(
+    screen.getByRole('heading', { name: 'Todo conectado. Todo respaldado.' }),
+  ).toBeInTheDocument()
+})
+
+it('en el celular se abre con la animación, salvo que haya un aviso que leer', () => {
+  const consulta = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((media) => ({ matches: media.includes('width') }) as MediaQueryList)
+  const { unmount } = render(<Portada />)
+  expect(screen.getByRole('main')).toHaveAttribute('data-arranque')
+  unmount()
+
+  render(<Portada motivo="Tu cuenta todavía no tiene acceso." />)
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-arranque')
+  consulta.mockRestore()
 })

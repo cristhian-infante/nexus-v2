@@ -9,6 +9,18 @@ import { registrarServiceWorker } from '@/nucleo/service-worker'
 import { queryClient, router } from '@/rutas'
 import './index.css'
 
+/** Se va la pantalla de arranque (index.html) cuando ya hay algo que ver, o si algo falló */
+function quitarArranque() {
+  const arranque = document.getElementById('arranque')
+  if (!arranque) return
+  arranque.style.opacity = '0'
+  setTimeout(() => arranque.remove(), 700)
+}
+const alMostrar = router.subscribe('onRendered', () => {
+  alMostrar()
+  quitarArranque()
+})
+
 /** El tema elegido, antes de pintar nada (sin parpadeo). Antes de arrancar se lee config.json (dice dónde está la API) y el nombre del sistema. */
 aplicarApariencia()
 cargarConfiguracion()
@@ -23,4 +35,7 @@ cargarConfiguracion()
     ),
   )
   .then(registrarServiceWorker)
-  .catch((error) => console.error(error))
+  .catch((error) => {
+    quitarArranque()
+    console.error(error)
+  })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorApi, urlApi } from '@/nucleo/api'
+import { Logo } from '@/diseno/logo'
 import { nombreApp } from '@/nucleo/marca'
 import { DibujoRobot } from './dibujo-robot'
 
@@ -82,11 +83,7 @@ export function SinServidor({
     <main className="grid min-h-dvh place-items-center bg-[#0A1628] px-6 py-8 text-[#EAF3FA] sm:px-10">
       <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-2 lg:gap-12">
         <div className="mx-auto w-full max-w-md text-center lg:mx-0 lg:text-left">
-          <img
-            src="/images/marca/logo-horizontal-blanco.png"
-            alt={nombreApp()}
-            className="mx-auto h-9 w-auto lg:mx-0"
-          />
+          <Logo className="mx-auto text-[0.6rem] text-white lg:mx-0" />
           <h1 className="mt-8 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             {sinConexion ? 'No hay conexión con el servidor' : 'Volvemos en un momento'}
           </h1>

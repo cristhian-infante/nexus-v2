@@ -11,7 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { useAvisos } from '@/nucleo/avisos'
 import { useNovedades } from '@/modulos/novedades/modelo'
-import { nombreApp } from '@/nucleo/marca'
 import { useSesion } from '@/nucleo/sesion'
 import { MenuDeAvisos } from '@/paginas/lo-que-paso'
 import { usePendientes } from '@/paginas/pendientes'
@@ -27,6 +26,7 @@ import { ADMINISTRACION, type GrupoMenu } from './menu'
 import { buscaDeTodos, menuVisible } from './navegacion'
 import { VentanaDeCuenta } from './cuenta'
 import { legible } from './legible'
+import { Logo } from './logo'
 import { usePerfil } from './perfil'
 
 export type HojaAbierta = 'todo' | 'novedades' | 'guia' | 'escaner' | null
@@ -73,10 +73,9 @@ export function Barra({ activa, alAbrir }: Props) {
           FOCO,
         )}
       >
-        <img
-          src="/images/marca/logo-horizontal.png"
-          alt={nombreApp()}
-          className="h-7.5 w-auto md:brightness-0 md:invert dark:brightness-0 dark:invert"
+        <Logo
+          className="text-[0.47rem] text-[#0b1f45] md:text-white dark:text-white"
+          claseNombre="max-[22rem]:hidden md:hidden xl:flex"
         />
       </Link>
       <nav aria-label="Navegación principal" className="hidden shrink-0 gap-0.5 md:flex">

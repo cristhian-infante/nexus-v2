@@ -239,7 +239,7 @@ export const VERSIONES: VersionPublicada[] = [
         tipo: 'mejorado',
         icono: LogIn,
         texto:
-          'El ingreso tiene una portada nueva, que cuenta qué significa {app} y te ayuda a entrar.',
+          'El ingreso y el logo de {app} son nuevos: la portada se mueve con el mouse y te ayuda a entrar.',
       },
       {
         tipo: 'mejorado',
