@@ -37,7 +37,6 @@ import pe.osf.nexus.notificaciones.Notificaciones.Correo;
 @Slf4j
 public class PlantillaCorreo {
 
-    static final String LEMA = "Todo conectado. Todo respaldado.";
     /** El dibujo de lo que no se reconoce */
     private static final String FIGURA_DE_RESERVA = "documento";
     private static final int MAXIMO_CITA = 400;
@@ -119,7 +118,7 @@ public class PlantillaCorreo {
                 %s<tr><td height="30" style="height:30px;font-size:0;line-height:0">&nbsp;</td></tr>
                 <tr><td class="la" bgcolor="%s" style="padding:22px 34px;background:%s;%sfont-size:13px;line-height:1.5;color:#dbe9ff"><span style="font-size:18px;font-weight:700;color:#ffffff">%s</span><br>Aviso automático de %s. Elige cuáles recibir en Mi perfil.</td></tr>
                 </table></td></tr></table></body></html>
-                """.formatted(app, e(resumen), NOCHE, NOCHE, NOCHE, NOCHE, app, LETRA, cuerpo, AZUL, AZUL, LETRA, LEMA, app);
+                """.formatted(app, e(resumen), NOCHE, NOCHE, NOCHE, NOCHE, app, LETRA, cuerpo, AZUL, AZUL, LETRA, e(Marca.eslogan()), app);
     }
 
     /** La franja de color. La tabla va de derecha a izquierda: en el celular el dibujo queda arriba y el titular debajo */

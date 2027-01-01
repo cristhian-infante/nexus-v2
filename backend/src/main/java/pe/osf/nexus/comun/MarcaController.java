@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/publico")
 public class MarcaController {
 
-    public record DatosMarca(String nombre, String eslogan) {
+    public record DatosMarca(String nombre, String eslogan, String descripcion) {
     }
 
     /** Cambia cuando cambia el logo: los íconos se guardan en caché un año, y con otra URL el navegador y la app instalada los vuelven a pedir */
@@ -35,7 +35,7 @@ public class MarcaController {
 
     @GetMapping("/marca")
     public DatosMarca marca() {
-        return new DatosMarca(Marca.nombre(), Marca.eslogan());
+        return new DatosMarca(Marca.nombre(), Marca.eslogan(), Marca.descripcion());
     }
 
     /** El manifest de la app (antes manifest.webmanifest fijo): rutas absolutas porque se sirve desde /api/publico */
@@ -46,7 +46,7 @@ public class MarcaController {
         // Android arma la pantalla de inicio de la app con el nombre, el fondo y el ícono: el símbolo sobre este azul, y de ahí sigue la animación del ingreso
         manifest.put("name", nombre);
         manifest.put("short_name", nombre);
-        manifest.put("description", Marca.eslogan());
+        manifest.put("description", Marca.descripcion());
         manifest.put("id", "/");
         manifest.put("start_url", "/");
         manifest.put("scope", "/");

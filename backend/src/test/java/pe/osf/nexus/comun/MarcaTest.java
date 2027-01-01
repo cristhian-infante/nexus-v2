@@ -19,17 +19,20 @@ class MarcaTest extends PruebaIntegracion {
     /** El que trae el entorno (el .env puede tener otro APP_NOMBRE): se devuelve al terminar */
     private String nombreOriginal;
     private String esloganOriginal;
+    private String descripcionOriginal;
 
     @BeforeEach
     void guardarElNombreDelEntorno() {
         nombreOriginal = Marca.nombre();
         esloganOriginal = Marca.eslogan();
+        descripcionOriginal = Marca.descripcion();
     }
 
     @AfterEach
     void volverAlNombreDelEntorno() {
         Marca.fijar(nombreOriginal);
         Marca.fijarEslogan(esloganOriginal);
+        Marca.fijarDescripcion(descripcionOriginal);
     }
 
     @Test
@@ -38,16 +41,18 @@ class MarcaTest extends PruebaIntegracion {
 
         // Renombrado (APP_NOMBRE=Faro): todo lo toma del mismo lugar
         Marca.fijar("Faro");
-        Marca.fijarEslogan("TI del grupo Oceano, siempre a la vista.");
+        Marca.fijarEslogan("Siempre a la vista.");
+        Marca.fijarDescripcion("La TI del grupo Oceano.");
         mvc.perform(get("/api/publico/marca"))
                 .andExpect(jsonPath("$.nombre").value("Faro"))
-                .andExpect(jsonPath("$.eslogan").value("TI del grupo Oceano, siempre a la vista."));
+                .andExpect(jsonPath("$.eslogan").value("Siempre a la vista."))
+                .andExpect(jsonPath("$.descripcion").value("La TI del grupo Oceano."));
         mvc.perform(get("/api/publico/manifest.webmanifest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.short_name").value("Faro"))
                 .andExpect(jsonPath("$.name").value("Faro"))
                 .andExpect(jsonPath("$.background_color").value("#04123a"))
-                .andExpect(jsonPath("$.description").value("TI del grupo Oceano, siempre a la vista."))
+                .andExpect(jsonPath("$.description").value("La TI del grupo Oceano."))
                 .andExpect(jsonPath("$.icons[0].src").value("/icons/icon-192.png?v=ov2"));
 
         // Vacía, se queda con el de siempre

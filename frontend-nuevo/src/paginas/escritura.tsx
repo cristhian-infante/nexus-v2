@@ -36,7 +36,7 @@ export function Escritura({ tramos, desde, ritmo, ultimo }: Props) {
       <span className="sr-only">{tramos.map((t) => t.texto.trim()).join(' ')}</span>
       <span aria-hidden className="escritura">
         {tramos.map(({ texto, className }, t) => (
-          <span key={texto} className={className}>
+          <span key={t} className={className}>
             {[...texto].map((letra, i) => {
               const dura = ritmo + (letra === '.' ? PAUSA : 0)
               const estilo = { '--cuando': `${cuando}ms`, '--dura': `${dura}ms` } as CSSProperties

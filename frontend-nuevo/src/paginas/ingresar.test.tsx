@@ -68,6 +68,14 @@ it('el título se escribe letra por letra, pero se puede leer entero desde el in
   ).toBeInTheDocument()
 })
 
+it('el título y la descripción son los que da el backend', () => {
+  fijarMarca({ nombre: 'Faro', eslogan: 'Siempre a la vista.', descripcion: 'La TI del grupo.' })
+  render(<Portada />)
+  expect(screen.getByRole('heading', { name: 'Siempre a la vista.' })).toBeInTheDocument()
+  expect(screen.getByText('La TI del grupo.')).toBeInTheDocument()
+  fijarMarca({})
+})
+
 it('en el celular se abre con la animación, salvo que haya un aviso que leer', () => {
   const consulta = vi
     .spyOn(window, 'matchMedia')

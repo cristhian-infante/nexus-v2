@@ -121,8 +121,10 @@ nexus:
   # avisos, PDF y Excel. Para renombrarlo basta cambiar APP_NOMBRE y reiniciar (los nombres internos no cambian).
   app:
     nombre: ${APP_NOMBRE:Nexus}
-    # La frase que lo acompaña: pantalla de ingreso, app del celular y descripción de la página
-    eslogan: "${APP_ESLOGAN:Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.}"
+    # El eslogan: título de la pantalla de ingreso y pie de los correos
+    eslogan: "${APP_ESLOGAN:Todo conectado. Todo respaldado.}"
+    # Qué es, en una línea: pantalla de ingreso, app del celular y descripción de la página
+    descripcion: "${APP_DESCRIPCION:Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.}"
 
   # Adonde vuelve el navegador después del login (Angular; en producción, el mismo dominio)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}

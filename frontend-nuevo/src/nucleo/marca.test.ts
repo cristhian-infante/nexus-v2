@@ -14,6 +14,12 @@ const alAbrir = async () => {
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
 
+it('una respuesta de antes, sin descripción, no pone la descripción como eslogan', async () => {
+  const marca = await alAbrir()
+  marca.fijarMarca({ nombre: 'ORVEX', eslogan: 'Equipos y actas.' })
+  expect(marca.esloganApp()).toBe('Todo conectado. Todo respaldado.')
+})
+
 it('con el servidor caído usa el último nombre que dio, y si nunca respondió ninguno', async () => {
   responde(502)
   let marca = await alAbrir()

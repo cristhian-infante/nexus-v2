@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { ChevronDown, CirclePlay } from 'lucide-react'
 import { urlApi } from '@/nucleo/api'
+import { descripcionApp, esloganApp } from '@/nucleo/marca'
 import { INICIAR_SESION } from '@/nucleo/sesion'
 import { Logo } from '@/diseno/logo'
 import { cn } from '@/lib/utils'
@@ -47,25 +48,24 @@ export function Ingresar() {
   return <Portada motivo={motivo} />
 }
 
-const TITULO: Tramo[] = [
-  { texto: 'Todo conectado.', className: 'block' },
-  { texto: 'Todo ' },
-  { texto: 'respaldado.', className: 'text-[#3fd0ff]' },
-]
-const LEMA: Tramo[] = [
-  {
-    texto:
-      'Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.',
-  },
-]
-/** En milisegundos: primero se escribe el título, luego el lema y al final se presentan las letras del logo */
+/** El eslogan, una frase por línea y con su última palabra en celeste */
+function enLineas(eslogan: string): Tramo[] {
+  const frases = (eslogan.match(/[^.]+\.*/g) ?? [eslogan]).map((f) => f.trim()).filter(Boolean)
+  const ultima = frases.pop() ?? ''
+  const corte = ultima.lastIndexOf(' ') + 1
+  return [
+    ...frases.map((texto) => ({ texto, className: 'block' })),
+    ...(corte ? [{ texto: ultima.slice(0, corte) }] : []),
+    { texto: ultima.slice(corte), className: 'text-[#3fd0ff]' },
+  ]
+}
+
+/** En milisegundos: primero se escribe el título, luego la descripción y al final se presentan las letras del logo */
 const INICIO = 500
 /** En el celular, cuando el núcleo ya salió del centro */
 const INICIO_CON_ARRANQUE = 1750
 const RITMO_TITULO = 58
-const RITMO_LEMA = 13
-const HASTA_LEMA = duracion(TITULO, RITMO_TITULO)
-const HASTA_LETRAS = HASTA_LEMA + duracion(LEMA, RITMO_LEMA)
+const RITMO_DESCRIPCION = 13
 const POR_LETRA = 620
 
 /** La letra encendida del logo: se presentan una vez, una por una, y después siguen al puntero */
@@ -77,7 +77,7 @@ function useLetras(inicio: number) {
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     presentacion.current = [0, 1, 2, 3, 4, -1].map((l, i) =>
-      window.setTimeout(() => setLetra(l), inicio + HASTA_LETRAS + i * POR_LETRA),
+      window.setTimeout(() => setLetra(l), inicio + i * POR_LETRA),
     )
     return detener
   }, [inicio])
@@ -102,7 +102,10 @@ export function Portada({ motivo }: { motivo?: string }) {
   // En el celular el símbolo nace en el centro y todo entra después; con un aviso que leer, se muestra de una vez
   const [conArranque] = useState(() => !motivo && matchMedia('(width < 64rem)').matches)
   const inicio = conArranque ? INICIO_CON_ARRANQUE : INICIO
-  const { letra, senalar } = useLetras(inicio)
+  const titular = enLineas(esloganApp())
+  const descripcion = [{ texto: descripcionApp() }]
+  const trasTitular = inicio + duracion(titular, RITMO_TITULO)
+  const { letra, senalar } = useLetras(trasTitular + duracion(descripcion, RITMO_DESCRIPCION))
   const fondo = useRef<HTMLCanvasElement>(null)
   const nucleo = useRef<HTMLCanvasElement>(null)
   const logo = useRef<HTMLDivElement>(null)
@@ -148,12 +151,12 @@ export function Portada({ motivo }: { motivo?: string }) {
         <div ref={textos} className="mt-24 lg:mt-0">
           <h1
             ref={titulo}
-            className="w-fit text-[min(2rem,8.4vw)] leading-[1.06] font-[750] tracking-[-0.022em] whitespace-nowrap [font-stretch:122%] lg:text-[clamp(2.2rem,3.15vw,3.6rem)]"
+            className="w-fit text-[min(2rem,8.4vw)] leading-[1.06] font-[750] tracking-[-0.022em] [font-stretch:122%] lg:text-[clamp(2.2rem,3.15vw,3.6rem)]"
           >
-            <Escritura tramos={TITULO} desde={inicio} ritmo={RITMO_TITULO} />
+            <Escritura tramos={titular} desde={inicio} ritmo={RITMO_TITULO} />
           </h1>
           <p className="mt-5 hidden max-w-[31ch] text-lg text-pretty text-[#c3d6f3] lg:block">
-            <Escritura tramos={LEMA} desde={inicio + HASTA_LEMA} ritmo={RITMO_LEMA} ultimo />
+            <Escritura tramos={descripcion} desde={trasTitular} ritmo={RITMO_DESCRIPCION} ultimo />
           </p>
         </div>
         <ul

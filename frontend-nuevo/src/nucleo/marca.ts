@@ -7,19 +7,32 @@ import { urlApi } from '@/nucleo/api'
  */
 /** Solo si el backend nunca respondió en este navegador: sin nombre propio, para no mostrar uno que no es */
 const NOMBRE = 'El sistema'
-const ESLOGAN =
+const ESLOGAN = 'Todo conectado. Todo respaldado.'
+const DESCRIPCION =
   'Equipos, actas, solicitudes y ayuda de TI, con cada entrega firmada y cada cambio registrado.'
 let nombre = NOMBRE
 let eslogan = ESLOGAN
+let descripcion = DESCRIPCION
 let conocida = false
 
 export const nombreApp = () => nombre
+/** Las frases del ingreso: APP_ESLOGAN (el título) y APP_DESCRIPCION (lo que va debajo) */
+export const esloganApp = () => eslogan
+export const descripcionApp = () => descripcion
 
-export function fijarMarca(datos: { nombre?: string | null; eslogan?: string | null }) {
+interface Marca {
+  nombre?: string | null
+  eslogan?: string | null
+  descripcion?: string | null
+}
+
+export function fijarMarca(datos: Marca) {
   nombre = datos.nombre?.trim() || NOMBRE
-  eslogan = datos.eslogan?.trim() || ESLOGAN
+  descripcion = datos.descripcion?.trim() || DESCRIPCION
+  // Sin descripción es una respuesta de antes (recordada en el navegador): ahí el eslogan era la descripción
+  eslogan = (datos.descripcion && datos.eslogan?.trim()) || ESLOGAN
   document.title = nombre
-  document.querySelector('meta[name="description"]')?.setAttribute('content', eslogan)
+  document.querySelector('meta[name="description"]')?.setAttribute('content', descripcion)
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nombre)
 }
 
@@ -29,7 +42,7 @@ const RECORDADA = 'nexus.marca'
 function marcaRecordada() {
   try {
     const guardada = localStorage.getItem(RECORDADA)
-    if (guardada) fijarMarca(JSON.parse(guardada) as { nombre?: string; eslogan?: string })
+    if (guardada) fijarMarca(JSON.parse(guardada) as Marca)
   } catch {
     // Sin nada recordado se queda el nombre de siempre
   }
@@ -41,7 +54,7 @@ export async function cargarMarca(): Promise<void> {
   try {
     const respuesta = await fetch(urlApi('/api/publico/marca'), { cache: 'no-store' })
     if (respuesta.ok) {
-      const marca = (await respuesta.json()) as { nombre?: string; eslogan?: string }
+      const marca = (await respuesta.json()) as Marca
       fijarMarca(marca)
       conocida = true
       localStorage.setItem(RECORDADA, JSON.stringify(marca))
