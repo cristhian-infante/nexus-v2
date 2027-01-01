@@ -131,7 +131,7 @@ export const VERSIONES: VersionPublicada[] = [
         tipo: 'nuevo',
         icono: PlayCircle,
         texto:
-          'Un video enseña a usar {app}, paso a paso: está al ingresar, en el Inicio de los empleados y en el menú de tu foto. Muestra las pantallas de hoy y tiene una voz más natural.',
+          'Un video enseña a usar {app}, paso a paso: está al ingresar, en el Inicio de los empleados y en el menú de tu foto. Muestra las pantallas de hoy, también cómo encontrar tu código de AnyDesk o RustDesk.',
         enlace: '/',
       },
       {
