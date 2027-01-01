@@ -148,8 +148,8 @@ self.addEventListener('push', (evento) => {
   evento.waitUntil(
     self.registration.showNotification(aviso.titulo || 'Aviso nuevo', {
       body: aviso.mensaje || '',
-      icon: '/icons/icon-192.png?v=ov2',
-      badge: '/icons/icon-192.png?v=ov2',
+      icon: '/icons/icon-192.png?v=ov3',
+      badge: '/icons/aviso-96.png?v=ov3',
       lang: 'es-PE',
       data: { url: aviso.url || '/' },
     }),

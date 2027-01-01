@@ -54,10 +54,10 @@ function ico(imagenes) {
 
 ;(async () => {
   const navegador = await chromium.launch({ channel: 'chrome' })
-  const icono = async (lado, ocupa, fondo = 'transparent') => {
+  const icono = async (lado, ocupa, fondo = 'transparent', esquina = 0) => {
     const p = await navegador.newPage({ viewport: { width: lado, height: lado } })
     await p.setContent(
-      `<body style="margin:0;height:100vh;display:grid;place-items:center;background:${fondo}"><img src="${SIMBOLO}" style="width:${ocupa * 100}%">`,
+      `<body style="margin:0;height:100vh;display:grid;place-items:center"><div style="position:fixed;inset:0;z-index:-1;background:${fondo};border-radius:${esquina * 100}%"></div><img src="${SIMBOLO}" style="width:${ocupa * 100}%">`,
     )
     const png = await p.screenshot({ omitBackground: true })
     await p.close()
@@ -65,8 +65,11 @@ function ico(imagenes) {
   }
   const guardar = (ruta, datos) => fs.writeFileSync(path.join(PUBLICO, ruta), datos)
   guardar('favicon-96x96.png', await icono(96, 1))
-  guardar('icons/icon-192.png', await icono(192, 0.94))
-  guardar('icons/icon-512.png', await icono(512, 0.94))
+  // Con fondo propio: sin él, algunos celulares les ponen uno blanco
+  guardar('icons/icon-192.png', await icono(192, 0.76, NOCHE, 0.22))
+  guardar('icons/icon-512.png', await icono(512, 0.76, NOCHE, 0.22))
+  // El de la barra de estado del celular: Android solo usa su silueta, así que va sin fondo
+  guardar('icons/aviso-96.png', await icono(96, 0.94))
   guardar('icons/icon-maskable-512.png', await icono(512, 0.66, NOCHE))
   guardar('apple-touch-icon.png', await icono(180, 0.8, NOCHE))
   const chicos = []

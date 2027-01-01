@@ -23,7 +23,7 @@ public class MarcaController {
     }
 
     /** Cambia cuando cambia el logo: los íconos se guardan en caché un año, y con otra URL el navegador y la app instalada los vuelven a pedir */
-    private static final String VERSION_ICONOS = "?v=ov2";
+    private static final String VERSION_ICONOS = "?v=ov3";
 
     /** El mismo de #arranque y theme-color en index.html, y del fondo de los íconos */
     private static final String AZUL_NOCHE = "#04123a";
